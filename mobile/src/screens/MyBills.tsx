@@ -19,8 +19,8 @@ type Bills = { month: string; total: number; sources: { id: string; name: string
 const e = encodeURIComponent;
 
 /** Which chat a cost goes to. Hidden chats aren't listed. */
-function PickChat({ onPick, busy }: { onPick: (id: string) => void; busy: boolean }) {
-  const shown = useShown(); const list = useChat(s => s.convs).filter(c => !c.request && !c.self && shown(c.id)).slice(0, 40);
+export function PickChat({ onPick, busy, only = () => true }: { onPick: (id: string) => void; busy: boolean; only?: (c: any) => boolean }) {
+  const shown = useShown(); const list = useChat(s => s.convs).filter(c => !c.request && !c.self && shown(c.id) && only(c)).slice(0, 40);
   if (!list.length) return <Text style={T.small}>{$t('app.bills.no_chats', 'No chats yet. Start one in Hush first.')}</Text>;
   return <>{list.map(c => <Row key={c.id} icon={c.group ? 'users' : 'chat'} title={c.group ? c.title : c.members[0]?.name ?? ''} onPress={() => { if (!busy) onPick(c.id); }} />)}</>;
 }

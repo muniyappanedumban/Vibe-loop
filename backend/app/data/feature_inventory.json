@@ -257,6 +257,34 @@
     "place": "The shop",
     "status": "development"
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "purpose": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it. Counted from finished orders and trips; picture, PDF and Excel. Not an identity document",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "purpose": "The person chooses which map opens for Show me the way: VibeMap, Google Maps or the phone's own map app. Only the place to go to is handed over, never where they are",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
   "shopLiveMap": {
     "name": "Where my order is",
     "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
@@ -318,6 +346,76 @@
     "purpose": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS",
     "category": "future",
     "place": "Payments",
+    "status": "development"
+  },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "purpose": "Creators show their prices to brands",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "purpose": "Offer, agreement and answer between a creator and a brand",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "purpose": "Compare with a group of similar creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "purpose": "One person looks after several creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "purpose": "Promotions between our own brands, with a yes for each pair and a report for each brand",
+    "category": "future",
+    "place": "Promotions",
+    "status": "development"
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "purpose": "All tasks and waiting requests on one page, with priority, deadline, pause, change and quiet hours",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rajiWhy": {
+    "name": "RAJI: why is this closed, and help with a payment",
+    "purpose": "RAJI says why a part or the account is closed and what to do, and where a payment or refund stands, only from what the server recorded. It never pays, refunds or asks for a PIN or code.",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rajiMorning": {
+    "name": "RAJI: morning note for staff",
+    "purpose": "Yesterday's payments, what failed, waits, looks unusual or ends soon, each with its numbers. Totals only, for staff who may read the money.",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "rajiBills": {
+    "name": "RAJI: find my bills",
+    "purpose": "RAJI finds a person's own bills and says what they paid in a month. It opens the bill or its Send page; the person sends it.",
+    "category": "future",
+    "place": "RAJI",
     "status": "development"
   },
   "rjiYes": {
@@ -4795,6 +4893,34 @@
     "category": "utility",
     "place": "Finance"
   },
+  "familyPeople": {
+    "name": "My family",
+    "purpose": "A family of people: each says yes first, shares only what they choose and can leave any time",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "groupKinds": {
+    "name": "What a group is",
+    "purpose": "A label on a group (family, team, brand, customer help, college) set by its admins, and a folder for it",
+    "category": "future",
+    "place": "Hush, Group info",
+    "status": "development"
+  },
+  "accountNotices": {
+    "name": "Account notices",
+    "purpose": "Notices about the account and its benefits in staff's words, in the app, on the phone and by e-mail",
+    "category": "future",
+    "place": "Notifications",
+    "status": "development"
+  },
+  "contentLicencePaid": {
+    "name": "Price for using a post",
+    "purpose": "An author's price and words for using a post, yes from both sides and a written record; no money through LoopVib",
+    "category": "future",
+    "place": "Edit post, Post",
+    "status": "development"
+  },
   "ownBills": {
     "name": "My bills",
     "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat",
@@ -4812,6 +4938,34 @@
   "ownBillsOffice": {
     "name": "My bills: for the office",
     "purpose": "Mark bills the office pays and make a list of them with the company name and GST number",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "transactions": {
+    "name": "Transactions",
+    "purpose": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billPhoto": {
+    "name": "Bills: as a picture",
+    "purpose": "Save or share a bill as a picture. It says the same as the PDF",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billSend": {
+    "name": "Bills: send in a Hush chat",
+    "purpose": "Choose a chat and send the bill there. The person sees first what is on it",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billHush": {
+    "name": "Bills and payment news in Hush",
+    "purpose": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off",
     "category": "future",
     "place": "Me, Create",
     "status": "development"

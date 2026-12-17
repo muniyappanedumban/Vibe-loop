@@ -1,6 +1,6 @@
 // One store, every day: today, its orders, one order (server: routes_shop_store.py, /today in shop_store_tools.py).
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
@@ -15,6 +15,8 @@ import { PART_WORD, STEP_OF, leftMin, newKey, steps, working } from './storeRule
 import type { PartState, StoreOrder } from './storeTypes';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
+import { StoreDriver } from './StoreDriver';
+import { PaperFiles, billOf } from './PaperFiles';
 
 const K = 'app.shop.store.';
 
@@ -70,9 +72,11 @@ export function ShopStoreOrder({ navigation, route }: any) {
   const press = async (s: ReturnType<typeof steps>[number]) => { if (s.asks || s.kind === 'no') { setPics([]); setWhy(''); setCode(''); setAsk(s.to); } else await go(s.to); };
   const answer = (pid: string, agree: boolean) => run(async () => { l.set(await keep.answer(id, part, pid, { text: words[pid]?.trim() || (agree ? $t(K + 'a_yes', 'Sorry. We put it right.') : ''), agree })); });
   const s = o ? steps(o) : [], a = o?.address, now = ask ? s.find(x => x.to === ask) : null; const collect = o?.service === 'collect'; const ready = !now ? true : now.asks === 'photo' ? pics.length > 0 : now.asks === 'code' ? (collect ? /^\d{4,6}$/.test(code) : /^\d{4,6}$/.test(code) || pics.length > 0) : now.asks === 'why' ? why.trim().length > 2 : true;
+  const comes = !!o?.driver || o?.state === 'packed'; useEffect(() => { if (!comes) return; const t = setInterval(() => { if (AppState.currentState === 'active') l.load(); }, 15_000); return () => clearInterval(t); }, [comes, id, part]);
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'order', 'Order')} sub={o ? [PW(o.state), o.laterAt ? $t(K + 'for_day', 'for {d}').replace('{d}', when(o.laterAt)) : when(o.at)].join(', ') : undefined}>
     <Wait v={o} err={l.err} load={l.load} />
     {o ? <><OrderNumber number={o.number} />{o.times ? <OrderTimes times={o.times} names={timeNames(collect)} style={{ marginBottom: S.md }} /> : null}
+      {o.driver ? <StoreDriver d={o.driver} /> : null}
       {o.handCode ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'hand_code', 'Code for the delivery person')}</Text><Text style={[T.h1, { letterSpacing: 6, marginVertical: 4 }]} accessibilityLabel={o.handCode.split('').join(' ')}>{o.handCode}</Text><Text style={T.small}>{o.handStuck ? $t(K + 'hand_stuck', 'It was typed wrong too often. Make a new code and say it again.') : $t(K + 'hand_note', 'Say it when they take this packet. They type it on their phone.')}</Text><Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'hand_new', 'New code')} disabled={busy} onPress={() => run(async () => { const x = await keep.handCode(id, part); l.set({ ...o, ...x }); })} /></Card> : null}
       <Card>{o.lines.map(x => <View key={x.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', paddingVertical: S.sm }}><Pic uri={x.picture} size={48} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{x.name}</Text><Text style={T.small}>{[x.variant, (x.qty === 1 ? $t(K + 'piece', '1 piece') : $t(K + 'pieces', '{n} pieces').replace('{n}', String(x.qty)))].filter(Boolean).join(', ')}</Text></View><Text style={T.body}>{inr(x.price * x.qty)}</Text></View>)}
         <Row icon="wallet" title={inr(o.total)} sub={o.collectCash ? (o.cashBy === 'driver' ? $t(K + 'driver_cash', 'The driver takes {sum} in cash') : $t(K + 'take_cash', 'Take {sum} in cash')).replace('{sum}', inr(o.collectCash)) : o.payState === 'paid' ? $t(K + 'paid', 'Paid') : WAY(o.way)[0]} /></Card>
@@ -90,6 +94,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
         {now.asks === 'photo' || (now.asks === 'code' && !collect) ? <View style={[wrap, { marginTop: S.md, alignItems: 'center' }]}>{pics.map(p => <Pressable key={p} accessibilityRole="button" accessibilityLabel={$t(K + 'photo_off', 'Take this photo away')} onPress={() => setPics(x => x.filter(y => y !== p))}><Pic uri={p} size={72} /></Pressable>)}<Btn small kind="ghost" icon="camera" title={$t(K + 'photo_take', 'Take a photo')} disabled={busy || pics.length > 3} onPress={() => take()} /></View> : null}
         <View style={[wrap, { marginTop: S.md }]}><Btn title={$t(K + 'do_' + now.to, now.label)} kind={now.kind === 'no' ? 'danger' : undefined} disabled={busy || !ready} onPress={() => go(now.to)} /><Btn kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setAsk(null)} /></View></Card>
         : <View style={{ marginTop: S.md, gap: S.sm }}>{s.map(x => <Btn key={x.to} title={$t(K + 'do_' + x.to, x.label)} kind={x.kind === 'main' ? undefined : 'ghost'} disabled={busy} onPress={() => press(x)} />)}</View>}
+      {['packed', 'picked_up', 'delivered'].includes(o.state) && o.way === 'loopvib' ? <Section title={$t(K + 'bill', 'Bill')}><PaperFiles path={billOf({ order: o.orderId, part: o.id, store: id })} name={o.number} show={show} /></Section> : null}
       {o.photos?.length ? <Section title={$t(K + 'photos', 'Photos of this order')}><View style={wrap}>{o.photos.map((p, i) => <Image key={i} source={{ uri: showUrl(p.url) ?? p.url }} style={{ width: 104, height: 104, borderRadius: R.md }} accessibilityLabel={$t(K + 'photo_of', 'Photo: {w}').replace('{w}', PW(p.step as PartState) ?? p.step)} />)}</View></Section> : null}
       {o.steps?.length ? <Section title={$t(K + 'steps', 'Steps')}><Card>{o.steps.map((x, i) => <Row key={i} icon="check" title={PW(x.state)} sub={[when(x.at), x.why].filter(Boolean).join(', ')} />)}</Card></Section> : null}</> : null}
   </Frame>{toast}</View>;

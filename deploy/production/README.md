@@ -23,6 +23,9 @@ Order on each host, with the owner's approval for each deploy:
 4. Set `OLD_PAGES_REDIRECT=on`. Page views move (302); the API, `/api/` and `/.well-known/` stay on the old address for installed apps and payment callbacks.
 Undo at any step by emptying the setting. Passkeys belong to the old domain (`PASSKEY_RP_ID`): people who use one add a new one after that setting changes.
 
+**Website switches.** The public website, the Ads Manager website and the web app answer 404 until an admin turns each one ON with its address
+(Admin > Websites). Do this right after the first deploy, before the smoke test. The Play Store needs the privacy page, so keep the public website ON once the app is listed.
+
 ## 3. Host .env (never committed)
 On the host, write `deploy/production/.env` from the Secrets Manager secret `vibeloop/prod/app` (the instance role can read it):
 API_HOST, ADMIN_HOST, WEB_HOST, DB_HOST (RDS endpoint), DB_USER=vibeloop, DB_NAME=vibeloop, DB_PASSWORD, JWT_SECRET, APPROVAL_SECRET,

@@ -66,7 +66,9 @@ class SubEvent(Base):
 
 def sub_settings(db: Session) -> dict:
     row = db.get(M.KV, ("money", "subs"))
-    return {**SUB_DEFAULTS, **((row.value if row else None) or {})}
+    from .money_limits import own_times
+    t = own_times(db, "subscription")      # the times of this kind of payment win (Z2)
+    return {**SUB_DEFAULTS, **((row.value if row else None) or {}), **({"renewalNoticeDays": t["notice"]} if "notice" in t else {}), **({"graceDays": t["grace"]} if "grace" in t else {})}
 
 def life(db: Session, s: M.Subscription) -> SubLifecycle:
     lc = db.get(SubLifecycle, s.id)
@@ -424,6 +426,7 @@ _MC.register("subs.extend")(lambda db, p, ap: admin_action(p["sid"], AdminActIn(
 # Server code asks has_feature(db, user, key) — never "has any subscription".
 FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
                 "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow", "business_team", "business_updates",
+                "ads_manager",      # Ads Manager in the app and on the website (ads_plan), needed only while features.adsManagerPlan is ON
                 "watch_party")      # Party: needed only while features.partyPlan is ON (admin chooses free or by plan)
 
 def plan_features(db: Session, plan_id: str) -> list[str]:
@@ -432,7 +435,8 @@ def plan_features(db: Session, plan_id: str) -> list[str]:
 def has_feature(db: Session, u: M.User | None, key: str) -> bool:
     if not u or key not in FEATURE_KEYS: return False
     settle_time(db, u.id); s = current_sub(db, u.id)
-    return bool(s) and entitled(s) and key in plan_features(db, s.plan_id)
+    if bool(s) and entitled(s) and key in plan_features(db, s.plan_id): return True
+    from .special_accounts import gives; return gives(db, u, key)      # a special account (specialAccounts, OFF)
 
 @router.get("/me/features")
 def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -443,4 +447,5 @@ def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)
         from .entitlements import has
         from .access import touched
         ruled = touched(db, u); return {"features": {k: has(db, u, k) if k in ruled else k in keys for k in FEATURE_KEYS}}
+    from .special_accounts import running; keys = {*keys, *(t for _, l in running(db, u) for t in l["tools"])}
     return {"features": {k: k in keys for k in FEATURE_KEYS}}

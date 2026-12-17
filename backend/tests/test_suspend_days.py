@@ -22,7 +22,7 @@ def state():
     with SessionLocal() as db: u = db.get(M.User, "u1"); return u.suspended, "suspendedAt" in (u.settings or {}), db.get(M.KV, (SD.NS, "u1")) is not None
 
 def test_off_and_wrong_choices(client, admin, monkeypatch):
-    assert give(client, admin, days=3).status_code == 422 and give(client, admin, action="block").status_code == 400
+    assert give(client, admin, days=0).status_code == 422 and give(client, admin, days=366).status_code == 422 and give(client, admin, action="block").status_code == 400
     from app.cache import cache
     monkeypatch.setitem(BASE["features"], "suspendDays", False); cache.clear()
     assert give(client, admin).status_code == 403 and state() == (False, False, False)

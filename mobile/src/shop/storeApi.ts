@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { CashLine, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today } from './storeTypes';
+import type { CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -29,6 +29,8 @@ export const keep = {
   add: (id: string, b: ItemBody & { name: string; key: string }) => call<Item>('POST', at(id, '/products'), b),
   many: (id: string, items: ItemBody[], key: string) => call<{ items: { ok: boolean; id?: string; why?: string }[] }>('POST', at(id, '/products/many'), { items, key }, 60000),
   edit: (id: string, pid: string, b: ItemBody) => call<Item>('PATCH', at(id, `/products/${e(pid)}`), b),
+  more: (id: string, pid: string) => call<ProductMore>('GET', at(id, `/products/${e(pid)}/more`)),
+  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
   sizes: (id: string, pid: string, variants: Partial<Size>[]) => call<Item>('PUT', at(id, `/products/${e(pid)}/variants`), { variants }),
   stock: (id: string, low: boolean, q: string, cursor?: string | null) => call<{ items: StockRow[]; next: string | null }>('GET', at(id, `/stock${ask({ low: low ? '1' : null, q: q.trim(), cursor })}`)),
   setStock: (id: string, b: { productId: string; variantId: string | null; kind: string; qty: number; key: string; note?: string; lowAt?: number | null }) => call<StockRow>('POST', at(id, '/stock'), b),
@@ -50,6 +52,7 @@ export const keep = {
   money: (id: string, cursor?: number | null) => call<{ coming: number; ready: number; next: number | null; items: MoneyRow[] }>('GET', at(id, `/money${cursor ? `?cursor=${cursor}` : ''}`)),
   cash: (id: string, day: string) => call<{ lines: CashLine[] } & Record<string, any>>('GET', at(id, `/cash?day=${day}`)),
   addCash: (id: string, b: { kind: string; amount: number; who: string; note: string; key: string }) => call<CashLine>('POST', at(id, '/cash'), b),
+  feePapers: (id: string) => call<{ items: FeeMonth[] }>('GET', at(id, '/fee-papers')),
   reportPath: (id: string, name: string, day: string, kind: string, format: string, to?: string) => at(id, `/reports/${name}${ask({ day, kind, format, to })}`),
   offers: (id: string) => call<{ items: StoreOffer[] }>('GET', at(id, '/offers')),
   addOffer: (id: string, b: Record<string, unknown>) => call<StoreOffer>('POST', at(id, '/offers'), b),

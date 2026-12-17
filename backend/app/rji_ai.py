@@ -149,6 +149,11 @@ def emergency(db: Session) -> bool:
         return stop_row(db, KILL)
     except Exception: db.rollback(); return True
 
+def _plans_shown(db: Session, u: M.User) -> bool:
+    """RAJI's plans are named only to a person for whom paying for them is switched on (REST_23 Z2)."""
+    from .raji_paywords import shown
+    return shown(db, u, "rji")
+
 def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True, switches: bool = True) -> dict:
     """Every RAJI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
     if fid not in CATALOGUE: raise HTTPException(500, f"unknown RAJI feature {fid}")
@@ -166,8 +171,8 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
     if tier == "free":
         from .rji_plans import free_open
-        if not free_open(db, u): raise HTTPException(402, f"Choose an {NAME} plan to use {name}.")       # the admin priced Free or switched it off
-    if v == "off": raise HTTPException(403, f"{name} is not in your {NAME} plan" if fid not in (a.get("off") or []) else f"{name} is off for this account")
+        if not free_open(db, u): raise HTTPException(402, f"Choose an {NAME} plan to use {name}." if _plans_shown(db, u) else f"{name} isn't open right now.")       # the admin priced Free or switched it off
+    if v == "off": raise HTTPException(403, (f"{name} is not in your {NAME} plan" if _plans_shown(db, u) else f"{name} isn't open right now.") if fid not in (a.get("off") or []) else f"{name} is off for this account")
     if isinstance(v, int):                                                                                                          # 7 limit
         used = int(usage(db, u.id).get(fid) or 0)
         if used + (1 if count else 0) > v: raise HTTPException(429, f"Today's limit for {name} is {v}. It resets at midnight.")

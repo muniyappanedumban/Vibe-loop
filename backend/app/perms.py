@@ -31,6 +31,7 @@ AREAS = {
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
     "shop_money": "Shop: fees, plans, wallets and money to stores", "shop_help": "Shop: tickets, warnings and help",
+    "staff_people": "Our team: people who work for the brands, their days, leave and expenses (pay needs Finance, write)",
     "income_rules": "Creators' income: limits, budgets and what counts", "income_rates": "Creators' income: amounts for views, ads and people",
     "income_review": "Creators' income: look at one person's earnings", "income_adjust": "Creators' income: a change by hand, with a reason", "income_approve": "Creators' income: close and approve a month",
     "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
@@ -42,8 +43,8 @@ PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY e
 # Backward compatible: a role that holds <area>.write and lists no action for that area (and no "<area>.limited" marker)
 # keeps every action, exactly as before. Listing any action — or the marker — makes that area's actions explicit.
 ACTIONS = ("delete", "approve", "export")
-ACTION_PERMS = [f"{a}.{x}" for a in AREAS if a not in READ_ONLY for x in ACTIONS]
-LIMITED = [f"{a}.limited" for a in AREAS if a not in READ_ONLY]
+ACTION_PERMS = [f"{a}.{x}" for a in AREAS if a not in READ_ONLY for x in ACTIONS] + ["users.suspend"]      # suspending and opening an account: part of users.write unless the role says users.no_suspend
+LIMITED = [f"{a}.limited" for a in AREAS if a not in READ_ONLY] + ["users.no_suspend"]
 ALL = set(PERMISSIONS) | set(ACTION_PERMS) | set(LIMITED)
 
 def expand_actions(grants: set[str]) -> set[str]:
@@ -52,9 +53,10 @@ def expand_actions(grants: set[str]) -> set[str]:
         if a in READ_ONLY or f"{a}.write" not in grants: continue
         explicit = f"{a}.limited" in grants or any(f"{a}.{x}" in grants for x in ACTIONS)
         if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
+    if "users.write" in grants and "users.no_suspend" not in grants: out.add("users.suspend")
     if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
     if "moderation.read" in out: out.add("adreview.read")      # whoever could read the ad review lists before they had a permission of their own keeps reading them
-    return {g for g in out if not g.endswith(".limited")}
+    return {g for g in out if not g.endswith((".limited", ".no_suspend"))}
 OWNER_ONLY = "roles.manage"
 
 INCOME = tuple(a for a in AREAS if a.startswith("income_"))
@@ -69,7 +71,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
-    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith("trust_docs.")],  # read-only auditor: sees everything, changes nothing
+    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith(("trust_docs.", "staff_people."))],  # read-only auditor: sees everything, changes nothing
     # EM-19 roles (scope by module/zone is added per person in Staff security):
     "custom": [],   # EM-19-020: the person's named custom role (kv ns "custom_role") decides; nothing by default
     "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
@@ -153,6 +155,9 @@ def money_step_up(db: Session, u, request: Request):
     tok = request.headers.get("x-step-up", "")
     if tok and stepup._token_ok(tok, u, "payment"): return
     raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
+
+def may_suspend(db: Session, u) -> None:
+    if u.role != "owner" and "users.suspend" not in user_perms(db, u): raise HTTPException(403, "Requires permission: users.suspend")
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 

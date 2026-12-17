@@ -3,6 +3,7 @@
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
+import { MorningNote } from './MorningNote';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RajiSitesCard from './RajiSitesCard';
@@ -43,7 +44,12 @@ const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI c
 /** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
 export const NEW_PARTS: [string, string][] = [
   ['rjiYes', 'A clear yes, with a receipt'],
+  ['rjiTaskList', 'One task list'],
+  ['rjiWhen', 'Tasks that wait for something'],
   ['rjiSites', 'Help with websites'],
+  ['rajiWhy', 'Why is this closed, and help with a payment'],
+  ['rajiBills', 'Find my bills'],
+  ['rajiMorning', 'Morning note for staff'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
@@ -236,6 +242,7 @@ export function RjiAi() {
       <h4>Take me there</h4>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
     </Card>}
+    {tab === 'Admin desk' && <MorningNote />}
     {tab === 'Admin desk' && <LiftAsk />}
     {tab === 'Admin desk' && (desk ? <>
       <Card title="RAJI for admin: what waits for your click" extra={<Pill tone="gray">read-only</Pill>}>
@@ -363,16 +370,18 @@ export function RjiAi() {
 }
 
 /** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
-type Extra = { papersPerDay: number; screenPerDay: number; screenMinutes: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[]; addressLimit?: { day: string; times: number }[] };
+type Extra = { folders: number; foldersBy: Record<string, number>; papersPerDay: number; screenPerDay: number; screenMinutes: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[]; addressLimit?: { day: string; times: number }[] };
 function RajiExtra() {
   const { Card } = KIT;
   const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
   useEffect(() => { api<Extra>('/admin/raji/extra').then(setX).catch(e => setErr(e?.message ?? 'Could not load')); }, []);
   const save = (body: Partial<Extra>) => { setErr(''); api<Extra>('/admin/raji/extra', { method: 'PUT', body }).then(setX).catch(e => setErr(e?.message ?? 'Not saved')); };
-  const num = (k: 'papersPerDay' | 'screenPerDay' | 'screenMinutes' | 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
+  const num = (k: 'folders' | 'papersPerDay' | 'screenPerDay' | 'screenMinutes' | 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
   return <Card title="Catch me up, Talk to RAJI, marketing helper">
-    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Summaries are made on the person's phone; the server never sees a word of them.</p>
-    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}{num('papersPerDay', 'RAJI reads a paper: papers a day, per person')}{num('screenPerDay', 'Show RAJI my screen: questions a day, per person')}{num('screenMinutes', 'Show RAJI my screen: minutes until it ends by itself')}
+    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Folders: rajiFolders. Drafts from a paper: rajiPaperDrafts. Summaries are made on the person's phone; the server never sees a word of them.</p>
+    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}{num('papersPerDay', 'RAJI reads a paper: papers a day, per person')}{num('folders', 'RAJI folders: how many a person may have')}
+      {(['free', 'plus', 'pro', 'business', 'enterprise'] as const).map(t => <tr key={t}><td>RAJI folders with the plan {t[0].toUpperCase() + t.slice(1)} (empty: the number above)</td><td><input key={x.foldersBy[t] ?? ''} className="narrow" type="number" min={1} aria-label={`RAJI folders, plan ${t}`} defaultValue={x.foldersBy[t] ?? ''} onBlur={e => { const { [t]: was, ...rest } = x.foldersBy, n = Number(e.target.value); if (n !== (was ?? 0)) save({ foldersBy: n > 0 ? { ...rest, [t]: n } : rest }); }} /></td></tr>)}
+      {num('screenPerDay', 'Show RAJI my screen: questions a day, per person')}{num('screenMinutes', 'Show RAJI my screen: minutes until it ends by itself')}
       <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr>
       <tr><td>Too many questions from one network address (last 7 days)</td><td>{x.addressLimit?.length ? x.addressLimit.map(d => `${d.day}: ${d.times}`).join(', ') : 'Not reached'}<br /><small className="muted">Only a count, no address is kept. Raise the limit under User app settings: “Rate: assistant per IP”.</small></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
     {err && <p role="alert">{err}</p>}</Card>;

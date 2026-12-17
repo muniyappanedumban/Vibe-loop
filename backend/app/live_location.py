@@ -99,7 +99,8 @@ def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")),
     from .user_app import setting
     _need(db, u); c = get_conv(db, cid, u); reading(db, u, c)
     if u.id not in c.members: raise HTTPException(404, "Conversation not found")
-    if c.group and setting(db, "limits.liveLocationGroups", u) is not True: raise HTTPException(403, "Live location isn't available in groups")
+    home = bool(((c.state or {}).get("_g") or {}).get("home"))      # the two people of a visit at home (home_services)
+    if c.group and not home and setting(db, "limits.liveLocationGroups", u) is not True: raise HTTPException(403, "Live location isn't available in groups")
     if ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "Live location isn't available in Sealed chats")
     if b.goal and not way_on(db, u): raise HTTPException(404, "Not available")
     if b.minutes > (m := longest(db, u)): raise HTTPException(400, f"You can share for up to {m} minutes")

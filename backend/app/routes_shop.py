@@ -37,7 +37,8 @@ def kinds_json(db: Session) -> list[dict]:
 
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
-    live = {o["id"] for o in B.offers(db) if o["left"] is None or o["left"] > 0}; out = []
+    from .code_desk import not_for
+    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows) - not_for(db, u.id, rows); out = []
     for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.id.in_(live)).order_by(S.ShopOffer.at.desc()).limit(50)):
         s = db.get(ST, o.store_id) if o.store_id else None
         if s and (s.state != "open" or B.seller_gone(db, u, s)): continue
@@ -129,10 +130,10 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 def cart(way: Literal["loopvib", "store"] = "loopvib", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); out = C.view(db, u, order_way=way)[0]; db.commit(); return out
 
-class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999)
+class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20)
 @router.put("/shop/cart/lines")
 def cart_line(b: LineIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty); out = C.view(db, u)[0]; db.commit(); return out
+    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty, b.picks); out = C.view(db, u)[0]; db.commit(); return out
 
 class CartIn(BaseModel):
     addressId: str | None = Field(None, max_length=40); callOnArrival: bool | None = None; ways: dict[str, Literal["quick", "standard", "courier", "collect"]] | None = Field(None, max_length=50); offer: str | None = Field(None, max_length=24); usePoints: bool | None = None
@@ -148,13 +149,13 @@ def put_cart(b: CartIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db
     if b.usePoints is not None: c.use_points = b.usePoints
     if "offer" in d:
         code = (b.offer or "").strip().upper() or None
-        if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))): raise HTTPException(404, "This code doesn't work")
+        if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))): raise HTTPException(409, "You have already used this code") if B.used_up(db, u.id, [o for o in B.offers(db) if o["code"] == code]) else HTTPException(404, "This code doesn't work")
         c.offer = code
     db.flush(); out = C.view(db, u, c)[0]; db.commit(); return out
 
 @router.get("/shop/pay-ways")
 def pay_ways(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    B.need(db, u); ids = {s for s in db.scalars(select(I.store_id).join(S.ShopCartLine, S.ShopCartLine.product_id == I.product_id).where(S.ShopCartLine.user_id == u.id))}; return OR.pay_ways(db, u, [db.get(ST, i) for i in ids])
+    B.need(db, u); ids = {s for s in db.scalars(select(I.store_id).join(S.ShopCartLine, S.ShopCartLine.product_id == I.product_id).where(S.ShopCartLine.user_id == u.id))}; c = C.cart_of(db, u); js = C.view(db, u, c)[0] if c else None; return OR.pay_ways(db, u, [db.get(ST, i) for i in ids], js["total"] if js else 0)
 
 class CheckIn(BaseModel): payWay: str = Field(max_length=12)
 @router.post("/shop/checkout")
@@ -167,7 +168,8 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise OR._reply("sold_out", "Something in your cart changed. Please look again", js)
-    if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
+    if any(p["json"].get("limit") for p in parts.values()): raise OR._reply("limit", "This order is outside the limits of the shop. Please look again", js)
+    if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()], q["total"])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     for k in list(db.scalars(select(S.ShopHold.key).where(S.ShopHold.user_id == u.id, S.ShopHold.state == "held", ~select(O.id).where(O.buyer_id == u.id, O.pay_state == "waiting").exists()).distinct())): K.free(db, k)      # an older pay page of the same cart
     key = "pay-" + secrets.token_hex(12); want = [x for p in parts.values() for l in p["lines"] for x in V.Look(db, u).parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]
     until = K.hold(db, u, K.key_of(u.id, key), want, B.setting(db, "holdMin")); db.commit(); return {"key": key, "until": until, "cart": js}
@@ -182,7 +184,7 @@ def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db))
     B.need(db, u); assert_not_restricted(u); lines = C.lines_of(db, u)
     o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival)
     from sqlalchemy import delete
-    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None
+    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 
 
@@ -320,7 +322,7 @@ def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant:
     from .kvutil import insert_once
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
-    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "backInStockDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=max(now, C.MR.rows(db, [pid]).get(pid, {}).get("from") or 0) + B.rule(db, "backInStockDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
 @router.put("/shop/products/{pid}/tell")
 def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """"Tell me when it is back": one notification, then it is over."""

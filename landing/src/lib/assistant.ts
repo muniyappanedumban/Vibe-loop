@@ -29,11 +29,14 @@ export function renamed(text: string, a: Assistant): string {
 
 let pending: Promise<Assistant> | null = null;
 /** Owner GO 15 Dec (features.notifyLook, OFF): the LoopVib logo on the website's alerts (components/ui Notice). Read from the same /app-config. */
-let logoOn = false;
+let logoOn = false; let switches: Record<string, unknown> | null = null;
 export const alertLogo = (): boolean => logoOn;
 const load = (): Promise<Assistant> => (config.apiBaseUrl
-  ? pending ??= fetch(`${config.apiBaseUrl}/app-config`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => { logoOn = j?.features?.notifyLook === true; return readAssistant(j); }).catch(() => BUILT)
+  ? pending ??= fetch(`${config.apiBaseUrl}/app-config`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => { logoOn = j?.features?.notifyLook === true; switches = j?.features && typeof j.features === 'object' ? j.features : null; return readAssistant(j); }).catch(() => BUILT)
   : Promise.resolve(BUILT));
+
+/** The app's switches for a visitor, from the same answer. null: no server or no answer. */
+export const appSwitches = async (): Promise<Record<string, unknown> | null> => { await load(); return switches; };
 
 const ATTRS = ['alt', 'aria-label', 'title', 'placeholder'];
 function dress(root: ParentNode, a: Assistant) {

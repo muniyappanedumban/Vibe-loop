@@ -41,9 +41,9 @@ def _name(db: Session, app: str) -> str:
     from .routes_app_family import live
     return (live(db)["apps"].get(app) or {}).get("name") or app.title()
 
-def items(db: Session, u: M.User, month: str, source: str | None = None, only: str | None = None) -> list[dict]:
-    """Finished ones of that month, newest first. only: one id, whatever the month."""
-    a, b = PA.period("month", f"{month}-01"); v = _mine(db, u.id); office, shared = set(v.get("office") or []), v.get("shared") or {}; out = []; names: dict[str, str] = {}
+def items(db: Session, u: M.User, month: str, source: str | None = None, only: str | None = None, span: tuple[int, int] | None = None) -> list[dict]:
+    """Finished ones of that month, newest first. only: one id, whatever the month. No month and no span: the newest of all (transactions.py)."""
+    a, b = span or (PA.period("month", f"{month}-01") if month else (0, M.now_ms() + 86_400_000)); v = _mine(db, u.id); office, shared = set(v.get("office") or []), v.get("shared") or {}; out = []; names: dict[str, str] = {}
     if source in (None, "shop"):
         q = select(S.ShopOrderPart, S.ShopOrder, S.ShopStore.name, M.KV.value).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).join(S.ShopStore, S.ShopStore.id == S.ShopOrderPart.store_id).join(M.KV, (M.KV.ns == "shop_bill") & (M.KV.key == S.ShopOrderPart.id)).where(
             S.ShopOrder.buyer_id == u.id, S.ShopOrderPart.state == "delivered")

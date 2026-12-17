@@ -1,6 +1,9 @@
+import { AskRajiPage, useAskRaji } from './askRaji';
 import { SupportMail } from './supportMail';
 import { applyButtons } from './buttonsOff';
 import { Levels } from './levels';
+import { payShown } from './payShown';
+import { AdsPlanPage, needsPlan, useAdsPlan } from './adsPlan';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
@@ -54,7 +57,7 @@ import {
 const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
 const MORE = [['/forms', 'Lead forms'], ['/installs', 'App installs'], ['/compose', 'Post to Glow'], ['/invoices', 'Invoices'], ['/profile', 'Business profile']] as const;
 
-const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise', 'developers', 'website-check'];
+const KNOWN_OFF = ['policy', 'ad-library', 'learn', 'planner', 'ab-tests', 'measure', 'ai', 'trustcheck', 'team', 'leads', 'library', 'create', 'company', 'enterprise', 'developers', 'website-check', 'raji'];
 export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
@@ -80,7 +83,9 @@ function Workspace() {
   const forms = cfg.data?.features?.leadForms === true;   // R151: no menu item that opens a switched-off page
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
+  const rajiHelp = useAskRaji(f);
   const entOn = companyOn(cfg.data?.features); const ent = useLoad(() => entOn ? api<CompanyMe>('/ent/me').catch(() => null) : Promise.resolve(null), [entOn]);      // LoopVib for Enterprise (OFF): null = no company panel for this person
+  const plan = useAdsPlan(f?.adsManagerPlan === true && !!acc.data);      // Ads Manager by plan (OFF)
   const limited = !!ent.data?.scope;      // sees part of a company: the whole-business pages are closed to them, the company page is their home
 
   let body;
@@ -98,6 +103,7 @@ function Workspace() {
   else {
     const adv = acc.data;
     if (!mayOpen(adv.can, route)) body = <section className="page narrow"><h1>Your role doesn’t include this</h1><p className="muted">Ask the owner of {adv.businessName} if you need it. <a href="#/team">See your role</a></p></section>;
+    else if (f?.adsManagerPlan === true && (seg[0] === 'plan' || needsPlan(plan.data, seg))) body = <AdsPlanPage q={plan} pay={payShown(cfg.data, 'subscription')} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
     else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
     else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
@@ -127,7 +133,8 @@ function Workspace() {
     else if (seg[0] === 'support' && seg[1]) body = <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
     else if (seg[0] === 'website-check' && f?.siteCheck === true) body = <SiteCheck />;
-    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} />;
+    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} pay={payShown(cfg.data, 'service')} />;
+    else if (seg[0] === 'raji' && rajiHelp) body = <AskRajiPage f={f} />;      // REST_23 S (rji + rjiSupport, OFF)
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'measure' && measure) body = <Measure />;
     else if (seg[0] === 'ab-tests' && abTests) body = <AbTests />;
@@ -159,7 +166,7 @@ function Workspace() {
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
         {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
-        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
+        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(rajiHelp ? [['/raji', 'Ask RAJI'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adsManagerPlan === true && (payShown(cfg.data, 'subscription') || (plan.data?.why === 'plan' && plan.data.open)) ? [['/plan', 'Plan'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
           {name ? <span className="side__name" aria-hidden="true">{name}</span> : null}{xs.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}</div>)}
         {me.data && <div className="nav-switch"><ModePick cfg={cfg.data} /><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />

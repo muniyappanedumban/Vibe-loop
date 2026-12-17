@@ -23,12 +23,22 @@ def _routes(client):
     return out
 
 
+def _url(client, m, p):
+    """The address with a value its own type takes: a wrong type is refused before the switch is asked, which proves nothing."""
+    want = {x["name"]: x["schema"] for x in client.app.openapi()["paths"][p][m.lower()].get("parameters", []) if x["in"] == "path"}
+    def one(k): sc = want.get(k[1], {}); return str(sc["enum"][0] if "enum" in sc else max(1, sc.get("minimum", 1)) if sc.get("type") == "integer" else "x")
+    return re.sub(r"\{([^}:]+)[^}]*\}", one, p)
+
+def _body(client, m, p):
+    rb = (client.app.openapi()["paths"][p][m.lower()].get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
+    return _value(client, rb) if rb else {} if m in ("POST", "PUT", "PATCH") else None
+
+
 def test_nothing_of_raji_answers_while_it_is_off(client, riya):
     served, seen = [], 0
     for m, p in _routes(client):
         if (m, p) in OPEN: continue
-        url = re.sub(r"\{[^}]+\}", "x", p)
-        r = client.request(m, url, headers=riya, json=BODY.get((m, p), {}) if m in ("POST", "PUT", "PATCH") else None)
+        r = client.request(m, _url(client, m, p), headers=riya, json=BODY.get((m, p)) or _body(client, m, p))
         seen += 1
         if r.status_code < 300 or r.status_code == 422: served.append(f"{m} {p} -> {r.status_code}")   # 422 = the body was judged before the switch: not proved
     assert seen > 80, seen                      # the sweep really found the module
@@ -77,8 +87,8 @@ def test_master_on_opens_no_separate_part(client, riya, monkeypatch):
     api = client.app.openapi()["paths"]; served = []
     for m, p in _routes(client):
         if (m, p) in OPEN | BASE_ROUTES: continue
-        op = api[p][m.lower()]; rb = (op.get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
+        op = api[p][m.lower()]
         q = {x["name"]: _value(client, x["schema"], x["name"]) for x in op.get("parameters", []) if x["in"] == "query" and x.get("required")}
-        r = client.request(m, re.sub(r"\{[^}]+\}", "x", p), headers=riya, params=q, json=BODY.get((m, p)) or (_value(client, rb) if rb else None))
+        r = client.request(m, _url(client, m, p), headers=riya, params=q, json=BODY.get((m, p)) or _body(client, m, p))
         if r.status_code not in (403, 404): served.append(f"{m} {p} -> {r.status_code} {r.text[:120]}")
     assert not served, "\n".join(served)

@@ -14,7 +14,7 @@ KV: "aff_cfg"/"v" settings · "aff_prod"/product id · "aff_link"/code · "aff_b
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, func, select
+from sqlalchemy import BigInteger, cast, func, select, true
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -49,12 +49,12 @@ def _product(db: Session, pid: str) -> M.Product:
     return p
 
 
-def _counts(db: Session, link: dict, c: dict) -> dict:
+def _counts(db: Session, link: dict, c: dict, span: tuple[int, int] | None = None) -> dict:
     """Real numbers for one link: buyers whose last opened link for this product is this one, and their paid, real orders inside the window.
-    Starts from the orders of this product, never from everybody who opened it."""
+    span: only orders made between these two moments. Starts from the orders of this product, never from everybody who opened it."""
     from .models_shop import ShopOrder as SO, ShopOrderLine as SL, ShopOrderPart as SP, ShopProblem as PB
     K = M.KV; T0 = cast(K.value["at"].as_string(), BigInteger); own = (link["by"], link["seller"]); pid = link["product"]; win = c["windowDays"] * DAY; orders, amount = 0, 0
-    here = lambda who, at: (K.ns == "aff_open") & (K.key == who + f":{pid}") & (K.value["code"].as_string() == link["code"]) & (T0 <= at) & (at <= T0 + win)      # noqa: E731
+    here = lambda who, at: (K.ns == "aff_open") & (K.key == who + f":{pid}") & (K.value["code"].as_string() == link["code"]) & (T0 <= at) & (at <= T0 + win) & ((at >= span[0]) & (at < span[1]) if span else true())      # noqa: E731
     q = select(func.count(), func.coalesce(func.sum(M.Order.amount), 0)).join(K, here(M.Order.user_id, M.Order.at)).where(M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.user_id.not_in(own))
     n, a = db.execute(q).one(); orders += n; amount += int(a)
     back = select(PB.id).where(PB.part_id == SP.id, PB.state.in_(("open", "staff", "agreed"))).exists()      # reported and not decided for the store: not counted

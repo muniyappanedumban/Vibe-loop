@@ -68,6 +68,7 @@
 /admin/blueprint/{lid}/publish
 /admin/blueprint/{lid}/restore
 /admin/boosts/{bid}/stop
+/admin/brand-cross/{what}
 /admin/brands/{bid}
 /admin/brands/{bid}/admins
 /admin/brands/{bid}/drops
@@ -154,6 +155,7 @@
 /admin/lead-forms/{fid}/review
 /admin/legal/policies/{slug}/approve
 /admin/legal/policies/{slug}/publish-request
+/admin/legal/policies/{slug}/read-by-lawyer
 /admin/live/{lid}/stop
 /admin/main-switches/{key}
 /admin/make/{pid}/copy
@@ -319,11 +321,11 @@
 /admin/shop/desks/{key}
 /admin/shop/desks/{key}/{rid}
 /admin/shop/places/{key}
-/admin/shop/files/{key}.csv
-/admin/shop/reports/{name}
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
+/admin/auto-jobs/{name}
+/admin/auto-jobs/{name}/run
 /admin/same-videos/{pid}/seen
 /admin/counted-views/{item_id}/{day}
 /admin/raji/pictures/{pid}
@@ -333,3 +335,13 @@
 /admin/brand-books/{bid}/rows
 /admin/brand-books/{bid}/rows/{eid}/{what}
 /admin/income/rates/{rid}/end
+/admin/institutions/{iid}/decide
+/admin/brand-desk/{bid}
+/admin/access/card/{feature}
+/admin/business-pages/{oid}
+/admin/business-pages/{oid}/stop
+/admin/case-files/bizpage/{cid}/{name}
+/admin/pages/{slug}/later
+/admin/money/cash/{what}
+/admin/money/pay-times/{kind}
+/admin/money/see/{what}

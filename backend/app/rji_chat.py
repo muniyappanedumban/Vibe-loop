@@ -189,7 +189,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     from .rji_ai import gate, settings_of
     from .realtime import feature
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip, db, u)
-    from . import clear_sound, media_player, raji_basics, raji_parts, raji_trust, rji_phone
+    from . import clear_sound, media_player, raji_basics, raji_parts, raji_trust, raji_why, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -225,6 +225,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
             if e.status_code != 404: raise
             it = None; parts.append("Reminders are switched off right now, so I didn't set one.")      # scheduling has its own switch: the chat still answers
         if it: parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
+    elif (nav := raji_why.chat(db, u, _flat(text))):      # why something is closed, the person's own bills and payments: facts of the server only
+        reply["intent"] = "why"; parts.append(nav["say"]); reply["actions"] += [{"label": "Open it", "route": nav["open"], **({"params": nav["params"]} if nav.get("params") else {})}] if nav.get("open") else []
     elif (ask := clear_sound.rji_ask(db, u, _flat(text))):
         reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (ask := media_player.raji_ask(db, u, _flat(text))):
@@ -266,7 +268,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         else:
             reply["intent"] = "nomodel"
             parts.append("I can't answer that right now. I can still set reminders, remember things and find help pages.")
-    reply["text"] = "\n".join(parts)
+    if reply["intent"] in ("sources", "about", "help", "chat"): from .raji_paywords import answer as no_closed_prices; reply = no_closed_prices(db, u, {**reply, "text": "\n".join(parts)})      # no price or plan whose kind of payment is off
+    else: reply["text"] = "\n".join(parts)
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent", "source")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = now
     if store: kv_put(db, NS, f"conv:{cid}", v)
     db.commit()

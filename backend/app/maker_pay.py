@@ -34,6 +34,7 @@ def charge(db: Session, u: M.User, tool: str, code: str, price: int, idem: str) 
     if len(idem) < 8: raise HTTPException(400, "Send this again from the app")      # without its own id a repeat could pay twice
     from .money_settled import may_begin
     from .price_book import OrderLine
+    from . import money_pauses; money_pauses.check_shown(db, u, "service")
     may_begin(db, u.id); ref = _ref(u, tool, idem); SC.spend(db, u.id, price, ref, note=NAMES[tool])
     o = M.Order(user_id=u.id, kind="service", ref_id=ref, creator_id=None, amount=price, currency="INR", provider="credits", test_mode=True, status="paid", paid_at=M.now_ms(), note="paid with service credits")
     db.add(o); db.flush(); db.add(OrderLine(order_id=o.id, code=code, name=NAMES[tool], unit_price=price, qty=1, amount=price, refundable=True, status="paid")); db.flush()

@@ -317,6 +317,13 @@ class AskIn(BaseModel):
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    got = _ask(b, u, db)
+    if got.get("kind") not in ("app", "answer"): return got
+    from .raji_basics import sums
+    from .raji_paywords import answer as no_closed_prices
+    return got if sums(" ".join(b.text.split())) else no_closed_prices(db, u, got)      # the person's own sum is no price of ours
+
+def _ask(b: AskIn, u: M.User, db: Session):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
     if CARE.search(q): return {**out, "kind": "fixed", "fact": "care", "say": CARE_SAY}
@@ -325,6 +332,8 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
+    from .raji_why import chat as why_or_bill
+    if got := why_or_bill(db, u, q): return {**out, **got}      # facts of the server only
     from .raji_parts import part_answer
     if got := part_answer(db, u, q): return {**out, **got}      # by rule, so it costs no question
     from .pet_care import pet_answer

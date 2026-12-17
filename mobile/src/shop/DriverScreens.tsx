@@ -16,7 +16,8 @@ import * as Speech from 'expo-speech';
 import { openLink } from '../lib/guard';
 import { useHelpOn } from '../screens/HelpNow';
 import { mapLink } from '../lib/travel';
-import { openMapApp } from '../lib/openMapApp';
+import { WayButton } from '../components/WayButton';
+import { PaperFiles } from './PaperFiles';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
@@ -171,7 +172,7 @@ export function DriverJob({ navigation, route }: any) {
     {j.number ? <OrderNumber number={j.number} /> : null}{j.times ? <OrderTimes times={j.times} names={timeNames()} style={gap} /> : null}
     <Card style={gap}><Row icon="shop" title={j.from} sub={j.fromAddress} /><Row icon="pin" title={j.to?.name || j.area} sub={j.to?.address} />
       <Row icon="layers" title={j.packets === 1 ? $t(K + 'packet', '1 packet') : $t(K + 'packets', '{n} packets').replace('{n}', String(j.packets))} sub={j.cashPaise ? $t(K + 'collect', 'Collect {a} in cash').replace('{a}', rupeeText(j.cashPaise)) : $t(K + 'no_cash', 'Nothing to collect')} />
-      {to ? <Btn small kind="ghost" icon="compass" style={{ alignSelf: 'flex-start' }} title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ ...to, name: j.state === 'taken' || j.state === 'going_back' ? j.from : j.area })} /> : null}</Card>
+      {to ? <WayButton to={{ ...to, name: j.state === 'taken' || j.state === 'going_back' ? j.from : j.area }} title={$t(K + 'way', 'Show me the way')} /> : null}</Card>
     {w.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'wishes', 'The buyer asks')}</Text>{w.map(x => <Text key={x} style={[T.body, { marginTop: 4 }]}>{x}</Text>)}</Card> : null}
     {j.to?.note ? <Card style={gap}><Text style={T.body}>{j.to.note}</Text></Card> : null}
     {hand ? <Card style={gap}><Field label={$t(K + 'hand', "The store's code")} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /><Text style={T.small}>{$t(K + 'hand_why', 'They read it on their page of this order. So you take the right packet.')}</Text></Card> : null}
@@ -218,7 +219,7 @@ export function DriverDay({ navigation }: any) {
       <Card style={gap}><Text style={T.h3}>{$t(K + 'costs', 'Fuel and repairs')}</Text><Text style={T.small}>{spent ? $t(K + 'spent', 'Spent: {a}').replace('{a}', rupeeText(spent)) : $t(K + 'costs_note', 'For your own count. Nobody else sees it.')}</Text>
         {d.costs.map((c, i) => <Row key={i} icon="bolt" title={$t(K + 'cost_' + c.what, COST.find(x => x[0] === c.what)?.[1] ?? c.what)} sub={time(c.at)} right={<Text style={T.body}>{rupeeText(c.paise)}</Text>} />)}
         {back === 0 && on ? <><View style={[wrap, { marginVertical: S.sm }]}>{COST.map(([k, name]) => <Chip key={k} label={$t(K + 'cost_' + k, name)} active={what === k} onPress={() => setWhat(k)} />)}</View><Field label={$t(K + 'amount', 'Amount in rupees')} value={sum} onChangeText={setSum} keyboardType="decimal-pad" maxLength={10} /><Btn small title={$t(K + 'add', 'Add')} disabled={busy} onPress={add} /></> : null}</Card>
-      {d.jobs.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.jobs.map(j => <Row key={j.id} icon={j.state === 'delivered' ? 'check' : 'undo'} title={`${j.from} → ${j.area}`} sub={`${time(j.at)}, ${$t(K + 'state_' + j.state, STATE[j.state])}`} right={j.cashPaise ? <Text style={T.small}>{rupeeText(j.cashPaise)}</Text> : undefined} />)}</Card> : null}</>}{toast}</Screen>;
+      {d.jobs.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.jobs.map(j => <Row key={j.id} icon={j.state === 'delivered' ? 'check' : 'undo'} title={`${j.from} → ${j.area}`} sub={`${time(j.at)}, ${$t(K + 'state_' + j.state, STATE[j.state])}`} right={j.cashPaise ? <Text style={T.small}>{rupeeText(j.cashPaise)}</Text> : undefined} />)}<View style={gap}><PaperFiles path={`/me/driver/day/file?day=${key}`} name={`deliveries-${key}`} show={show} /></View></Card> : null}</>}{toast}</Screen>;
 }
 
 /** Goal, what is left, reminders (driverMyDay). Amounts of other apps are typed in. */
@@ -271,5 +272,5 @@ export function DriverPlaceHost() {
       try { const at: At | null = await here(); if (!at || !live) { if (live) setSends(false); return; } let any = false; for (const id of ids.split(',')) { const r = await call<{ live: boolean }>('PUT', id, at).catch(() => null); if (r?.live) any = true; } if (live) setSends(any); } finally { busy = false; } };
     send(); const t = setInterval(send, 20_000); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { live = false; clearInterval(t); a.remove(); }; }, [on, ids]);
   if (!on || !ids || !sends) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
 }

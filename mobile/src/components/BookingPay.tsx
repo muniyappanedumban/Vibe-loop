@@ -1,5 +1,6 @@
 // Paying for a booked service (features.servicePay, OFF; server: service_pay.py). One question for the whole list; the server decides what can be paid and the
 // price is its own. Paid only after the payment service confirms it; this never marks anything paid. Closed: no line and no button.
+import { usePayShown } from '../lib/payShown';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 import { call } from '../lib/api';
@@ -28,14 +29,14 @@ const SAYS = (x: One) => ({
 })[x.state];
 
 export function BookingPay({ id, title, pay }: { id: string; title: string; pay: ReturnType<typeof useBookingPay> }) {
-  const x = pay.items[id]; const [order, setOrder] = useState<PayOrder | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
-  if (!x) return null;
+  const shown = usePayShown('booking'); const x = pay.items[id]; const [order, setOrder] = useState<PayOrder | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  if (!x || (!shown && !['begun', 'paid', 'back'].includes(x.state))) return null;
   const go = async () => { if (busy) return; setBusy(true); setMsg(null);
     try { const o = await call<PayOrder>('POST', `/meetings/${encodeURIComponent(id)}/pay`, {}); if (o.payUrl) setOrder({ ...o, amount: x.amount }); pay.load(); }
     catch (e: any) { setMsg(e.message); pay.load(); } finally { setBusy(false); } };
   return <View style={{ marginTop: 8 }}>
     <Text style={T.small}>{rupees(x.amount)} · {SAYS(x)}</Text>
-    {x.canPay ? <Btn small icon="cash" title={$t('app.components.BookingPay.pay', 'Pay {a}').replace('{a}', rupees(x.amount))} disabled={busy} onPress={go} style={{ marginTop: 6, alignSelf: 'flex-start' }} /> : null}
+    {x.canPay && shown ? <Btn small icon="cash" title={$t('app.components.BookingPay.pay', 'Pay {a}').replace('{a}', rupees(x.amount))} disabled={busy} onPress={go} style={{ marginTop: 6, alignSelf: 'flex-start' }} /> : null}
     {msg ? <Text style={[T.small, { marginTop: 6 }]} accessibilityRole="alert">{msg}</Text> : null}
     <PaySheet order={order} title={title} onClose={() => { setOrder(null); pay.load(); }} />
   </View>;

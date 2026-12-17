@@ -1,5 +1,5 @@
 """One report over separate books (owner 17 Dec, module 59; brandBooks, OFF). LoopVib's own book is its journal (statements.py): nothing here writes into it. Every other brand of ours (brands.py, ownership
-own) has a book of its own (money_book.py, kind brand) that staff fill by typing or from a file, always with a second person; nothing is read from, or sent to, another brand's server.
+own ones too) has a book of its own (money_book.py, kind brand) that staff fill by typing or from a file, always with a second person; nothing is read from, or sent to, another brand's server.
 Money is added up over the brands only in the report. What one of our brands sold to another one ("between") is taken out of the total once, so it isn't counted twice.
   GET  /admin/brand-books?span=&day=            the report of that time: each brand, then all together
   GET  /admin/brand-books/year?year=2026        month by month

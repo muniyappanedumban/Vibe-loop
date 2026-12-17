@@ -3,6 +3,7 @@
 import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { FEATURES, featureBySlug } from '../content/features';
 import { PRODUCT_PAGES } from '../content/products';
+import { ANSWERS, questionsOf } from '../content/answers';
 import routes from '../content/routes.json';
 import { HOME_FAQ_TEXT, HELP_FAQ_TEXT } from '../content/faqText';
 
@@ -38,13 +39,13 @@ export function structuredData(path: string, site: string): Json[] {
       ...(site ? { url: site + '/', publisher: { '@id': orgId } } : {}),
     });
     out.push({
-      '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'LoopVib',
+      '@context': 'https://schema.org', '@type': 'MobileApplication', name: 'LoopVib',
       applicationCategory: 'SocialNetworkingApplication', operatingSystem: 'Android, iOS',
       description: 'LoopVib is a social app: Glow for posts and discovery, Hush for private chats and calls, videos for short video and testing drafts, stories, Moods and local groups.',
-      featureList: FEATURES.map(f => `${f.name}: ${f.tagline}`),
+      featureList: FEATURES.filter(f => !f.needs).map(f => `${f.name}: ${f.tagline}`),
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });
-    out.push(faq(HOME_FAQ_TEXT));
+    out.push(faq(HOME_FAQ_TEXT));      // "What is LoopVib?" is in it already
   }
   if (path === '/about') { out.push(organization); if (founder) out.push({ '@context': 'https://schema.org', ...founder, worksFor: { '@type': 'Organization', name: COMPANY.name } }); }
   if (path === '/help') out.push(faq([...HOME_FAQ_TEXT, ...HELP_FAQ_TEXT]));
@@ -70,7 +71,7 @@ export function structuredData(path: string, site: string): Json[] {
     });
   }
   const feat = path.startsWith('/features/') ? featureBySlug(path.slice(10)) : undefined;
-  if (feat?.faq) out.push(faq(feat.faq.map(f => ({ q: f.q, a: f.a }))));
+  if (path !== '/' && (ANSWERS[path] || feat?.faq)) out.push(faq([...(ANSWERS[path] ? [{ q: ANSWERS[path].ask, a: ANSWERS[path].short }] : []), ...questionsOf(path)]));
 
   // Breadcrumbs need absolute URLs, so they're only emitted once the canonical domain is configured.
   if (site && path !== '/') {

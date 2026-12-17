@@ -6,7 +6,7 @@ FreeDb      a big answer (a film, a download) is sent without a connection: Fast
 import logging, sys, threading, weakref
 from contextvars import ContextVar
 from sqlalchemy import event
-from .db import SessionLocal
+from .db import SessionLocal, give_place, place
 
 log = logging.getLogger("vibeloop.db")
 HELD: dict[str, str] = {}      # where: what
@@ -25,7 +25,7 @@ def _began(session, transaction, connection): _mine().add(session)
 def held() -> list: return [s for s in list(_mine()) if s.in_transaction()]
 
 def slow(what: str) -> None:
-    if not held(): return
+    if not held(): return give_place()      # it waits without a connection: somebody else may have the turn
     f = sys._getframe(1)
     while f and ((n := f.f_globals.get("__name__", "")).startswith("app.providers.") or n in ("app.resilience", "app.connect", "app.render")): f = f.f_back
     where = f"{f.f_globals.get('__name__')}:{f.f_code.co_name}" if f else "?"
@@ -36,13 +36,14 @@ class FreeDb:
     def __init__(self, app): self.app = app
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http": return await self.app(scope, receive, send)
-        mark = _request.set(weakref.WeakSet())
+        mark = _request.set(weakref.WeakSet()); turn = place.set({})
         async def out(message):
             if message["type"] == "http.response.start":
                 n = next((v for k, v in message.get("headers") or [] if k.lower() == b"content-length"), b"")
                 if (not n.isdigit() or int(n) > BIG) and (open_ := held()):
                     from starlette.concurrency import run_in_threadpool
                     for s in open_: await run_in_threadpool(s.close)
+                if not n.isdigit() or int(n) > BIG: give_place()      # a slow download keeps no turn
             await send(message)
         try: await self.app(scope, receive, out)
-        finally: _request.reset(mark)
+        finally: _request.reset(mark); place.reset(turn)

@@ -174,7 +174,9 @@ def strip_meta(data: bytes, mime: str) -> bytes:
 
 def _blob_path(name: str) -> str:
     if not re.fullmatch(r"[a-f0-9]{32}", name): raise HTTPException(404, "Not found")
-    return os.path.join(BLOB_DIR, name)
+    root = os.path.normpath(BLOB_DIR); path = os.path.normpath(os.path.join(root, name))
+    if not path.startswith(root + os.sep): raise HTTPException(404, "Not found")      # the name is checked above; the path never leaves the folder either
+    return path
 
 def _rm(name: str) -> None:
     """Deletes one stored picture. A missing FOLDER is an error (this process can't see the volume): never reported as deleted."""
@@ -431,7 +433,7 @@ def _refund_check(db: Session, k: TrustCheck, why: str) -> None:
     amount = min(int(amount), o.amount - refunded_sum(db, o.id, LIVE))      # never more than is left after refunds already asked for or paid
     if amount > 0:
         r = Refund(order_id=o.id, amount=amount, reason=f"Trust check {k.kind}: {why}", requested_by="system:trust"); db.add(r); db.flush()
-        from .service_credits import paid_back; paid_back(db, o, r); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
+        from .service_credits import paid_back; paid_back(db, o, r); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked")
 
 @router.post("/me/trust/checks/{cid}/withdraw")
 def withdraw_check(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

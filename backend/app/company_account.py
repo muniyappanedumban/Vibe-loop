@@ -1,8 +1,8 @@
 """Owner, 16 Dec: everything LoopVib earns (a shop's opening fee, plans, fees, banners, wallet top-ups, ads, subscriptions) goes to ONE account, the company's own.
 The account itself is legal_settings.company_account: in the company's name, two people for a change, the owner is told. Here is what ties our income to it:
   GET | PUT /admin/company/account/gateways  {gateway, last4, yes}   "this gateway pays out to the account ending 1234", as read in the gateway's own page
-A live gateway takes no new order until the account is there, still carries the company's name and that gateway is confirmed for it (pay_live.open_for).
-A changed account takes every confirmation with it. An account a member gave for their own earnings is refused (a_persons, asked by legal_settings).
+A live gateway takes no order until the owner ticks, when activating it, that it pays into the company's own account (pay_live.activate, owner 17 Dec); this page is the written record beside it.
+A changed account takes every confirmation here with it. An account a member gave for their own earnings is refused (a_persons, asked by legal_settings).
 There is no UPI ID of ours on purpose: people pay on the gateway's page, never to an ID typed by hand. The store's share of an order isn't income: the payment company sends it to the store."""
 import json
 from typing import Literal
@@ -17,7 +17,7 @@ from .security import audit
 
 router = APIRouter(tags=["legal"])
 KEY = ("money", "companyGateways")      # {gateway: {account: which one it was, by, at}}
-LINES = {"shop_fee": "Opening a shop, plans and fees", "shop_wallet": "Money added to a shop wallet", "shop_banner": "Banners", "lift_fee": "Lift fees", "ad_topup": "Ads", "subscription": "Subscriptions"}
+LINES = {"join_fee": "Joining fees", "join_second": "Fees for another account", "edition_fee": "Creator and brand editions", "shop_fee": "Opening a shop, plans and fees", "shop_wallet": "Money added to a shop wallet", "shop_banner": "Banners", "lift_fee": "Lift fees", "ad_topup": "Ads", "subscription": "Subscriptions"}
 
 
 def _confirmed(db: Session) -> dict:

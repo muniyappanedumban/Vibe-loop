@@ -268,6 +268,7 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
+    from .ads_plan import opening; opening(db, u); a.at = M.now_ms()      # on the right side of the line
     db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
 
 @router.get("/business/account")

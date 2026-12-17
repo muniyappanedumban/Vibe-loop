@@ -15,14 +15,15 @@ def test_marketing_role_owns_promos_and_boosts(client):
 def unguarded(source: str) -> list[str]:
     """Addresses under /admin of one module that don't ask perm(): in the route's own signature, or through a function of that module the signature depends on (and so on down)."""
     t = ast.parse(source); fns = {n.name: n for n in t.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    guards = {n.targets[0].id for n in t.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and getattr(n.value.func, "id", "") == "perm" and isinstance(n.targets[0], ast.Name)}
+    one = lambda n: zip(n.targets[0].elts, n.value.elts) if isinstance(n.targets[0], ast.Tuple) and isinstance(n.value, ast.Tuple) else [(n.targets[0], n.value)]      # READ, WRITE = perm(..), perm(..)
+    guards = {k.id for n in t.body if isinstance(n, ast.Assign) for k, v in one(n) if isinstance(k, ast.Name) and isinstance(v, ast.Call) and getattr(v.func, "id", "") == "perm"}
     def asks(fn, seen=()) -> bool:
         src = ast.unparse(fn.args)
         if "perm(" in src or "owner_only" in src or any(g in src for g in guards): return True
         deps = [c.args[0].id for c in ast.walk(fn.args) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "Depends" and c.args and isinstance(c.args[0], ast.Name)]
         return any(d in fns and d not in seen and asks(fns[d], (*seen, d)) for d in deps)
     return [d.args[0].value for fn in ast.walk(t) if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) for d in fn.decorator_list
-            if isinstance(d, ast.Call) and d.args and isinstance(d.args[0], ast.Constant) and str(d.args[0].value).startswith("/admin") and not asks(fn)]
+            if isinstance(d, ast.Call) and getattr(d.func, "attr", "") in ("get", "post", "put", "patch", "delete", "api_route", "websocket") and d.args and isinstance(d.args[0], ast.Constant) and str(d.args[0].value).startswith("/admin") and not asks(fn)]
 
 def test_every_admin_route_is_permission_guarded():
     """Static check: each /admin route takes a perm() dependency (or the owner-only guard for the role matrix), itself or through a function it depends on."""

@@ -5,6 +5,7 @@ _first = os.environ.get("VL_CONFTEST_PID") != str(os.getpid()); os.environ["VL_C
 if _first: os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
+os.environ["RANK_COUNTS_SEC"] = "0"      # a test that reacts and looks at the order at once sees its own reaction
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
@@ -81,6 +82,14 @@ def _business_master_on(request, monkeypatch):
     if not (getattr(request.module, "__file__", "") or "").endswith(("test_business_master.py", "test_app_feature_keys.py", "test_released_defaults.py")):
         from app.config_resolver import BASE
         monkeypatch.setitem(BASE["features"], "loopvibBusiness", True)
+
+@pytest.fixture(autouse=True)
+def _payments_active(request, monkeypatch):
+    """features.payments (owner 17 Dec) is the main switch of every payment and OFF by default. The tests of one kind of payment are about that kind, so it is ON for them;
+    tests/test_join_fee.py and the default scans see the real OFF."""
+    if not (getattr(request.module, "__file__", "") or "").endswith(("test_join_fee.py", "test_join_old_accounts.py", "test_pay_shown.py", "test_app_feature_keys.py", "test_released_defaults.py", "test_switches_closed.py")):
+        from app.config_resolver import BASE
+        monkeypatch.setitem(BASE["features"], "payments", True)
 
 @pytest.fixture(autouse=True)
 def _base_change_clears_config_cache(monkeypatch):
@@ -274,3 +283,13 @@ def pytest_runtest_makereport(item, call):
     if _ffmpeg_skip_is_a_failure(report):
         report.outcome = "failed"
         report.longrepr = f"{item.nodeid}: skipped for a missing ffmpeg/ffprobe in CI (CI=true). Install ffmpeg in the workflow; a skip here would hide a video regression."
+
+
+@pytest.fixture(autouse=True)
+def _cash_open(request, monkeypatch):
+    """Cash is OFF at the start (owner, 17 Dec) and has its own switches and highest amount. Tests of orders are about the order, so it is open for them; the tests of the rule itself set their own."""
+    from app import money_pauses as MP
+    from app.config_resolver import BASE
+    if hasattr(MP, "cash_most") and not (getattr(request.module, "__file__", "") or "").endswith(("test_gate_calls.py", "test_join_fee.py", "test_join_old_accounts.py", "test_pay_shown.py", "test_app_feature_keys.py", "test_released_defaults.py", "test_switches_closed.py")):
+        for k in ("cashDelivery", "cashDriver"): monkeypatch.setitem(BASE["features"], k, True)
+        monkeypatch.setattr(MP, "cash_most", lambda db: {k: 10**9 for k in MP.CASH})

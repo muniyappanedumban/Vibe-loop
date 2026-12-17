@@ -17,11 +17,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Index, JSON, String, select, or_
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
+from .config_resolver import BASE
 from .db import Base, get_db
+from .feature_registry import META
 from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["access"])
+BASE["features"].setdefault("accountCard", False); META["accountCard"] = ("core", "vibeloop8", "normal", ["access_v2"])
 ADM = perm("config")
 SUBJECTS = ("user", "account", "creator", "employee", "advertiser", "zone", "group")
 LEVEL = {"user": 1, "account": 1, "creator": 2, "employee": 2, "advertiser": 2, "zone": 3, "group": 4}   # 1 = most specific
@@ -62,7 +65,8 @@ def _switch(db: Session, u: M.User, feature: str, mode: str) -> bool:
     from .entitlements import master_on
     if feature in BASE["features"]:
         from .realtime import feature as f
-        return f(db, u, feature, mode if mode in ("glow", "hush") else None) is True
+        from .feature_registry import PAIRED
+        return f(db, u, feature, mode if mode in ("glow", "hush") and feature in PAIRED else None) is True      # most switches have no Glow and Hush half: asked with one, they always read OFF
     if feature.startswith("addons."):
         from .feature_center import may
         return may(db, u, feature, mode)
@@ -133,6 +137,17 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
     return out(res["allowed"], res["layer"], res["why"], model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=pref)
 
 
+def kept(db: Session, u: M.User, feature: str, mode: str) -> dict | None:
+    """Switched off for everybody, but this person was given it or paid for it: nothing of theirs is deleted, and they read until when it is theirs."""
+    from .entitlements import NS
+    if (r := ruling(db, u, feature, mode)) and r.model in ("free", "partial"): return {"until": r.end_at}
+    if r and r.model == "denied": return None
+    g = ((db.get(M.KV, (NS, u.id)) or M.KV(value={})).value or {}).get(feature) or {}
+    if g and (g.get("until") is None or g["until"] > M.now_ms()): return {"until": g.get("until")}
+    from .routes_subs import FEATURE_KEYS, has_feature
+    return {"until": None} if feature in FEATURE_KEYS and has_feature(db, u, feature) else None
+
+
 def may_give(db: Session, a: M.User, feature: str, model: str, req: Request):
     """Giving away what plans are sold for is a money decision: it needs finance too, with the same identity check. Asked by every way to give a feature."""
     from .entitlements import keys
@@ -152,7 +167,13 @@ def _on(db: Session, u: M.User | None):
 def my_access(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .entitlements import keys
-    return {"mode": mode, "items": [access(db, u, f, mode) for f in sorted(set(keys()) | touched(db, u))]}
+    items = [access(db, u, f, mode) for f in sorted(set(keys()) | touched(db, u))]
+    from .realtime import feature
+    if not feature(db, u, "accountCard"): return {"mode": mode, "items": items}
+    from .people_groups import KINDS, mine
+    for i in items:
+        if i["why"] == "switch_off" and (k := kept(db, u, i["feature"], mode)): i.update(kept=True, endsAt=k["until"])
+    return {"mode": mode, "items": items, "groups": [{"key": g, "name": KINDS[g.split(":")[0]][0]} for g in mine(db, u.id) if not g.startswith("list:")]}      # "list": our team's own names, not for the person
 
 
 class PrefIn(BaseModel): mode: Literal["glow", "hush"]; on: bool
@@ -229,6 +250,21 @@ def end_grant(gid: str, req: Request, b: EndIn | None = None, reason: str | None
     not_own(db, a, g.subject, g.subject_id); may_give(db, a, g.feature, "free", req)      # without this rule, another, free one may count
     g.revoked_at = M.now_ms(); audit(db, a.handle, "access.revoke", f"{gid} {reason[:200]}"); db.commit()
     from .feature_center import forget; forget(g.subject_id); return _gj(g)
+
+
+@router.get("/admin/access/card/{feature}")
+def card(feature: str, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    """One feature on one card: on or off, for whom, from, until, how many, and whether it is asked for first. Only a look: each thing is kept and changed where it always was."""
+    _on(db, a)
+    from . import access_requests as AR, feature_center as FC, feature_schedule as FS
+    from .entitlements import keys
+    from .realtime import feature as on
+    if feature not in FC.ids() and feature not in keys(): raise HTTPException(404, "Feature not found")
+    rule = FC.rules_of(db).get(feature); rule = rule if isinstance(rule, dict) else {}; now = M.now_ms()
+    rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now)).order_by(AccessGrant.at.desc()).limit(100)).all()
+    return {**FC.about(feature, rule), "on": on(db, None, feature) is True if feature in BASE["features"] else None, "alwaysOn": FC.essential(feature), "limits": rule.get("limits") or {}, "rule": bool(rule),
+            "times": [{k: s.get(k) for k in ("on", "startAt", "endAt", "zones")} for s in FS.items(db) if s.get("feature") == feature and (s.get("endAt") or 2**62) > now],
+            "asked": AR.policy(db, feature).model_dump(), "grants": [_gj(g) for g in rows]}
 
 
 @router.get("/admin/access/explain")

@@ -331,7 +331,7 @@ def test_same_request_id_gives_the_same_order(rzp, monkeypatch):
         assert a["orderId"] == b["orderId"] and new == [] and len(n) == 1 and b["payUrl"] == "https://x/g"
         c, new = make(ok, monkeypatch, ref="prd_other"); assert c.status_code == 409 and c.code == "key_reused" and new == []
         p, new = make(ok, monkeypatch, amount=5000); assert p["orderId"] == a["orderId"] and p["amount"] == 4900 and new == []   # a price change keeps the first order
-        PO.request_key.set("tap-00000002"); d, _ = make(ok, monkeypatch); assert d["orderId"] != a["orderId"]
+        PO.request_key.set("tap-00000002"); d, new = make(ok, monkeypatch); assert d["orderId"] == a["orderId"] and new == []      # a second phone: the page that is open (Z6)
         PO.request_key.set("short"); assert make(ok, monkeypatch)[0].status_code == 400
     finally: PO.request_key.reset(tok)
 

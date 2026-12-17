@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import type { GroupKind } from './groupKinds';
 import { MEMBER_PAGE } from './groupMembers';
 import { atMost } from '../lib/nearScreen';
 import { CANT_OPEN } from '../lib/encryptionWords';
@@ -17,11 +18,11 @@ import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
 import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
-import { encryptFor, decrypt, senderState, Enc } from './e2ee';
+import { encryptFor, decrypt, ensureKeys, lockOwn, openOwn, senderState, Enc } from './e2ee';
 import { packMedia, parseMedia, type SealedFile } from './sealMediaCore';
 import type { PickedMedia } from '../lib/media';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
-import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, OLD_PLAIN, outKind, sealBy } from './sealGate';
+import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, NOT_LOCKED, OLD_PLAIN, outKind, sealBy } from './sealGate';
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
@@ -63,10 +64,10 @@ export type CUser = { id: string; handle: string; name: string; hue: number; bio
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
 /** The chat list. A big group brings its first members and memberCount (R164, chat/groupMembers.ts); a server without the members table sends everybody. */
 const CONVS = `/conv?memberLimit=${MEMBER_PAGE}`;
-export type Conv = { /** kept private (privateChatMode): no forward, save or export; who turned it on */ privateMode?: { mine: boolean; by?: string[]; at?: number } | null; /** how many were unread when I opened this group just now (Catch me up) */ openedUnread?: number; /** everybody in a big group, me too; only when `members` is a part of them */ memberCount?: number; /** false: only admins and people they picked post here */ canPost?: boolean; /** this group's admins turned view once off */ noViewOnce?: boolean; moodBubbles?: Record<string, string>; module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; /** "Message yourself": nobody else is in it */ self?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; link?: { until: number; files: boolean; mine: boolean }; archived?: boolean; unread: number; last: { text: string; at: number; from: string; kind?: string } | null };
+export type Conv = { /** the chat of a shop order; store: only for the store's side */ shopOrder?: { order: string; part: string; store: string | null }; /** what the group is, said by its admins (groupKinds) */ kind?: GroupKind; /** kept private (privateChatMode): no forward, save or export; who turned it on */ privateMode?: { mine: boolean; by?: string[]; at?: number } | null; /** how many were unread when I opened this group just now (Catch me up) */ openedUnread?: number; /** everybody in a big group, me too; only when `members` is a part of them */ memberCount?: number; /** false: only admins and people they picked post here */ canPost?: boolean; /** this group's admins turned view once off */ noViewOnce?: boolean; moodBubbles?: Record<string, string>; module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; /** "Message yourself": nobody else is in it */ self?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; link?: { until: number; files: boolean; mine: boolean }; archived?: boolean; unread: number; last: { text: string; at: number; from: string; /** what it is when it has no words (routes_chat.last_kind) */ what?: string; kind?: string } | null };
 export type Msg = { wordLink?: { post: string; by: string; url: string }; sealedOnce?: boolean; automatic?: boolean; selfie?: boolean; round?: boolean; keyState?: 'first' | 'changed'; media?: SealedFile[]; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
-  poll: { /** one answer is right (quizPolls); `right` comes after my own answer */ quiz?: boolean; right?: number; why?: string; q: string; options: { text: string; votes: number; pic?: string | null }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact' | 'album' | 'mood' | 'photoChain' | 'profile' | 'learn'; id: string; title: string; hue: number; gone?: boolean; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
+  poll: { /** one answer is right (quizPolls); `right` comes after my own answer */ quiz?: boolean; right?: number; why?: string; q: string; options: { text: string; votes: number; pic?: string | null }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact' | 'album' | 'mood' | 'photoChain' | 'profile' | 'learn'; id: string; title: string; /** LoopVib's message about a payment: its id in Transactions */ bill?: string; /** a shop order the store accepted */ order?: string; hue: number; gone?: boolean; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
 export type Status = { city?: string; canReact?: boolean; canReply?: boolean; pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
 export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null;
@@ -185,18 +186,25 @@ export const chat = {
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
-  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean } = {}) {
+  async sendEncrypted(convId: string, peerId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) {
     if (feature('sealedSender') && !meta.replyTo && !meta.sendAt && !meta.viewOnce && (await (await import('./sealedSender')).sendSealedSender(peerId, text))) { await withSealedSender(convId); return { keyChanged: false } as any; }   // L1514: without my name, when I hold their key
-    const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
+    const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** features.e2eeMedia: photos/videos sealed on this phone, their keys inside one encrypted message. Needs the network: nothing waits in the outbox with a key in it. */
   async sendEncryptedMedia(convId: string, peerId: string, text: string, list: PickedMedia[], meta: { replyTo?: string; viewOnce?: boolean } = {}) { const me = useSession.getState().activeId; const at = scope();
     const { sealAndUpload } = await import('./sealMedia'); const files: SealedFile[] = [];
     for (const m of list) { files.push(await sealAndUpload(m)); if (!same(at)) throw new Error('Not sent'); }
     const { enc, keyChanged } = await encryptFor(peerId, packMedia(text, files));
     await wrap(once(sendKey(convId, { text: files.map(f => f.url).join(), replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, encFiles: files.map(f => f.url), ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
+  /** Words in an encrypted chat: sent now, or, without a connection, kept locked on this phone in the order they were written. They are encrypted for the others only when they go, so a new security code is still asked about. */
+  async sendOrKeep(convId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean }, now: () => Promise<{ keyChanged?: boolean } | void>): Promise<{ keyChanged?: boolean }> {
+    const mine = scope(), may = !meta.sendAt && !meta.viewOnce, path = `/conv/${convId}/messages`; let id = newMsgId();
+    const keep = () => { const lock = may && same(mine) ? lockOwn(text) : null; if (!lock) return false; enqueue({ id, kind: 'msg', path, body: { id, kind: 'text', lock, ...(meta.replyTo ? { replyTo: meta.replyTo } : {}) }, label: 'Message' }, mine.account); return true; };
+    if (may && textsWaiting(useOutbox.getState().items, mine.account, path).length && keep()) return {};
+    try { return (await now()) ?? {}; } catch (e: any) { id = e?.sendId ?? id; if (isNetworkError(e) && keep()) return {}; throw e; }
+  },
   /** R23 Sealed (v3, Megolm) send: members read from the server (sealToConv). Throws NewDeviceError when someone has a new device. */
-  async sendSealed(convId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean } = {}) { const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
-    const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); },
+  async sendSealed(convId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) { const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
+    const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); },
   /** features.sealedViewOnce: the receiver's "opened" ack. The server deletes the ciphertext and its files; this phone keeps only the tombstone. */
   async ackSealedOnce(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/open`)); useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: dropOnce(s.msgs[convId] ?? [], id) } })); chat.refreshMsg(convId, id).catch(() => {}); },
   async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number; look?: { lens?: string | null; layers?: any[] } | null }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
@@ -224,7 +232,7 @@ export const chat = {
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
-    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
+    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.lock ? openOwn(i.body.lock) ?? '…' : i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
   async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(action === 'react' ? call<any>('POST', `/messages/${id}/react`, body) : action === 'star' ? call<any>('POST', `/messages/${id}/star`, body) : action === 'pin' ? call<any>('POST', `/messages/${id}/pin`, body) : action === 'vote' ? call<any>('POST', `/messages/${id}/vote`, body) : call<any>('POST', `/messages/${id}/open`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
   async edit(convId: string, id: string, text: string) { if (get().msgs[convId]?.find(m => m.id === id)?.enc) throw new Error('An encrypted message can’t be edited'); await mayGoPlain(get().convs.find(c => c.id === convId), 'share');
@@ -302,13 +310,17 @@ useChat.subscribe(st => {
 });
 // Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)
 let asking = false;
+const askList = () => { if (!asking) { asking = true; chat.refreshConvs().then(() => { if (get().convsOf) flush(); }).catch(() => {}).finally(() => { asking = false; }); } return ''; };
+outGate.locked = async it => {
+  const id = it.path.split('/')[2], c = get().convs.find(x => x.id === id), by = sealBy(c); if (feature('e2ee')) await ensureKeys(); const text = openOwn(it.body.lock), m = { replyTo: it.body.replyTo, sendId: it.id };
+  if (!c || !by || text == null) throw new ApiError(409, NOT_LOCKED);
+  try { return await (by === 'v3' ? chat.sendSealed(id, text, m) : chat.sendEncrypted(id, c.members[0].id, text, m)); } catch (e: any) { if (typeof e?.status === 'number') throw e; throw new ApiError(409, e?.message ?? 'Not sent'); }   // a No to a new security code, or a new device: kept and explained, asked again on Retry
+};
 outGate.no = it => {
+  if (it.body?.lock) { if (!get().convsOf) return askList(); const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return s === true ? null : s === false ? NOT_LOCKED : CHAT_UNKNOWN; }
   if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
   if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
-  if (!get().convsOf) {   // after a restart: the chat list first, then the queue
-    if (!asking) { asking = true; chat.refreshConvs().then(() => { if (get().convsOf) flush(); }).catch(() => {}).finally(() => { asking = false; }); }
-    return '';
-  }
+  if (!get().convsOf) return askList();   // after a restart: the chat list first, then the queue
   const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;
 };
 // When the outbox delivers a message, refresh that chat.

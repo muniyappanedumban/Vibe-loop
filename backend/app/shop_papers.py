@@ -10,8 +10,8 @@ from . import csv_safe
 from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
-FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
+NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "quick_cost": "Quick delivery, paid by the store", "extra_most": "Most for night, festival, weather and demand together", "limits": "Order limits", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 
@@ -75,8 +75,8 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
 
 def words(d: dict) -> list[str]:
     """The small lines under the sums, in plain words."""
-    out = [f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
-    if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: what went back to the buyer."]
+    out = [f"LoopVib's fees of {d['order']}" if d.get("month") else f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
+    if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: our fee on what went back to buyers." if d.get("month") else "Less: what went back to the buyer."]
     elif not d["seller"].get("gstin"): out.append("This seller has no GST number. No GST was taken.")
     if d.get("noReturn"): out.append("No return, unless it came damaged, wrong, spoilt or not at all: " + ", ".join(d["noReturn"]))
     return [*out, "TEST: no real payment."] if d["test"] else out
@@ -103,13 +103,13 @@ REPORTS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "collected": ("Payments collected", [_W, _O, _S, ("goods", "Products", "money"), ("delivery", "Delivery", "money"), ("packing", "Packing", "money"), ("buyerFee", "LoopVib fee", "money"), ("total", "Paid", "money"), ("paidBy", "Paid by", "text"), ("state", "State", "text")]),
     "store_sales": ("What stores sold", [_S, ("city", "City", "text"), ("orders", "Orders", "count"), ("sold", "Sold", "money"), ("back", "Money back", "money"), ("net", "Sold, less money back", "money")]),
     "store_fees": ("Fees on sales", [_S, ("sold", "Sold", "money"), _F, _T]),
-    "to_stores": ("Money to stores", [_W, _O, _S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
+    "to_stores": ("Money to stores", [_W, _O, _S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), ("storePays", "Quick delivery the store paid", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_earnings": ("What drivers earned", [_D, ("vehicle", "Vehicle", "text"), ("jobs", "Jobs", "count"), ("earned", "Earned", "money"), ("tips", "Tips", "money"), ("cash", "Cash still with the driver", "money")]),
     "to_drivers": ("Money to drivers", [_W, _D, ("job", "Job", "text"), ("earned", "Earned", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_deductions": ("Taken from drivers", [_W, _D, ("why", "Why", "text"), ("amount", "Amount", "money"), ("decidedBy", "Decided by", "text"), ("givenBack", "Given back", "money")]),
     "opening": ("Opening amounts", [_W, ("who", "Who", "text"), ("what", "What", "text"), ("amount", "Paid", "money"), ("tax", "GST inside", "money"), ("back", "Given back", "money")]),
     "plans": ("Plans", [_W, ("who", "Who", "text"), ("plan", "Plan", "text"), ("until", "Until", "time"), ("amount", "Paid", "money"), ("tax", "GST inside", "money")]),
-    "delivery": ("Delivery", [("city", "City", "text"), ("service", "How", "text"), ("jobs", "Jobs", "count"), ("amount", "Paid by buyers", "money"), ("toDriver", "To drivers", "money"), ("left", "Left for us", "money")]),
+    "delivery": ("Delivery", [("city", "City", "text"), ("service", "How", "text"), ("jobs", "Jobs", "count"), ("amount", "Paid by buyers", "money"), ("stores", "Paid by stores", "money"), ("toDriver", "To drivers", "money"), ("left", "Left for us", "money")]),
     "courier": ("Parcels", [_W, _O, ("courier", "Courier", "text"), ("amount", "Paid by buyers", "money"), ("cost", "To the courier", "money"), ("left", "Left for us", "money")]),
     "printing": ("Xerox and printing", [_S, ("pages", "Pages", "count"), ("sold", "Sold", "money"), _F, _T]),
     "lift_driver": ("My lifts", [_W, ("number", "Lift", "text"), ("km", "Km", "count"), ("fare", "Fare, to you", "money"), ("driverFee", "LoopVib fee", "money"), ("driverGst", "GST inside the fee", "money"), ("tip", "Thank-you, to you", "money")]),

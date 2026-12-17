@@ -2,6 +2,9 @@
  "*:AccessAsks": [
   "Withdraw"
  ],
+ "*:AccountAccess": [
+  "What I can do"
+ ],
  "*:AccountMode": [
   "Both",
   "Cancel",
@@ -76,6 +79,13 @@
   "Remove item",
   "Settled",
   "Try again"
+ ],
+ "*:AdsPlan": [
+  "Ads Manager plan",
+  "Go on with the payment",
+  "Look again",
+  "Make a campaign",
+  "Your campaigns, results and bills"
  ],
  "*:AffiliateLinks": [
   "Affiliate links",
@@ -716,6 +726,7 @@
   "Back to the call",
   "Clean the board",
   "Close the board",
+  "Confirm this phone",
   "Draw together",
   "Open a board",
   "Save as a picture",
@@ -727,15 +738,37 @@
   "Open",
   "Save note"
  ],
+ "*:BrandDeals": [
+  "Add a line",
+  "Brand enquiries",
+  "Cancel",
+  "Change",
+  "Close",
+  "I agree",
+  "More (optional)",
+  "My rate card",
+  "No, thanks",
+  "Prepare a quotation",
+  "Profile",
+  "Read the agreement",
+  "Remove this line",
+  "Save",
+  "Save or share",
+  "Send quotation",
+  "Take it back"
+ ],
  "*:BrandDrops": [
   "Post alerts on",
   "Tell me about new drops"
  ],
  "*:BrandEnquiry": [
   "Decline",
+  "My rate card",
+  "Quotations",
   "Reply by email",
   "Send enquiry",
-  "Spam"
+  "Spam",
+  "Write a quotation"
  ],
  "*:Brands": [
   "All",
@@ -761,6 +794,8 @@
   "Add photo",
   "Change photo",
   "Delete",
+  "I am coming",
+  "I can’t come",
   "Post update",
   "Set my state"
  ],
@@ -853,6 +888,7 @@
   "Cancel",
   "Change",
   "Choose how it comes",
+  "Choose how to pay",
   "Continue",
   "Keep shopping",
   "Look around",
@@ -923,6 +959,26 @@
   "Find people",
   "Plan a call",
   "Try again"
+ ],
+ "*:CampaignParts": [
+  "Agree",
+  "Apply",
+  "Back",
+  "Details",
+  "Give stars",
+  "I want to do this",
+  "Invite a creator",
+  "Less",
+  "Make an offer",
+  "Make another offer",
+  "No, thank you",
+  "Send",
+  "Send the invitation",
+  "Send the offer",
+  "Show more",
+  "Try again",
+  "We do not agree",
+  "Yes, tell me more"
  ],
  "*:CampusBuzz": [
   "Find",
@@ -1063,6 +1119,7 @@
   "Export chat (PDF)",
   "Find",
   "Find messages",
+  "Follow your order",
   "Forward",
   "From Glow",
   "Gallery · up to 10",
@@ -1105,6 +1162,8 @@
   "None",
   "Off",
   "Once",
+  "Open the bill",
+  "Open the payment",
   "Open the view-once message",
   "Open Zap",
   "Order together",
@@ -1113,7 +1172,6 @@
   "Pacts",
   "Party Chat · vanishes in 24h",
   "Paste",
-  "Pay now (UPI or card)",
   "Photo · crop first",
   "Photo chain",
   "Photo sticker",
@@ -1315,6 +1373,12 @@
   "Tick the people to find",
   "Try again"
  ],
+ "*:ContinueRow": [
+  "Clear this list",
+  "Switch off for me",
+  "Take away from this list",
+  "Try again"
+ ],
  "*:CreatorBooks": [
   "Add cost",
   "Earlier",
@@ -1467,7 +1531,6 @@
   "Send them my place",
   "Send to LoopVib",
   "Set a goal",
-  "Show me the way",
   "Something feels wrong",
   "Take a photo",
   "Take another one",
@@ -1636,6 +1699,15 @@
   "Wellbeing",
   "What uses your data"
  ],
+ "*:FamilyPeople": [
+  "Ask",
+  "Ask for help",
+  "Leave",
+  "No",
+  "Share places in my plan",
+  "Take off",
+  "Yes"
+ ],
  "*:FavMojis": [
   "Add to favourites",
   "All BubbleMojis",
@@ -1685,6 +1757,7 @@
   "My wishes",
   "Parcels",
   "Print and Xerox",
+  "See all products",
   "Shops near me",
   "Show products",
   "Use where I am",
@@ -1977,6 +2050,66 @@
   "Remove",
   "Show PIN codes"
  ],
+ "*:HomeMore": [
+  "Add a cost or receipt",
+  "Ask the customer",
+  "Ask them",
+  "Call it off, nothing to pay",
+  "Change the limit",
+  "Close",
+  "From my photos",
+  "Go on",
+  "I am late",
+  "I can’t",
+  "I didn’t get this",
+  "I didn’t pay this",
+  "Keep the old time",
+  "Look again",
+  "Look for another one",
+  "No",
+  "Pause the work",
+  "Photo of the receipt",
+  "Save",
+  "See the price",
+  "Show the customer where I am",
+  "Somebody needs you",
+  "Today",
+  "Use where I am",
+  "Where I am now",
+  "Yes, I come",
+  "Yes, the new time",
+  "Yes, they are here"
+ ],
+ "*:HomeServices": [
+  "Anyone",
+  "Back",
+  "Call 112",
+  "Chat",
+  "Choose",
+  "Chosen",
+  "Close",
+  "Earn as a helper, cook or guide",
+  "Everybody",
+  "Find somebody",
+  "Gate pass",
+  "Help in danger",
+  "Men",
+  "My visits",
+  "Name, photo, papers, hours",
+  "Note it",
+  "One less",
+  "One more",
+  "Open in the map",
+  "Receipt",
+  "Save",
+  "Send",
+  "Something is wrong",
+  "Today",
+  "Use where I am",
+  "Visits",
+  "Women",
+  "Work out the price again"
+ ],
  "*:HomeWidget": [
   "Add to home screen"
  ],
@@ -2092,6 +2225,25 @@
   "Close",
   "Next Blink"
  ],
+ "*:Institutions": [
+  "A parent or guardian says yes first",
+  "All my places",
+  "Ask them",
+  "End",
+  "Join",
+  "Leave",
+  "Manage",
+  "No",
+  "Save",
+  "Search",
+  "Send",
+  "Show more",
+  "Take back",
+  "Yes",
+  "Yes, they belong here",
+  "Your parent or guardian said yes",
+  "Your place isn’t here? Ask for an account"
+ ],
  "*:Jobs": [
   "✓ I agree to share my professional profile with this employer",
   "Accept",
@@ -2158,11 +2310,15 @@
   "Up"
  ],
  "*:LearnRoute": [
+  "Add a file",
   "Add to my route",
   "Open the route in Maps",
   "Remove from my route",
   "Remove from saved",
-  "Save"
+  "Save",
+  "Save the certificate",
+  "Send for a check",
+  "Take it back"
  ],
  "*:LeaveDialog": [
   "Leave",
@@ -2195,13 +2351,13 @@
   "Send",
   "Send a parcel",
   "Share my way",
-  "Shop",
   "Show more",
   "Show who goes my way",
   "Smaller map",
   "Something is wrong",
   "The driver didn’t come",
-  "Today"
+  "Today",
+  "VIBE STORE"
  ],
  "*:LiftDoor": [
   "Find a lift",
@@ -2236,7 +2392,6 @@
   "See the parcel",
   "Send to LoopVib",
   "Show it to people on my way",
-  "Show me the way",
   "Something is wrong",
   "Take this photo away",
   "Take this vehicle away",
@@ -2356,6 +2511,11 @@
   "Accept",
   "No thanks",
   "Try again"
+ ],
+ "*:LoopPassport": [
+  "Creator Passport",
+  "Gaming Passport",
+  "Share profile link"
  ],
  "*:LoopSessions": [
   "Accept",
@@ -2564,12 +2724,10 @@
   "Change",
   "Close",
   "Close it",
-  "Join",
   "Keep it",
   "New tier",
   "Open again",
   "Save",
-  "Upgrade",
   "Yes, cancel"
  ],
  "*:MemeMaker": [
@@ -2990,6 +3148,22 @@
   "Tap to agree",
   "Withdraw"
  ],
+ "*:MyWork": [
+  "Add a photo of the bill",
+  "Ask for leave",
+  "Done",
+  "I am here",
+  "I leave now",
+  "I spent money",
+  "No, thank you",
+  "Save",
+  "Send",
+  "Take back",
+  "Take back my yes",
+  "The bill is added",
+  "Today",
+  "Yes, I join"
+ ],
  "*:NammaVoice": [
   "More",
   "Stop and post"
@@ -3085,6 +3259,9 @@
   "Take a photo",
   "Try again"
  ],
+ "*:OrderStrip": [
+  "Order"
+ ],
  "*:Orders": [
   "Add a photo or video",
   "Ask LoopVib staff",
@@ -3097,7 +3274,6 @@
   "Order again",
   "Pay now",
   "Play while you wait",
-  "Save the PDF",
   "See it on the map",
   "Send",
   "Something wrong?",
@@ -3257,9 +3433,10 @@
  "*:PaySheet": [
   "Close",
   "Close payment",
-  "Pay with UPI app"
+  "I paid on the other phone"
  ],
  "*:Payments": [
+  "My purchases",
   "See my plan",
   "See the plans",
   "Try again"
@@ -3408,7 +3585,6 @@
  ],
  "*:PlanBuy": [
   "Check the code",
-  "Get the pass",
   "Have a code?"
  ],
  "*:PlanPause": [
@@ -3445,6 +3621,9 @@
   "Clear this list",
   "Sound and picture",
   "Videos and songs on this phone"
+ ],
+ "*:PlaylistPart": [
+  "Play all"
  ],
  "*:PostArchive": [
   "Show on profile again"
@@ -3490,6 +3669,17 @@
  ],
  "*:PostSelfie": [
   "React with a selfie"
+ ],
+ "*:PostTerms": [
+  "Ask to use it",
+  "I agree, ask the author",
+  "I have the money",
+  "Offer it",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Stop offering",
+  "Take it back"
  ],
  "*:PosterMaker": [
   "Change photo",
@@ -3756,6 +3946,22 @@
   "Try again",
   "Type instead",
   "Yes, save it"
+ ],
+ "*:RajiTaskList": [
+  "Cancel",
+  "Change",
+  "Go on",
+  "Look",
+  "More (optional)",
+  "No deadline",
+  "Off",
+  "On",
+  "Pause",
+  "Remove",
+  "Save",
+  "Save the times",
+  "Start again",
+  "Try again"
  ],
  "*:RajiYes": [
   "Delete all receipts",
@@ -4065,6 +4271,7 @@
   "My bookings",
   "One less",
   "One more",
+  "Open",
   "Remove",
   "Save",
   "Say yes",
@@ -4161,6 +4368,7 @@
  "*:ShopVehicles": [
   "Add a picture",
   "Add a vehicle",
+  "Ask for this vehicle",
   "Cancel",
   "Change",
   "Change picture",
@@ -4365,6 +4573,19 @@
  "*:StateDropdown": [
   "Close"
  ],
+ "*:Stays": [
+  "All",
+  "Another place",
+  "Find",
+  "Less",
+  "More",
+  "My travel requests",
+  "Near me",
+  "Open the business",
+  "Send the request",
+  "Today",
+  "With an offer"
+ ],
  "*:StepUpHost": [
   "Cancel",
   "Confirm",
@@ -4394,6 +4615,10 @@
   "Stop it",
   "Take this place",
   "Video"
+ ],
+ "*:StoreDriver": [
+  "Bigger map",
+  "Smaller map"
  ],
  "*:StoreHome": [
   "1 new order",
@@ -4446,6 +4671,7 @@
   "Open the order",
   "PDF",
   "Percent off",
+  "Picture",
   "Reports",
   "Rupees off",
   "Save",
@@ -4630,6 +4856,9 @@
   "Not now",
   "Post as Moods"
  ],
+ "*:StudioPlayer": [
+  "Tap what the film should follow"
+ ],
  "*:StudioProjects": [
   "Cancel",
   "Delete",
@@ -4804,6 +5033,19 @@
   "Started",
   "Tap again to remove"
  ],
+ "*:Transactions": [
+  "Check or try again",
+  "Details and refunds",
+  "Month before",
+  "My bills",
+  "Next month",
+  "Older payments",
+  "Open",
+  "Save",
+  "Send",
+  "Send in Hush",
+  "Share"
+ ],
  "*:TransitLines": [
   "Close this line",
   "Show all stops",
@@ -4818,6 +5060,40 @@
   "All India",
   "Close",
   "Find"
+ ],
+ "*:TravelListings": [
+  "Add a picture",
+  "Cancel",
+  "Change",
+  "Hide for now",
+  "Place is set. Set again",
+  "Remove",
+  "Remove the last picture",
+  "Requests of customers",
+  "Save",
+  "Show again",
+  "Tap again to remove",
+  "Use this place"
+ ],
+ "*:TravelRequests": [
+  "Add damage",
+  "Back",
+  "Call it off",
+  "Change",
+  "Did not come",
+  "Finished",
+  "Open the business",
+  "Remove",
+  "Remove the last photo",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Send",
+  "Show more",
+  "Take a photo",
+  "This is right",
+  "This isn't right",
+  "Write it down"
  ],
  "*:TrayGrid": [
   "Done",
@@ -4956,8 +5232,7 @@
   "Withdraw"
  ],
  "*:WorkFee": [
-  "I’ve paid: send it",
-  "Pay and send"
+  "I’ve paid: send it"
  ],
  "*:WorldWindow": [
   "Drop",
@@ -4992,7 +5267,9 @@
   "Unlock"
  ],
  "*:bits": [
-  "Is it about an order?"
+  "Hide the GST",
+  "Is it about an order?",
+  "Show the GST"
  ],
  "*:bizTools": [
   "Ad pictures",
@@ -5148,6 +5425,7 @@
   "Ad groups",
   "Ad picture",
   "Add",
+  "Add a part",
   "Add an ad group",
   "Add branch",
   "Add brand",
@@ -5204,6 +5482,7 @@
   "Disconnect",
   "Dismiss",
   "Dispute",
+  "Don’t publish it",
   "Download list",
   "Draft with RAJI",
   "Duplicate",
@@ -5229,6 +5508,7 @@
   "Get ideas from RAJI",
   "Get web link",
   "Give it back",
+  "Go on with the payment",
   "Go to my company’s sign-in",
   "Hide",
   "Hide the page",
@@ -5243,6 +5523,8 @@
   "Keep for later",
   "Keep the old key",
   "Load more",
+  "Look again",
+  "Make a campaign",
   "Make a Hush group for this form",
   "Make a key",
   "Make a new key",
@@ -5283,12 +5565,14 @@
   "Refresh wallet",
   "Refuse",
   "Remove",
+  "Remove it",
   "Remove photo",
   "Remove the area",
   "Remove the times",
   "Remove this",
   "Remove this font",
   "Remove this group",
+  "Remove this part",
   "Remove this photo",
   "Remove words",
   "Rename",
@@ -5314,6 +5598,7 @@
   "Save payment",
   "Save picture",
   "Save settings",
+  "Save the draft",
   "Save to my library",
   "Save video",
   "Save words",
@@ -5333,6 +5618,7 @@
   "Send reply",
   "Send request",
   "Send test",
+  "Send to be checked",
   "Send to support",
   "Set a budget",
   "Set new password",
@@ -5352,6 +5638,7 @@
   "Sign out all other devices",
   "Sign out everywhere",
   "Smaller circle",
+  "Speak",
   "Start again",
   "Start fresh",
   "Start over",
@@ -5361,6 +5648,7 @@
   "Start Trustcheck",
   "Stop",
   "Stop all parts",
+  "Stop and ask",
   "Stop the test",
   "Submit for review",
   "Switch business",
@@ -5368,6 +5656,7 @@
   "Take away",
   "Take back",
   "Take back open invitations",
+  "Take it back to change it",
   "Take the mark off this ad",
   "This month",
   "Try again",
@@ -5380,6 +5669,7 @@
   "Use",
   "Use a code or password instead",
   "Use a password instead",
+  "Use again",
   "Use code",
   "Use my location",
   "Use the standard look",
@@ -5529,6 +5819,7 @@
   "Map data credit",
   "Open in Google Maps",
   "Open now",
+  "Parking you can ask for",
   "Remove from phone",
   "Rent given",
   "Save",
@@ -5600,6 +5891,7 @@
   "Switch"
  ],
  "CreatorTeam": [
+  "Creators I look after",
   "Invite",
   "Leave",
   "No thanks",
@@ -5672,6 +5964,7 @@
   "Creator Passport",
   "Glow photo",
   "Hush photo",
+  "LoopVib Passport",
   "Media preferences",
   "Profile video · set",
   "Remove",
@@ -5798,7 +6091,8 @@
  "GuardianConsent": [
   "Approve",
   "Send a new code",
-  "Send code to them"
+  "Send code to them",
+  "Take it back"
  ],
  "Highlights": [
   "Delete",
@@ -5811,21 +6105,31 @@
   "Approve",
   "Ask",
   "Ask about your company",
+  "Check what RAJI will fill",
+  "Clear this list",
+  "Close",
   "Company",
   "Don't show this line",
+  "Fill a form",
   "Find people",
+  "Find the boxes",
   "Glowplus · time capsules, thanks →",
+  "Go on in my browser",
   "Load older posts",
   "Look further back",
   "Messages",
   "Open creator insights",
   "Open Daily Spark",
+  "Open the page",
+  "Read the page",
   "Refuse",
   "Send for review",
   "Show more",
   "Start paused parts",
   "Stop all parts",
+  "Stop now",
   "Take back",
+  "Yes, fill these boxes",
   "Your company",
   "Your profile"
  ],
@@ -5921,6 +6225,29 @@
   "Share my invite",
   "Take it back"
  ],
+ "JoinFee": [
+  "Add my ID proof",
+  "Ask a parent",
+  "Change my phone number",
+  "Check again",
+  "Continue",
+  "Delete my account",
+  "Get my data",
+  "Go on without it",
+  "Go to home",
+  "I am in danger",
+  "I can’t pay",
+  "I have read and agree to",
+  "I want my money back",
+  "Money was taken, but my account isn’t open",
+  "Open the payment page again",
+  "Safe Arrival",
+  "See the bill",
+  "Sign out",
+  "Take the code off",
+  "Try again",
+  "Use the code"
+ ],
  "Kudos": [
   "Send kudos"
  ],
@@ -5936,6 +6263,7 @@
   "Done",
   "Find the action",
   "Find the answer",
+  "Folders",
   "Invite",
   "Learn RAJI",
   "Leave this team",
@@ -6237,12 +6565,15 @@
   "Share profile link"
  ],
  "PaymentResult": [
+  "Ask RAJI about this payment",
   "Check again",
   "Help with this payment",
   "Open as PDF",
   "Open payment again",
   "Proforma invoice (PDF)",
-  "Try again"
+  "See your order",
+  "Try again",
+  "Write to our team"
  ],
  "Payout": [
   "Max",
@@ -6282,7 +6613,6 @@
   "Use my PIN"
  ],
  "ProductView": [
-  "Buy",
   "Get it",
   "Open your file",
   "Post review"
@@ -6328,10 +6658,12 @@
   "Try again"
  ],
  "SaveStack": [
+  "Close the playlist",
   "Create",
   "Done",
   "Leave",
   "Open the board",
+  "Play its videos",
   "Share with friends"
  ],
  "Scheduled": [
@@ -6352,8 +6684,17 @@
  "Search": [
   "★ Saved — tap to remove",
   "☆ Save this search",
+  "Add a line",
+  "Add a place",
+  "Add a supplier",
+  "Back to the list",
+  "Call",
   "Clear search",
-  "Try again"
+  "Remove",
+  "Remove this line",
+  "Save",
+  "Try again",
+  "Yes, remove it"
  ],
  "SecurityCenter": [
   "Account activity",
@@ -6433,7 +6774,6 @@
  ],
  "Stash": [
   "+ Sell",
-  "Buy",
   "Close",
   "Get",
   "My purchases",

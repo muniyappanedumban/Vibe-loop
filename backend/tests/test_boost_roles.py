@@ -167,7 +167,10 @@ def _doors(root):
 
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
-SHOP_DOORS = [
+SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
+    # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
+    "home_services.py:gate_pass /home/bookings/{bid}/pass", "home_services.py:move /home/bookings/{bid}/{step}", "home_services.py:one /home/bookings/{bid}", "home_services.py:page /home/stores/{sid}", "home_services.py:put_page /home/stores/{sid}", "home_services.py:receipt /home/bookings/{bid}/receipt",
+    
     # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
     "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
     # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches
@@ -196,12 +199,14 @@ SHOP_DOORS = [
     "shop_reading.py:read_slip /shop/stores/{sid}/slip/read", "shop_reviews.py:answer /shop/stores/{sid}/reviews/{rid}/answer", "shop_reviews.py:of_store /shop/stores/{sid}/reviews",
     "shop_reviews.py:reviews /shop/products/{pid}/reviews", "shop_reviews.py:write /shop/products/{pid}/reviews", "shop_send.py:choice /shop/sends/{pid}/choice", "shop_send.py:counters /shop/stores/{sid}/counters",
     "shop_send.py:get_days /shop/stores/{sid}/send-days", "shop_send.py:get_send /shop/sends/{pid}", "shop_send.py:got /shop/sends/{pid}/got", "shop_send.py:put_days /shop/stores/{sid}/send-days",
-    "shop_send.py:sent /shop/sends/{pid}/sent", "shop_store_tools.py:busy /shop/stores/{sid}/kitchen/busy", "shop_store_tools.py:cook /shop/stores/{sid}/kitchen", "shop_store_tools.py:finished /shop/stores/{sid}/kitchen/finished",
+    "shop_more.py:more /shop/stores/{sid}/products/{pid}/more", "shop_more.py:set_more /shop/stores/{sid}/products/{pid}/more", "shop_send.py:sent /shop/sends/{pid}/sent", "shop_store_tools.py:busy /shop/stores/{sid}/kitchen/busy", "shop_store_tools.py:cook /shop/stores/{sid}/kitchen", "shop_store_tools.py:finished /shop/stores/{sid}/kitchen/finished",
     "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
     "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
     "shop_store_tools.py:today /shop/stores/{sid}/today",
     # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
     "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
+    # read by vibeloop4, 17 Dec: shop_base.store_of with the "accounts" role first
+    "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():

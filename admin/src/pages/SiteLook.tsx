@@ -7,15 +7,17 @@ import { api } from '../api';
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
 const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[] };
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] };
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
-const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Home: screens title'],
+const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Features: screens title'],
   ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Videos title'],
   ['home.loopsLead', 'Home: Videos text'], ['home.hoodsTitle', 'Home: Local groups title'], ['home.hoodsLead', 'Home: Local groups text'], ['home.rajiTitle', 'Home: RAJI title'], ['home.rajiLead', 'Home: RAJI text'], ['home.myDayTitle', 'Home: My Day title'], ['home.myDayLead', 'Home: My Day text'], ['home.whoTitle', 'Home: makers and business title'],
   ['home.safetyTitle', 'Home: safety title'], ['home.howTitle', 'Home: how it works title'], ['home.valuesTitle', 'Home: promises title'], ['home.langTitle', 'Home: language title'],
   ['home.langLead', 'Home: language text'], ['features.title', 'Features page: title'], ['features.lead', 'Features page: text'], ['company.privacyTitle', 'Safety page: title'],
   ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title']];
+/** The parts the landing website tells about: landing/src/content/features.ts, the same list (a test compares them). true: it follows a switch of the app. */
+export const PARTS: [string, string, boolean][] = [['glow', 'Glow', false], ['hush', 'Hush', false], ['blinks', 'Stories', false], ['loops', 'Videos', false], ['raji', 'RAJI', true], ['my-day', 'My Day', true], ['travel', 'Travel guide', true], ['hoods', 'Local groups', false], ['moods', 'Moods', false], ['vibe-studio', 'Create', false], ['festcraft', 'Festcraft', false], ['vault', 'Hideaway', false], ['echo', 'Voice replies', false], ['feed-dial', 'Feed settings', false], ['personas', 'Facets', false], ['wellbeing', 'Wellbeing', false], ['shop', 'Shop', true], ['home-services', 'Home services', true], ['lift', 'Lift', true], ['vibe-map', 'VibeMap', true], ['watch-together', 'Watch together', true], ['games', 'Games', true], ['shared-board', 'Shared board', true], ['colleges', 'Colleges', true], ['pets', 'Pet Corner', true], ['circuit-mode', 'Circuit Mode', true], ['scam-shield', 'Family Scam Shield', true], ['elder-mode', 'Elder Mode', true], ['passport', 'LoopVib Passport', true], ['bills', 'Transactions and bills', true], ['creator-campaigns', 'Creator campaigns', true], ['business-api', 'Business Messaging API', true]];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
 const day = (t: number | null) => (t ? new Date(t + 19_800_000 - 1).toISOString().slice(0, 10) : '');      // the last day it is shown, India time
 
@@ -65,7 +67,7 @@ export function SiteLook() {
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card><EnquiryBands /></>;
+  </Card><EnquiryBands /><CreatorDeals /></>;
 }
 
 /** B30: the landing website's text and feature words. Empty keeps the text the website was built with; plain text only. */
@@ -83,8 +85,10 @@ function LandingText({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
         <button className="btn sm ghost" onClick={() => { const n = { ...f }; delete n[k]; up({ features: n }); }}>Remove</button></div>)}
       <span className="row" style={{ gap: 8 }}><input aria-label="Feature name" placeholder="glow" value={slug} maxLength={41} onChange={e => setSlug(e.target.value.toLowerCase())} />
         <button className="btn sm ghost" disabled={!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug) || slug in f} onClick={() => { setF(slug, {}); setSlug(''); }}>Change a feature's words</button></span>
-      <label className="small">Features left out of the lists (names, separated by commas) <input value={(v.hideFeatures ?? []).join(', ')} style={{ width: 320 }}
-        onChange={e => up({ hideFeatures: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></label>
+      <b>What the website says about each part</b> <span className="muted small">"By its switch": while the part is off in the app, the website says it is being switched on step by step; it never speaks of an OFF part as if it worked today.</span>
+      {PARTS.map(([k, name, sw]) => <label key={k} className="small">{name} <select value={(v.hideFeatures ?? []).includes(k) ? 'hide' : (v.stepFeatures ?? []).includes(k) ? 'step' : 'on'}
+        onChange={e => { const x = e.target.value; const without = (l?: string[]) => (l ?? []).filter(y => y !== k); up({ hideFeatures: x === 'hide' ? [...without(v.hideFeatures), k] : without(v.hideFeatures), stepFeatures: x === 'step' ? [...without(v.stepFeatures), k] : without(v.stepFeatures) }); }}>
+        <option value="on">{sw ? 'By its switch' : 'Shown'}</option>{sw ? <option value="step">Being switched on step by step</option> : null}<option value="hide">Hidden</option></select></label>)}
     </div></details>;
 }
 
@@ -108,6 +112,27 @@ function EnquiryBands() {
       <label className="small"><input type="checkbox" checked={!hidden.includes(b)} onChange={e => setHidden(e.target.checked ? hidden.filter(x => x !== b) : [...hidden, b])} /> Offered</label></span>)}
     <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
       <button className="btn sm" disabled={reason.trim().length < 5} onClick={save}>Save</button></span>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card>;
+}
+
+/** RAJI platform rows M5 and M10: how long a quotation stays open, the words under every agreement, and the smallest group in "Creators like you". */
+function CreatorDeals() {
+  const { Card } = KIT; const [d, setD] = useState<{ days: string; note: string; min: string; lowest: number } | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const load = () => Promise.all([api<{ days: number; note: string }>('/admin/brand-enquiries/deals'), api<{ min: number; lowest: number }>('/admin/similar-creators')]).then(([a, b]) => setD({ days: String(a.days), note: a.note, min: String(b.min), lowest: b.lowest })).catch(e => setMsg((e as Error).message));
+  useEffect(() => { void load(); }, []);
+  if (!d) return <Card title="Quotations and creator groups"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
+  const ok = reason.trim().length >= 5 && +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
+  const save = async () => { setMsg(null); const r = reason.trim();
+    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved.'); }
+    catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Quotations and creator groups">
+    <p className="muted small">A creator and a brand agree in plain words; the brand pays the creator directly. Ask a lawyer to read your own line before you add it.</p>
+    <label className="lbl">A quotation stays open for this many days <input className="narrow" type="number" min={1} max={365} value={d.days} onChange={e => setD({ ...d, days: e.target.value })} /></label>
+    <label className="lbl">Your own line under every new agreement (optional) <textarea rows={3} maxLength={600} value={d.note} style={{ width: '100%' }} onChange={e => setD({ ...d, note: e.target.value })} /></label>
+    <label className="lbl">Show "Creators like you" only for groups of at least this many (never under {d.lowest}) <input className="narrow" type="number" min={d.lowest} value={d.min} onChange={e => setD({ ...d, min: e.target.value })} /></label>
+    <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+      <button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></span>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }

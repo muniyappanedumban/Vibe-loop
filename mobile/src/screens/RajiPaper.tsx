@@ -9,6 +9,7 @@ import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { Btn, Chip, Field, Header, Row, Screen } from '../components/UI';
 import { paperAt, paperDay } from '../lib/rajiTalk';
+import { RajiPaperDrafts } from '../components/RajiPaperDrafts';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 
@@ -37,6 +38,7 @@ export function RajiPaper({ navigation }: any) {
       {saved != null ? <Card><Row icon="check" title={$t(K + 'saved', 'RAJI reminds you')} sub={dateTime(saved)} onPress={() => navigation.navigate('RjiTasks')} /></Card> : null}
       {p.text ? <Card><Row icon="text" title={all ? $t(K + 'hide', 'Hide the words') : $t(K + 'show', 'Show the words on the paper')} onPress={() => setAll(!all)} />{all ? <Text selectable style={[T.small, { marginTop: S.sm }]}>{p.text}</Text> : null}
         {keepOn ? <Row icon={kept ? 'check' : 'bookmark'} title={kept ? $t(K + 'kept', 'Kept in your notes') : $t(K + 'keep', 'Keep the words in my notes')} sub={kept ? $t(K + 'keptfind', 'Ask RAJI tools to find it later, in your own words.') : undefined} onPress={kept ? undefined : keep} /> : null}</Card> : null}
+      {p.read ? <RajiPaperDrafts paper={p} navigation={navigation} /> : null}
       <Text style={T.small}>{$t(K + 'check', 'Please check the date and the amount. RAJI never pays a bill by itself.')}</Text></> : null}
     {busy || err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginVertical: S.sm }, err ? { color: C.pink } : null]}>{busy || err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn kind={p ? 'ghost' : undefined} title={p ? $t(K + 'another', 'Another paper') : $t(K + 'take', 'Take a photo')} disabled={!!busy || !online()} onPress={() => take('camera')} /><Btn kind="ghost" title={$t(K + 'choose', 'Choose a photo')} disabled={!!busy || !online()} onPress={() => take('gallery')} /></View>

@@ -37,6 +37,17 @@ WORDS = {
     "ads.paused": ("A campaign stopped for lack of money", "Campaign paused: add money", "“{campaign}” couldn't start: the wallet (or your monthly spend limit) doesn't cover {amount}. Top up, then resume it."),
     "ads.budget": ("A campaign used 80% of its budget (features.moneyReminders)", "Most of your ad budget is used", "“{campaign}” has spent {spent} of {budget}."),
     "quote.ending": ("A price quote is about to end (features.moneyReminders)", "Your price is about to end", "The price of {amount} is held for {minutes} more minutes."),
+    # account_notices.py (features.accountNotices)
+    "account.stopped": ("An account was stopped by staff", "Your LoopVib account is stopped", "Open the app to read why and to ask us to look again. {until}"),
+    "account.back": ("A stopped account was opened again", "Your account is open again", "You can use LoopVib as before."),
+    "benefit.on": ("A special account or benefit started", "{name} is on for your account", "{until}"),
+    "benefit.soon": ("A special account or benefit ends soon", "{name} ends soon", "It ends on {date}."),
+    "benefit.off": ("A special account or benefit ended", "{name} has ended", "What you paid for until a date stays until that date."),
+    "coupon.on": ("A coupon was given to a person", "You have a coupon: {name}", "Use it until {date}."),
+    "invite.work": ("A brand invites a person to work together", "{name} invites you", "Read what it is about and say yes or no."),
+    "booking.yes": ("A booking was confirmed", "Your booking is confirmed", "{name}, {date}."),
+    "invoice.ready": ("An invoice can be opened", "Your invoice is ready", "Number {number}."),
+    "team.news": ("A team gets news from its business", "News from {name}", "{text}"),
 }
 def rs(paise: int) -> str: return f"₹{paise / 100:g}"
 

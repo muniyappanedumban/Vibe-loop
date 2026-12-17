@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Card, LoadState, Row, Screen } from '../../components/UI';
+import { Card, Chip, LoadState, Row, Screen } from '../../components/UI';
 import { Icon, type IconName } from '../../components/Icon';
 import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
@@ -81,10 +81,13 @@ export function Products({ items, navigation, row }: { items: Product[]; navigat
 }
 
 /** Every charge on its own line; nothing is hidden in the total. */
-export function Costs({ costs, total, gst, name }: { costs: Cost[]; total: number; gst?: boolean; name?: string }) {
+/** split: the same sum before GST and the GST in it, opened with one press. The price to pay never changes with it. */
+export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total: number; gst?: boolean; name?: string; split?: { before: number; tax: number } | null }) {
+  const [open, setOpen] = useState(false); const small = (a: string, n: number) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={T.small}>{a}</Text><Text style={T.small}>{inr(n)}</Text></View>;
   return <Card style={{ gap: 8 }}>
     {costs.map(c => <View key={c.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{c.name}</Text><Text style={{ color: C.ink, fontWeight: '600' }}>{c.amount < 0 ? `−${inr(-c.amount)}` : inr(c.amount)}</Text></View>)}
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{name ?? $t('app.shop.to_pay', 'To pay')}</Text>{gst ? <Text style={T.small}>{$t('app.shop.gst_in', 'GST included')}</Text> : null}</View><Text style={[bold(), { fontSize: 18 }]}>{inr(total)}</Text></View>
+    {split && split.tax > 0 && split.before + split.tax === total ? <><Chip label={open ? $t('app.shop.gst_hide', 'Hide the GST') : $t('app.shop.gst_show', 'Show the GST')} onPress={() => setOpen(x => !x)} />{open ? <>{small($t('app.shop.gst_before', 'Before GST'), split.before)}{small($t('app.shop.gst_word', 'GST'), split.tax)}</> : null}</> : null}
   </Card>;
 }
 
@@ -95,7 +98,7 @@ export function CartButton({ navigation }: { navigation: any }) {
     style={{ minWidth: 44, height: 44, paddingHorizontal: 12, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
-export const putLine = (productId: string, variantId: string | null, qty: number) => shop.line(productId, variantId, qty).then(keepCart);
+export const putLine = (productId: string, variantId: string | null, qty: number, picks?: string[]) => shop.line(productId, variantId, qty, picks).then(keepCart);
 /** On the help page for somebody who ordered something: also the way in to My orders while the shop is off. */
 export function AboutAnOrder({ navigation }: { navigation: any }) {
   const [has, setHas] = useState(false); useEffect(() => { let on = true; if (online()) shop.orders('all', '').then(r => { if (on) setHas(r.items.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);

@@ -73,3 +73,10 @@ def test_vote_and_admin_langs(client, admin):
         for h in (True, True, False): assert client.post("/public/help/ask/vote", json={"slug": s, "helpful": h}).json() == {"ok": True}
         row = next(r for r in client.get("/admin/help/stats", headers=admin).json()["articles"] if r["slug"] == s)
         assert row["askHelpful"] == 2 and row["askUnhelpful"] == 1
+
+
+def test_one_word_in_passing_is_no_answer():
+    """17 Dec, Ads website: "How do I add money?" was answered from a page about stored data, because "add" stood in it."""
+    pages = [{"slug": "data", "title": "Data Receipt", "summary": "What we store about you.", "body": "You can add a copy to your files. We keep money records."}, {"slug": "rules", "title": "House Rules", "summary": "Be kind.", "body": "No scams about money."}]
+    assert answer("How do I add money?", pages)["answer"] is None
+    assert answer("Show the data receipt please", pages)["answer"] == "What we store about you."

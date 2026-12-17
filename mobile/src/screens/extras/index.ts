@@ -253,10 +253,13 @@ import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
+import { RajiFolders } from '../RajiFolders';
+import { SpecialAccounts } from '../SpecialAccounts';
+Object.assign(ADDON_SCREENS, { SpecialAccounts });      // one special account for brands, creators, ambassadors and editions (features.specialAccounts, OFF)
 import { RajiPictures } from '../RajiPictures';
 import { BoardParts, KnownAboutMe, ReadStory, Reads } from '../Reads';
 Object.assign(ADDON_SCREENS, { BoardParts, KnownAboutMe, ReadStory, Reads });      // the owner's 37 parts, 20 to 23 (all OFF)
-Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiFolders, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -276,16 +279,27 @@ import { ShopCorner } from '../ShopCorner';
 Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { HomeFind, HomeRequests } from '../HomeMore';
+import { HomeBooking, HomeHelper, HomeServices, HomeSetup } from '../HomeServices';
+Object.assign(ADDON_SCREENS, { HomeServices, HomeHelper, HomeBooking, HomeSetup, HomeFind, HomeRequests });      // shop + shopHome and one switch for each kind (OFF); visits already made stay reachable
 import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
 Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 import { BusinessMessages, BusinessWeek, MessagePlans } from '../BusinessPlans';
 Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans });      // one message for customers who agreed, a week on one page (features.bizMessagePlan, bizWeek, OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
+import { BusinessPlaces, BusinessSuppliers } from '../BusinessLists';
+Object.assign(ADDON_SCREENS, { BusinessPlaces, BusinessSuppliers });      // who a business buys from, and its branches and warehouses (bizSuppliers, bizPlaces, OFF)
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
+import { StayFind, TravelItem } from '../Stays';
+import { TravelListings } from '../TravelListings';
+import { TravelRequests } from '../TravelRequests';
+Object.assign(ADDON_SCREENS, { StayFind, TravelItem, TravelListings, TravelRequests });      // stays, tours, parking and requests (module 41: travelListings, travelRequests, rentalRecord, OFF)
 import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
+import { AdsPlan } from '../AdsPlan';
+Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -340,8 +354,8 @@ import { GameBadminton } from '../games16/Badminton';
 import { GameVolleyball } from '../games16/Volleyball';
 Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameRoad, GameRail, GameAkhada, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
-import { MyReceipts, MyReceipt } from '../MyReceipts';
-Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+import { MyReceipts, Transactions, MyReceipt } from '../MyReceipts';
+Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt, Transactions });
 import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict OFF
 Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
 import { DualCamera } from '../DualCamera';   // M15, strict OFF
@@ -447,8 +461,14 @@ ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 
 // Glow gaps batch 3 (tab vibeloop7; glow_creator.py): media kit, per-Loop rules, contact notes, spoken-word search (all OFF)
 import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';
 Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch });
+ADDON_ENTRIES.push({ route: 'SpecialAccounts', title: 'Special accounts', sub: 'For brands, creators and ambassadors', icon: 'star', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+// RAJI platform rows M5, M10, M14 (creator_deals.py, creator_peers.py, creator_team.py), all OFF
+import { RateCard, BrandDeals, SimilarCreators, AgencyDesk } from '../BrandDeals';
+Object.assign(ADDON_SCREENS, { RateCard, BrandDeals, SimilarCreators, AgencyDesk });
+ADDON_ENTRIES.push({ route: 'RateCard', title: 'Rate card', sub: 'Your prices for brands', icon: 'wallet', module: 'glow' }, { route: 'BrandDeals', title: 'Quotations', sub: 'Offers to brands, in plain words', icon: 'send', module: 'glow' },
+  { route: 'SimilarCreators', title: 'Creators like you', sub: 'Your numbers next to a group', icon: 'chart', module: 'glow' }, { route: 'AgencyDesk', title: 'Creators I look after', sub: 'For agencies', icon: 'users', module: 'glow' });
 import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
 import { BusinessTeam } from '../BusinessTeam';
@@ -544,10 +564,13 @@ Object.assign(ADDON_SCREENS, { LiftJob, LiftTrips, LiftVehicles, LiftWork, LiftG
 import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
 import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { BillSend, Transaction } from '../Transactions';
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
+import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
+Object.assign(ADDON_SCREENS, { FamilyPeople });
 import { MyMoney, MoneyBook, MoneySetup, MoneyPeople } from '../MoneyBook';      // features.moneyBook, moneyTogether, OFF
 import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBills';      // features.bizBills, OFF
-Object.assign(ADDON_SCREENS, { OwnApp, MyBills, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
@@ -573,6 +596,13 @@ Object.assign(ADDON_SCREENS, { AllBusiness });
 // People of a chat, a call or a class draw together (sharedBoard, OFF)
 import { SharedBoard } from '../../chat/Board';
 Object.assign(ADDON_SCREENS, { SharedBoard });
+// LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
+import { LoopPassport } from '../LoopPassport';
+Object.assign(ADDON_SCREENS, { LoopPassport });
+// My work (employees, OFF; stays open to read and take back) and colleges (campusBuzz + institutions, OFF)
+import { MyWork } from '../MyWork';
+import { Institution, Institutions } from '../Institutions';
+Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });
 // Creator levels, milestones and seasons (creatorLevels, creatorMilestones, creatorSeasons, OFF)
 import { CreatorRewards } from '../CreatorRewards';
 Object.assign(ADDON_SCREENS, { CreatorRewards });
