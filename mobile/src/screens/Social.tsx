@@ -666,7 +666,7 @@ export function Motion({ navigation }: any) {
   const tapVideo = (p: Post) => {
     if (touchOwn) { const n = Date.now(); if (tapT.current) clearTimeout(tapT.current);
       if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (own.tapPause) { flip(p); setBars(true); } else tapReact(p); return; }
-      tapAt.current = n; tapT.current = setTimeout(() => hides ? setBars(b => !b) : simple || reader ? flip(p) : undefined, DOUBLE_TAP_MS); return; }
+      tapAt.current = n; tapT.current = setTimeout(() => stopped === p.id ? flip(p) : hides ? setBars(b => !b) : simple || reader ? flip(p) : undefined, DOUBLE_TAP_MS); return; }
     if (!simple) return tapReact(p); const n = Date.now();
     if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (tapT.current) clearTimeout(tapT.current); if (!canLike(p)) return; if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); return; }
     tapAt.current = n; if (tapT.current) clearTimeout(tapT.current); tapT.current = setTimeout(() => flip(p), DOUBLE_TAP_MS); };
@@ -765,7 +765,7 @@ export function Motion({ navigation }: any) {
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
       {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
-      {hint && withAd.length > 1 ? <SwipeHint /> : null}
+      {hint && !clean && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );
 }
