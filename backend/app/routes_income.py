@@ -163,7 +163,7 @@ def one(key: str, period: Literal["day", "week", "month", "year"] = "month", at:
 
 
 # ---------------------------------------------------------------- the desk
-RULE, RATE, REVIEW, ADJUST, APPROVE, FRAUD, REPORT = (perm("income_" + x) for x in ("rules", "rates", "review", "adjust", "approve", "fraud", "reports"))
+RULE, RATE, REVIEW, ADJUST, APPROVE, FRAUD, REPORT = perm("income_rules"), perm("income_rates"), perm("income_review"), perm("income_adjust"), perm("income_approve"), perm("income_fraud"), perm("income_reports")
 RIGHT = {"income.rules": "income_rules.write", "income.budget": "income_rules.write", "income.rate": "income_rates.write", "income.rateEnd": "income_rates.write", "income.adjust": "income_adjust.write", "income.month": "income_approve.write"}      # makerchecker.approver_perm
 def _gate(db: Session, a: M.User, action: str, target: str, b: BaseModel, amount: int, words: str):
     from . import makerchecker as MC

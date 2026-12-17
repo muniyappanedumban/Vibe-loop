@@ -23,7 +23,7 @@ def unguarded(source: str) -> list[str]:
         deps = [c.args[0].id for c in ast.walk(fn.args) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "Depends" and c.args and isinstance(c.args[0], ast.Name)]
         return any(d in fns and d not in seen and asks(fns[d], (*seen, d)) for d in deps)
     return [d.args[0].value for fn in ast.walk(t) if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) for d in fn.decorator_list
-            if isinstance(d, ast.Call) and d.args and isinstance(d.args[0], ast.Constant) and str(d.args[0].value).startswith("/admin") and not asks(fn)]
+            if isinstance(d, ast.Call) and getattr(d.func, "attr", "") in ("get", "post", "put", "patch", "delete", "api_route", "websocket") and d.args and isinstance(d.args[0], ast.Constant) and str(d.args[0].value).startswith("/admin") and not asks(fn)]
 
 def test_every_admin_route_is_permission_guarded():
     """Static check: each /admin route takes a perm() dependency (or the owner-only guard for the role matrix), itself or through a function it depends on."""

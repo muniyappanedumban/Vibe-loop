@@ -30,6 +30,7 @@ from .security import audit, current_user
 KEY, KIND, NS, MAY = "brandCampaigns", "brand_deal", "briefset", "brief_invites"
 BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("money", "vibeloop9", "normal", ["partnerships"]))
 router = APIRouter(tags=["creator campaigns"]); DAY = 86_400_000; PAGE, OFFERS, INVITES, CARDS = 20, 30, 100, 20
+MOD = perm("moderation")
 WORK = ("accepted", "delivered", "fix", "verified", "paid"); ENDED = ("verified", "paid"); ADULT = "Paid partnerships are for adults (18+)"
 NUMBERS = {"maxOpen": (20, 1, 200, "Campaigns of one brand open at once"), "ratingDays": (14, 1, 90, "Days until one rating shows without the other")}
 
@@ -274,7 +275,7 @@ def sponsored(db: Session, ids: list[str]) -> dict[str, str]:
 # ---------------------------------------------------------------- staff
 class SetIn(BaseModel): review: bool | None = None; maxOpen: int | None = None; ratingDays: int | None = None; reason: str = Field(min_length=5, max_length=300)
 @router.get("/admin/briefs/settings")
-def read_settings(a: M.User = Depends(K.MOD), db: Session = Depends(get_db)): return {**settings(db), "numbers": {k: {"least": lo, "most": hi, "name": n} for k, (_, lo, hi, n) in NUMBERS.items()}}
+def read_settings(a: M.User = Depends(MOD), db: Session = Depends(get_db)): return {**settings(db), "numbers": {k: {"least": lo, "most": hi, "name": n} for k, (_, lo, hi, n) in NUMBERS.items()}}
 @router.put("/admin/briefs/settings")
 def save_settings(b: SetIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     v = {k: x for k, x in b.model_dump(exclude={"reason"}).items() if x is not None}
@@ -288,8 +289,8 @@ def _waiting(db: Session, bid: str, a: M.User) -> K.Brief:
     if b.status != "review": raise HTTPException(409, "This campaign isn't waiting")
     return b
 @router.post("/admin/briefs/{bid}/allow")
-def allow(bid: str, a: M.User = Depends(K.MOD), db: Session = Depends(get_db)):
+def allow(bid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     b = _waiting(db, bid, a); b.status, b.note = "open", ""; K._notice(db, b.owner_id, f"Your campaign is open: {b.title}"); audit(db, a.handle, "brief.allow", bid); db.commit(); return K.bj(b, db)
 @router.post("/admin/briefs/{bid}/refuse")
-def refuse(bid: str, r: K.RemoveIn, a: M.User = Depends(K.MOD), db: Session = Depends(get_db)):
+def refuse(bid: str, r: K.RemoveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     b = _waiting(db, bid, a); b.status, b.note = "draft", r.reason.strip(); K._notice(db, b.owner_id, f"Your campaign needs a change: {b.title}", b.note); audit(db, a.handle, "brief.refuse", f"{bid} {b.note}"); db.commit(); return K.bj(b, db)
