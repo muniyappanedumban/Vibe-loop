@@ -1,11 +1,12 @@
 import { SupportMail } from '../components/SupportMail';
 import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, SiteLink } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Faq, Notice, SiteLink } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
 import { StoreBadges } from '../components/StoreBadges';
 import { COMPANY, OTHER_APPS, MISSION } from '../content/company';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
+import { Questions, ShortAnswer } from '../components/Answers';
 import { say, useSiteLook } from '../lib/siteLook';
 
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
@@ -31,6 +32,7 @@ export function Safety() {
           <p className="lead">Privacy, safety and wellbeing controls are built into every part of LoopVib — and they're always yours to change.</p>
         </div>
       </section>
+      <ShortAnswer path="/safety" />
       <section className="section section--alt" aria-labelledby="controls">
         <div className="container">
           <H2 id="controls">Your controls</H2>
@@ -45,20 +47,6 @@ export function Safety() {
           </div>
         </div>
       </section>
-      <section className="section" aria-labelledby="screens">
-        <div className="container">
-          <H2 id="screens">See the controls in the app</H2>
-          <ShotGallery items={[
-            { file: 'security', title: 'Guardrail', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
-            { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
-            { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control messages and last seen.', to: '/features/hush' },
-            { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
-            { file: 'wellbeing', title: 'Wellbeing', tag: 'Your time', icon: 'wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing' },
-            { file: 'notifications', title: 'Notifications', tag: 'Quiet hours', icon: 'bell', caption: 'Only the pings you want.', to: '/features/wellbeing' },
-          ]} />
-        </div>
-      </section>
-
       <section className="section" aria-labelledby="enc">
         <div className="container container--narrow stack">
           <H2 id="enc">Security at LoopVib</H2>
@@ -77,6 +65,7 @@ export function Safety() {
           <p className="muted">Inside the app, SOS Lane and Report something are in Helpdesk.</p>
         </div>
       </section>
+      <Questions path="/safety" title="Safety questions" />
       <CtaBand title="Questions about safety?" body="Tell us what you're worried about, or report a problem." primary={{ to: '/contact?topic=safety', label: 'Contact us', id: 'safety_contact' }} secondary={{ to: '/privacy', label: 'Privacy', id: 'safety_privacy' }} />
     </>
   );

@@ -17,9 +17,9 @@ router = APIRouter(tags=["shop"]); POSTS, CREATORS = "shopPosts", "shopCreators"
 DISCLOSE = "The person who shows this may earn when you buy it."
 
 
-def cards(db: Session, u: M.User, ids: list[str]) -> dict[str, dict]:
+def cards(db: Session, u: M.User, ids: list[str], part: str = POSTS) -> dict[str, dict]:
     """The shop's products among these, as this person may see them. A product of the shop that can't be seen now is simply not there."""
-    if not ids or not B.on(db, u, POSTS): return {}
+    if not ids or not B.on(db, u, part): return {}
     rows = V.many(db, u, ids); L = V.Look(db, u).load(rows); out = {}
     for i, p, s in rows:
         if i.age18 and not _adult(u): continue

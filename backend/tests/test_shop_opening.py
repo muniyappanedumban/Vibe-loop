@@ -41,6 +41,8 @@ def test_typed_amounts_are_the_fees(client, admin, monkeypatch):
         g = db.get(M.MediaFile, "shpaper1") or M.MediaFile(id="shpaper1", owner_id=client.get("/me", headers=admin).json()["id"], mime="image/jpeg", size=9); db.add(g); db.commit()
     tax = {"gst": 18, "who": "The accountant", "day": "2026-12-01", "paper": "/media/shpaper1.jpg"}
     assert fill(client, admin, "tax", {**tax, "paper": "/media/nothere1.jpg"}).status_code == 422; r = fill(client, admin, "tax", tax); assert r.status_code == 200, r.text
+    with SessionLocal() as db: assert not any("gstBps" in x for x in B.fee_rules(db))      # typed, but our GST number isn't in yet: not taken
+    monkeypatch.setattr("app.gst.on", lambda _db: True)
     with SessionLocal() as db:
         live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
         assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6
@@ -108,3 +110,15 @@ def test_a_paid_lift_needs_the_states_paper(client, admin):
         r = db.get(M.KV, ("shop", "liftpermits")); x = dict(r.value); x["TN:bike"] = {**x["TN:bike"], "values": {**x["TN:bike"]["values"], "ends": "2026-01-01"}}; r.value = x; db.flush(); assert not LP.paid_ok(db, "TN", "bike"); db.rollback()
     assert fill(client, admin, "live_lift", {"at": "TN:bike"}, "permit_off").status_code == 200
     with SessionLocal() as db: assert not LP.paid_ok(db, "TN", "bike"); db.delete(db.get(M.MediaFile, "liftpaper1")); db.commit()
+
+
+def test_what_waits_for_a_person_or_a_paper(client, admin, riya):
+    """Owner, 16 Dec 21:10: one place, what, who, done or not, the page where it is done; a key is never kept here; nothing is turned on by it."""
+    rows = {x["id"]: x["cells"] for x in client.get(URL + "?tab=live", headers=admin).json()["rows"]}
+    want = {"live_sms", "live_numbers", "live_terms", "live_play", "live_apple", "live_domain", "live_firebase", "live_places", "live_support", "live_songs", "live_callserver", "live_translators", "live_checkers", "live_keys"}
+    assert want <= set(rows) and all(rows[k][2] == "Not given" for k in want) and all(not SO.LINES[k][3] for k in want - {"live_keys"})
+    assert client.get(f"{URL}/live_keys", headers=admin).json()["link"] == {"page": "allkeys", "name": "All Keys"} and client.get(f"{URL}/live_play", headers=riya).status_code == 403
+    assert "Manipuri" in str(client.get(f"{URL}/live_translators", headers=admin).json()["facts"])
+    for bad in ("rzp_live_" + "a1B2" * 4, "aB3" * 12, "-----BEGIN PRIVATE KEY-----"):
+        r = fill(client, admin, "live_play", {**YES, "ref": bad}); assert r.status_code == 422 and bad not in r.text
+    assert fill(client, admin, "live_play", {**YES, "ref": "Opened, U72900KA2020PTC123456"}).status_code == 200 and client.get(f"{URL}/live_play", headers=admin).json()["tags"][0] == "Given"

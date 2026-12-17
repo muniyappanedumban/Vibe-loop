@@ -121,16 +121,29 @@ def person(db: Session, u: M.User) -> dict:
             for m in SIDES if g.mode == "both" else (g.mode,):
                 new = (-LEVEL[g.subject], g.model == "denied")      # the most specific wins; at the same level a block does
                 if (old := best.get((g.feature, m))) is None or new > old: best[(g.feature, m)] = new
-        lists: dict = {}
-        for (f, m), (_, deny) in best.items(): lists.setdefault(f, {})[m] = "deny" if deny else "allow"
+        lists: dict = {}; only: dict = {}      # only: decided by a rule of the widest level, so a group another part keeps may still speak
+        for (f, m), (lv, deny) in best.items():
+            lists.setdefault(f, {})[m] = "deny" if deny else "allow"
+            if -lv == LEVEL["group"]: only.setdefault(f, []).append(m)
         from .routes_account_mode import account_mode
         kinds, acct = {s for s, _ in subs}, account_mode(db, u)
-        return {"kinds": [n for n, yes in (("creators", "creator" in kinds or acct == "professional"), ("businesses", "advertiser" in kinds or acct == "organisation")) if yes] or ["general"], "lists": lists}
+        return {"kinds": [n for n, yes in (("creators", "creator" in kinds or acct == "professional"), ("businesses", "advertiser" in kinds or acct == "organisation")) if yes] or ["general"], "lists": lists, "wide": only}
     return cache.get_or_set(f"fperson:{u.id}", INFO_TTL if ttl > 0 and not db.info.get("cfg_dirty") else 0, look)
 
 def forget(uid: str) -> None:
     from .cache import cache
-    cache.delete(f"fperson:{uid}")
+    cache.delete(f"fperson:{uid}"); cache.delete("fgroups")
+
+def group_rules(db: Session) -> list[dict]:
+    """The rules for groups another part keeps (people_groups: a family, a college, a special account ...). The rules are read once in half a minute for everybody;
+    who is in the group is asked each time, so who left is out at once. Start and end are looked at when they are used."""
+    from .cache import cache
+    from .config import CONFIG_CACHE_TTL_SEC as ttl
+    def look():
+        from .access import AccessGrant as G
+        return [{"k": g.subject_id, "f": g.feature, "m": list(SIDES) if g.mode == "both" else [g.mode], "deny": g.model == "denied", "a": g.start_at, "z": g.end_at} for g in
+                db.scalars(select(G).where(G.subject == "group", G.subject_id.contains(":"), G.revoked_at.is_(None), or_(G.end_at.is_(None), G.end_at > M.now_ms()), G.model.in_(("free", "partial", "denied"))))]
+    return cache.get_or_set("fgroups", INFO_TTL if ttl > 0 and not db.info.get("cfg_dirty") else 0, look)
 
 class Viewer:
     """One viewer; what costs a query is looked up only when a rule asks."""
@@ -152,8 +165,22 @@ class Viewer:
     def plan(self) -> str:
         from .config_resolver import plan_of
         return plan_of(self.db, self.u)
+    @functools.cached_property
+    def lists(self) -> dict:
+        """{feature: {section: allow|deny}}: the rules about this person, with those of the groups they are in now. A closer rule counts before a group's; between groups a refusal does."""
+        now = M.now_ms(); rs = [r for r in (group_rules(self.db) if self.db is not None else ()) if r["a"] <= now and (not r["z"] or r["z"] > now)]
+        if not rs: return self.info["lists"]
+        from .people_groups import any_of
+        have = any_of(self.db, self.u.id, {r["k"] for r in rs}); rs = [r for r in rs if r["k"] in have]
+        if not rs: return self.info["lists"]
+        out = {k: dict(v) for k, v in self.info["lists"].items()}; wide = self.info.get("wide") or {}
+        for r in sorted(rs, key=lambda r: r["deny"]):
+            for m in r["m"]:
+                was = (self.info["lists"].get(r["f"]) or {}).get(m)
+                if was is None or (m in wide.get(r["f"], ()) and r["deny"]): out.setdefault(r["f"], {})[m] = "deny" if r["deny"] else "allow"
+        return out
     def on_list(self, key: str, mode: str | None) -> str | None:
-        x = (self.info["lists"].get(key) or {}) if self.listed else {}
+        x = (self.lists.get(key) or {}) if self.listed else {}
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
@@ -232,7 +259,7 @@ for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["featu
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
 USER_OFF |= MAGIC
-USER_OFF |= {"shopRing", "shopDrivers", "shopLiveMap", "liveLocation", "roundVideo", "trialVideo"}
+USER_OFF |= {"loopPassport", "shopOrderChat", "liveEta", "mapChoice", "contentLicencePaid", "familyPeople", "groupKinds", "callCaptions", "shopTimesShown", "shopHandCode", "onMyWay", "helpNow", "driverMyDay", "shopRing", "liftRing", "shopDrivers", "shopLiveMap", "liveLocation", "roundVideo", "trialVideo"}
 BASE["features"].setdefault("homeWidget", False); META.setdefault("homeWidget", ("core", "vibeloop7", "normal", [])); USER_OFF |= {"homeWidget"}      # owner 16 Dec: LoopVib on the phone's home screen, OFF
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
@@ -348,7 +375,7 @@ def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None
     legacy: the old featureUserToggle store (with_legacy)."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
     rules = with_legacy(readable(stored), legacy); keys = set(rules)
-    if v.listed: keys |= set(v.info["lists"])
+    if v.listed: keys |= set(v.lists)
     if v.own: keys |= set(v.prefs)      # what starts off has a rule, so it is in already
     if not keys: return cfg
     f = dict(f); a = {s: dict((cfg.get("addons") or {}).get(s) or {}) for s in SIDES}

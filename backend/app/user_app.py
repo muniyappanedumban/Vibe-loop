@@ -36,6 +36,8 @@ SETTINGS = [
     _s("limits.roundVideoMaxSec", "hush", "Round video message: longest (seconds)", "int", 60, True, "features.roundVideo. The chat video limit applies too.", min=5, max=120),
     _s("limits.liveLocationMaxMin", "hush", "Live location: longest time (minutes)", "enum", 480, True, "features.liveLocation. It always ends by itself. Adults only; this can't be lowered.", options=[15, 60, 480]),
     _s("limits.liveLocationGroups", "hush", "Live location: also in groups", "bool", False, True, "features.liveLocation. Off: only in a chat with one person."),
+    _s("limits.sharedBoardHours", "hush", "Shared board: goes after this many hours without a new line", "int", 24, True, "features.sharedBoard", min=1, max=168),
+    _s("limits.sharedBoardMarks", "hush", "Shared board: most lines and texts on one board", "int", 600, True, "features.sharedBoard", min=50, max=2000),
     _s("limits.chatUpiMaxRupees", "hush", "UPI in chat: most one request may ask (₹)", "int", 2000, True, "features.chatUpi. The payer's own UPI app also applies its bank limits.", min=1, max=100000),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
@@ -77,6 +79,9 @@ SETTINGS = [
     _s("limits.jobsInterviewDaysAhead", "global", "Jobs: how far ahead an interview may be set (days)", "int", 90, True, "R96.", min=1, max=365),
     _s("limits.jobsInterviewCallBeforeMin", "global", "Jobs: the applicant may call this many minutes before the interview", "int", 15, True, "R96.", min=0, max=240),
     _s("limits.jobsInterviewCallAfterMin", "global", "Jobs: ... and this many minutes after it", "int", 120, True, "R96.", min=15, max=1440),
+    _s("limits.loopPathsMax", "global", "Posts: choices under one post", "int", 3, True, "Choose what happens next.", min=1, max=10),
+    _s("limits.hoodSponsorDays", "global", "Hoods: longest sponsorship, in days", "int", 90, True, "A Hood with a sponsor.", min=1, max=3650),
+    _s("limits.hoodSponsorWaitDays", "global", "Hoods: days before a business asks the same Hood again", "int", 30, True, "After a no, an early end or an ask taken back. 0 = at once.", min=0, max=365),
     _s("limits.hoodEventsUpcoming", "global", "Hoods: upcoming events per Hood", "int", 50, True, "R96.", min=1, max=1000),
     _s("limits.hoodEventsKeepDays", "global", "Hoods: days an ended event is kept", "int", 30, True, "R96: reputation counts kept events.", min=1, max=365),
     _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
@@ -86,6 +91,22 @@ SETTINGS = [
     _s("limits.businessPlanSeats", "global", "Business plans: people in the business's workspace with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
     _s("limits.businessPlanUpdates", "global", "Business plans: updates the business may post a day with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
     _s("limits.printKeepDays", "global", "Printing: days a customer's file is kept", "int", 7, True, "Files go when a job is collected, refused or called off. This is the most for a job nobody finishes.", min=1, max=30),
+    _s("limits.siteMost", "global", "Check my website: websites of one person", "int", 3, True, "site_check.py (siteCheck, OFF).", min=1, max=60),
+    _s("limits.siteChecksADay", "global", "Check my website: checks of one person a day", "int", 3, True, "site_check.py (siteCheck, OFF).", min=1, max=60),
+    _s("limits.siteLinks", "global", "Check my website: links looked at in one check", "int", 8, True, "site_check.py (siteCheck, OFF).", min=1, max=60),
+    _s("limits.siteSeconds", "global", "Check my website: seconds for the links of one check", "int", 15, True, "site_check.py (siteCheck, OFF).", min=1, max=60),
+    _s("limits.bizListKm", "global", "Business list: kilometres around, when nobody chooses", "int", 5, True, "all_business.py (businessList, OFF).", min=1, max=25),
+    _s("limits.bizListAsks", "global", "Business list: questions of one person that may wait", "int", 5, True, "all_business.py (businessList, OFF).", min=1, max=500),
+    _s("limits.bizLists", "global", "Business list: saved lists of one person", "int", 10, True, "all_business.py (businessList, OFF).", min=1, max=500),
+    _s("limits.bizListItems", "global", "Business list: businesses in one saved list", "int", 100, True, "all_business.py (businessList, OFF).", min=1, max=500),
+    _s("limits.leadTags", "global", "Leads: tags on one answer", "int", 10, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
+    _s("limits.leadTasks", "global", "Leads: tasks on one answer", "int", 20, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
+    _s("limits.familyPeople", "global", "Family: people in one family, the main person included", "int", 6, True, "features.familyPeople (OFF).", min=2, max=20),
+    _s("limits.groupMakers", "hush", "Who may make a new group", "enum", "everyone", False, "adults: known to be 18 or over. checked: with an accepted check of who they are. Groups that are there stay as they are.", options=["everyone", "adults", "checked"]),
+    _s("limits.ownFamilyPeople", "global", "For my family: people one person may have", "int", 6, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
+    _s("limits.ownFamilyTellsADay", "global", "For my family: messages to one person a day", "int", 5, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
+    _s("limits.ownTogetherHours", "global", "Order together: hours until a list goes by itself", "int", 24, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
+    _s("limits.ownTogetherPeople", "global", "Order together: most people in one list", "int", 60, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
     _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
     _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
@@ -299,8 +320,8 @@ SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
-    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
-    out = []
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, NEW_PER_IP, new_key, new_range, rate_keys, rate_range
+    out = [_s(new_key(b), "global", f"Rate: {b} per IP per 1 h, all accounts younger than a day together", "int", d, True, "Fresh accounts behind one address share this number; older ones have their own.", min=new_range(b)[0], max=new_range(b)[1]) for b, d in NEW_PER_IP.items()]
     for b, (pu, pi, win) in WRITE_LIMITS.items():
         if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
         ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"

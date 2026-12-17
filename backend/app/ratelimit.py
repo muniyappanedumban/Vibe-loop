@@ -118,15 +118,21 @@ def enforce(bucket: str, *keys: str, ip: str = ""):
 # ---------- write buckets: (per-user limit, per-IP limit, window seconds) ----------
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).
 WRITE_LIMITS = {
+    "work":           (60, 6000, 600),   # an employee: taps, leave, expenses. Per address high: a whole kitchen or office taps at once
     "shop_link":      (30, 300, 3600),   # products of other stores: each one asks another site for a page
     "shop_case":      (20, 200, 3600),   # "my side" in the shop, and brand papers
+    "licence_price":  (30, 300, 3600),   # an author sets the price for reuse of a post
+    "licence_ask":    (20, 200, 3600),   # asks to use a post, and answers
     "message":        (60, 600, 60),     # chat messages / town messages
     "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
     "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
+    "shared_board": (40, 900, 60),      # lines on a shared board
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
+    "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
     "shop_place":     (20, 2000, 60),    # a driver's phone while a job runs, and the list of jobs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
@@ -142,7 +148,7 @@ WRITE_LIMITS = {
     "report_repeat":  (120, 1200, 3600),  # the same report sent again (POST /speakup with an id): not a new one, still not an open door
     "report":         (20, 200, 3600),
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
-    "assistant":      (60, 600, 3600),
+    "assistant":      (60, 6000, 3600),      # per address: accounts older than a day (many real people share one on mobile networks); newer ones together: NEW_PER_IP
     "rji_voice":      (40, 400, 3600),      # R192: each call runs whisper or Piper on our CPU (per hour, per person and per address)
     "party_join":     (20, 200, 3600),     # party codes: too few tries to guess one
     "party_invite":   (30, 300, 3600),     # invites by number always answer "sent"
@@ -227,11 +233,59 @@ def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
 DEVICE_TIMES = 3      # L64: one phone may write as much as 3 accounts (a family's shared phone), not as much as a farm of accounts on one phone
 
 
+NEW_PER_IP = {"assistant": 600}      # questions to RAJI from all accounts younger than NEW_MS behind one address, together: a farm of fresh accounts gets no more than before
+NEW_MS = 86_400_000
+
+def new_key(bucket: str) -> str: return f"limits.rate.{bucket}.perIpNew"
+
+def new_range(bucket: str) -> tuple[int, int]: return max(1, NEW_PER_IP[bucket] // 10), NEW_PER_IP[bucket] * 10
+
+def _new_limit(db, bucket: str) -> int:
+    from .user_app import setting
+    (lo, hi), d = new_range(bucket), NEW_PER_IP[bucket]
+    try: v = setting(db, new_key(bucket), None); return d if v is None else max(lo, min(int(v), hi))
+    except (TypeError, ValueError): return d
+
+
+# How often an address limit was reached: a number a day and bucket, never an address or a person. Counted in memory and written now and then, so a flood isn't a flood of writes.
+_reached: dict[str, int] = {}; _reached_at = [0.0]; _reached_lock = threading.Lock(); REACHED_NS, REACHED_EVERY = "ipLimitReached", 5.0
+
+def note_reached(bucket: str, flush: bool = False) -> None:
+    from datetime import datetime, timedelta, timezone
+    with _reached_lock:
+        if bucket: k = f"{datetime.now(timezone(timedelta(hours=5, minutes=30))):%Y-%m-%d}:{bucket}"; _reached[k] = _reached.get(k, 0) + 1
+        if not _reached or not flush and time.monotonic() - _reached_at[0] < REACHED_EVERY: return
+        out = dict(_reached); _reached.clear(); _reached_at[0] = time.monotonic()
+    try:
+        from sqlalchemy import text
+        from .db import SessionLocal
+        with SessionLocal() as db:
+            for k, n in sorted(out.items()):
+                db.execute(text("""INSERT INTO kv (ns, key, value) VALUES (:s, :k, json_build_object('n', CAST(:n AS bigint)))
+                                   ON CONFLICT (ns, key) DO UPDATE SET value = json_build_object('n', COALESCE((kv.value->>'n')::bigint, 0) + :n)"""), {"s": REACHED_NS, "k": k, "n": n})
+            db.commit()
+    except Exception:
+        with _reached_lock:
+            for k, n in out.items(): _reached[k] = _reached.get(k, 0) + n      # tried again later; counting never stands in the way
+
+def reached(db, bucket: str, days: int = 7) -> list[dict]:
+    """The last days with their count, for staff."""
+    from sqlalchemy import select
+    from . import models as M
+    note_reached("", flush=True)
+    rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == REACHED_NS, M.KV.key.endswith(":" + bucket, autoescape=True)).order_by(M.KV.key.desc()).limit(days)).all()
+    return [{"day": k.split(":")[0], "times": int((v or {}).get("n") or 0)} for k, v in rows]
+
+
 def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None, device: str = ""):
     per_user, per_ip, window = WRITE_LIMITS[bucket]
     if db is not None and (a := admin_limits(db, bucket, u)): per_user, per_ip = a
     if user_id and (retry := limiter.hit(f"w:{bucket}:u:{user_id}", per_user, window)): _deny(retry)
-    if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)): _deny(retry)
+    if ip and db is not None and u is not None and bucket in NEW_PER_IP and int(time.time() * 1000) - (u.created_at or 0) < NEW_MS:
+        if retry := limiter.hit(f"w:{bucket}:ipnew:{ip}", _new_limit(db, bucket), window): note_reached(bucket); _deny(retry)
+    if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)):
+        if bucket in NEW_PER_IP: note_reached(bucket)
+        _deny(retry)
     if device and db is not None and _device_on(db, u) and (retry := limiter.hit(f"w:{bucket}:d:{device[:64]}", per_user * DEVICE_TIMES, window)): _deny(retry)
 
 

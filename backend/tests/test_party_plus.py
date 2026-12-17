@@ -19,7 +19,7 @@ def start(client, riya):
         wr.receive_json(); wr.send_json({"type": "party.start", "convId": "cv_u1", "postId": pid}); recv_until(wr, "party.state")
 
 def test_off_by_default(client, riya):
-    assert all(BASE["features"][k] is False for k in ("partyJoin", "partyInvite", "partyRaji"))
+    assert all(BASE["features"][k] is False for k in ("partyJoin", "partyInvite", "partyRaji", "partyTalk", "partyWindow"))
     assert client.post("/party/join", headers=riya, json={"code": "ABCDEFG"}).status_code == 404
 
 def test_code_waiting_room_and_host_tools(client, riya, monkeypatch):

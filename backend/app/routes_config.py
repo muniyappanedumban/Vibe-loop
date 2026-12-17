@@ -73,6 +73,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     if (own := own_names(db, cfg.get("features") or {})): cfg = {**cfg, "ownNames": own}
     from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
+    from . import money_pauses as MPs      # Z2: which payments this person sees, and nothing else
+    cfg = {**cfg, "pay": MPs.public(db, u)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
@@ -148,6 +150,10 @@ def _shop_ready(db: Session, layer_key: str, before: dict | None, after: dict | 
     """A part of the shop is turned on only when what it waits for is filled in (shop_opening.py)."""
     from .shop_opening import refuse
     refuse(db, layer_key, before, after)
+    from .rji_pictures import may_turn_on
+    may_turn_on(db, before, after)
+    from . import join_fee
+    join_fee.may_turn_on(db, before, after); join_fee.turned_off(db, layer_key, before, after)
 
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
     """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
@@ -195,7 +201,7 @@ def remove_layer(db: Session, a: M.User, layer_key: str) -> dict:
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
-    before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    before = r.value; __import__("app.join_fee", fromlist=["x"]).turned_off(db, layer_key, before, None); db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
 def preview(country: str = "IN", slab: str | None = None, lang: str = "en", zone: str = Query("", max_length=60), platform: Literal["", "android", "ios", "web"] = "",

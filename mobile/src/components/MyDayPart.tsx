@@ -1,5 +1,6 @@
 // One part of My Day: shows it only when the server says it is on and allowed for this person (GET /me/myday), else says what is missing.
 // Health data stays on this phone (myDayStore); the only thing the server hears is "one use" of a part that has a price.
+import { payShownNow } from '../lib/payShown';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -15,7 +16,7 @@ export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean;
 /** `free`: taking away or switching off one's own things is never counted and never refused, also when the free uses or the plan are over. */
 export type Act = (run: () => Promise<unknown>, done?: string, free?: boolean) => Promise<boolean>;
 const WHY: Record<string, () => string> = {
-  age: () => $t(K + 'age', 'This part has an age limit.'), plan: () => $t(K + 'plan', 'This part is in the My Day plan.'), uses: () => $t(K + 'uses', 'Today’s free uses are used up. They start again tomorrow.') };
+  age: () => $t(K + 'age', 'This part has an age limit.'), plan: () => (payShownNow('myday') ? $t(K + 'plan', 'This part is in the My Day plan.') : $t(K + 'off', 'This isn’t available right now.')), uses: () => $t(K + 'uses', 'Today’s free uses are used up. They start again tomorrow.') };
 
 export function MyDayPart({ part, title, children }: { part: string; title: string; children: (act: Act, busy: boolean, info: MyDayInfo) => React.ReactNode }) {
   const g = useGet<MyDayInfo>('/me/myday'); const [busy, setBusy] = useState(false); const going = useRef(false), counted = useRef(''); const { toast, show } = useToast(); const p = g.d?.parts[part];

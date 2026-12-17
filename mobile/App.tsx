@@ -37,6 +37,7 @@ import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/a
 import { ShareInbox } from './src/components/ShareInbox';
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
+import { registerEngine } from './src/lib/rjiEngine';
 import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { startComfortSync } from './src/lib/comfortSync';
@@ -58,6 +59,7 @@ import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
+import { HelpHost } from './src/screens/HelpNow';
 import { RingHost } from './src/shop/Ring';
 import { KeyHost } from './src/chat/MoreChat';
 import { PromoSlot } from './src/components/PromoSlot';
@@ -92,6 +94,8 @@ import { PublishPreview } from './src/screens/PublishPreview';
 import { ProfessionDocs } from './src/screens/ProfessionDocs';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { IdCheck } from './src/screens/IdCheck';
+import { JoinFee } from './src/screens/JoinFee';
+import { joinWaits } from './src/lib/joinMine';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
@@ -106,9 +110,12 @@ import { StepUpHost } from './src/components/StepUpHost';
 import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
+import { PartyWindow } from './src/components/PartyWindow';   // the party over other pages (partyWindow, OFF)
 import { PlayerHost } from './src/components/PlayerHost';   // the media player everywhere (playerEverywhere, OFF)
 import { MakeTab } from './src/screens/MakeStart';
-import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
+import { Home, Motion, Sparks } from './src/screens/Social';
+import { NewPost } from './src/screens/Studio';
+import { FlashHost } from './src/components/FlashHost';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -135,8 +142,10 @@ import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallHost } from './src/chat/CallHost';
 import { bySide } from './src/theme/openSide';
-import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
-import { GroupCall, startGroupCalls } from './src/chat/screens/GroupCall';
+import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests } from './src/chat/screens/Parity';
+import { needs } from './src/chat/needs';
+import { startGroupCalls, startParity } from './src/chat/callStart';
+import { GroupCall } from './src/chat/screens/GroupCall';
 import { Friends, MyCode, Vibes, StatusCompose, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
 import { StatusView, MoodSettings } from './src/chat/screens/Mood';
 import { Channels, Channel } from './src/chat/screens/Channels';
@@ -145,6 +154,7 @@ import { Payments, PaymentResult } from './src/screens/Payments';
 import { OutboxScreen } from './src/screens/OutboxScreen';
 import { VibeSafe } from './src/screens/VibeSafe';
 import { AppLockOverlay } from './src/lib/appLock';
+import { QuickHide, QuickHideCover } from './src/lib/quickHide';
 import { DataUse } from './src/screens/DataUse';
 import { EditProfile } from './src/screens/EditProfile';
 import { YourActivity } from './src/components/StoryMore';
@@ -220,7 +230,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
-  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
+  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
@@ -246,7 +256,11 @@ function GateOverlay() {
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
   useEffect(() => { if (net.kind === 'id_pending' && navRef.isReady() && !['IdCheck', 'MyTrustDoc'].includes(navRef.getCurrentRoute()?.name ?? '')) navRef.reset({ index: 0, routes: [{ name: 'IdCheck' }] }); }, [net.kind]);   // R193
-  if (net.kind === 'suspended' || net.kind === 'id_pending') return null;
+  // Joining fee (OFF): the step opens over everything, but a page opened FROM the step (help, my data, delete) stays; the server says what is free
+  const toJoin = () => { if (navRef.isReady() && !navRef.getRootState()?.routes?.some((r: any) => r.name === 'JoinFee')) navRef.reset({ index: 0, routes: [{ name: 'JoinFee' }] }); };
+  useEffect(() => { if (net.kind === 'join_fee') toJoin(); }, [net.kind]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const account = useSession(s => s.activeId); useEffect(() => { if (!account) return; const t = setTimeout(() => { joinWaits().then(y => { if (y && useSession.getState().activeId === account) toJoin(); }).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [account]);  // eslint-disable-line react-hooks/exhaustive-deps   // paid while the app was closed
+  if (net.kind === 'suspended' || net.kind === 'id_pending' || net.kind === 'join_fee') return null;
   const g = net.kind ? net : acc?.maintenance ? { kind: 'maintenance' as const, message: acc.maintenanceMessage || 'Down for maintenance' }
     : acc?.forceUpdate && acc.minAppVersion && versionLt(APP_VERSION, acc.minAppVersion) ? { kind: 'update' as const, message: `Update required — version ${acc.minAppVersion} or newer.` } : net;
   if (!g.kind) return null;
@@ -339,9 +353,10 @@ export default function App() {
       setTimeout(bootOk, READY_MS);   // L1776: a start that lives READY_MS was good
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
-      setReady(true); refresh(); loadConfig(); if (Platform.OS !== 'web') import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
+      setReady(true); refresh(); loadConfig().then(() => { if (feature('rootedWarning') === true) return require('./src/lib/rootCheck').warnOnce(); }).catch(() => {}); if (Platform.OS !== 'web') import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
     });
     startWellbeingNudges();   // R4 reminders the person set themselves
+    registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
@@ -380,6 +395,7 @@ export default function App() {
   if (lookSeen.current !== lookV) { lookSeen.current = lookV; try { lookState.current = navRef.isReady() ? navRef.getRootState() : undefined; } catch { lookState.current = undefined; } }
   return (
     <SafeAreaProvider style={{ backgroundColor: C.bg }}>
+      <QuickHide goHome={() => { try { if (navRef.isReady()) (navRef as any).navigate(chatRoot ? 'ChatMain' : 'Main'); } catch {} }}>
       <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
@@ -405,7 +421,7 @@ export default function App() {
       <KindNudge /><LowBatteryHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
-      <LiveShareHost /><DriverPlaceHost /><RingHost navRef={navRef} /><KeyHost />
+      <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
       <FlashHost />
       <LeaveDialog />
@@ -416,11 +432,13 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />
       {splashFor(module) ? null : <LaunchLogo />}
       <PrivacyCover />
-      <AppLockOverlay />
+      <QuickHideCover /><AppLockOverlay />
+      </QuickHide>
     </SafeAreaProvider>
   );
 }

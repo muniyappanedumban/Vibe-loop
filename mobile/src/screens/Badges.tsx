@@ -1,5 +1,6 @@
 // Verification badges (vlq #348): see which badge types are open, apply (18+), withdraw before review, and see results.
 // Paid reviews go through the price book quote → PaySheet; payment never buys approval — staff decide.
+import { usePayShown } from '../lib/payShown';
 import { t as $t, useFeature } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -14,7 +15,7 @@ type Mine = { badges: string[]; verified: boolean; requests: { type: string; sta
 const STATUS: Record<string, string> = { pending: 'In review', approved: 'Approved', rejected: 'Not approved', withdrawn: 'Withdrawn', closed_unreviewed: 'Closed — refunded', revoked: 'Removed' };
 
 export function Badges({ navigation }: any) {
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const shown = usePayShown('service');
   const [types, setTypes] = useState<BType[] | null>(null); const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); }).catch(e => setErr(e.message));
@@ -37,7 +38,7 @@ export function Badges({ navigation }: any) {
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {mine?.badges.length ? <Card><Text style={T.h3}>{$t("app.screens.Badges.your_badges", "Your badges")}</Text><Text style={T.body}>{mine.badges.map(b => types?.find(t => t.type === b)?.label ?? b).join(' · ')}</Text></Card> : null}
       {types && !types.length ? <Card><Text style={T.small}>{$t("app.screens.Badges.no_badges_are_open_for_requests_right_no", "No badges are open for requests right now.")}</Text></Card> : null}
-      {(types ?? []).map(b => { const r = req(b.type); const has = mine?.badges.includes(b.type); return (
+      {(types ?? []).filter(b => shown || !b.paid || req(b.type) || mine?.badges.includes(b.type)).map(b => { const r = req(b.type); const has = mine?.badges.includes(b.type); return (
         <Card key={b.type} style={{ marginTop: S.md }}>
           <Text style={T.h3}>{b.label}</Text>
           <Text style={T.small}>{b.paid ? 'A review fee applies. Paying doesn’t guarantee approval; if no review happens, it’s refunded.' : 'Free to request. Staff review every request.'}</Text>
@@ -46,7 +47,7 @@ export function Badges({ navigation }: any) {
             : <View style={{ marginTop: 8, gap: 6 }}>
                 {r ? <Text style={T.small}>{$t("app.screens.Badges.last_request", "Last request:")} {STATUS[r.status] ?? r.status}{r.reason ? ` — ${r.reason}` : ''}</Text> : null}
                 <Field placeholder={$t("app.screens.Badges.tell_staff_why_links_to_your_work_busine", "Tell staff why (links to your work, business name…)")} value={note[b.type] ?? ''} onChangeText={(v: string) => setNote(n => ({ ...n, [b.type]: v }))} maxLength={500} />
-                <Btn small title={$t("app.screens.Badges.apply", "Apply")} disabled={busy} onPress={() => apply(b)} />
+                <Btn small title={$t("app.screens.Badges.apply", "Apply")} disabled={busy || (b.paid && !shown)} onPress={() => apply(b)} />
               </View>}
         </Card>); })}
       <PaySheet order={pay} title={$t("app.screens.Badges.badge_review_fee", "Badge review fee")} onClose={() => setPay(null)} />

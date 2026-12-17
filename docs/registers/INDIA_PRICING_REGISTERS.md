@@ -189,6 +189,10 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `magic.extra_edit_b` | magic | Extra edit B | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
 | `magic.extra_edit_c` | magic | Extra edit C | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
 | `magic.extra_edit_ads` | magic | Extra edit ads | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
+| `join.joining_fee` | join | Joining fee | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.another_account` | join | Another account | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.creator_edition` | join | Creator edition | unset | proposed | joining | buyer | account | joining_fee_rule | no |
+| `join.brand_edition` | join | Brand edition | unset | proposed | joining | buyer | account | joining_fee_rule | no |
 
 Owner approval 28 Nov: the §7 Glow ad rate card is live at exactly its proposed amounts (setup ₹5, creative review ₹0,
 minimum budget ₹50, CPM ₹20/1,000, CPC ₹2, CPV ₹1, CPI ₹5, CPA ₹10, fixed placement ₹99/day; CPL = leads.valid_lead_response ₹1);

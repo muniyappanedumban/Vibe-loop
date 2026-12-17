@@ -24,7 +24,7 @@ export const shop = {
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
   cart: () => call<Cart>('GET', '/shop/cart'),
-  line: (productId: string, variantId: string | null, qty: number) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty }),
+  line: (productId: string, variantId: string | null, qty: number, picks?: string[]) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}) }),
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
@@ -50,6 +50,7 @@ export const shop = {
   dropRepeat: (id: string) => call('DELETE', `/shop/repeats/${e(id)}`),
   live: (at: { lat: number; lng: number } | null, km: number) => call<LiveNow>('GET', `/shop/live?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}`),
   ownOrders: () => Promise.all([call<{ items: OneTapOrder[] }>('GET', '/onetap/orders'), call<{ apps: { app: string; name: string }[] }>('GET', '/onetap/status')]).then(([o, s]) => { const names = namesFrom(s.apps); return o.items.map(x => ({ ...x, name: nameOf(x.app, names[x.app]) })); }),
+  tellLive: (on: boolean) => call('POST', '/shop/live/tell', { on }),
   brands: (q: string, kind: string | null, cursor?: string | null) => call<Brands>('GET', `/shop/brands?q=${e(q.trim())}${kind ? `&kind=${e(kind)}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
   brand: (id: string) => call<BrandCard>('GET', `/shop/brands/${e(id)}`),
   brandTap: (id: string) => call<{ url: string }>('POST', `/shop/brands/${e(id)}/tap`, {}),
@@ -62,7 +63,7 @@ export const shop = {
 /** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
 export const useShop = create<{ mine: Mine | null; cart: number; compare: string[] }>()(() => ({ mine: null, cart: 0, compare: [] }));
 export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
-export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack' };
+export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', ask: 'shopReviewAsk', games: 'shopGames' };
 /** A part is drawn only when admin has it on and the person didn't turn it off. */
 export const usePart = (p: Part): boolean => { const on = useSwitch(SWITCH[p]); const mine = useShop(s => s.mine?.parts[p]?.on !== false); return on && mine; };
 export const shopOn = () => (useConfig.getState().cfg.features as any)?.shop === true;

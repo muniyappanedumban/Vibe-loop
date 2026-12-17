@@ -27,6 +27,8 @@ jobs:
     env:
       APP_VARIANT: production
       EXPO_PUBLIC_API_URL: https://api.vibeloop.dendoadd.in
+      EXPO_PUBLIC_SITE_HOST: vibeloop.dendoadd.in      # links to the website open the app
+      EXPO_PUBLIC_PIN_SIGN_KEY: ${{ vars.PIN_SIGN_KEY }}      # certificate check: the PUBLIC key from admin, Certificate pinning. Empty: this build never pins
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
     steps:
       - uses: actions/checkout@v7
@@ -60,7 +62,10 @@ jobs:
           retention-days: 14
       - name: Build the Google Play file (AAB, debug-signed)
         working-directory: mobile/android
-        run: ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        env: { EXPO_PUBLIC_STORE: play }      # this file says at sign-up that it came from Google Play; the own APK above doesn't
+        run: |
+          rm -rf app/build/generated/assets app/build/generated/sourcemaps app/build/intermediates/sourcemaps      # the app's code is written again with that name in it
+          ./gradlew bundleRelease --no-daemon --no-build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
       - uses: actions/upload-artifact@v7
         with:
           name: VibeLoop-Play-${{ inputs.version_code }}-resign-me

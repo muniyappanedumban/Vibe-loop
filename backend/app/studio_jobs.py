@@ -28,10 +28,12 @@ NS = "studiojob"
 MAX_SEC, MAX_TRIES = 2 * 3600, 3
 QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
 VIDEO_FORMATS, AUDIO_FORMATS, PHOTO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), ("jpg", "png"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
-TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf")      # the last five have their own switches (studio_more.SWITCH)
+TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf", "project")      # the five before the last have their own switches (studio_more.SWITCH)
 FROM_VIDEO = ("export", "cut_video", "import", "photos", "colour", "shrink", "gif"); FROM_PHOTO = ("photo_change", "photos_pdf"); MARKED = ("export", "cut_video", "colour", "shrink", "gif")
 EVERY, SPLIT_MOST, GIF_MOST, PHOTOS_MOST = (15, 30, 60, 90), 20, 15, 20
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
+DEFAULT["project"] |= {"hush": True, "maxQuality": "1080p", "maxMin": 10, "atOnce": 1}      # studio_project.py: how long a video may be, and how many one person has in the making
+MORE = {"maxMin": (1, 60), "atOnce": (1, 5)}
 
 
 def _where(field: Literal["owner", "status"], is_: str) -> tuple:
@@ -46,6 +48,9 @@ def _stub(job: dict) -> dict:
 class EngineWaiting(Exception): pass
 
 
+class Cancelled(Exception): pass
+
+
 class CantMake(Exception):
     """Trying again can't help (nothing silent to cut): the person is told why at once."""
 
@@ -58,6 +63,14 @@ def _work(job: dict) -> dict:
     if str(job.get("type")).startswith("magic_"):
         from .magic_video import run
         return run(job)
+    if job.get("type") == "project":
+        if ENGINE["name"] == "stub": raise EngineWaiting()
+        from .studio_render import run
+        return run(job)
+    if job.get("type") == "project_look":
+        if ENGINE["name"] == "stub": raise EngineWaiting()
+        from .studio_smart import look_at
+        return look_at(job)
     return ENGINE["fn"](job)
 
 
@@ -66,11 +79,16 @@ def validate(override: dict) -> str | None:
     if s is None: return None
     if not isinstance(s, dict) or set(s) - set(TOOLS): return f"studioTools has {', '.join(TOOLS)}"
     for t, v in s.items():
-        if not isinstance(v, dict) or set(v) - {"on", "glow", "hush", "maxQuality", "perDay"}: return f"studioTools.{t}: on, glow, hush, maxQuality, perDay"
+        if not isinstance(v, dict) or set(v) - {"on", "glow", "hush", "maxQuality", "perDay", *((*MORE, "parts") if t == "project" else ())}: return f"studioTools.{t}: on, glow, hush, maxQuality, perDay"
         for k in ("on", "glow", "hush"):
             if k in v and not isinstance(v[k], bool): return f"studioTools.{t}.{k} must be true/false"
         if "maxQuality" in v and v["maxQuality"] not in QUALITIES: return f"studioTools.{t}.maxQuality: one of {', '.join(QUALITIES)}"
         if "perDay" in v and (not isinstance(v["perDay"], int) or isinstance(v["perDay"], bool) or not 0 <= v["perDay"] <= 1000): return f"studioTools.{t}.perDay: 0-1000"
+        if "parts" in v:
+            from .studio_project import PARTS
+            if not isinstance(v["parts"], dict) or any(k not in PARTS or not isinstance(x, bool) for k, x in v["parts"].items()): return "studioTools.project.parts: on or off for " + ", ".join(PARTS)
+        for k, (lo, hi) in MORE.items():
+            if k in v and (not isinstance(v[k], int) or isinstance(v[k], bool) or not lo <= v[k] <= hi): return f"studioTools.{t}.{k}: {lo}-{hi}"
     return None
 
 
@@ -80,7 +98,7 @@ def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     from .studio_more import SWITCH
     if (sw := SWITCH.get(tool)) and feature(db, u, sw) is not True: raise HTTPException(404, "Not available")
-    c = {**DEFAULT[tool], **(((resolve(db, u).get("studioTools") or {}).get(tool)) or {})}
+    c = {**DEFAULT[tool], **(((resolve(db, u, client={"mode": side}).get("studioTools") or {}).get(tool)) or {})}
     if not c["on"] or not c.get(side): raise HTTPException(403, "This tool is switched off")
     return c
 
@@ -222,12 +240,12 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 def _out(j: dict) -> dict:
     p = j.get("params") or {}
-    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
 
 
 @router.get("/studio/jobs")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(100))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), literal_column("(kv.value ->> 'type')", String) != "project_look").order_by(kv_ms("at").desc()).limit(100))]      # looking through a file makes nothing to show
     return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
 
 
@@ -261,24 +279,30 @@ def run_once(db: Session, limit: int = 4) -> int:
     """Take up to `limit` queued jobs (one server each: SKIP LOCKED) and hand them to the engine. Never holds a lock while the engine works."""
     from .ai_stop import stopped
     if stopped(db): return 0
+    from .studio_desk import waits
     _requeue_lost(db)
+    if waits(db): return 0      # staff stopped it, or the server is busy or nearly full: what waits stays in its place
     rows = db.scalars(select(M.KV).where(*_where("status", "queued")).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
     todo = []
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
-        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size")}
+        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover") if k in res}, "progress": None}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
+        except Cancelled: upd = {"status": "cancelled", "doneAt": M.now_ms()}
         except CantMake as e:
             upd = {"status": "failed", "error": str(e)}
-            db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body=str(e)))
+            if j["type"] != "project_look": db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body=str(e)))
         except Exception as e:
             t = int(j.get("tries") or 0) + 1
             upd = {"status": "queued" if t < MAX_TRIES else "failed", "tries": t, "error": None if t < MAX_TRIES else "It couldn't be made. Please try again."}
-            if t >= MAX_TRIES: db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
+            if t >= MAX_TRIES and j["type"] != "project_look": db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
         r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
         if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
+        if r and j.get("type") == "project" and r.value.get("status") in ("done", "failed", "cancelled"):
+            from .studio_project import DOC
+            if x := db.get(M.KV, (DOC, j["id"])): db.delete(x)
         if r and str(j.get("type")).startswith("magic_") and r.value.get("status") in ("done", "failed"):
             from .magic_edit import settle_job
             settle_job(db, r.value)      # a failed edit is not counted and not charged
@@ -301,9 +325,11 @@ def creatives(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "adworks.studioCreatives"): raise HTTPException(404, "Not found")
     rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(500))]
-    return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or "Studio file", "madeWith": "Studio", "mediaId": j["out"][7:].split(".")[0], "kind": "video" if j["type"] in ("export", "cut_video", "import") else "image" if j["type"] == "photos" else "audio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
+    return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or "Studio file", "madeWith": "Studio", "mediaId": j["out"][7:].split(".")[0], "kind": "video" if j["type"] in ("export", "cut_video", "import", "project") else "image" if j["type"] == "photos" else "audio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
                       for j in rows if j.get("forAds") and j.get("status") == "done" and j.get("out")]}
 
 
 def erase(db: Session, uid: str):
     for r in db.scalars(select(M.KV).where(*_where("owner", uid))): db.delete(r)
+    from . import studio_project, studio_smart
+    studio_project.erase(db, uid); studio_smart.erase(db, uid)

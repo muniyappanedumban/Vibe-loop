@@ -263,13 +263,3 @@ export function WishShelf() {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { LocalPulse, SkillSwapBoard, AskBox, MemoryLane, GoalLadder, WishShelf };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'LocalPulse', title: 'Local Pulse', sub: 'Quick updates tagged to your area — they fade in hours', icon: 'compass', module: 'glow', flag: 'glow.localPulse' },
-  { route: 'SkillSwapBoard', title: 'Skill Swap Board', sub: 'Teach what you know, learn what you don’t', icon: 'bulb', module: 'glow', flag: 'glow.skillSwap' },
-  { route: 'AskBox', title: 'Ask Box', sub: 'Get questions, answer the best ones publicly', icon: 'comment', module: 'glow', flag: 'glow.askBox' },
-  { route: 'MemoryLane', title: 'Memory Lane', sub: 'Your posts from this day in years past', icon: 'clock', module: 'glow', flag: 'glow.memoryLane' },
-  { route: 'GoalLadder', title: 'Goal Ladder', sub: 'Public goals, milestone by milestone — friends cheer', icon: 'trophy', module: 'glow', flag: 'glow.goalLadder' },
-  { route: 'WishShelf', title: 'Wish Shelf', sub: 'A wishlist friends can secretly claim', icon: 'gift', module: 'glow', flag: 'glow.wishShelf' },
-];

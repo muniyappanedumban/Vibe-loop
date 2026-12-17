@@ -73,7 +73,8 @@ def test_the_whole_way(shop):
     assert x.c.post(u_, headers=x.buyer, json={"what": "damaged", "want": "money"}).status_code == 409
     pr = do(x, p, "delivered")["problems"][0]; assert ok(x.c.post(f"/shop/stores/{x.sid}/orders/{p}/problem/{pr['id']}/answer", headers=x.seller, json={"text": "It was fine", "agree": False}))["problems"][0]["state"] == "refused"
     ok(x.c.post(u_ + "/staff", headers=x.buyer)); d = ok(x.c.get(f"/admin/shop/desks/orders/{p}", headers=x.admin)); assert "Lake Street" not in str(d) and "9876543210" not in str(d) and {a["key"] for a in d["actions"]} == {"buyer", "store", "codes"}
-    ok(x.c.post(f"/admin/shop/desks/orders/{p}", headers=x.admin, json={"action": "buyer", "reason": "the photo shows it"})); assert ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["problem"]["state"] == "agreed"
+    ok(x.c.post(f"/admin/shop/desks/orders/{p}", headers=x.admin, json={"action": "buyer", "reason": "The photo shows it"}))      # paid in cash: both sides read that the store gives it back itself
+    for pr in (ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["problem"], ok(x.c.get(f"/shop/stores/{x.sid}/orders/{p}", headers=x.seller))["problems"][0]): assert pr["state"] == "agreed" and pr["byStaff"] and pr["back"] == {"amount": 18000, "byHand": True}
 
 def test_refused_and_cancelled_give_everything_back(shop):
     x = shop; ok(put(x, x.rice, 4)); a = buy(x)["parts"][0]["id"]; assert left(x, x.rice)["free"] == 1; do(x, a, "refuse", 422); do(x, a, "refuse", why="No stock today"); assert left(x, x.rice)["free"] == 5
@@ -94,6 +95,52 @@ def test_two_people_and_the_last_piece(shop):
     for t in ts: t.start()
     for t in ts: t.join()
     assert sorted(got) == [200, 409] and left(x, p)["onHand"] == 0
+
+def test_a_code_works_once_for_one_person(shop):
+    """Typed again: refused. Cancelled: it can be used again. Two orders at the same moment: one of them gets it."""
+    x = shop; c = "ONCE" + k()[-6:]; url = f"/shop/stores/{x.sid}/offers"; o = ok(x.c.post(url, headers=x.seller, json={"name": "Ten off", "code": c, "rule": {"amount": 1000}}))
+    assert x.c.post(url, headers=x.seller, json={"name": "None", "code": c + "0", "rule": {"amount": 1000, "perPerson": 0}}).status_code == 422
+    ok(x.c.post(f"/admin/shop/desks/offers/{o['id']}", headers=x.admin, json={"action": "yes", "reason": "looks right"}))
+    def use(h, want=200): return ok(x.c.put("/shop/cart", headers=h, json={"offer": c}), want)
+    ok(put(x, x.dal, 1)); assert use(x.buyer)["total"] == 7000; one = buy(x)
+    ok(put(x, x.dal, 1)); assert "already used" in use(x.buyer, 409)["detail"] and all(i["id"] != o["id"] for i in ok(x.c.get("/shop/offers", headers=x.buyer)))
+    ok(put(x, x.dal, 1, x.other)); assert use(x.other)["total"] == 7000      # somebody else still can
+    ok(x.c.post(f"/shop/orders/{one['id']}/parts/{one['parts'][0]['id']}/cancel", headers=x.buyer, json={"reason": "changed my mind"})); assert use(x.buyer)["total"] == 7000
+    with SessionLocal() as a, SessionLocal() as b:
+        from app import shop_cart as C
+        who = a.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == one["id"])); got = []
+        def go(db, key):
+            m = db.get(M.User, who); ln = [{"id": "l" + key, "productId": x.dal, "variantId": "", "qty": 1, "seen": None}]; ad = db.scalar(select(S.ShopAddress).where(S.ShopAddress.user_id == who))
+            try: OR.make(db, m, key=key, lines=ln, ways={}, addr=ad, offer=c, pay_way="cash", mark=None, no_return_ok=True); db.commit(); got.append("yes")
+            except Exception as e: db.rollback(); got.append(getattr(e, "detail", {"message": repr(e)})["message"])
+        real = C.build; gate = threading.Barrier(2, timeout=20)
+        def both(*p, **q):      # both have read the cart before either of them orders
+            r = real(*p, **q); gate.wait(); return r
+        C.build = both
+        try:
+            ts = [threading.Thread(target=go, args=(d, k())) for d in (a, b)]
+            for t in ts: t.start()
+            for t in ts: t.join()
+        finally: C.build = real
+        assert sorted(got) == ["You have already used this offer", "yes"], got
+    with SessionLocal() as db: assert db.get(S.ShopOffer, o["id"]).used == 1
+
+def test_only_the_ways_to_pay_that_are_open(shop, monkeypatch):
+    """Owner, 17 Dec: online first, cash only when the admin switched it on; LoopVib's own fee is not seen while its payment is off; an order made with cash is finished."""
+    from app import money_pauses as MP, shop_pay as SP
+    x = shop; open_, most = set(), [0]; monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind in open_, raising=False); monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: 0 < most[0] and amount <= most[0], raising=False)
+    for f in ("shopUpi", "shopCards"): monkeypatch.setitem(BASE["features"], f, True)
+    with SessionLocal() as db: r = S.ShopFeeRule(kind="buyer_fee", rule={"on": True, "scope": {}, "amount": 700}, from_at=1, by_id="t"); db.add(r); db.commit(); rid = r.id
+    try:
+        ways = lambda: [w["id"] for w in ok(x.c.get("/shop/pay-ways", headers=x.buyer))]; cart = lambda: ok(x.c.get("/shop/cart", headers=x.buyer))      # noqa: E731
+        ok(put(x, x.dal, 1)); assert ways() == [] and cart()["total"] == 8000; refused = buy(x, code=409)["detail"]["code"]; assert refused == "pay_closed"
+        most[0] = 7999; assert ways() == []; buy(x, code=409); most[0] = 8000; assert ways() == ["cash"]; o = buy(x)
+        most[0] = 0; do(x, o["parts"][0]["id"], "accept")      # agreed before: it goes on
+        open_ |= {"shop_order", "shop_fee"}; ok(put(x, x.dal, 1)); assert ways() == ["upi", "cards"] and cart()["total"] == 8700 and buy(x, code=409)["detail"]["code"] == "pay_closed"
+        with SessionLocal() as db:
+            uid = db.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == o["id"])); monkeypatch.setattr(SP, "settings", lambda db: {**{k: v[0] for k, v in SP.SET.items()}, "needPlanDriver": True, "stopOwing": False}); assert SP.may_work(db, uid) == "Choose a plan first"; open_.clear(); assert SP.may_work(db, uid) is None      # nobody must buy what can't be bought
+    finally:
+        with SessionLocal() as db: db.get(S.ShopFeeRule, rid).until_at = 2; db.commit()
 
 def test_the_clock(shop, monkeypatch):
     x = shop; ok(put(x, x.rice, 2)); p = buy(x)["parts"][0]["id"]; now = M.now_ms()

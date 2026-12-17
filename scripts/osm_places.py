@@ -21,14 +21,25 @@ INDIA = (6.0, 38.0, 68.0, 98.0)
 TOWN_KM = {"city": 30.0, "town": 15.0, "village": 6.0}      # how far a place may be from the town it is filed under
 
 AMENITY = {"restaurant", "cafe", "fast_food", "hospital", "clinic", "pharmacy", "police", "fuel", "charging_station", "atm", "bank", "toilets", "drinking_water", "library",
-           "community_centre", "car_rental", "motorcycle_rental", "bicycle_rental", "bar", "pub", "nightclub", "bus_station", "ferry_terminal", "marketplace", "veterinary"}
+           "community_centre", "car_rental", "motorcycle_rental", "bicycle_rental", "bar", "pub", "nightclub", "bus_station", "ferry_terminal", "marketplace", "veterinary", "parking"}
 TOURISM = {"attraction", "museum", "gallery", "viewpoint", "hotel", "guest_house", "hostel"}
 ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian", "service"}      # only ways with a name of their own
 PARTS = {"suburb": 4.0, "neighbourhood": 1.5, "quarter": 2.0}      # km: how far a street may be from the middle of the part of town it is filed under
 SAME_STREET_KM = 2.0
 SHOP = {"supermarket", "convenience", "mall", "pet", "pet_grooming"}
+# Business list (owner 16 Dec, Growth 05): every lawful kind. Several words of the map become one kind of the app. Not here, so never listed: alcohol, tobacco, weapons, betting, adult shops, offices of the state, parties and faiths
+BUSINESS = {
+    "amenity": {"school": "school", "kindergarten": "school", "college": "college", "university": "college", "language_school": "classes", "music_school": "classes", "driving_school": "classes", "training": "classes", "prep_school": "classes", "dentist": "clinic", "doctors": "clinic"},
+    "shop": {"car_repair": "repair", "motorcycle_repair": "repair", "bicycle": "repair", "tyres": "repair", "car_parts": "repair", "motorcycle": "vehicle_shop", "car": "vehicle_shop", "hairdresser": "salon", "beauty": "salon", "cosmetics": "salon", "massage": "salon", "laundry": "laundry", "dry_cleaning": "laundry",
+             "tailor": "tailor", "clothes": "clothes", "shoes": "clothes", "boutique": "clothes", "fashion": "clothes", "fabric": "clothes", "bag": "clothes", "jewelry": "jewellery", "electronics": "electronics", "mobile_phone": "electronics", "computer": "electronics", "appliance": "electronics",
+             "hardware": "home_shop", "doityourself": "home_shop", "furniture": "home_shop", "paint": "home_shop", "houseware": "home_shop", "electrical": "home_shop", "tiles": "home_shop", "books": "books", "stationery": "books", "copyshop": "books",
+             "bakery": "bakery", "confectionery": "bakery", "sweets": "bakery", "pastry": "bakery", "travel_agency": "travel_office", "chemist": "pharmacy", "medical_supply": "shop", "optician": "shop", "department_store": "shop", "general": "shop", "variety_store": "shop", "greengrocer": "shop", "butcher": "shop",
+             "seafood": "shop", "dairy": "shop", "florist": "shop", "gift": "shop", "toys": "shop", "sports": "shop", "agrarian": "shop", "photo": "shop", "kiosk": "shop", "tea": "shop", "farm": "shop", "yes": "shop"},
+    "craft": {"tailor": "tailor", "dressmaker": "tailor", "electronics_repair": "repair", "electrician": "home_work", "plumber": "home_work", "carpenter": "home_work", "painter": "home_work", "hvac": "home_work", "builder": "home_work", "photographer": "office", "printer": "books", "jeweller": "jewellery"},
+    "office": {"it": "it_office", "software": "it_office", "lawyer": "office", "accountant": "office", "tax_advisor": "office", "architect": "office", "engineer": "office", "estate_agent": "office", "insurance": "office", "financial": "office", "employment_agency": "office", "consulting": "office", "company": "office",
+               "coworking": "office", "advertising_agency": "office", "logistics": "office", "courier": "office", "notary": "office", "travel_agent": "travel_office"}}
 NO_NAME = {"fuel": "Fuel station", "charging_station": "Charging station", "atm": "ATM", "toilets": "Public toilet", "drinking_water": "Drinking water", "speed_camera": "Speed camera",
-           "speed_breaker": "Speed breaker", "toll": "Toll gate", "police": "Police"}      # these are useful without a name; every other kind needs one
+           "speed_breaker": "Speed breaker", "toll": "Toll gate", "police": "Police", "parking": "Parking"}      # these are useful without a name; every other kind needs one
 # what matters most stays when a town has more than one file can hold
 RANK = ["hospital", "police", "fuel", "charging_station", "pharmacy", "clinic", "veterinary", "station", "metro", "bus_station", "aerodrome", "car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental",
         "attraction", "museum", "viewpoint", "hotel", "atm", "bank", "restaurant"]      # kinds not named here come after, streets last of all
@@ -37,9 +48,11 @@ def kind_of(t: dict) -> str | None:
     """The app's kind for one map object, or None when the app has no use for it."""
     a = t.get("amenity")
     if a == "motorcycle_rental" and "scooter" in (t.get("rental") or ""): return "scooter_rental"
+    if a == "parking" and (t.get("access") in ("private", "no", "residents", "employees", "permit") or t.get("parking") == "street_side"): return None
     if a in AMENITY: return a
     if t.get("tourism") in TOURISM: return t["tourism"]
     if t.get("shop") in SHOP: return t["shop"]
+    if t.get("access") not in ("private", "no") and (b := next((m[t[k]] for k, m in BUSINESS.items() if t.get(k) in m), None)): return b
     if t.get("leisure") in ("fitness_centre", "sports_centre", "swimming_pool", "playground") and t.get("access") in ("private", "no", "customers", "residents"): return None      # a pool at a house or hotel is not a place to send people
     if t.get("leisure") in ("park", "garden", "fitness_centre", "sports_centre", "swimming_pool", "playground", "dog_park"): return t["leisure"]
     if t.get("natural") in ("beach", "peak"): return t["natural"]
@@ -62,6 +75,9 @@ def more_of(kind: str, t: dict) -> dict:
         if t.get("battery_swap") == "yes" or "swap" in (t.get("description") or "").lower(): p.append("swap")
         if w: m["wheels"] = w
         if p: m["plugs"] = p
+    elif kind == "parking":
+        if t.get("fee") in ("yes", "no"): m["fee"] = t["fee"]
+        if (t.get("capacity") or "").isdigit() and 0 < int(t["capacity"]) <= 100_000: m["spaces"] = int(t["capacity"])
     elif kind == "fuel":
         f = [n for n, ok in (("petrol", any(k.startswith("fuel:octane") or k in ("fuel:petrol", "fuel:gasoline") for k in t if t[k] == "yes")), ("diesel", t.get("fuel:diesel") == "yes"), ("cng", t.get("fuel:cng") == "yes"), ("electric", t.get("fuel:electricity") == "yes")) if ok]
         if f: m["fuel"] = f

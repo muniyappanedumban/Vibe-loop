@@ -76,3 +76,15 @@ def test_vehicle_list(client, riya, admin, on):
 def test_staff_can_test_the_road_server(client, riya, admin, road, monkeypatch):
     assert client.post("/admin/travel/route/test", headers=admin).json()["ok"] is True and client.post("/admin/travel/route/test", headers=riya).status_code in (401, 403)
     monkeypatch.delenv("TRAVEL_ROUTER_URL"); r = client.post("/admin/travel/route/test", headers=admin).json(); assert r["ok"] is False and "TRAVEL_ROUTER_URL" in r["says"]
+
+def test_the_road_server_box_in_the_admin_is_optional(client, riya, admin, on, road, monkeypatch):
+    put = lambda u, h=admin: client.put("/admin/travel/route/server", headers=h, json={"url": u})  # noqa: E731
+    assert put("https://road.example.in").status_code == 409      # the server's own setting comes first
+    monkeypatch.delenv("TRAVEL_ROUTER_URL"); assert client.get("/travel/map", headers=riya).json()["route"] is False and put("https://road.example.in", riya).status_code == 403
+    for bad in ("http://road.example.in", "https://a@b.in", "https://127.0.0.1:8002", "https://169.254.169.254"): assert put(bad).status_code == 422, bad
+    monkeypatch.setattr("app.safe_links.outbound_problem", lambda u, *a: None)
+    try:
+        assert put("https://road.example.in/").json()["roadServerUrl"] == "https://road.example.in" and client.get("/travel/map", headers=riya).json()["route"] is True and ask(client, riya).status_code == 200
+        monkeypatch.setattr("app.safe_links.outbound_problem", lambda u, *a: "inside"); assert ask(client, riya).status_code == 503      # looked at again before each question
+    finally: assert put("").json()["roadServer"] is False
+    assert client.get("/travel/map", headers=riya).json()["route"] is False

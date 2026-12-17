@@ -16,7 +16,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["shop-store"]); I, ST, O, P, LN = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 WRITE = write_limit("shop"); KEY = r"^[A-Za-z0-9_-]{8,60}$"; Price = Field(None, ge=1, le=10_000_000_00)
 Service = Literal["quick", "standard", "courier", "collect"]; OrderWay = Literal["loopvib", "outside", "store"]
-CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking")      # what staff said yes to; the store's own settings
+CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking", "quickPins", "quickHours")      # what staff said yes to; the store's own settings
 
 def link(url: str | None) -> str | None:
     """The store's own page or app: plain https. Our list of stores is asked when a buyer opens it (shop_links.opens), because a new store isn't open yet here."""
@@ -54,13 +54,14 @@ def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     if "quickKm" in d: s.quick_km = d["quickKm"]
     if d.get("selfDelivery") is not None: s.self_delivery = d["selfDelivery"]
     if d.get("settings") is not None:
-        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
+        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays", "quickPins", "quickHours"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
         n = d["settings"].get("days")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 30): raise HTTPException(422, "Days to deliver: 1 to 30")
         n = d["settings"].get("busyMin")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 120): raise HTTPException(422, "Busy: 0 to 120 minutes")
         if d["settings"].get("holidays") is not None: B.check_holidays(d["settings"]["holidays"])
-        s.settings = {**(s.settings or {}), **d["settings"]}
+        from .shop_zones import check
+        check(d["settings"]); s.settings = {**(s.settings or {}), **d["settings"]}
     if d.get("parentId"):
         B.need(db, u, "shopBranches"); m = db.get(ST, d["parentId"])
         if not m or m.owner_id != u.id or m.id == s.id or m.parent_id: raise HTTPException(404, "The main store was not found")
@@ -341,15 +342,18 @@ def next_of(o: O, p: P, s: S.ShopStore) -> list[str]:
 
 def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = False) -> dict:
     """The store's view. Name, address and phone only while the part is open, and the phone only when the store itself brings it or the buyer asked for a call."""
+    from .shop_pay import told
     from .leaving import gone_for
     b = db.get(M.User, o.buyer_id); ls = list(db.scalars(select(LN).where(LN.part_id == p.id).order_by(LN.id))); off = p.state in S.OVER; a = B.unseal(o.address) if not off and full else {}
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
-           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None}
+           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
     if full:
+        from .shop_order_times import for_store
+        out |= for_store(db, me, o, p, s)
         out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
-                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
+                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
     return out
 
 @router.get("/shop/stores/{sid}/orders")
@@ -361,6 +365,7 @@ def orders(sid: str, state: str = Query("", max_length=12), q: str = Query("", m
     if cursor.isdigit(): w.append(P.at < int(cursor))
     for x in q.split()[:5]: w.append(or_(O.number.icontains(x, autoescape=True), select(LN.id).where(LN.part_id == P.id, LN.name.icontains(x, autoescape=True)).exists()))
     rows = db.execute(select(P, O).join(O, O.id == P.order_id).where(*w).order_by(P.at.desc(), P.id).limit(limit + 1)).all(); counts = dict(db.execute(select(P.state, func.count()).join(O, O.id == P.order_id).where(P.store_id == s.id, *SEEN).group_by(P.state)).all())
+    counts["problem"] = db.scalar(select(func.count(func.distinct(S.ShopProblem.part_id))).join(P, P.id == S.ShopProblem.part_id).join(O, O.id == P.order_id).where(P.store_id == s.id, *SEEN, S.ShopProblem.state.in_(("open", "staff"))))
     return {"items": [part_json(db, o, p, s, u) for p, o in rows[:limit]], "counts": counts, "next": str(rows[limit - 1][0].at) if len(rows) > limit else None}
 
 def _part(db: Session, s: S.ShopStore, pid: str, lock: bool = False) -> tuple[P, O]:
@@ -380,8 +385,11 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     if to not in next_of(o, p, s) and to != "cancelled": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
     if to == "packed" and not b.media: raise HTTPException(422, "Add a photo of the packed order")
     if to == "delivered":
-        sealed = p.collect_code if p.service == "collect" else p.door_code
-        if p.service == "collect" or b.code or not b.media:      # collecting always needs the code; at the door the code or a photo
+        from .shop_order_times import needs
+        sealed = p.collect_code if p.service == "collect" else p.door_code; n = needs(p)
+        if not (n["collect"] if p.service == "collect" else n["door"]):      # the admin's rule when it was ordered: no code, so a photo
+            if not b.media: raise HTTPException(422, "Add a photo")
+        elif p.service == "collect" or b.code or not b.media:      # collecting always needs the code; at the door the code or a photo
             if p.code_tries >= B.rule(db, "codeTries", s): raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff")
             if not b.code or not sealed or not secrets.compare_digest(b.code, decrypt(sealed)): p.code_tries += 1; db.commit(); raise HTTPException(400, "That is not the buyer's code")
     if b.media: OR.proof(db, p.id, to, b.media, u)

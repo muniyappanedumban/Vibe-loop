@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { CashLine, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today } from './storeTypes';
+import type { CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -29,6 +29,8 @@ export const keep = {
   add: (id: string, b: ItemBody & { name: string; key: string }) => call<Item>('POST', at(id, '/products'), b),
   many: (id: string, items: ItemBody[], key: string) => call<{ items: { ok: boolean; id?: string; why?: string }[] }>('POST', at(id, '/products/many'), { items, key }, 60000),
   edit: (id: string, pid: string, b: ItemBody) => call<Item>('PATCH', at(id, `/products/${e(pid)}`), b),
+  more: (id: string, pid: string) => call<ProductMore>('GET', at(id, `/products/${e(pid)}/more`)),
+  setMore: (id: string, pid: string, b: Partial<Pick<ProductMore, 'choices' | 'hours' | 'from' | 'pieces' | 'only'>>) => call<ProductMore>('PUT', at(id, `/products/${e(pid)}/more`), b),
   sizes: (id: string, pid: string, variants: Partial<Size>[]) => call<Item>('PUT', at(id, `/products/${e(pid)}/variants`), { variants }),
   stock: (id: string, low: boolean, q: string, cursor?: string | null) => call<{ items: StockRow[]; next: string | null }>('GET', at(id, `/stock${ask({ low: low ? '1' : null, q: q.trim(), cursor })}`)),
   setStock: (id: string, b: { productId: string; variantId: string | null; kind: string; qty: number; key: string; note?: string; lowAt?: number | null }) => call<StockRow>('POST', at(id, '/stock'), b),
@@ -36,6 +38,7 @@ export const keep = {
   orders: (id: string, state: string, q: string, cursor?: string | null) => call<{ items: StoreOrder[]; counts: Record<string, number>; next: string | null }>('GET', at(id, `/orders${ask({ state, q: q.trim(), cursor })}`)),
   order: (id: string, part: string) => call<StoreOrder>('GET', at(id, `/orders/${e(part)}`)),
   step: (id: string, part: string, step: string, b: { why?: string; code?: string; media?: string[]; key: string }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/${step}`), b),
+  handCode: (id: string, part: string) => call<Pick<StoreOrder, 'handCode' | 'handStuck' | 'times' | 'needs'>>('POST', at(id, `/hand-code/${e(part)}`)),
   answer: (id: string, part: string, problem: string, b: { text: string; agree: boolean }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/problem/${e(problem)}/answer`), b),
   sortPhotos: (id: string, urls: string[]) => call<{ groups: string[][] }>('POST', at(id, '/photos/sort'), { urls }, 60000),
   look: (id: string, b: { url: string; back: string; bright: boolean }) => call<{ url: string }>('POST', at(id, '/photos/look'), b, 60000),
@@ -49,6 +52,7 @@ export const keep = {
   money: (id: string, cursor?: number | null) => call<{ coming: number; ready: number; next: number | null; items: MoneyRow[] }>('GET', at(id, `/money${cursor ? `?cursor=${cursor}` : ''}`)),
   cash: (id: string, day: string) => call<{ lines: CashLine[] } & Record<string, any>>('GET', at(id, `/cash?day=${day}`)),
   addCash: (id: string, b: { kind: string; amount: number; who: string; note: string; key: string }) => call<CashLine>('POST', at(id, '/cash'), b),
+  feePapers: (id: string) => call<{ items: FeeMonth[] }>('GET', at(id, '/fee-papers')),
   reportPath: (id: string, name: string, day: string, kind: string, format: string, to?: string) => at(id, `/reports/${name}${ask({ day, kind, format, to })}`),
   offers: (id: string) => call<{ items: StoreOffer[] }>('GET', at(id, '/offers')),
   addOffer: (id: string, b: Record<string, unknown>) => call<StoreOffer>('POST', at(id, '/offers'), b),
@@ -69,6 +73,7 @@ export const keep = {
   ownStep: (jid: string, step: string) => call('POST', `/own-jobs/${e(jid)}/${step}`, {}, 30000),
   grow: (id: string) => call<{ videos: number; seen: number; best: number | null; postAt: string | null; least: number }>('GET', at(id, '/grow')),
   ownAsk: (b: { text?: string; url?: string }) => call<HelpAnswer>('POST', b.url ? '/own-apps/ask/voice' : '/own-apps/ask', b, 60000),
+  liftAsk: (b: { text?: string; url?: string; side: 'person' | 'driver'; at: { lat: number; lng: number; name: string } | null }) => call<HelpAnswer>('POST', b.url ? '/lift/raji/voice' : '/lift/raji/ask', b, 60000),
   help: () => call<{ order: { id: string; number: string; say: string } | null; tickets: number; stores: { id: string; name: string }[]; driver: boolean; raji: boolean; voice: boolean }>('GET', '/shop/help'),
   ask: (b: { text?: string; url?: string; side: string; storeId?: string; partId?: string; productId?: string }) => call<HelpAnswer>('POST', b.url ? '/shop/help/voice' : '/shop/help/ask', b, 60000),
   seen: (id: string) => call<any>('GET', at(id)),

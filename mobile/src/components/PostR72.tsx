@@ -11,7 +11,7 @@ import { Mo } from '../lib/motionKit';
 import { call, online, useSession } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field } from './UI';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { tagSpot } from '../lib/tagSpot';
 import type { Post } from '../store/useSocial';
 

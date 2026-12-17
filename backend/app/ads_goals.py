@@ -82,7 +82,9 @@ def results(db: Session, c) -> dict:
                       .where(M.Edge.kind == "follow", M.Edge.target == adv.owner_id, M.Edge.at >= first.c.t)) or 0 if adv else 0
     else: measured = False
     spent = int(c.spent or 0)
-    return {"objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
+    # Return on ad spend (module 37.3): only what the business itself reported as the value of results linked to this ad; nothing reported = not measured.
+    got = int(db.scalar(select(func.coalesce(func.sum(AdConversion.value), 0)).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none")) or 0)
+    return {"valuePaise": got or None, "returnOnSpend": round(got / spent, 2) if got and spent else None, "objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
             "impressions": ev.get("impression", 0), "reach": reach, "clicks": ev.get("click", 0), "views": ev.get("view", 0), "spent": spent,
             **({"words": words} if words else {}), "note": None if measured else "Not measured yet: LoopVib can't count this result for ads today."}
 

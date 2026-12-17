@@ -17,7 +17,7 @@ from .private_account import fresh_settings
 from .security import current_user
 
 router = APIRouter(tags=["shop"])
-PARTS = {"near": "shopNear", "offers": "shopOffers", "rewards": "shopRewards", "wishes": "shopWishes", "compare": "shopCompare", "videos": "shopVideos", "raji": "shopRaji", "priceDrop": "shopPriceDrop", "back": "shopBack"}
+PARTS = {"near": "shopNear", "offers": "shopOffers", "rewards": "shopRewards", "wishes": "shopWishes", "compare": "shopCompare", "videos": "shopVideos", "raji": "shopRaji", "priceDrop": "shopPriceDrop", "back": "shopBack", "ask": "shopReviewAsk", "games": "shopGames"}
 for _k in ("shopNear", "shopVideos", "shopPriceDrop", "shopBack"): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop8", "normal", ["shop"]))
 
 

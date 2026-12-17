@@ -12,7 +12,7 @@ export const byRound = (ms: Match[]) => { const out = new Map<number, Match[]>()
 export const matchWords = (m: Match) => (m.state === 'empty' ? 'Nobody reached this match' : m.winner ? (m.a && m.b ? `${m.winner} won` : `${m.winner} goes through`) : m.state === 'playing' ? 'Being played' : m.state === 'needs_staff' ? 'LoopVib staff decide this one' : 'Waiting for players');
 /** My match to play now, and who is on the other side. */
 export const myMatch = (c: CompFull) => { const m = c.status === 'running' ? c.matches.find(x => x.sessionId && !x.winner) : undefined; return m ? { id: m.sessionId!, other: (m.a === c.myName ? m.b : m.a) ?? 'Opponent' } : null; };
-const BADGE: Record<string, string> = { comp_winner: 'Competition winner', comp_player: 'Played a competition' };
+const BADGE: Record<string, string> = { comp_winner: 'Competition winner', comp_player: 'Played a competition', creator_level: 'Creator level', creator_milestone: 'Creator milestone', creator_campaign: 'Creator season' };
 export const badgeName = (code: string) => { const w = BADGE[code] ?? code.replace(/_/g, ' '); return w[0].toUpperCase() + w.slice(1); };
 export const APPLY_STATUS: Record<string, string> = { applied: 'Applied', screening: 'Being read', interview: 'Interview', selected: 'Selected', completed: 'Completed', declined: 'Not selected', withdrawn: 'Withdrawn' };
 export const canWithdraw = (s: string) => ['applied', 'screening', 'interview'].includes(s);

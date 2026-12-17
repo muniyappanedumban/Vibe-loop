@@ -1,4 +1,7 @@
+import asyncio, weakref
+from contextvars import ContextVar
 from sqlalchemy import create_engine
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import (DATABASE_URL, DATABASE_READ_URL, PGBOUNCER, POOL_SIZE, MAX_OVERFLOW, POOL_RECYCLE, POOL_TIMEOUT, STATEMENT_TIMEOUT_MS)
 from .readable import dumps, guard
@@ -26,10 +29,34 @@ read_engine = make_engine(DATABASE_READ_URL) if DATABASE_READ_URL else engine
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 ReadSessionLocal = sessionmaker(bind=read_engine, autoflush=False, expire_on_commit=False) if read_engine is not engine else SessionLocal
 class Base(DeclarativeBase): pass
-def get_db():
+# A request keeps its connection between its steps, and each step needs one of the worker's 40 threads. With more requests than connections the threads all
+# waited for a connection while the requests that had one waited for a thread: an idle server that answered nobody (speed, 17 Dec). So a request first waits
+# for its turn here, without using a thread; only as many go on as there are connections. Two stay free for work that opens a session of its own.
+PLACES = max(2, POOL_SIZE + MAX_OVERFLOW - 2)
+place: ContextVar[dict | None] = ContextVar("vl_db_place", default=None)      # set for each web request (db_held.FreeDb); None elsewhere: no turn is taken
+_turns: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()      # one for each event loop
+
+async def take_place(mine: dict) -> None:
+    loop = asyncio.get_running_loop(); turns = _turns.get(loop)
+    if turns is None: turns = _turns[loop] = asyncio.Semaphore(PLACES)
+    try: await asyncio.wait_for(turns.acquire(), POOL_TIMEOUT)
+    except asyncio.TimeoutError: raise PoolTimeout("no turn for a database connection") from None      # the same 503 as a full pool
+    mine["give"] = lambda: loop.call_soon_threadsafe(turns.release)
+
+def give_place() -> None:
+    """Give the turn back, once, from any thread: at the end, or earlier where a request no longer holds a connection."""
+    if (mine := place.get()) and (give := mine.pop("give", None)): give()
+
+async def get_db():
+    from starlette.concurrency import run_in_threadpool
+    if (mine := place.get()) is not None and "give" not in mine: await take_place(mine)
     db = SessionLocal()
     try: yield db
-    finally: db.close()
+    finally:
+        try:
+            if db.in_transaction(): await run_in_threadpool(db.close)
+            else: db.close()      # nothing is open: no trip to the database
+        finally: give_place()
 def get_read_db():
     """Session on the read replica (or the primary when none is configured). Read-only use only: results may lag the
     primary by replication delay, so don't use it right after a write by the same user or for auth/money decisions."""
@@ -40,3 +67,13 @@ def get_read_db():
 def dispose_engines():
     engine.dispose()
     if read_engine is not engine: read_engine.dispose()
+
+
+def among(col, ids):
+    """col IN (ids) with the ids as ONE value. An IN list makes one value of every id: for a page of 600 posts most of the request's time went into writing
+    those lists out (speed, 17 Dec). The database reads both the same way and uses the same index."""
+    ids = list(ids)
+    if engine.dialect.name != "postgresql": return col.in_(ids)
+    from sqlalchemy import String, any_, literal
+    from sqlalchemy.dialects.postgresql import ARRAY
+    return col == any_(literal(ids, ARRAY(String)))

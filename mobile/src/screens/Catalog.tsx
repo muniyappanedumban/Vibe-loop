@@ -1,4 +1,6 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
+import { PAID_ROUTES } from '../lib/sectionSwitches';
+import { payRouteShown } from '../lib/payKinds';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t, useConfig } from '../lib/config';
@@ -27,7 +29,7 @@ const FROM_LIST: Record<string, string> = { PageView: 'ContentHub', CreatorProfi
 const HUSH = ['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe'];
 const go = (navigation: any, r0: string) => { const r = FROM_LIST[r0] ?? r0; if (TABS.includes(r)) navigation.navigate('Main', { screen: tabAlias(r) }); else if (HUSH.includes(r)) navigation.navigate('ChatMain', { screen: tabAlias(r) }); else navigation.navigate(r); };
 /** R151: only what a person can open. Nothing planned, nothing that belongs to staff, nothing whose screen is switched off. */
-const opens = (screens: any) => <F extends { route?: string }>(f: F): f is F & { route: string } => !!f.route && f.route !== 'Admin' && screens?.[f.route] !== false;
+const opens = (screens: any) => <F extends { route?: string }>(f: F): f is F & { route: string } => !!f.route && f.route !== 'Admin' && screens?.[f.route] !== false && payRouteShown(PAID_ROUTES[FROM_LIST[f.route] ?? f.route] ?? null);
 export function Features({ navigation, route }: any) {
   const screens = useConfig(c => c.cfg.screens); const can = opens(screens); const [q, setQ] = useState('');
   const [tab, setTab] = useState<'prd' | 'social' | 'genz'>(route?.params?.tab === 'social' ? 'social' : route?.params?.tab === 'genz' ? 'genz' : 'prd');

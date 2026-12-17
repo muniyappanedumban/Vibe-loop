@@ -30,7 +30,7 @@ test('games16 list: app copy equals the shared copy', () => {
 });
 test('Ludo screen: switch exactly true, registered, opens from the hub and the web', () => {
   const s = __RFS(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
-  assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /ludo: 'GameLudo'/);
+  assert.match((__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8') + __RFS(new URL('../src/lib/gameRoutes.ts', import.meta.url), 'utf8')), /ludo: 'GameLudo'/);
   assert.match(__RFS(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameLudo'/);
 });
 

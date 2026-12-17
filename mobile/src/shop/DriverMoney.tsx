@@ -9,7 +9,7 @@ import { S, T } from '../theme/tokens';
 
 const K = 'app.shop.Money.';
 type Line = { id: string; job: string; at: number; earned: number | null; comes: number; state: string; reference: string };
-type Money = { items: Line[]; ready: number; coming: number; sent: number };
+type Money = { items: Line[]; ready: number; coming: number; sent: number; cash?: number };
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const today = () => new Date(Date.now() + 19_800_000).toISOString().slice(0, 10);
 export function ShopDriverMoney() {
@@ -18,6 +18,7 @@ export function ShopDriverMoney() {
   const word = (l: Line) => (l.state === 'Sent' ? $t(K + 'sent_ref', 'Sent, reference {r}').replace('{r}', l.reference) : l.state === 'Coming' ? $t(K + 'comes', 'Comes after {d}').replace('{d}', day(l.comes)) : l.state === 'Ready' ? $t(K + 'ready_one', 'Ready, it is sent next') : l.state === 'Not set' ? $t(K + 'not_set', 'The amount is not set yet') : $t(K + 'complaint', 'Waits until a complaint is decided'));
   return <Screen><Header title={$t(K + 'title', 'My money')} sub={$t(K + 'sub', 'From finished jobs')} />
     <View style={{ flexDirection: 'row', gap: S.xs, marginBottom: S.sm }}>{([['week', $t(K + 'week', 'This week')], ['month', $t(K + 'month', 'This month')], ['year', $t(K + 'year', 'This year')]] as const).map(([k, name]) => <Chip key={k} label={name} active={k === kind} onPress={() => setKind(k)} />)}</View>
-    {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <><Card style={{ marginBottom: S.sm }}>{([['clock', $t(K + 'coming', 'Coming'), d.coming], ['cash', $t(K + 'ready', 'Ready to be sent'), d.ready], ['check', $t(K + 'sent', 'Sent to your bank'), d.sent]] as const).map(([icon, name, v]) => <Row key={icon} icon={icon} title={name} right={<Text style={T.h3}>{rupeeText(v)}</Text>} />)}</Card>
+    {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <><Card style={{ marginBottom: S.sm }}>{([['clock', $t(K + 'coming', 'Coming'), d.coming], ['cash', $t(K + 'ready', 'Ready to be sent'), d.ready], ['check', $t(K + 'sent', 'Sent to your bank'), d.sent]] as const).map(([icon, name, v]) => <Row key={icon} icon={icon} title={name} right={<Text style={T.h3}>{rupeeText(v)}</Text>} />)}
+        {d.cash ? <Row icon="undo" title={$t(K + 'cash_us', 'LoopVib cash you have')} sub={$t(K + 'cash_us_sub', 'From cash orders. Hand it over to LoopVib')} right={<Text style={T.h3}>{rupeeText(d.cash)}</Text>} /> : null}</Card>
       <Card>{d.items.length ? [...d.items].reverse().slice(0, 200).map(l => <Row key={l.id} icon={l.state === 'Sent' ? 'check' : 'clock'} title={`${day(l.at)}, ${l.job}`} sub={word(l)} right={l.earned == null ? undefined : <Text style={T.body}>{rupeeText(l.earned)}</Text>} />) : <Text style={T.body}>{$t(K + 'none', 'No finished jobs in this time.')}</Text>}</Card></>}</Screen>;
 }

@@ -1,3 +1,4 @@
+import { payTitle, usePayShown } from '../lib/payShown';
 import { useReduceMotion } from '../lib/motion';
 import { storyRoom } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
@@ -81,6 +82,7 @@ import { outside } from '../lib/playing'; import { OpenInPlayer } from '../compo
 import { Look360 } from '../components/Look360';
 import { PlaceStrip } from './Travel';
 import { QuestionCard, LinkCard } from '../components/PostKinds';
+import { DishOnPost } from '../own/Dish';
 import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { boostEnd, boostStart, dropBoosts, rememberBoosts } from '../lib/boostSeen';
@@ -108,10 +110,11 @@ import { VideoClip, ClipPlace } from '../components/VideoClip';
 import { isVideoUrl } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
-import { adStay, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
+import { adPages } from '../lib/adPages';
+import { adStay, cameAfter, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
 import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
-import { shareOutside } from './Micro';
+import { shareOutside } from '../lib/shareOutside';
 import { call as apiCall } from '../lib/api';
 import { SaveMedia } from '../components/SaveMedia';
 import { flash, useFlash, useRemoved } from '../lib/flash';
@@ -124,7 +127,7 @@ const RING = (TOKENS.social?.variants?.storyRing ?? 'gradient') as 'gradient' | 
 const REEL_MIN = TOKENS.social?.variants?.reelOverlay === 'minimal';
 import { isAudioUrl } from '../lib/uploads';
 import { VoicePlayer } from '../chat/VoiceNote';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
@@ -158,6 +161,7 @@ import { circles } from '../lib/storyRow';
 import { freshVideo } from '../lib/freshVideo';
 import { RepostOf } from '../components/PostR72';
 import { AnsweringTag } from '../components/SocialExtras';
+import { PathChoices } from '../components/PostPaths';
 import { flicksPath } from '../lib/chatExtras';
 
 export function SparkRow({ navigation }: any) {
@@ -195,15 +199,15 @@ const postActions = makePostActions<Post>({
 export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
 /** L1415 creator early access (earlyAccess, OFF): the server sends no words or files until this person has paid; the price is the admin's. */
 function EarlyLocked({ p }: { p: Post }) {
-  const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const { toast, show } = useToast();
+  const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const buys = usePayShown('early'); const { toast, show } = useToast();
   const hrs = Math.max(1, Math.ceil((e.until - Date.now()) / 3_600_000));
   const c = creator(p.by, p.authors);
   return <Card style={{ marginBottom: S.lg }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}>
       <MoodAvatar userId={p.by} name={c.name} hue={c.hue} size={40} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{c.name}</Text><Text style={T.small}>{ago(p.at)}</Text></View></View>
     <Text style={T.h3}>{$t('app.screens.Social.early_title', 'Early access')}</Text>
-    <Text style={[T.small, { marginTop: S.xs }]}>{$t('app.screens.Social.early_body', 'Fans who pay see this Drop now. Everyone sees it in about {h} h.').replace('{h}', String(hrs))}</Text>
-    {e.pricePaise ? <Btn small title={$t('app.screens.Social.early_buy', 'See it now · ₹{p}').replace('{p}', String(e.pricePaise / 100))} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+    <Text style={[T.small, { marginTop: S.xs }]}>{(buys ? $t('app.screens.Social.early_body', 'Fans who pay see this Drop now. Everyone sees it in about {h} h.') : $t('app.screens.Social.early_wait', 'Everyone sees this Drop in about {h} h.')).replace('{h}', String(hrs))}</Text>
+    {e.pricePaise && buys ? <Btn small title={payTitle(`₹${e.pricePaise / 100}`)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
       onPress={() => require('./Money2').checkout(`/posts/${encodeURIComponent(p.id)}/early-access/buy`, {}, show)} /> : null}{toast}</Card>;
 }
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
@@ -289,7 +293,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
-          <Text style={T.small} numberOfLines={2}>{p.audience === 'chosen' ? `${$t("app.screens.Studio.chosen", "Chosen people")} · ` : ''}{p.place ? `${p.place} · ` : ''}{ago(p.at)}{mediaUpdatedLabel((p as any).canvas) ? ` · ${$t("app.r187.media_updated", "Media updated")}` : ''}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
+          <Text style={T.small} numberOfLines={2}>{(p as any).sponsored ? `${(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')} · ` : ''}{p.audience === 'chosen' ? `${$t("app.screens.Studio.chosen", "Chosen people")} · ` : ''}{p.place ? `${p.place} · ` : ''}{ago(p.at)}{mediaUpdatedLabel((p as any).canvas) ? ` · ${$t("app.r187.media_updated", "Media updated")}` : ''}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
@@ -302,6 +306,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
           {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {codeOn && !p.collab ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LockPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="lock" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.SocialMore.lock', "Secret code")}</Text></Pressable> : null}
+          {require('../lib/config').useConfig.getState().cfg?.features?.loopPaths === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PostChoices', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="layers" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.paths.title', 'What happens next')}</Text></Pressable> : null}
           {require('../lib/config').useConfig.getState().cfg?.features?.commentLink === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('CommentLinks', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.CommentLinks.menu', 'Send a link to who comments a word')}</Text></Pressable> : null}
           {plinkOn && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PrivateLink', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="link" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.Social.private_link', 'Private link · ends by itself')}</Text></Pressable> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
@@ -341,7 +346,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? <>Boosted posts turned off <SkyGlyph name="check" off="✓" size={14} tone="accent" /></> : 'Turn off boosted posts'}</Text></Pressable></View> : null}
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
-      <AnsweringTag post={p} />
+      <AnsweringTag post={p} /><PathChoices post={p} />
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : (p as any).canvas?.repostOf ? <RepostOf p={p} navigation={navigation} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><ThoughtText text={p.text ?? ''} style={[s.thoughtT, { color: readable(p.bg ?? C.violet) }]} /></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
@@ -364,6 +369,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
+      <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} />
       {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />}
       {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
@@ -683,6 +689,7 @@ export function Motion({ navigation }: any) {
   useEffect(() => () => { if (current.current) viewEnd(current.current); flushViews(); }, []);
   // #74: one sponsored page after the 3rd Flick (Glow only — useAd returns nothing in Hush or when ads are off)
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
+  if (flickAd && reels.length >= 3) cameAfter(flickAd, reels[2].id);
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
@@ -735,7 +742,7 @@ export function Motion({ navigation }: any) {
             {sideTop != null && (p as any).mediaKind === 'video' ? <WatchSound style={{ position: 'absolute', left: 14, top: sideTop + 204, width: 48, height: 48, backgroundColor: 'rgba(0,0,0,0.5)' }} /> : null}
             {helpOn && !simple ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RajiAsk')} hitSlop={8} accessibilityLabel={$t('app.screens.Social.raji_help', 'RAJI help')} style={{ position: 'absolute', left: 14, top: ins.top + (sideOn ? 102 : 190), flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: R.pill, paddingHorizontal: S.md, height: 32 }}><Icon name="spark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t('app.screens.Social.raji_help', 'RAJI help')}</Text></Pressable> : null}
             <View style={[s.reelInfo, under && { right: 18, bottom: 96 + ins.bottom }]}>
-              <AnsweringTag post={p} dark />
+              <AnsweringTag post={p} dark /><PathChoices post={p} dark />
               {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
@@ -743,10 +750,12 @@ export function Motion({ navigation }: any) {
                 {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 22 }} numberOfLines={REEL_MIN ? 2 : undefined}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
+              {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><FlickSound postId={p.id} has={!!p.sound} navigation={navigation}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></FlickSound></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
+              {activeId === p.id ? <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} dark /> : null}
               <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} dark onOpen={o => setShopOpen(o ? p.id : null)} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />
               {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
             </View>
@@ -791,7 +800,8 @@ function SparksScreen({ navigation, start }: any) {
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
-  useEffect(() => { if (!adOn) return; const t = setTimeout(() => { setAdOn(false); setI(x => x + 1); }, adStay(blinkAd)); return () => clearTimeout(t); }, [adOn]);
+  const adMany = !!adPages(blinkAd as any, useSwitch('adStoryPages'));   // a story ad of several pages says itself when it is over
+  useEffect(() => { if (!adOn || adMany) return; const t = setTimeout(() => { setAdOn(false); setI(x => x + 1); }, adStay(blinkAd)); return () => clearTimeout(t); }, [adOn, adMany]);
   useEffect(() => { if (!sp || adOn) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id, adOn]);   // a boosted Blink counts when it is seen, not under the ad
   useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
@@ -799,7 +809,7 @@ function SparksScreen({ navigation, start }: any) {
   useEffect(() => { if (nothing && !adOn && (seen.current || st.sparks.length)) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [nothing, adOn, st.sparks.length]);   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />
+      <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} onDone={() => { setAdOn(false); setI(x => x + 1); }} />
       <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
@@ -853,7 +863,6 @@ function SparksScreen({ navigation, start }: any) {
   );
 }
 
-export { NewPost } from './Studio';
 
 const s = liveSheet(() => StyleSheet.create({
   stageVeil: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 48, paddingBottom: S.lg }, stageVeilName: { color: '#fff', fontWeight: '800', fontSize: 18 }, stageVeilText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
@@ -894,17 +903,6 @@ const s = liveSheet(() => StyleSheet.create({
 }));
 /** #366: text posts can be 16:9 / 9:16 (shown as 4:5 in the feed, like tall photos) / 1:1 / 4:5. */
 const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;
-
-/** vlq #377: the feed's result toast (archive/delete/boost/advertise), with Undo when the action allows it. */
-export function FlashHost() {
-  const f = useFlash(st => st.cur); const ins = useSafeAreaInsets();
-  if (!f) return null;
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md, borderRadius: 14, backgroundColor: f.kind === 'err' ? C.danger : C.ink }}>
-      <Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), fontWeight: '700', flex: 1 }}>{f.text}</Text>
-      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), textDecorationLine: 'underline', fontWeight: '800' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable> : null}
-    </View></View>;
-}
 
 /** L1146 Long Thought (features.longThoughts, OFF): a long thought shows its first lines with "Read more" that opens it in place. Off: the whole text, as before. */
 function ThoughtText({ text, style }: { text: string; style: any }) {

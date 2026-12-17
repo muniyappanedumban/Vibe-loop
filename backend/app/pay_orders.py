@@ -88,6 +88,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
     from . import sandbox
     from .providers.adapters import adapter, own_page
     from .providers.common import ProviderError
+    from .pay_live import mode      # Razorpay: the key decides, not the word on the page
     from .routes_integrations import get_config
     if (o.provider_ref or "").startswith("sbx_"):
         if not sandbox.enabled(): return {"state": "down", "why": "sandbox payment while the sandbox is off"}
@@ -97,7 +98,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         if not cfg: return {"state": "down", "why": "gateway not configured"}   # never call without a key
         if free: db.commit()
         if own_page(o.provider):
-            if (cfg.get("mode") == "live") == o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
+            if (mode(o.provider, cfg) == "live") == o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
             from .pay_pages import link
             oid, amount, over = o.id, o.amount, M.now_ms() - o.at > link_ttl_ms(db) + OWN_PAGE_MS
             if free: db.commit()
@@ -108,7 +109,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
             return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref, "paid": paid}
-        if (cfg.get("mode") != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
+        if (mode(o.provider, cfg) != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
         links = mod.find_links(cfg, o.id)
     except (ProviderError, KeyError) as e:
         log.warning("provider re-check failed for %s: %s", o.id, e); return {"state": "down", "why": "gateway gave no clear answer", "again": True}      # again: worth asking later
@@ -135,6 +136,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
     if claimed_paid: audit(db, by, "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if st == 'down' else 'not paid'}")
     if st in ("down", "mismatch") or (claimed_paid and not o.provider_ref and st != "open"):
         if o.status in (*OPEN, "failed") and (st != "down" or claimed_paid or o.status == "creating"): o.status = "unknown"
+        if o.status == "unknown" and (claimed_paid or st == "mismatch"): from .pay_notices import tell; tell(db, o, "wait")
         if st == "mismatch": alert(db, o, ans["why"])
         elif claimed_paid and st != "down": alert(db, o, "a signed payment event arrived, but the gateway has no open or paid link")
         elif claimed_paid and not ans.get("refused"): alert(db, o, "a signed payment event arrived, but the gateway couldn't be asked whether it was paid")
@@ -204,6 +206,27 @@ def sweep(db: Session, limit: int = 25) -> dict:
         db.merge(M.KV(ns=NS, key=oid, value={**(k.value if k else {}), "tries": n + 1, "next": nxt})); db.commit()
     db.rollback(); return out
 
+EARLY_MS = [3 * 60_000, 10 * 60_000, 30 * 60_000, 90 * 60_000]      # after the order was made
+
+def early(db: Session, limit: int = 40) -> int:
+    """Paid, but nobody told us: the browser was closed and no signed message came (none set up, or lost). A page that is still open is asked about four times."""
+    now = M.now_ms(); n = 0
+    rows = db.execute(select(M.Order.id, M.Order.at).where(M.Order.status == "created", M.Order.at.between(now - EARLY_MS[-1] - 30 * 60_000, now - EARLY_MS[0]), M.Order.provider_ref.is_not(None),
+                                                           ~M.Order.provider_ref.like("sbx\\_%"), ~M.Order.note.startswith("demo")).order_by(M.Order.at.desc()).limit(2000)).all()
+    done = {k.key: k.value.get("early", 0) for k in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.in_([i for i, _ in rows])))} if rows else {}
+    for oid, at in rows:
+        if n >= limit: break
+        step = sum(now - at >= x for x in EARLY_MS)
+        if done.get(oid, 0) >= step: continue
+        o = db.get(M.Order, oid, populate_existing=True)
+        if not o or not may_ask(db, o): continue
+        n += 1
+        try: check(db, oid, "job:payearly")
+        except Exception: log.exception("order %s early check failed", oid); db.rollback()
+        k = db.get(M.KV, (NS, oid), populate_existing=True)
+        db.merge(M.KV(ns=NS, key=oid, value={**(k.value if k else {}), "early": step})); db.commit()
+    db.rollback(); return n
+
 def loop(stop: threading.Event, every_sec: int = 60):
     from .db import SessionLocal
     while not stop.wait(every_sec):
@@ -212,6 +235,8 @@ def loop(stop: threading.Event, every_sec: int = 60):
             from .makerchecker import alert_stuck
             alert_stuck(db)
         except Exception: log.exception("approval check failed"); db.rollback()
+        try: early(db)
+        except Exception: log.exception("early order check failed"); db.rollback()
         try: sweep(db)
         except Exception: log.exception("order sweep failed"); db.rollback()
         try:

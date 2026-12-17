@@ -22,7 +22,7 @@ WITHOUT = {
     "maps": "VibeMap, place search and places work from our own open map data.", "turn": "Calls work on most networks. A few strict ones can't connect.", "scanner": "No outside scan runs. Reports go to your team.",
     "livekit": "One-to-one calls work. Glow Live and big group calls need your own LiveKit server or this key.", "googleSignIn": "People sign in another way.", "ai": "RAJI answers from its rules and our own free model.",
     "weather": "No weather is shown.", "foodOrders": "One Tap asks LoopVib shops, or opens the other app.", "cabs": "Opens the cab app.",
-    **dict.fromkeys(("stays", "trains", "buses", "flights"), "Ways to go shows about how long it takes and opens the official site. No live seats or prices."),
+    **dict.fromkeys(("stays", "trains", "buses", "flights"), "People see stations, stops, airports and lines on the map, and about how long a trip takes. No live times and no booking."),
 }
 
 router = APIRouter()

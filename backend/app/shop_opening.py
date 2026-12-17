@@ -47,11 +47,42 @@ LINES: dict[str, tuple] = {
     "live_words": ("Words read by a person", "Readers, in Languages", "Each language", (), []),
     "live_children": ("Children's consent", "Your lawyer, with the paper", "Accounts of children", (), PAPER),
     "live_lift": ("State permission for paid lifts", "The transport office of each state, with the paper", "Paid lifts by bike, auto and car, in that state", (), []),
+    # what waits for a person, a paper or an account (owner, 16 Dec 21:10). Who, the day and what was agreed: never a key or a password
+    "live_sms": ("SMS sender name and message texts", "You, at the SMS company. Put the numbers in Plugs", "Sign-in codes by SMS", (), YES),
+    "live_numbers": ("Accountant's numbers for bills and payouts", "Your accountant, with the paper", "Bills with GST, sending money", (), PAPER),
+    "live_terms": ("Terms, privacy and house rules read by a lawyer", "Your lawyer, with the paper", "Everything", (), PAPER),
+    "live_prizes": ("Cash prizes allowed", "Your lawyer, with the paper", "Competitions with cash", (), PAPER),
+    "live_audience": ("Ads for people alike allowed", "Your lawyer, with the paper", "Ads shown by what people like", (), PAPER),
+    "live_leads": ("Selling leads allowed", "Your lawyer, with the paper", "Packages of leads", (), PAPER),
+    "live_sim": ("Rule about the SIM in the phone", "Your lawyer, with the paper", "Sign-in kept to the SIM", (), PAPER),
+    "live_play": ("Play Store account", "You. Only that it is open, never the password", "The Android app in the store", (), YES),
+    "live_apple": ("Apple developer account", "You. Only that it is open, never the password", "The iPhone app in the store", (), YES),
+    "live_domain": ("Web address points to our server", "You, at the company where you bought the address", "Website, web app, links", (), YES),
+    "live_firebase": ("Old Firebase key locked to our app", "You, in the Google console. Only that it was done, never the key", "Messages with the app closed", (), YES),
+    "live_places": ("Places staff may sign in from", "You, in General settings. Left empty, staff sign in from anywhere", "Safer admin", (), YES),
+    "live_law_rental": ("Travel, parking and rental read by a lawyer", "Your lawyer, with the paper", "Paid bookings and rentals", (), PAPER),
+    "live_law_staff": ("Employees: agreement, hours and leave", "Your lawyer, with the paper", "Employee accounts", (), PAPER),
+    "live_law_fees": ("Commissions and rewards for collaborators", "Your lawyer, with the paper", "Special accounts with a commission", (), PAPER),
+    "live_law_words": ("Policy words of each brand", "Your lawyer, with the paper", "Every brand", (), PAPER),
+    "live_tax_fees": ("GST on our own fees", "Your accountant, with the paper", "Every fee we take", (), PAPER),
+    "live_tax_cut": ("TCS and TDS", "Your accountant, with the paper", "Money to stores, creators and partners", (), PAPER),
+    "live_tax_pay": ("Salaries: PF, ESI and tax", "Your accountant, with the paper", "Paying employees", (), PAPER),
+    "live_tax_income": ("Tax on creators' income", "Your accountant, with the paper", "Creators' income", (), PAPER),
+    "live_support": ("Support address", "You, in Company & legal details", "Help, bills, store pages", (), []),
+    "live_songs": ("Licence for songs", "The owner of the songs, with the paper", "Songs that are not our own", (), PAPER),
+    "live_callserver": ("Server for big calls", "You. Only that it is there", "Calls with more than six people, RAJI in a call", (), YES),
+    "live_translators": ("Translators for languages without words", "People who speak the language, in Translations", "Those languages", (), []),
+    "live_checkers": ("Named checkers: pet health, recipes, yoga, festival days", "A vet, a cook or dietitian, a yoga teacher, a person who knows the calendar", "These texts stay hidden until then", (), YES),
     **{f"live_join_{r['app']}": (f"{r['name']}: joining", "Your own yes. Not started before that", f"Orders, rides and jobs of {r['name']} inside LoopVib", (), YES) for r in ROWS if r["role"] == "buyer" and r["app"] not in OPEN_ONLY},
 }
 LIVE = {k for k in LINES if k.startswith("live_")}; MOST = {"live_server": 99}
 TRIES = {"speech": "Speaking and listening", "listen": "Listening all day", "calls": "Calls with sound", "push": "Messages with the app closed", "alert": "Full-screen order alert", "place": "Live place", "widget": "Widget", "camera": "Camera", "offline": "RAJI without internet",
          "map": "3D map", "big": "Big text and screen reader", "battery": "Battery"}
+# the page of the admin where the thing itself is done; a key is typed only there
+PAGES = {"live_keys": ("allkeys", "All Keys"), "live_sms": ("plugs", "Plugs"), "live_numbers": ("taxdesk", "GST & invoices"), "live_terms": ("legaldesk", "Business name & documents"), "live_prizes": ("competitions", "Competitions"), "live_audience": ("adsdesk", "Ads Desk"), "live_leads": ("leads", "Leads"),
+         "live_firebase": ("allkeys", "All Keys"), "live_places": ("settings", "General settings"), "live_support": ("companylegal", "Company & legal details"), "live_songs": ("rights", "Rights Registry"), "live_callserver": ("allkeys", "All Keys"), "live_translators": ("i18n", "Translations"), "live_words": ("i18n", "Translations"),
+         "live_checkers": ("myday", "My Day"), "account": ("companylegal", "Company & legal details"), "officer": ("companylegal", "Company & legal details"), "messages": ("plugs", "Plugs"), "tax": ("taxdesk", "GST & invoices")}
+SECRET = re.compile(r"(?:\b(?:sk|pk|rk|whsec)_|rzp_(?:live|test)_|\bAKIA|\bAIza|\bgh[pousr]_|\beyJ[\w-]{8}|-----BEGIN)|(?=[\w+/=-]*[a-z])(?=[\w+/=-]*[A-Z])(?=[\w+/=-]*\d)[\w+/=-]{32,}")
 NOT_FOR_ONE = {"shopUpi", "shopCards", "shopFood"}
 STATE: dict[str, Callable] = {}
 def done(key: str, fn: Callable) -> Callable:
@@ -100,6 +131,13 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
         from .i18n_admin import pack_meta
         from . import config_resolver as R
         ls = [x for x in R.languages(db)["available"] if x != "en"]; n = sum(pack_meta(db, x)["reviewed"] for x in ls); return bool(ls) and n == len(ls), {"words": f"{n} of {len(ls)} languages read"}
+    elif key == "live_translators":
+        from .i18n_admin import waiting
+        from .shop_languages import MORE
+        w = waiting(db); return not w, {"words": f"Waits for a translator: {', '.join(MORE.get(x, x) for x in w)}" if w else "Every language has words"}
+    elif key == "live_support":
+        from .legal_settings import company
+        e = (company(db)["supportEmail"] or "").strip(); return bool(e), {"words": e}
     elif key == "live_lift":
         from . import lift_permits as LP
         ok, w = LP.line(db); return ok, {"words": w}
@@ -172,7 +210,8 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     more = {"table": {"head": ["Phone", "What", "Worked", "What happened", "By", "When"], "rows": [[x["phone"], TRIES.get(x["what"], x["what"]), "Yes" if x["ok"] else "No", x.get("note") or "", x["by"], {"at": x["at"]}] for x in reversed(d["tries"])]}} if d.get("tries") else {}
     papers = [v["paper"]] if v.get("paper") else []
     from .routes_media import signed_attachment
-    return {"title": name, "tags": [state(db, rid), src], "place": {}, "facts": [["Opens when done", "", opens], *from_], "pictures": [signed_attachment({"url": p})["url"] for p in papers], "actions": acts, **more}
+    page = PAGES.get(rid)
+    return {"title": name, "tags": [state(db, rid), src], "place": {}, **({"link": {"page": page[0], "name": page[1]}} if page else {}), "facts": [["Opens when done", "", opens], *from_], "pictures": [signed_attachment({"url": p})["url"] for p in papers], "actions": acts, **more}
 
 def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict, most: int = 40) -> dict:
     out = {}; known = {f["key"] for f in fields}
@@ -196,6 +235,7 @@ def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict, most:
                 m = re.fullmatch(r"/media/([A-Za-z0-9_-]{4,60})\.[a-z0-9]{2,5}", str(x)); g = db.get(M.MediaFile, m[1]) if m else None
                 if not g or g.owner_id != a.id or g.public or g.scan_status == "blocked": raise HTTPException(422, "Add the paper again")
         elif not isinstance(x, str) or len(x) > 300: raise HTTPException(422, f"{f['name']}: up to 300 letters")
+        elif SECRET.search(x): raise HTTPException(422, f"{f['name']}: this looks like a key or a password. Write only that it was done; a key goes into All Keys")
         out[f["key"]] = x
     return out
 

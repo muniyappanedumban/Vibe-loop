@@ -198,7 +198,7 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
     return ((disclosure(lang, name) + " ") if first else "") + text, lang
 
 def _queue(db: Session, owner: M.User, item: dict) -> dict:
-    row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") == "waiting"][-(MAX_INBOX - 1):]
+    row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") in ("waiting", "doing")][-(MAX_INBOX - 1):]
     it = {**item, "id": M.nid("rin"), "at": M.now_ms(), "status": "waiting"}; items.append(it); row.value = {"items": items}
     try: db.add(M.Notice(user_id=owner.id, kind="rji", title="RAJI drafted a reply", body=item["draft"][:200], route="RjiInbox", params={"id": it["id"]}, module="chat"))
     except Exception: pass
@@ -261,36 +261,55 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
     """One pending note: the rule again (it may have changed), the draft, then auto-send or the inbox. Raises on a real fault; the caller logs and drops it."""
     if n["kind"] == "call":
         from .rji_phone import work_call; work_call(db, owner, n); return
-    now = M.now_ms(); fid = "autoReply" if n["kind"] == "dm" else "comments"
-    g = _ready(db, owner, fid)
-    if not g: return
-    rule = _matching(rules_of(db, owner.id), n["kind"], n.get("heard") or "", now)
-    if not rule: return
-    from .v2common import blocked_between
-    if n.get("senderId") and blocked_between(db, owner.id, n["senderId"]): return
-    if n["kind"] == "dm":
-        c = db.get(M.Conv, n["convId"]); X = M.ChatMsg
-        if not c or owner.id not in (c.members or []) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return
-        if rule.get("then", "reply") != "reply": run_note(db, owner, rule, c.id, n.get("from")); return
-        last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
+    now = M.now_ms(); ok = _may_act(db, owner, n, now)
+    if not ok: return
+    g, rule, place, cm = ok
+    if rule.get("then", "reply") != "reply": run_note(db, owner, rule, place.id, n.get("from")); return
+    dm = n["kind"] == "dm"; X = M.ChatMsg
+    if dm:
+        last = db.scalar(select(X.at).where(X.conv_id == place.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
         if last and now - last < 3_600_000: return      # once an hour per chat
-        # a reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox
-        alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), c.id) and not ((c.state or {}).get(owner.id) or {}).get("request")
-        text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None, alone)
-        if alone:
-            from .routes_chat import add_message, publish_msg
-            with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
-            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, c.id, n.get("from"), "sent"); db.commit(); publish_msg(db, c, r); return
-        _queue(db, owner, {"kind": "dm", "convId": c.id, "msgId": n.get("msgId"), "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, c.id, n.get("from"), "draft"); return
-    p = db.get(M.Post, n["postId"]); cm = db.get(M.Comment, n["commentId"])
-    if not p or not cm or p.author_id != owner.id: return
-    if rule.get("then", "reply") != "reply": run_note(db, owner, rule, p.id, n.get("from")); return
-    mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
-    alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None)
-    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None, alone)
+        first = last is None
+    else: first = db.get(M.KV, (NS, f"commented:{owner.id}:{place.id}")) is None      # a marker, not the text: the disclosure goes out once per post
+    alone = _alone(db, owner, g, rule, place, dm); uid = owner.id
+    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], first, alone)
+    # Writing can take seconds. Everything is asked again, from fresh rows, before a word goes out or is kept (vibeloop8, 16 Dec).
+    db.commit(); db.expire_all(); owner = db.get(M.User, uid, populate_existing=True)
+    if not owner or owner.suspended: return
+    ok = _may_act(db, owner, n, M.now_ms())
+    if not ok or ok[1] != rule: return      # taken back, or the rule was changed or deleted: nothing goes out
+    g, rule, place, cm = ok; alone = alone and _alone(db, owner, g, rule, place, dm)      # back to "ask first" meanwhile: it waits in the inbox
+    if alone and dm:
+        from .routes_chat import add_message, publish_msg
+        with db.begin_nested(): r = add_message(db, place, owner, "text", text, meta={"auto": "rji", "lang": lang})
+        audit(db, owner.handle, "rji.act", f"autoReply dm {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); publish_msg(db, place, r); return
     if alone:
-        _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, p.id, n.get("from"), "sent"); db.commit(); return
-    _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, p.id, n.get("from"), "draft")
+        _comment_as(db, owner, place, cm, text); audit(db, owner.handle, "rji.act", f"comments {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); return
+    where = {"kind": "dm", "convId": place.id, "msgId": n.get("msgId")} if dm else {"kind": "comment", "postId": place.id, "commentId": cm.id}
+    _queue(db, owner, {**where, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, place.id, n.get("from"), "draft")
+
+def _alone(db: Session, owner: M.User, g: dict, rule: dict, place, dm: bool) -> bool:
+    """May it go out without a tap? A reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox."""
+    if rule["mode"] != "auto" or not may_self_send(db, owner, g.get("approval"), place.id if dm else None): return False
+    return not dm or not ((place.state or {}).get(owner.id) or {}).get("request")
+
+def _may_act(db: Session, owner: M.User, n: dict, now: int) -> tuple | None:
+    """Every question before RAJI answers for somebody: the stops, the switches, the rule, the block, and that the message is still there.
+    Asked before the model writes and again before anything goes out. (gate, rule, chat or post, comment) or None."""
+    from .ai_stop import stopped
+    if stopped(db): return None
+    g = _ready(db, owner, "autoReply" if n["kind"] == "dm" else "comments")
+    if not g: return None
+    rule = _matching(rules_of(db, owner.id), n["kind"], n.get("heard") or "", now)
+    from .v2common import blocked_between
+    if not rule or (n.get("senderId") and blocked_between(db, owner.id, n["senderId"])): return None
+    if n["kind"] == "dm":
+        from .more_chat import raji_out
+        c = db.get(M.Conv, n["convId"], populate_existing=True)
+        if not c or owner.id not in (c.members or []) or raji_out(c) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return None
+        return g, rule, c, None
+    p = db.get(M.Post, n["postId"], populate_existing=True); cm = db.get(M.Comment, n["commentId"], populate_existing=True)
+    return (g, rule, p, cm) if p and cm and not cm.held and p.author_id == owner.id else None
 
 def _comment_as(db: Session, owner: M.User, p: M.Post, under: M.Comment | None, text: str) -> M.Comment:
     """A comment by the person, the way the comment route stores one: the safety words look and the notices go out too (vibeloop8 LOW)."""
@@ -325,9 +344,16 @@ def drain_pending(db: Session) -> int:
 def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
+    from . import raji_yes as Y
+    bound = Y.on(db, u)
+    if bound: Y.close_ended(db, u); db.commit()
     items = _items(db, f"inbox:{u.id}"); keep = [x for x in items if _may_stay(db, u, x)]
     if len(keep) != len(items):      # unsent, or the chat was hidden since: the copy of its words goes too
         row, items = _held(db, f"inbox:{u.id}"); items = [x for x in items if _may_stay(db, u, x)]; row.value = {"items": items}; db.commit()
+    if bound:
+        h = Y.hours_for(db, u.id)
+        return {"items": [Y.dress(x, h) for x in items if x.get("status") in ("waiting", "doing")], "sentToday": sum(1 for x in items if x.get("status") == "sent"), "bound": True}
+    items = [x for x in items if x.get("kind") != "ask"]
     return {"items": [x for x in items if x.get("status") == "waiting"], "sentToday": sum(1 for x in items if x.get("status") == "sent")}
 
 class EditIn(BaseModel): draft: str = Field(min_length=1, max_length=1000)
@@ -345,14 +371,26 @@ def _take(db: Session, u: M.User, iid: str):
 def edit(iid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    row, items, it = _take(db, u, iid); it["draft"] = b.draft; row.value = {"items": items}; db.commit(); return it
+    from . import raji_yes as Y
+    row, items, it = _take(db, u, iid); bound = Y.on(db, u)
+    if it["kind"] == "ask":
+        k = Y.KINDS.get(it.get("does") or "")
+        if not bound or not k or not k.edit: raise HTTPException(409, "These words can't be changed here")
+        it["payload"] = k.edit(db, u, it["payload"], b.draft); it.update(Y._look(db, u, k, it["payload"]))
+    else: it["draft"] = b.draft
+    row.value = {"items": items}; db.commit(); return Y.dress(it, Y.hours_for(db, u.id)) if bound else it
+
+class SendIn(BaseModel): fp: str | None = Field(default=None, max_length=40)      # the mark of what the person saw (raji_yes)
 
 @router.post("/rji/inbox/{iid}/send")
-def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def send(iid: str, b: SendIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's tap: the draft goes out as their message or comment, labelled as RAJI's, through the ordinary paths and their checks."""
     from .rji_ai import gate
+    from . import raji_yes as Y
+    if next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") == "ask": return Y.do(db, u, iid, b.fp if b else None)
     g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") in ("dm", "lead") else "comments")
-    row, items, it = _take(db, u, iid)
+    row, items, it = _take(db, u, iid); seen = Y.check(db, u, it, b.fp if b else None) if Y.on(db, u) else None
+    if seen: Y.receipt(db, u.id, seen, "done")      # saved together with the message: both or neither
     if it["kind"] == "dm":
         from .routes_chat import add_message, get_conv, publish_msg
         c = get_conv(db, it["convId"], u)
@@ -372,6 +410,10 @@ def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 def drop(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
+    from . import raji_yes as Y
+    row, items = _held(db, f"inbox:{u.id}"); it = next((x for x in items if x["id"] == iid and x.get("status") == "doing"), None)
+    if it and Y.dress(it, 1)["status"] == "unsure":      # the server stopped in the middle: the person has looked for themselves
+        it["status"] = "dropped"; Y.receipt(db, u.id, it, "unsure"); row.value = {"items": items}; db.commit(); return {"ok": True}
     row, items, it = _take(db, u, iid); it["status"] = "dropped"; row.value = {"items": items}; db.commit(); return {"ok": True}
 
 
@@ -397,11 +439,11 @@ def parse_when(text: str, now: int) -> int | None:
         due = day.replace(hour=9, minute=0, second=0, microsecond=0); return int((due if due > t else due + dt.timedelta(days=7 if wd is not None else 1)).timestamp() * 1000)
     return None
 
-def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto") -> dict:
+def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto", more: dict | None = None) -> dict:
     row = kv_lock(db, NS, f"tasks:{owner.id}", {"items": []}); old = (row.value or {}).get("items") or []
-    items = [*[x for x in old if x.get("status") not in ("waiting", "paused")][-20:], *[x for x in old if x.get("status") in ("waiting", "paused")][-(MAX_TASKS - 21):]]      # the last finished ones stay: the person sees what ran
+    items = [*[x for x in old if x.get("status") not in ("waiting", "paused", "held")][-20:], *[x for x in old if x.get("status") in ("waiting", "paused", "held")][-(MAX_TASKS - 21):]]      # the last finished ones stay: the person sees what ran
     it = {"id": M.nid("task"), "owner": owner.id, "trigger": trigger, "conditions": {}, "action": action, "payload": payload, "permission": "granted", "approval": approval, "dueAt": due_at, "tz": "Asia/Kolkata",
-          "status": "waiting", "tries": 0, "result": None, "error": None, "at": M.now_ms()}
+          "status": "waiting", "tries": 0, "result": None, "error": None, "at": M.now_ms(), **(more or {})}
     items.append(it); row.value = {"items": items}; return it
 
 def plan_reminder(db: Session, owner: M.User, reminder: dict) -> dict | None:
@@ -413,21 +455,25 @@ def plan_reminder(db: Session, owner: M.User, reminder: dict) -> dict | None:
 
 class TaskIn(BaseModel):
     action: Literal["remind", "summary", "adsAlert"]; when: str = Field(min_length=1, max_length=80); text: str = Field(default="", max_length=300); trigger: Literal["at", "daily", "weekly"] = "at"
+    priority: Literal["low", "normal", "high"] | None = None; deadline: str | None = Field(default=None, max_length=80); untilDays: int | None = Field(default=None, ge=0, le=365)      # raji_tasks (rjiTaskList)
 
 @router.get("/rji/tasks")
 def tasks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     g = gate(db, u, "scheduling", count=False, switches=False)
-    return {"items": _items(db, f"tasks:{u.id}"), "limit": g["value"]}
+    from . import raji_tasks as RT
+    return {"items": _items(db, f"tasks:{u.id}"), "limit": g["value"], **(RT.extra_of(db, u) if RT.list_on(db, u) else {})}
 
 @router.post("/rji/tasks")
 def add_task(b: TaskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     g = gate(db, u, "scheduling", count=False); now = M.now_ms(); due = parse_when(b.when, now)
     if not due: raise HTTPException(422, "Say when, like 'at 6 pm', 'tomorrow' or 'in 2 hours'")
-    open_ = [x for x in _items(db, f"tasks:{u.id}") if x.get("status") == "waiting"]
+    open_ = [x for x in _items(db, f"tasks:{u.id}") if x.get("status") in ("waiting", "held")]
     if isinstance(g["value"], int) and len(open_) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} scheduled items.")
-    it = plan(db, u, b.action, due, {"text": b.text}, b.trigger, g.get("approval", "approve")); audit(db, u.handle, "rji.task", f"{it['id']} {b.action} {b.trigger}"); db.commit(); return it
+    from . import raji_tasks as RT
+    more = RT.extras(RT.More(priority=b.priority, deadline=b.deadline, untilDays=b.untilDays), now) if RT.list_on(db, u) else {}
+    it = plan(db, u, b.action, due, {"text": b.text}, b.trigger, g.get("approval", "approve"), more); audit(db, u.handle, "rji.task", f"{it['id']} {b.action} {b.trigger}"); db.commit(); return it
 
 @router.delete("/rji/tasks/{tid}")
 def drop_task(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -461,25 +507,30 @@ def run_due(db: Session, now: int | None = None) -> int:
     from .ai_stop import stopped
     if stopped(db): return 0
     from .realtime import feature
+    from .rji_ai import settings_of
     for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("tasks:%")))):
         uid = key.split(":", 1)[1]; owner = db.get(M.User, uid)
         if not owner or owner.suspended or not feature(db, owner, "rji") or not feature(db, owner, "rjiScheduling"): continue
+        if not settings_of(db, owner)["switches"]["scheduling"]: continue      # planning is off for this person: their tasks wait, none is lost
         try:
+            from . import raji_tasks as RT
+            full = RT.list_on(db, owner); quiet = RT.quiet_end(RT.quiet_of(db, uid), now) if full else None
             row, items = _held(db, key); changed = False
-            for t in items:
+            for t in items[:]:
                 if t.get("status") != "waiting" or int(t.get("dueAt") or 0) > now: continue
                 changed = True
+                if full and RT.before(t, now, quiet): continue
                 try:
                     with db.begin_nested(): t["result"] = _run_one(db, owner, t)
                     t["status"], t["error"] = "done", None; done += 1
                     if t["trigger"] in ("daily", "weekly"):      # the next time after now, never a catch-up flood
-                        step = 86_400_000 if t["trigger"] == "daily" else 7 * 86_400_000; nxt = int(t["dueAt"]) + step
+                        step = 86_400_000 if t["trigger"] == "daily" else 7 * 86_400_000; nxt = int(t.get("plannedAt") or t["dueAt"]) + step      # from the planned time, so quiet hours or a retry do not move every next one
                         while nxt <= now: nxt += step
-                        items.append({**t, "id": M.nid("task"), "status": "waiting", "tries": 0, "result": None, "dueAt": nxt, "at": now})
+                        if not t.get("until") or nxt <= t["until"]: items.append({**{k: v for k, v in t.items() if k != "plannedAt"}, "id": M.nid("task"), "status": "waiting", "tries": 0, "result": None, "dueAt": nxt, "at": now})
                 except Exception as e:
                     t["tries"] = int(t.get("tries") or 0) + 1; t["error"] = type(e).__name__
                     if t["tries"] >= RETRIES: t["status"] = "failed"
-                    else: t["dueAt"] = now + 60_000 * t["tries"]
+                    else: t.setdefault("plannedAt", t["dueAt"]); t["dueAt"] = now + 60_000 * t["tries"]
             if changed: row.value = {"items": items[-MAX_TASKS:]}
             db.commit()
         except Exception: db.rollback(); log.exception("rji tasks for %s failed", uid)
@@ -494,9 +545,12 @@ def loop(stop: threading.Event, every_sec: int = 15):
                 drain_pending(db); n += 1
                 if n % 4 == 0: run_due(db)
                 if n % 4 == 0:
+                    from .raji_tasks import run_watches; run_watches(db)      # each minute: what people asked RAJI to wait for
+                if n % 4 == 0:
                     from .rji_leads import run_leads; run_leads(db)      # each minute: drafts only, for people who switched lead replies on
                 from .rji_studio import run_studio; run_studio(db)
                 if n % 240 == 0:
+                    from .raji_trust import read_pages; read_pages(db)      # hourly: the admin's pages of other websites, each once a day
                     from .rji_chat import forget_old; forget_old(db)      # hourly: memories past the person's own limit are deleted
                     from .rji_outreach import run_auto; run_auto(db)      # hourly: drafts only, for people who asked
         except Exception: log.exception("rji loop")

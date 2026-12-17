@@ -16,7 +16,7 @@ export function TravelGo() {
   const site = (i: number, v: Partial<Site>) => setE({ ...x, sites: x.sites.map((s, n) => (n === i ? { ...s, ...v } : s)) });
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/travel/go', { method: 'PUT', body: { by, fare: stay ? null : fare, sites: x.sites } }); setE(null); setMsg('Saved'); r.reload(); } catch (err) { setMsg(err instanceof Error ? err.message : 'That did not work'); } finally { setBusy(false); } };
   return <Card title="Ways to go" extra={<Pill tone="gray">no key needed</Pill>}>
-    <p className="note">People see about how long each way takes and the nearest station. A fare is shown only if you type one, with the day you saved it. Booking happens on the official site.</p>
+    <p className="note">People see about how long each way takes and the nearest station. A fare is shown only if you type one, with the day you saved it. Trains, buses and flights are for looking only: their official sites below stay hidden until the switch “Official booking sites” above is on.</p>
     {msg ? <p className="note" role="status">{msg}</p> : null}
     <div className="row"><select aria-label="Way" value={by} onChange={ev => { setBy(ev.target.value); setE(null); setMsg(''); }}>{d.modes.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>
     {stay ? null : <div className="grid g2 mt"><label>Lowest fare, ₹ a km<input type="number" min={0} max={1000} step="0.1" value={x.low} onChange={ev => setE({ ...x, low: ev.target.value })} /></label><label>Highest fare, ₹ a km<input type="number" min={0} max={1000} step="0.1" value={x.high} onChange={ev => setE({ ...x, high: ev.target.value })} /></label></div>}

@@ -78,16 +78,17 @@ export function MyTrustDoc({ navigation, route }: any) {
       <Btn title={busy || 'Save document'} disabled={!!busy} onPress={save} /></Card> : null}{toast}</Screen>;
 }
 
-export function MyTrustAsk({ navigation }: any) {
+export function MyTrustAsk({ navigation, route }: any) {
+  const teach = useConfig(on('teacherCheck'));      // the tutor's check has its own switch, also for one person or place
   const seals = useConfig(on('realmark')), vault = useConfig(on('trustVault')); const ready = seals && vault; const business = useConfig(on('trustcheck')); const [slab, setSlab] = useState(''); const account = useSession(s => s.activeId); const { toast, show } = useToast();
   const [c, setC] = useState<Catalogue | null>(null); const [docs, setDocs] = useState<Doc[]>([]); const [needs, setNeeds] = useState<{ item: string; level: string; have: boolean }[]>([]); const [err, setErr] = useState<string | null>(null);
-  const [kind, setKind] = useState(''); const [scope, setScope] = useState<'glow' | 'hush' | 'both'>('both'); const [pick, setPick] = useState<string[]>([]); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const asked = useRef(0);
+  const [kind, setKind] = useState<string>(route?.params?.kind ?? ''); const [scope, setScope] = useState<'glow' | 'hush' | 'both'>('both'); const [pick, setPick] = useState<string[]>([]); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const asked = useRef(0);
   const load = () => { if (!ready) return; const n = ++asked.current; setErr(null); setOk(false); Promise.all([call<Catalogue>('GET', '/trust/seals/catalogue'), call<Doc[]>('GET', '/me/trust/docs')]).then(([a, b]) => { if (n === asked.current) { setC(a); setDocs(b.filter(usable)); } }).catch(e => { if (n === asked.current) setErr(e.message); }); };
-  useEffect(() => { setC(null); setPick([]); setKind(''); setSlab(''); load(); return () => { asked.current++; }; }, [ready, account]);
+  useEffect(() => { setC(null); setPick([]); setKind(route?.params?.kind ?? ''); setSlab(''); load(); const off = navigation?.addListener?.('focus', load); return () => { asked.current++; off?.(); }; }, [ready, account]);      // back from adding a document: it is in the list
   const purpose = CHECKS.find(x => x.kind === kind)?.purpose;
   useEffect(() => { setNeeds([]); if (!ready || !purpose) return; let live = true; call<any>('GET', `/trust/needs?purpose=${purpose}&side=${scope === 'hush' ? 'hush' : 'glow'}`).then(r => { if (live) setNeeds((r.items ?? []).filter((i: any) => i.level !== 'off')); }).catch(() => {}); return () => { live = false; }; }, [purpose, scope, ready]);
   if (!ready) return <Off title="Ask for a seal" />;
-  const offered = CHECKS.filter(x => c?.seals.some(s => s.type === x.kind) && (x.kind !== BUSINESS || business));
+  const offered = CHECKS.filter(x => x.kind === 'teacher' ? teach : c?.seals.some(s => s.type === x.kind) && (x.kind !== BUSINESS || business));
   const send = async () => { if (busy || !c?.noticeText) return; if (!kind || !pick.length) return show('Choose a seal and at least one document.', 'err'); if (kind === BUSINESS && !slab) return show('Choose where your business works.', 'err'); if (!ok) return show('Please read the notice and agree first.', 'err'); setBusy(true); const who = account;
     try { await call('POST', '/me/trust/checks', checkBody({ kind, slab, scope, docs: pick, notice: c.notice })); if (useSession.getState().activeId === who) navigation.goBack(); }
     catch (e: any) { if (e?.status === 402) show('This check has a fee, and payments aren’t open yet. Nothing was sent.', 'err'); else { show(e.message, 'err'); if (e?.status === 409) load(); } } finally { setBusy(false); } };
@@ -100,7 +101,8 @@ export function MyTrustAsk({ navigation }: any) {
       {needs.length ? <Ev motionKey="glow.r132_trust_eligibility_pass" kind="pop" when={needs.every(n => n.have)}><Card style={{ marginBottom: S.sm }}><Text style={T.h3}>What it takes</Text>{needs.map(n => <Text key={n.item} style={T.small}>{DOCS[n.item]?.label ?? n.item.replace(/_/g, ' ')}: {n.have ? 'you have it' : n.level}</Text>)}</Card></Ev> : null}
       <Text style={T.h3}>Use these documents</Text>
       {docs.length ? docs.map(x => <Row key={x.id} icon={pick.includes(x.id) ? 'check' : 'lock'} title={`${DOCS[x.kind]?.label ?? x.kind}${x.last4 ? ` ending ${x.last4}` : ''}`} sub={docLine(x)} onPress={() => { setOk(false); setPick(p => (p.includes(x.id) ? p.filter(i => i !== x.id) : [...p, x.id].slice(0, 6))); }} />) : <><EmptyArt k="both.r132_screen_doc_upload_empty_art" icon="lock" /><Text style={T.small}>You have no documents yet.</Text></>}
-      <Btn small kind="ghost" title="Add a document" onPress={() => navigation.navigate('MyTrustDoc')} />
+      {kind === 'teacher' ? <Text style={T.small}>Add a teaching paper: a degree, a certificate or a school card. Only our team sees it, and it is deleted when you leave.</Text> : null}
+      <Btn small kind="ghost" title={kind === 'teacher' ? 'Add a teaching paper' : 'Add a document'} onPress={() => navigation.navigate('MyTrustDoc', kind === 'teacher' ? { kinds: ['teaching_paper'] } : undefined)} />
       <Card style={{ marginVertical: S.sm }}><Text style={T.small}>{c.noticeText || 'The notice couldn’t be read, so nothing can be sent yet.'}</Text>{c.noticeText ? <View style={{ marginTop: S.sm }}><Ev motionKey="glow.r132_trust_vault_consent" kind="pop" when={ok} trigger={ok}><Chip icon="check" label={ok ? 'I agree' : 'Tap to agree'} active={ok} onPress={() => setOk(v => !v)} /></Ev></View> : null}</Card>
       <Btn title={busy ? 'Sending…' : 'Send for checking'} disabled={busy || !ok || !c.noticeText} onPress={send} /></>}{toast}</Screen>;
 }

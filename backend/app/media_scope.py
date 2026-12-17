@@ -10,6 +10,7 @@ import hashlib, hmac, time
 from sqlalchemy import delete, event, inspect, select
 from sqlalchemy.orm import Session
 from . import models as M
+from .db import among
 
 VIEW_TTL_SEC = 300      # a viewer link: one window of 5 minutes
 EVERYONE, AUDIENCE, NONE = "everyone", "audience", "none"
@@ -219,6 +220,24 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
         elif place == "shop_proof":         # a photo of one order: its buyer, its store, its driver
             from .shop_base import may_see_proof
             if may_see_proof(db, me, ref): return True
+        elif place == "money_receipt":      # a receipt in a money book: whoever sees that row; staff don't
+            from .money_book import may_see
+            if may_see(db, me, ref): return True
+        elif place == "own_gate":           # the photo of somebody's door: those they said yes to
+            from .own_people import sees_gate
+            if sees_gate(db, ref, me.id): return True
+        elif place == "lift_parcel":        # a photo of a parcel: who sent it and the chosen driver
+            from .lift_parcels import may_see
+            if may_see(db, me, ref): return True
+        elif place == "rental_record":      # how a rented vehicle went out and came back: the customer and the business
+            from .mobility import may_see
+            if may_see(db, me, ref): return True
+        elif place == "bizclaim":           # a photo that shows that a listed business is theirs: that person, and the staff who decide
+            from .all_business import may_see
+            if may_see(db, me, ref): return True
+        elif place == "lift_vehicle":       # its driver, and the staff who check it
+            from .lift_drive import may_see
+            if may_see(db, me, ref): return True
         elif place == "shop_case":          # proof in a warning: the person it is about, and the staff who decide
             from .shop_cases import may_see
             if may_see(db, me, ref): return True
@@ -237,14 +256,21 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
     return False
 
 
-def repair(db: Session, page: int = 500) -> int:
-    """Backstop, every 10 minutes at most: rebuild media_uses for posts and Blinks in pages and recompute. Only widening can be this late."""
+def repair(db: Session, page: int = 500, stop=None) -> int:
+    """Backstop, every 10 minutes at most: rebuild media_uses for posts and Blinks in pages and recompute. Only widening can be this late.
+    A post without any file and without any row has nothing to rebuild: it costs no query (speed, 17 Dec: 3 for each text post, for hours on a
+    big platform). With `stop` (the job) it rests after each page as long as the page took, and ends at once when the program stops."""
     n = 0
     for T, place, files, aud in ((M.Post, "post", _post_files, _post_audience), (M.Spark, "spark", lambda s: {m for m in [_mid(s.media_url)] if m}, _spark_audience)):
         last = ""
-        while rows := db.scalars(select(T).where(T.id > last).order_by(T.id).limit(page)).all():
-            for o in rows: recompute(db, _set_uses(db, place, o.id, o.author_id, files(o), aud(db, o))); n += 1
+        while not (stop is not None and stop.is_set()) and (rows := db.scalars(select(T).where(T.id > last).order_by(T.id).limit(page)).all()):
+            t0 = time.monotonic()
+            have = set(db.scalars(select(M.MediaUse.ref_id).where(M.MediaUse.place == place, among(M.MediaUse.ref_id, [o.id for o in rows]))))
+            for o in rows:
+                if (f := files(o)) or o.id in have: recompute(db, _set_uses(db, place, o.id, o.author_id, f, aud(db, o)))
+                n += 1
             last = rows[-1].id; db.commit()
+            if stop is not None: time.sleep(min(5.0, time.monotonic() - t0))
     return n
 
 
@@ -254,7 +280,7 @@ def scope_loop(stop):
     import logging
     while not stop.wait(REPAIR_SEC):
         db = SessionLocal(); db.info["vl_scope_busy"] = True      # repair writes rows itself
-        try: repair(db)
+        try: repair(db, stop=stop)
         except Exception as e: db.rollback(); logging.getLogger("vibeloop").error("media scope repair failed (%s)", type(e).__name__)
         finally: db.close()
 

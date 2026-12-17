@@ -13,17 +13,16 @@ import { Folded } from '../components/Folded';
 import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { lensOf } from '../lib/config';
-import { postLink } from '../lib/links';
-import { confirm } from '../lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
-import { View, Text, Pressable, Share, FlatList, Image } from 'react-native';
+import { View, Text, Pressable, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
 import { uploadMedia, isVideoUrl } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
+import { PlaylistPart } from '../components/PlaylistPart';
 import { SwipeToReply } from '../components/SwipeRow';
 import { AnswerVideo } from '../components/SocialExtras';
 import { GifPicker } from '../chat/GifPicker';
@@ -36,7 +35,7 @@ import { useSession } from '../lib/api';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { call, online } from '../lib/api';
 import { arrived, retryId } from '../lib/retryId';
@@ -194,7 +193,7 @@ export function LoveTrail({ navigation }: any) {
 }
 
 export function SaveStack({ navigation, route, topSlot }: any) {
-  const partsOn = useSwitch('boardParts'); const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
+  const partsOn = useSwitch('boardParts'), playOn = useSwitch('videoPlaylists'); const [playing, setPlaying] = useState<string | null>(null); const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
   usePulled(() => load());
@@ -215,6 +214,8 @@ export function SaveStack({ navigation, route, topSlot }: any) {
           {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
           {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
           {!add && partsOn ? <Btn small kind="ghost" title={$t('app.screens.Reads.open_board', 'Open the board')} onPress={() => navigation.navigate('BoardParts', { id: c.id })} /> : null}
+          {!add && playOn ? <Btn small kind="ghost" style={{ marginTop: 8 }} title={playing === c.id ? $t('app.components.PlaylistPart.hide', 'Close the playlist') : $t('app.components.PlaylistPart.show', 'Play its videos')} onPress={() => setPlaying(playing === c.id ? null : c.id)} /> : null}
+          {!add && playOn && playing === c.id ? <PlaylistPart id={c.id} navigation={navigation} /> : null}
           {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
           </View> : null}
@@ -237,14 +238,4 @@ export function MoodDrop({ navigation }: any) {
   );
 }
 
-/** Share sheet: send in Hush (Post2Chat) or share a link outside the app. */
-export async function shareOutside(post: { id: string; text: string }) {
-  const url = postLink(post.id);
-  // a followers-only post: the link opens for nobody else, so the person is told before sending it (GET /posts/{id}/link-check)
-  if (online()) {
-    const seen = await call<{ open: boolean }>('GET', `/posts/${post.id}/link-check`).catch(() => null);
-    if (seen && !seen.open && !await confirm({ title: $t('app.screens.Micro.link_closed', 'Not everyone can open this link'), message: $t('app.screens.Micro.link_closed_why', 'This post is not open to everyone. People who can’t see it in LoopVib will get a page that says so.'), ok: $t('app.screens.Micro.link_anyway', 'Share anyway'), cancel: $t('app.screens.Micro.link_cancel', 'Cancel') })) return;
-  }
-  await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
-  if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
-}
+export { shareOutside } from '../lib/shareOutside';

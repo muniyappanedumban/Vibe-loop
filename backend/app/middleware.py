@@ -19,8 +19,10 @@ SOCIAL_PREFIXES = ("/posts", "/comments", "/collections", "/feed", "/follow", "/
                    "/vouches", "/trends", "/sounds", "/creators")   # not /lifereel: it spans Glow and Hush
 OTP_PATHS = ("/auth/otp/request", "/auth/register", "/auth/phone/start")
 
-async def _send_json(send, status: int, detail: str, extra=()):
-    body = json.dumps({"detail": detail}).encode()
+BUSY_WAIT = 2      # seconds a caller waits after "busy"; the app adds a little by chance so they don't all come back at once
+
+async def _send_json(send, status: int, detail: str, extra=(), more: dict | None = None):
+    body = json.dumps({"detail": detail, **(more or {})}).encode()
     await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()), *SEC_HEADERS, *extra]})
     await send({"type": "http.response.body", "body": body})
 
@@ -114,9 +116,9 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
     area, more = config_area(raw_path), module_more(raw_path, method)
     if area or more:
         from .routes_config import optional_user
-        from .config_resolver import resolve
+        from .config_resolver import _resolve      # read only here: no copy
         db = SessionLocal()
-        try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
+        try: cfg = _resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
         if more and cfg["modules"].get(more) is not True: return 503, f"{more.capitalize()} is turned off in your region", []
         kind, key = area or (None, None)
@@ -242,7 +244,7 @@ class JsonGZipMiddleware:
     """GZip API responses (≥1 KB); media files stream untouched (already-compressed formats, range/file responses)."""
     def __init__(self, app):
         from starlette.middleware.gzip import GZipMiddleware
-        self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024)
+        self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024, compresslevel=5)      # 9 took three times as long for 3% less
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and not route_path(scope).startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
         return await self.app(scope, receive, send)
@@ -274,7 +276,8 @@ class TimeoutMiddleware:
 class AdmissionMiddleware:
     """PERF-2 backpressure. The stress test showed that past saturation the API gets slower for everyone and serves
     fewer requests overall. Each worker now admits at most MAX_INFLIGHT requests at once; the next one gets an immediate
-    503 (without Retry-After: the apps take that for maintenance) instead of queueing (the app retries). Exempt: health checks, sign-in, payment webhooks,
+    503 {code: "busy", retryIn} instead of queueing; the app asks again by itself (reads only). Retry-After goes only to callers that
+    are not our app: installed versions take 503 + Retry-After for maintenance and would close the whole screen. Exempt: health checks, sign-in, payment webhooks,
     staff/admin and WebSockets, so recovery, money and operations keep working under load.
     OFF by default (MAX_INFLIGHT=0). Local measurement (28 Nov, 2 workers, 50 readers): a limit of 12 per worker made
     p95 worse (2.3 s vs 0.9-1.2 s) and served fewer requests on that machine, so the value must be chosen from a load test
@@ -291,7 +294,8 @@ class AdmissionMiddleware:
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1
-            return await _send_json(send, 503, "LoopVib is busy — try again in a moment")
+            ours = any(k == b"x-app-version" for k, _ in scope.get("headers") or ())
+            return await _send_json(send, 503, "LoopVib is busy — try again in a moment", () if ours else ((b"retry-after", str(BUSY_WAIT).encode()),), {"code": "busy", "retryIn": BUSY_WAIT})
         self.inflight += 1
         try: await self.app(scope, receive, send)
         finally: self.inflight -= 1

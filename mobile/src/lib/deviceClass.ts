@@ -7,7 +7,8 @@ export function isLowEndFrom(totalMemory: number | null | undefined, yearClass: 
 let cached: boolean | null = null;
 export function isLowEnd(): boolean {
   if (cached !== null) return cached;
-  try { const D = require('expo-device'); cached = isLowEndFrom(D?.totalMemory, D?.deviceYearClass); } catch { cached = false; }
+  try { const D = process.env.EXPO_OS === 'web' ? { totalMemory: ((globalThis as any).navigator?.deviceMemory ?? 0) * GB, deviceYearClass: null } : require('expo-device');      // what expo-device reads in a browser, without its list of phones
+    cached = isLowEndFrom(D?.totalMemory, D?.deviceYearClass); } catch { cached = false; }
   return cached;
 }
 /** Low-end matters only while the Skyline design is on (features.skyline). */

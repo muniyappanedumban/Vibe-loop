@@ -7,6 +7,7 @@ import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
+import { usePayShown } from '../lib/payShown';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { Frame, Wait, failed, useLoad, wrap } from './storeKit';
@@ -33,8 +34,11 @@ const Cost = ({ c }: { c: PlanCost }) => <View style={{ marginTop: S.sm }}>{c.li
   <Pair strong name={$t(K + 'p_total', 'You pay')} n={c.total} />{c.tax ? <Text style={T.small}>{$t(K + 'p_gst', 'GST of {n} is inside.').replace('{n}', inr(c.tax))}</Text> : null}{c.backIfNo ? <Text style={T.small}>{$t(K + 'p_back', 'If we say no, {n} comes back to you.').replace('{n}', inr(c.backIfNo))}</Text> : null}</View>;
 const Pair = ({ name, n, strong }: { name: string; n: number; strong?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: 3 }}><Text style={[strong ? T.h3 : T.small, { flex: 1 }]}>{name}</Text><Text style={[strong ? T.h3 : T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{inr(n)}</Text></View>;
 
+/** Started without paying: free days, or a whole sum of nothing. */
+const free = (o: PlanOffer): boolean => !!o.trialDays || (!o.cost.notSet.includes('plan') && o.cost.total === 0);
 function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string }) {
-  const l = useLoad(() => keep.plans(side, storeId), [side, storeId]); const lv = useLoad(side === 'store' ? () => keep.level(storeId) : null, [side, storeId]); const wallet = useSwitch('shopWallet'); const { toast, show } = useToast();
+  const l = useLoad(() => keep.plans(side, storeId), [side, storeId]); const lv = useLoad(side === 'store' ? () => keep.level(storeId) : null, [side, storeId]); const wallet = useSwitch('shopWallet'), sold = usePayShown('shop_fee');      // not switched on: no price and no pay button; what runs stays visible
+  const { toast, show } = useToast();
   const [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [pay, setPay] = useState<(PayOrder & { title: string }) | null>(null); const keys = useRef<Record<string, string>>({}); const v = l.v, now = v?.now ?? null; const mine = v?.items.find(x => x.id === now?.planId);
   const again = () => { l.load(); lv.load(); };
   const take = async (o: PlanOffer, how: 'online' | 'wallet') => {
@@ -53,9 +57,9 @@ function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string })
       {lv.v?.level ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_level', 'Level: {x}').replace('{x}', lv.v.level)}</Text> : null}
       {lv.v?.bannerDays ? <Text style={T.small}>{$t(K + 'p_bdays', 'Banner days left: {n} of {m}').replace('{n}', String(lv.v.bannerDaysLeft)).replace('{m}', String(lv.v.bannerDays))}{lv.v.newDaysAt ? `, ${$t(K + 'p_bnew', 'new ones on {d}').replace('{d}', day(lv.v.newDaysAt))}` : ''}</Text> : null}
       {(mine?.what.lines ?? []).map(x => <Text key={x} style={[T.small, { marginTop: 2 }]}>{`•  ${x}`}</Text>)}
-      {mine && now?.state !== 'trial' ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small title={$t(K + 'p_renew', 'Renew')} onPress={() => setOpen(mine.id)} /></View> : null}</Card>
-    <Section title={now ? $t(K + 'p_all', 'All plans') : $t(K + 'p_choose', 'Choose a plan')}>{v.items.length ? v.items.map(o => { const priced = !o.cost.notSet.includes('plan'), shown = open === o.id; return <Card key={o.id} style={{ marginBottom: S.sm }}>
-      <Row title={o.name} sub={[$t(K + 'p_days', '{n} days').replace('{n}', String(o.days)), o.what.level].filter(Boolean).join(', ')} onPress={() => setOpen(shown ? null : o.id)} right={<Text style={[T.h3, { fontVariant: ['tabular-nums'] }]}>{priced && o.price != null ? inr(o.price) : $t(K + 'p_noprice', 'No price yet')}</Text>} />
+      {mine && sold && now?.state !== 'trial' ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Btn small title={$t(K + 'p_renew', 'Renew')} onPress={() => setOpen(mine.id)} /></View> : null}</Card>
+    <Section title={now ? $t(K + 'p_all', 'All plans') : $t(K + 'p_choose', 'Choose a plan')}>{v.items.some(o => sold || free(o)) ? v.items.filter(o => sold || free(o)).map(o => { const priced = !o.cost.notSet.includes('plan'), shown = open === o.id; return <Card key={o.id} style={{ marginBottom: S.sm }}>
+      <Row title={o.name} sub={[$t(K + 'p_days', '{n} days').replace('{n}', String(o.days)), o.what.level].filter(Boolean).join(', ')} onPress={() => setOpen(shown ? null : o.id)} right={sold && <Text style={[T.h3, { fontVariant: ['tabular-nums'] }]}>{priced && o.price != null ? inr(o.price) : $t(K + 'p_noprice', 'No price yet')}</Text>} />
       {shown ? <View style={{ marginTop: S.sm }}>{(o.what.lines ?? []).map(x => <Text key={x} style={[T.body, { marginTop: 2 }]}>{`•  ${x}`}</Text>)}
         {o.trialDays ? <><Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'p_trial', 'Try it for {n} days. You pay nothing now.').replace('{n}', String(o.trialDays))}</Text><View style={{ marginTop: S.md }}><Btn title={$t(K + 'p_try', 'Start')} disabled={busy} onPress={() => take(o, 'online')} /></View></>
           : priced ? <><Cost c={o.cost} /><View style={[wrap, { marginTop: S.md }]}>{o.cost.total ? <><Btn title={$t(K + 'p_paynow', 'Pay {n}').replace('{n}', inr(o.cost.total))} disabled={busy} onPress={() => take(o, 'online')} />{wallet && v.wallet >= o.cost.total ? <Btn kind="ghost" title={$t(K + 'p_wallet', 'Pay from the wallet')} disabled={busy} onPress={() => take(o, 'wallet')} /> : null}</> : <Btn title={$t(K + 'p_try', 'Start')} disabled={busy} onPress={() => take(o, 'online')} />}</View></>
@@ -66,15 +70,15 @@ function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string })
 
 /** The wallet pays LoopVib's own plans and fees, nothing else. With money in it, it is shown even when the part is off. */
 function Purse({ side, show, onPay, tick }: { side: 'store' | 'driver'; show: (m: string, k?: any) => void; onPay: (o: PayOrder, title: string) => void; tick: number }) {
-  const l = useLoad(() => keep.wallet(side), [side]), [n, setN] = useState(''), [busy, setBusy] = useState(false), [all, setAll] = useState(false); const key = useRef(newKey()); const was = useRef(tick); const v = l.v; const title = $t(K + 'wallet', 'Wallet for plans and fees');
+  const sold = usePayShown('shop_wallet'), l = useLoad(() => keep.wallet(side), [side]), [n, setN] = useState(''), [busy, setBusy] = useState(false), [all, setAll] = useState(false); const key = useRef(newKey()); const was = useRef(tick); const v = l.v; const title = $t(K + 'wallet', 'Wallet for plans and fees');
   useEffect(() => { if (was.current && !tick) { key.current = newKey(); setN(''); l.load(); } was.current = tick; }, [tick]);      // eslint-disable-line react-hooks/exhaustive-deps
-  if (!v) return null;
+  if (!v || (!sold && !v.left && !v.lines.length)) return null;
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const add = () => run(async () => { const a = toPaise(n); if (!a || a < 100) throw new Error($t(K + 'amount', 'Write an amount, like 250')); onPay({ ...(await keep.addToWallet({ side, amount: a, key: key.current })), amount: a }, title); });
   const leave = () => run(async () => { if (!(await confirm({ title: $t(K + 'w_leave_t', 'Close the wallet?'), message: $t(K + 'w_leave_m', 'What is left, {n}, goes back to you. A closed wallet can not be opened again.').replace('{n}', inr(v.left)), ok: $t(K + 'w_leave', 'Close it'), destructive: true }))) return; await keep.leaveWallet(side); l.load(); });
   return <Section title={title}><Card><Text style={[T.h2, { fontVariant: ['tabular-nums'] }]}>{inr(v.left)}</Text><Text style={T.small}>{v.closed ? $t(K + 'w_closed', 'This wallet is closed.') : $t(K + 'w_what', "For LoopVib's plans and fees only. Buyers' money never comes here.")}</Text>
-    {v.needed ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'w_need', 'Keep at least {n} in it.').replace('{n}', inr(v.smallest ?? 0))}</Text> : null}
-    {v.canAdd && !v.closed ? <><Field label={$t(K + 'w_add', 'Add money')} value={n} onChangeText={setN} keyboardType="decimal-pad" placeholder="₹" maxLength={10} /><View style={[wrap, { marginTop: S.md }]}><Btn small title={$t(K + 'w_addnow', 'Add')} disabled={busy || !n.trim()} onPress={add} />{v.lines.length ? <Btn small kind="ghost" title={$t(K + 'w_close', 'Close the wallet')} disabled={busy} onPress={leave} /> : null}</View></> : null}
+    {v.needed && sold ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'w_need', 'Keep at least {n} in it.').replace('{n}', inr(v.smallest ?? 0))}</Text> : null}
+    {v.canAdd && !v.closed && (sold || v.lines.length) ? <>{sold ? <Field label={$t(K + 'w_add', 'Add money')} value={n} onChangeText={setN} keyboardType="decimal-pad" placeholder="₹" maxLength={10} /> : null}<View style={[wrap, { marginTop: S.md }]}>{sold ? <Btn small title={$t(K + 'w_addnow', 'Add')} disabled={busy || !n.trim()} onPress={add} /> : null}{v.lines.length ? <Btn small kind="ghost" title={$t(K + 'w_close', 'Close the wallet')} disabled={busy} onPress={leave} /> : null}</View></> : null}
     {(all ? v.lines : v.lines.slice(0, 5)).map(x => <Row key={x.id} title={x.what} sub={[x.why, day(x.at)].filter(Boolean).join(', ')} right={<Text style={[T.body, { fontVariant: ['tabular-nums'] }]}>{x.amount < 0 ? '− ' : ''}{inr(Math.abs(x.amount))}</Text>} />)}
     {!all && v.lines.length > 5 ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => setAll(true)} /> : null}</Card></Section>;
 }

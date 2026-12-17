@@ -45,9 +45,9 @@ def test_the_picture(client, admin, riya, monkeypatch):
     assert client.get("/shop/picture", headers=riya).json() == {"picture": None} and client.put(URL, headers=admin, json={"values": {"image": "/media/nothere.jpg"}, "reason": R}).status_code == 422 and client.put(URL, headers=admin, json={"values": {"slow": False}, "reason": R}).status_code == 400
 
 def test_the_guides_of_the_start(client, admin, riya, monkeypatch):
-    """The 26 written guides stand there, off; only what the admin changed is kept; their scenes come with the mark of a rule; a store is held until it saw its own."""
+    """The 29 written guides stand there, off; only what the admin changed is kept; their scenes come with the mark of a rule; a store is held until it saw its own."""
     rows = {r["id"]: r for t in ("store", "driver", "buyer") for r in client.get(f"{URL}?tab={t}", headers=admin).json()["rows"] if r["id"] != "new"}
-    assert len(rows) == 26 and not any(r["cells"][-1] for r in rows.values())
+    assert len(rows) == 29 and not any(r["cells"][-1] for r in rows.values())
     for k in ("shop", "shopGuides"): monkeypatch.setitem(BASE["features"], k, True)
     get = lambda q: {g["id"]: g for g in client.get(f"/shop/guides?{q}", headers=riya).json()["guides"]}  # noqa: E731
     assert get("side=store&kind=kitchen") == {} and all(act(client, admin, i, "on").status_code == 200 for i in ("store.start", "store.kitchen", "store.print", "store.pack"))
@@ -83,7 +83,7 @@ def test_a_step_waits_for_its_guide(client, admin, riya, monkeypatch):
             s = db.get(S.ShopStore, sid); s.state = "closed"; db.commit()
 
 def test_the_first_guides_are_whole():
-    g = G.start(); assert len(g) == 26 and all(G._fits(x["says"]) and len(G._answers(x)) >= 2 and x["title"] and 5 <= x["seconds"] <= 120 for x in g.values())
+    g = G.start(); assert len(g) == 29 and all(G._fits(x["says"]) and len(G._answers(x)) >= 2 and x["title"] and 5 <= x["seconds"] <= 120 for x in g.values())
     assert all(G._clean({f["key"]: x[f["key"]] or ("any" if f["key"] == "before" else x[f["key"]]) for f in G.FIELDS}) for x in g.values())      # the admin can open and save each one
 
 def test_a_film_to_save(client, admin, riya, monkeypatch):

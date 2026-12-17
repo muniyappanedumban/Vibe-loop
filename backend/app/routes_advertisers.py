@@ -268,6 +268,7 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
+    from .ads_plan import opening; opening(db, u); a.at = M.now_ms()      # on the right side of the line
     db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
 
 @router.get("/business/account")
@@ -801,6 +802,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
 class EventIn(BaseModel):
     type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
+    after: str = Field(default="", max_length=40)      # the video right before a full-screen ad: income.count_ad checks it
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
 @router.post("/ads/campaigns/{cid}/event")
@@ -866,6 +868,11 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
         if spent_out(db, c, now): c.status = "completed"
+        if tok.get("pl") == "flicks" and b.after:
+            from .income import count_ad
+            try:
+                with db.begin_nested(): count_ad(db, u, b.after, cost, ev.id)      # last: the rows of the engine are locked for the shortest time
+            except HTTPException: pass      # the same event at the same moment: it was counted there
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 

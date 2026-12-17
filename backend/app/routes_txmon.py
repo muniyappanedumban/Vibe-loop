@@ -139,6 +139,18 @@ def _events(db: Session, frm: int, to: int, kinds: tuple, test: bool, *cols):
     q = select(*cols).select_from(SubEvent).join(M.Subscription, M.Subscription.id == SubEvent.sub_id).outerjoin(M.Order, M.Order.id == M.Subscription.order_id)
     return db.execute(q.where(SubEvent.at >= frm, SubEvent.at < to, SubEvent.kind.in_(kinds), func.coalesce(M.Order.test_mode, False) == test).order_by(SubEvent.at.desc()).limit(ROWS + 1)).all()
 
+def look(db: Session, since: int, most: int = 50) -> list[dict]:
+    """Payments a person has to look at (pay_orders.alert): maybe paid twice, paid too little, no clear answer. Gone from here once the money went back or the order was closed without a payment."""
+    from .pay_orders import NS
+    from .routes_recon import refunded_sum
+    out = []
+    for o, r in db.execute(select(M.Order, M.KV).join(M.KV, (M.KV.ns == NS) & (M.KV.key == M.Order.id)).where(M.Order.at >= since).order_by(M.Order.at.desc()).limit(1000)):
+        why = (r.value or {}).get("alerts") or []
+        if not why or o.status in ("failed", "expired", "cancelled", "refunded") or o.status == "paid" and refunded_sum(db, o.id) >= o.amount: continue
+        out.append({"id": o.id, "kind": o.kind, "amount": o.amount, "status": o.status, "at": o.at, "testMode": bool(o.test_mode), "twice": any("refund" in w for w in why), "why": why[-1]})
+        if len(out) >= most: break
+    return out
+
 @router.get("/admin/money/health")
 def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Per provider over the window: orders by status, paid share, paid value, and unpaid orders older than an hour;
@@ -158,4 +170,4 @@ def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: S
     for p in out.values():
         tot = sum(p["byStatus"].values()); p["total"] = tot
         p["paidRate"] = round(p["byStatus"].get("paid", 0) / tot, 4) if tot else None
-    return {"hours": hours, "providers": out}
+    return {"hours": hours, "providers": out, "look": look(db, since)}

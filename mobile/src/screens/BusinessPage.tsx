@@ -1,5 +1,6 @@
 // R153 business profile (server business_page.py, switch businessPage): the business's own home, its page editor, and the card customers see.
 // GST, Udyam and FSSAI are never asked for here.
+import { usePayShown } from '../lib/payShown';
 import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking, Platform } from 'react-native';
@@ -16,7 +17,7 @@ import { usePages } from '../lib/businessPages';
 import { readDay, showDay, type Day } from '../lib/openingHours';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylineProfileCard } from '../components/SkylineProfileCard';
 export { usePages };
@@ -35,7 +36,7 @@ export function useMyBusiness(): Mine | null {
 
 /** Everything a business does, in one place. Each row is a screen that was there already. */
 export function BusinessHome({ navigation }: any) {
-  const plans = useConfig(x => (x.cfg.features as any).businessPlans === true);
+  const planKind = usePayShown('subscription'); const plans = useConfig(x => (x.cfg.features as any).businessPlans === true) && planKind;
   const [b, setB] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<Mine>('GET', '/org/page').then(setB).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
@@ -120,6 +121,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
   // Message opens the one chat of this person and the business's owner; the server refuses it unless the business switched the button on.
   const has = (k: string) => Array.isArray(p.buttons) && p.buttons.includes(k);
   const numbersOn = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).bizNumbers === true);
+  const casesOn = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).bizCases === true);
   const tap = (what: string) => { if (numbersOn) call('POST', `/companies/${id}/tap`, { what }).catch(() => {}); };      // a count for the business; never who
   useEffect(() => { tap('visit'); }, [id, numbersOn]);
   const message = async () => { try { const r = await call<{ convId: string }>('POST', `/companies/${encodeURIComponent(id)}/message`); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e: any) { show(e.message, 'err'); } };
@@ -129,7 +131,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
     {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(addressLink(Platform.OS, p.address)).catch(() => {}); }} /> : null}</View> : null;
   const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {p.address ? <><Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text><OnMap place={p.address} /></> : null}
-    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><StampCardBlock id={id} /><BusinessReviewBlock id={id} /></>;
+    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} />{casesOn ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.complain', 'Something went wrong here')} onPress={() => navigation.navigate('BusinessComplain', { id, name })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}<StampCardBlock id={id} /><BusinessReviewBlock id={id} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>
     {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 20, marginBottom: 8 }} accessible={false} /> : null}
     <SkylineProfileCard sky={sky} name={name} handle={p.handle ?? ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}

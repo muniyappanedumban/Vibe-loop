@@ -89,7 +89,7 @@ test('two phones: a broken message changes nothing', () => {
 });
 test('screen: its own switch, exactly true; the shoot-out stays; no level to pick', () => {
   const s = readFileSync(new URL('../src/screens/games16/FootballMatch.tsx', import.meta.url), 'utf8'); assert.match(s, /game_footballmatch === true/); assert.ok(!/[Dd]ifficulty|Level \d|Easy|Medium/.test(s));
-  const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /footballmatch: 'GameFootballMatch'/); assert.match(hub, /football: 'GameFootball'/);
+  const hub = (readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/lib/gameRoutes.ts', import.meta.url), 'utf8')); assert.match(hub, /footballmatch: 'GameFootballMatch'/); assert.match(hub, /football: 'GameFootball'/);
 });
 
 test('two phones: the time comes from the phone that decides, however long the other one waited', () => {

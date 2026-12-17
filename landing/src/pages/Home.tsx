@@ -2,39 +2,40 @@ import { Linked } from '../components/Linked';
 import { On } from '../lib/siteLook';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
-import { AppPhone, ThemedTour } from '../components/ThemedTour';
+import { ArrowLink, CtaBand, CtaLink, Faq, tileStyle } from '../components/ui';
+import { AppPhone } from '../components/ThemedTour';
+import { ShortAnswer } from '../components/Answers';
 import { MapGraphic } from '../components/MapGraphic';
 import { StoreBadges } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
-import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
+import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
 import { say, useSiteLook, withText } from '../lib/siteLook';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 
 
-function Spotlight({ f, flip, tint, eyebrow, title, lead, points, cta, files }: {
-  files?: [string, 'light' | 'dark' | 'glass', string][];      // latest captures; without them the feature's own pictures
-  f: Feature; flip?: boolean; tint: string; eyebrow: string; title: string; lead: string; points: string[]; cta: { to: string; label: string };
-}) {
+function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature; tint: string; eyebrow: string; title: string; lead: string; points: string[]; cta: { to: string; label: string } }) {
   const id = `spot-${f.slug}`;
   return (
-    <section className={`section ${flip ? 'section--alt' : ''}`} aria-labelledby={id}>
-      <div className={`container spot ${flip ? 'spot--flip' : ''}`}>
-        <div className="spot__media" style={{ ['--spot-tint' as string]: tint }}>
-          {files ? files.map(([file, lk, alt]) => <AppPhone key={file} file={file} look={lk} alt={alt} />) : f.visuals.slice(0, 2).map(v => <Visual key={v.alt} v={v} />)}
-        </div>
-        <div>
-          <span className="eyebrow"><Icon name={f.icon} size={16} /> {eyebrow}</span>
-          <h2 id={id}>{title}</h2>
-          <p className="lead"><Linked text={lead} skip={`/features/${f.slug}`} /></p>
-          <ul className="checks">{points.map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}</ul>
-          <div className="btn-row"><CtaLink to={cta.to} id={`home_spot_${f.slug}`} variant="secondary">{cta.label} <Icon name="arrow" size={16} /></CtaLink></div>
-        </div>
-      </div>
-    </section>
+    <article className="words__part" style={{ ['--spot-tint' as string]: tint }} aria-labelledby={id}>
+      <span className="eyebrow"><Icon name={f.icon} size={16} /> {eyebrow}</span>
+      <h3 id={id}>{title}</h3>
+      <p><Linked text={lead} skip={`/features/${f.slug}`} /></p>
+      <ul className="checks">{points.map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}</ul>
+      <div className="btn-row"><CtaLink to={cta.to} id={`home_spot_${f.slug}`} variant="secondary">{cta.label} <Icon name="arrow" size={16} /></CtaLink></div>
+    </article>
   );
+}
+
+/** Every part by what it is for, small enough to see them all. A part that isn't open to everyone yet carries a mark, explained once below. */
+function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
+  const groups = FEATURE_GROUPS.map(g => ({ title: g.title, parts: g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!)) })).filter(g => g.parts.length);
+  return <>
+    <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><h3>{g.title}</h3><ul>{g.parts.map(f => <li key={f.slug}>
+      <Link to={`/features/${f.slug}`} className="parts__link"><span className="card__icon" style={tileStyle(f.tile)}><Icon name={f.icon} size={18} /></span><span><strong>{f.name}{f.soon ? <span className="parts__soon">Step by step</span> : null}</strong><span>{f.tagline}</span></span></Link></li>)}</ul></section>)}</div>
+    {groups.some(g => g.parts.some(f => f.soon)) ? <p className="fine" style={{ marginTop: 'var(--s-4)' }}>"Step by step" means: being switched on little by little. If you don't see it in the app yet, it has not reached you.</p> : null}
+  </>;
 }
 
 export default function Home() {
@@ -63,12 +64,14 @@ export default function Home() {
             <div className="phones">
               <AppPhone file="hush-privacy" look="dark" alt="Hush privacy settings in LoopVib, Dark look: who can message you, last seen and read receipts" />
               <AppPhone file="make" look="light" alt="The New post screen in LoopVib, Light look: a post, a Thought or a story" eager />
-              <AppPhone file="search" look="glass" alt="Search in LoopVib, Glass look: people, posts, local groups and messages" />
+              <AppPhone file="my-day" look="glass" alt="My Day in LoopVib, Glass look: walks, food and water, habits and reminders" />
             </div>
             <p className="phones-caption">Real screens, in the Dark, Light and Glass looks.</p>
           </div>
         </div>
       </section>
+
+      <ShortAnswer path="/" />
 
       {/* E. Ecosystem */}
       <section className="section" aria-labelledby="eco-title">
@@ -78,35 +81,22 @@ export default function Home() {
             <h2 id="eco-title">{say(look, "home.ecoTitle", "One loop. Every side of you.")}</h2>
             <p>Each part of LoopVib does one job well, and they work together — share a Glow post into a Hush chat, or take a local group conversation private.</p>
           </div>
-          <div className="grid grid--3">
-            {ECOSYSTEM.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}
-          </div>
+          <PartPanels look={look} />
         </div>
       </section>
 
-      {/* Inside the app: moving strip of real screens */}
-      <On part="tour">
-      <section className="section section--alt" aria-labelledby="tour-title">
-        <div className="container">
-          <div className="section-head section-head--center">
-            <span className="eyebrow">Inside the app</span>
-            <h2 id="tour-title">{say(look, "home.tourTitle", "Real screens from LoopVib.")}</h2>
-            <p>Pick a part of the app and a look. Tap any screen to read more.</p>
-          </div>
-        </div>
-        <ThemedTour />
-      </section>
-      </On>
-
-      {/* F–I. Spotlights */}
+      {/* F–I. The main parts in words; the screens are on the Features page */}
+      <section className="section section--alt" aria-labelledby="parts-title"><div className="container">
+      <div className="section-head"><span className="eyebrow">The main parts</span><h2 id="parts-title">What you can do with LoopVib.</h2></div>
+      <div className="words">
       <On part="glow">
-      <Spotlight f={glow} files={[['make', 'light', 'The New post screen in LoopVib, Light look'], ['saved', 'dark', 'Saved stacks in LoopVib, Dark look']]} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
+      <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
         lead={say(look, "home.glowLead", "Glow is the public side of LoopVib. Post photos, short videos, thoughts and polls, then open Find to discover creators, tags and local groups you'd never have stumbled on.")}
         points={['Posts: photos, short videos, thoughts and polls', 'Find: a discovery grid with search and #tags', 'Private profiles with follow requests', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
       </On>
 
       <On part="hush">
-      <Spotlight f={hush} files={[['start-a-hush', 'glass', 'Starting a Hush chat in LoopVib, Glass look'], ['hush-notifications', 'light', 'Hush notification settings, Light look']]} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+      <Spotlight f={hush} tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
         lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your followers in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
       </On>
@@ -118,22 +108,24 @@ export default function Home() {
       </On>
 
       <On part="hush">
-      <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
+      <Spotlight f={hoods} tint="rgb(255 194 61 / 0.25)" eyebrow="Local groups" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
         lead={say(look, "home.hoodsLead", "Start a local group for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
         points={['Open or secret local groups, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore local groups' }} />
       </On>
 
       <On part="raji">
-      <Spotlight f={raji} files={[['raji', 'light', 'RAJI in LoopVib, Light look'], ['raji-settings', 'dark', 'RAJI settings in LoopVib, Dark look']]} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
+      <Spotlight f={raji} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
         lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is being switched on step by step.")}
         points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
       </On>
 
       <On part="myDay">
-      <Spotlight f={myDay} files={[['my-day', 'glass', 'My Day in LoopVib, Glass look'], ['my-day-habits', 'light', 'Habit check in My Day, Light look']]} flip tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
+      <Spotlight f={myDay} tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
         lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is being switched on step by step.")}
         points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} />
       </On>
+
+      </div></div></section>
 
       {/* J–L. Creators, business, advertisers */}
       <section className="section" aria-labelledby="who-title">
@@ -172,11 +164,7 @@ export default function Home() {
 
       {/* M. Safety */}
       <section className="section section--night" aria-labelledby="safety-title">
-        <div className="container spot">
-          <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(34 185 140 / 0.25)' }}>
-            <AppPhone file="security" look="dark" alt="Security in LoopVib, Dark look: two-factor sign-in, your devices and account activity" />
-            <AppPhone file="notifications" look="light" alt="Notification settings in LoopVib, Light look: quiet hours and filters" />
-          </div>
+        <div className="container">
           <div>
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
             <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.safetyTitle", "Your rules, built in \u2014 not bolted on.")}</h2>
@@ -199,7 +187,7 @@ export default function Home() {
             <ul className="checks">
               {['An area guide with current alerts for the place', 'Real places, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance from the middle of the area', 'Travel never reads your phone\'s location: you pick the place'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
             </ul>
-            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India. The Vibe Map is coming soon.</p>
+            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India.</p>
             <div className="btn-row" style={{ marginTop: 'var(--s-5)' }}><CtaLink to="/features/travel" id="home_travel" variant="primary">Explore the Travel guide <Icon name="arrow" size={16} /></CtaLink></div>
           </div>
         </div>
@@ -214,14 +202,9 @@ export default function Home() {
             <h2 id="adworks-title">Reach the right town, not the whole country.</h2>
             <p>Ads Manager is where a business advertises on LoopVib. Create a campaign, choose who should see it and follow the rules everyone can read.</p>
           </div>
-          <ul className="trio">
-            {([['ads-create', 'Create', 'A sponsored post, an app install campaign or a lead form.'], ['ads-audiences', 'Choose who sees it', 'Audiences built only from what people chose to share.'], ['ads-policy', 'Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([file, h, p], i) => (
-              <li key={file} className="trio__item">
-                <span className="shot-stage"><span className="shot-glow" aria-hidden="true" /><AppPhone file={file} look={(['light', 'dark', 'glass'] as const)[i]} alt={`Ads Manager in LoopVib: ${h}. ${p}`} /></span>
-                <h3>{h}</h3><p>{p}</p>
-              </li>
-            ))}
-          </ul>
+          <div className="grid grid--3">
+            {([['Create', 'A sponsored post, an app install campaign or a lead form.'], ['Choose who sees it', 'Audiences built only from what people chose to share.'], ['Clear rules', 'What is never allowed is written down for every advertiser.']] as const).map(([h, p]) => <article key={h} className="card"><h3>{h}</h3><p>{p}</p></article>)}
+          </div>
           <div className="btn-row btn-row--center"><CtaLink to="/advertisers" id="home_adworks" variant="primary">Advertise on LoopVib <Icon name="arrow" size={16} /></CtaLink><CtaLink to="/business" id="home_business" variant="secondary">For businesses</CtaLink></div>
         </div>
       </section>
@@ -300,9 +283,6 @@ export default function Home() {
             <h2 id="get-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>LoopVib for Android and iPhone.</h2>
             <p className="lead" style={{ color: '#d9d5f2' }}>One account opens Glow and Hush, in Light, Dark or Glass.</p>
             <StoreBadges night />
-          </div>
-          <div className="getapp__phones" aria-hidden="true">
-            <AppPhone file="start-a-hush" look="dark" alt="" /><AppPhone file="saved" look="glass" alt="" />
           </div>
         </div>
       </section>

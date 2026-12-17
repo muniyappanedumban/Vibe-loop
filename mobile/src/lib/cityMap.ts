@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; lines?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -93,12 +93,12 @@ export const withSeen = (list: Seen[], p: { id: string; name: string; kind: stri
 export const seenFrom = (raw: string | null): Seen[] => { try { const a = JSON.parse(raw ?? '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && Number.isFinite(x.lat) && Number.isFinite(x.lng)).slice(0, SEEN_MAX) : []; } catch { return []; } };
 
 // Owner 14 Dec 2026 (TRAVEL_14DEC 2-7): rental, chargers, night and public groups, one filter, the map's own name.
-export type PlaceMore = { wheels?: number[]; fuel?: string[]; plugs?: string[]; rent?: string };
+export type PlaceMore = { wheels?: number[]; fuel?: string[]; plugs?: string[]; rent?: string; fee?: string; spaces?: number };
 export type FilterInfo = { wheels: number[]; fuel: string[]; plugs: string[] };
 export type MapFilter = { km?: number; open?: boolean; h24?: boolean; wheels?: number; fuel?: string; plug?: string; rent?: boolean };
 export const MAP_NAME = 'VibeMap';
 export const mapName = (i: { mapName?: string } | null | undefined) => (i?.mapName ?? '').trim() || MAP_NAME;
-export const MORE_ICON: Record<string, string> = { rental: 'motion', charge: 'bolt', night: 'star', public: 'globe', fit: 'motion' };
+export const MORE_ICON: Record<string, string> = { rental: 'motion', charge: 'bolt', night: 'star', public: 'globe', fit: 'motion', parking: 'pin' };
 export const PLUG_NAMES: Record<string, string> = { ccs2: 'CCS2', type2: 'Type 2', socket: 'Plain socket', swap: 'Battery swap', chademo: 'CHAdeMO' };
 export const FUEL_NAMES: Record<string, string> = { petrol: 'Petrol', diesel: 'Diesel', electric: 'Electric', cng: 'CNG' };
 export const wheelName = (n: number) => `${n} wheeler`;
@@ -116,6 +116,7 @@ export const filterFor = (f: MapFilter, layer: string): MapFilter => { const p =
   return { km: f.km, open: f.open, h24: f.h24, wheels: p.vehicle ? f.wheels : undefined, fuel: p.fuel ? f.fuel : undefined, plug: p.plug ? f.plug : undefined, rent: p.rent ? f.rent : undefined }; };
 /** What the open data says about a rental place or a charger. A missing detail reads "not known": never a guess. */
 export function moreLines(kind: string, more?: PlaceMore | null): string[] {
+  if (kind === 'parking') return [`Fee: ${more?.fee === 'yes' ? 'you pay' : more?.fee === 'no' ? 'free of charge' : 'not known'}`, ...(more?.spaces ? [`Spaces: ${more.spaces}`] : []), 'We can\'t tell if a place is free right now.'];
   const rental = RENTAL.has(kind), charger = kind === 'charging_station'; if (!rental && !charger) return [];
   const m = more ?? {}; const list = (a: unknown[] | undefined, name: (x: any) => string) => a?.length ? a.map(name).join(', ') : 'not known';
   const out = [`Vehicles: ${list(m.wheels, wheelName)}`];
@@ -129,7 +130,7 @@ export const CREDIT_MS = 5000;
 // Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
 export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; streets?: boolean; forYou?: boolean; ask?: boolean; cities: { area: string; places: number }[] };
 export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', fit: 'motion', night: 'star',
-  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', go: 'compass', local: 'book', drive: 'bolt' };
+  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', go: 'compass', local: 'book', drive: 'bolt', parking: 'pin', listings: 'calendar', requests: 'check' };
 /** Where a home button goes: its own page, or the map opened on that group. */
 export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {
   if (key === 'emergency') return { route: 'Emergency', params: { side } };
@@ -139,6 +140,8 @@ export function homeTarget(key: string, side: string): { route: string; params: 
   if (key === 'local') return { route: 'LocalGuide', params: { side } };
   if (key === 'cost') return { route: 'TripCost', params: { side } };
   if (key === 'go') return { route: 'WaysToGo', params: { side } };
+  if (key === 'listings') return { route: 'StayFind', params: {} };
+  if (key === 'requests') return { route: 'TravelRequests', params: {} };
   if (key === 'map') return { route: 'CityMap', params: { side } };
   return { route: 'CityMap', params: { side, layer: key.startsWith('travel') ? key : nearLayer(key) } };
 }

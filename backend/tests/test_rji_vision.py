@@ -22,10 +22,10 @@ def test_off_by_default(client, riya, on):
 def test_capabilities_honest_status(client, riya, admin, on):
     on()
     # admin turns on a free ffmpeg feature and a model-needing one
-    client.put("/admin/rji/vision", headers=admin, json={"features": {"sceneDetect": True, "altText": True}})
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"sceneDetect": True, "objectTags": True}})
     items = {x["key"]: x for x in client.get("/rji/vision/capabilities", headers=riya).json()["items"]}
     assert items["sceneDetect"]["status"] == "ready"          # ffmpeg is here
-    assert items["altText"]["status"] == "waiting_model"      # no image model installed -> never faked
+    assert items["objectTags"]["status"] == "waiting_model"      # no image model installed -> never faked
     assert items["upscale"]["status"] == "off"                # not enabled
     assert len(items) == 15
 
@@ -39,10 +39,10 @@ def test_admin_rejects_bad_keys(client, admin, on):
 def test_register_engine_makes_ready(client, admin, on, tmp_path):
     on()
     binf = tmp_path / "vbin"; mdl = tmp_path / "vmodel"; binf.write_text("#!/bin/sh\n"); mdl.write_text("w")
-    client.put("/admin/rji/vision", headers=admin, json={"features": {"altText": True},
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"objectTags": True},
                "engines": {"vision-model": {"bin": str(binf), "model": str(mdl)}}})
     c = client.get("/admin/rji/vision", headers=admin).json()
-    assert c["catalogue"]["altText"]["status"] == "ready"     # engine present now
+    assert c["catalogue"]["objectTags"]["status"] == "ready"     # engine present now
     assert "quantum" not in c["devices"] and c["devices"] == ["cpu", "gpu", "phone"]
 
 
@@ -59,3 +59,30 @@ def test_ensure_guards_waiting(client, admin, on):
             assert e.status_code == 409 and "engine_waiting" in str(e.detail)
         # a ready ffmpeg feature passes ensure when enabled
         rji_vision.config  # noqa
+
+
+def _pic(colour, size=(300, 200), half=None):
+    import io
+    from PIL import Image
+    im = Image.new("RGB", size, colour)
+    if half: im.paste(half, (0, 0, size[0] // 2, size[1]))
+    f = io.BytesIO(); im.save(f, "PNG"); return f.getvalue()
+
+
+def test_a_picture_is_described_by_what_is_measured_only(client, riya, admin, on, monkeypatch):
+    from app import read_text
+    from app.rji_vision import look
+    assert look(_pic("blue", half="white")) == {"shape": "wide", "light": "", "colours": ["white", "blue"]} or set(look(_pic("blue", half="white"))["colours"]) == {"white", "blue"}
+    assert look(_pic((5, 5, 5), (200, 300)))["light"] == "dark" and look(_pic((5, 5, 5), (200, 300)))["shape"] == "tall"
+    say = lambda data=_pic("green"): client.post("/rji/vision/describe", headers=riya, files={"file": ("p.png", data, "image/png")})
+    assert say().status_code == 404      # off until the admin
+    on(); assert say().status_code == 403      # the group is on, this row is not
+    client.put("/admin/rji/vision", headers=admin, json={"features": {"altText": True}, "describePerDay": 3})
+    monkeypatch.setattr(read_text, "words", lambda d: "SALE today\nyour OTP 482913")
+    r = say(); assert r.status_code == 200, r.text
+    r = r.json(); assert r["colours"] == ["green"] and r["text"].startswith("SALE today") and "482913" not in r["text"] and r["wordsRead"]
+    monkeypatch.setattr(read_text, "words", lambda d: None); r = say().json(); assert r["text"] == "" and r["wordsRead"] is False      # no reader on the server: said, not guessed
+    assert say(b"not a picture").status_code == 422
+    client.put("/rji/settings", headers=riya, json={"switches": {"pictures": False}}); assert say().status_code == 403
+    client.put("/rji/settings", headers=riya, json={"switches": {"pictures": True}}); assert say().status_code == 200
+    assert say().status_code == 429      # three a day, set by the admin

@@ -1,21 +1,22 @@
 // Three business tools whose server part had no page (register of 14 Dec): automatic top-up (adAutoTopup, test mode only), events to the
 // business's own system (bizWebhooks) and the public page (publicSite.business). Each draws nothing while its switch is off or this role may not use it.
 import { useState } from 'react';
-import { api, ApiError, API_URL, rupees, when } from './api';
+import { api, ApiError, API_URL, fromIstInput, rupees, toIstInput, uploadMedia, when } from './api';
 import { ask } from './ask';
 import { CopyButton, Field, FormError, useAction, useLoad } from './ui';
-import { eventName, hookProblem, pageLink, readAuto, resultText, type Auto, type Hook, type Page } from './bizToolsModel';
+import { eventName, hookProblem, pageLink, readAuto, resultText, webProblem, webState, type Auto, type Hook, type Page, type Web, type WebPage } from './bizToolsModel';
 
 /** null when the switch is off, the server is older, or the role may not see it. Anything else is a real error. */
 const quiet = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; });
 const rs = (p: number) => p ? String(p / 100) : '';
 
-export function AutoTopup({ min }: { min: number }) {
+/** pay: top-ups are switched on for this person. While they are off it shows only to switch off what is on. */
+export function AutoTopup({ min, pay }: { min: number; pay: boolean }) {
   const q = useLoad(() => quiet(api<Auto>('/business/wallet/auto-topup')), []);
-  if (!q.data || !q.data.switch) return null;
-  return <AutoForm key={q.data.enabled ? 'on' : 'off'} c={q.data} min={min} done={q.reload} />;
+  if (!q.data || !q.data.switch || (!pay && !q.data.enabled)) return null;
+  return <AutoForm key={q.data.enabled ? 'on' : 'off'} c={q.data} min={min} done={q.reload} pay={pay} />;
 }
-function AutoForm({ c, min, done }: { c: Auto; min: number; done: () => void }) {
+function AutoForm({ c, min, done, pay }: { c: Auto; min: number; done: () => void; pay: boolean }) {
   const [below, setBelow] = useState(rs(c.thresholdPaise)); const [amount, setAmount] = useState(rs(c.amountPaise)); const [cap, setCap] = useState(rs(c.monthlyCapPaise));
   const a = useAction(); const [saved, setSaved] = useState('');
   const put = (enabled: boolean) => a.run(async () => {
@@ -35,7 +36,7 @@ function AutoForm({ c, min, done }: { c: Auto; min: number; done: () => void }) 
         <Field label="Most in one month (₹)" hint={c.enabled ? `${rupees(c.usedThisMonth)} added this month` : undefined}><input inputMode="decimal" value={cap} onChange={e => setCap(e.target.value)} required /></Field>
       </div>
       <FormError err={a.err} />{saved && !a.err && <p className="small" role="status">{saved}</p>}
-      <div className="row"><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Saving…' : c.enabled ? 'Save' : 'Turn on'}</button>
+      <div className="row">{pay && <button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Saving…' : c.enabled ? 'Save' : 'Turn on'}</button>}
         {c.enabled && <button type="button" className="btn" disabled={a.busy} onClick={() => put(false)}>Turn off</button>}</div>
     </form>
   );
@@ -74,9 +75,10 @@ export function BusinessEvents() {
 }
 
 export function PublicPage() {
-  const q = useLoad(() => quiet(api<Page>('/org/public-page')), []);
+  const q = useLoad(() => quiet(api<Page>('/org/public-page')), []); const web = useLoad(() => quiet(api<Web>('/org/web-page')), []);
   const a = useAction(); const [about, setAbout] = useState<string | null>(null); const [note, setNote] = useState('');
-  const c = q.data; if (!c || (!c.open && !c.on)) return null;
+  const c = q.data; if (!c || (!c.open && !c.on) || web.loading) return null;
+  if (web.data) return <WebsitePage key={`${web.data.state}:${web.data.live?.at}`} w={web.data} on={c.on} done={() => { q.reload(); web.reload(); }} />;
   const words = about ?? c.about; const link = pageLink(API_URL, c.path);
   const save = (on: boolean) => a.run(async () => { setNote('');
     if (on && !c.on && !await ask('Show this page to everybody? People can open it without signing in, and search engines can list it.', 'Show it')) return;
@@ -91,5 +93,56 @@ export function PublicPage() {
         <button type="button" className={c.on ? 'btn' : 'btn btn--primary'} disabled={a.busy} onClick={() => save(!c.on)}>{c.on ? 'Hide the page' : 'Show the page'}</button>
         {c.on && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">Open the page</a><CopyButton text={link} label="Copy link" /></>}</div>
     </form>
+  );
+}
+
+/** The same public page with its own address, words, picture and parts (bizWebPage, OFF; backend/app/biz_webpage.py). LoopVib's team checks every version before people see it. */
+function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void }) {
+  const [p, setP] = useState<WebPage>({ ...w.draft, parts: w.draft.parts ?? [] }); const [at, setAt] = useState(''); const a = useAction(), up = useAction();
+  const set = (x: Partial<WebPage>) => setP(o => ({ ...o, ...x })); const wait = w.state === 'waiting'; const s = webState(w); const link = pageLink(API_URL, w.path); const total = w.visits.reduce((n, d) => n + d.n, 0), most = Math.max(1, ...w.visits.map(d => d.n));
+  const put = () => api('/org/web-page', { method: 'PUT', body: p }); const changed = JSON.stringify(p) !== JSON.stringify({ ...w.draft, parts: w.draft.parts ?? [] });
+  const save = () => a.run(async () => { const no = webProblem(p); if (no) throw new Error(no); await put(); done(); });
+  const send = () => a.run(async () => { const no = webProblem(p); if (no) throw new Error(no); const when = at ? fromIstInput(at) : undefined;
+    if (!await ask('Send this page to be checked? After a yes, everybody can open it without signing in' + (p.contact ? ', and sees your contact line' : '') + '.', 'Send')) return;
+    await put(); await api('/org/web-page/send', { method: 'POST', body: { publishAt: when } }); done(); });
+  const show = () => a.run(async () => { if (!on && !await ask('Show this page to everybody? People can open it without signing in' + (w.live?.search ? ', and search engines can list it.' : '.'), 'Show it')) return;
+    const old = await api<Page>('/org/public-page'); await api('/org/public-page', { method: 'PUT', body: { on: !on, about: old.about } }); done(); });
+  const pick = (f?: File) => { if (f) void up.run(async () => { const u = await uploadMedia(f); if (u.kind !== 'image') throw new Error('Choose a photo'); set({ image: u.url.split('?')[0] }); }); };
+  return (
+    <section className="card" data-mscreen="WebsitePage" aria-labelledby="site-title">
+      <h2 id="site-title">Your website page <span className={`pill pill--${on && w.live ? 'ok' : 'muted'}`}>{on && w.live ? 'Shown' : 'Hidden'}</span> <span className={`pill pill--${s.tone}`}>{s.word}</span></h2>
+      <p className="muted small">A page that anyone can open without an account. Our team checks each version first. Until then, people see the version before. It never shows a person, and shows a phone number or e-mail only if you add one here.</p>
+      {w.reason && w.state === 'refused' && <p className="state" role="status"><b>Please change:</b> {w.reason}</p>}
+      {w.next && <p className="state" role="status">Checked. It becomes public on {when(w.next.at)}.</p>}
+      <fieldset disabled={wait || a.busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <div className="grid2">
+          <Field label="Title" hint={`${p.title.length} of 70 · empty: your business name`}><input value={p.title} onChange={e => set({ title: e.target.value })} maxLength={70} placeholder={w.name} /></Field>
+          <Field label="Own address word" hint={`The address ends in /b/${p.word || 'your-word'}`}><input value={p.word} onChange={e => set({ word: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} maxLength={40} autoCapitalize="none" /></Field>
+        </div>
+        <Field label="About your business" hint={`${p.about.length} of 600`}><textarea value={p.about} onChange={e => set({ about: e.target.value })} maxLength={600} rows={4} /></Field>
+        {p.parts.map((x, i) => <div key={i} className="card"><Field label={`Part ${i + 1}: title`}><input value={x.title} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, title: e.target.value } : y) })} maxLength={70} placeholder="Products, services, offers, opening hours …" /></Field>
+          <Field label="Words" hint={`${x.text.length} of 600`}><textarea value={x.text} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, text: e.target.value } : y) })} maxLength={600} rows={3} /></Field>
+          <button type="button" className="btn btn--link" onClick={() => set({ parts: p.parts.filter((_, j) => j !== i) })}>Remove this part</button></div>)}
+        {p.parts.length < 8 && <div className="row" style={{ marginBottom: 16 }}><button type="button" className="btn" onClick={() => set({ parts: [...p.parts, { title: '', text: '' }] })}>Add a part</button></div>}
+        <Field label="Words under the title in search results (optional)" hint={`${p.desc.length} of 160`}><input value={p.desc} onChange={e => set({ desc: e.target.value })} maxLength={160} /></Field>
+        <Field label="Contact line (optional)" hint="One phone number or one e-mail address. Everybody can see it."><input value={p.contact} onChange={e => set({ contact: e.target.value })} maxLength={80} autoComplete="off" /></Field>
+        <div className="row" style={{ marginBottom: 16 }}><label className="btn">{up.busy ? 'Uploading…' : p.image ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/*" className="sr" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          {p.image && <><span className="small">A picture is added.</span><button type="button" className="btn btn--link" onClick={() => set({ image: null, imageText: '' })}>Remove it</button></>}</div><FormError err={up.err} />
+        {p.image && <Field label="What the picture shows" hint="Read out to people who can't see it"><input value={p.imageText} onChange={e => set({ imageText: e.target.value })} maxLength={120} /></Field>}
+        <label className="check"><input type="checkbox" checked={p.search} onChange={e => set({ search: e.target.checked })} /> Search engines may list this page</label>
+        {!wait && <Field label="Public from (India time, optional)" hint="Empty: as soon as it is checked"><input type="datetime-local" value={at} min={toIstInput(Date.now())} onChange={e => setAt(e.target.value)} /></Field>}
+      </fieldset>
+      <FormError err={a.err} />
+      <div className="row">{wait ? <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api('/org/web-page/send', { method: 'DELETE' }); done(); })}>Take it back to change it</button>
+        : <><button type="button" className="btn" disabled={a.busy || !changed} onClick={save}>Save the draft</button><button type="button" className="btn btn--primary" disabled={a.busy} onClick={send}>Send to be checked</button>
+          {w.next && <button type="button" className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api('/org/web-page/send', { method: 'DELETE' }); done(); })}>Don’t publish it</button>}</>}
+        {(on || w.live) && <button type="button" className="btn" disabled={a.busy} onClick={show}>{on ? 'Hide the page' : 'Show the page'}</button>}
+        {on && w.live && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">Open the page</a><CopyButton text={link} label="Copy link" /></>}</div>
+      {w.live && <details><summary>Visits: {total} in 28 days</summary><p className="muted small">A number for each day. We don’t know who came.</p>
+        <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Visits</th></tr></thead><tbody>{w.visits.filter(d => d.n).reverse().map(d => <tr key={d.day}><td className="nowrap">{d.day}</td><td><span style={{ display: 'inline-block', height: 8, width: `${Math.round(d.n / most * 120)}px`, background: 'var(--brand)', borderRadius: 4, marginRight: 8 }} />{d.n}</td></tr>)}
+          {!total && <tr><td colSpan={2}>No visits yet.</td></tr>}</tbody></table></div></details>}
+      {w.old.length > 0 && !wait && <details><summary>Older versions</summary>{w.old.map(o => <div key={o.n} className="row"><span>{o.title} <span className="muted small">until {when(o.until)}</span></span>
+        <button type="button" className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { if (changed && !await ask('Put this version in place of the words you have not saved?', 'Use it')) return; await api(`/org/web-page/again/${o.n}`, { method: 'POST' }); done(); })}>Use again</button></div>)}</details>}
+    </section>
   );
 }

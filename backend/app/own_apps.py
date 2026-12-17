@@ -16,6 +16,7 @@ from urllib.parse import quote, urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, onetap_connect as K, routes_app_family as F
@@ -132,6 +133,8 @@ def joined(aid: str, b: JoinedIn, u: M.User = Depends(WRITE), db: Session = Depe
     x = link_of(db, u.id, aid, True); same = x.person_hash == h
     if not same: db.execute(delete(J).where(J.link_id == x.id))
     x.token_enc, x.person_hash, x.state, x.joined_at = encrypt(token), h, "yes", M.now_ms(); x.roles = sorted({*((x.roles or []) if same else []), ask["as"]}); x.store_id = ask["store"] or (x.store_id if same else None)
+    try: db.flush()
+    except IntegrityError: db.rollback(); _not_joined(db, u.id, aid); raise HTTPException(409, "That account is joined to another LoopVib account. Take it apart there first") from None      # two people at the same moment: the first one has it
     audit(db, u.handle, "ownapp.join", f"{aid} {ask['as']}"); db.commit(); return {"joined": "yes"}
 
 def person_hash(aid: str, person: str) -> str:
@@ -164,7 +167,10 @@ def job_json(j: S.ShopOwnJob, name: str) -> dict:
     return {"id": j.id, "source": j.app, "sourceName": name, "side": j.side, "kind": j.kind, "number": j.ref, "state": "asking" if j.asking else j.state, "storeId": j.store_id, "total": j.total, "answerBy": j.answer_by, "at": j.at,
             "title": b.get("title", ""), "from": b.get("from"), "to": b.get("to"), "lines": b.get("lines", []), "minutes": b.get("minutes"), "url": b.get("url"), "next": [k for k, f in STEPS.items() if j.state in f and not (j.asking and j.asking != k)]}
 
-def _job_ok(db: Session, u: M.User, app: str, kind: str, side: str, s: S.ShopStore | None) -> bool: return may(db, app, PARTS[side], u, s) and (kind != "parcel" or may(db, app, "parcels", u, s))
+def _job_ok(db: Session, u: M.User, app: str, kind: str, side: str, s: S.ShopStore | None) -> bool:
+    """A driver who switched the app off gets no new jobs of it; a running one stays. A store's orders don't depend on what its owner hides for themselves."""
+    if side == "driver" and db.scalar(select(L.wanted).where(L.user_id == u.id, L.app == app)) is False: return False
+    return may(db, app, PARTS[side], u, s) and (kind != "parcel" or may(db, app, "parcels", u, s))
 def jobs_of(db: Session, u: M.User, side: str, store: S.ShopStore | None = None, over: bool = False) -> list[dict]:
     """For the one list of a store (vibeloop10) and of a driver (vibeloop6): newest first. An app the admin closed here shows only what is running."""
     w = [J.store_id == store.id] if store else [J.user_id == u.id]; names = {k: v["name"] for k, v in F.live(db)["apps"].items()}; ok: dict = {}

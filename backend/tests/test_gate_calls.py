@@ -36,10 +36,11 @@ def _the_shop(client, admin, monkeypatch):
     with SessionLocal() as db:
         s = S.ShopStore(owner_id="usr_riya", name="Gate store", kind="grocery", state="open", state_code="TN"); db.add(s); db.flush(); o = S.ShopOrder(number="LV-gate", buyer_id="u4", key="gate", way="loopvib", total=100, pay_way="cash", pay_state="none"); db.add(o); db.flush()
         p = S.ShopOrderPart(order_id=o.id, store_id=s.id, seller_id="usr_riya", state="delivered", service="quick", total=100, state_at=1); db.add(p); db.flush()
-        x = S.ShopSettlement(part_id=p.id, store_id=s.id, amount=100, state="ready", sums={}); j = ShopJob(order_ref=p.id, work="stores", store_id=s.id, driver_id="u3", state="delivered", pay_paise=500, over_at=1); db.add_all([x, j]); SP.take(db, "u3", "driver", "penalty", 500, 0, "penalty:gate", "gate calls", "usr_admin", "gate"); db.merge(M.User(id="usr_gatewallet", handle="@gatewallet", name="Gate", email="gatewallet@example.com", password_hash="!")); db.flush(); SP.put(db, "usr_gatewallet", "driver", "add", 300, "gate"); SP.leave(db, "usr_gatewallet", "driver", "usr_gatewallet"); db.commit(); sid, gone = s.id, [(ShopJob, j.id), (S.ShopSettlement, x.id), (S.ShopOrderPart, p.id), (S.ShopOrder, o.id), (S.ShopStore, s.id)]
+        x = S.ShopSettlement(part_id=p.id, store_id=s.id, amount=100, state="ready", sums={}); j = ShopJob(order_ref=p.id, work="stores", store_id=s.id, driver_id="u3", state="delivered", pay_paise=500, cash_taken=100, over_at=1); db.add_all([x, j, M.KV(ns=SP.BACK, key=p.id, value={"refunds": [{"key": "gate", "gross": 50, "tax": 0, "why": "gate calls", "at": 1, "state": "by hand"}]})]); SP.take(db, "u3", "driver", "penalty", 500, 0, "penalty:gate", "gate calls", "usr_admin", "gate"); db.merge(M.User(id="usr_gatewallet", handle="@gatewallet", name="Gate", email="gatewallet@example.com", password_hash="!")); db.flush(); SP.put(db, "usr_gatewallet", "driver", "add", 300, "gate"); SP.leave(db, "usr_gatewallet", "driver", "usr_gatewallet"); db.commit(); sid, pid, gone = s.id, p.id, [(M.KV, (SP.BACK, p.id)), (ShopJob, j.id), (S.ShopSettlement, x.id), (S.ShopOrderPart, p.id), (S.ShopOrder, o.id), (S.ShopStore, s.id)]
         line = SP.wallet(db, "u3", "driver")[-1]["key"]
     try:
-        for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("wallets", "driver:usr_gatewallet", "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"})):
+        for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("wallets", "driver:usr_gatewallet", "sent", {"ref": "UTR-GATE"}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "cash", {"ref": "SLIP-GATE", "amount": 100}),
+                                     ("cash-back", pid, "paid", {"which": "gate", "amount": 50, "by": "loopvib", "how": "cash", "day": SP.PA.dt.datetime.now(SP.PA.IST).date().isoformat()}), ("lift-prices", "bike|TN", "price", {"start": 1000, "least": 100, "most": 900}), ("lift-prices", "bike|TN", "same", {})):
             r = client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": "gate calls", "values": v}); assert r.status_code in (200, 202), (desk, r.text)
     finally:
         with SessionLocal() as db:
@@ -181,7 +182,26 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         mp.setitem(BASE["features"], "debitNotes", True); cache.clear(); mp.setattr(DN, "_sale", lambda db, ref: _NS(ref=ref)); mp.setattr(DN.gst, "on", lambda *a: True)
         assert client.post("/admin/finance/debit-notes", headers=admin, json={"ref": "gate-calls", "amount": 100, "reason": "gate calls", "idemKey": "gatecalls1"}).status_code == 202
     cache.clear()
+    assert client.put("/admin/counted-views/rules", json={"values": {"minSec": 30}, "why": "gate calls"}, headers=admin).status_code == 202      # always a second person
+    assert client.put("/admin/travel/rental-rules", json={"papers": ["rc"], "why": "gate calls"}, headers=admin).status_code == 202      # fewer papers: always a second person
     _the_shop(client, admin, monkeypatch)
+    for u, b in (("money/pay-times/tip", {"page": 30}), ("money/cash/driver", {"most": 500}), ("money/see/paid", {"visible": False}), ("join/settings", {"store": True})):      # who pays, how, and what is hidden: always a second person
+        assert client.put(f"/admin/{u}", headers=admin, json={**b, "reason": "gate calls"}).status_code == 202, u
+    paid = {"levels": [{"id": "gate", "name": "Gate level", "views": 10, "paise": 100, "budget": "gate"}], "reason": "gate calls"}      # rewards with an amount: always a second person
+    assert client.put("/admin/creator-rewards", headers=admin, json=paid).status_code == 202
+    from app.brands import Brand      # figures of our own brands: always a second person
+    from app import models as _Mo
+    from app.money_book import MoneyEntry
+    from sqlalchemy import select as _sel
+    with SessionLocal() as db: br = Brand(name="Gate brand", slug="gate-" + _Mo.nid("x")[-8:].lower(), ownership="own", status="active"); db.add(br); db.commit(); bb = br.id
+    with monkeypatch.context() as mp:
+        for k in ("money", "brandBooks"): mp.setitem(BASE["features"], k, True)
+        cache.clear(); day = __import__("app.activity", fromlist=["x"]).today(); one = {"rows": [{"day": day, "way": "in", "category": "Sales", "amount": 5}], "reason": "gate calls"}
+        q = client.post(f"/admin/brand-books/{bb}/rows", headers=admin, json=one); assert q.status_code == 202, q.text
+        from app import brand_books as BB
+        with SessionLocal() as db: BB._write(db, db.get(Brand, bb), BB.book(db, db.get(Brand, bb), lock=True), BB.RowsIn(**one), "a", db.get(_Mo.User, "u5")); e = db.scalar(_sel(MoneyEntry.id).order_by(MoneyEntry.at.desc()).limit(1))
+        assert client.post(f"/admin/brand-books/{bb}/rows/{e}/void", headers=admin, json={"reason": "gate calls"}).status_code == 202
+    cache.clear()
     assert TARGETS - set(asked) == set()
 
 

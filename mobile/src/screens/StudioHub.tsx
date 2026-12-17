@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Only tools that open
 // are shown (R151): one that is switched off or not built is left out, and so is a group with nothing in it.
+import { usePayShown } from '../lib/payShown';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
@@ -14,10 +15,11 @@ import { sectionOn } from '../lib/sectionSwitches';
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
 export function StudioHub({ navigation }: any) {
-  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
+  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const sells = usePayShown('product'), store = useFeature('store') && sells; const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
   const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures');
   const lightOn = useConfig(x => (x.cfg.features as any).photoLight === true), splitOn = useConfig(x => (x.cfg.features as any).swipeSplit === true);
+  const films = useConfig(c => (c.cfg.features as any).studioProjects === true); const ready = useConfig(c => (c.cfg.features as any).studioTemplates === true);
   const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0);
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
@@ -35,6 +37,8 @@ export function StudioHub({ navigation }: any) {
     ['Edit', [{ title: 'New post', sub: 'Crop, rotate, 47 tints incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
               { title: $t('app.screens.PhotoWork.light', 'Light and colour'), sub: $t('app.screens.StudioHub.light_sub', 'Exposure, contrast, highlights, shadows and warmth of a photo'), icon: 'bulb', route: lightOn ? 'PhotoLight' : undefined },
               { title: $t('app.screens.PhotoWork.split', 'One picture across slides'), sub: $t('app.screens.StudioHub.split_sub', 'Cut a wide photo into slides that go on from one to the next'), icon: 'layers', route: splitOn ? 'SwipeSplit' : undefined },
+              { title: $t('app.screens.StudioHub.films', 'Make a video'), sub: $t('app.screens.StudioHub.films_sub', 'Cut, words, music and colour in one place. Saved as you work'), icon: 'film', route: films ? 'StudioEditor' : undefined },
+              { title: $t('app.screens.StudioTemplates.title', 'Ready-made films'), sub: $t('app.screens.StudioHub.ready_sub', 'Add your clips and words to a film that is ready'), icon: 'film', route: films && ready ? 'StudioTemplates' : undefined },
               { title: 'Join clips', sub: 'Trim and join 2–10 of your videos into one', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' },
               { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined },

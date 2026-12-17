@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
+from . import order_open
 from .db import get_db
 from .legal_settings import support_email
 from .money_limits import link_ttl_ms, pending_ttl_ms
@@ -20,10 +21,11 @@ from .security import current_user
 
 router = APIRouter()
 
-LABEL = {"shop": "Shop order", "subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
-         "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "LoopVib services", "ticket": "Live ticket", "early": "Early access", "apply_fee": "Application fee", "shop_order": "Shop order", "shop_fee": "Shop plan", "shop_wallet": "Shop wallet", "shop_banner": "Shop banner"}
+LABEL = {"shop": "Shop order", "join_fee": "Joining fee", "join_second": "Another account", "edition_fee": "Creator or brand edition", "subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
+         "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "booking": "Booked service", "service": "LoopVib services", "ticket": "Live ticket", "early": "Early access", "apply_fee": "Application fee", "shop_order": "Shop order", "shop_fee": "Shop plan", "lift_fee": "Lift fee", "shop_wallet": "Shop wallet", "shop_banner": "Shop banner",
+         "rji": "RAJI plan", "myday": "My Day", "brief": "Partnership"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
-RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money", "ticket": "Live"}
+RESTART = {"join_fee": "JoinFee", "join_second": "JoinFee", "subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money", "ticket": "Live", "booking": "MyMeetings"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
 
 
@@ -51,7 +53,7 @@ def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
-                  "support": support_email(db)})
+                  "support": support_email(db), "open": order_open.see(db, o)})
     return d
 
 
@@ -88,7 +90,7 @@ def check_again(oid: str, u: M.User = Depends(current_user), db: Session = Depen
     if o.status in PO.OPEN and PO.may_ask(db, o):
         k = kv_lock(db, "paycheck", o.id); now = M.now_ms()
         if now - (k.value or {}).get("at", 0) >= CHECK_GAP_MS:
-            k.value = {"at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
+            k.value = {**(k.value or {}), "at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
     k = db.get(M.KV, ("paycheck", oid), populate_existing=True); at = k.value.get("at") if k else None
     db.commit(); return {**order_json(own(db, u, oid), db, full=True), "checkedAt": at}
 
@@ -99,8 +101,13 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o, db)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
-    from . import money_pauses; money_pauses.check_order(db, o.kind, o.note)
+    from . import money_limits, money_pauses; money_pauses.check_order(db, o.kind, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
+    from .kvutil import kv_lock
+    if most := money_limits.times(db, o.kind)["tries"]:      # staff's limit for this kind; the same order each time, so it can never charge twice
+        k = kv_lock(db, "paycheck", o.id); n = (k.value or {}).get("tries", 0)
+        if n >= most: raise HTTPException(409, "You opened this payment too often. Start again from where you were buying. If money left your account, write to us in Help")
+        k.value = {**(k.value or {}), "tries": n + 1}; db.commit()
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
 
 
@@ -140,6 +147,7 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
 @router.get("/me/invoices")
 def my_invoices(limit: int = Query(50, ge=1, le=100), before: str | None = Query(None, max_length=80, pattern=r"^\d{1,15}:[\w-]{1,60}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's receipts: every order of theirs the provider confirmed (paid or later refunded), newest first."""
+    from . import money_pauses; money_pauses.check_sees(db, u, "receipts")
     q = select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), M.Order.paid_at.isnot(None))
     if before is not None:                                             # cursor "<paidAt>:<orderId>": ties on paidAt are never skipped
         from sqlalchemy import and_, or_
@@ -155,7 +163,7 @@ def my_invoices(limit: int = Query(50, ge=1, le=100), before: str | None = Query
 def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
-    from . import money_pauses; money_pauses.check(db, "receipts")
+    from . import money_pauses; money_pauses.check(db, "receipts"); money_pauses.check_sees(db, u, "receipts")
     return _doc(db, o, True)
 
 
@@ -188,7 +196,7 @@ def _doc_kind(db: Session, o: M.Order | None) -> str | None:
     from .realtime import feature
     if not o: return None
     if o.status in ("paid", "refunded") and o.paid_at: return "invoicePdf" if feature(db, None, "invoicePdf") is True else None
-    return "proformaInvoice" if o.status == "created" and M.now_ms() - o.at <= link_ttl_ms(db) and feature(db, None, "proformaInvoice") is True else None
+    return "proformaInvoice" if o.status == "created" and M.now_ms() - o.at <= link_ttl_ms(db, o.kind) and feature(db, None, "proformaInvoice") is True else None
 
 @router.post("/me/invoices/{oid}/link")
 def document_link(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -208,7 +216,7 @@ def document(oid: str, e: int = 0, t: str = Query("", max_length=80), db: Sessio
     from .tax_rules import sac_for
     s = gst.settings(db); taxable, tax = gst.split_inclusive(o.amount, s["rateBps"]) if gst.on(db) and s["rateBps"] else (o.amount, 0)
     pdf = invoice_pdf.render_proforma({"id": f"PRO-{o.id.removeprefix('ord_').upper()}", "orderId": o.id, "label": LABEL.get(o.kind, o.kind), "sac": sac_for(db, o.kind), "amount": o.amount, "taxable": taxable, "tax": tax,
-                                       "rateBps": s["rateBps"], "at": o.at, "until": o.at + link_ttl_ms(db), "testMode": bool(o.test_mode)}, gst.seller_now(db), u.name or u.handle)
+                                       "rateBps": s["rateBps"], "at": o.at, "until": o.at + link_ttl_ms(db, o.kind), "testMode": bool(o.test_mode)}, gst.seller_now(db), u.name or u.handle)
     return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="proforma-{o.id}.pdf"', "Cache-Control": "private, no-store"})
 
 

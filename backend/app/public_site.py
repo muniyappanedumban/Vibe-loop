@@ -146,7 +146,7 @@ def marketing(path: str):
 
 
 def cfg(req: Request) -> dict:
-    base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
+    base = os.environ.get("SITE_URL", "").rstrip("/") or (html.escape(str(req.base_url).rstrip("/"), quote=True) + "/_site")      # the host the caller names: nothing but an address
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 
@@ -291,7 +291,7 @@ def home(req: Request):
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "LoopVib", "url": c["base"] + "/", "inLanguage": "en-IN",
            "publisher": {"@id": c["base"] + "/#org"},
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
-          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
+          {"@context": "https://schema.org", "@type": "MobileApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
     return page(req, "LoopVib: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
@@ -594,6 +594,8 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+        from .biz_webpage import listed
+        urls += [(c["base"] + path, at, "weekly") for path, at in listed(db)]      # business pages staff said yes to (bizWebPage)
     if (getattr(req.state, "look", None) or {}).get("hideFromSearch"): urls = []
     off = off_sections(req); urls = [x for x in urls if section_of(x[0][len(c["base"]):]) not in off]
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")

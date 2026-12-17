@@ -2,8 +2,10 @@
 // (M043.A07) and plain safety tips (M043.A06). Every row opens a real screen; rows switched off in the catalogue hide.
 import React from 'react';
 import { Text } from 'react-native';
-import { T } from '../theme/tokens';
+import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
+import { t as $t } from '../lib/config';
+import { useHelpOn } from './HelpNow';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 
 const TIPS = [
@@ -21,12 +23,13 @@ const RECOVERY = [
 ];
 
 export function SafetyCentre({ navigation }: any) {
-  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow');
+  const tips = useCatalogOn(itemId(43, 6, 1), 'glow'); const guide = useCatalogOn(itemId(43, 7, 1), 'glow'); const help = useHelpOn();
   const go = (s: string, p?: any) => () => navigation.navigate(s, p);
   return (
     <Screen>
       <Header title="Safety centre" sub="Tools to stay in control of who reaches you" />
       <Card>
+        {help ? <Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /> : null}
         <Row icon="shield" title="Security centre" sub="Sign-ins, devices, two-factor" onPress={go('SecurityCenter')} />
         <Row icon="lock" title="Privacy" sub="Who can see and contact you" onPress={go('Settings', { section: 'privacy' })} />
         <Row icon="users" title="Blocked people" sub="People who can't reach you in Hush" onPress={go('HushBlocked')} />

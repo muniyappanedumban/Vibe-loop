@@ -8,9 +8,7 @@ export type TourItem = { file: string; title: string; caption: string; to: strin
 
 export const TOUR: TourItem[] = [
   { file: 'onboarding', title: 'Glow', caption: 'Share your world. Let it glow.', to: '/features/glow', tag: 'Public side', icon: 'glow' },
-  { file: 'drift', title: 'Find', caption: 'Discover people, #tags and local groups.', to: '/features/glow', tag: 'Discover', icon: 'glow' },
   { file: 'create-studio', title: 'Create', caption: 'Post, Thought or Story — with Vibe Lenses.', to: '/features/vibe-studio', tag: 'Vibe Lenses', icon: 'studio' },
-  { file: 'new-loop', title: 'Drafts', caption: 'Set up a test for honest feedback.', to: '/features/loops', tag: 'Score', icon: 'loops' },
   { file: 'new-mood', title: 'Moods', caption: 'A 24-hour status, for the people you choose.', to: '/features/moods', tag: '24 hours', icon: 'moods' },
   { file: 'hush-privacy', title: 'Hush privacy', caption: 'Messages, last seen, ghost hours — your call.', to: '/features/hush', tag: 'Ghost hours', icon: 'hush' },
   { file: 'hidden-vault', title: 'Hideaway', caption: 'A PIN-locked space for private chats.', to: '/features/vault', tag: 'PIN-locked', icon: 'vault' },

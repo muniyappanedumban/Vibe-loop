@@ -37,6 +37,13 @@ def test_history_status_receipt_and_isolation(client, riya):
     assert client.get("/me/orders").status_code == 401
 
 
+def test_staff_can_limit_how_often_a_payment_is_opened_again(client, riya):
+    pend = mk(me(client, riya)); go = lambda: client.post(f"/me/orders/{pend}/retry", headers=riya).status_code
+    with SessionLocal() as db: db.merge(M.KV(ns="money", key="payTimes", value={"tip": {"tries": 2}})); db.commit()
+    assert [go() for _ in range(3)] == [200, 200, 409]
+    client.get(f"/me/orders/{pend}", headers=riya); assert go() == 409      # asking the gateway doesn't start the count again
+    with SessionLocal() as db: assert db.get(M.Order, pend).status == "created"
+
 def test_retry_reopens_same_order_only(client, riya):
     uid = me(client, riya)
     pend, paid, failed, old = mk(uid), mk(uid, "paid"), mk(uid, "failed"), mk(uid, age_ms=2 * 86_400_000)

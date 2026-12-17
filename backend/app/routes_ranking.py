@@ -5,6 +5,7 @@ GET /feed/v2?mode=foryou|circle|trending|fresh|mood|interests[&tag=][&cursor=]
   ranked modes: the first page fixes a snapshot time t0 carried in the cursor, so scores are reproducible across pages
   and no post repeats or disappears while you scroll. The original /feed stays for older app builds."""
 import base64, json
+from . import plain_json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -73,7 +74,7 @@ def tab_allowed(db: Session, u: M.User, mode: str):
     if tabs and mode not in tabs: raise HTTPException(403, "This feed is turned off")
 
 
-@router.get("/feed/v2")
+@plain_json.get(router, "/feed/v2")
 def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", tag: str | None = Query(None, max_length=30),
             cursor: str | None = Query(None, max_length=400), kind: Literal["video", "photo", "text"] | None = None,
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -126,7 +127,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     scored.sort(key=lambda x: (-x[0], -x[1].at, x[1].id))
     ranked = [p for _, p in scored]
     if mode == "foryou": ranked = RK.with_discovery(ranked, ctx, cfg)  # discovery share first, then the per-author / category caps
-    ranked = RK.diversify(ranked, cfg)
+    ranked = RK.diversify(ranked, cfg, off + 2 * size)      # later pages ask for more and get the same beginning
     ranked = list({p.id: p for p in ranked}.values())  # never the same post twice in one feed (spec §16)
     if mode in ("foryou", "circle"): ranked = RK.own_first(ranked, u.id, t0)
     page = ranked[off:off + size]

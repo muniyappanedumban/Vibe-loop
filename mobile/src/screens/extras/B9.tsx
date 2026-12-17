@@ -249,13 +249,3 @@ function VoteToPinScreen({ route }: any) {
   </Screen>{toast}</View>;
 }
 export const VoteToPin = withVault('VoteToPin', VoteToPinScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { ConfessionBox, TimeZoneBoard, ReadLaterShelf, StudySprint, SharedBudget, VoteToPin };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'ConfessionBox', title: 'Confession Box', sub: 'Notes without names in a group chat', icon: 'lock', module: 'hush', flag: 'hush.confessionBox', needsConv: true },
-  { route: 'TimeZoneBoard', title: 'Time Zone Board', sub: "Everyone's local time + overlap hours", icon: 'globe', module: 'hush', flag: 'hush.timeZoneBoard', needsConv: true },
-  { route: 'ReadLaterShelf', title: 'Read-Later Shelf', sub: 'Save links for the chat, mark read', icon: 'bookmark', module: 'hush', flag: 'hush.readLaterShelf', needsConv: true },
-  { route: 'StudySprint', title: 'Study Sprint', sub: '25/50-min focus sprints + weekly board', icon: 'clock', module: 'hush', flag: 'hush.studySprint', needsConv: true },
-  { route: 'SharedBudget', title: 'Shared Budget', sub: 'Category limits, log spends together', icon: 'wallet', module: 'hush', flag: 'hush.sharedBudget', needsConv: true },
-  { route: 'VoteToPin', title: 'Vote to Pin', sub: 'Half the chat agrees → pinned note', icon: 'pin', module: 'hush', flag: 'hush.voteToPin', needsConv: true },
-];

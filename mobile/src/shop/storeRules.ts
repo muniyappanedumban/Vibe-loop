@@ -70,10 +70,10 @@ export const ITEM_WORD: Record<ItemState, string> = { draft: 'Not sent', waiting
 export const PART_WORD: Record<PartState, string> = { placed: 'New', accepted: 'To pack', packed: 'Ready', picked_up: 'On the way', delivered: 'Delivered', refused: 'Not taken', cancelled: 'Cancelled', came_back: 'Came back' };
 export const STEP_OF: Partial<Record<PartState, string>> = { accepted: 'accept', refused: 'refuse', packed: 'packed', picked_up: 'picked_up', delivered: 'delivered', came_back: 'came_back', cancelled: 'cancel' };
 /** What the store may do now, the main thing first. */
-export function steps(o: Pick<StoreOrder, 'state' | 'next' | 'service'>): { to: PartState; label: string; kind: 'main' | 'quiet' | 'no'; asks: 'photo' | 'why' | 'code' | null }[] {
+export function steps(o: Pick<StoreOrder, 'state' | 'next' | 'service' | 'needs'>): { to: PartState; label: string; kind: 'main' | 'quiet' | 'no'; asks: 'photo' | 'why' | 'code' | null }[] {
   const L: Partial<Record<PartState, string>> = { accepted: 'Accept', packed: o.state === 'came_back' ? 'Send it again' : 'Packed', picked_up: o.service === 'courier' ? 'Given to the courier' : 'It is on the way', delivered: 'Handed over', came_back: 'It came back', refused: "Can't do it", cancelled: 'Cancel the order' };
   const order: PartState[] = ['accepted', 'packed', 'picked_up', 'delivered', 'came_back', 'refused', 'cancelled'];
-  return order.filter(t => o.next.includes(t)).map((to, i) => ({ to, label: L[to]!, kind: to === 'refused' || to === 'cancelled' ? 'no' : i === 0 ? 'main' : 'quiet', asks: to === 'packed' ? 'photo' : to === 'delivered' ? 'code' : ['refused', 'cancelled', 'came_back'].includes(to) ? 'why' : null }));
+  return order.filter(t => o.next.includes(t)).map((to, i) => ({ to, label: L[to]!, kind: to === 'refused' || to === 'cancelled' ? 'no' : i === 0 ? 'main' : 'quiet', asks: to === 'packed' ? 'photo' : to === 'delivered' ? ((o.service === 'collect' ? o.needs?.collect : o.needs?.door) === false ? 'photo' : 'code') : ['refused', 'cancelled', 'came_back'].includes(to) ? 'why' : null }));
 }
 /** Minutes left to answer; null = no end, 0 = over. */
 export const leftMin = (by: number | null, now = Date.now()): number | null => (by == null ? null : Math.max(0, Math.ceil((by - now) / 60000)));
@@ -83,3 +83,10 @@ export const isoDay = (t = Date.now()): string => new Date(t + 5.5 * 3600_000).t
 export const goodDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 export const dayBefore = (d: string): string => new Date(Date.parse(d + 'T00:00:00Z') - 86400_000).toISOString().slice(0, 10);
 export const hostOf = (url: string): string => /^https?:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(url)?.[1].replace(/^www\./, '') ?? '';
+/** PIN codes typed with commas or spaces; a half one is left out until it is whole. */
+export const pinsOf = (t: string) => [...new Set(t.match(/(?<!\d)[1-9]\d{5}(?!\d)/g) ?? [])].slice(0, 50);
+/** "07:00": two digits, a colon, two digits. */
+export const isTime = (x: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+/** "2026-12-24 10:00" (or only the day) -> the moment, on this phone's clock; undefined = not a real day. */
+export const readDay = (x: string): number | undefined => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(x.trim()); if (!m) return undefined; const [y, mo, d, h, mi] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0'].map(Number); const t = new Date(y, mo - 1, d, h, mi); return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d && t.getHours() === h && t.getMinutes() === mi ? t.getTime() : undefined; };
+export const dayText = (ms: number | null): string => { if (!ms) return ''; const t = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };

@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA
 from .crypto_store import decrypt, encrypt
@@ -14,7 +14,7 @@ NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "B
 # name -> (starting value, smallest, biggest, what it is). The admin changes them in the Orders desk.
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
            "ringSec": (120, 20, 900, "Seconds a new order rings in the store"), "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
-           "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
+           "cartMost": (50, 5, 200, "Different products in one cart"), "ownDriverCash": (0, 0, 1, "A store's own delivery person gives the cash to the store (no: to LoopVib)"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
            "paperTries": (3, 1, 20, "How often a paper may be sent again without paying"), "paperAgainFee": (None, 0, 100_000, "Checking a paper again after that, in paise with GST")}
 
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:
@@ -92,6 +92,10 @@ def seller_gone(db: Session, u: M.User | None, s: S.ShopStore) -> bool:
 
 def gst_no(db: Session, s: S.ShopStore) -> str | None:
     from .models_ads import Advertiser
+    from .shop_more import own
+    if s.id in own(db):
+        from .shop_pay import _ours
+        return _ours(db)["gstin"]
     a = db.get(Advertiser, s.advertiser_id) if s.advertiser_id else None; return (a.tax_id or None) if a else None
 
 def where_pin(db: Session, pin: str) -> dict:
@@ -123,7 +127,8 @@ def private_files(db: Session, u: M.User, urls: list[str], most: int, part_id: s
 def may_see_proof(db: Session, me: M.User, ref: str) -> bool:
     """The buyer, the people of that store, and the driver while the job runs."""
     p = db.get(S.ShopOrderPart, ref); o = db.get(S.ShopOrder, p.order_id) if p else None
-    if not p: return False
+    if not p:      # a receipt or a photo of a visit at home
+        r = db.get(S.ShopBooking, ref); return bool(r) and r.state != "search" and (me.id == r.user_id or role_in(db, me, db.get(S.ShopStore, r.store_id)) is not None)
     from .models_shop_drivers import LIVE, ShopJob
     return me.id == o.buyer_id or role_in(db, me, db.get(S.ShopStore, p.store_id)) is not None or db.scalar(select(ShopJob.id).where(ShopJob.order_ref == p.id, ShopJob.driver_id == me.id, ShopJob.state.in_(LIVE))) is not None
 
@@ -143,13 +148,29 @@ def live_rows(db: Session, model, kind_at=("from_at", "until_at")) -> list:
     now = M.now_ms(); return list(db.scalars(select(model).where(model.from_at <= now, or_(model.until_at.is_(None), model.until_at > now))))
 
 def fee_rules(db: Session) -> list[dict]:
-    """The admin's rules as shop_money reads them."""
-    return [{**r.rule, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+    """The admin's rules as shop_money reads them. While our GST is off (no number, or the switch), no fee has GST in it: the bill says "No GST was taken", so the price, the books and the bill must agree."""
+    from . import gst
+    has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
+    return [{**(rate if r.kind not in ("packing", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
 
-def offers(db: Session) -> list[dict]:
-    out = []
-    for o in live_rows(db, S.ShopOffer):
-        if o.state != "live": continue
+def per_person(rule: dict, code: str | None) -> int | None:
+    """How often one person may use an offer. A code that says nothing: once. An offer without a code: no limit."""
+    return (rule or {}).get("perPerson") or (1 if code else None)
+
+def used_up(db: Session, uid: str, rows: list[dict], but: str | None = None) -> set[str]:
+    """The offers this person has no use left of. One order is one use, however many stores it has; a refused, cancelled or unpaid order is none. but: the order being made now."""
+    most = {o["id"]: n for o in rows if (n := per_person(o, o.get("code")))}
+    if not most: return set()
+    which = S.ShopOrderPart.quote["offer"]["id"].as_string(); s = select(which, func.count(func.distinct(S.ShopOrder.id))).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == uid, S.ShopOrderPart.state.not_in(("refused", "cancelled")), which.in_(list(most)))
+    if but: s = s.where(S.ShopOrder.id != but)
+    return {i for i, n in db.execute(s.group_by(which)) if n >= most[i]}
+
+def offers(db: Session, what: str = "shop") -> list[dict]:
+    """What runs now, for the shop or for the fee of a lift. left: uses; room: rupees of the budget that are still there, None: no limit."""
+    from .code_desk import _lift_rows, given
+    out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
+    for o in rows:
+        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what == "shop" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
-        out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "left": None if o.most_uses is None else o.most_uses - o.used, "by": "store" if o.store_id else "loopvib"})
+        out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out

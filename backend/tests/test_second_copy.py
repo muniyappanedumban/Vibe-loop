@@ -41,3 +41,24 @@ def test_what_stops_it(client, admin, tmp_path):
     for second, env, word in ((tmp_path, {}, "folder of the first"), (tmp_path / "gone", {}, "can't be reached"), ("", {}, "no second place"), ("/", {}, "no second place"), (tmp_path / "b", {"BACKUP_SECOND_KEY": "short"}, "no key"), ("s3://one/x", {"BACKUP_BUCKET": "one"}, "same bucket")):
         r = run("copy", second, f, **env); assert r.returncode == 1 and word in r.stderr, (word, r.stderr); assert kv("secondState")["ok"] is False and word in kv("secondState")["error"]
     assert word in client.get(URL, headers=admin).json()["problem"] and client.put(URL, json={"on": False, "reason": R}, headers=admin).json()["problem"] is None
+
+def test_the_line_before_we_go_live(monkeypatch):
+    from app import second_copy as C
+    for v, want in (({"on": False, "last": None, "problem": None}, (False, "The second copy is off")), ({"on": True, "last": None, "problem": None}, (False, "Waiting for the first copy")),
+                    ({"on": True, "last": {"age": 30}, "problem": "old"}, (False, "old")), ({"on": True, "last": {"age": 5.2}, "problem": None}, (True, "Last good copy 5 hours ago"))):
+        monkeypatch.setattr(C, "state", lambda db, v=v: v); assert C.ready(None) == want
+
+def test_the_owner_sets_place_limit_and_price_in_the_admin(client, admin, tmp_path, monkeypatch):
+    second = tmp_path / "second"; second.mkdir(); f = tmp_path / "vibeloop-20261216-010203.dump"; f.write_bytes(b"x" * 1000)
+    put = lambda **v: client.put(URL, json={"on": True, "days": 10, "reason": R, **v}, headers=admin)      # noqa: E731
+    monkeypatch.delenv("BACKUP_SECOND_SET", raising=False); monkeypatch.setenv("BACKUP_BUCKET", "first-bucket")
+    for bad in ("s3://first-bucket/db", "s3://a/$(id)", "/tmp/x;ls", "http://x.in", "/"): assert put(place=bad).status_code == 422, bad
+    place = "/" + "/".join(("srv", "second")); d = put(place=place, region="ap-south-2", mostGb=5, price=2.5).json(); assert (d["place"], d["region"], d["monthlyMost"], d["on"]) == (place, "ap-south-2", 12.5, True)
+    assert put().json()["place"] == place      # what is left out stays
+    with SessionLocal() as db: r = db.get(M.KV, ("ops", "secondCopy")); r.value = {**r.value, "place": str(second)}; db.commit()
+    r = run("copy", "", f); assert r.returncode == 0, r.stderr      # no place on the server: the admin's one is used
+    assert (second / (f.name + ".enc")).exists() and client.get(URL, headers=admin).json()["monthly"] is not None
+    with open(second / "big", "wb") as b: b.truncate(5_000_000_000)
+    r = run("copy", second, f); assert r.returncode == 1 and "limit of 5 GB" in r.stderr and "limit" in client.get(URL, headers=admin).json()["problem"]
+    monkeypatch.setenv("BACKUP_SECOND_SET", "1"); assert put(place="s3://other-bucket/x").status_code == 409 and client.get(URL, headers=admin).json()["place"] == ""
+    assert client.put(URL, json={"on": False, "place": "", "mostGb": 0, "reason": R}, headers=admin).status_code == 200

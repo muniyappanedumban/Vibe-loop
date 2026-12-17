@@ -6,6 +6,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, ToggleRow, useToast } from '../components/UI';
 import { AskCode, ShowCode } from '../components/ShopCode';
 import { call } from '../lib/api';
+import { downloadFile } from '../lib/downloadPdf';
 import { t as $t, useSwitch } from '../lib/config';
 import { paiseOf } from '../lib/chatToolRules';
 import { rupeesOf } from '../lib/bizShopRules';
@@ -15,11 +16,13 @@ import { dateIn, dayOf, dayShort, daysFrom, timeOf, whenOf } from '../lib/shopBo
 const K = 'app.screens.ShopBook.';
 const failed = (e: any) => e?.message ?? $t(K + 'failed', 'Not done. Try again.');
 const mins = (n: number) => $t(K + 'minutes', '{n} minutes').replace('{n}', String(n));
+/** The time before the visit is the admin's number. */
+const remindWord = (n: number) => n === 60 ? $t(K + 'remind', 'Remind me 1 hour before') : n % 60 ? $t(K + 'remind_min', 'Remind me {n} minutes before').replace('{n}', String(n)) : $t(K + 'remind_hours', 'Remind me {n} hours before').replace('{n}', String(n / 60));
 const Wrap = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{children}</View>;
 const Head = ({ children }: { children: string }) => <Text style={[T.h3, { marginTop: S.md, marginBottom: S.sm }]} accessibilityRole="header">{children}</Text>;
 const stateWord = (s: string) => ({ asked: $t(K + 's_asked', 'Waiting for the store'), yes: $t(K + 's_yes', 'Booked'), no: $t(K + 's_no', 'Not possible'), came: $t(K + 's_came', 'Visited'), missed: $t(K + 's_missed', 'Missed'), cancelled: $t(K + 's_cancelled', 'Called off') } as Record<string, string>)[s] ?? s;
 type Service = { id: string; name: string; minutes: number; price: number | null };
-type Offer = { store: { id: string; name: string }; mine: boolean; hours: boolean; on: boolean; services: Service[]; together: number; ahead: number; changeHours: number; auto: boolean; closed: string[] };
+type Offer = { store: { id: string; name: string }; mine: boolean; hours: boolean; on: boolean; services: Service[]; together: number; ahead: number; changeHours: number; auto: boolean; closed: string[]; remindMin?: number };
 
 /** Days in a row, then the free times of the chosen day. */
 function Times({ storeId, service, ahead, closed, at, onAt }: { storeId: string; service: string; ahead: number; closed: string[]; at: number | null; onAt: (at: number | null) => void }) {
@@ -51,14 +54,14 @@ export function ShopBook({ navigation, route }: any) {
     <Card style={{ marginBottom: S.sm }}>{o.services.map(x => <Row key={x.id} title={x.name} sub={[mins(x.minutes), x.price === null ? '' : rupeesOf(x.price)].filter(Boolean).join(', ')} right={<Chip label={x.id === sv ? $t(K + 'chosen', 'Chosen') : $t(K + 'choose', 'Choose')} active={x.id === sv} onPress={() => { setSv(x.id); setAt(null); }} />} />)}</Card>
     {sv ? <Times key={`${sv}${round}`} storeId={o.store.id} service={sv} ahead={o.ahead} closed={o.closed} at={at} onAt={setAt} /> : null}
     <Head>{$t(K + 'people', 'How many people?')}</Head><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}><Btn small kind="ghost" title={$t(K + 'less', 'One less')} disabled={people <= 1} onPress={() => setPeople(people - 1)} /><Text style={T.h3} accessibilityLiveRegion="polite">{people}</Text><Btn small kind="ghost" title={$t(K + 'more', 'One more')} disabled={people >= 50} onPress={() => setPeople(people + 1)} /></View>
-    <ToggleRow label={$t(K + 'remind', 'Remind me 1 hour before')} value={remind} onChange={setRemind} />
+    <ToggleRow label={remindWord(o.remindMin ?? 60)} value={remind} onChange={setRemind} />
     <Field label={$t(K + 'note', 'A note for the store (optional)')} value={note} onChangeText={setNote} maxLength={300} multiline />
     <Btn title={at ? $t(K + 'book_at', 'Book {t}').replace('{t}', whenOf(at)) : $t(K + 'pick', 'Choose a time')} disabled={busy || !at} onPress={book} />
     <Text style={[T.small, { marginTop: S.sm }]}>{o.auto ? $t(K + 'at_once', 'It is booked at once. You pay at the store.') : $t(K + 'they_say', 'The store says yes first. You pay at the store.')}</Text>
   </Screen>{toast}</View>;
 }
 
-type Booking = { id: string; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean };
+type Booking = { id: string; home?: boolean; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean; missedBefore?: number };
 /** The person's bookings; with storeId, the ones of that store. */
 export function ShopBookings({ navigation, route }: any) {
   const storeId: string | undefined = route?.params?.storeId; const first: string | undefined = route?.params?.id; const { toast, show } = useToast(); const [past, setPast] = useState(false); const [d, setD] = useState<{ items: Booking[]; more: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -76,13 +79,16 @@ export function ShopBookings({ navigation, route }: any) {
     {d?.items.map(j => <Card key={j.id} style={{ marginBottom: S.md }}>
       <Row title={whenOf(j.at)} sub={[j.side === 'store' ? j.with ?? $t(K + 'left', 'Someone who left') : j.store.name, j.what, j.people > 1 ? $t(K + 'n_people', '{n} people').replace('{n}', String(j.people)) : '', j.price === null ? '' : rupeesOf(j.price)].filter(Boolean).join(', ')} />
       <Text style={[T.small, { fontWeight: '700' }]}>{stateWord(j.state)}</Text>{j.why ? <Text style={T.body}>{j.why}</Text> : null}{j.note ? <Text style={T.body}>{j.note}</Text> : null}
+      {j.missedBefore ? <Text style={T.small}>{(j.missedBefore === 1 ? $t(K + 'missed_one', 'Didn’t come once before.') : $t(K + 'missed_n', 'Didn’t come {n} times before.')).replace('{n}', String(j.missedBefore))}</Text> : null}
       {j.code ? <><ShowCode code={j.code} /><Text style={[T.small, { textAlign: 'center', marginBottom: S.sm }]}>{[$t(K + 'show_it', 'Show this at the counter.'), j.store.address].filter(Boolean).join(' ')}</Text></> : null}
       {scan === j.id ? <AskCode title={$t(K + 'came', 'The customer is here')} busy={busy} onCode={code => go(j.id, 'came', { code })} /> : null}
       {moving?.id === j.id ? <><Times storeId={j.store.id} service={j.service!} ahead={moving.o.ahead} closed={moving.o.closed} at={moving.at} onAt={at => setMoving({ ...moving, at })} /><Wrap><Btn small title={$t(K + 'change_ok', 'Change the time')} disabled={busy || !moving.at} onPress={() => go(j.id, 'change', { at: moving.at })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setMoving(null)} /></Wrap></>
         : saying?.id === j.id ? <><Field label={$t(K + 'why', 'Why? The customer sees it.')} value={why} onChangeText={setWhy} maxLength={300} multiline /><Wrap><Btn small kind="danger" title={$t(K + 'send', 'Send')} disabled={busy || why.trim().length < 3} onPress={() => go(j.id, saying.step, { why: why.trim() })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setSaying(null)} /></Wrap></>
+        : j.home ? <Wrap><Btn small title={$t(K + 'open', 'Open')} onPress={() => navigation.navigate('HomeBooking', { id: j.id })} /></Wrap>      /* home services: its own steps and price */
         : <Wrap>{j.moves.includes('yes') ? <Btn small title={$t(K + 'yes', 'Say yes')} disabled={busy} onPress={() => go(j.id, 'yes')} /> : null}
           {j.moves.includes('came') && scan !== j.id ? <Btn small title={$t(K + 'check_in', 'Check the code')} onPress={() => setScan(j.id)} /> : null}
           {j.canChange ? <Btn small kind="ghost" title={$t(K + 'change_ok', 'Change the time')} disabled={busy} onPress={() => change(j)} /> : null}
+          {j.state === 'yes' && j.at > Date.now() ? <Btn small kind="ghost" title={$t(K + 'calendar', 'Add to calendar')} disabled={busy} onPress={() => run(() => downloadFile(`/shop/bookings/${j.id}/calendar.ics`, 'booking.ics'))} /> : null}
           {j.moves.includes('missed') ? <Btn small kind="ghost" title={$t(K + 'missed', 'Didn’t come')} disabled={busy} onPress={() => go(j.id, 'missed')} /> : null}
           {j.moves.includes('no') ? <Btn small kind="ghost" title={$t(K + 'no', 'Can’t do it')} disabled={busy} onPress={() => setSaying({ id: j.id, step: 'no' })} /> : null}
           {j.moves.includes('cancelled') ? <Btn small kind="ghost" title={$t(K + 'cancel', 'Call it off')} disabled={busy} onPress={() => j.side === 'store' ? setSaying({ id: j.id, step: 'cancel' }) : go(j.id, 'cancel')} /> : null}</Wrap>}

@@ -12,6 +12,7 @@ import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
 import { skyCopy, skyPacked } from './skyCopy';
 import { setSides } from './sides';
+import { setPayShown } from './payKinds';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -23,6 +24,7 @@ export type AppConfig = {
   defaults?: UserAppDefaults; access?: UserAppAccess;
   /** APPEAR-2: admin-controlled light/dark/system per module, chat wallpapers, keyboard look. */
   appearance?: AppearanceCfg;
+  /** Kinds of payment open for this person (lib/payKinds.ts). Missing = none. */ pay?: { shown: string[]; minutes?: Record<string, number>; see?: string[] };
   languages: { default: string; available: string[]; strings: Record<string, string> }; theme?: import('../theme/applyTheme').Theme; banner: { id: string; text: string; tone?: string; suggestLang?: string } | string | null;
 };
 export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -65,7 +67,7 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-useConfig.subscribe(s => setSides(s.cfg.modules));   // Glow or Hush switched off by the admin: rows and tiles of that side go too
+useConfig.subscribe(s => { setSides(s.cfg.modules); setPayShown(s.cfg); });   // Glow or Hush switched off by the admin: rows and tiles of that side go too
 export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
 async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;

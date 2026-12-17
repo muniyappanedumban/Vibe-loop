@@ -18,9 +18,9 @@ import { usePulled } from '../../lib/usePulled';
 import { t as $t, useSwitch } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
-import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
-import { hosted, partOn, usePart } from '../../lib/callParts';
-import { enders, opened, rang, secondOver, setLines } from '../../lib/callLines';
+import { mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
+import { hosted, usePart } from '../../lib/callParts';
+import { enders } from '../../lib/callLines';
 import { CallLook, CallNew, DragBox, MiniCall, ToHost, NoAnswer, WaitLine, QuickReply } from '../CallParts';
 import { AddToCall } from '../CallPeople';
 import { DUR } from '../../theme/motionTokens';
@@ -68,6 +68,7 @@ import { useVaultForCounts } from '../vault';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
 import { useHeadset } from '../../lib/soundNative';
+import { BoardOver, useBoardOn } from '../Board';
 import { hasControls, SoundSheet } from '../../components/SoundControls';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 import { RajiCallLayer } from '../../components/RajiCallLayer';
@@ -256,6 +257,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   useEffect(() => { const of = (s: any, k: 'getAudioTracks' | 'getVideoTracks') => s?.[k]?.() ?? [];
     if (onHold) stopShare(); applyHold({ held: onHold, muted, camOff }, { mic: of(local, 'getAudioTracks'), cam: of(local, 'getVideoTracks') }, [...of(remote, 'getAudioTracks'), ...of(remote, 'getVideoTracks')]); }, [onHold, muted, camOff, local, remote]);
   useEffect(() => { if (rt === 'live' && live && (canHold || everHeld.current)) { tell({ held }); tell({ ask: true }); } }, [rt]);   // a hold or its end, on either side, may have been lost with the connection
+  const boardOn = useBoardOn(), [board, setBoard] = useState(false), shutBoard = React.useCallback(() => setBoard(false), []); const boardCid = useChat(s => s.convs.find(c => !c.group && c.members[0]?.id === who?.id)?.id);
   const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && speaker;   // clear sound (clearSound, OFF): the person's choices act on the call that is on
   useEffect(() => { tuneHeard(remote, sndCfg, snd, loudOut); }, [remote, remoteN, state, sndCfg, snd, loudOut]);
   useEffect(() => { tuneMine(local, sndCfg, snd); if (state === 'connected' && !sharing && !useHushPrefs.getState().prefs.callDataSaver) tuneCamera(pc.current, sndCfg, snd); }, [local, localN, state, sharing, sndCfg, snd]);
@@ -360,13 +362,15 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && xtra && media === 'video' && fxList.length && !sharing ? <Btn on={fx !== 'none'} icon="spark" label={fxList.find(c => c.key === fx)?.name ?? 'Camera look'} onPress={cycleFx} /> : null}
         {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
+        {live && xtra && boardOn && boardCid ? <Btn icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => setBoard(true)} /> : null}
         {live && addOn && !onHold ? <Ev motionKey="hush.add_to_call" kind="fan"><Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /></Ev> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
-      <RajiCallLayer callId={callId.current} live={live && state === 'connected' && !onHold} top={(nameEnd || (seen ? 116 : 342)) + 8} />{/* always under the name, line quality and notes ("You are sharing your screen"), never over them */}
+      <RajiCallLayer callId={callId.current} live={live && state === 'connected' && !onHold} muted={muted} name={first} right={media === 'video' && local && callVideoWorks && !camOff ? 138 : 12} top={(nameEnd || (seen ? 116 : 342)) + 8} />{/* always under the name, line quality and notes ("You are sharing your screen"), never over them */}
       {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
+      {board && boardOn && live && boardCid ? <BoardOver cid={boardCid} onClose={shutBoard} /> : null}
       {adding && live ? <AddToCall not={[who?.id]} onClose={() => setAdding(false)} onAdd={id => call('POST', `/calls/${callId.current}/add`, { id })} /> : null}
     </CallLook></>
   );
@@ -604,26 +608,6 @@ export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSen
 }
 
 /** App-wide: incoming calls open the call screen; keys + push register after sign-in. */
-export function startParity(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.invite', ev => { if (!feature('calls') || !nav.isReady()) return;
-    if (!inOneCall()) { if (hosted()) setLines(s => opened(s, { incoming: ev }, false)); else nav.navigate('Call', { incoming: ev }); return; }
-    if (!partOn('callWaiting') || ev.silent === true) return;      // rings out and shows as missed, as before
-    setLines(s => rang(s, ev)); rtSend({ type: 'call.waiting', callId: ev.callId }); });      // their phone says "speaking to someone else", never who
-  for (const t of ['call.end', 'call.reject', 'call.answer'] as const) onEvent(t, ev => setLines(s => secondOver(s, ev.callId)));
-  const boot = async () => {
-    if (!useSession.getState().token || !online()) return;
-    connectRealtime();
-    if (feature('e2ee')) { const { ensureKeys } = await import('../e2ee'); ensureKeys().catch(() => {}); }
-    if (feature('push') && Platform.OS !== 'web') { const { registerPushQuietly } = await import('../../lib/push'); registerPushQuietly(); }
-  };
-  boot(); useSession.subscribe((s, p) => { if (s.token && s.token !== p.token) setTimeout(boot, 500); });
-}
-
-/** Admin on/off: shows an honest "switched off" screen when the feature flag is off. */
-export const needs = (flag: string, Comp: React.ComponentType<any>) => function Flagged(p: any) {
-  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why="LoopVib turned this off for now." /></CScreen>;
-};
-
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
 const MC_DEFAULT = { labelHush: 'Quick Looks', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;

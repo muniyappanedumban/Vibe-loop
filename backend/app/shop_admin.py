@@ -49,6 +49,24 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopLinks": ("Order on the store's own website or app", "We open the store's page. The store takes the money and delivers.", "Who takes the order"),
     "shopToStore": ("Order straight from the store", "The order goes to the store in a chat. The store takes the money.", "Who takes the order"),
     "shopBookings": ("Bookings", "Book a table, a room or a visit, with a QR ticket.", "Ways to buy"),
+    "shopHome": ("Home services", "People find somebody who helps at home, cooks at their home or shows them a place.", "Home services"),
+    "shopHomeHelp": ("Home helpers", "Cleaning, dishes, washing and more, at the person's home.", "Home services"),
+    "shopHomeCook": ("Home cooks", "Somebody cooks at the person's home.", "Home services"),
+    "shopHomeGuide": ("Tour guides", "Somebody shows a city, a temple or nature.", "Home services"),
+    "shopHomeOffers": ("Talk about the price", "The customer and the helper offer each other a price.", "Home services"),
+    "shopHomeDates": ("Several days in one booking", "Every day, some days, a week or a month. The person chooses each day.", "Home services"),
+    "shopHomeGate": ("Gate pass", "The resident makes a pass with a code for the guard.", "Home services"),
+    "shopHomeMore": ("More time", "One more hour on the day, when both say yes.", "Home services"),
+    "shopHomeTips": ("Thank-you", "The customer may note a tip they gave.", "Home services"),
+    "shopHomeWish": ("Woman or man, a wish", "A wish changes the order of the list. Nobody is hidden.", "Home services"),
+    "shopHomeNow": ("Somebody now", "People see helpers who can begin within the hour.", "Home services"),
+    "shopHomeAny": ("Find somebody for me", "LoopVib asks the nearest helpers. The person says the most they pay.", "Home services"),
+    "shopHomeSwap": ("Another helper when one can't come", "The same visit looks for another helper at once, at the same price.", "Home services"),
+    "shopHomeFar": ("Outside the usual distance", "Helpers may come from farther away. The way there and back is shown before booking.", "Home services"),
+    "shopHomeCosts": ("Costs on the way", "Bus, taxi or parking, only after the customer says yes.", "Home services"),
+    "shopHomeErrands": ("Shopping for the customer", "The helper buys what is on the list, up to the agreed amount, with a receipt.", "Home services"),
+    "shopHomePharmacy": ("Medicine without a prescription", "The helper may bring simple medicine from a pharmacy. Ask a lawyer first.", "Home services"),
+    "shopHomePause": ("Pause the work", "The helper can note a break during the visit.", "Home services"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
@@ -64,6 +82,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
     "shopLiveMap": ("Live map", "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way.", "Who sells"),
+    "shopOrderChat": ("Chat for each order", "A Hush chat of the buyer and the store opens for each order, with its steps and the bill.", "Extras"),
     "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
     "shopBrands": ("Other brands", "A page with links to partner brands. Marked Partner or Sponsored.", "Ways to buy"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
@@ -73,13 +92,16 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
     "shopGuides": ("Guides", "Short drawn films that show how the shop works.", "Extras"),
     "shopPicture": ("Opening picture", "A picture when the shop opens, once a day. One tap skips it.", "Extras"),
+    "shopGames": ("Games while you wait", "An order on its way has a button to the games. The order stays on top, nothing can be won.", "Extras"),
+    "shopManyPictures": ("Pictures for many products", "A store makes one ad picture for each chosen product, in one go.", "Extras"),
+    "shopHoods": ("Products on community boards", "Stores show products on a community's board. That community's admins decide.", "Extras"),
     "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
     "shopUpi": ("UPI", "Needs a payment company.", "Money"),
     "shopCards": ("Cards and bank", "Needs a payment company.", "Money"),
 }
-SERVICES = ("shopQuick", "shopNormal", "shopFood", "shopParcels", "shopPrint", "shopRide")      # closed in a place until opened there
+SERVICES = ("shopQuick", "shopNormal", "shopFood", "shopParcels", "shopPrint", "shopRide", "shopHomeHelp", "shopHomeCook", "shopHomeGuide")      # closed in a place until opened there
 MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and deleting the account", "Buyer"), ("Reporting damaged, wrong, missing or spoilt goods", "Buyer"),
         ("The store's own orders and money", "Store"), ("Every fee, before the store agrees", "Store"), ("112 and stopping a job", "Delivery"), ("What was earned", "Delivery"),
         ("A person decides before money is taken off", "Admin"), ("Money left goes back when leaving", "Admin"), ("History", "Admin")]
@@ -87,8 +109,8 @@ BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vi
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
 
 AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "marketing": "Brands", "config": "Switches", "audit": "History"}
-GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
-OPENING = {"Banners", "Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
+GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Home services", "Plans and fees", "Places", "Delivery people", "Lift", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
+OPENING = {"Home services", "Banners", "Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
 
 
 # ---------------------------------------------------------------- places
@@ -150,16 +172,16 @@ class Ask: where: Where; q: str = ""; state: str = ""; district: str = ""; tab: 
 @dataclasses.dataclass
 class Desk:
     key: str; name: str; group: str; area: str; part: str; by_place: bool; busy: Callable | None; read: Callable
-    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None
+    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None
 
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 
-def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None):
-    """by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
+def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
+    """also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
     if area not in AREAS or not re.fullmatch(r"[a-z][A-Za-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
     def add(fn):
         if key in DESKS: raise ValueError(f"shop desk {key} is there already")
-        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn); return fn
+        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn, also=also); return fn
     return add
 
 def _hook(kind: str):
@@ -189,7 +211,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     """The desks this person may open. A desk that isn't built is not in the list."""
     opened, w = live(db), where_of(db, a)
     rows = [{"key": d.key, "name": d.name, "group": d.group} for d in sorted(DESKS.values(), key=lambda d: GROUPS.index(d.group))
-            if _may(db, a, d.area) and (d.by_place or w.all) and _shown(db, d, opened)]
+            if _may(db, a, d.area) and (not d.also or _may(db, a, d.also)) and (d.by_place or w.all) and _shown(db, d, opened)]
     tiles = [t for f in TILES if (t := f(db, a, w)) and (t.get("desk") is None or any(r["key"] == t["desk"] for r in rows))] if opened else []
     return {"on": opened, "desks": rows, "tiles": tiles, "switches": _may(db, a, "config") and w.all, "places": _may(db, a, "config"), "roles": _may(db, a, "roles"),
             "where": {"states": w.states, "districts": w.districts}}

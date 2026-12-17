@@ -15,7 +15,7 @@ Zero-cost and honest. What is built:
 import logging, os, secrets, subprocess
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -31,7 +31,7 @@ NS = "rji"
 DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "textToImage": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone are not available yet."}
 MAX_TRIES = 2
 STUCK = 30 * 60_000      # a clip still "running" after this was cut off by a restart
-CLIP_NAMES = ("rji-avatar.mp4", "rji-text-video.mp4")      # ai_label.py: a post with one of these always says AI-made
+CLIP_NAMES = ("rji-avatar.mp4", "rji-text-video.mp4", "rji-picture.jpg")      # ai_label.py: a post with one of these always says AI-made
 
 def config(db: Session) -> dict:
     row = db.get(M.KV, {"ns": NS, "key": "studio"}); return {**DEFAULTS, **(dict(row.value or {}) if row else {})}
@@ -121,7 +121,7 @@ def _out(j: dict) -> dict:
 def jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     gate(db, u, "avatarVideo", count=False, switches=False)
-    return {"items": sorted((_out(j) for j in _mine(db, u)), key=lambda x: -x["at"])[:50]}
+    return {"items": sorted((_out(j) for j in _mine(db, u) if j.get("kind") != "picture"), key=lambda x: -x["at"])[:50]}
 
 @router.delete("/rji/studio/jobs/{jid}")
 def delete_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -176,6 +176,8 @@ def _work(db: Session, r: M.KV) -> None:
     if not owner: db.delete(r); db.commit(); return
     if int(j.get("tries") or 0) >= MAX_TRIES: j.update(status="failed", error="It could not be finished"); r.value = j; db.commit(); return
     j["status"] = "running"; j["startedAt"] = M.now_ms(); j["tries"] = int(j.get("tries") or 0) + 1; r.value = dict(j); db.commit()
+    if j.get("kind") == "picture":
+        from .rji_pictures import work; return work(db, r, j)
     try:
         if j.get("kind") == "textVideo":
             mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4")
@@ -226,7 +228,10 @@ def run_studio(db: Session, limit: int = 3) -> int:
     from .ai_stop import stopped
     from .realtime import feature
     if feature(db, None, "rjiStudio") is not True or stopped(db): return 0   # emergency STOP ALL halts the render batch
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["status"].as_string().in_(("queued", "running"))).limit(limit * 20)).all()
+    from . import rji_pictures as P
+    P.look_again(db); drawn = P.ready(P.config(db))
+    here = () if drawn else (func.coalesce(M.KV.value["kind"].as_string(), "") != "picture",)      # pictures wait while their server is away, and hold up nobody else
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), *here, M.KV.value["status"].as_string().in_(("queued", "running"))).limit(limit * 20)).all()
     rows = [r for r in rows if _due(r.value)][:limit]
     for r in rows: _work(db, r)
     return len(rows)

@@ -238,10 +238,12 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
         was = (p.response, p.proposed_at)
         p.response, p.proposed_at = {"accept": "accepted", "decline": "declined", "propose": "proposed"}[b.response], b.proposeAt if b.response == "propose" else None
         host = p if p.role == "host" else db.get(H.MeetingParticipant, (mid, m.host_id))
-        if b.response == "decline" and host and (p is host or (host.response == "pending" and len(_parts(db, m.id)) == 2)):      # a booking request: the provider said no, or who asked took it back
+        from . import service_pay as SP
+        if b.response == "decline" and host and (p is host or (host.response == "pending" and len(_parts(db, m.id)) == 2) or SP.paid(db, m)):      # a booking request: the provider said no, or who asked took it back
             _cancel(db, m, but=u.id); audit(db, u.handle, "meeting.respond", f"{m.code} declined"); db.commit()
             return meeting_json(db, m, p)
         _confirm_if_ready(db, m)
+        if b.response == "accept" and was[0] != "accepted": SP.accepted(db, m)
         notify = [x.user_id for x in _parts(db, m.id) if x.user_id != u.id] if p.role == "host" else [m.host_id]
         for to in notify if was != (p.response, p.proposed_at) else (): _tell(db, m, to, f"{u.name} {p.response} · {m.title}", f"{ist(p.proposed_at or m.starts_at)} · Meeting {m.code}")      # the same answer again tells nobody
     m.updated_at = M.now_ms()
@@ -274,6 +276,7 @@ def _cancel(db: Session, m: H.Meeting, but: str | None = None):
     from .realtime import feature
     page = feature(db, None, "meetingPages")      # the page of one meeting shows a cancelled one; the older list doesn't say enough
     m.status, m.updated_at = "cancelled", M.now_ms()
+    from .service_pay import ended; ended(db, m, f"Booking {m.code} was cancelled")      # what was paid for it is asked back for the person
     for p in _parts(db, m.id):
         if p.user_id != but: _tell(db, m, p.user_id, f"Cancelled: {m.title}", f"Meeting {m.code} on {ist(m.starts_at)} was cancelled.", link=page)
 
@@ -368,6 +371,7 @@ def _unanswered(db: Session, now: int):
     for m in db.scalars(select(H.Meeting).join(P, P.meeting_id == H.Meeting.id).where(H.Meeting.status == "scheduled", end.between(now - 2 * 86_400_000, now), P.user_id == H.Meeting.host_id, P.response.in_(("pending", "proposed")), ~came)
                         .with_for_update(of=H.Meeting, skip_locked=True).execution_options(populate_existing=True)).all():
         m.status, m.updated_at = "cancelled", now
+        from .service_pay import ended; ended(db, m, f"Booking {m.code} was not answered in time")
         for p in _parts(db, m.id):
             if p.role != "host": _tell(db, m, p.user_id, f"Not answered: {m.title}", f"Your request {m.code} wasn't answered in time. You can ask for another time.", link=False)
     db.commit()

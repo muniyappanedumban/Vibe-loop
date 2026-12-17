@@ -203,3 +203,24 @@ def test_the_way_back_shows_no_home_and_two_taps_call_once(people, client):
     ask = lambda **k: client.post("/me/driver/help", headers=h, json={"kind": "wrong", "jobId": j, **k}).json()["id"]
     one = ask(); n = notices(); assert n and ask(note="At the bridge") == one and notices() == n and ask(kind="accident") != one
     with SessionLocal() as db: assert db.get(M.KV, ("driverhelp", one)).value["note"] == "At the bridge"
+
+def test_the_road_server_says_when_they_arrive(client, people, monkeypatch):
+    """liveEta: first to the store, then to the door. Asked once for a while, never in the answer to the driver's phone, and without it the straight guess stays."""
+    from app import trip_route as R
+    from app.cache import cache
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer); client.post(f"/shop-jobs/{j}/take", headers=h); asked = []
+    monkeypatch.setattr(R, "router_url", lambda db=None: "http://road"); monkeypatch.setattr(R, "ask", lambda b, wait=12: asked.append((b.to.lat, b.by, wait)) or [{"min": 17, "km": 3.2}])
+    at = lambda lat: client.put(f"/shop-jobs/{j}/place", headers=h, json={"lat": lat, "lng": 78.0}); see = lambda: client.get("/shop-jobs/of/sop_1", headers=hb).json()
+    at(12.0); t = see(); assert not asked and t["to"] == "store" and t["byRoad"] is False and t["minutes"] < 17 and t["store"] == {"lat": STORE[0], "lng": 78.0}
+    monkeypatch.setitem(BASE["features"], "liveEta", True); cache.clear()
+    at(12.0); at(12.0001); t = see(); assert asked == [(STORE[0], "two", 4)] and t["minutes"] == 17 and t["byRoad"] and set(t["live"]) == {"lat", "lng", "at"}
+    go(client, h, j, "picked"); t = see(); assert t["to"] == "home" and t["byRoad"] is False and t["store"] is None      # the minutes to the store say nothing about the door
+    at(12.005); t = see(); assert asked[-1][0] == DOOR[0] and t["minutes"] == 17 and t["byRoad"]
+    monkeypatch.setattr(R, "ask", lambda b, wait=12: 1 / 0); assert at(12.015).json() == {"live": True} and see()["minutes"] == 17      # a broken road server never hurts
+    go(client, h, j, "at_door"); assert see()["minutes"] is None
+
+def test_a_silent_phone_gives_no_minutes():
+    """An old place is shown with its time, never as "3 minutes"."""
+    from types import SimpleNamespace as N
+    from app import live_eta as LE, models as M, shop_drivers as D
+    j = N(state="picked", live={"lat": 12.0, "lng": 78.0, "at": M.now_ms() - LE.FRESH - 1000}); assert D.way(None, j, "two") == {"to": D.GOAL["picked"], "metres": None, "minutes": None, "byRoad": False}

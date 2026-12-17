@@ -128,8 +128,10 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         from .routes_earn import on_membership_back; on_membership_back(db, o)
         if o.kind == "myday" and back + d["amount"] >= o.amount:
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)
-        if o.kind == "shop_fee" and back + d["amount"] >= o.amount:
+        if o.kind in ("shop_fee", "lift_fee") and back + d["amount"] >= o.amount:
             from .shop_pay import fee_returned; fee_returned(db, o)
+        if o.kind in ("join_fee", "join_second", "edition_fee") and back + d["amount"] >= o.amount:
+            from .join_fee import money_gone; money_gone(db, o)
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund

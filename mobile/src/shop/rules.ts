@@ -28,15 +28,15 @@ export const percentOff = (price: number | null, was: number | null): number | n
 export const starsText = (stars: number | null, n: number, t: T): string => (stars === null || n < 1 ? t('app.shop.rules.no_reviews', 'No reviews yet') : n === 1 ? t('app.shop.rules.from_one', '{s} stars, 1 review').replace('{s}', stars.toFixed(1)) : t('app.shop.rules.from', '{s} stars, {n} reviews').replace('{s}', stars.toFixed(1)).replace('{n}', String(n)));
 export const kmText = (km: number): string => (km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`);
 /** May it go into the cart? The other store's own page is not bought here; a shop's price that is not set can't be bought. */
-export const canBuy = (p: Pick<Product, 'way' | 'price' | 'stock' | 'storeOpen'>): boolean => p.way !== 'online' && p.storeOpen !== false && p.price !== null && p.price >= 0 && (p.stock === null || p.stock > 0);
+export const canBuy = (p: Pick<Product, 'way' | 'price' | 'stock' | 'storeOpen' | 'wait'>): boolean => p.way !== 'online' && !p.wait && p.storeOpen !== false && p.price !== null && p.price >= 0 && (p.stock === null || p.stock > 0);
 /** Why it can't be ordered now, in words; null = it can. Out of stock is said first: the store opening again doesn't help there. */
-export const notNow = (p: Pick<Product, 'way' | 'stock' | 'storeOpen' | 'opensAt'>, t: T): string | null => (p.way === 'online' ? null : p.stock === 0 ? t('app.shop.rules.out', 'Out of stock') : p.storeOpen === false ? (p.opensAt ? t('app.shop.rules.opens', 'Opens at {t}').replace('{t}', p.opensAt) : t('app.shop.rules.closed', 'Closed now')) : null);
+export const notNow = (p: Pick<Product, 'way' | 'stock' | 'storeOpen' | 'opensAt' | 'wait'>, t: T): string | null => (p.way === 'online' ? null : p.stock === 0 ? t('app.shop.rules.out', 'Out of stock') : p.wait ? p.wait : p.storeOpen === false ? (p.opensAt ? t('app.shop.rules.opens', 'Opens at {t}').replace('{t}', p.opensAt) : t('app.shop.rules.closed', 'Closed now')) : null);
 /** One more or one less: never below 0 and never above what is left. */
 export const nextQty = (now: number, by: 1 | -1, max: number | null): number => Math.max(0, Math.min(now + by, max === null ? 999 : Math.min(999, max)));
 /** The lines of the cost have to add up to the total the person pays; if they don't, the order can't be placed. */
 export const addsUp = (costs: Cost[], total: number): boolean => costs.every(c => Number.isInteger(c.amount)) && Number.isInteger(total) && total >= 0 && costs.reduce((a, c) => a + c.amount, 0) === total;
 /** What still stops this cart, in order; null = it can go on. */
-export const cartStop = (c: Cart): 'empty' | 'line' | 'sum' | null => (!c.parts.some(p => p.lines.length) ? 'empty' : c.parts.some(p => p.lines.some(l => l.problem || l.qty < 1 || (l.max !== null && l.qty > l.max))) ? 'line' : !addsUp(c.costs, c.total) ? 'sum' : null);
+export const cartStop = (c: Cart): 'empty' | 'line' | 'limit' | 'sum' | null => (!c.parts.some(p => p.lines.length) ? 'empty' : c.parts.some(p => p.lines.some(l => l.problem || l.qty < 1 || (l.max !== null && l.qty > l.max))) ? 'line' : c.parts.some(p => p.limit) ? 'limit' : !addsUp(c.costs, c.total) ? 'sum' : null);
 export const wayStop = (c: Cart): 'address' | 'way' | null => (c.parts.some(p => !p.ways.some(w => w.id === p.way && w.open)) ? 'way' : !c.address && c.parts.some(p => p.way !== 'collect') ? 'address' : null);
 export const openPay = (w: PayWay[]): PayWay[] => w.filter(x => x.open);
 export const PIN = /^[1-9]\d{5}$/;

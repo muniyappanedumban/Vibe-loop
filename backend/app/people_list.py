@@ -13,7 +13,7 @@ PHONES = ("android", "ios", "none")
 U = M.User
 
 
-def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = "", paid: bool | None = None):
+def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = "", paid: bool | None = None, plan: str = "", group: str = "", checked: bool | None = None):
     """The list's query with the chosen filters added. An unknown value is refused, so a typing mistake never looks like "nobody"."""
     for v, allowed, what in ((status, STATUS, "status"), (kind, KINDS, "kind"), (phone, PHONES, "phone")):
         if v and v not in allowed: raise HTTPException(400, f"{what}: one of {', '.join(allowed)}")
@@ -32,7 +32,22 @@ def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = ""
         s = s.where(~has()) if phone == "none" else s.where(has(M.PushToken.platform == phone))
     if paid is not None:
         pays = exists().where(M.Subscription.user_id == U.id, M.Subscription.status == "active", M.Subscription.renews_at > now); s = s.where(pays if paid else ~pays)
+    if plan: s = s.where(exists().where(M.Subscription.user_id == U.id, M.Subscription.status == "active", M.Subscription.renews_at > now, M.Subscription.plan_id == plan))
+    if group: s = s.where(U.id.in_(_members(group)))
+    if checked is not None: s = s.where(U.phone_verified.is_(checked))
     return s
+
+
+MEMBERS: dict = {}      # kind of group -> fn(id, or None for all) -> select(user ids). The owner of a kind (people_groups.py) adds it, so the list can show its people
+def _members(key: str):
+    from .people_groups import valid
+    if not valid(key) or (kind := key.split(":", 1)[0]) not in MEMBERS: raise HTTPException(400, "group: one that this list knows")
+    i = key.split(":", 1)[1]; return MEMBERS[kind](None if i == "*" else i)
+def _businesses(i):
+    from .models_ads import Advertiser as A
+    return select(A.owner_id).where(A.id == i) if i else select(A.owner_id)
+MEMBERS["creator"] = lambda i: select(M.User.id).where(M.User.role == "creator")
+MEMBERS["business"] = _businesses
 
 
 def extras(db: Session, users: list) -> dict[str, dict]:

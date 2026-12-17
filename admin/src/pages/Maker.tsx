@@ -87,7 +87,7 @@ export function MakerPage() {
         <p className="note mt">Plans with no daily limit:</p>
         <div className="row">{r.data!.plans.map(p => <label key={p} className="row" style={{ gap: 4 }}><input type="checkbox" checked={c.plans.includes(p)} disabled={busy} onChange={e => set(t, { plans: e.target.checked ? [...c.plans, p] : c.plans.filter(x => x !== p) })} />{PLAN_NAMES[p] ?? p}</label>)}</div>
       </Card>; })}</div>
-      <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: Object.fromEntries(TOOLS.filter(t => r.data!.rules[t]).map(t => [t, body(t)])) }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
+      <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { for (const t of TOOLS) { const k = r.data!.rules[t] && cur(t).pack; if (k && (k.paise < 1 || k.n < 2)) throw new Error(k.paise < 1 ? `${TOOL_NAME[t]}: write a price for the pack` : `${TOOL_NAME[t]}: a pack needs at least 2`); } await api('/admin/maker', { method: 'PUT', body: Object.fromEntries(TOOLS.filter(t => r.data!.rules[t]).map(t => [t, body(t)])) }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
       {r.data!.rules.clean ? <CleanPerson /> : null}
       <Story3dCard />
       <DesignLibraryCard />

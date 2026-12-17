@@ -1,4 +1,5 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
+import { payTitle } from '../lib/payShown';
 import { t as $t, useConfig } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, hist
 /** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
 export const MyPlan = moneyPage('plan', PlanBody);
 function PlanBody({ navigation }: any) {
-  const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true); const [auto, setAuto] = useState(false);
+  const money = useMoney('subscriptions', 'subscription'); const { toast, show } = useToast(); const alive = useRef(true); const [auto, setAuto] = useState(false);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
   const sumOn = useConfig(x => (x.cfg.features as any).callSummaryShare === true); const [sums, setSums] = useState<number | null>(null);
@@ -37,6 +38,7 @@ function PlanBody({ navigation }: any) {
     catch (e: any) { if (alive.current) { show(e.message, 'err'); await load(); } } finally { if (alive.current) setBusy(false); }
   };
   const s = sub ?? null, w = s ? says(s, isTrial(history)) : null, plan = s ? plans.find(p => p.id === s.planId) : null, rest = s ? others(s, plans) : [], pay = s ? offer(s, money, Date.now(), plan) : null;
+  const renewPrice = s && typeof (s.renewal as any)?.display === 'string' ? (s.renewal as any).display as string : s && !s.pendingPlan ? plan?.price?.display : undefined;
   return (
     <View style={{ flex: 1 }}><Screen>
       <MoneyHead />
@@ -55,7 +57,7 @@ function PlanBody({ navigation }: any) {
         </Card>
         <View style={{ gap: 8, marginTop: S.md }}>
           {pay?.line ? <Text style={T.small}>{$t("app.screens.MyPlan.next_payment", "Next payment:")} {pay.line}</Text> : null}
-          {pay?.open ? <Btn title={s.status === 'past_due' ? 'Pay now' : 'Renew'} disabled={busy} onPress={async () => { if (busy) return; setBusy(true); try { await checkout('/me/subscription/renew', pay.body, show); await load(); } finally { if (alive.current) setBusy(false); } }} /> : null}
+          {pay?.open ? <Btn title={renewPrice ? payTitle(renewPrice) : s.status === 'past_due' ? 'Pay now' : 'Renew'} disabled={busy} onPress={async () => { if (busy) return; setBusy(true); try { await checkout('/me/subscription/renew', pay.body, show); await load(); } finally { if (alive.current) setBusy(false); } }} /> : null}
           {canResume(s) ? <Btn title={$t("app.screens.MyPlan.keep_my_plan", "Keep my plan")} disabled={busy} onPress={() => act('resume', undefined, x => `Your plan goes on. Paid until ${day(x.renewsAt)}.`)} /> : null}
           {canCancel(s) && ask !== 'cancel' ? <Btn kind="ghost" title={$t("app.screens.MyPlan.cancel_my_plan", "Cancel my plan")} disabled={busy} onPress={() => setAsk('cancel')} /> : null}
           {ask === 'cancel' ? <Card><Text style={T.h3}>{$t("app.screens.MyPlan.cancel_your_plan", "Cancel your plan?")}</Text><Text style={[T.body, { marginVertical: 8 }]}>{cancelWords(s)}</Text>

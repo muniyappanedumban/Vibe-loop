@@ -64,6 +64,12 @@ def test_late_to_arrive_opens_a_ticket(sent):
     post(x, "choice", x.buyer, choice="person")
     with SessionLocal() as db: assert [(r.state, r.want) for r in db.query(S.ShopProblem).filter_by(part_id=x.p)] == [("staff", "money")]
 
+def test_the_desk_of_late_parcels(sent, admin):
+    x = sent; now = M.now_ms(); u = "/admin/shop/desks/late-parcels"; rows = lambda t="send": ok(x.c.get(f"{u}?tab={t}", headers=admin))["rows"]      # noqa: E731
+    assert rows() == [] and rows("way") == []; edit(x, by=now - 2 * 86_400_000 - 1); r = rows(); assert [i["id"] for i in r] == [x.p] and r[0]["cells"][5] == 2 and r[0]["cells"][3] == "Not sent yet" and rows("way") == []
+    edit(x, sentAt=now - 1, until=now - 1, company={"id": "post", "name": "India Post"}, number=SLIP, choice="money"); assert rows() == [] and rows("way")[0]["cells"][6] == "Wants the money back"
+    one = x.c.get(f"{u}/{x.p}", headers=admin); assert ok(one)["actions"] == [] and SLIP in one.text and "address" not in one.text; ok(x.c.get(u, headers=x.buyer), 403)
+
 def test_days_and_offices(sent, monkeypatch):
     x = sent; u = f"/shop/stores/{x.sid}/send-days"
     assert ok(x.c.get(u, headers=x.seller))["items"][0]["india"] == [3, 6]; ok(x.c.put(u, headers=x.seller, json={"company": "post", "india": [5, 99]}), 422)

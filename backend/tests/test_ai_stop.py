@@ -152,6 +152,9 @@ KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
          "clear_sound.py": "never stopped: plain sound and picture filters, no AI",
+         "studio_render.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",
+         "studio_smart.py": "asks",      # runs inside studio_jobs' queue; reading speech also asks the person's own switch (reads)
+         "studio_desk.py": "never stopped: staff time how fast the server makes a test film, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
          "rji_studio.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",
@@ -166,6 +169,7 @@ KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain
          "social_more.py": "never stopped: cuts a sticker from the person's own photo in a separate program (20 s), and finds scene changes in a video (25 s), no AI",
          "shop_guide_film.py": "never stopped: joins the drawings and words of a shop guide into a video (ffmpeg, no shell, 120 s), no AI",
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
+         "make_pictures.py": "never stopped: makes a short film from the staff's own drawn pictures (ffmpeg, no shell, 150 s), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()

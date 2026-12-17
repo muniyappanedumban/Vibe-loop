@@ -8,7 +8,9 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { TravelRoute } from './TravelRoute';
 import { TravelGo } from './TravelGo';
+import { TravelLines } from './TravelLines';
 import { TravelLocal } from './TravelLocal';
+import { ListingsDesk, PAPER, RentalRules, RequestsDesk } from './TravelBookings';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
@@ -57,10 +59,14 @@ export function TravelPage() {
       <City3dCard />
       <TravelRoute />
       <TravelGo />
+      <TravelLines />
       <TravelLocal />
       <StateNumbers run={run} busy={busy} />
       <Desk run={run} busy={busy} />
       <ShopDesk run={run} busy={busy} />
+      <RentalRules />
+      <ListingsDesk run={run} busy={busy} />
+      <RequestsDesk />
       <Picks run={run} busy={busy} areas={r.data!.areas.map(a => a.area)} />
       <div className="grid g2">
         <Card title="One account">
@@ -142,7 +148,7 @@ function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) =>
 
 /* Vehicles rental shops add (switch "Business: vehicles for rent", in LoopVib Business). Check the licence number with the transport office's record
    before accepting. GET /admin/shop-vehicles?state= · PUT /admin/shop-vehicles/{id} {ok, reason} */
-type Veh = { id: string; name: string; wheels: number; fuel: string; seats: number; dayPaise: number; depositPaise: number; licence: string; area: string; lat: number; lng: number; picture: string | null; state: string; reason: string; shop: string; shopChecked: boolean; at: number };
+type Veh = { id: string; name: string; wheels: number; fuel: string; seats: number; dayPaise: number; depositPaise: number; licence: string; area: string; lat: number; lng: number; picture: string | null; state: string; reason: string; shop: string; shopChecked: boolean; at: number; papers?: Record<string, { number: string; until: string }>; terms?: string };
 function ShopDesk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
   const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Veh[]; waiting: number }>(`/admin/shop-vehicles?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (v: Veh, ok: boolean) => { await run(() => api(`/admin/shop-vehicles/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
@@ -151,7 +157,7 @@ function ShopDesk({ run, busy }: { run: (f: () => Promise<unknown>, done: string
     <p className="note">People see a vehicle only after you accept it. First check the shop's rental licence number in the transport office's record. Refusing needs a reason: the shop reads it.</p>
     <div className="row">{([['new', 'Waiting'], ['ok', 'Accepted'], ['refused', 'Refused']] as const).map(([k, t]) => <button key={k} className={'btn sm ' + (state === k ? '' : 'ghost')} aria-pressed={state === k} onClick={() => setState(k)}>{t}</button>)}</div>
     {d.data.items.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Vehicle</th><th>Shop</th><th>Licence</th><th>Rent</th><th>Where</th><th></th></tr></thead><tbody>
-      {d.data.items.map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{v.wheels} wheels, {v.fuel}, {v.seats} seats</div></td><td>{v.shop}{v.shopChecked ? null : <div className="muted">Business not checked yet</div>}</td><td className="mono">{v.licence}</td>
+      {d.data.items.map(v => <tr key={v.id}><td><b>{v.name}</b><div className="muted">{v.wheels} wheels, {v.fuel}, {v.seats} seats</div></td><td>{v.shop}{v.shopChecked ? null : <div className="muted">Business not checked yet</div>}</td><td className="mono">{v.licence}{Object.entries(v.papers ?? {}).map(([k, p]) => <div key={k} className="muted">{PAPER[k] ?? k}: {p.number}, until {p.until}</div>)}{v.terms ? <details><summary>Conditions</summary>{v.terms}</details> : null}</td>
         <td>₹{(v.dayPaise / 100).toLocaleString('en-IN')} a day{v.depositPaise ? <div className="muted">deposit ₹{(v.depositPaise / 100).toLocaleString('en-IN')}</div> : null}</td>
         <td><a className="link" href={`https://www.openstreetmap.org/?mlat=${v.lat}&mlon=${v.lng}#map=17/${v.lat}/${v.lng}`} target="_blank" rel="noreferrer">{v.area}</a></td>
         <td>{v.state !== 'ok' ? <button className="btn sm" disabled={busy || !v.shopChecked} onClick={() => decide(v, true)}>Accept</button> : null}

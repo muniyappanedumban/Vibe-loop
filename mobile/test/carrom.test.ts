@@ -27,7 +27,7 @@ import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('Carrom screen: switch exactly true, Reduce Motion plays out at once, registered', () => {
   const s = __RFS(new URL('../src/screens/games16/Carrom.tsx', import.meta.url), 'utf8'); assert.match(s, /game_carrom === true/); assert.match(s, /if \(rm\) done\(playOut\(shot\)\)/);
-  assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /carrom: 'GameCarrom'/); assert.match(__RFS(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameCarrom'/);
+  assert.match((__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8') + __RFS(new URL('../src/lib/gameRoutes.ts', import.meta.url), 'utf8')), /carrom: 'GameCarrom'/); assert.match(__RFS(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameCarrom'/);
 });
 test('after a shot the striker is never placed on a coin', () => {
   const s0 = carromNew(); const blocked = { ...s0, discs: s0.discs.map(d => (d.kind === 'black' && d.id === 'o1' ? { ...d, x: 0.5, y: BASE[1] } : d)) };

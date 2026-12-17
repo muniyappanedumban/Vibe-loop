@@ -1,5 +1,8 @@
 import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
+import type { Check } from '../lib/businessPlans';
+import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
+import { usePayShown } from '../lib/payShown';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
@@ -58,6 +61,7 @@ export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
   const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
+  const topups = usePayShown('ad_topup');      // owner 17 Dec, Z2: no top-up is seen unless the admin switched it on
   const held = useAdOptions()?.on.hold === true;
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
@@ -90,6 +94,7 @@ export function Business({ navigation }: any) {
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       <CompanyRow navigation={navigation} />
       <BizToolsCard navigation={navigation} />
+      <AdsPlanLine navigation={navigation} />
       {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RAJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
@@ -107,14 +112,14 @@ export function Business({ navigation }: any) {
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
-        <Card>
+        {!topups ? <Card><Text style={T.body}>{$t('app.screens.Business.in_wallet', 'In your ad wallet: {x}').replace('{x}', inr(a.wallet))}</Text></Card> : <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
           {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
             <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
           </View>
           {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}</>}
-        </Card>
+        </Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="billing" index={2} title={$t("app.screens.Business.billing_leads", "Billing & leads")}>
         <Card>
@@ -132,9 +137,11 @@ const OBJECTIVES: [string, string, string][] = [['reach', 'Reach', 'Show it to a
 const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam'], ['flicks', 'Between videos'], ['blinks', 'Between stories'],
   // Hush placements (owner decision 28 Nov: allowed, each switched on and priced by LoopVib admins; never inside chats or calls)
   ['hush_inbox', 'Hush chat list'], ['hush_moods', 'Hush Moods'], ['hush_channels', 'Hush Channels discovery'], ['hush_directory', 'Hush business directory']];
+type AdBundle = { name: string; line: string; placements: string[]; days: number; price: number };
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
 /** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
-export function BusinessCampaignNew(p: any) {
+export function BusinessCampaignNew(p: any) { return <NeedsAdsPlan navigation={p.navigation}><CampaignNew {...p} /></NeedsAdsPlan>; }
+function CampaignNew(p: any) {
   const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
   if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
   return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} start={p.route?.params?.easy} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
@@ -155,8 +162,9 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const [interests, setInterests] = useState<string[]>([]); const [adultsOnly, setAdultsOnly] = useState(false);
   // admin price per placement when the server sends one (policy.placementPrices: { place: { cpm|perDay paise } })
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
+  const bundlesOn = useSwitch('adBundles'); const bundles = useLoad<{ items: AdBundle[] }>(bundlesOn ? '/business/ad-bundles' : null);      // staff's ready choices: places, days and one price
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
-  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : 1);
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
   // R153: 'Customer enquiries' (a message or a form) and where the ad runs. Both OFF until an admin switches them on.
   const forms = useConfig(x => (x.cfg.features as any).adLeadForm === true), asks = useConfig(x => (x.cfg.features as any).adEnquiries === true) && !(acct.d?.policy?.goalsOff ?? []).includes('leads'), placed = useConfig(x => (x.cfg.features as any).adArea === true);
   const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';
@@ -164,7 +172,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const km = Math.min(Math.max(wish, rp?.minKm ?? 1), rp?.maxKm ?? 100), where = placed ? area(cities, at, km) : {}; const townsNo = placed && !at ? townsProblem(cities) : null;
   const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(at && placed ? { ...who, areas: [] } : who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : [...OBJECTIVES]; const wordOn = useSwitch('commentLinkAds'); if (wordOn && kind === 'sponsored_post') goals.push(['word_link', $t("app.screens.Business.comment_a_word", "Comment a word"), $t("app.screens.Business.they_comment_we_send_your_link", "They comment, we send your link")]);
-  const looks = !leads && o?.on.formatPage ? o.looks ?? [] : [], picked = look && looks.includes(look) ? look : null, lookNo = picked ? lookProblem(picked, tray.items.map(i => i.file.kind), places, title, body) : null;
+  const looks = !leads && o?.on.formatPage ? o.looks ?? [] : [], picked = look && looks.includes(look) ? look : null, lookNo = picked ? lookProblem(picked, tray.items.map(i => i.file.kind), places, title, body, o?.storyPages) : null;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
   const brandNo = acct.d?.needsBrand === true && !brandId;      // the company keeps its budgets per brand: said on the first page, not after Submit
   const ok = [name.trim().length >= 2 && !brandNo && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))) && !lookNo, true][step];
@@ -232,6 +240,8 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {more ? <AdWho o={o!} asks={!!leads} circle={!!at && placed} bg={rp?.map} w={who} onChange={setWho} targeting={{ countries: ['IN'], interests, adultsOnly, ...where, ...narrow }} /> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
       </>) : step === 2 ? (<>
+        {bundlesOn && bundles.d?.items?.length ? <View style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.adBundles.title', 'Bundles')}</Text><Text style={[T.small, { marginBottom: 8 }]}>{$t('app.adBundles.sub', 'One price for all of it. You can still change everything.')}</Text>
+          {bundles.d.items.map(b => { const on = b.days === days && Number(budget) * 100 === b.price && b.placements.length === places.length && b.placements.every(x => places.includes(x)); return <Card key={b.name} style={{ marginBottom: 8, borderColor: on ? C.violet : C.line }} onPress={() => { setPlaces(b.placements); setDays(b.days); setBudget(String(b.price / 100)); setDaily(''); }}><Row icon={on ? 'check' : 'layers'} title={`${b.name}, ₹${(b.price / 100).toLocaleString('en-IN')}`} sub={[b.line, b.placements.map(p => PLACES.find(x => x[0] === p)?.[1] ?? p).join(', '), $t('app.adBundles.days', '{n} days').replace('{n}', String(b.days))].filter(Boolean).join(' · ')} /></Card>; })}</View> : null}
         {PLACES.map(([k, t]) => allowed.includes(k)
           ? <Card key={k} style={{ marginBottom: 8, borderColor: places.includes(k) ? C.violet : C.line }} onPress={() => toggle(places, setPlaces, k)}><Row icon={places.includes(k) ? 'check' : 'image'} title={t} sub={priceOf(k)} /></Card>
           : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by LoopVib' : 'Not open to advertisers yet'} /></Card>)}
@@ -240,7 +250,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label={$t("app.screens.Business.daily_cap_optional", "Daily cap (₹, optional)")} value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.run_for", "RUN FOR")}</Text>
-        <Segmented options={[{ key: '3', label: '3 days' }, { key: '7', label: '7 days' }, { key: '14', label: '14 days' }, { key: '30', label: '30 days' }]} value={String(days) as any} onChange={(v: any) => setDays(Number(v))} />
+        <Segmented options={[{ key: '3', label: '3 days' }, { key: '7', label: '7 days' }, { key: '14', label: '14 days' }, { key: '30', label: '30 days' }, ...([3, 7, 14, 30].includes(days) ? [] : [{ key: String(days), label: $t('app.adBundles.days', '{n} days').replace('{n}', String(days)) }])]} value={String(days) as any} onChange={(v: any) => setDays(Number(v))} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Business.starts_after_approval_billed_per_1_000_i", "Starts after approval · billed per 1,000 impressions from your ad wallet.")}</Text>
         <ReachCard body={reachBody(Number(budget) * 100, days, { interests, adultsOnly, ...where, ...narrow }, places, daily ? Number(daily) * 100 : null)} />
       </>) : step === 4 ? (<>
@@ -287,6 +297,16 @@ function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: (
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
 }
+/** The writer's own check before sending (features.adPreCheck, OFF): advice, it stops nobody. */
+function AdCheck({ id }: { id: string }) {
+  const on = useSwitch('adPreCheck'); const [d, setD] = useState<Check | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); if (!on) return null;
+  const go = async () => { if (busy) return; setBusy(true); setErr(null); try { setD(await call<Check>('GET', `/business/campaigns/${id}/check`)); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const name = { words: $t("app.screens.Business.check_words", "Words"), picture: $t("app.screens.Business.check_picture", "Picture"), link: $t("app.screens.Business.check_link", "Link") };
+  return <Card style={{ marginTop: S.md }}><Text style={T.h3} accessibilityRole="header">{$t("app.screens.Business.check_title", "Check before you send")}</Text>
+    {d ? d.items.map(i => <Row key={i.key} icon={i.level === 'ok' ? 'check' : 'flag'} title={`${name[i.key]}: ${i.level === 'ok' ? $t("app.screens.Business.check_ok", "fine") : i.level === 'look' ? $t("app.screens.Business.check_look", "look again") : $t("app.screens.Business.check_stop", "will get a no")}`} sub={i.say.join('\n') || undefined} />) : null}
+    {d ? <Text style={T.small}>{$t("app.screens.Business.check_note", "This is advice. Our team still looks at every ad.")}</Text> : null}{err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Btn small kind="ghost" title={busy ? '…' : d ? $t("app.screens.Business.check_again", "Check again") : $t("app.screens.Business.check_go", "Check my ad")} disabled={busy} onPress={go} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></Card>;
+}
 /** How the ad looks to people: Sponsored label + business/brand name + the creative (Vibe Reach §04 preview). */
 function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
   // An easy ad keeps its words and picture in its own part, so that part is what people see.
@@ -326,7 +346,7 @@ export function BusinessCampaign({ route }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         {c.objective === 'word_link' && id ? <WordResults id={id} /> : null}
-        <AdPreview c={c} parts={parts.d?.creatives} />
+        <AdPreview c={c} parts={parts.d?.creatives} />{toSend ? <AdCheck id={id} /> : null}
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
@@ -361,6 +381,7 @@ function SetUpBusiness({ what, navigation }: { what: string; navigation: any }) 
 }
 
 export function BusinessBilling({ navigation }: any) {
+  const topups = usePayShown('ad_topup');      // off: it shows only to switch off what is on
   const b = useLoad<any>('/business/billing'); const inv = useLoad<any>('/business/invoices'); const { toast, show } = useToast(); const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (b.d && !f) setF({ gstin: b.d.gstin ?? '', stateCode: b.d.stateCode ?? '', spendLimitMonth: b.d.spendLimitMonth != null ? String(b.d.spendLimitMonth / 100) : '', rechargeOn: !!b.d.recharge?.on, rechargeBelow: String((b.d.recharge?.below ?? 0) / 100), rechargeAmount: String((b.d.recharge?.amount ?? 0) / 100) }); }, [b.d]);
   const save = async () => { setBusy(true); try { await call('PUT', '/business/billing', { gstin: f.gstin.trim(), stateCode: f.stateCode.trim(), spendLimitMonth: f.spendLimitMonth ? Math.round(Number(f.spendLimitMonth) * 100) : null, rechargeOn: f.rechargeOn, rechargeBelow: Math.round(Number(f.rechargeBelow || 0) * 100), rechargeAmount: Math.round(Number(f.rechargeAmount || 0) * 100) }); show('Billing saved'); b.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -379,7 +400,7 @@ export function BusinessBilling({ navigation }: any) {
           <Field label={$t("app.screens.Business.state_code_2_digits", "State code (2 digits)")} value={f.stateCode} onChangeText={v => setF({ ...f, stateCode: v.replace(/\D/g, '').slice(0, 2) })} keyboardType="number-pad" />
           <Text style={[T.h3, { marginTop: 8 }]}>{$t("app.screens.Business.spend_controls", "Spend controls")}</Text>
           <Field label={$t("app.screens.Business.monthly_spend_limit_blank_none", "Monthly spend limit (₹, blank = none)")} value={f.spendLimitMonth} onChangeText={v => setF({ ...f, spendLimitMonth: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
-          <Row icon="undo" title={$t("app.screens.Business.auto_recharge", "Auto-recharge")} sub={$t("app.screens.Business.top_up_automatically_when_the_wallet_run", "Top up automatically when the wallet runs low")} right={<Toggle value={f.rechargeOn} onChange={v => setF({ ...f, rechargeOn: v })} label={$t("app.screens.Business.auto_recharge", "Auto-recharge")} />} />
+          {topups || f.rechargeOn ? <Row icon="undo" title={$t("app.screens.Business.auto_recharge", "Auto-recharge")} sub={$t("app.screens.Business.top_up_automatically_when_the_wallet_run", "Top up automatically when the wallet runs low")} right={<Toggle value={f.rechargeOn} onChange={v => setF({ ...f, rechargeOn: v })} label={$t("app.screens.Business.auto_recharge", "Auto-recharge")} />} /> : null}
           {f.rechargeOn ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.Business.when_below", "When below (₹)")} value={f.rechargeBelow} onChangeText={v => setF({ ...f, rechargeBelow: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.Business.add", "Add (₹)")} value={f.rechargeAmount} onChangeText={v => setF({ ...f, rechargeAmount: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View></View> : null}
           <Btn title={busy ? 'Saving…' : 'Save billing'} disabled={busy} onPress={save} />
         </Card>

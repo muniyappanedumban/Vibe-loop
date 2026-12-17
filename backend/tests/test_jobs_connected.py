@@ -46,11 +46,11 @@ def test_a_crashed_loop_without_a_leader_starts_again(monkeypatch):
 
 def test_one_step_that_fails_does_not_stop_the_next():
     did = []
-    class Db:
-        def rollback(self): did.append("rollback")
+    from types import SimpleNamespace
+    db = SimpleNamespace(rollback=lambda: did.append("rollback"))
     def bad(db): raise RuntimeError("x")
     def good(db): did.append("good")
-    jobs.each(Db(), bad, good)
+    jobs.each(db, bad, good)
     assert did == ["rollback", "good"]
 
 
@@ -59,7 +59,7 @@ def test_a_failing_job_reaches_the_admin(monkeypatch):
     got = []; monkeypatch.setattr(O, "capture", lambda source, message, stack="", **k: got.append((source, message, stack)))
     monkeypatch.setattr(jobs, "_redis", lambda: None); monkeypatch.setattr(jobs, "MODE", "all")
     runs = []; stop = threading.Event()
-    monkeypatch.setattr(stop, "wait", lambda s=None: False)
+    monkeypatch.setattr(jobs, "_nap", lambda name, ev, s: False)      # the waiting is cut into pieces of ten seconds (job_control)
     def fn(st):
         for _ in range(2):
             try: raise RuntimeError("no table")

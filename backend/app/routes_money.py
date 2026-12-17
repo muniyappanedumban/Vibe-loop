@@ -97,15 +97,27 @@ def usable(db: Session, p: str | None) -> bool:
     return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
 
-def checkout_provider(db: Session) -> str:
+def payer_phone(u: M.User | None) -> str | None:
+    """The number the gateway needs: the one proven at sign-up; else the one written in the profile."""
+    from .providers.common import phone10
+    return (phone10(u.phone) or phone10((u.profile or {}).get("phone"))) if u else None
+
+def lacks(u: M.User, p: str) -> str | None:
+    """What this gateway must have from a person and this person hasn't given, in words for them."""
+    from .v2common import real_email
+    if p == "cashfree" and not payer_phone(u): return "Add your mobile number in Account first, then pay. Nothing was charged."
+    if p == "payu" and not real_email(u.email): return "Add your email address in Account first, then pay. Nothing was charged."
+    return None
+
+def checkout_provider(db: Session, u: M.User | None = None) -> str:
     """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
     (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
     from . import connect
     from .providers.adapters import ADAPTERS
     r = connect.routes(db).get("payments") or {}
     order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ADAPTERS]
-    for p in dict.fromkeys(order):
-        if usable(db, p): return p
+    open_ = [p for p in dict.fromkeys(order) if usable(db, p)]
+    if open_: return next((p for p in open_ if u is None or not lacks(u, p)), open_[0])      # a gateway that can take this person goes first
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
 
 
@@ -120,9 +132,10 @@ def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> di
     return {"amount": amount, "platformFee": sp["commission"], "creatorGets": sp["creatorShare"], "creatorSale": True}
 
 
-def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "", on_created=None) -> dict:
+def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "", on_created=None, same=None) -> dict:
     """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
-    on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
+    on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer.
+    same(order): is an open order really for this, when the kind, thing, amount and note don't say it all (the colour of an item)."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     from . import money_pauses; money_pauses.check_order(db, kind, note)
     money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
@@ -131,7 +144,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
-    provider = provider if usable(db, provider) else checkout_provider(db)
+    provider = provider if usable(db, provider) and not lacks(u, provider) else checkout_provider(db, u)
     from . import connect
     if connect.global_state(db).get("emergencyOff"):   # also in staging's sandbox, so a check of the switch shows what production would do
         raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
@@ -144,16 +157,22 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     # The sandbox reaches none, so it isn't asked. NOT behind this switch, on purpose: refunds (money already taken must be returnable),
     # asking a gateway what became of an earlier order, and payouts (their own stops: payouts_stopped, the owner's live switch, NO_PAYMENTS).
     if cfg: gate(db, u, "money")
-    methods = pay_methods.check_order(db, amount)  # ADMIN-4
+    if cfg and (w := lacks(u, provider)): raise HTTPException(409, w)
+    methods = pay_methods.check_order(db, amount, kind)  # ADMIN-4
     if not cfg and not sandbox.enabled():
         if any(get_config(db, p) for p in ADAPTERS): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         raise HTTPException(409, NOT_CONFIGURED)
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
-    if (same := PO.replay(db, u, *what)): return same
+    if (had := PO.replay(db, u, *what)): return had
     old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, *(() if kind == "subscription" and not note.startswith("renewal:") else (M.Order.amount == amount,)),
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
+    if kind not in REPEATED and (o := db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.creator_id.is_(None) if creator_id is None else M.Order.creator_id == creator_id, M.Order.amount == amount, M.Order.currency == currency, M.Order.note == note[:200],
+            M.Order.status == "created", M.Order.pay_url.is_not(None), M.Order.provider == provider, M.Order.at > M.now_ms() - link_ttl_ms(db, kind) + 120_000).order_by(M.Order.at.desc()).limit(1))) and (same is None or same(o)):
+        PO.remember(db, u, o, *what); db.commit()      # a second phone, or the app opened again: the page that is open already, never two that can both be paid
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"), "reused": True, "message": "Continue the payment you already started."}
+    money_pauses.check_shown(db, u, kind)      # Z2: nothing new of a kind that isn't switched on for this person; what is under way was answered above
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=not cfg or __import__("app.pay_live", fromlist=["mode"]).mode(provider, cfg) == "test", note=note[:200], status="creating" if cfg else "created")
@@ -166,8 +185,9 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
-    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=__import__("app.v2common", fromlist=["x"]).real_email(u.email), name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
-    if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
+    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=__import__("app.v2common", fromlist=["x"]).real_email(u.email), name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db, o.kind)) // 1000)
+    if provider == "cashfree": args["phone"] = payer_phone(u)
+    if not own_page(provider): args["back"] = __import__("app.pay_pages", fromlist=["back_url"]).back_url(o.id)
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
         if own_page(provider):      # the gateway itself is asked when the person opens our page
@@ -208,7 +228,7 @@ def began_again(db: Session, o: M.Order) -> str | None:
     amount is the same. Only a report: nothing is refunded by itself."""
     q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, same_thing(o), M.Order.id != o.id,
                                  M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
-    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db))
+    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db, o.kind))
     return db.scalar(q.order_by(M.Order.at).limit(1))
 
 def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None = None) -> M.Order | None:
@@ -222,11 +242,12 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         return o
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
-        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
+        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); from .pay_notices import tell; tell(db, o, "wait"); db.flush(); return o
+    if paid is not None and paid > o.amount: alert(db, o, f"gateway shows {paid} paid, order is {o.amount}: paid more than once? Give back what is too much")
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import alert
-    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > link_ttl_ms(db)
+    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > link_ttl_ms(db, o.kind)
     if over or old or o.kind in ("product", "subscription"):      # a plan: the page opened first may be paid after a newer one (with a coupon)
         q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", same_thing(o))
         twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
@@ -250,18 +271,22 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
         audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
-    if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner"):
+    if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner", "lift_fee"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]
+    if o.kind in ("join_fee", "join_second", "edition_fee"):
+        from .join_fee import on_paid as _joined; _joined(db, o)
     if o.kind == "brief":
         from .marketplace import on_paid as _brief_paid; _brief_paid(db, o)  # #180: partnership paid after verified work
     if o.kind == "service":
         from .price_book import on_paid; on_paid(db, o)  # HGV2-07: order lines paid (services activate from here, never from the client)
     if o.kind in ("gift", "membership"):
         from .routes_earn import on_earn_paid; on_earn_paid(db, o)  # gift delivered / membership started or extended
+    if o.kind == "booking":
+        from .service_pay import on_paid as _booking_paid; _booking_paid(db, o)  # a booked service of a professional
     if o.kind == "coaching":
         from .routes_creator_money import on_coaching_paid; on_coaching_paid(db, o)
     if o.kind == "shop":
@@ -279,6 +304,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
 @router.get("/money/plans")
 def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
+    from . import money_pauses
+    if not money_pauses.shown(db, u, "subscription"): return []      # Z2: no plan and no price; the plan that runs is on My plan
     from .plan_extras import offered, meta as _meta
     ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
     ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
@@ -309,6 +336,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     from .plan_pause import paused
     if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
+    from .ads_plan import covered
+    if why := covered(db, u, p.id): raise HTTPException(409, why)
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
@@ -675,7 +704,7 @@ def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db
     o = PO.locked(db, oid)
     if not o: raise HTTPException(404, "Order not found")
     if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
-    if M.now_ms() - o.at < 2 * link_ttl_ms(db): raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
+    if M.now_ms() - o.at < 2 * link_ttl_ms(db, o.kind): raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
     o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o, staff=True)
 
 

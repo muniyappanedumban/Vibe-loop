@@ -24,7 +24,7 @@ class Look:
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
         """when: the time the order is for (later), so the hours of that time count."""
         self.when = when; self.db, self.u, self.at, self.now = db, u, at or {}, M.now_ms(); self._on: dict = {}; self._ways: dict = {}; self.stock: dict = {}; self.kinds: dict = {}; self._var: dict = {}
-        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None
+        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None; self.more: dict = {}; self.own: set = set()
     def on(self, part: str, s: S.ShopStore | None = None) -> bool:
         k = (part, s.id if s else None)
         if k not in self._on:
@@ -44,11 +44,17 @@ class Look:
         ids = [p.id for _, p, _ in rows]
         if not ids: return self
         self.places([s for _, _, s in rows]); self.stock |= K.rows(self.db, [(i, "") for i in ids])
+        from . import shop_more as MR
+        self.own = MR.own(self.db)
+        if any(self.on(k, s) for s in {s.id: s for _, _, s in rows}.values() for k in MR.PARTS): self.more |= MR.rows(self.db, ids)
         for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
         if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
         if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))
         if self.on("shopBack"): self.told |= set(self.db.scalars(select(S.ShopTell.product_id).where(S.ShopTell.user_id == self.u.id, S.ShopTell.product_id.in_(ids))))
         return self
+    def wait(self, i: I, s: S.ShopStore) -> str | None:
+        from .shop_more import wait
+        return wait(self, i, s) if self.more else None
     def sizes(self, pid: str) -> list[S.ShopVariant]: return self._var.get(pid, [])
 
     def bps(self, i: I) -> int: return i.gst_bps if i.gst_bps is not None else (k.gst_bps or 0) if (k := self.kinds.get(i.kind_id)) else 0
@@ -88,13 +94,12 @@ class Look:
         """service -> why it can't be chosen now, None = it can."""
         if s.id in self._ways: return self._ways[s.id]
         out = {}; o = B.open_now(s, self.when or self.now); hours = o["open"]; shut = None if hours else "The store is closed now" if o["opensAt"] is None else f"The store is closed. It opens {self.clock(o['opensAt'])}"
-        far = B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng)
+        from .shop_zones import why_not
         for w in s.services or []:
             if not self.on(B.PART_OF[w], s): continue      # an OFF part is not drawn
             why = shut      # a closed store can be seen, not ordered from
             if w == "quick" and not why:
-                why = ("Add your address first" if far is None else "Your address is too far for Quick" if far > (s.quick_km or 3)
-                       else None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
+                why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
             out[w] = why
         self._ways[s.id] = out; return out
     def clock(self, ms: int, short: bool = False) -> str:
@@ -115,11 +120,12 @@ class Look:
     def card(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         ws = self.ways(i, s); ow = self.order_ways(i, s); left = self.left(i); price = self.price(i, p)
         quick = any(w["id"] == "quick" and w["open"] for w in ws) and left != 0 and "loopvib" in ow; way = "quick" if quick else "online" if ow == ["outside"] else "standard"
-        return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True}, "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
+        return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True, "ours": s.id in self.own}, "wait": self.wait(i, s), "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
                 "way": way, "reach": "Today" if quick else self.days(s) if way == "standard" else None, "stock": left, "stars": round(i.stars_sum / i.stars_n, 1) if i.stars_n and self.on("shopReviews") else None, "reviews": i.stars_n if self.on("shopReviews") else 0,
                 "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished}
     def full(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
-        c = self.card(i, p, s); combo = []
+        from .shop_more import seen
+        c = {**self.card(i, p, s), **seen(self, i, s)}; combo = []
         if i.combo and self.on("shopCombos", s):
             names = dict(self.db.execute(select(M.Product.id, M.Product.title).where(M.Product.id.in_([x["productId"] for x in i.combo]))).all()); combo = [{"name": names.get(x["productId"], ""), "qty": x["qty"]} for x in i.combo]
         ret = {"allowed": not i.no_return, "days": i.return_days, "text": "No return for this product. Damaged, wrong, missing or spoilt: you can always report it." if i.no_return else f"Return within {i.return_days} days" if i.return_days else "Ask the store about returns"}

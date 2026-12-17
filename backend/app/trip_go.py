@@ -4,7 +4,7 @@ features.travelGo, OFF. No key and no outside company is asked, so nothing here 
 * distance and time are worked out from the two points, always as a range and always "about"; the road server's own figures are in /travel/route
 * the nearest railway station, bus stand and airport at each end come from the imported open map; none near = none named
 * a fare is only what the staff typed for a kilometre, with the day they typed it; nothing typed = no fare shown
-* "book" opens the official site the staff chose. LoopVib sells no ticket and sends nothing about the person or the trip.
+* trains, buses and flights are for looking only (owner 16 Dec, evening): their official sites stay hidden until features.travelBookLinks is on. LoopVib sells no ticket and sends nothing about the person or the trip.
 The two points are used for this answer only: not stored, not logged."""
 import re
 from typing import Literal
@@ -48,7 +48,9 @@ def go(flat: float = Query(ge=6, le=38), flng: float = Query(ge=68, le=98), tlat
        u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     T._need(db, u, KEY, side)
     if T.km(flat, flng, tlat, tlng) < 0.3: raise HTTPException(422, "These two places are next to each other.")
-    return {"ways": ways(db, (flat, flng), (tlat, tlng)), "stays": sites(db).get("stay") or [], "live": False, "credit": "© OpenStreetMap contributors"}
+    ws = ways(db, (flat, flng), (tlat, tlng))
+    if not T.may(db, u, "travelBookLinks", side): ws = [{**w, "sites": []} if w["by"] in STOP else w for w in ws]
+    return {"ways": ws, "stays": sites(db).get("stay") or [], "live": False, "credit": "© OpenStreetMap contributors"}
 
 
 # ---------- admin ----------

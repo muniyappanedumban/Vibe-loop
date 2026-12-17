@@ -47,7 +47,7 @@ OWN_CLASSES = ("essential", "official", "internal")
 LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
 CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")      # = promo_plus.NEW_SURFACES
-SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome")      # the shop's places (shop_banners.py): several at once, so they have their own address; = promo_plus.SHOP_SURFACES
+SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome", "shophood")      # the shop's places (shop_banners.py): several at once, so they have their own address; = promo_plus.SHOP_SURFACES
 SURFACES = SURFACES + CARD_EXTRA_SURFACES + SHOP_SURFACES
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "story", "carousel", "shorts", "drift", "blink")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
@@ -112,12 +112,13 @@ from .promo_plus import Frame, Billing, SegPlus  # noqa: E402  owner 15 Dec: adm
 from .make_send import Repeat  # noqa: E402  make and send: where it goes besides the banner places, and how often
 class Style(BaseModel):
     frames: list[Frame] = Field(default_factory=list, max_length=10); product: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_-]+$")
+    forBrand: str | None = Field(default=None, max_length=40, pattern=r"^[A-Za-z0-9_]+$")      # another brand of ours this one shows (brand_cross.py): needs that brand's yes
     billing: Billing | None = None
     goal: str | None = Field(default=None, pattern="^(installs|awareness|visits|signups|features|views|launch|city|comeback|event|news)$")      # for our reports only
     note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
-    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)
+    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=10)
     # the shop (shop_banners.py): which place, the kinds of goods and search words it belongs to, whose store and booking it is, its colour, and whether it moves
     slot: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_]+$"); kinds: list[str] = Field(default_factory=list, max_length=40); search: list[str] = Field(default_factory=list, max_length=10)
     store: str | None = Field(default=None, max_length=40); booking: str | None = Field(default=None, max_length=40); tone: str | None = Field(default=None, pattern="^[a-e]$"); moving: bool = False; to: list[str] = Field(default_factory=list, max_length=6); repeat: Repeat | None = None      # subtitles, one line each: "0:03 words"; the same days every year
@@ -173,6 +174,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if (why := _MS.validate(sh)): _bad(f"Map area: {why}")
     if b.zone.shapes and not _MS.is_on(__import__("app.config_resolver", fromlist=["layers"]).layers(db)): _bad("Drawn map areas are switched off (Drawn map areas switch)")
     if b.zone.strict and not (b.zone.states or b.zone.pins or b.zone.districts or b.segment.countries): _bad("Strict location needs countries, states, districts or PINs to match")
+    from .brand_cross import validate as _cross; _cross(db, b)
     from . import promo_plus as _PP
     if b.channel == "card": _PP.validate(db, b); from .make_send import validate as _ms; _ms(db, b)
     elif b.style.to or b.style.repeat: _bad("Messages inside the app are shown, not sent")
@@ -211,7 +213,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages", "slot", "kinds", "search", "store", "booking", "tone", "moving", "to", "repeat") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "forBrand", "billing", "goal", "note", "words", "subs", "yearly", "pages", "slot", "kinds", "search", "store", "booking", "tone", "moving", "to", "repeat") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v not in ("all", "everyone")}}
@@ -432,12 +434,14 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     counts = dict(db.execute(select(PromotionEvent.promotion_id, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == day, PromotionEvent.promotion_id.in_([p.id for p in rows]),
         PromotionEvent.type == ("serve" if channel == "card" else "render")).group_by(PromotionEvent.promotion_id)).all())
-    nonskip_today = None; out = []; _pt: dict = {}; _tot: dict = {}
+    nonskip_today = None; out = []; _pt: dict = {}; _tot: dict = {}; _bc: dict = {}
+    from .brand_cross import may_run
     from .make_send import over_limit, people_ids; enough = over_limit(db, u, rows) if channel == "card" else set()
     from . import promo_plus as _PP, promo_report as _PR      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         if not _PP.place_on(s, surface) or not _PP.audience_ok(db, s, p, u, platform, now, _tot, installed): continue
+        if not may_run(db, p, _bc): continue      # it shows another brand of ours that has not said yes (any more)
         seg = p.segment or {}
         if p.id in enough or seg.get("people", "everyone") != "everyone" and not people_ids(db, seg["people"], [u.id]): continue
         if _PR.rules(seg) and not _PR.audience_ok(db, seg, u, device, version): continue
@@ -489,7 +493,7 @@ def item_json(db: Session, p: Promotion, br: Brand, u: M.User) -> dict:
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
-def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(home|hush|glow|raji)$"), db: Session = Depends(get_db)):
+def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(" + "|".join(_PP.SITE_PAGES) + ")$"), db: Session = Depends(get_db)):
     """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
     public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
     can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted. place (owner 15 Dec): which public page asks; each has its own switch, and sign-in takes our own promotions only."""
@@ -497,7 +501,8 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
     from .promo_settings import live, settings as promo_settings
     if feature(db, None, "campaignMirror") is not True: raise HTTPException(404, "Not found")
     if not live(db): return {"item": None}
-    s = promo_settings(db); now = M.now_ms(); ok = []
+    s = promo_settings(db); now = M.now_ms(); ok = []; _bc: dict = {}
+    from .brand_cross import may_run
     if not _PP.place_on(s, place): return {"item": None}
     from .rji_match import NS as MATCH
     r = db.get(M.KV, (MATCH, "audiences")); matched = set(((r.value if r else None) or {}).get("ids") or [])      # made for a matched audience: never public
@@ -509,7 +514,7 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
         if any(v for k, v in z.items() if k != "strict"): continue
         if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
         br = db.get(Brand, p.brand_id)
-        if br and br.status == "active": ok.append((p, br))
+        if br and br.status == "active" and may_run(db, p, _bc): ok.append((p, br))
     if not ok: return {"item": None}
     p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
     return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text, **({"note": p.style["note"]} if (p.style or {}).get("note") else {}),

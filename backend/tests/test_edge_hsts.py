@@ -53,3 +53,11 @@ def test_new_addresses_sit_beside_the_old_and_the_api_is_never_redirected(caddy)
             assert "{$OLD_PAGES_REDIRECT:off}" in body and "not path /api/* /.well-known/*" in body and "method GET HEAD" in body
     compose = (caddy.parent / "docker-compose.yml").read_text()
     assert "PUBLIC_API_URL: https://${API_HOST}" in compose      # installed apps and payment callbacks keep the old API address
+
+
+@pytest.mark.parametrize("caddy", CADDYFILES, ids=lambda p: p.parent.name)
+def test_each_website_asks_the_admins_switch_before_it_is_served(caddy):
+    """Production had no gate until 17 Dec: switching the website or the Ads Manager website OFF in admin did nothing there."""
+    sites = {n: b for n, b in site_blocks(caddy.read_text()) if not n.startswith("(")}
+    asks = lambda host: sorted(re.findall(r"uri /web-properties/gate\?prop=(\w+)", next(b for n, b in sites.items() if f"{{${host}_HOST" in n)))
+    assert asks("ADMIN") == ["adsPortal", "webapp"] and asks("WEB") == ["landing"] and asks("API") == []

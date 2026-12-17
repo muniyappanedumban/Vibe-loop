@@ -85,7 +85,8 @@ def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | N
     from .rji_voice import speech_for
     g = gate(db, u, "support", risk="low"); s = settings_of(db, u); cfg = config(db)
     lang = lang_asked if lang_asked in LANGS or lang_asked == "hi-Latn" else (heard if heard in LANGS else (detect(q, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))))
-    out = answer_for(db, u, q, lang, module); out["tier"] = g["tier"]; out["greeting"] = cfg["greeting"].get(lang) or cfg["greeting"]["en"]
+    from .raji_paywords import answer as no_closed_prices
+    out = no_closed_prices(db, u, answer_for(db, u, q, lang, module)); out["tier"] = g["tier"]; out["greeting"] = cfg["greeting"].get(lang) or cfg["greeting"]["en"]
     if out["answer"] is None or out["escalate"]:
         out["next"] = {"ticket": bool(cfg["autoTicket"]), "category": _category(q), "subject": q[:120]}
         out["say"] = ("This needs a person from our team. I have prepared a ticket; send it and they answer in the app." if out["escalate"] else

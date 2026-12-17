@@ -2,8 +2,8 @@
 // colours, no copied badge). Pure (test/sealSpec.test.ts); components/Seal.tsx draws it. Who holds a seal and where it shows is the
 // server's and vibeloop4's. Shapes differ by kind, so colour is never the only cue; the check mark is >= 3:1 on its fill (a dark check on
 // the two light fills, gold and saffron, where white would not reach 3:1).
-export type SealKind = 'realmark' | 'maker' | 'spotlight' | 'trusted_business' | 'pro' | 'public_voice' | 'org' | 'seva' | 'inner_circle' | 'loop_both';
-export type SealShape = 'hex' | 'squircle' | 'star' | 'shield' | 'oct' | 'diamond' | 'pent' | 'petal' | 'ring' | 'split';
+export type SealKind = 'realmark' | 'maker' | 'spotlight' | 'trusted_business' | 'pro' | 'public_voice' | 'org' | 'seva' | 'inner_circle' | 'loop_both' | 'teacher';
+export type SealShape = 'hex' | 'squircle' | 'star' | 'shield' | 'oct' | 'diamond' | 'pent' | 'petal' | 'ring' | 'split' | 'book';
 export type SealSpec = { kind: SealKind; shape: SealShape; fill: string; fill2?: string; glyph: string; label: string; who: string };
 const BASE: Record<SealKind, Omit<SealSpec, 'kind'>> = {
   realmark: { shape: 'hex', fill: '#C8371E', glyph: '#FFFFFF', label: 'Realmark', who: 'Individual' },
@@ -16,6 +16,7 @@ const BASE: Record<SealKind, Omit<SealSpec, 'kind'>> = {
   seva: { shape: 'petal', fill: '#E88A14', glyph: '#1A1203', label: 'Seva', who: 'Charity' },
   inner_circle: { shape: 'ring', fill: '#0F8F86', glyph: '#FFFFFF', label: 'Inner Circle', who: 'Exclusive creator' },
   loop_both: { shape: 'split', fill: '#C8371E', fill2: '#0F8F86', glyph: '#FFFFFF', label: 'Loop Both', who: 'Glow + Hush' },
+  teacher: { shape: 'book', fill: '#0B6E99', glyph: '#FFFFFF', label: 'Checked by us', who: 'Teacher' },      // teacherCheck: only where somebody teaches
 };
 /** Older / server names for the same seals. */
 const ALIAS: Record<string, SealKind> = { trusted: 'trusted_business', inner: 'inner_circle', public: 'public_voice', both: 'loop_both', spark: 'spotlight' };

@@ -125,7 +125,7 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
     if n.get("kind") == "campaign" and not (n.get("params") or {}).get("push"): return      # in-app only
-    if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
+    if n.get("kind") in PUSH_KINDS and not (isinstance(n.get("params"), dict) and n["params"].get("noPush")): _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
 
 def _actor(uid: str) -> str | None:
     """Whose request this is, when it tells somebody else: their name may stand in the words, so a stored letter is found when they are erased. What the clock does has nobody."""

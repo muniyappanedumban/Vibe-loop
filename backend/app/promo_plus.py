@@ -28,7 +28,7 @@ IP_LIMITS.setdefault("site_visit", (120, 60))
 MKT = perm("marketing")
 NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")
 OWN_ONLY = ("signin", "profile", "business")      # owner 16 Dec: on a person's or a business's own page only our own promotions, after their content
-SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome")      # = promotions.SHOP_SURFACES; each starts OFF, switched by its places (shop_banners.save_slots)
+SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome", "shophood")      # = promotions.SHOP_SURFACES; each starts OFF, switched by its places (shop_banners.save_slots)
 WEB_SURFACES = ("web", "landing", "adsmgr", "signin")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")
@@ -42,6 +42,7 @@ class Frame(BaseModel):
 
 class Billing(BaseModel):
     mode: str = Field(default="free", pattern="^(free|paid)$"); dailyPaise: int = Field(default=0, ge=0, le=10**10); totalPaise: int = Field(default=0, ge=0, le=10**11)
+    per1000Paise: int = Field(default=0, ge=0, le=10**9)      # our own price for 1,000 views, for planning: with it the promotion stops when its views are worth the total. Nothing is charged
 
 class SegPlus(BaseModel):
     langs: list[str] = Field(default_factory=list, max_length=22); platforms: list[str] = Field(default_factory=list, max_length=3)
@@ -76,7 +77,7 @@ def validate(db: Session, b) -> None:
         raise HTTPException(400, "Website places show to visitors who aren't signed in: no audience rules there")
 
 
-SITE_PAGES = ("home", "hush", "glow", "raji")      # pages of the public website with a place for one promotion
+SITE_PAGES = ("home", "hush", "glow", "raji", "features", "products", "creators", "business", "advertisers", "about")      # pages of the public website with a place for one promotion
 MOST_DAYS = 60      # a yearly promotion is a festival or a season, not the whole year
 
 def window(p, now: int) -> tuple[int | None, int | None]:
@@ -180,12 +181,18 @@ def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, ser
         if about(db, u).get("gender") != seg["gender"]: return False      # only what the person told us; unknown never matches
     if seg.get("installed", "all") != "all" and installed != seg["installed"]: return False
     if not often_ok(db, s, p, u, now): return False
-    if (cap := seg.get("totalCap")):
+    if (cap := most_views(p)):
         if p.id not in served_total:
             from .promotions import PromotionEvent
             served_total[p.id] = db.scalar(select(func.count()).select_from(PromotionEvent).where(PromotionEvent.promotion_id == p.id, PromotionEvent.type == "serve")) or 0
         if served_total[p.id] >= cap: return False
     return True
+
+def most_views(p) -> int:
+    """The smaller of the limit on views and what the planned total pays for at our own price; 0 = no limit."""
+    b = (p.style or {}).get("billing") or {}; n = (p.segment or {}).get("totalCap") or 0
+    planned = b["totalPaise"] * 1000 // b["per1000Paise"] if b.get("mode") == "paid" and b.get("totalPaise") and b.get("per1000Paise") else None
+    return n if planned is None else max(1, min(n or planned, planned))
 
 def often_ok(db: Session, s: dict, p, u: M.User, now: int) -> bool:
     from .promotions import PromotionEvent as E

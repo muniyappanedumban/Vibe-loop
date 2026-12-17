@@ -11,7 +11,7 @@ import { date, dateTime, inr } from '../../lib/locale';
 import { pickMany } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
 import { canSend, caseNow, casesInOrder, MOST_PHOTOS, type CaseNow, type ShopCase as One, type ShopCaseFull } from '../../lib/shopCaseRules';
-import { mediaUri } from '../Studio';
+import { mediaUri } from '../../lib/mediaUri';
 
 const failed = (e: any): string => e?.message ?? $t('app.shop.failed', 'That didn’t work. Try again.');
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };

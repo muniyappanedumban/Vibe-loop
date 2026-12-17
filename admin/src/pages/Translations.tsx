@@ -3,18 +3,19 @@
 import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, downloadCsv, useApi } from '../api';
+import { csvParts } from '../csvParts';
 import LangReviewCard from './LangReviewCard';
 
-type Overview = { keys: number; packsOn: boolean; languages: { lang: string; on: boolean; texts: number; translatedPct: number; reviewedPct: number; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
+type Overview = { keys: number; packsOn: boolean; languages: { lang: string; waits?: boolean; on: boolean; texts: number; translatedPct: number; reviewedPct: number; translated: number; total: number; missing: number; machine: number; coverage: number | null; source: string; reviewed: boolean }[] };
 const NAMES: Record<string, string> = { as: 'Assamese', bn: 'Bengali', brx: 'Bodo', doi: 'Dogri', gu: 'Gujarati', hi: 'Hindi', kn: 'Kannada', ks: 'Kashmiri', kok: 'Konkani', mai: 'Maithili', ml: 'Malayalam', mni: 'Manipuri', mr: 'Marathi', ne: 'Nepali', or: 'Odia', pa: 'Punjabi', sa: 'Sanskrit', sat: 'Santali', sd: 'Sindhi', ta: 'Tamil', te: 'Telugu', ur: 'Urdu' };
-type Row = { key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean; status?: string | null; renamed?: boolean };
+type Row = { draft?: string | null; key: string; english: string | null; text: string | null; missing: boolean; unknownKey?: boolean; status?: string | null; renamed?: boolean };
 
 export function Translations() {
   const { Card, Pill } = KIT;
   const ov = useApi<Overview>('/admin/i18n');
-  const [lang, setLang] = useState<string | null>(null); const [onlyMissing, setOnlyMissing] = useState(true);
-  const rows = useApi<{ rows: Row[] }>(lang ? `/admin/i18n/${lang}` : null);
+  const [lang, setLang] = useState<string | null>(null); const [onlyMissing, setOnlyMissing] = useState(true); const [every, setEvery] = useState(false); const [by, setBy] = useState('');
+  const rows = useApi<{ rows: Row[]; total?: number }>(lang ? `/admin/i18n/${lang}${every ? `?every=1&missing=${onlyMissing ? 1 : 0}` : ''}` : null);
   const [edit, setEdit] = useState<Record<string, string>>({}); const [csv, setCsv] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<string>) => { try { setMsg(await fn()); ov.reload(); rows.reload(); } catch (e) { setMsg((e as Error).message); } };
   return (
@@ -32,16 +33,17 @@ export function Translations() {
                   if (on && l.reviewedPct < 100 && !await sure(`${NAMES[l.lang] ?? l.lang}: ${l.reviewedPct}% of the texts are checked by a person. The rest show in English. Turn it on?`)) return 'Not changed';
                   await api(`/admin/languages/${l.lang}`, { method: 'PUT', body: { on } }); return `${NAMES[l.lang] ?? l.lang} is ${on ? 'on' : 'off'}`; }); }} /></td>
                 <td>{l.translatedPct}%</td><td>{l.reviewedPct}%</td><td>{l.translated}/{l.total} <Pill tone={(l.coverage ?? 0) >= 0.9 ? 'green' : (l.coverage ?? 0) > 0 ? 'amber' : 'red'}>{Math.round((l.coverage ?? 0) * 100)}%</Pill></td>
-                <td>{l.missing}</td><td className="small">{l.source}{l.machine ? ` · ${l.machine} machine` : ''} {l.reviewed ? <Pill tone="green">reviewed</Pill> : <Pill tone="amber">needs review</Pill>}
+                <td>{l.missing}</td><td className="small">{l.waits ? <Pill tone="amber">Waits for a translator</Pill> : l.source}{l.machine ? ` · ${l.machine} machine` : ''} {l.reviewed ? <Pill tone="green">reviewed</Pill> : l.waits ? null : <Pill tone="amber">needs review</Pill>}
                   <button className="btn sm ghost" onClick={() => go(async () => { let reviewer = ''; if (!l.reviewed) { reviewer = (await ask(`Native reviewer for ${l.lang} (full name). Only mark reviewed after a native speaker checked every string.`) ?? '').trim(); if (reviewer.length < 2) return 'Not marked: a native reviewer name is required'; if (!await sure(`Confirm ${reviewer} is a native ${l.lang} speaker who reviewed this language?`)) return 'Cancelled'; } await api(`/admin/i18n/${l.lang}/meta`, { method: 'PUT', body: { reviewed: !l.reviewed, ...(l.reviewed ? {} : { source: 'native', reviewer, native: true }) } }); return `${l.lang}: ${l.reviewed ? 'marked needs review' : 'marked reviewed'}`; })}>{l.reviewed ? 'Unmark' : 'Mark reviewed'}</button></td><td><button className={'btn sm ' + (lang === l.lang ? 'prism' : 'ghost')} onClick={() => { setLang(l.lang); setEdit({}); }}>Edit</button></td></tr>))}</tbody></table></>)}
       </Card>
       {lang ? <LangReviewCard lang={lang} /> : null}
       {lang ? (
         <Card title={`Strings · ${lang}`} extra={<label className="small"><input type="checkbox" checked={onlyMissing} onChange={e => setOnlyMissing(e.target.checked)} /> Missing only</label>}>
+          {lang !== 'en' ? <p className="small"><label><input type="checkbox" checked={every} onChange={e => setEvery(e.target.checked)} /> Every text of the app, not only menus and buttons</label>{every && rows.data?.total !== undefined ? <span className="muted"> {rows.data.rows.length} of {rows.data.total.toLocaleString('en-IN')} here. The file has them all.</span> : null}</p> : null}
           {!rows.data ? <p className="muted">{rows.error ?? 'Loading…'}</p> : (
             <table><thead><tr><th>Key</th><th>English</th><th>Translation</th></tr></thead>
               <tbody>{rows.data.rows.filter(r => !onlyMissing || r.missing).map(r => (
-                <tr key={r.key}><td className="small"><code>{r.key}</code>{r.unknownKey ? <Pill tone="amber">not in catalogue</Pill> : null}{r.status === 'machine' ? <Pill tone="amber">machine</Pill> : null}{r.renamed ? <Pill tone="green">renamed</Pill> : null}</td><td className="small">{r.english ?? '—'}</td>
+                <tr key={r.key}><td className="small"><code>{r.key}</code>{r.unknownKey ? <Pill tone="amber">not in catalogue</Pill> : null}{r.status === 'machine' ? <Pill tone="amber">machine</Pill> : null}{r.renamed ? <Pill tone="green">renamed</Pill> : null}</td><td className="small">{r.english ?? '—'}{r.draft ? <><br /><span className="muted">Machine draft: {r.draft}</span></> : null}</td>
                   <td><input style={{ width: '100%' }} value={edit[r.key] ?? r.text ?? ''} onChange={e => setEdit({ ...edit, [r.key]: e.target.value })} /></td></tr>))}</tbody></table>)}
           <div className="row mt">
             <button className="btn sm prism" disabled={!Object.keys(edit).length} onClick={() => go(async () => {
@@ -52,10 +54,15 @@ export function Translations() {
               const q = (s: string | null) => `"${(s ?? '').replace(/"/g, '""')}"`;
               const text = ['key,english,text', ...r.rows.map(x => [x.key, x.english, x.text].map(q).join(','))].join('\n');
               const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = `strings-${lang}.csv`; a.click(); return 'CSV downloaded'; })}>Download CSV</button>
+            {lang !== 'en' ? <button className="btn sm ghost" onClick={() => go(async () => { await downloadCsv(`/admin/i18n/${lang}/export.csv?every=1`, `all-texts-${lang}.csv`); return 'File with every text downloaded'; })}>Every text, as a file</button> : null}
           </div>
-          <p className="muted small mt">Import: paste a CSV with key,text (or the downloaded key,english,text). Empty text leaves a string as is; one bad row and nothing is saved.</p>
+          <p className="muted small mt">Import: paste a CSV with key,text (or the downloaded key,english,text). Empty text leaves a string as is; one bad row and nothing is saved (a big file goes in parts; the parts before a bad one stay).</p>
+          {lang !== 'en' ? <p className="small"><label>Who wrote these words? <select value={by} onChange={e => setBy(e.target.value)}><option value="">Choose</option><option value="reviewed">A person who speaks the language</option><option value="machine">A machine. They are marked as machine until a person reads them</option></select></label></p> : null}
+          <p className="small"><label>From a file <input type="file" accept=".csv,text/csv" onChange={e => { const f = e.target.files?.[0]; if (f) void f.text().then(setCsv); }} /></label></p>
           <textarea rows={5} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
-          <div className="row mt"><button className="btn sm ghost" disabled={csv.trim().length < 3} onClick={() => go(async () => { const r = await api<{ changed: number }>(`/admin/i18n/${lang}/import`, { method: 'POST', body: { csv } }); setCsv(''); return `Imported ${r.changed} strings`; })}>Import CSV</button></div>
+          <div className="row mt"><button className="btn sm ghost" disabled={csv.trim().length < 3 || (lang !== 'en' && !by)} onClick={() => go(async () => { const parts = csvParts(csv); let n = 0;
+            for (const [i, part] of parts.entries()) { try { n += (await api<{ changed: number }>(`/admin/i18n/${lang}/import`, { method: 'POST', body: { csv: part, status: by || 'reviewed' } })).changed; } catch (e) { if (!i) throw e; throw new Error(`Part ${i + 1} of ${parts.length} was not saved: ${(e as Error).message}. ${n} texts before it are saved.`); } }
+            setCsv(''); return `Imported ${n} strings`; })}>Import CSV</button></div>
         </Card>) : null}
     </div>
   );

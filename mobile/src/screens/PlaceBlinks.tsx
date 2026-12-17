@@ -7,7 +7,7 @@ import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn } from '../components/UI';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 
 export function PlaceBlinks({ navigation, route }: any) {
   const on = useConfig(x => (x.cfg.features as any).placeBlinks === true); const name: string = String(route?.params?.name ?? '').slice(0, 120);

@@ -87,7 +87,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     credited = SC.paid_back(db, o, r)
     case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
     if case: _RR.close(db, case, r, a.handle)
-    audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
+    audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Paid back in service credits. No money is sent." if credited else "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
 
@@ -128,8 +128,10 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
         if o.kind == "myday" and o.status == "refunded":
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)      # what the order bought in My Day ends with a full refund
-        if o.kind == "shop_fee" and o.status == "refunded":
+        if o.kind in ("shop_fee", "lift_fee") and o.status == "refunded":
             from .shop_pay import fee_returned; fee_returned(db, o)
+        if o.kind in ("join_fee", "join_second", "edition_fee") and o.status == "refunded":
+            from .join_fee import money_gone; money_gone(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":

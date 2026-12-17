@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap", "Parking")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLines": ["travel", "travelMap"], "travelLive": ["travel", "travelMap", "travelLines"], "travelBookLinks": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Orders")}, "oneTapDeals": ["oneTap", "businessBuzz"]}      # deals are the offers shops publish with businessBuzz
@@ -176,6 +176,8 @@ META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses
 META["resumeScreen"] = ("core", "vibeloop4", "normal", [])
 META["callScreenShare"] = ("hush", "vibeloop4", "normal", ["callsV2"])
 META["nearCopies"] = ("core", "vibeloop7", "normal", [])     # R71 near_copies.py
+META["sameVideo"] = ("core", "vibeloop7", "normal", [])     # M8, also near_copies.py
+META["qualifiedViews"] = ("glow", "vibeloop7", "money", ["watchEvents"])     # view_quality.py
 META["digestHour"] = ("glow", "vibeloop7", "normal", [])     # R71 notif_rules.py: the daily bundle at their usual reading time
 META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.py
 META["businessPlans"] = ("core", "vibeloop7", "normal", [])     # R153
@@ -250,7 +252,7 @@ META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #3
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
 META["rjiPricesLimits"] = ("core", "vibeloop5", "money", ["rji"])
 META["creditsLow"] = ("money", "vibeloop5", "normal", ["money"]); META["planPause"] = ("money", "vibeloop5", "normal", ["money"]); META["buyerGstin"] = ("money", "vibeloop5", "normal", ["money"]); META["debitNotes"] = ("money", "vibeloop5", "money", ["money"])
-META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"])      # notices about a payment, OFF
+META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"]); META["ownBills"] = ("core", "vibeloop5", "normal", []); META.update({k: ("core", "vibeloop5", "normal", ["ownBills"]) for k in ("ownBillsFiles", "ownBillsOffice", "ownBillsShare")})      # notices about a payment, OFF
 META["proformaInvoice"] = ("money", "vibeloop5", "money", [])      # proforma invoice before paying, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
@@ -335,7 +337,7 @@ META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
 META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
 META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
 META.update({"motionLibrary": ("glow", "vibeloop3", "normal", ["studioFx"])})   # R132 screen 23
-META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
+META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "studioProjects": ("glow", "vibeloop2", "normal", ["studioJobs"]), "studioSmart": ("glow", "vibeloop2", "normal", ["studioProjects"]), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
 META.update({"studioWrite": ("glow", "vibeloop3", "normal", ["aiLabels"])})   # R132 writing help
 META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
@@ -381,6 +383,7 @@ META.update({"callFilters": ("hush", "vibeloop5", "normal", ["calls"])})   # own
 META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own district
 META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
 META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one
+META.update({"adStoryPages": ("glow", "vibeloop3", "normal", ["ads"])})   # story ads of several pages
 META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
 META.update({k: ("glow", "vibeloop7", "normal", ["adsManager"]) for k in ("adEnquiries", "adArea")})     # R153
 META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app
@@ -397,6 +400,7 @@ META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduled
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
+META.update({"adminFindById": ("core", "vibeloop1", "normal", [])})   # REST_23 P: the admin search bar opens an account or order by its ID (staff)
 META.update({"keyNotices": ("core", "vibeloop4", "normal", [])})   # REST_23 K: a notice before the last day of a key (staff)
 META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders

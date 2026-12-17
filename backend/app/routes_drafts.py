@@ -30,6 +30,7 @@ from .security import current_user
 router = APIRouter()
 BASE["features"].setdefault("draftsManage", False); META.setdefault("draftsManage", ("glow", "vibeloop7", "normal", ["drafts"]))      # R187 §17: name and copy a draft, OFF
 MAX_BODY = 64 * 1024
+MAX_PROJECT = 256 * 1024      # a project of the joined editor holds every cut, caption and sound
 ID_RE = re.compile(r"^[\w-]{3,40}$")
 
 
@@ -75,7 +76,7 @@ def _clean(body: dict) -> tuple[dict, str]:
     if isinstance(b.get("media"), list): b["media"] = [m for m in b["media"] if isinstance(m, dict) and str(m.get("url", "")).startswith("/media/")][:20]
     if isinstance(b.get("clips"), list): b["clips"] = [{**c, "url": plain(c.get("url"))} for c in b["clips"] if isinstance(c, dict)][:200]
     raw = json.dumps(b, ensure_ascii=False)
-    if len(raw.encode()) > MAX_BODY: raise HTTPException(413, "Draft is too large (64 KB max)")
+    if len(raw.encode()) > (MAX_PROJECT if b.get("v") == 2 else MAX_BODY): raise HTTPException(413, "This project is too big. Make a second one for the rest" if b.get("v") == 2 else "Draft is too large (64 KB max)")
     title = str(b.get("draftName") or b.get("text") or b.get("caption") or b.get("title") or "").strip().replace("\n", " ")[:120]
     return b, title
 
@@ -85,6 +86,9 @@ def _studio(db: Session, u: M.User, body: dict):
     from .realtime import feature
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     urls = [c.get("url") for c in body.get("clips") or []]
+    if body.get("v") == 2:
+        if feature(db, u, "studioProjects") is not True: raise HTTPException(404, "Not available")
+        urls += [f.get("url") if isinstance(f, dict) else None for f in body.get("files") or []] + [i["src"] for t in body.get("tracks") or [] if isinstance(t, dict) for i in t.get("items") or [] if isinstance(i, dict) and i.get("src")]
     ids = {x[7:].split(".")[0] for x in urls if isinstance(x, str) and x.startswith("/media/")}
     if any(not isinstance(x, str) or not x.startswith("/media/") for x in urls): raise HTTPException(400, "Upload every clip before saving the project")
     mine = set(db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.owner_id == u.id))) if ids else set()
@@ -110,6 +114,9 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
     if d:
         if b.baseVersion is not None and b.baseVersion < d.version and not b.force:
             return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d, db)}, status_code=409)
+        if b.kind == "studio":
+            from .studio_project import keep
+            keep(db, d)
         d.kind, d.body, d.title, d.version, d.updated_at, d.device = b.kind, body, title, d.version + 1, M.now_ms(), b.device
     else:
         n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id, (Draft.kind == "studio") == (b.kind == "studio"))) or 0
@@ -149,4 +156,7 @@ def copy_draft(did: str, u: M.User = Depends(current_user), db: Session = Depend
 def delete_draft(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     d = db.get(Draft, did[:40])
     if not d or d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    if d.kind == "studio":
+        from .studio_project import forget
+        forget(db, d.id)
     db.delete(d); db.commit(); return {"ok": True}
