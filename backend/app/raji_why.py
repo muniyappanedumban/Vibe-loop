@@ -135,7 +135,7 @@ HOW = [(re.compile(r"\bhow\b.{0,30}\b(?:pay|payment|use)\b.{0,20}\b(?:with |by |
        (re.compile(r"\bhow\b.{0,30}\b(?:pay|payment|use)\b.{0,20}\bupi\b", re.I), "On the payment page choose UPI, pick your UPI app and approve it there. You type your UPI PIN only inside your UPI app, never in LoopVib and never to me."),
        (re.compile(r"\bhow\b.{0,30}\b(?:pay|payment|use)\b.{0,20}\bcard\b", re.I), "On the payment company's own page choose Card and type the details there. LoopVib never sees your card number, and you should never send it in a chat."),
        (re.compile(r"\bhow (?:do|can|to)\b.{0,12}\b(?:i )?(?:pay|check ?out)\b|\bwhich (?:payment methods?|ways? (?:can i|to) pay)\b", re.I), "Tap the Pay button on what you are buying. The payment page shows the ways to pay that work for it. It counts as paid only when the payment company confirms it, not when a page says so.")]
-SECRET = re.compile(r"\b(?:cvv|upi ?pin|m?pin(?!\s?code)|otp|net ?banking password|bank password)\b\s*(?:is|:|=|-)?\s*\d{3,8}\b|\b(?:\d[ -]?){13,19}\b", re.I)
+SECRET = re.compile(r"\b(?:cvv|upi ?pin|m?pin(?!\s?code)|otp|net ?banking password|bank password)\b\s{0,9}(?:(?:is|:|=|-)\s{0,9})?\d{3,8}\b|\b(?:\d[ -]?){13,19}\b", re.I)
 NEVER = "Please don't send me a card number, CVV, UPI PIN, bank password or code. I never ask for them and I don't use them. If somebody asks you for one, it is a fraud."
 
 def _line(o: dict) -> str:
