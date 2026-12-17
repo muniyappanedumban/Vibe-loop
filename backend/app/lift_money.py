@@ -41,6 +41,12 @@ def _line(db: Session, kind: str, uid: str | None, service: str, state: str | No
 def person_fee(db: Session, u: M.User, service: str, price: int | None, state: str | None, district: str | None) -> dict | None:
     return _line(db, "person", u.id, service, state, district, base=price or 0)
 
+def less(db: Session, u: M.User, f: dict, service: str, state: str | None, district: str | None, code: str | None = None, hold: bool = False) -> dict:
+    """The fee with the best offer or the typed code on it (code_desk): {amount, gst, offer, off}. The GST goes down with it. Never the fare."""
+    from .code_desk import lift_off
+    off, oid = lift_off(db, u, service, state, district, f["amount"], code, hold) if f["amount"] else (0, None); n = f["amount"] - off
+    return {"amount": n, "gst": MO.half_up(f["gst"] * n, f["amount"]) if f["amount"] else 0, "offer": oid, "off": off}
+
 def _plan(db: Session, uid: str, vehicle: str | None = None):
     """The driver's plan that runs, if it is for this vehicle."""
     use = SP.plan_now(db, uid, "driver", None); pl = db.get(S.ShopPlan, use.plan_id) if use else None
@@ -78,6 +84,10 @@ def _page(db: Session, u: M.User, f: F, words: str) -> dict:
 
 def _row(db: Session, once: str, **v) -> F:
     insert_once(db, F, once=once, **v); return db.scalar(select(F).where(F.once == once).with_for_update().execution_options(populate_existing=True))
+
+def note_offer(db: Session, u: M.User, o: LO, f: dict) -> None:
+    """Which offer this lift used, on the fee's own row: so it counts once, and is free again when the fee goes back. Nothing left to pay: the row is done."""
+    if f.get("offer"): r = _row(db, f"person:{o.id}", kind="person", who_id=u.id, order_id=o.id, amount=f["amount"], gst=f["gst"], why=f"offer:{f['offer']}:{f['off']}"); r.state = r.state if f["amount"] else "paid"; db.flush()
 
 def start_pay(db: Session, u: M.User, o: LO) -> dict:
     """The person's fee, before the order is sure. The row is there before the payment page is."""
@@ -122,6 +132,7 @@ def on_step(db: Session, o: LO, old: str) -> None:
         f = db.scalar(select(F).where(F.once == f"person:{o.id}").with_for_update().execution_options(populate_existing=True))
         if not f: return
         if f.state == "due": _set(f, "ended", "The lift wasn't booked"); return      # a payment that still comes goes back by itself (on_paid)
+        if f.state == "paid" and not f.amount: _set(f, "back", "The lift was cancelled") if _back(db, o) else None; return      # an offer paid all of it: nothing to send, the offer is free again
         if f.state == "paid" and (why := _back(db, o)):
             _set(f, "back", why); SP.start_refund(db, f.ref, f.amount, why)
             db.add(M.Notice(user_id=f.who_id, kind="payment", title="Your lift fee goes back", body=f"{why}. ₹{PA.rupees(f.amount)} goes back the way it was paid.", route="LiftOrder", params={"id": o.id})) if f.who_id else None
@@ -267,7 +278,5 @@ def _see(db: Session, o: M.Order):
     """From the payment of a fee to what it was for (order_open.py). The driver said yes before the fee is asked, so nobody is waited for."""
     f = db.get(F, o.ref_id)
     return None if not f else ("LiftOrder", {"id": f.order_id}, None) if f.kind == "person" else ("LiftVehicles", {}, None) if f.kind == "open" else ("LiftWork", {}, None)
-try:
-    from .order_open import SEE as _SEE
-    _SEE[KIND] = _see
+try: __import__("app.order_open", fromlist=["SEE"]).SEE[KIND] = _see
 except ImportError: pass

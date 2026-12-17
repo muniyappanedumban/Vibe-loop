@@ -166,15 +166,20 @@ def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
 
 def check_offer(r: dict, own: bool) -> dict:
     """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
-    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson", "budget", "groups", "firstOnly", "for"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
     for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
         if r.get(k) is not None: whole(r[k], k, 1, most)
     if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
+    if r.get("budget") is not None: whole(r["budget"], "Budget", 1, MOST * 100)
+    if r.get("for") not in (None, "shop", "lift") or (own and r.get("for") == "lift") or (r.get("for") == "lift" and r.get("freeDelivery") is True): raise HTTPException(422, "An offer is for the shop, or for LoopVib's fee of a lift")
+    if r.get("groups") is not None:
+        from . import people_groups as G
+        if not isinstance(r["groups"], list) or not 0 < len(r["groups"]) <= 20 or not all(isinstance(k, str) and G.valid(k) for k in r["groups"]): raise HTTPException(422, "Choose the groups from the list, like plan:plus or creator:*")
     if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
     sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service"} | (set() if own else {"store", "person", "brand", "plan"})
     if not isinstance(sc, dict) or set(sc) - may: raise HTTPException(422, "Unknown place or group")
     if any(not (isinstance(v, str) or (isinstance(v, list) and 0 < len(v) <= 500 and all(isinstance(x, str) for x in v))) for v in sc.values()): raise HTTPException(422, "Choose the places from the list")
-    return {k: v for k, v in {**r, "freeDelivery": r.get("freeDelivery") is True, "scope": sc}.items() if v is not None}
+    return {k: v for k, v in {**r, "freeDelivery": r.get("freeDelivery") is True, "firstOnly": True if r.get("firstOnly") is True else None, "scope": sc}.items() if v is not None}
 
 def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, code: str | None) -> tuple[dict | None, int, int]:
     """One offer for each store's part: the one that saves most. An offer with a code counts only when the buyer typed it."""
@@ -183,6 +188,7 @@ def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, 
         if o.get("code") and o["code"] != code: continue
         usable = o.get("on") is True and _live(o, at) and fits(o.get("scope"), where) and goods >= (o.get("leastOrder") or 0) and (o.get("left") is None or o["left"] > 0)
         free = delivery if usable and o.get("freeDelivery") else 0; n = offer_off(o, goods, where, at)
+        if o.get("room") is not None and n + free > o["room"]: continue      # more than its budget still has: never a part of it without saying so
         if n + free > best[1] + best[2]: best = (o, n, free)
     return best
 

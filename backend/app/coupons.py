@@ -41,7 +41,7 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
     code = code.strip().upper(); r = None
     if CODE.fullmatch(code): r = db.get(M.KV, (NS, code), with_for_update=True if hold else None, populate_existing=True)
     now = M.now_ms(); v = r.value if r else None
-    if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
+    if not v or v["endedAt"] or v.get("pausedAt") or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
     if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
     if v.get("people") and u.handle.lower() not in v["people"]: raise HTTPException(409, NO)      # the same words as for a code that doesn't exist
     if amount < v.get("minPrice", 0): raise HTTPException(409, f"This code is for plans from ₹{v['minPrice'] / 100:g}")
@@ -107,6 +107,8 @@ def every(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_d
 def add(b: CouponIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     from . import makerchecker as MC
     if db.get(M.KV, (NS, b.code)): raise HTTPException(409, "This code exists already. A code is never changed: end it and make another")
+    from .code_desk import free_or_409
+    free_or_409(db, b.code)
     if bad := [i for i in b.plans if not db.get(M.Plan, i)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad[:5])}")
     if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
     if (g := MC.gate(db, a, "policy", "coupons.add", b.model_dump(), 0, f"{b.code}: " + (f"{b.percent}% off" if b.percent else f"₹{b.amount / 100:g} off") + f", {b.max or 'no limit of'} uses" + (f", at most ₹{b.maxOff / 100:g}" if b.maxOff else "") + (f", from ₹{b.minPrice / 100:g}" if b.minPrice else "") + (", first plan only" if b.firstOnly else "") + (f", {len(b.people)} people" if b.people else ""), always=True)): return g
@@ -174,6 +176,8 @@ def ad_add(b: AdCouponIn, a: M.User = Depends(perm("finance")), db: Session = De
     from . import makerchecker as MC
     ad_on(db)
     if db.get(M.KV, (ADNS, b.code)): raise HTTPException(409, "This code exists already. A code is never changed: end it and make another")
+    from .code_desk import free_or_409
+    free_or_409(db, b.code)
     if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
     if (g := MC.gate(db, a, "policy", "coupons.ad_add", b.model_dump(), b.amount * b.max, f"ad credit {b.code}: ₹{b.amount / 100:g} × {b.max} uses = ₹{b.amount * b.max / 100:g}", always=True)): return g
     db.add(M.KV(ns=ADNS, key=b.code, value={**b.model_dump(exclude={"code"}), "budget": b.amount * b.max, "used": 0, "given": 0, "by": a.handle, "at": M.now_ms(), "endedAt": None}))
@@ -201,7 +205,7 @@ def redeem(b: PromoIn, req: Request, u: M.User = Depends(current_user), db: Sess
     adv = my_adv(db, u); code = b.code.strip().upper(); r = None
     if CODE.fullmatch(code): r = db.get(M.KV, (ADNS, code), with_for_update=True, populate_existing=True)      # the last use is given once
     now = M.now_ms(); v = r.value if r else None
-    if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"]: raise HTTPException(409, NO)
+    if not v or v["endedAt"] or v.get("pausedAt") or not v["startAt"] <= now < v["endAt"]: raise HTTPException(409, NO)
     if v.get("verifiedOnly", True) and adv.status != "verified": raise HTTPException(409, NO)      # one answer for every refusal: a code's existence isn't confirmed (vibeloop2 LOW 2)
     if v["used"] >= v["max"] or v["given"] + v["amount"] > v["budget"]: raise HTTPException(409, NO)
     e = wallet_add(db, adv.id, "promo", v["amount"], idem=f"promo:{code}:{adv.id}", note=f"promo code {code} (ad spend only)")

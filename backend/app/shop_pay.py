@@ -740,6 +740,8 @@ def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.Sh
     from sqlalchemy.exc import IntegrityError
     rule = MO.check_offer(b.rule, own=store_id is not None); now = M.now_ms(); a = b.fromAt or now
     if b.untilAt is not None and b.untilAt <= max(a, now): raise HTTPException(422, "It ends before it starts")
+    from .code_desk import free_or_409
+    free_or_409(db, b.code)
     x = S.ShopOffer(store_id=store_id, code=b.code.upper() if b.code else None, name=b.name.strip(), text=b.text.strip(), rule=rule, from_at=a, until_at=b.untilAt, most_uses=b.mostUses, state=state)
     try:
         with db.begin_nested(): db.add(x); db.flush()
@@ -811,7 +813,7 @@ def loop(stop) -> None:
             with SessionLocal() as db: sweep(db)
         except Exception: log.exception("shop money clock")
 
-from . import shop_pay_desks, shop_banner_money  # noqa: E402,F401  the admin's desks, and the prices of banners
+from . import shop_pay_desks, shop_banner_money, code_desk  # noqa: E402,F401  the admin's desks, and the prices of banners
 
 
 # ---------------------------------------------------------------- from a payment back to the same order (order_open.py, vibeloop6)
@@ -822,7 +824,5 @@ def _see_plan(db: Session, o: M.Order):
     return ("ShopPlans", {"side": pl.side, **({"id": use.store_id} if use.store_id else {})}, None) if pl else None
 def _see_wallet(db: Session, o: M.Order): return "ShopPlans", {"side": "driver" if (o.note or "").startswith("driver:") else "store"}, None
 def _see_banner(db: Session, o: M.Order): b = db.get(S.ShopBanner, o.ref_id); return ("ShopMyBanners", {"id": b.store_id}, None) if b else None
-try:
-    from .order_open import SEE as _SEE
-    _SEE.update({"shop_order": _see_order, "shop_fee": _see_plan, "shop_wallet": _see_wallet, "shop_banner": _see_banner})
+try: __import__("app.order_open", fromlist=["SEE"]).SEE.update({"shop_order": _see_order, "shop_fee": _see_plan, "shop_wallet": _see_wallet, "shop_banner": _see_banner})
 except ImportError: pass      # the payment page without "See your order"

@@ -37,7 +37,8 @@ def kinds_json(db: Session) -> list[dict]:
 
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
-    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows); out = []
+    from .code_desk import not_for
+    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows) - not_for(db, u.id, rows); out = []
     for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.id.in_(live)).order_by(S.ShopOffer.at.desc()).limit(50)):
         s = db.get(ST, o.store_id) if o.store_id else None
         if s and (s.state != "open" or B.seller_gone(db, u, s)): continue

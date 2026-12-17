@@ -39,6 +39,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         pt["json"]["lines"].append({"id": x.get("id") or "", "productId": x["productId"], "variantId": x["variantId"] or None, "name": p.title, "variant": v.name if v else None, "picture": (v.picture if v and v.picture else (i.pictures or [None])[0] if i else None), "qty": x["qty"],
                                     "price": price or 0, "was": L.was(i, p, v, price) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
         if i: pt["store"] = s; pt["lines"].append({"item": i, "product": p, "variant": v, "qty": x["qty"], "price": price, "key": x.get("id") or f"{p.id}:{x['variantId']}"}); pt["json"]["noReturn"] += [p.title] if i.no_return else []
+    from .code_desk import not_for
     from .shop_pay import may_sell, sold
     ask, rules = [], B.fee_rules(db); where = {"person": u.id, **({"pin": addr.pin, "city": addr.district, "state": addr.state_code} if addr else {})}
     for sid, pt in parts.items():
@@ -61,7 +62,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
     if not sold(db, u, "shop_fee"): rules = [r for r in rules if r["kind"] != "buyer_fee"]      # our own fee is not seen and not taken while its payment is off
-    offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []; gone_for_me = B.used_up(db, u.id, offers); offers = [o for o in offers if o["id"] not in gone_for_me]
+    offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []; gone_for_me = B.used_up(db, u.id, offers) | not_for(db, u.id, offers); offers = [o for o in offers if o["id"] not in gone_for_me]
     q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])
     costs = [{"key": "goods", "name": "Products", "amount": q["goods"] if q else goods}]
     if q:
