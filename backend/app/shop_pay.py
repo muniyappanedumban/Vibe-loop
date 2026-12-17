@@ -27,6 +27,7 @@ from sqlalchemy import BigInteger, cast, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA
+from .shop_more import own
 from .db import get_db
 from .kvutil import insert_once, kv_lock, kv_put
 from .ratelimit import write_limit
@@ -157,6 +158,7 @@ def closing(db: Session, uid: str) -> None:
 def _good(db: Session, uid: str, side: str, store_id: str | None) -> str | None:
     v, Side_ = settings(db), side.capitalize()
     if (n := MO.left(wallet(db, uid, side))) < 0 and v["stopOwing"]: return f"Pay the ₹{PA.rupees(-n)} that is still owed first"
+    if store_id and store_id in own(db): return None      # a store of our own pays itself nothing
     if v[f"needPlan{Side_}"] and sold(db, uid, "shop_fee") and not plan_now(db, uid, side, store_id): return "Choose a plan first"
     if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet") and sold(db, uid, "shop_wallet"):
         m = MO.may_open(wallet(db, uid, side), True, v[f"smallest{Side_}"])
@@ -390,7 +392,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     from .shop_base import gst_no
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
     fee = _fee(o) if first else None; b = buyer_gst.of(db, o.buyer_id)
-    sellers = {s.id: {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
+    sellers = {s.id: _ours(db) if s.id in own(db) else {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
     part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
         whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] == "packing" or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]

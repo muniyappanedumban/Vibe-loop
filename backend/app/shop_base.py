@@ -92,6 +92,10 @@ def seller_gone(db: Session, u: M.User | None, s: S.ShopStore) -> bool:
 
 def gst_no(db: Session, s: S.ShopStore) -> str | None:
     from .models_ads import Advertiser
+    from .shop_more import own
+    if s.id in own(db):
+        from .shop_pay import _ours
+        return _ours(db)["gstin"]
     a = db.get(Advertiser, s.advertiser_id) if s.advertiser_id else None; return (a.tax_id or None) if a else None
 
 def where_pin(db: Session, pin: str) -> dict:

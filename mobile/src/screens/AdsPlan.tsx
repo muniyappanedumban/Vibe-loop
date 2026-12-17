@@ -72,7 +72,7 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
           <Text style={T.h2}>{o.price.display}<Text style={T.small}> / {o.period}</Text></Text>
           {o.price.gstIncluded ? <Text style={T.small}>{$t(K + 'gst', 'GST inside: ₹{a} ({p}%)').replace('{a}', (o.price.gstIncluded / 100).toFixed(2)).replace('{p}', String(o.price.gstPercent))}</Text> : null}
           {o.perks.map(x => <Text key={x} style={[T.small, { marginTop: 4 }]}>{x}</Text>)}
-          <PlanBuy planId={o.id} onBuy={b => { void checkout('/money/subscribe', b, show).then(load); }} /></Card>)}
+          <PlanBuy planId={o.id} price={o.price.display} onBuy={b => { void checkout('/money/subscribe', b, show).then(load); }} /></Card>)}
       </> : null}
       <Btn kind="ghost" title={$t(K + 'free', 'Your campaigns, results and bills')} onPress={() => navigation.navigate('Business')} style={{ marginTop: S.md }} />
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'always', 'Looking, pausing and stopping are always open, without a plan.')}</Text>

@@ -3939,10 +3939,22 @@
     "name": "My bills: for the office",
     "line": "Mark bills the office pays and make a list of them with the company name and GST number."
   },
-  "transactions": {"name": "Transactions", "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."},
-  "billPhoto": {"name": "Bills: as a picture", "line": "Save or share a bill as a picture. It says the same as the PDF."},
-  "billSend": {"name": "Bills: send in a Hush chat", "line": "Choose a chat and send the bill there. The person sees first what is on it."},
-  "billHush": {"name": "Bills and payment news in Hush", "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."},
+  "transactions": {
+    "name": "Transactions",
+    "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."
+  },
+  "billPhoto": {
+    "name": "Bills: as a picture",
+    "line": "Save or share a bill as a picture. It says the same as the PDF."
+  },
+  "billSend": {
+    "name": "Bills: send in a Hush chat",
+    "line": "Choose a chat and send the bill there. The person sees first what is on it."
+  },
+  "billHush": {
+    "name": "Bills and payment news in Hush",
+    "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."
+  },
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
@@ -4076,8 +4088,8 @@
     "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
   },
   "payments": {
-    "name": "Payments",
-    "line": "The main switch for every payment. Off: nobody sees a price or a pay button, and the server takes no new payment. Receipts, refunds and what was paid stay."
+    "name": "Payments, the main switch",
+    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
   },
   "pay_subscription": {
     "name": "Pay: Plans",
@@ -4203,8 +4215,12 @@
     "name": "Codes on the joining fee",
     "line": "A person can type a code that lowers the joining fee."
   },
-  "payments": {
-    "name": "Payments, the main switch",
-    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
+  "shopMenu": {
+    "name": "Choices and hours of a dish",
+    "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."
+  },
+  "shopEditions": {
+    "name": "Special editions",
+    "line": "A product starts on a day and says how many were made. People can ask to be told."
   }
 }

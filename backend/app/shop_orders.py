@@ -90,7 +90,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
-            db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
+            db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
         if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
         if qp["offer"] and (ru := db.scalar(select(S.ShopOffer.rule).where(S.ShopOffer.id == qp["offer"]["id"]))) and ru.get("budget") and given(db, [qp["offer"]["id"]]).get(qp["offer"]["id"], 0) > ru["budget"]: raise _reply("changed", "This offer has just ended", js)      # this order is in the sum; the row is locked
@@ -289,11 +289,12 @@ def tell_back(db: Session) -> int:
     T, I, K_ = S.ShopTell, S.ShopItem, S.ShopStock; now = M.now_ms(); db.execute(delete(T).where(T.until < now)); db.commit()
     opened = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_(select(T.store_id).distinct()), S.ShopStore.state == "open")) if B.open_now(s, now)["open"]}
     if not opened: return 0
+    from .shop_more import not_yet, rows as _more
     rowed = select(K_.id).where(K_.product_id == T.product_id, or_(T.variant_id == "", K_.variant_id == T.variant_id)); there = or_(T.product_id == "", and_(select(I.product_id).where(I.product_id == T.product_id, I.state == "live").exists(), or_(rowed.where(K_.on_hand > K_.held).exists(), ~rowed.exists())))
     n = 0
-    for t in list(db.scalars(select(T).where(T.store_id.in_(opened), there).order_by(T.at).limit(500).with_for_update(skip_locked=True))):
+    for t in list(db.scalars(select(T).where(T.store_id.in_(opened), there, T.product_id.not_in(not_yet(db, now))).order_by(T.at).limit(500).with_for_update(skip_locked=True))):
         u, s = db.get(M.User, t.user_id), opened[t.store_id]; p = db.get(M.Product, t.product_id) if t.product_id else None; db.delete(t)
-        if _wants(db, u) and B.on(db, u, "shopBack") and not B.seller_gone(db, u, s): B.tell(db, u.id, "It is back" if p else "The store is open", f"{p.title}, {s.name}" if p else s.name, "ShopProduct" if p else "ShopStorePage", p.id if p else s.id); n += 1
+        if _wants(db, u) and B.on(db, u, "shopBack") and not B.seller_gone(db, u, s): B.tell(db, u.id, ("You can buy it now" if _more(db, [p.id]).get(p.id, {}).get("from") else "It is back") if p else "The store is open", f"{p.title}, {s.name}" if p else s.name, "ShopProduct" if p else "ShopStorePage", p.id if p else s.id); n += 1
     db.commit(); return n
 
 

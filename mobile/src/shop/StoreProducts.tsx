@@ -8,6 +8,7 @@ import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
 import { MoModal } from '../lib/motion';
 import { C, S, T } from '../theme/tokens';
+import { ProductMore } from './ProductMore';
 import { keep } from './storeApi';
 import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo, guidesFirst } from './storeKit';
 import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, split, toCount, toPaise, type Draft } from './storeRules';
@@ -98,6 +99,7 @@ export function ShopStoreProduct({ navigation, route }: any) {
     {d && p ? <><ProductForm d={d} put={x => setD(v => ({ ...v!, ...x }))} isNew={false} tried={tried} sizes={sz.length > 0} />
       {!p.combo.length ? <Section title={$t(K + 'sizes', 'Sizes and colours')}><Card>{sz.map((s, i) => <View key={s.id ?? i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'size', 'Size or colour')} value={s.name} onChangeText={name => setSz(l => l.map((y, j) => (j === i ? { ...y, name } : y)))} maxLength={60} /></View><View style={{ flex: 1.4 }}><Field label={$t(K + 'f_price', 'Price, ₹')} value={s.price} placeholder={d.price} onChangeText={price => setSz(l => l.map((y, j) => (j === i ? { ...y, price } : y)))} keyboardType="decimal-pad" /></View><View style={{ flex: 1.2 }}><Field label={$t(K + 'n_have', 'In stock')} value={s.stock} onChangeText={stock => setSz(l => l.map((y, j) => (j === i ? { ...y, stock } : y)))} keyboardType="number-pad" /></View><Btn small kind="ghost" icon="trash" iconOnly title={$t(K + 'remove', 'Remove')} onPress={() => setSz(l => l.filter((_, j) => j !== i))} /></View>)}
         {!sz.length ? <Text style={T.small}>{$t(K + 'sizes_note', 'Only if it comes in more than one size or colour. An empty price means the price above.')}</Text> : null}{sz.length < 60 ? <View style={{ alignItems: 'flex-start', marginTop: S.sm }}><Chip icon="plus" label={$t(K + 'size_add', 'Add a size')} onPress={() => setSz(l => [...l, { name: '', price: '', stock: '', picture: null }])} /></View> : null}</Card></Section> : null}
+      <ProductMore id={id} product={p.id} />
       <View style={{ marginTop: S.lg, gap: S.sm }}><Btn title={p.state === 'draft' || p.state === 'refused' ? $t(K + 'send', 'Send to be checked') : $t(K + 'save', 'Save')} disabled={busy || p.state === 'blocked'} onPress={() => save(['draft', 'refused'].includes(p.state) ? 'live' : undefined)} />
         {p.state === 'live' ? <Btn kind="ghost" icon="eye" title={$t(K + 'hide', 'Hide it from people')} disabled={busy} onPress={() => save('hidden')} /> : p.state === 'hidden' ? <Btn kind="ghost" icon="eye" title={$t(K + 'show_again', 'Show it again')} disabled={busy} onPress={() => save('live')} /> : null}
         <Btn kind="ghost" icon="layers" title={$t(K + 'stock', 'Stock')} onPress={() => navigation.navigate('ShopStoreStock', { id, q: p.name })} /></View></> : null}</Frame>{toast}</View>;

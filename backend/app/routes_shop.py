@@ -130,10 +130,10 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 def cart(way: Literal["loopvib", "store"] = "loopvib", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); out = C.view(db, u, order_way=way)[0]; db.commit(); return out
 
-class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999)
+class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20)
 @router.put("/shop/cart/lines")
 def cart_line(b: LineIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty); out = C.view(db, u)[0]; db.commit(); return out
+    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty, b.picks); out = C.view(db, u)[0]; db.commit(); return out
 
 class CartIn(BaseModel):
     addressId: str | None = Field(None, max_length=40); callOnArrival: bool | None = None; ways: dict[str, Literal["quick", "standard", "courier", "collect"]] | None = Field(None, max_length=50); offer: str | None = Field(None, max_length=24); usePoints: bool | None = None
@@ -184,7 +184,7 @@ def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db))
     B.need(db, u); assert_not_restricted(u); lines = C.lines_of(db, u)
     o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival)
     from sqlalchemy import delete
-    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None
+    db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 
 
@@ -322,7 +322,7 @@ def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant:
     from .kvutil import insert_once
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
-    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "backInStockDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=max(now, C.MR.rows(db, [pid]).get(pid, {}).get("from") or 0) + B.rule(db, "backInStockDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
 @router.put("/shop/products/{pid}/tell")
 def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """"Tell me when it is back": one notification, then it is over."""
