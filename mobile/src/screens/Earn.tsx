@@ -16,6 +16,7 @@ import { useMoney } from './Money2';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { useAdsEntry } from '../ads/section';
+import { IncomeSources, useIncome } from '../components/IncomeSources';
 import { skyHero } from '../theme/skylineTheme';
 // R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
 const skyFill = () => skyHero(['', ''])[0] || null;
@@ -76,6 +77,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
       if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
+  const income = useIncome();      // income by source (OFF) takes the place of "By stream": one list, not two
   const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks', null), sales = useMoney('creatorSales', null); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
@@ -106,10 +108,10 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       {sales ? <Row icon="calendar" title={$t("app.screens.Earn.my_sessions", "My sessions")} sub={$t("app.screens.Earn.one_to_one", "1:1 time you booked")} onPress={() => navigation.navigate('Coaching')} /> : null}
       <LoopMetrics />
       <FeesCard navigation={navigation} />
-      <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
+      {income ? <IncomeSources navigation={navigation} show={show} /> : <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
         <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{sky && v > 0 ? '+' : ''}{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
-      </Section>
+      </Section>}
       {st ? (
         <Section title={$t("app.screens.Earn.monetization", "Monetization")}>
           <Card>
