@@ -329,7 +329,7 @@ def start_refund(db: Session, order_id: str | None, amount: int, why: str) -> st
     from .routes_recon import LIVE, refunded_sum
     o = locked(db, order_id) if order_id else None; n = min(amount, o.amount - refunded_sum(db, o.id, LIVE)) if o and o.status == "paid" else 0
     if n <= 0: return None
-    r = RR.Refund(order_id=o.id, amount=n, reason=f"Shop: {why}"[:200], requested_by="system:shop"); db.add(r); db.flush(); audit(db, "system:shop", "refund.request", f"{r.id} order {o.id} amount {n}"); return r.id
+    r = RR.Refund(order_id=o.id, amount=n, reason=f"Shop: {why}"[:200], requested_by="system:shop"); db.add(r); db.flush(); audit(db, "system:shop", "refund.request", f"{r.id} order {o.id} amount {n}"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked"); return r.id
 
 def wallet_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
     """Staff send a top-up back: the money leaves the wallet when it is asked for, and returns when the refund fails. From a closed wallet only what staff have not sent yet."""

@@ -7,5 +7,5 @@ test('note and privacy taps exist; the note shows only with myPlans on', () => {
   assert.match(s, /key: 'note', label: 'Quick note', icon: 'calendar', route: 'MyPlans'/);
   assert.match(s, /key: 'privacy', label: 'Privacy', icon: 'shield', route: 'Settings', params: \{ section: 'privacy' \}/);
   assert.match(s, /\(k !== 'note' \|\| plansOn\)/);
-  assert.match(s, /TAPS\.filter\(t => t\.key !== 'note' \|\| plansOn\)/);
+  assert.match(s, /TAPS\.filter\(t => \(t\.key !== 'note' \|\| plansOn\) && KIOSK\(t\.key, sells\)\)/);
 });

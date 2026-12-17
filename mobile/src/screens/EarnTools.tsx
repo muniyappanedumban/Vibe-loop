@@ -44,7 +44,7 @@ function Gifts() {
 }
 /** On a creator's profile: jar, gifts, and the creator's refund rule BEFORE anything is paid. Nothing when there is nothing. */
 export function Support({ creatorId, name, show }: { creatorId: string; name: string; show: any }) {
-  const on = useMoney(); const [a, setA] = useState<JarAnswer | null>(null); const [gifts, setGifts] = useState<Gift[]>([]); const [pick, setPick] = useState<Gift | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const on = useMoney(undefined, 'gift'); const [a, setA] = useState<JarAnswer | null>(null); const [gifts, setGifts] = useState<Gift[]>([]); const [pick, setPick] = useState<Gift | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; setA(null); setGifts([]); setPick(null); if (on) { call<JarAnswer>('GET', `/creators/${creatorId}/tip-jar`).then(r => live && setA(r)).catch(() => {}); call<Gift[]>('GET', '/earn/gifts').then(r => live && setGifts(Array.isArray(r) ? r : [])).catch(() => {}); } return () => { live = false; }; }, [on, creatorId]);
   if (!on || !a || (!a.jar && !gifts.length)) return null; // their refund rule not read: nothing is sold
   const send = async () => { if (!pick || busy) return; setBusy(true); try { await checkout('/earn/gifts/send', { to: creatorId, giftId: pick.id, message: message(msg) }, show); setPick(null); setMsg(''); } finally { setBusy(false); } };

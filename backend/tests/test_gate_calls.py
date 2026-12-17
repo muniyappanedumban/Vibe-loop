@@ -185,6 +185,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/counted-views/rules", json={"values": {"minSec": 30}, "why": "gate calls"}, headers=admin).status_code == 202      # always a second person
     assert client.put("/admin/travel/rental-rules", json={"papers": ["rc"], "why": "gate calls"}, headers=admin).status_code == 202      # fewer papers: always a second person
     _the_shop(client, admin, monkeypatch)
+    for u, b in (("money/pay-times/tip", {"page": 30}), ("money/cash/driver", {"most": 500}), ("money/see/paid", {"visible": False}), ("join/settings", {"store": True})):      # who pays, how, and what is hidden: always a second person
+        assert client.put(f"/admin/{u}", headers=admin, json={**b, "reason": "gate calls"}).status_code == 202, u
     assert TARGETS - set(asked) == set()
 
 

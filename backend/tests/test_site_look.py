@@ -48,9 +48,9 @@ def test_landing_text_from_admin(client, admin):
     cur = client.get("/admin/site-look", headers=admin).json()
     was = cur["landing"]
     body = {**was, "texts": {"home.heroLead": "  Two sides,\n one app. ", "home.ecoTitle": ""}, "features": {"glow": {"tagline": "Be seen", "summary": ""}, "x-y": {"tagline": "", "summary": ""}},
-            "hideFeatures": ["hoods", "hoods"], "was": was, "reason": "landing words test"}
+            "hideFeatures": ["hoods", "hoods"], "stepFeatures": ["lift", "lift"], "was": was, "reason": "landing words test"}
     r = client.put("/admin/site-look/landing", headers=admin, json=body); assert r.status_code == 200, r.text
-    got = r.json(); assert got["texts"] == {"home.heroLead": "Two sides, one app."} and got["features"] == {"glow": {"tagline": "Be seen", "summary": ""}} and got["hideFeatures"] == ["hoods"]
+    got = r.json(); assert got["texts"] == {"home.heroLead": "Two sides, one app."} and got["features"] == {"glow": {"tagline": "Be seen", "summary": ""}} and got["hideFeatures"] == ["hoods"] and got["stepFeatures"] == ["lift"]
     assert client.put("/admin/site-look/landing", headers=admin, json={**body, "was": got, "texts": {"home.nope": "x"}}).status_code == 422      # unknown key
     assert client.put("/admin/site-look/landing", headers=admin, json={**body, "was": got, "texts": {"home.heroLead": "<b>x</b>"}}).status_code == 422      # plain text only
     assert client.put("/admin/site-look/pages", headers=admin, json={**cur["pages"], "texts": {"home.heroLead": "x"}, "was": cur["pages"], "reason": "landing words test"}).status_code == 422

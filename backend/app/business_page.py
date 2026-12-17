@@ -195,6 +195,7 @@ def _shown(db: Session, oid: str, mid: str) -> bool:
     """Does an update or an ad of this business still show the picture?"""
     from sqlalchemy import String, cast
     like = f"%/media/{mid}.%"
+    if (w := db.get(M.KV, ("biz_web", oid))) and any(f"/media/{mid}." in str((x or {}).get("image") or "") for x in (w.value.get("live"), (w.value.get("next") or {}).get("page"))): return True      # its website page (biz_webpage.py)
     return bool(db.scalar(select(M.KV.key).where(M.KV.ns == "biz_update", M.KV.value["orgId"].as_string() == oid, M.KV.value["imageUrl"].as_string().like(like)).limit(1))
                 or db.scalar(select(A.Campaign.id).where(A.Campaign.advertiser_id == oid, cast(A.Campaign.creative, String).like(like)).limit(1)))
 

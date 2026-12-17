@@ -22,7 +22,6 @@ import { online, call, useSession } from '../lib/api';
 import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
-import { useMoney } from './Money2';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
 import { publishOnline, payoutOnline } from '../lib/sync';
 

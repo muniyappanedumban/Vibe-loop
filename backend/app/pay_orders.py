@@ -136,6 +136,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
     if claimed_paid: audit(db, by, "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if st == 'down' else 'not paid'}")
     if st in ("down", "mismatch") or (claimed_paid and not o.provider_ref and st != "open"):
         if o.status in (*OPEN, "failed") and (st != "down" or claimed_paid or o.status == "creating"): o.status = "unknown"
+        if o.status == "unknown" and (claimed_paid or st == "mismatch"): from .pay_notices import tell; tell(db, o, "wait")
         if st == "mismatch": alert(db, o, ans["why"])
         elif claimed_paid and st != "down": alert(db, o, "a signed payment event arrived, but the gateway has no open or paid link")
         elif claimed_paid and not ans.get("refused"): alert(db, o, "a signed payment event arrived, but the gateway couldn't be asked whether it was paid")

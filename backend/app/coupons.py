@@ -21,7 +21,7 @@ from .security import audit, current_user
 BASE["features"].setdefault("coupons", False)
 router = APIRouter(tags=["coupons"])
 NS = "coupon"; OVER = ("failed", "expired", "cancelled", "voided"); CODE = re.compile(r"[A-Z0-9]{4,20}"); NO = "This code can't be used here"
-DAY = 86_400_000
+DAY = 86_400_000; JOIN = ("join", "second"); SOLD = ("subscription", "rji", "join_fee", "join_second")      # JOIN: the joining fee, chosen like a plan (join_fee.py)
 
 
 def note(code: str) -> str: return f"coupon:{code}"
@@ -42,10 +42,10 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
     if CODE.fullmatch(code): r = db.get(M.KV, (NS, code), with_for_update=True if hold else None, populate_existing=True)
     now = M.now_ms(); v = r.value if r else None
     if not v or v["endedAt"] or v.get("pausedAt") or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
-    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
+    if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(SOLD), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
     if v.get("people") and u.handle.lower() not in v["people"]: raise HTTPException(409, NO)      # the same words as for a code that doesn't exist
     if amount < v.get("minPrice", 0): raise HTTPException(409, f"This code is for plans from ₹{v['minPrice'] / 100:g}")
-    if v.get("firstOnly") and db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.paid_at.is_not(None)).limit(1)): raise HTTPException(409, "This code is only for a first plan")
+    if v.get("firstOnly") and db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("join_fee", "join_second") if plan_id in JOIN else ("subscription", "rji")), M.Order.paid_at.is_not(None)).limit(1)): raise HTTPException(409, "This code is only for a first plan")
     n = spent(db, v)
     if v["max"] and n["paid"] + len(n["open"]) >= v["max"]: raise HTTPException(409, "This code has been used up")
     if hold: r.value = n
@@ -58,7 +58,7 @@ def begun(db: Session, u: M.User, code: str, plan_id: str) -> M.Order | None:
     """The payment they opened with this code and haven't finished: a second tap gets the same link."""
     from .money_limits import link_ttl_ms
     o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code.strip().upper()), M.Order.ref_id == plan_id, M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1))
-    if o and M.now_ms() - o.at > link_ttl_ms(db): raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
+    if o and M.now_ms() - o.at > link_ttl_ms(db, o.kind): raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
     return o
 
 
@@ -109,7 +109,7 @@ def add(b: CouponIn, a: M.User = Depends(perm("finance")), db: Session = Depends
     if db.get(M.KV, (NS, b.code)): raise HTTPException(409, "This code exists already. A code is never changed: end it and make another")
     from .code_desk import free_or_409
     free_or_409(db, b.code)
-    if bad := [i for i in b.plans if not db.get(M.Plan, i)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad[:5])}")
+    if bad := [i for i in b.plans if i not in JOIN and not db.get(M.Plan, i)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad[:5])}")
     if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
     if (g := MC.gate(db, a, "policy", "coupons.add", b.model_dump(), 0, f"{b.code}: " + (f"{b.percent}% off" if b.percent else f"₹{b.amount / 100:g} off") + f", {b.max or 'no limit of'} uses" + (f", at most ₹{b.maxOff / 100:g}" if b.maxOff else "") + (f", from ₹{b.minPrice / 100:g}" if b.minPrice else "") + (", first plan only" if b.firstOnly else "") + (f", {len(b.people)} people" if b.people else ""), always=True)): return g
     db.add(M.KV(ns=NS, key=b.code, value={**b.model_dump(exclude={"code"}), "by": a.handle, "at": M.now_ms(), "endedAt": None, "paid": 0, "open": []}))

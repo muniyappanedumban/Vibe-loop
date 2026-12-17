@@ -8,8 +8,10 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "JoinFee",
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
+    "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
@@ -18,6 +20,7 @@ APP_ROUTES = {
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "HomeBooking", "HomeSetup", "HomeRequests", "HomeRequests",      # home_services.py: a visit, the helper's own page
     "TravelRequests", "TravelListings",      # mobility.py
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)

@@ -35,7 +35,7 @@ def test_continue_row_clear_and_own_switch(client, riya, other, on):
     client.delete("/me/library/resume/cw1", headers=riya); assert row(client, riya) == []
     stop_at(client, riya, "cw1"); assert client.put("/me/extensions/continueWatching", headers=riya, json={"on": False}).status_code == 200
     assert client.get("/me/library/continue", headers=riya).status_code == 404 and stop_at(client, riya, "cw3").json() == {"at": None}      # nothing new is kept
-    assert client.delete("/me/library/resume", headers=riya).status_code == 200      # clearing works while it is off
+    gone = client.delete("/me/library/resume", headers=riya); assert gone.status_code == 200      # clearing works while it is off
     client.put("/me/extensions/continueWatching", headers=riya, json={"on": True}); assert row(client, riya) == []
 
 def test_playlist_order_and_who(client, riya, other, on):

@@ -80,7 +80,8 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
     t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
 
 # A record in the path -> whose it is. Order matters: the first that fits.
-RECORDS = (("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
+RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill sent again: the buyer
+           ("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
            ("/admin/team/", "eid", lambda: (__import__("app.employees", fromlist=["Employee"]).Employee, "user_id")),
            ("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
            ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),

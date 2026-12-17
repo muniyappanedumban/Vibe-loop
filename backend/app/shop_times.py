@@ -101,7 +101,7 @@ def _target(db: Session, v: dict) -> str:
         return ALL
     if who == "place" and SA.KEY.match(which) and which != ALL and not which.startswith("store:") and SA._names(db, which): return which
     if who in ("store", "plan") and db.get({"store": S.ShopStore, "plan": S.ShopPlan}[who], which): return f"{who}:{which}"
-    if who == "kind" and re.fullmatch(r"[a-z0-9.-]{2,40}", which) and (db.get(S.ShopKind, which) or db.scalar(select(S.ShopStore.id).where(S.ShopStore.kind == which).limit(1))): return f"kind:{which}"
+    if who == "kind" and re.fullmatch(r"[a-z0-9._-]{2,40}", which) and (which in ("home_help", "home_cook", "home_guide") or db.get(S.ShopKind, which) or db.scalar(select(S.ShopStore.id).where(S.ShopStore.kind == which).limit(1))): return f"kind:{which}"
     raise HTTPException(422, "We can't find that one")
 
 def act_set(db: Session, rid: str, x) -> None:

@@ -6,6 +6,8 @@ import { PRODUCT_PAGES } from '../content/products';
 import { HELP_FAQ_TEXT, HOME_FAQ_TEXT } from '../content/faqText';
 import routes from '../content/routes.json';
 
+/** This file is made before the website asks the server: a part with a switch is never told as open to everyone. */
+const step = (f: { needs?: string }) => (f.needs ? ' Being switched on step by step: not everyone has it yet.' : '');
 const u = (site: string, p: string) => (site ? site + p : p);
 
 export function llmsTxt(site: string): string {
@@ -13,7 +15,7 @@ export function llmsTxt(site: string): string {
   L.push('# LoopVib', '', `> LoopVib is a social app made in ${COMPANY.home}, India, by a small team.${FOUNDER ? ` Founder: ${FOUNDER.name}.` : ''} Glow is LoopVib's public side (posts and discovery); Hush is its private side (chats and calls). The same team makes NXA Ride (cabs, autos, bikes, EVs and parcels).`, '');
   L.push(`Contact: ${COMPANY.email}`, '');
   L.push('## LoopVib features');
-  for (const f of FEATURES) L.push(`- [${f.name}](${u(site, '/features/' + f.slug)}): ${f.tagline} ${f.summary}`);
+  for (const f of FEATURES) L.push(`- [${f.name}](${u(site, '/features/' + f.slug)}): ${f.tagline} ${f.summary}${step(f)}`);
   L.push('', '## Our other apps');
   for (const a of OTHER_APPS) L.push(`- [${a.name}](${u(site, '/products/' + a.id)}): ${a.kind}. ${a.summary} Download: ${a.links.map(l => `${l.store} ${l.href}`).join('; ')}`);
   L.push('', '## Company');
@@ -37,7 +39,7 @@ export function llmsFullTxt(site: string): string {
   }
   L.push('', '## LoopVib features');
   for (const f of FEATURES) {
-    L.push('', `### ${f.name} — ${f.tagline}`, `URL: ${u(site, '/features/' + f.slug)}`, f.summary, `Who it's for: ${f.whoFor}`, 'How it works:', ...f.steps.map((s, i) => `${i + 1}. ${s}`), 'Controls:', ...f.controls.map(c => `- ${c}`), `Privacy & safety: ${f.safety}`);
+    L.push('', `### ${f.name} — ${f.tagline}`, `URL: ${u(site, '/features/' + f.slug)}`, `${f.summary}${step(f)}`, `Who it's for: ${f.whoFor}`, 'How it works:', ...f.steps.map((s, i) => `${i + 1}. ${s}`), 'Controls:', ...f.controls.map(c => `- ${c}`), `Privacy & safety: ${f.safety}`);
   }
   L.push('', '## Our other apps');
   for (const p of PRODUCT_PAGES) {

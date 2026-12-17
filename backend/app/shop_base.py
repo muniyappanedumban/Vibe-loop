@@ -123,7 +123,8 @@ def private_files(db: Session, u: M.User, urls: list[str], most: int, part_id: s
 def may_see_proof(db: Session, me: M.User, ref: str) -> bool:
     """The buyer, the people of that store, and the driver while the job runs."""
     p = db.get(S.ShopOrderPart, ref); o = db.get(S.ShopOrder, p.order_id) if p else None
-    if not p: return False
+    if not p:      # a receipt or a photo of a visit at home
+        r = db.get(S.ShopBooking, ref); return bool(r) and r.state != "search" and (me.id == r.user_id or role_in(db, me, db.get(S.ShopStore, r.store_id)) is not None)
     from .models_shop_drivers import LIVE, ShopJob
     return me.id == o.buyer_id or role_in(db, me, db.get(S.ShopStore, p.store_id)) is not None or db.scalar(select(ShopJob.id).where(ShopJob.order_ref == p.id, ShopJob.driver_id == me.id, ShopJob.state.in_(LIVE))) is not None
 

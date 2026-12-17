@@ -1,5 +1,6 @@
 // LoopVib Business, steps 2 and 3 (server: backend/app/biz_shop.py, biz_tools.py; switches bizCatalog, bizBooking, bizLabels, bizReplies, bizBroadcast, all OFF).
 // The shop's own list, the orders and bookings list, a booking form, and the bar in a chat that opens them. Nothing is paid here and no screen says so.
+import { usePayShown } from '../../lib/payShown';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CSegmented, CToggleRow, ct, useCToast } from '../ui';
@@ -108,7 +109,7 @@ function BizAskPay({ cid, onClose }: { cid: string; onClose: () => void }) {
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
   const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan');
-  const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
+  const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
   if (!on || !d || (!d.shop && !d.mine)) return null;
@@ -124,9 +125,9 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {plans && shop?.broadcasts && shop.optedIn ? <CChip label={$t('app.chat.BizBar.quiet', 'Quiet for a month')} onPress={() => navigation.navigate('BusinessMessages')} /> : null}
       {tags.map(l => <CChip key={l.id} active label={l.name} onPress={() => setPick(v => !v)} />)}
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
-      {mine?.pay ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
+      {mine?.pay && payNow ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
     </ScrollView>
-    {ask && mine?.pay ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
+    {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
 }
