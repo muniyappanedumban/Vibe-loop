@@ -68,7 +68,7 @@ export const FEATURES: Feature[] = [
     steps: ['Start a test from a draft video or idea.', 'Invite a small group to react.', 'Read their reactions and your score.', 'Release it, rework it or archive it.'],
     controls: ['Choose exactly who sees a test post', 'Withdraw or archive a test at any time', 'Reactions are private to you'],
     safety: 'Test videos are only visible to the people you invite.',
-    visuals: [S('new-loop', 'Starting a new test in LoopVib: title, opening hook, template, group size and minimum score')],
+    visuals: [],
     related: ['vibe-studio', 'glow', 'echo'],
   },
   {

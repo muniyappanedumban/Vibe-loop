@@ -136,7 +136,7 @@ export function Advertisers() {
           </div>
           <div className="grid" style={{ marginTop: 'var(--s-6)' }}>
             {[
-              ['ads-web-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
+              ['ads-web-create', 'Create: ad campaign, post to Glow or app installs'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
                 <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
