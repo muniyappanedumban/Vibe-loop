@@ -397,6 +397,27 @@
     "place": "RAJI",
     "status": "development"
   },
+  "rajiWhy": {
+    "name": "RAJI: why is this closed, and help with a payment",
+    "purpose": "RAJI says why a part or the account is closed and what to do, and where a payment or refund stands, only from what the server recorded. It never pays, refunds or asks for a PIN or code.",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rajiMorning": {
+    "name": "RAJI: morning note for staff",
+    "purpose": "Yesterday's payments, what failed, waits, looks unusual or ends soon, each with its numbers. Totals only, for staff who may read the money.",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "rajiBills": {
+    "name": "RAJI: find my bills",
+    "purpose": "RAJI finds a person's own bills and says what they paid in a month. It opens the bill or its Send page; the person sends it.",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
     "purpose": "A yes counts only for the words, place and cost the person saw, until its end time, and leaves a receipt",

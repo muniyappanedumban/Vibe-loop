@@ -65,7 +65,8 @@ def _switch(db: Session, u: M.User, feature: str, mode: str) -> bool:
     from .entitlements import master_on
     if feature in BASE["features"]:
         from .realtime import feature as f
-        return f(db, u, feature, mode if mode in ("glow", "hush") else None) is True
+        from .feature_registry import PAIRED
+        return f(db, u, feature, mode if mode in ("glow", "hush") and feature in PAIRED else None) is True      # most switches have no Glow and Hush half: asked with one, they always read OFF
     if feature.startswith("addons."):
         from .feature_center import may
         return may(db, u, feature, mode)
