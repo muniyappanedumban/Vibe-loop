@@ -386,7 +386,7 @@ def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("m
 STATE = {"waiting": "Asks for a yes", "live": "Runs", "paused": "Paused", "ended": "Ended", "refused": "No"}
 OFFER_F = [("name", "Name", "text"), ("text", "Words for the buyer", "text"), ("code", "Code (empty: no code needed)", "text"), ("amount", "Amount off", "paise"), ("bps", "Hundredths of a percent off", "number"), ("most", "Never more than", "paise"), ("leastOrder", "From this order value", "paise"), ("freeDelivery", "Free delivery", "switch"),
            ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number"), ("perPerson", "How many times for one person (empty: a code works once)", "number"),
-           ("budget", "Budget: it stops when so much was given away", "paise"), ("groups", "Only for these groups (like plan:plus, creator:*, employee:nxa)", "text"), ("firstOnly", "Only for a first order", "switch"), ("lift", "For LoopVib's fee of a lift, not for the shop", "switch")]
+           ("budget", "Budget: it stops when so much was given away", "paise"), ("groups", "Only for these groups (like plan:plus, list:friends, employee:nxa)", "text"), ("firstOnly", "Only for a first order", "switch"), ("lift", "For LoopVib's fee of a lift, not for the shop", "switch")]
 
 @SA.desk("offers", "Offers", area="shop_money", part="shopOffers")
 def _offers(db, a, q):

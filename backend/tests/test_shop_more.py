@@ -45,9 +45,9 @@ def test_hours_first_day_and_groups(x):
     ok(more(x, hours={"from": h(-1), "to": h(1)})); assert item(x)["wait"] is None
     day = M.now_ms() + 2 * B.DAY; ok(more(x, **{"from": day, "pieces": 200})); i = item(x); assert i["wait"].startswith("On sale") and i["pieces"] == 200 and i["starts"] == day and add(x).status_code == 409
     with SessionLocal() as db: assert x.dal in MR.not_yet(db, M.now_ms())
-    assert more(x, only=["creator:*"]).status_code == 403
+    assert more(x, only=["list:look"]).status_code == 403
     with SessionLocal() as db: MR.set_own(db, sid(x), True); db.commit()
-    assert more(x, only=["nothere:*"]).status_code == 422; ok(more(x, only=["creator:*"])); assert item(x)["wait"] == "Only for some of our members" and item(x)["store"]["ours"]
+    assert more(x, only=["nothere:*"]).status_code == 422 == more(x, only=["creator" + ":*"]).status_code; ok(more(x, only=["list:look"])); assert item(x)["wait"] == "Only for some of our members" and item(x)["store"]["ours"]
 
 def test_our_own_store_pays_itself_nothing(x):
     from app.shop_pay import _ours, may_sell

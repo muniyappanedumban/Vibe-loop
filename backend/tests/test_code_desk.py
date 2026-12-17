@@ -37,12 +37,13 @@ def test_budget_groups_first_order_and_pause(shop):      # noqa: F811
         d = lambda a: ok(x.c.post(f"/admin/shop/desks/codes/offer-{i}", headers=x.admin, json={"action": a, "reason": "for a test"})); d("pause"); assert cart(x)["total"] == 8000; d("go"); assert cart(x)["total"] == 7000      # noqa: E731
     finally: stop(i)
     assert x.c.post("/admin/shop/desks/offers/new", headers=x.admin, json={"action": "add", "reason": "for a test", "values": {"name": "Nobody", "amount": 100, "groups": "nothere:*"}}).status_code == 422
-    i = offer(x, amount=1000, groups="creator:*")
+    assert x.c.post("/admin/shop/desks/offers/new", headers=x.admin, json={"action": "add", "reason": "for a test", "values": {"name": "All", "amount": 100, "groups": "creator:*"}}).status_code == 422      # everybody is one
+    i = offer(x, amount=1000, groups="list:look")
     try:
         assert cart(x)["total"] == 8000
-        with SessionLocal() as db: u = db.get(M.User, db.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == o["id"]))); was = u.role; uid = u.id; u.role = "creator"; db.commit()
+        with SessionLocal() as db: u = db.get(M.User, db.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == o["id"]))); uid = u.id; db.merge(M.KV(ns="access_groups", key=uid, value={"groups": ["look"]})); db.commit()
         assert cart(x)["total"] == 7000
-        with SessionLocal() as db: db.get(M.User, uid).role = was; db.commit()
+        with SessionLocal() as db: db.delete(db.get(M.KV, ("access_groups", uid))); db.commit()
     finally: stop(i)
     i = offer(x, amount=1000, firstOnly=True)
     try: buy(x); ok(put(x, x.dal, 1)); assert cart(x)["total"] == 8000

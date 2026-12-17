@@ -174,7 +174,7 @@ def check_offer(r: dict, own: bool) -> dict:
     if r.get("for") not in (None, "shop", "lift") or (own and r.get("for") == "lift") or (r.get("for") == "lift" and r.get("freeDelivery") is True): raise HTTPException(422, "An offer is for the shop, or for LoopVib's fee of a lift")
     if r.get("groups") is not None:
         from . import people_groups as G
-        if not isinstance(r["groups"], list) or not 0 < len(r["groups"]) <= 20 or not all(isinstance(k, str) and G.valid(k) for k in r["groups"]): raise HTTPException(422, "Choose the groups from the list, like plan:plus or creator:*")
+        if not isinstance(r["groups"], list) or not 0 < len(r["groups"]) <= 20 or not all(isinstance(k, str) and G.narrow(k) for k in r["groups"]): raise HTTPException(422, "Choose the groups from the list, like plan:plus or list:friends")
     if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
     sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service"} | (set() if own else {"store", "person", "brand", "plan"})
     if not isinstance(sc, dict) or set(sc) - may: raise HTTPException(422, "Unknown place or group")

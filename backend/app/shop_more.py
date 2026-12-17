@@ -110,7 +110,7 @@ def set_more(sid: str, pid: str, b: MoreIn, u: M.User = Depends(WRITE), db: Sess
     elif b.choices or b.hours: raise HTTPException(404, "Not available")
     if B.on(db, u, "shopEditions", s):
         if b.only and s.id not in own(db): raise HTTPException(403, "Only a store of our own can sell to a group")
-        if bad := next((g for g in b.only if not G.valid(g)), None): raise HTTPException(422, f"Unknown group: {bad}"[:120])
+        if bad := next((g for g in b.only if not G.narrow(g)), None): raise HTTPException(422, f"Unknown group, or one that everybody is in: {bad}"[:120])
         v |= {"from": b.from_, "pieces": b.pieces, "only": b.only}
     elif b.from_ or b.pieces or b.only: raise HTTPException(404, "Not available")
     r.value = v; words = {c["name"].lower() for c in v.get("choices") or []} - {c["name"].lower() for c in had.get("choices") or []}
