@@ -32,9 +32,9 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
     for m, path in sorted(set(walk(app.routes))):
         p = __import__("re").sub(r"\{[^}]+\}", "x", path)
         if J.free(p) or p.startswith(("/docs", "/openapi", "/redoc")): continue
-        if client.request(m, p, json=None if m == "GET" else {}).status_code != 401: continue      # open to people without an account, or not found
+        if client.request(m, p, json=None if m == "GET" else {}).status_code != 401: continue      # open to people without an account, or not found. Still 401 with a sign-in: a gateway's or a partner's own signature, no account reaches it
         n += 1; r = client.request(m, p, headers=h, json=None if m == "GET" else {})
-        if r.status_code != 403 or r.headers.get("x-error-code") != "join_fee": bad.append((m, p, r.status_code))
+        if r.status_code != 401 and (r.status_code != 403 or r.headers.get("x-error-code") != "join_fee"): bad.append((m, p, r.status_code))
     assert n > 900, n
     assert not bad, (len(bad), bad[:40])
     assert state(client, h)[0] == "wait" and orders(uid) == 0
@@ -86,7 +86,7 @@ def test_refund_then_use(client, admin, open_):
     uid, h = person(client); x = pay(client, uid, h)["orderId"]; url = f"/admin/join/people/{uid}"
     assert client.post(url, headers=admin, json={"to": "wait", **WHY}).status_code == 409      # nothing went back: nobody can close it
     with SessionLocal() as db: J.money_gone(db, db.get(M.Order, x)); db.commit()
-    assert client.post(url, headers=admin, json={"to": "wait", **WHY}).status_code == 200 and state(client, h)[0] == "wait" and client.get("/me/places", headers=h).status_code == 403
+    assert client.post(url, headers=admin, json={"to": "wait", **WHY}).status_code == 200 and state(client, h)[0] == "wait" and client.get("/me/credits", headers=h).status_code == 403
     paid(x); assert state(client, h)[0] == "wait"      # the old payment doesn't open it a second time
     with SessionLocal() as db: o = db.get(M.Order, x); o.status = "refunded"; db.commit()
     assert pay(client, uid, h)["orderId"] != x and state(client, h) == ("open", "paid")
@@ -125,4 +125,4 @@ def test_off_in_the_middle_of_a_payment(client, riya, open_, monkeypatch):
     monkeypatch.setitem(F, "payments", False)
     for x in (a, b): assert client.get(f"/me/orders/{x}", headers=riya).status_code == 200; paid(x); paid(x)
     with SessionLocal() as db: assert {db.get(M.Order, x).status for x in (a, b)} == {"paid"}
-    ids = {i.get("orderId", i.get("id")) for i in client.get("/me/invoices", headers=riya).json()["items"]}; assert {a, b} <= ids and tip(1_300).status_code == 409 and client.get("/me/refunds", headers=riya).status_code == 200
+    ids = {i.get("orderId", i.get("id")) for i in client.get("/me/invoices", headers=riya).json()["items"]}; assert {a, b} <= ids and tip(1_300).status_code == 409 and client.get("/me/refund-requests", headers=riya).status_code == 200

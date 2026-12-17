@@ -37,7 +37,7 @@ def test_taps_phones_and_an_app_opened_again_share_one_page(client, admin, gate,
     rs = together(*[lambda k=k: buy(client, h, plan, k) for k in (key, key, "second-phone", "third-phone")]); assert all(getattr(r, "status_code", 0) in (200, 409) for r in rs), rs
     assert any(r.status_code == 200 for r in rs)
     again = buy(client, h, plan).json(); os_ = rows(uid, plan); assert len(os_) == 1 and again["orderId"] == os_[0].id and again["payUrl"] == os_[0].pay_url and again["reused"]      # closed and opened: the same page
-    assert {r.json()["orderId"] for r in rs if r.status_code == 200} == {os_[0].id} and any(x["id"] == os_[0].id for x in client.get("/me/orders", headers=h).json()["items"])
+    assert {r.json()["orderId"] for r in rs if r.status_code == 200} == {os_[0].id} and any(x["id"] == os_[0].id for x in client.get("/me/orders", headers=h).json()["orders"])
 
 @pytest.mark.parametrize("g", LINK)
 def test_pay_again_while_nobody_knows(client, admin, gate, monkeypatch, g):
@@ -54,6 +54,7 @@ def test_the_same_signed_message_many_times_and_late(client, admin, gate, g):
     h, uid, plan = ready(client, admin, g); oid = buy(client, h, plan).json()["orderId"]
     message(client, g, oid); assert rows(uid, plan)[0].status != "paid" and subs([oid]) == 0      # signed, but the gateway says nothing came
     money_came(gate, g, oid); assert not [e for e in together(*[lambda: message(client, g, oid)] * 3) if isinstance(e, Exception)]
+    assert client.post(f"/me/orders/{oid}/check", headers=h).status_code == 200      # a message that came too early is not read twice; asking the gateway finds the money
     with SessionLocal() as db: db.get(M.Order, oid).at -= 30 * 86_400_000; db.commit()
     message(client, g, oid); assert rows(uid, plan)[0].status == "paid" and subs([oid]) == 1
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.paid", M.Audit.detail.startswith(oid)).count() == 1
