@@ -96,3 +96,11 @@ def test_leaving_managers_and_oneself(t):
 def test_at_once_and_for_members_closed(t):
     x = t; h = me(x, x.u)["handle"]; r = at_once(*[lambda: x.c.post("/admin/team/invite", headers=x.a, json={"handle": h, "brand": X.OURS, "job": "Cook"})] * 4); assert sorted(i.status_code for i in r) == [200, 409, 409, 409]
     for m, p in (("get", "/admin/team"), ("get", "/admin/team-asks"), ("get", "/admin/team-pay?month=2026-12"), ("post", "/admin/team/invite")): ok(x.c.request(m, p, headers=x.u, json={"handle": h, "brand": X.OURS, "job": "Cook"}), 403)
+
+def test_a_whole_number_opens_the_person_for_who_may_see_the_team(t, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "adminFindById", True); from app.cache import cache; cache.clear()
+    from tests.test_brand_desk import staff
+    e = works(t); edit(t, e, number="LV-0042"); find = lambda h, q: ok(t.c.get("/admin/exact", params={"q": q}, headers=h))["items"]      # noqa: E731
+    assert [(x["id"], x["desk"]) for x in find(t.a, "LV-0042")] == [(e, "team")] and find(t.a, "LV-004") == []
+    assert [x["id"] for x in ok(t.c.get("/admin/team", params={"q": e}, headers=t.a))["items"]] == [e]
+    h, _ = staff(t.c, "u5@demo.vibeloop.app", "support"); assert find(h, "LV-0042") == []      # no right for the team page

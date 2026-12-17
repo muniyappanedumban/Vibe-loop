@@ -71,6 +71,15 @@ def _coupon(db: Session, q: str) -> list:
     from .coupons import ADNS, NS
     return [(r.key, r.key, "Coupon code" if r.ns == NS else "Code for ad credit", None) for r in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, ADNS)), M.KV.key == q.upper()))]
 
+@finder("staff_people.read", "team")
+def _employee(db: Session, q: str) -> list:
+    from .employees import Employee as E
+    return [(e.id, f"{n} ({e.number})", "Works for us", e.user_id) for e, n in db.execute(select(E, M.User.name).join(M.User, M.User.id == E.user_id).where((E.id == q) | (E.number == q), E.state != "taken_back").limit(5))]      # a number is one person's in one brand
+@finder("content.read", "campus")
+def _college(db: Session, q: str) -> list:
+    from .institutions import KINDS, NS
+    r = db.get(M.KV, (NS, q)); return [(r.key, f"{r.value['name']}, {r.value['city']}", KINDS[r.value["kind"]], r.value.get("asker"))] if r else []
+
 def _record(db: Session, a: M.User, q: str) -> list[dict]:
     from .staff_security import outside_zones, staff_zones
     have, z, out = user_perms(db, a), staff_zones(db, a), []
