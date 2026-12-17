@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Icon } from '../components/Icon';
 import { config } from '../config';
 import { CtaLink, Crumbs } from '../components/ui';
+import { useSiteOpen } from '../lib/siteLook';
 
 /* LoopVib for Enterprise. Shown only while the admin has both switches on (enterprise, entRequestForm): see EnterpriseGate in App.tsx.
    The request form lives on the Ads Manager website (#/enterprise) and needs sign-in, so there is no open form here. */
@@ -21,7 +22,7 @@ export const ENTERPRISE_POINTS: [string, string][] = [
 
 export function Enterprise() {
   useEffect(() => { const was = document.title; document.title = 'LoopVib for Enterprise'; return () => { document.title = was; }; }, []);
-  const form = requestFormUrl(config.adsManagerUrl);
+  const form = requestFormUrl(useSiteOpen('adsPortal') ? config.adsManagerUrl : '');
   return (
     <>
       <Crumbs trail={[{ label: 'Enterprise' }]} />
