@@ -59,7 +59,7 @@ def _home(db: Session, a: int, z: int) -> dict:
 
 def report(db: Session, a: int, z: int, owed: bool = True) -> dict:
     """a, z in ms, z not inside."""
-    d0, d1 = today(a), today(z - 1); bs = ours(db); books = {b.owner_id: b for b in db.scalars(select(B).where(B.kind == "brand", B.owner_id.in_([x.id for x in bs])))} if bs else {}; known = {x.id for x in bs} | {HOME}; home = next((x for x in bs if is_home(x)), None)
+    d0, d1 = today(a), today(z - 1); bs = ours(db); books = {b.owner_id: b for b in db.scalars(select(B).where(B.kind == "brand", B.owner_id.in_([x.id for x in bs])))} if bs else {}; home = next((x for x in bs if is_home(x)), None)
     lines: list[dict] = []; pair: dict = defaultdict(lambda: {"sold": 0, "bought": 0}); names = {HOME: "LoopVib", **{x.id: x.name for x in bs}}; hid = home.id if home else HOME
     def put(bid, name, typed, rows, wait):
         g: dict = defaultdict(int); mods: dict = defaultdict(lambda: [0, 0])

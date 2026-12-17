@@ -9,7 +9,7 @@ A draft may be changed. Once sent it has its number and never changes; a mistake
 import datetime as dt, io
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy import JSON, BigInteger, Index, Integer, String, func, or_, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M, money_book as MB, shop_papers as PA
@@ -17,7 +17,7 @@ from .activity import today
 from .config_resolver import BASE
 from .db import Base, get_db
 from .feature_registry import META
-from .money_book import ADDS, BOSS, DATE, MAXP, In, MoneyEntry as E
+from .money_book import ADDS, BOSS, DATE, MAXP, In
 from .ratelimit import enforce_daily, write_limit
 from .security import audit, current_user
 

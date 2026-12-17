@@ -10,10 +10,9 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, BigInteger, Index, Integer, String, case, delete, func, or_, select, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M, shop_papers as PA
-from .activity import IST, today
+from .activity import today
 from .config_resolver import BASE
 from .db import Base, get_db
 from .feature_registry import META
