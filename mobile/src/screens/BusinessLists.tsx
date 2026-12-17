@@ -1,5 +1,6 @@
 // Suppliers and places of a business (features.loopvibBusiness + bizSuppliers, bizPlaces; OFF; backend/app/biz_extra.py). Two lists for the owner and the
 // admins of the business only. Nothing here orders, pays or changes the stock of the shop.
+import { PhoneField } from '../components/PhoneField';
 import React, { useCallback, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -41,7 +42,7 @@ export function BusinessSuppliers() {
     <Field label={$t(K + 'name', 'Name')} value={r.name} onChangeText={name => x.set({ name })} maxLength={80} />
     <Field label={$t(K + 'brings', 'What they bring (optional)')} value={r.brings} onChangeText={brings => x.set({ brings })} maxLength={200} />
     <Field label={$t(K + 'person', 'Who you talk to (optional)')} value={r.person} onChangeText={person => x.set({ person })} maxLength={60} />
-    <Field label={$t(K + 'phone', 'Phone (optional)')} value={r.phone} onChangeText={phone => x.set({ phone })} keyboardType="phone-pad" maxLength={20} />
+    <PhoneField label={$t(K + 'phone', 'Phone (optional)')} value={r.phone} onChange={phone => x.set({ phone })} />
     <Field label={$t(K + 'email', 'E-mail (optional)')} value={r.email} onChangeText={email => x.set({ email })} keyboardType="email-address" autoCapitalize="none" maxLength={120} />
     <Field label={$t(K + 'gstin', 'GSTIN (optional)')} value={r.gstin} onChangeText={gstin => x.set({ gstin: gstin.toUpperCase() })} autoCapitalize="characters" maxLength={15} />
     <Field label={$t(K + 'note', 'Note (optional)')} value={r.note} onChangeText={note => x.set({ note })} maxLength={300} multiline />
@@ -64,7 +65,7 @@ export function BusinessPlaces() {
       <Field label={$t(K + 'address', 'Address (optional)')} value={r.address} onChangeText={address => x.set({ address })} maxLength={200} multiline />
       <Field label={$t(K + 'pin', 'PIN code (optional)')} value={r.pin} onChangeText={pin => x.set({ pin })} keyboardType="number-pad" maxLength={6} />
       <Field label={$t(K + 'person_place', 'Who looks after it (optional)')} value={r.person} onChangeText={person => x.set({ person })} maxLength={60} />
-      <Field label={$t(K + 'phone', 'Phone (optional)')} value={r.phone} onChangeText={phone => x.set({ phone })} keyboardType="phone-pad" maxLength={20} />
+      <PhoneField label={$t(K + 'phone', 'Phone (optional)')} value={r.phone} onChange={phone => x.set({ phone })} />
       <Field label={$t(K + 'note', 'Note (optional)')} value={r.note} onChangeText={note => x.set({ note })} maxLength={300} multiline /></Card>
       <Card><Text style={T.h3} accessibilityRole="header">{$t(K + 'kept', 'What is kept here (optional)')}</Text>
         <Text style={[T.small, gap]}>{$t(K + 'kept_sub', 'For your own count. It does not change the stock in your shop.')}</Text>

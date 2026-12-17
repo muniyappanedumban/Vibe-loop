@@ -16,7 +16,7 @@ def test_home_has_seo_geo_markup_and_staging_noindex(client):
     h = r.text
     assert '<link rel="canonical"' in h and 'property="og:image"' in h and 'name="twitter:card"' in h and 'lang="en-IN"' in h
     types = {x["@type"] for x in ld(h)}
-    assert {"Organization", "WebSite", "SoftwareApplication", "FAQPage"} <= types
+    assert {"Organization", "WebSite", "MobileApplication", "FAQPage"} <= types
     assert "Dharmapuri" in h and "noindex" in h and r.headers.get("x-robots-tag", "").startswith("noindex")      # SITE_INDEX unset = staging
     assert client.get("/_site/robots.txt").text.strip().endswith("Disallow: /")
     for p in ("/_site/glow", "/_site/hush", "/_site/features", "/_site/safety", "/_site/about", "/_site/help", "/_site/blog", "/_site/llms.txt", "/_site/manifest.webmanifest", "/_site/og.png"):
