@@ -4081,99 +4081,99 @@
   },
   "pay_subscription": {
     "name": "Pay: Plans",
-    "line": "While payments are active, people can see and pay this: plans. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: plans. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_membership": {
     "name": "Pay: Creator memberships",
-    "line": "While payments are active, people can see and pay this: creator memberships. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: creator memberships. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_product": {
     "name": "Pay: Creator shop items",
-    "line": "While payments are active, people can see and pay this: creator shop items. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: creator shop items. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_shop": {
     "name": "Pay: Orders in a business chat",
-    "line": "While payments are active, people can see and pay this: orders in a business chat. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: orders in a business chat. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_tip": {
     "name": "Pay: Props (tips)",
-    "line": "While payments are active, people can see and pay this: Props (tips). Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: Props (tips). Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_gift": {
     "name": "Pay: Gifts",
-    "line": "While payments are active, people can see and pay this: gifts. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: gifts. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_ad_topup": {
     "name": "Pay: Ads: money added",
-    "line": "While payments are active, people can see and pay this: ads: money added. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: ads: money added. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_coaching": {
     "name": "Pay: Coaching",
-    "line": "While payments are active, people can see and pay this: coaching. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: coaching. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_service": {
     "name": "Pay: LoopVib services and checks",
-    "line": "While payments are active, people can see and pay this: LoopVib services and checks. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: LoopVib services and checks. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_ticket": {
     "name": "Pay: Live tickets",
-    "line": "While payments are active, people can see and pay this: live tickets. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: live tickets. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_shop_order": {
     "name": "Pay: Shop orders",
-    "line": "While payments are active, people can see and pay this: shop orders. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: shop orders. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_shop_fee": {
     "name": "Pay: Shop fees",
-    "line": "While payments are active, people can see and pay this: shop fees. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: shop fees. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_shop_wallet": {
     "name": "Pay: Shop wallet",
-    "line": "While payments are active, people can see and pay this: shop wallet. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: shop wallet. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_shop_banner": {
     "name": "Pay: Shop banners",
-    "line": "While payments are active, people can see and pay this: shop banners. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: shop banners. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_lift_fee": {
     "name": "Pay: Lift fees",
-    "line": "While payments are active, people can see and pay this: lift fees. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: lift fees. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_booking": {
     "name": "Pay: Booked services",
-    "line": "While payments are active, people can see and pay this: booked services. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: booked services. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_brief": {
     "name": "Pay: Brand work",
-    "line": "While payments are active, people can see and pay this: brand work. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: brand work. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_rji": {
     "name": "Pay: RAJI plans",
-    "line": "While payments are active, people can see and pay this: RAJI plans. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: RAJI plans. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_myday": {
     "name": "Pay: My Day",
-    "line": "While payments are active, people can see and pay this: My Day. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: My Day. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_early": {
     "name": "Pay: Early access",
-    "line": "While payments are active, people can see and pay this: early access. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: early access. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_apply_fee": {
     "name": "Pay: Application fees",
-    "line": "While payments are active, people can see and pay this: application fees. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: application fees. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_join_fee": {
     "name": "Pay: Joining fee",
-    "line": "While payments are active, people can see and pay this: joining fee. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: joining fee. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_join_second": {
     "name": "Pay: Another account",
-    "line": "While payments are active, people can see and pay this: another account. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: another account. Off: it is hidden and refused; a payment under way is finished."
   },
   "pay_edition_fee": {
     "name": "Pay: Creator and brand editions",
-    "line": "While payments are active, people can see and pay this: creator and brand editions. Off: it is hidden and refused; a payment under way is finished."
+    "line": "With payments on, people can see and pay this: creator and brand editions. Off: it is hidden and refused; a payment under way is finished."
   },
   "cashDelivery": {
     "name": "Cash on delivery",
