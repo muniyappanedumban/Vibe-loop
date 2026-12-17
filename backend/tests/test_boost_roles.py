@@ -167,7 +167,10 @@ def _doors(root):
 
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
-SHOP_DOORS = [
+SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home/requests/{bid}/{word}", 
+    # home services (vibeloop8): _ours lets in only the two sides of that visit, the store side through store_of; the helper's own page asks store_of for "manager"
+    "home_services.py:gate_pass /home/bookings/{bid}/pass", "home_services.py:move /home/bookings/{bid}/{step}", "home_services.py:one /home/bookings/{bid}", "home_services.py:page /home/stores/{sid}", "home_services.py:put_page /home/stores/{sid}", "home_services.py:receipt /home/bookings/{bid}/receipt",
+    
     # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
     "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
     # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches

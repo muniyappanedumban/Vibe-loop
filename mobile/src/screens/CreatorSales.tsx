@@ -17,7 +17,7 @@ import { checkout, useMoney } from './Money2';
 
 type Show = (m: string, k?: 'ok' | 'err') => void;
 type Tab = 'links' | 'sessions' | 'shares';
-const useSales = () => useMoney('creatorSales');
+const useSales = () => useMoney('creatorSales', null);
 /** One save at a time, its error said; true when it went through. */
 function useSend(show: Show) {
   const [busy, setBusy] = useState(false);
@@ -182,7 +182,7 @@ export function InviteSupporters({ loopId, show }: { loopId: string; show: Show 
 
 /** Inside somebody's Loop: support its creator. The refund rule stands before the payment. */
 export function LoopSupport({ loopId, creatorId, show }: { loopId: string; creatorId?: string; show: Show }) {
-  const on = useSales(); const tips = useMoney('tips'); const [open, setOpen] = useState(false); const [amount, setAmount] = useState(''); const [busy, setBusy] = useState(false);
+  const on = useSales(); const tips = useMoney('tips', 'tip'); const [open, setOpen] = useState(false); const [amount, setAmount] = useState(''); const [busy, setBusy] = useState(false);
   if (!on || !tips || !creatorId) return null;
   if (!open) return <Btn small kind="ghost" icon="gift" title={$t("app.screens.CreatorSales.support_creator", "Support the creator")} style={{ marginBottom: 14 }} onPress={() => setOpen(true)} />;
   const p = paiseOf(amount); const ok = p !== null && p >= 100 && p <= 10_000_000;
@@ -196,9 +196,9 @@ export function LoopSupport({ loopId, creatorId, show }: { loopId: string; creat
 /** On a creator's profile: shop links, sessions to book, and who is thanked. Nothing when there is nothing. */
 export function CreatorShelf(p: { creatorId: string; show: Show; navigation: any }) { return useSales() ? <Shelf key={p.creatorId} {...p} /> : null; }
 function Shelf({ creatorId, show, navigation }: { creatorId: string; show: Show; navigation: any }) {
-  const base = `/creators/${encodeURIComponent(creatorId)}`; const me = useSession(s => s.activeId); const tips = useMoney('tips'); const { busy, send } = useSend(show); const [pick, setPick] = useState<string | null>(null); const [paying, setPaying] = useState(false); const [name, setName] = useState('');
+  const base = `/creators/${encodeURIComponent(creatorId)}`; const me = useSession(s => s.activeId); const tips = useMoney('tips', 'coaching'); const { busy, send } = useSend(show); const [pick, setPick] = useState<string | null>(null); const [paying, setPaying] = useState(false); const [name, setName] = useState('');
   const links = useGet<ShopLink[]>(`${base}/merch`).a ?? []; const slots = useGet<Slot[]>(`${base}/coaching`); const thanks = useGet<{ names: string[]; mine: string | null; canBeNamed: boolean }>(`${base}/credits`);
-  const own = me === creatorId; const times = [...(slots.a ?? [])].filter(x => x.mine || x.state === 'open').sort((x, y) => x.startAt - y.startAt); const c = thanks.a;
+  const own = me === creatorId; const times = [...(slots.a ?? [])].filter(x => x.mine || own || (tips && x.state === 'open')).sort((x, y) => x.startAt - y.startAt); const c = thanks.a;
   const open = (l: ShopLink) => { call('POST', `${base}/merch/${l.i}/click`).catch(() => {}); openLinkSafely(l.url); };
   const book = async (x: Slot) => { if (paying) return; setPaying(true); try { await checkout(`${base}/coaching/${x.id}/book`, {}, show); setPick(null); slots.load(); } finally { setPaying(false); } };
   const credit = async (yes: boolean) => { if (await send('PUT', `${base}/credits/me`, yes ? { name: name.trim() } : { show: false }, yes ? $t("app.screens.CreatorSales.named", "Your name is shown") : $t("app.screens.CreatorSales.not_named", "Your name is taken away"))) thanks.load(); };

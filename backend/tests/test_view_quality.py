@@ -35,7 +35,7 @@ def marks(pid):
     with SessionLocal() as db: return [(k.state, k.reason) for k in db.scalars(select(K).where(K.item_id == pid).order_by(K.id))]
 def yesterday():
     with SessionLocal() as db: db.execute(V.__table__.update().values(day=Y)); db.execute(K.__table__.update().values(day=Y)); kv_put(db, C.NS, "mark", {"day": Y, "id": ""}); db.commit()
-def close():
+def day_done():
     with SessionLocal() as db: return C.close_day(db)
 def one(pid, day=Y):
     with SessionLocal() as db: return db.get(D, (pid, day))
@@ -46,7 +46,7 @@ def other(client): return login(client, "u2@demo.vibeloop.app")
 
 def test_off_by_default_keeps_nothing(client, riya, admin):
     assert BASE["features"]["qualifiedViews"] is False
-    video("cv0"); ping(client, riya, "cv0", 60_000); assert marks("cv0") == [] and client.get("/me/counted-views", headers=riya).status_code == 404 and close() == 0
+    video("cv0"); ping(client, riya, "cv0", 60_000); assert marks("cv0") == [] and client.get("/me/counted-views", headers=riya).status_code == 404 and day_done() == 0
 
 def test_the_servers_clock(client, riya, on):
     video("cv1"); ping(client, riya, "cv1", 5_000); ping(client, riya, "cv1", 600_000); assert marks("cv1") == []      # "ten minutes" a moment later
@@ -76,14 +76,14 @@ def test_again_only_after_the_days(client, riya, on):
 
 def test_cleared_history_changes_no_count(client, riya, other, on, monkeypatch):
     monkeypatch.setitem(BASE["features"], "library", True); video("cv4")
-    ping(client, riya, "cv4"); assert client.delete("/me/library/history", headers=riya).status_code == 200
+    ping(client, riya, "cv4"); gone = client.delete("/me/library/history", headers=riya); assert gone.status_code == 200
     ping(client, riya, "cv4"); ping(client, other, "cv4", 3_000); assert marks("cv4") == [("ok", "")]
     with SessionLocal() as db: k = db.scalar(select(K).where(K.item_id == "cv4")); me = client.get("/me", headers=riya).json()["id"]; assert me not in (k.viewer, k.net, k.dev) and C.viewer_key("cv4", me) != C.viewer_key("cv5", me)
-    yesterday(); close(); d = one("cv4"); assert (d.seen, d.ok, d.ok_ms, d.out, d.state) == (2, 1, 10_000, {"short": 1}, "closed")
-    assert close() == 0
+    yesterday(); day_done(); d = one("cv4"); assert (d.seen, d.ok, d.ok_ms, d.out, d.state) == (2, 1, 10_000, {"short": 1}, "closed")
+    assert day_done() == 0
 
 def test_odd_days_wait_for_staff(client, riya, other, admin, on):
-    setup(sameNet=1); video("cv6"); ping(client, riya, "cv6"); ping(client, other, "cv6"); yesterday(); close(); d = one("cv6")
+    setup(sameNet=1); video("cv6"); ping(client, riya, "cv6"); ping(client, other, "cv6"); yesterday(); day_done(); d = one("cv6")
     assert (d.state, d.ok, d.held, d.why) == ("held", 0, 2, ["same_address"])
     with SessionLocal() as db: assert C.days(db, "u5") == [] and C.totals(db, "u5", Y, Y)["waiting"] == 2
     u = f"/admin/counted-views/cv6/{Y}"; go = lambda w, count, note="looked at it": client.post(u, headers=w, json={"count": count, "note": note}).status_code      # noqa: E731
@@ -102,7 +102,7 @@ def test_what_the_income_engine_gets(client, on):
 def test_jump_and_removed(client, riya, on):
     setup(jumpFrom=1, jumpTimes=2, jumpDays=1); video("cv7"); video("cv8"); ping(client, riya, "cv7"); back(20); ping(client, riya, "cv8")
     with SessionLocal() as db: r = C.rules(db); assert C.odd(db, "video", "cv7", "u5", today(), 1, r) == [] and C.odd(db, "video", "cv7", "u5", today(), 1, {**r, "jumpDays": 1, "jumpTimes": 1}) == ["jump"]; db.get(M.Post, "cv8").hidden = True; db.commit()
-    yesterday(); close(); assert one("cv8").ok == 0 and one("cv8").out == {"removed": 1}
+    yesterday(); day_done(); assert one("cv8").ok == 0 and one("cv8").out == {"removed": 1}
 
 def test_live_is_counted_by_the_server(client, riya, on):
     with SessionLocal() as db:
@@ -110,7 +110,7 @@ def test_live_is_counted_by_the_server(client, riya, on):
         C.live_beat(db, v, me, []); C.live_beat(db, v, u, []); assert marks("lcv") == [("short", "short")]
         for _ in range(2): back(31, K); db.expire_all(); C.live_beat(db, v, u, [])
         assert marks("lcv") == [("ok", "")]; back(600, K); db.expire_all(); C.live_beat(db, v, u, []); v.status = "ended"; v.ended_at = M.now_ms(); db.commit()
-    yesterday(); close(); d = one("lcv"); assert d.kind == "live" and d.ok == 1 and 60_000 <= d.ok_ms < 70_000
+    yesterday(); day_done(); d = one("lcv"); assert d.kind == "live" and d.ok == 1 and 60_000 <= d.ok_ms < 70_000
 
 def test_rules_are_kept_with_a_reason(client, riya, admin, on):
     from app import makerchecker as MC
@@ -126,7 +126,7 @@ def test_rules_are_kept_with_a_reason(client, riya, admin, on):
 def test_many_small_videos_are_looked_at_together(client, riya, admin, on):
     setup(dayNet=2)
     for i in range(3): video(f"cvs{i}"); ping(client, riya, f"cvs{i}"); back(20)
-    yesterday(); close(); assert {(one(f"cvs{i}").state, tuple(one(f"cvs{i}").why)) for i in range(3)} == {("held", ("same_address",))}
+    yesterday(); day_done(); assert {(one(f"cvs{i}").state, tuple(one(f"cvs{i}").why)) for i in range(3)} == {("held", ("same_address",))}
     r = client.post(f"/admin/counted-views/cvs0/{Y}", headers=admin, json={"count": True, "note": "a real fan", "day": True}); assert r.json()["with"] == 2 and sum(one(f"cvs{i}").ok for i in range(3)) == 3
 
 def test_the_creators_own_numbers(client, riya, on):
@@ -137,4 +137,4 @@ def test_the_creators_own_numbers(client, riya, on):
 def test_watch_time_is_never_longer_than_the_video(client, riya, on):
     video("cvl")
     with SessionLocal() as db: db.merge(M.MediaFile(id="med_cvl", owner_id="u5", kind="video", mime="video/mp4", size=1, name="a", duration_sec=12, at=M.now_ms())); db.commit()
-    ping(client, riya, "cvl"); back(30); ping(client, riya, "cvl", 30_000); assert marks("cvl") == [("ok", "")]; yesterday(); close(); assert one("cvl").ok_ms == 12_000
+    ping(client, riya, "cvl"); back(30); ping(client, riya, "cvl", 30_000); assert marks("cvl") == [("ok", "")]; yesterday(); day_done(); assert one("cvl").ok_ms == 12_000

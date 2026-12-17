@@ -1462,6 +1462,8 @@ from . import store_revoke; app.include_router(store_revoke.router)
 from . import search_pause; app.include_router(search_pause.router)
 from . import error_codes; error_codes.install(app)
 from . import business_site; app.include_router(business_site.router)
+from . import account_kinds; app.include_router(account_kinds.router)  # what each kind of account gets: read only
+from . import biz_webpage, biz_extra; app.include_router(biz_webpage.router); app.include_router(biz_extra.router)  # a business's website page; suppliers, places, "I am coming" (bizWebPage, bizSuppliers, bizPlaces, bizEvents, OFF)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
@@ -1632,6 +1634,7 @@ from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
+from . import transactions as _transactions; app.include_router(_transactions.router)  # Z3: every payment with its bill (transactions, billPhoto, billSend, billHush OFF)
 from . import second_copy as _second_copy; app.include_router(_second_copy.router)  # ENT-10: backups in a second place (OFF)
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
 from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)
@@ -1829,6 +1832,7 @@ from . import make_pictures as _make_pictures; app.include_router(_make_pictures
 from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router)  # owner 16 Dec: products and paid posts on a Hood's board (shopHoods, OFF)
 from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
+from . import home_services as _home; app.include_router(_home.router)  # owner 17 Dec: home helpers, cooks and guides (shop + shopHome, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person

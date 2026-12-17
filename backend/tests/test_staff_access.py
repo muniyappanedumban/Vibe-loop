@@ -15,7 +15,8 @@ def test_marketing_role_owns_promos_and_boosts(client):
 def unguarded(source: str) -> list[str]:
     """Addresses under /admin of one module that don't ask perm(): in the route's own signature, or through a function of that module the signature depends on (and so on down)."""
     t = ast.parse(source); fns = {n.name: n for n in t.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    guards = {n.targets[0].id for n in t.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and getattr(n.value.func, "id", "") == "perm" and isinstance(n.targets[0], ast.Name)}
+    one = lambda n: zip(n.targets[0].elts, n.value.elts) if isinstance(n.targets[0], ast.Tuple) and isinstance(n.value, ast.Tuple) else [(n.targets[0], n.value)]      # READ, WRITE = perm(..), perm(..)
+    guards = {k.id for n in t.body if isinstance(n, ast.Assign) for k, v in one(n) if isinstance(k, ast.Name) and isinstance(v, ast.Call) and getattr(v.func, "id", "") == "perm"}
     def asks(fn, seen=()) -> bool:
         src = ast.unparse(fn.args)
         if "perm(" in src or "owner_only" in src or any(g in src for g in guards): return True

@@ -71,6 +71,12 @@ def _on(db: Session, u: M.User | None, kind: str) -> bool:
     from .realtime import feature
     return feature(db, u, SWITCH[kind]) is True and shown(db, u, KINDS[kind])      # paid kinds need payments to be active too
 
+def payable(db: Session) -> bool:
+    """Can anybody pay at this moment? Live payments stopped, every gateway off or without keys: nobody can, so nobody is kept waiting for it."""
+    from . import connect, sandbox
+    from .routes_money import checkout_provider, usable
+    return usable(db, checkout_provider(db)) or sandbox.enabled() and not connect.global_state(db).get("emergencyOff")
+
 def missing(db: Session) -> list[dict]:
     """The words nobody has published yet. While there is one, no fee is taken from anybody."""
     from .legal_versions import published_version
@@ -175,7 +181,7 @@ def _by_itself(db: Session, u: M.User, v: dict, kind: str | None = None) -> str 
     s = settings(db)
     if is_minor(u) and not s["minors"]: return "minor"
     if v.get("channel") == "play" and not s["store"]: return "store"
-    if not (_on(db, u, "join") or _on(db, u, "second")) or missing(db): return "off"
+    if not (_on(db, u, "join") or _on(db, u, "second")) or missing(db) or not payable(db): return "off"
     kind = kind or kind_of(db, u)
     if _was_off(db, u, kind, v.get("at") or 0): return "off"
     if not _on(db, u, kind):      # each account follows its own kind; only a number that isn't known yet can still make it another account
@@ -185,7 +191,7 @@ def _by_itself(db: Session, u: M.User, v: dict, kind: str | None = None) -> str 
 # ---------------------------------------------------------------- the account
 def mark_new(db: Session, u: M.User, channel: str | None = None) -> None:
     """From the sign-up routes, after the account has its id. Nothing is written while the switches are off or a text is missing. Doesn't commit."""
-    if u.role != "creator" or not (_on(db, u, "join") or _on(db, u, "second")) or missing(db): return
+    if u.role != "creator" or not (_on(db, u, "join") or _on(db, u, "second")) or missing(db) or not payable(db): return
     r = kv_lock(db, NS, u.id)
     if not r.value: r.value = {"state": "wait", "at": M.now_ms(), "channel": "play" if channel == "play" else "", "orders": {}}
     s = kv_lock(db, NS, "since"); at = u.created_at or M.now_ms(); s.value = {"at": min(at, (s.value or {}).get("at", at))}; db.flush()

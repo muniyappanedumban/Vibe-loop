@@ -130,7 +130,7 @@ def view(db: Session, r: S.ShopBooking, u: M.User, store: bool) -> dict:
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None; now = M.now_ms(); d = r.data or {}; who = "store" if store else "customer"; late = now >= r.from_at
     moves = [k for k, w in MOVES.get(r.state, {}).items() if who in w and not (k == "cancelled" and late and r.state == "yes") and not (k == "missed" and not late) and not (k == "yes" and late)]
     return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c and not gone_for(u, c) else None, "what": r.what, "service": d.get("service"), "minutes": d.get("minutes"), "price": d.get("price"), "at": r.from_at, "until": r.until_at, "people": r.people,
-            "state": r.state, "why": r.why, "note": r.note, "madeAt": r.at, "remind": d.get("remind") is True, "code": decrypt(r.code) if not store and r.state == "yes" and r.code else None, "moves": moves, "changeUntil": _until(s, r), "missedBefore": _missed(db, r) if store and r.state in LIVE else 0, "canChange": not store and r.state in LIVE and now < _until(s, r) and s.state == "open"}
+            "state": r.state, "why": r.why, "note": r.note, "madeAt": r.at, "remind": d.get("remind") is True, "home": bool(d.get("home")), "code": decrypt(r.code) if not store and r.state == "yes" and r.code else None, "moves": moves, "changeUntil": _until(s, r), "missedBefore": _missed(db, r) if store and r.state in LIVE else 0, "canChange": not store and r.state in LIVE and now < _until(s, r) and s.state == "open"}
 
 def _missed(db: Session, r: S.ShopBooking) -> int:
     """How often this person didn't come to this same store. Other stores' notes are never shown."""
@@ -167,8 +167,8 @@ def book(sid: str, b: NewIn, u: M.User = Depends(write_limit("message")), db: Se
 @router.get("/shop/bookings")
 def bookings(side: Literal["mine", "store"] = "mine", storeId: str = Query("", max_length=40), past: bool = False, skip: int = Query(0, ge=0, le=5000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Coming ones first to happen first; past and ended ones newest first."""
-    q = select(S.ShopBooking).where(S.ShopBooking.store_id == B.store_of(db, u, storeId, "orders").id if side == "store" else S.ShopBooking.user_id == u.id); edge = M.now_ms() - 12 * B.HOUR
-    live = (S.ShopBooking.state.in_(LIVE)) & (S.ShopBooking.from_at > edge); q = q.where(~live).order_by(S.ShopBooking.from_at.desc(), S.ShopBooking.id) if past else q.where(live).order_by(S.ShopBooking.from_at, S.ShopBooking.id)
+    q = select(S.ShopBooking).where((S.ShopBooking.store_id == B.store_of(db, u, storeId, "orders").id) & (S.ShopBooking.state != "search") if side == "store" else S.ShopBooking.user_id == u.id); edge = M.now_ms() - 12 * B.HOUR
+    live = (S.ShopBooking.state.in_((*LIVE, "search"))) & (S.ShopBooking.from_at > edge); q = q.where(~live).order_by(S.ShopBooking.from_at.desc(), S.ShopBooking.id) if past else q.where(live).order_by(S.ShopBooking.from_at, S.ShopBooking.id)
     rows = db.scalars(q.offset(skip).limit(31)).all(); return {"items": [view(db, r, u, side == "store") for r in rows[:30]], "more": len(rows) > 30}
 
 
@@ -216,7 +216,9 @@ SAID = {"yes": "{s} said yes to your booking", "no": "{s} can't take your bookin
 @router.post("/shop/bookings/{bid}/{step}")
 def move(bid: str, step: Literal["yes", "no", "came", "missed", "cancel", "change"], b: MoveIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_meetings import check_words
-    b = b or MoveIn(); r, store = _mine(db, u, bid, lock=True); s = db.get(S.ShopStore, r.store_id); why = b.why.strip(); to = {"cancel": "cancelled"}.get(step, step)
+    b = b or MoveIn(); r, store = _mine(db, u, bid, lock=True)
+    if (r.data or {}).get("home"): raise HTTPException(409, "Open this visit in Home services")      # home_services.move: its own steps, the same row
+    s = db.get(S.ShopStore, r.store_id); why = b.why.strip(); to = {"cancel": "cancelled"}.get(step, step)
     team = lambda title: [tell(db, i, title, f"{r.what}, {when(r.from_at)}", "ShopBookings", r.id) for i in B.people_of(db, s, "orders")]      # noqa: E731
     if step == "change":
         if store or r.state not in LIVE: raise HTTPException(409, "This booking can't change")
@@ -251,7 +253,10 @@ def sweep(db: Session) -> int:
         name, lead = stores[sid]
         if at > now + lead or not (r := db.scalar(select(R).where(R.id == i, R.state == "yes", R.from_at == at).with_for_update(skip_locked=True).execution_options(populate_existing=True))): continue
         d = r.data or {}
-        if d.get("remind") and not d.get("reminded") and r.state_at < r.from_at - lead: tell(db, r.user_id, f"Your booking at {name}", f"{r.what}, {when(r.from_at)}", "ShopBookings", r.id); r.data = {**d, "reminded": now}; n += 1
+        if d.get("remind") and not d.get("reminded") and r.state_at < r.from_at - lead: tell(db, r.user_id, f"Your booking at {name}", f"{r.what}, {when(r.from_at)}", "HomeBooking" if d.get("home") else "ShopBookings", r.id); r.data = {**d, "reminded": now}; n += 1
     for r in db.scalars(select(R).where(R.state == "asked", R.from_at <= now).with_for_update(skip_locked=True).limit(500)).all():
-        r.state, r.state_at, r.why, r.code = "cancelled", now, "The store didn't answer in time", None; tell(db, r.user_id, "Your booking ended", r.why, "ShopBookings", r.id); n += 1
-    db.commit(); return n
+        r.state, r.state_at, r.why, r.code = "cancelled", now, "The store didn't answer in time", None; home = bool((r.data or {}).get("home")); tell(db, r.user_id, "Your booking ended", r.why, "HomeBooking" if home else "ShopBookings", r.id); n += 1
+        if home: from .home_services import after; after(db, r, "cancelled", True)
+    db.commit()
+    from .home_more import sweep as homes
+    return n + homes(db)

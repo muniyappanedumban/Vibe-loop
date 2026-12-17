@@ -4,7 +4,7 @@ for paid lifts and real fees are tested in backend/tests, and are printed here a
 import asyncio, os, sys, time, uuid
 from urllib.parse import urlsplit
 
-WHY = "virtual testers, local copy"; LIFT = ("lift", "liftWay"); NEW = ("employees", "campusBuzz", "institutions", "brandFigures")
+WHY = "virtual testers, local copy"; LIFT = ("lift", "liftWay", "liftPlanned"); NEW = ("employees", "campusBuzz", "institutions", "brandFigures")
 A, B = {"lat": 12.0, "lng": 78.0, "name": "Salem", "text": "7 Lake Road"}, {"lat": 12.2, "lng": 78.0, "name": "Erode", "text": "Blue gate"}
 def key() -> str: return f"vt-{uuid.uuid4().hex}"
 
@@ -22,6 +22,7 @@ def prepare(drivers: list[str]) -> list[str]:
         kv_put(db, "lift", "area", {"TN": {p: True for p in F.PARTS}}); kv_put(db, "lift", "prices", {"IN": {s: {"start": 1000, "least": 200, "most": 1000} for s in L.SERVICES}})
         for n, p in enumerate((A, B)): db.merge(G.GeoPin(pin=f"99999{n}", state_code="TN", district_id="TN:salem", office="Test", demo=False, lat=p["lat"], lng=p["lng"]))
         db.add(S.ShopFeeRule(kind="lift_person", rule={"on": True, "scope": {}, "amount": 0}, from_at=1, by_id="virtual_testers"))
+        r = db.get(M.KV, ("shop", "drivers")); kv_put(db, "shop", "drivers", {**((r.value or {}) if r else {}), "papers": []})      # no papers are asked of made-up drivers
         for uid in drivers:
             db.merge(ShopDriver(user_id=uid, state="open", vehicle="two", works=["rides"], allowed=["rides"], pin="636701", town="Salem", lat=A["lat"], lng=A["lng"], km=15, on_since=M.now_ms(), helper_enc=C.encrypt('{"name": "Amma", "phone": "9000000001"}'), version=1))
             v = L.LiftVehicle(user_id=uid, kind="car", name="Swift", seats=3, works=list(L.SERVICES), per_km=400, state="open", plate_enc=C.encrypt("TN30AB1234"), plate_hash=key()); db.add(v); db.flush(); out.append(v.id)

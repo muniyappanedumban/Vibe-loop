@@ -1,6 +1,8 @@
 // R153: the accounts that use one mobile number (server phone_accounts.py, switch phoneAccounts). The number's first account says
 // yes or no to each request; everybody can leave. Reached from Login & security and from the notice about a request.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { SecondFeeNote } from '../components/AccountAccess';
+import { usePayShown } from '../lib/payShown';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,7 +16,7 @@ type Mine = { on: boolean; limit: number; phone: string | null; accounts: Who[];
 
 export function PhoneAccounts({ navigation }: any) {
   const [d, setD] = useState<Mine | null>(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [sure, setSure] = useState<string | null>(null);
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const asked = useSwitch('joinSecond'), secondFee = usePayShown('join_second') && asked;
   const take = (x: Mine) => { setD(x); setErr(''); if (x.accounts.length || x.sharedBy) void renewPhoneKey(); };
   const load = useCallback(() => { setErr(''); call<Mine>('GET', '/me/phone/accounts').then(take).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
@@ -38,7 +40,7 @@ export function PhoneAccounts({ navigation }: any) {
           : d.phone ? <Card>
             {d.accounts.map(a => <View key={a.id}><Row icon="user" title={a.name} sub={a.handle} />{ending(a.id, $t("app.screens.PhoneAccounts.remove", "Remove"))}</View>)}
             <Text style={T.small}>{$t("app.screens.PhoneAccounts.used", "Accounts on this number")}: {d.accounts.length + 1} / {d.limit}</Text>
-            <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.PhoneAccounts.how", "To add another account, open it and enter this number under Phone number. The request then appears here.")}</Text></Card>
+            <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.PhoneAccounts.how", "To add another account, open it and enter this number under Phone number. The request then appears here.")}</Text>{secondFee ? <SecondFeeNote /> : null}</Card>
           : <Card><Text style={[T.body, { marginBottom: S.sm }]}>{$t("app.screens.PhoneAccounts.no_number", "This account has no mobile number yet.")}</Text><Btn small title={$t("app.screens.PhoneAccounts.add_number", "Add a number")} onPress={() => navigation.navigate('AddPhone')} /></Card>}
       </>)}
     </Screen>{toast}</View>

@@ -279,12 +279,17 @@ import { ShopCorner } from '../ShopCorner';
 Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { HomeFind, HomeRequests } from '../HomeMore';
+import { HomeBooking, HomeHelper, HomeServices, HomeSetup } from '../HomeServices';
+Object.assign(ADDON_SCREENS, { HomeServices, HomeHelper, HomeBooking, HomeSetup, HomeFind, HomeRequests });      // shop + shopHome and one switch for each kind (OFF); visits already made stay reachable
 import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
 Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 import { BusinessMessages, BusinessWeek, MessagePlans } from '../BusinessPlans';
 Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans });      // one message for customers who agreed, a week on one page (features.bizMessagePlan, bizWeek, OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
+import { BusinessPlaces, BusinessSuppliers } from '../BusinessLists';
+Object.assign(ADDON_SCREENS, { BusinessPlaces, BusinessSuppliers });      // who a business buys from, and its branches and warehouses (bizSuppliers, bizPlaces, OFF)
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
 import { StayFind, TravelItem } from '../Stays';
@@ -349,8 +354,8 @@ import { GameBadminton } from '../games16/Badminton';
 import { GameVolleyball } from '../games16/Volleyball';
 Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameRoad, GameRail, GameAkhada, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
-import { MyReceipts, MyReceipt } from '../MyReceipts';
-Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+import { MyReceipts, Transactions, MyReceipt } from '../MyReceipts';
+Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt, Transactions });
 import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict OFF
 Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
 import { DualCamera } from '../DualCamera';   // M15, strict OFF
@@ -559,10 +564,11 @@ Object.assign(ADDON_SCREENS, { LiftJob, LiftTrips, LiftVehicles, LiftWork, LiftG
 import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
 import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { BillSend, Transaction } from '../Transactions';
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
 import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
 Object.assign(ADDON_SCREENS, { FamilyPeople });
-Object.assign(ADDON_SCREENS, { OwnApp, MyBills, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transaction, BillSend, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)

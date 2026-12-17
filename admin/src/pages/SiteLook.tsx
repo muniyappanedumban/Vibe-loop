@@ -7,7 +7,7 @@ import { api } from '../api';
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
 const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[] };
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] };
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
 const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Home: screens title'],
@@ -16,6 +16,8 @@ const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['hom
   ['home.safetyTitle', 'Home: safety title'], ['home.howTitle', 'Home: how it works title'], ['home.valuesTitle', 'Home: promises title'], ['home.langTitle', 'Home: language title'],
   ['home.langLead', 'Home: language text'], ['features.title', 'Features page: title'], ['features.lead', 'Features page: text'], ['company.privacyTitle', 'Safety page: title'],
   ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title']];
+/** The parts the landing website tells about: landing/src/content/features.ts, the same list (a test compares them). true: it follows a switch of the app. */
+export const PARTS: [string, string, boolean][] = [['glow', 'Glow', false], ['hush', 'Hush', false], ['blinks', 'Stories', false], ['loops', 'Videos', false], ['raji', 'RAJI', true], ['my-day', 'My Day', true], ['travel', 'Travel guide', true], ['hoods', 'Local groups', false], ['moods', 'Moods', false], ['vibe-studio', 'Create', false], ['festcraft', 'Festcraft', false], ['vault', 'Hideaway', false], ['echo', 'Voice replies', false], ['feed-dial', 'Feed settings', false], ['personas', 'Facets', false], ['wellbeing', 'Wellbeing', false], ['shop', 'Shop', true], ['home-services', 'Home services', true], ['lift', 'Lift', true], ['vibe-map', 'VibeMap', true], ['watch-together', 'Watch together', true], ['games', 'Games', true], ['shared-board', 'Shared board', true], ['colleges', 'Colleges', true], ['pets', 'Pet Corner', true], ['circuit-mode', 'Circuit Mode', true], ['scam-shield', 'Family Scam Shield', true], ['elder-mode', 'Elder Mode', true], ['passport', 'LoopVib Passport', true], ['bills', 'Transactions and bills', true], ['creator-campaigns', 'Creator campaigns', true], ['business-api', 'Business Messaging API', true]];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
 const day = (t: number | null) => (t ? new Date(t + 19_800_000 - 1).toISOString().slice(0, 10) : '');      // the last day it is shown, India time
 
@@ -83,8 +85,10 @@ function LandingText({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
         <button className="btn sm ghost" onClick={() => { const n = { ...f }; delete n[k]; up({ features: n }); }}>Remove</button></div>)}
       <span className="row" style={{ gap: 8 }}><input aria-label="Feature name" placeholder="glow" value={slug} maxLength={41} onChange={e => setSlug(e.target.value.toLowerCase())} />
         <button className="btn sm ghost" disabled={!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug) || slug in f} onClick={() => { setF(slug, {}); setSlug(''); }}>Change a feature's words</button></span>
-      <label className="small">Features left out of the lists (names, separated by commas) <input value={(v.hideFeatures ?? []).join(', ')} style={{ width: 320 }}
-        onChange={e => up({ hideFeatures: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></label>
+      <b>What the website says about each part</b> <span className="muted small">"By its switch": while the part is off in the app, the website says it is being switched on step by step; it never speaks of an OFF part as if it worked today.</span>
+      {PARTS.map(([k, name, sw]) => <label key={k} className="small">{name} <select value={(v.hideFeatures ?? []).includes(k) ? 'hide' : (v.stepFeatures ?? []).includes(k) ? 'step' : 'on'}
+        onChange={e => { const x = e.target.value; const without = (l?: string[]) => (l ?? []).filter(y => y !== k); up({ hideFeatures: x === 'hide' ? [...without(v.hideFeatures), k] : without(v.hideFeatures), stepFeatures: x === 'step' ? [...without(v.stepFeatures), k] : without(v.stepFeatures) }); }}>
+        <option value="on">{sw ? 'By its switch' : 'Shown'}</option>{sw ? <option value="step">Being switched on step by step</option> : null}<option value="hide">Hidden</option></select></label>)}
     </div></details>;
 }
 

@@ -38,6 +38,13 @@ export function useLiveHere(group: boolean): boolean {
   return on && m.of === of && m.d?.available === true && (!group || m.d.groups);
 }
 
+/** The way to a visit at home: the same share, from the visit's page. The server ends it at the door. */
+export async function shareWith(cid: string, minutes: number): Promise<void> {
+  if (!(await askPlace(require('expo-location'))).granted) throw new Error($t(K + 'no_perm', 'Location is off for LoopVib. Switch it on in your phone settings.'));
+  const at = await point(); if (!at) throw new Error($t(K + 'no_fix', "Couldn't find your place. Try again near a window or outside."));
+  await call('POST', `/conv/${cid}/live-location`, { ...at, minutes }); await load();
+}
+
 export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: string; onClose: () => void; show: Show }) {
   const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false), [goal, setGoal] = useState<PickedPlace | null>(null), [pick, setPick] = useState(false), [tell, setTell] = useState(true);
   const go = async () => {

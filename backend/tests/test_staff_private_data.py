@@ -181,6 +181,9 @@ def plant_dispute():
 
 # Ids also include "live", a switch key, so /admin/features/switch/{key} is opened and checked too (Q98).
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
+    "/admin/case-files/course/{uid}/{rid}/{name}", "/admin/case-files/special/{uid}/{rid}/{name}",      # like the other case files: one uploaded proof of that case, never message text (test_learn_certificate, test_special_accounts)
+    "/admin/special/{uid}/{eid}/month",      # what a special account reached in one month, as numbers; needs the id of one level of one person (test_special_accounts)
+    "/admin/team/records/{rid}/bill",      # the bill an employee sent with an expense, one file; needs a sealed file on the disk, opened and written to the audit in test_employees
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/shop/files/{key}.csv", "/admin/shop/reports/{name}",      # the same desks and money reports as a file: the names are a fixed list, opened with real ones in test_shop_admin and test_shop_pay

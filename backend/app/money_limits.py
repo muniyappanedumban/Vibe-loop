@@ -20,11 +20,11 @@ def own_times(db: Session, kind: str) -> dict:
     r = db.get(M.KV, ("money", "payTimes")); v = (r.value or {}).get(kind) if r else None; return dict(v) if isinstance(v, dict) else {}
 
 def times(db: Session, kind: str) -> dict:
-    """One kind of payment: minutes a payment page stays open, days before an end that the person is told, days of grace. Not set = what counts today."""
+    """One kind of payment: minutes a payment page stays open, days before an end that the person is told, days of grace, and how often one payment may be opened again (0 = no limit). Not set = what counts today."""
     v = own_times(db, kind); s = {}
     if not {"notice", "grace"} <= set(v):
         r = db.get(M.KV, ("money", "subs")); s = (r.value or {}) if r else {}
-    return {"page": v.get("page", get(db, "payLinkHours") * 60), "notice": v.get("notice", s.get("renewalNoticeDays", 3)), "grace": v.get("grace", s.get("graceDays", 3)), "set": bool(v)}
+    return {"page": v.get("page", get(db, "payLinkHours") * 60), "notice": v.get("notice", s.get("renewalNoticeDays", 3)), "grace": v.get("grace", s.get("graceDays", 3)), "tries": v.get("tries", 0), "set": bool(v)}
 
 def link_ttl_ms(db: Session, kind: str | None = None) -> int: return times(db, kind)["page"] * 60_000 if kind else get(db, "payLinkHours") * 3_600_000
 def link_ttls(db: Session) -> tuple[int, int]:

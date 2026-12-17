@@ -72,6 +72,7 @@ class Look(BaseModel):
     texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS))      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
+    stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
@@ -83,7 +84,7 @@ class Look(BaseModel):
     def check_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
         return {k: t for k, t in v.items() if t.tagline or t.summary}
-    @field_validator("hideFeatures")
+    @field_validator("hideFeatures", "stepFeatures")
     @classmethod
     def check_hide_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
@@ -111,7 +112,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     if site not in SITES: raise HTTPException(404, "Unknown website")
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
     if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
-    if (b.texts or b.features or b.hideFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if (b.texts or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]

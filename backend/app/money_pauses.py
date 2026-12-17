@@ -169,7 +169,7 @@ def put_see(what: str, b: SeeIn, a: M.User = Depends(FIN), db: Session = Depends
 def _see_yes(db: Session, p: dict, ap: M.User): return put_see(p["what"], SeeIn(visible=p["visible"], reason=p["reason"]), ap, db)
 
 class TimesIn(BaseModel):
-    page: int | None = Field(default=None, ge=10, le=10_080); notice: int | None = Field(default=None, ge=0, le=60); grace: int | None = Field(default=None, ge=0, le=60); reason: str = Field(min_length=5, max_length=300)
+    page: int | None = Field(default=None, ge=10, le=10_080); notice: int | None = Field(default=None, ge=0, le=60); grace: int | None = Field(default=None, ge=0, le=60); tries: int | None = Field(default=None, ge=0, le=20); reason: str = Field(min_length=5, max_length=300)
 
 @router.get("/admin/money/pay-times")
 def get_times(a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -181,7 +181,7 @@ def put_times(kind: str, b: TimesIn, a: M.User = Depends(FIN), db: Session = Dep
     from . import money_limits as ML
     from .kvutil import kv_lock
     if kind not in KINDS: raise HTTPException(404, "Not found")
-    v = {k: x for k in ("page", "notice", "grace") if (x := getattr(b, k)) is not None}; was = ML.own_times(db, kind)
+    v = {k: x for k in ("page", "notice", "grace", "tries") if (x := getattr(b, k)) is not None}; was = ML.own_times(db, kind)
     if not v: raise HTTPException(422, "Choose a time")
     if g := _MC.gate(db, a, "policy", "pay.times", {"kind": kind, "was": was, "b": b.model_dump()}, 0, f"{NAMES[kind]}: {', '.join(f'{k} {x}' for k, x in v.items())}: {b.reason}", always=True): return g
     r = kv_lock(db, "money", "payTimes"); r.value = {**(r.value or {}), kind: {**was, **v}}; audit(db, a.handle, "pay.times", f"{kind} {v} {b.reason}"[:300]); db.commit(); return get_times(a, db)

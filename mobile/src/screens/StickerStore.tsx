@@ -1,5 +1,6 @@
 // L199 sticker store (features.stickerStore, OFF): packs the admin published, at the admin's price. Buying goes through the price book quote:
 // small amounts are paid with credits, larger ones through PaySheet. The pack is granted only by the verified payment (server), never here.
+import { payTitle, usePayShown } from '../lib/payShown';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -14,7 +15,7 @@ import { PaySheet, PayOrder } from '../components/PaySheet';
 type Pack = { id: string; title: string; art: string[]; owned: boolean; price: number | null; priceCode: string | null; available: boolean };
 
 export function StickerStore() {
-  const { show } = useToast();
+  const { show } = useToast(); const shown = usePayShown('service');
   const [packs, setPacks] = useState<Pack[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => { setErr(null); return call<{ items: Pack[] }>('GET', '/sticker-packs').then(r => setPacks(r.items)).catch(e => setErr(e.message)); };
@@ -30,15 +31,15 @@ export function StickerStore() {
     <Screen>
       <Header title={$t("app.screens.StickerStore.title", "Sticker packs")} sub={$t("app.screens.StickerStore.sub", "Packs you buy stay yours, even after they leave the store.")} />
       {!packs ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
-      {packs && !packs.length ? <Card><Text style={T.small}>{$t("app.screens.StickerStore.empty", "No sticker packs yet. Check back soon.")}</Text></Card> : null}
-      {(packs ?? []).map(p => (
+      {packs && !packs.some(p => shown || p.owned) ? <Card><Text style={T.small}>{$t("app.screens.StickerStore.empty", "No sticker packs yet. Check back soon.")}</Text></Card> : null}
+      {(packs ?? []).filter(p => shown || p.owned).map(p => (
         <Card key={p.id} style={{ marginTop: S.md }}>
           <Text style={T.h3}>{p.title}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }}>
             {p.art.slice(0, 12).map(a => <Image key={a} source={{ uri: showUrl(a) ?? a }} style={{ width: 64, height: 64, marginRight: 8 }} resizeMode="contain" accessibilityLabel={`${p.title} sticker`} />)}
           </ScrollView>
           {p.owned ? <Text style={T.body}>{$t("app.screens.StickerStore.owned", "In your stickers")}</Text>
-            : p.available && p.price ? <View><Btn title={`${$t("app.screens.StickerStore.buy", "Buy")} ${inr(p.price)}`} disabled={!!busy} onPress={() => buy(p)} /></View>
+            : p.available && p.price ? <View><Btn title={payTitle(inr(p.price))} disabled={!!busy} onPress={() => buy(p)} /></View>
             : <Text style={T.small}>{$t("app.screens.StickerStore.not_for_sale", "Not on sale right now.")}</Text>}
         </Card>))}
       <PaySheet order={pay} title={$t("app.screens.StickerStore.pay_title", "Sticker pack")} onClose={() => { setPay(null); load(); }} />

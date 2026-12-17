@@ -242,7 +242,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         return o
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
-        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
+        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); from .pay_notices import tell; tell(db, o, "wait"); db.flush(); return o
     if paid is not None and paid > o.amount: alert(db, o, f"gateway shows {paid} paid, order is {o.amount}: paid more than once? Give back what is too much")
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.

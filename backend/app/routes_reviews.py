@@ -25,6 +25,7 @@ def readable(db: Session, u: M.User, type_: str, target: str) -> bool:
     False: a private person u doesn't follow (their Drops are closed to u too). Product reviews ask about the product, not about a private profile: the shop shelf is public."""
     if type_ == "business": return True   # LoopVib Business step 4: business_more checks the page's own rules (live, closed, blocks) before it asks
     if type_ == "place": return True      # a public place from the map files: no owner, nobody's profile (travel.py checks it exists and its switch)
+    if type_ == "home": return True       # a helper's page: home_services.helper checks the page, its switch and blocks
     if type_ == "product":
         p = db.get(M.Product, target)
         if not p or (not p.active and p.creator_id != u.id): raise HTTPException(404, "Product not found")

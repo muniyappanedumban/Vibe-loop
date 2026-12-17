@@ -20,7 +20,7 @@ const DO: Record<Step, string> = { withdraw: 'Pull out', deliver: 'Hand in my po
 const EMPTY = { title: '', body: '', fee: '', slots: '1', until: '' };
 
 export function Marketplace({ navigation, route }: any) {
-  const { toast, show } = useToast(); const money = useMoney(); const on = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true); const alive = useRef(true);
+  const { toast, show } = useToast(); const money = useMoney(undefined, 'brief'); const on = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true); const alive = useRef(true);
   const more = useConfig(x => x.cfg.features.brandCampaigns === true) && on; const [reach, setReach] = useState<Reach>(EMPTY_REACH);   // creator campaigns: search, invite, offers, agreement, rating
   const [tab, setTab] = useState<'find' | 'work' | 'offers'>(route?.params?.tab ?? (on ? 'find' : 'work')); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Brief[] | null>(null); const [work, setWork] = useState<Work[]>([]); const [mine, setMine] = useState<Brief[]>([]); const [posts, setPosts] = useState<any[] | null>(null);
@@ -39,7 +39,6 @@ export function Marketplace({ navigation, route }: any) {
   const deal = (x: Deal, b: Brief | null, side: 'creator' | 'business') => <View key={x.id} style={{ marginTop: S.sm }}>
     <Tag label={$t(`app.screens.Marketplace.${side}_${x.status}`, dealSays(x.status, side))} />{side === 'business' ? <Text style={[T.small, { marginTop: S.xs }]}>{x.creator.name ? `${x.creator.name} · ` : ''}{x.creator.handle}{x.pitch ? ` · ${x.pitch}` : ''}</Text> : null}
     {x.note ? <Text style={[T.small, { marginTop: S.xs }]}>{x.note}</Text> : null}
-    {x.status === 'verified' && !money ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Marketplace.payments_aren_t_open_yet_nothing_was_pai", "Payments aren’t open yet. Nothing was paid.")}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
       {x.postId ? <Btn small kind="ghost" title={$t("app.screens.Marketplace.see_the_post", "See the post")} onPress={() => navigation.navigate('PostDetail', { id: x.postId })} /> : null}
       {stepsNow(x, side).filter(s => s !== 'pay' || money).map(s => <Btn key={s} small kind={s === 'withdraw' || s === 'reject' || s === 'request_fix' ? 'ghost' : 'prism'} title={$t(`app.screens.Marketplace.do_${s}`, DO[s])} disabled={busy} onPress={() => step(x, s, b)} />)}
@@ -61,7 +60,6 @@ export function Marketplace({ navigation, route }: any) {
   const applied = new Set(work.map(w => w.briefId));
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.Marketplace.partnerships", "Partnerships")} sub={$t("app.screens.Marketplace.paid_work_between_businesses_and_creator", "Paid work between businesses and creators")} />
     <Segmented value={tab} onChange={setTab} options={[...(on ? [{ key: 'find' as const, label: $t("app.screens.Marketplace.find", "Find") }] : []), { key: 'work' as const, label: $t("app.screens.Marketplace.my_work", "My work") }, { key: 'offers' as const, label: $t("app.screens.Marketplace.my_offers", "My offers") }]} style={{ marginBottom: S.md }} />
-    {!money ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t("app.screens.Marketplace.payments_aren_t_open_yet_you_can_agree_o", "Payments aren’t open yet. You can agree on work, but no fee can be paid.")}</Text></Card> : null}
     {tab === 'find' && more ? <CampaignFind facts={facts} busy={busy} run={run} say={show} /> : tab === 'find' ? <>{open.filter(b => !b.mine).map(b => <Card key={b.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{b.title}</Text><Text style={T.small}>{facts(b)}</Text><Text style={[T.body, { marginTop: S.xs }]}>{b.body}</Text>
       {applied.has(b.id) ? <Tag label={$t("app.screens.Marketplace.you_applied", "You applied")} /> : at?.id === b.id ? <View style={{ marginTop: S.sm }}><Field label={$t("app.screens.Marketplace.why_you_20_letters_or_more", "Why you (20 letters or more)")} value={text} onChangeText={setText} maxLength={1000} multiline />
         <Btn small title={$t("app.screens.Marketplace.apply", "Apply")} disabled={busy || text.trim().length < 20} onPress={() => run(() => call('POST', `/briefs/${b.id}/apply`, { pitch: text.trim() }), $t("app.screens.Marketplace.sent", "Sent"))} /></View>

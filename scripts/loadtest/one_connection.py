@@ -11,6 +11,7 @@ class Person:
     async def ask(s, path, con=None, body=None):
         body = json.dumps(body) if body is not None else ""
         msg = f"{'POST' if body else 'GET'} {path} HTTP/1.1\r\nHost: {s.host}:{s.port}\r\nAccept-Encoding: gzip\r\n{s.hdr}" + (f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n" if body else "") + "\r\n" + body
+        head = ""
         for last in (False, True):
             fresh = s.w is None
             if fresh: t = time.perf_counter(); s.r, s.w = await asyncio.open_connection(s.host, s.port, limit=1 << 22); con is not None and con.append((time.perf_counter() - t) * 1000)

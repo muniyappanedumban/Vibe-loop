@@ -87,7 +87,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     credited = SC.paid_back(db, o, r)
     case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
     if case: _RR.close(db, case, r, a.handle)
-    audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
+    audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Paid back in service credits. No money is sent." if credited else "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}
 

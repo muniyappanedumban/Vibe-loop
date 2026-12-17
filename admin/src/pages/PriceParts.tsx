@@ -154,7 +154,11 @@ export function PendingPlans({ onChanged }: { onChanged?: () => void }) {
   </>;
 }
 
-export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
+type Near = { people: string; areas: string; cities: string; districts: string };
+const NEAR: [keyof Near, string, string][] = [['areas', 'PIN codes', '636701'], ['cities', 'Cities', 'Dharmapuri'], ['districts', 'Districts', 'Dharmapuri'], ['people', 'Persons (account numbers)', 'usr_…']];
+/** near: also by person, PIN code, city and district (the joining fee and the editions; join_fee.py). */
+export function PriceRules({ code, canWrite, onChanged, near = false }: { code: string; canWrite: boolean; onChanged?: () => void; near?: boolean }) {
+  const [by, setBy] = useState<Near>({ people: '', areas: '', cities: '', districts: '' });
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
   const pend = useApi<RuleReq[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setMsg(null); try { const r = await ruleDecision(id, what, why[id] ?? '');
@@ -163,7 +167,7 @@ export function PriceRules({ code, canWrite, onChanged }: { code: string; canWri
   const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
   const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
-  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Sent for a second person to approve. Nothing is live yet'); pend.reload(); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); pend.reload(); } };
+  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), ...(near ? Object.fromEntries(NEAR.map(([k]) => [k, list(by[k])])) : {}), startAt: ist(from), endAt: ist(to), note } }); setMsg('Sent for a second person to approve. Nothing is live yet'); pend.reload(); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); pend.reload(); } };
   const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Sent for a second person to approve. The rule stays until then'); pend.reload(); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
   const when = (ms?: number | null) => ms ? new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
   return (
@@ -172,7 +176,7 @@ export function PriceRules({ code, canWrite, onChanged }: { code: string; canWri
       <p className="muted small">A matching rule replaces the base price and any tiers (slab): bulk buyers pay the rule price for every unit. Adding or deleting a rule takes effect after a second person approves it.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
-        {(rules.data ?? []).map(r => <tr key={r.id}><td>{rupee(r.price)}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
+        {(rules.data ?? []).map(r => <tr key={r.id}><td>{rupee(r.price)}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : NEAR.map(([k, l]) => r[k]?.length ? `${l}: ${r[k].join(', ')}` : '').filter(Boolean).join(' · ') || 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
           <td>{canWrite ? <button className="btn sm ghost" onClick={() => del(r.id)}>Delete</button> : null}</td></tr>)}
         {(rules.data ?? []).length === 0 ? <tr><td colSpan={6} className="muted">No rules — everyone pays the base price.</td></tr> : null}
       </tbody></table>
@@ -187,6 +191,7 @@ export function PriceRules({ code, canWrite, onChanged }: { code: string; canWri
         <label className="small">₹ <input type="number" min={0} step={0.01} value={price} onChange={e => setPrice(e.target.value)} style={{ width: 90 }} /></label>
         <input placeholder="States (TN, KA) or blank" value={states} onChange={e => setStates(e.target.value)} aria-label="States" />
         <input placeholder="or zones (IN-SOUTH)" value={zones} onChange={e => setZones(e.target.value)} aria-label="Zones" />
+        {near ? NEAR.map(([k, l, eg]) => <input key={k} placeholder={`or ${l}: ${eg}`} value={by[k]} onChange={e => setBy({ ...by, [k]: e.target.value })} aria-label={l} />) : null}
         <label className="small">From (IST) <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
         <input placeholder="Why (required)" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
@@ -197,8 +202,8 @@ export function PriceRules({ code, canWrite, onChanged }: { code: string; canWri
 }
 
 type Was = { price: number; active: boolean; name: string; slab?: Slab } | null;
-type Change = { version: number; at: number; from: Was; to: Was; why: string; askedBy: string | null; approvedBy: string };
-const shown = (x: Was) => x ? `${rupee(x.price)} ${x.active ? 'on' : 'off'}${x.slab ? `, ${slabText(x.slab)}` : ''}` : '—';
+export type Change = { version: number; at: number; from: Was; to: Was; why: string; askedBy: string | null; approvedBy: string };
+export const shown = (x: Was) => x ? `${rupee(x.price)} ${x.active ? 'on' : 'off'}${x.slab ? `, ${slabText(x.slab)}` : ''}` : '—';
 /** Everything about one price line: its tiers (saved as a draft by the host), its place and time rules, and each change so far. */
 export function PriceLine({ code, name, slab, draft, busy, saveDraft, onChanged }: { code: string; name: string; slab?: Slab; /** saved, not live yet; null: the tiers are to go */ draft?: Slab | null; busy: boolean; saveDraft: (body: object) => void; onChanged: () => void }) {
   const past = useApi<Change[]>(`/admin/prices/${code}/history`); const [s, setS] = useState<Slab | null>(draft === undefined ? slab ?? null : draft);

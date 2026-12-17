@@ -110,6 +110,8 @@ def charges(db: Session, u: M.User) -> dict:
     return {"say": " ".join(say) or "Delivery depends on the store, the distance and what you order. Your cart shows every part of the price before you pay.", "rows": [row("My cart", "", "ShopCart")]}
 
 def buyer(db: Session, u: M.User, t: str, part: str | None, product: str | None) -> dict | None:
+    from .home_services import raji as home
+    if h := home(db, u, t): return h
     bad = next((k for k, ws in BAD.items() if has(t, *ws)), None); back = has(t, "money back", "refund", "return", "paisa wapas", "panam thirumba", "पैसे वापस", "பணம் திரும்ப")
     if bad or back:
         rs = _orders(db, u, t, part)

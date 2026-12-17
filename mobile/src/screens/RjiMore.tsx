@@ -1,5 +1,6 @@
 // RAJI: phone actions, vision tools, team seats and learning (R192 audit rows 14, 18, 11, 16). Each has its own server switch, OFF by default;
 // the screen says "not available" while it is off. Nothing here runs by itself: a phone action opens on the person's screen for their tap.
+import { usePayShown } from '../lib/payShown';
 import React, { useEffect, useState } from 'react';
 import { View, Linking, Platform } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
@@ -62,7 +63,7 @@ export function RjiVision({ navigation }: any) {
 type Person = { id: string; handle: string | null; name: string | null };
 type Team = { ownTier: string; seats: number; used: number; members: (Person & { status: string })[]; invites: Person[]; memberOf: (Person & { tier: string | null; active: boolean }) | null; note: string };
 export function RjiTeam({ navigation }: any) {
-  const on = useOn('rjiTeam'); const k = useSky(); const { toast, show } = useToast();
+  const plans = usePayShown('rji'); const on = useOn('rjiTeam'); const k = useSky(); const { toast, show } = useToast();
   const [t, setT] = useState<Team | null>(null); const [err, setErr] = useState<string | null>(null); const [handle, setHandle] = useState('');
   const load = () => call<Team>('GET', '/rji/team').then(setT).catch(e => setErr(e?.message ?? 'Could not load'));
   useEffect(() => { if (on) load(); }, [on]);
@@ -82,7 +83,7 @@ export function RjiTeam({ navigation }: any) {
         right={<Chip label={$t('app.screens.RjiTeam.remove', 'Remove')} color={C.pink} onPress={() => act(call('DELETE', `/rji/team/members/${m.id}`), 'Removed')} />} />)}
       {t.used < t.seats ? <><Field placeholder={$t('app.screens.RjiTeam.handle', '@id of the person')} value={handle} onChangeText={setHandle} autoCapitalize="none" />
         <Btn small title={$t('app.screens.RjiTeam.invite', 'Invite')} disabled={!handle.trim()} onPress={() => { act(call('POST', '/rji/team/invite', { handle: handle.trim() }), 'Invitation sent'); setHandle(''); }} /></> : null}</Card> : null}
-    {t && t.seats === 0 && !t.memberOf ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiTeam.none', 'Your plan has no team seats. They come with RAJI Business.')}</Text>
+    {plans && t && t.seats === 0 && !t.memberOf ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiTeam.none', 'Your plan has no team seats. They come with RAJI Business.')}</Text>
       <Btn small kind="ghost" title={$t('app.screens.RjiTeam.plans', 'See plans')} onPress={() => navigation.navigate('RjiPlans')} /></Card> : null}
     {t?.note ? <Text style={[T.small, { color: k.soft, marginTop: 8 }]}>{t.note}</Text> : null}
   </Screen>{toast}</View>;

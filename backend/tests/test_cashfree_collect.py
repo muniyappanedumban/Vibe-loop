@@ -15,6 +15,8 @@ PAID = {}
 
 @pytest.fixture()
 def gateway(monkeypatch):
+    from app import routes_money
+    monkeypatch.setattr(routes_money, "payer_phone", lambda u: "9876500000")      # Cashfree needs a number; who has none is tested in test_pay_activate.py
     monkeypatch.setattr(cashfree, "create_link", lambda cfg, **k: {"ref": "cf_" + k["order_id"], "url": "https://payments-test.cashfree.example/" + k["order_id"]})
     monkeypatch.setattr(cashfree, "link_paid", lambda cfg, ref: PAID.get(ref, 0) if PAID.get(ref) != "down" else (_ for _ in ()).throw(ProviderError("down")))
     monkeypatch.setattr(cashfree, "find_links", lambda cfg, oid: [{"ref": "cf_" + oid, "url": "u", "amount": 5000, "paid": PAID.get("cf_" + oid) if isinstance(PAID.get("cf_" + oid), int) else 0, "currency": "INR",

@@ -55,13 +55,6 @@ def test_second_staff_approves_then_user_accepts_the_published_version(client, a
     assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
 
 
-def test_words_nobody_wrote_yet_are_never_published(client, admin):
-    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
-    for slug in ("subscription-policy", "creator-agreement", "brand-agreement"):
-        p = client.get(f"/admin/pages/{slug}", headers=admin).json(); r = client.post(f"/admin/legal/policies/{slug}/publish-request", headers=admin, json={"version": p["version"]})
-        assert r.status_code == 409 and "not written" in r.json()["detail"], r.text
-
-
 def test_drafts_of_parts_that_are_off_need_a_lawyer_and_no_side_door_publishes(client, admin):
     s = "paid-reuse"; client.post("/admin/legal/drafts", headers=admin); page = f"/admin/pages/{s}"; pol = f"/admin/legal/policies/{s}"
     row = lambda: next(x for x in client.get("/admin/legal/drafts", headers=admin).json()["items"] if x["slug"] == s)
@@ -74,3 +67,10 @@ def test_drafts_of_parts_that_are_off_need_a_lawyer_and_no_side_door_publishes(c
     assert client.post(f"{pol}/read-by-lawyer", headers=admin, json={"version": v, "lawyer": "Adv. Test"}).status_code == 200 and row()["readNow"]
     assert client.post(f"{pol}/publish-request", headers=admin, json={"version": v}).status_code == 200
     client.patch(page, headers=admin, json={"body": "Other words."}); assert not row()["readNow"]      # new words: to be read again
+
+
+def test_words_nobody_wrote_yet_are_never_published(client, admin):
+    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
+    for slug in ("subscription-policy", "creator-agreement", "brand-agreement"):
+        p = client.get(f"/admin/pages/{slug}", headers=admin).json(); r = client.post(f"/admin/legal/policies/{slug}/publish-request", headers=admin, json={"version": p["version"]})
+        assert r.status_code == 409 and "not written" in r.json()["detail"], r.text
