@@ -19,10 +19,15 @@ def _order(uid, kind, ref, status="paid"):
 def test_every_page_is_one_the_app_has():
     src = (APP / "App.tsx").read_text() + (APP / "src/screens/extras/index.ts").read_text()
     o = M.Order(id="ord_x", kind="x", ref_id="r1", creator_id="u2", status="paid")
-    for kind, f in OO.SEE.items():
-        route, params, waits = f(None, o)
-        assert re.search(rf"\b{route}\b", src), (kind, route)
-        assert waits in (None, "store", "driver", "helper", "creator") and all(params.values())
+    from app import lift_money, shop_pay      # noqa: F401  these two add their kinds when they load; the result must not depend on which test ran first
+    late = {"shop_fee": ["ShopPlans"], "shop_banner": ["ShopMyBanners"], lift_money.KIND: ["LiftOrder", "LiftVehicles", "LiftWork"]}      # these look their row up first: no row, no link
+    with SessionLocal() as db:
+        for kind, f in OO.SEE.items():
+            got = f(db, o)
+            assert got or kind in late, kind
+            route, params, waits = got or ("", {}, None)
+            for r in [route] if got else late[kind]: assert re.search(rf"\b{r}\b", src), (kind, r)
+            assert waits in (None, "store", "driver", "helper", "creator") and all(params.values())
     assert set(KINDS) - set(OO.SEE) <= {"shop", "service", "apply_fee"}      # a request in a chat, a price-book item and a form: the receipt says it
 
 
