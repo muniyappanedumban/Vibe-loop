@@ -31,6 +31,19 @@ FILTERS = {
     "sketch":   ("Pencil Line", "edgedetect=mode=colormix:high=0.2,hue=s=0"),
     "pop":      ("Mela", "eq=saturation=1.8:brightness=0.03,unsharp=5:5:0.8"),
     "fade":     ("Washed Cotton", "curves=all='0/0.12 1/0.92',eq=saturation=0.75"),
+    # owner 17 Dec 2026: twelve more, for story pictures too
+    "golden":   ("Golden Hour", r"colorbalance=rs={s}:gs=0.08:bs=-{s}:rh=0.12:bh=-0.10,eq=saturation=1.15:gamma=1.06"),
+    "neon":     ("Neon Bazaar", r"eq=saturation={sat}:contrast={c},hue=h=18,colorbalance=bs={s}:rm=0.10"),
+    "duotone":  ("Indigo Dye", r"hue=s=0,eq=contrast={c},curves=r='0/0.10 1/1':g='0/0.06 1/0.86':b='0/0.36 1/0.74'"),
+    "comic":    ("Comic Page", r"split[a][b];[b]hue=s=0,edgedetect=mode=wires:low=0.10:high=0.25,negate,format=gbrp[e];[a]median=radius=3,eq=saturation={sat}:contrast={c},format=gbrp[p];[p][e]blend=all_mode=multiply,format=yuv420p"),
+    "oil":      ("Oil Canvas", r"median=radius=7,unsharp=7:7:1.4,eq=saturation={sat}"),
+    "pixel":    ("Pixel Play", r"scale=trunc(iw/10):-1:flags=area,scale=iw*10:-1:flags=neighbor,eq=saturation={sat}"),
+    "film":     ("Cinema Night", r"colorbalance=rs=-{s}:bs={s}:rh={s}:bh=-{s},eq=contrast={c}:saturation=0.95,noise=alls=10:allf=t,vignette=PI/4.5"),
+    "glow":     ("Diya Glow", r"format=gbrp,split[a][b];[b]gblur=sigma=26,colorchannelmixer=rr=1.8:gg=1.2:bb=0.4[g];[a][g]blend=all_mode=screen:all_opacity={s},format=yuv420p"),
+    "ghost":    ("Colour Echo", r"rgbashift=rh=-14:bh=14:gv=5,eq=contrast={c}"),
+    "mirror":   ("Mirror Pond", r"split[a][b];[a]crop=iw/2:ih:0:0[l];[b]crop=iw/2:ih:0:0,hflip[r];[l][r]hstack"),
+    "spot":     ("Spotlight", r"scale=min(2048\,iw):-1,split[a][b];[b]hue=s=0,eq=brightness=-0.12[g];[a][g]blend=all_expr='A*(1-clip((hypot(X-W/2\,Y-H/2)/hypot(W/2\,H/2)-0.35)*2.5\,0\,1))+B*clip((hypot(X-W/2\,Y-H/2)/hypot(W/2\,H/2)-0.35)*2.5\,0\,1)'"),
+    "frost":    ("Hill Mist", r"eq=saturation=0.7:brightness=0.06,colorbalance=bs={s}:bh=0.12,split[a][b];[b]gblur=sigma=20[bb];[a][bb]blend=all_mode=lighten:all_opacity=0.5"),
 }
 
 def _on(db: Session, u: M.User):
