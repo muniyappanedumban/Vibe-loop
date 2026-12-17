@@ -7,7 +7,7 @@ test('always listening runs only with both switches, Android, a model and batter
   for (const k of ['admin', 'mine'] as const) assert.equal(canRun({ ...ok, [k]: false }), false);
   assert.equal(canRun({ ...ok, os: 'ios' }), false); assert.equal(canRun({ ...ok, modelDir: null }), false); assert.equal(canRun({ ...ok, battery: 0.1 }), false);
 });
-test('wake words', () => { assert.ok(isWake('hello raji')); assert.ok(isWake('ok hey raji please')); assert.ok(!isWake('hello rajesh')); assert.ok(WAKE.includes('[unk]')); });
+test('wake words', () => { assert.ok(isWake('hello raji')); assert.ok(isWake('ok hey raji please')); assert.ok(isWake('hello raj')); assert.ok(!isWake('hello')); assert.ok(!isWake('raj')); assert.ok(!WAKE.some(w => /raji/.test(w))); assert.ok(!isWake('hello rajesh')); assert.ok(WAKE.includes('[unk]')); });
 test('manifest gets mic permissions and a microphone foreground service', () => {
   const m = plug.apply({ manifest: { $: {}, application: [{ $: {} }] } });
   for (const p of plug.PERMS) assert.ok(m.manifest['uses-permission'].some((x: any) => x.$['android:name'] === p));

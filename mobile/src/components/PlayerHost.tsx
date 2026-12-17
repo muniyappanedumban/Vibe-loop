@@ -17,10 +17,12 @@ import { can, useHeadset, useWatchTune } from '../lib/soundNative';
 import { useSound } from '../lib/soundPrefs';
 import { useQuality, useStream } from '../lib/stream';
 import * as P from '../lib/playing';
+import { tvPause } from '../lib/tv';
 import { close, keep, placeNow, play, playerCfg, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { Btn, Chip } from './UI';
 import { Icon } from './Icon';
 import { SaveMedia } from './SaveMedia';
+import { TvList, TvRemote, tvFits, useOnTv } from './OnTv';
 import { SeekBar } from './SeekBar';
 import { SoundControls } from './SoundControls';
 import { Level, Pill, Round, Touch } from './VideoControls';
@@ -54,7 +56,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   useEffect(() => NetInfo.addEventListener(n => setWifi(n.type !== 'cellular')), []);
   const { src: url, renditions } = useStream(it.uri, (q, all) => P.sizeFor(q, all, { maxHeight: c.limits.maxHeight, wifiHd: prefs.wifiHd, wifi, low }));
   const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useState(false);
-  const [sheet, setSheet] = useState<null | 'sound' | 'more' | 'save'>(null); const [tint, setTint] = useState<P.TintKey>('none'); const [locked, setLocked] = useState(false); const [shade, setShade] = useState(0); const [bars, setBars] = useState(true); const [fill, setFill] = useState(false);
+  const [sheet, setSheet] = useState<null | 'sound' | 'more' | 'save' | 'tv'>(null); const [tint, setTint] = useState<P.TintKey>('none'); const [locked, setLocked] = useState(false); const [shade, setShade] = useState(0); const [bars, setBars] = useState(true); const [fill, setFill] = useState(false);
   const view = useRef<any>(null); const at = useRef({ key: it.key, t: 0, len: 0 });
   const bg = c.background && prefs.background && !it.hush, pip = c.window && prefs.window && it.kind === 'video' && !it.hush; const [vol, setVol] = useState(1); const [callVol, setCallVol] = useState<number | null>(null);
   const player = useVideoPlayer(source(it, url, bg), p => { p.timeUpdateEventInterval = 0.5; p.preservesPitch = true; });
@@ -105,6 +107,8 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const back = () => { keepNow(); const r = P.previous(q, at.current.t); if (r.restart) seek(0); else set({ q: r.q, playing: true }); };
   const fwd = () => { keepNow(); set({ q: P.next(q), playing: true }); };
   const end = () => { keepNow(); close(); };
+  const tv = useOnTv({ it, on: !!c.tv && prefs.tv, playing, place: () => at.current.t, onPlace: (x, d) => { at.current.t = x; if (d) at.current.len = d; setT(x); if (P.due(usePlaying.getState().stop, Date.now())) { tvPause(); set({ stop: null }); } },
+    onBack: x => { if (x) seek(x); }, onEnd: () => { const s = usePlaying.getState(); keep(it.key, at.current.len, at.current.len); if (s.stop !== 'end' && s.prefs.autoNext && P.hasNext(s.q)) set({ q: P.next(s.q), playing: true }); else set({ stop: null }); } });
   const L = { play: $t(K + 'play', 'Play'), pause: $t(K + 'pause', 'Pause'), close: $t(K + 'close', 'Close the player'), open: $t(K + 'open', 'Open the player'), small: $t(K + 'small', 'Make the player small') };
 
   const chat = route === 'ChatRoom' || route === 'TownRoom';      // in a chat it sits on top, so the writing line stays free
@@ -139,10 +143,12 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
             <Pill label={`${speed}×`} say={$t(K + 'speed', 'Speed')} onPress={() => setSheet('more')} />
             {it.post && saves ? <Pill label={$t(K + 'save', 'Save')} onPress={() => setSheet('save')} /> : null}
             {it.kind === 'video' ? <Pill label={fill ? $t(K + 'fit', 'Whole picture') : $t(K + 'fill', 'Fill the screen')} onPress={() => setFill(!fill)} /> : null}
-            {c.tv && Platform.OS === 'ios' && it.kind === 'video' ? <VideoAirPlayButton tint="#fff" prioritizeVideoDevices style={{ width: 44, height: 44 }} /> : null}
+            {c.tv && prefs.tv && tvFits(it) ? <Pill label={$t(K + 'tv', 'Play on a TV')} onPress={() => setSheet('tv')} /> : null}
+            {c.tv && prefs.tv && Platform.OS === 'ios' && it.kind === 'video' ? <VideoAirPlayButton tint="#fff" prioritizeVideoDevices style={{ width: 44, height: 44 }} /> : null}
             {pip && Platform.OS !== 'web' ? <Pill label={$t(K + 'window', 'Small window')} onPress={() => { try { void Promise.resolve(view.current?.startPictureInPicture()).catch(() => {}); } catch {} }} /> : null}
             <Pill label={stop === 'end' ? $t(K + 'stop_end', 'Stops at the end') : stop ? `${P.minutesLeft(stop, Date.now())} ${$t(K + 'min_left', 'min left')}` : $t(K + 'more', 'More')} onPress={() => setSheet('more')} /></ScrollView></View></> : null}
-      {sheet ? <Sheet title={sheet === 'save' ? $t(K + 'save', 'Save') : sheet === 'sound' ? $t(K + 'sound', 'Sound') : $t(K + 'more', 'More')} onClose={() => setSheet(null)}>{sheet === 'save' && it.post ? <><SaveMedia postId={it.post} done={() => setSheet(null)} /><Text style={T.small}>{$t(K + 'save_note', 'What you can save depends on the person who posted it and on your plan.')}</Text></> : sheet === 'sound' ? <SoundPart vol={vol} onVol={v => { setVol(v); setMuted(false); }} /> : <>
+      {tv ? <TvRemote device={tv} onBack={() => set({ open: false })} onNext={P.hasNext(q) ? fwd : undefined} /> : null}
+      {sheet ? <Sheet title={sheet === 'tv' ? $t(K + 'tv', 'Play on a TV') : sheet === 'save' ? $t(K + 'save', 'Save') : sheet === 'sound' ? $t(K + 'sound', 'Sound') : $t(K + 'more', 'More')} onClose={() => setSheet(null)}>{sheet === 'tv' ? <TvList done={() => setSheet(null)} /> : sheet === 'save' && it.post ? <><SaveMedia postId={it.post} done={() => setSheet(null)} /><Text style={T.small}>{$t(K + 'save_note', 'What you can save depends on the person who posted it and on your plan.')}</Text></> : sheet === 'sound' ? <SoundPart vol={vol} onVol={v => { setVol(v); setMuted(false); }} /> : <>
         {talking ? <><Title t={$t(K + 'call_level', 'Video sound during this call')} /><Chips list={P.CALL_LEVELS.map(x => [String(x), `${x * 100}%`])} at={String(callVol ?? 0.4)} onPick={v => setCallVol(Number(v))} /></> : null}
         <Title t={$t(K + 'speed', 'Speed')} /><Chips list={SPEEDS.map(x => [String(x), `${x}×`])} at={String(speed)} onPick={v => setSpeed(Number(v))} />
         {renditions.length ? <><Title t={$t(K + 'picture', 'Picture')} /><Chips list={['auto', ...P.sizes(renditions, c.limits.maxHeight)].map(x => [x, x === 'auto' ? $t(K + 'auto', 'Auto') : parseInt(x, 10) >= 720 ? `${x} HD` : x])} at={picked} onPick={pick} /></> : null}

@@ -32,8 +32,20 @@ export function PlacesAds() {
       <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Look</th><th>On</th>{WHO.map(([k, n]) => <th key={k}>Only for {n}</th>)}</tr></thead><tbody>{LOOKS.map(([k, n]) => <tr key={k}><td><b>{n}</b></td>
         <td>{promo.data ? <Toggle disabled={busy} label={`${n}: on`} on={open(k)} onClick={() => void save(`Turn “${n}” ${open(k) ? 'off' : 'on'}? This is the same switch as in the Promotion Centre.`, () => api('/admin/promotions/settings', { method: 'PUT', body: { formats: { [k]: !open(k) } } }), promo.reload)} /> : <span className="muted small">{promo.error ? 'Marketing staff only' : '…'}</span>}</td>
         {WHO.map(([w, label]) => <td key={w}><input type="checkbox" disabled={busy} aria-label={`${n}: only for ${label}`} checked={!!who[k]?.includes(w)} onChange={() => void policy(`Change who may use “${n}”?`, { shop: { looksFor: withWho(who, k, w) } })} /></td>)}</tr>)}</tbody></table></div></>}
+    <StoryPagesCard />
     <h4>Places on VibeMap</h4>
     {places.data ? PLACE_PARTS.map(([k, n, line]) => { const on = places.data!.switches.find(s => s.key === k)?.on === true; return <div key={k} className="frow"><div className="grow"><b>{n}</b><small>{line}</small></div><Pill tone={on ? 'mint' : 'gray'}>{on ? 'on' : 'off'}</Pill></div>; }) : <p className="muted">{places.error ? 'Your role can’t see the place switches.' : 'Loading…'}</p>}
     <p className="muted small">Switch these for everyone, Glow or Hush in <a className="link" href="#/travel">Places and travel</a>.</p>
   </Card>;
+}
+
+type Limits = Record<string, { mediaMax: number; maxSec: number | null; titleMax: number; bodyMax: number }>;
+/** How many pages a story ad may have. Shown only while "Story ads with several pages" is on: before that every story ad has one. */
+function StoryPagesCard() {
+  const d = useApi<{ limits: Limits; storyPages?: boolean }>('/admin/ads/format-limits'), on = d.data?.storyPages === true; const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false); const now = d.data?.limits.blink;
+  if (!on) return <p className="muted small">Story ads have one page. For more, turn on “Story ads with several pages” in the switches.</p>;
+  const pick = async (n: number) => { if (!now || !d.data) return; const reason = await reasonFor(`A story ad may have ${n} ${n === 1 ? 'page' : 'pages'}?`); if (!reason) { setMsg('Nothing changed: a reason of 5 letters or more is needed.'); return; }
+    setBusy(true); setMsg(null); try { await api('/admin/ads/format-limits', { method: 'PUT', body: { limits: { ...d.data.limits, blink: { ...now, mediaMax: n } }, reason } }); setMsg('Saved.'); d.reload(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
+  return <div className="frow"><div className="grow"><b>Most pages in a story ad</b><small>1 to 5. Ads already made keep their pages.</small>{msg ? <small role="status">{msg}</small> : null}</div>
+    <select aria-label="Most pages in a story ad" disabled={busy || !now} value={now?.mediaMax ?? 1} onChange={e => void pick(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>;
 }

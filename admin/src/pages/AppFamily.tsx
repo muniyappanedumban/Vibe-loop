@@ -8,8 +8,8 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
-type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; android: Link; ios: Link; web: Link;
-  where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string };
+type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
+  where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string; product?: { langs?: string[]; screenshots?: string[]; [k: string]: unknown } | null };
 type Section = { enabled: boolean; title: string; subtitle: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons'; topIcon?: string; topImageUrl?: string; topLabel?: string; showTagline?: boolean; openLabel?: string };
 type View = { live: { section: Section; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number>; secondPerson: boolean; canSwitchSecondPerson: boolean; confirmOff: string; me: string };
 const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'App Store', link: 'Web link', none: '—' };
@@ -73,6 +73,8 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
           <td><input style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
         <td className="small">{KIND[/^https:\/\/play\.google\.com\//.test(a[p].url) ? 'play_store' : /^https:\/\/(apps|itunes)\.apple\.com\//.test(a[p].url) ? 'app_store' : a[p].url ? 'link' : 'none']}</td>
       </tr>)}</tbody></table>
+    {!a.selfApp ? <label className="mt">Who gets it <select value={a.people ?? 'everyone'} onChange={e => setA({ ...a, people: e.target.value as App['people'] })}>
+      <option value="everyone">Everyone</option><option value="stores">Stores only (partner app)</option><option value="drivers">Drivers only (partner app)</option></select></label> : null}
     {!a.selfApp ? <div className="mt">
       <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
       {a.where?.scope === 'regions' ? <div className="grid mt oaf" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -80,6 +82,9 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
         <label>Cities (comma separated)<input value={a.where.cities.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, cities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="Dharmapuri, Chennai" /></label>
       </div> : null}
     </div> : null}
+    {a.product ? <div className="mt"><label>Languages this app is promoted in, with commas (empty = all)<input defaultValue={(a.product.langs ?? []).join(', ')} placeholder="en, ta, hi" onBlur={e => setA({ ...a, product: { ...a.product, langs: e.target.value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean) } })} /></label>
+      <p className="small">Pictures of the app (up to 8)</p><div className="row wrap">{(a.product.screenshots ?? []).map((u, i) => <span key={u + i}><img src={img(u)} alt={`Picture ${i + 1}`} style={{ height: 120, borderRadius: 8 }} /><button className="btn sm ghost" onClick={() => setA({ ...a, product: { ...a.product, screenshots: a.product!.screenshots!.filter((_, j) => j !== i) } })}>Remove</button></span>)}</div>
+      {(a.product.screenshots ?? []).length < 8 ? <LogoField key={(a.product.screenshots ?? []).length} label="Add a picture" onChange={u => { if (/^(https:\/\/|\/media\/)/.test(u)) setA(v => ({ ...v, product: { ...v.product, screenshots: [...(v.product?.screenshots ?? []), u] } })); }} /> : null}</div> : null}
     <div className="row mt" style={{ gap: 8, alignItems: 'center' }}>
       <input aria-label="Reason" placeholder="Reason for this change (required)" value={reason} onChange={e => setReason(e.target.value)} style={{ minWidth: 280 }} />
       <button className="btn prism" disabled={reason.trim().length < 3 || !a.name || !aid} onClick={save}>Send for approval</button>
@@ -106,6 +111,7 @@ export function AppFamily() {
   const proposeSection = async (enabled: boolean) => { const s = cur();
     try { const { reason, ...rest } = s; await api('/admin/app-family/section', { method: 'PUT', body: { ...rest, enabled, reason: reason || (enabled ? 'show section' : 'hide section') } }); setMsg('Sent for approval'); setSec(null); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const remove = async (id: string) => { const r = await ask(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const links = async (id: string) => { setMsg('Checking the links…'); try { const r = await api<{ items: { platform: string; ok: boolean; why: string }[] }>(`/admin/app-family/apps/${id}/links`); setMsg(r.items.length ? r.items.map(x => `${x.platform === 'ios' ? 'iPhone' : x.platform === 'web' ? 'Web' : 'Android'}: ${x.ok ? 'opens' : x.why}`).join(' · ') : 'No links saved for this app'); } catch (e) { setMsg((e as Error).message); } };
   const apps = Object.entries(live.apps).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
   return <div className="grid">
     {msg ? <p className="small">{msg}</p> : null}
@@ -147,7 +153,7 @@ export function AppFamily() {
           {(['android', 'ios', 'web'] as const).map(p => <td key={p} className="small">{a[p]?.url ? <>{KIND[a[p].kind ?? 'link']}{a[p].enabled ? '' : ' (off)'}</> : '—'}</td>)}
           <td className="small">{a.selfApp ? '—' : a.where?.scope === 'regions' ? [...(a.where.states ?? []), ...(a.where.cities ?? [])].join(', ') : 'Everywhere'}</td>
           <td className="small">{['android', 'ios', 'web'].map(p => taps[`${id}:${p}`] ?? 0).reduce((x, y) => x + y, 0)}</td>
-          <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
+          <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button><button className="btn sm ghost" onClick={() => void links(id)}>Check links</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
         </tr>)}</tbody></table>
     </Card>
     <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>

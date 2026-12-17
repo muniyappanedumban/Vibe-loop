@@ -16,7 +16,7 @@ const KEY = 'vl.appLock';
 type Cfg = { on: boolean; afterSec: number };
 type S = Cfg & { locked: boolean; loaded: boolean; set: (c: Partial<Cfg>) => Promise<string | null>; unlock: () => Promise<boolean> };
 
-async function deviceCanLock() {
+export async function deviceCanLock() {
   if (Platform.OS === 'web') return false;
   try { return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync()) || (await LocalAuthentication.getEnrolledLevelAsync()) > 0; } catch { return false; }
 }

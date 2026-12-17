@@ -7,8 +7,8 @@ export type Item = { key: string; uri: string; title: string; kind: 'video' | 'a
 export const outside = (uri: string, title = '', hush = false, post?: string): Item => ({ key: uri.split('?')[0], uri, title: hush ? '' : title, kind: 'video', ...(hush ? { hush } : post ? { post } : null) });
 /** A colour over the picture while watching. The video itself is not changed. */
 export const TINTS = { warm: 'rgba(255,170,80,0.14)', cool: 'rgba(70,140,255,0.13)', rest: 'rgba(255,140,40,0.24)' } as const; export type TintKey = 'none' | keyof typeof TINTS;
-export type Prefs = { clean: boolean; tapPause: boolean; background: boolean; window: boolean; calls: boolean; resume: boolean; next: boolean; autoNext: boolean; wifiHd: boolean; raji: boolean };
-export const PREFS: Prefs = { clean: true, tapPause: true, background: true, window: true, calls: false, resume: true, next: true, autoNext: false, wifiHd: true, raji: false };
+export type Prefs = { clean: boolean; tapPause: boolean; background: boolean; window: boolean; calls: boolean; resume: boolean; next: boolean; autoNext: boolean; wifiHd: boolean; raji: boolean; tv: boolean };
+export const PREFS: Prefs = { clean: true, tapPause: true, background: true, window: true, calls: false, resume: true, next: true, autoNext: false, wifiHd: true, raji: false, tv: true };
 export const cleanPrefs = (v: any): Prefs => Object.fromEntries(Object.entries(PREFS).map(([k, d]) => [k, typeof v?.[k] === 'boolean' ? v[k] : d])) as Prefs;
 
 export type Queue = { items: Item[]; at: number };

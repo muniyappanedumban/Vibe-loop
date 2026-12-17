@@ -52,6 +52,8 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const [open, setOpen] = useState<string | null>(null); const pick = useSoundPick(); const [hot, setHot] = useState<Sound[]>([]);
   // VibeReach SN2: real trending (last 7 days of public posts, growth-boosted) from GET /sounds/trending
   useEffect(() => { call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10').then(r => setHot(r.items)).catch(() => setHot([])); }, []);
+  const nearOn = useConfig(x => (x.cfg.features as any).soundsNearMe === true); const [near, setNear] = useState<Sound[]>([]);      // popular in my state (STUDIO-020)
+  useEffect(() => { if (nearOn) call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10&near=true').then(r => setNear(r.items)).catch(() => setNear([])); else setNear([]); }, [nearOn]);
   const load = async (query: string) => {
     setBusy(true);
     try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); setItems(r.items); }
@@ -60,7 +62,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   };
   useEffect(() => { load(''); }, []);
   const t = useRef<any>(null);
-  const renderSound = (s: Sound, extra?: string) => { const key = (extra ? 'hot-' : '') + s.id; return (
+  const renderSound = (s: Sound, extra?: string, list = 'hot-') => { const key = (extra ? list : '') + s.id; return (
         <Card key={key} style={{ marginBottom: 10 }}>
           <Pressable onPress={() => setOpen(open === key ? null : key)} accessibilityRole="button" accessibilityState={{ expanded: open === key }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
@@ -90,6 +92,10 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       {!q.trim() && hot.length ? (<>
         <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{$t("app.screens.AudioStudio.trending_this_week", "TRENDING THIS WEEK")}</Text>
         {hot.map(s => renderSound(s, `${s.usesInWindow ?? 0} ${s.usesInWindow === 1 ? 'post' : 'posts'} this week${s.trend ? ` · ${TREND[s.trend]}` : ''}`))}
+      </>) : null}
+      {!q.trim() && near.length ? (<>
+        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{$t("app.screens.AudioStudio.popular_in_your_state", "POPULAR IN YOUR STATE")}</Text>
+        {near.map(s => renderSound(s, `${s.usesInWindow ?? 0} posts this week`, 'near-'))}
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
       {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}

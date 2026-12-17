@@ -78,14 +78,14 @@ def test_never_in_a_log_or_in_staffs_lists(client, admin):
     for path in (f"/admin/users/{UID}/security", "/me/sessions", "/me/security-events", "/me/export"):
         r = client.get(path, headers=admin if path.startswith("/admin") else h(a)); assert a["endCode"].split(".")[1] not in r.text, path
 def test_only_answers_to_a_proven_sign_in_carry_it():
-    """Every place that returns a renewal code returns this too, and nothing else does."""
+    """Every place that returns a renewal code returns this too, and nothing else does. (A Lift order has an endCode too: the digits said on arrival, no sign-in.)"""
     with_rt, with_end = set(), set()
     for p in sorted((pathlib.Path(RT.__file__).parent).rglob("*.py")):
         for n in ast.walk(ast.parse(p.read_text())):
             if isinstance(n, ast.Dict):
                 keys = {k.value for k in n.keys if isinstance(k, ast.Constant)}
                 if "refreshToken" in keys: with_rt.add((p.name, n.lineno))
-                if "endCode" in keys: with_end.add((p.name, n.lineno))
+                if "endCode" in keys and "feeGst" not in keys: with_end.add((p.name, n.lineno))
     assert with_rt == with_end and len(with_rt) == 8, (with_rt ^ with_end, len(with_rt))
 def test_it_can_never_equal_a_renewal_secret():
     fk = b"k" * 32; assert RT.END.startswith("vibeloop/session-end/") and all(RT._end_secret(fk, u, s) != RT._secret(fk, g) for u in ("", "1", "u") for s in ("", "1", "rt:1") for g in range(1, 50)) and RT._end_secret(fk, "a", "b|c") != RT._end_secret(fk, "a", "bc")

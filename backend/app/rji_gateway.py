@@ -27,7 +27,7 @@ STAFF = perm("config")
 FIGS, PULLS, KEEP_DAYS = "rji_figs", "rji_pulls", 90
 BREAK_AFTER, BREAK_SEC, CACHE_SEC, CACHE_MAX = 5, 60, 300, 500
 CACHED = {"support", "translate", "agent", "zero", "magic_edit", "editor"}
-PRIORITY = {"enterprise": 0, "business": 1, "pro": 2, "plus": 3, "free": 4}
+PRIORITY = {"staff": -1, "enterprise": 0, "business": 1, "pro": 2, "plus": 3, "free": 4}
 
 
 class _Queue:

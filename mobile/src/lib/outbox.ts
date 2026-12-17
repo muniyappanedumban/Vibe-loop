@@ -36,7 +36,7 @@ let running = false, again = false; const listeners = new Set<(it: OutItem, resu
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /** Why a waiting message may not go any more; '' = not yet known, it stays in the queue; null = it may go. Set by the chat store: a chat may have become encrypted since it was written. */
-export const outGate: { no: (it: OutItem) => string | null } = { no: () => null };
+export const outGate: { no: (it: OutItem) => string | null; /** Words of an encrypted chat wait locked (body.lock); the chat store encrypts them for the others at the moment they go. */ locked: (it: OutItem) => Promise<any> } = { no: () => null, locked: () => Promise.reject(new ApiError(409, 'Not sent')) };
 export async function flush() {
   if (running) { again = true; return; } const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
   running = true;
@@ -61,7 +61,7 @@ export async function flush() {
         }
         delete body.attachmentPoster;
         if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }
-        const res = await call<any>('POST', it.path, body);  // no await between the check and call() reading the token
+        const res = it.body?.lock ? await outGate.locked(it) : await call<any>('POST', it.path, body);  // no await between the check and call() reading the token
         pausing.delete(it.id);   // a pause that came during the last chunk is spent
         set(s => ({ items: s.items.filter(x => x.id !== it.id), online: true }));
         listeners.forEach(fn => fn(it, res));

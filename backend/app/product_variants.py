@@ -87,6 +87,8 @@ def price(p: M.Product, v: dict | None) -> int:
 def remember(db: Session, uid: str, ref: str, p: M.Product, v: dict | None):
     if v: db.merge(M.KV(ns=ORDER_NS, key=f"{uid}:{ref}"[:80], value={"product": p.id, "variant": v["id"], "name": v["name"], "hex": v["hex"], "at": M.now_ms()}))
 
+def colour_of(db: Session, uid: str, ref: str) -> str | None: r = db.get(M.KV, (ORDER_NS, f"{uid}:{ref}"[:80])); return (r.value or {}).get("variant") if r else None
+
 def hold(db: Session, u: M.User, p: M.Product, v: dict):
     """keep_one for a colour with its own stock: under the colours row's lock, the open payment pages of others for this colour
     count as taken (as plain products: a created order for STOCK_HOLD_MS, an unresolved one for the link's life). Refuses as keep_one does."""

@@ -1,0 +1,206 @@
+"""Desks of the shop's base in the admin (shop_admin.py checks rights, places, reasons and writes the history): products, kinds, orders, numbers."""
+import re
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_needs as N, shop_orders as OR
+from .shop_more import own, set_own
+from .kvutil import kv_lock
+
+I, ST, O, P = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart
+
+def _place(q: SA.Ask, w: list) -> list:
+    if (f := q.where.sql(ST.state_code, ST.district)) is not None: w.append(f)
+    if q.state: w.append(ST.state_code == q.state)
+    if q.district: w.append(ST.district == q.district)
+    return w
+def _page(rows: list, q: SA.Ask, off: int) -> str | None: return str(off + q.limit) if len(rows) > q.limit else None
+def _off(q: SA.Ask) -> int: return int(q.after) if q.after.isdigit() else 0
+def _rs(n: int | None) -> str: return "not set" if n is None else f"₹{n / 100:,.2f}"
+
+
+# ---------------------------------------------------------------- stores
+@SA.desk("sellers", "Sellers", area="shop_stores")
+def sellers(db: Session, a: M.User, q: SA.Ask) -> dict:
+    tab = q.tab or "waiting"; off = _off(q); w = _place(q, {"look": [ST.state.in_(("open", "paused")), ST.decided_at.is_(None)], "open": [ST.state.in_(("open", "paused"))]}.get(tab, [ST.state == tab]))
+    if q.q: w.append(ST.name.icontains(q.q, autoescape=True) | ST.town.icontains(q.q, autoescape=True) | (ST.pin == q.q))
+    rows = list(db.scalars(select(ST).where(*w).order_by(ST.sent_at if tab in ("waiting", "look") else ST.sent_at.desc(), ST.id).offset(off).limit(q.limit + 1)))
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("look", "Opened by RAJI, look at it"), ("open", "Open"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Store", "Kind", "Place", "Sent"], "rows": [{"id": s.id, "cells": [s.name, s.kind, f"{s.town} {s.pin}".strip(), {"at": s.sent_at} if s.sent_at else ""], "on": s.state == "open"} for s in rows[:q.limit]], "next": _page(rows, q, off)}
+
+SAYS = {"missing": "not added", "looking": "being checked", "again": "not right", "ended": "ended", "right": "right"}
+@SA.one("sellers")
+def seller(db: Session, a: M.User, rid: str) -> dict | None:
+    """The papers are opened in the Trust desk, by the people who may look at papers. Here only how they stand."""
+    s = db.get(ST, rid)
+    if not s: return None
+    r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Close it for now")      # one person's quick stop; a stop for good is the Warnings desk: two warnings, proof, two people
+    acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, []); ours = rid in own(db)
+    if s.state in ("open", "paused", "waiting"): acts = [*acts, ("notown", "It is not our own store") if ours else ("own", "This is a store of our own")]      # the bill comes from our company, no fee to ourselves
+    return {"title": s.name, "tags": [s.state, *(["our own store"] if ours else []), *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason]],
+            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [{"key": k, "name": x} for k, x in acts]}
+@SA.act("sellers")
+def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    s = db.get(ST, rid, with_for_update=True, populate_existing=True); now = M.now_ms()
+    if a.id in B.people_of(db, s): raise HTTPException(403, "Somebody else must decide about this store")
+    if action in ("own", "notown"): set_own(db, rid, action == "own"); return {"said": "It is a store of our own now" if action == "own" else "It is not a store of our own any more"}
+    if action == "seen": s.decided_at = now; return {"said": "Kept"}
+    if action in ("yes", "free"):
+        from .shop_cases import stopped
+        if stopped(db, "store", rid): raise HTTPException(409, "Two people stopped this store. See Warnings and blocking")
+        r = N.look(db, s, [s.kind])
+        if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if not N.fine(p)))
+        from .routes_shop_store import BEFORE_OPEN
+        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
+    s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
+    for f in ON_STORE: f(db, s, action)
+    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action]}
+ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
+
+@SA.tile
+def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
+    f = w.sql(ST.state_code, ST.district); n = db.scalar(select(func.count()).select_from(ST).where(ST.state == "waiting", *([f] if f is not None else []))); return {"name": "Stores to check", "value": n, "note": "", "desk": "sellers"}
+
+
+# ---------------------------------------------------------------- products
+@SA.desk("products", "Products", area="shop_stores")
+def products(db: Session, a: M.User, q: SA.Ask) -> dict:
+    tab = q.tab or "waiting"; off = _off(q); w = _place(q, [I.state == tab, *(I.find.contains(x, autoescape=True) for x in q.q.lower().split()[:6])])
+    rows = db.execute(select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).where(*w).order_by(I.updated_at if tab == "waiting" else I.updated_at.desc(), I.product_id).offset(off).limit(q.limit + 1)).all()
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("live", "In the shop"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Product", "Store", "Price", "Link to", "Sent"],
+            "rows": [{"id": i.product_id, "cells": [p.title, s.name, _rs(p.price or None), i.source_host or "", {"at": i.updated_at}], "on": i.state == "live"} for i, p, s in rows[:q.limit]], "next": _page(rows, q, off)}
+
+@SA.one("products")
+def product(db: Session, a: M.User, rid: str) -> dict | None:
+    i = db.get(I, rid); p = db.get(M.Product, rid) if i else None; s = db.get(ST, i.store_id) if i else None; k = db.get(S.ShopKind, i.kind_id) if i and i.kind_id else None
+    if not i: return None
+    acts = {"waiting": [("yes", "Yes, show it in the shop"), ("no", "No, send it back")], "live": [("block", "Block it")], "hidden": [("block", "Block it")], "refused": [("yes", "Yes, show it in the shop"), ("block", "Block it")], "blocked": [("free", "Let the store change it again")], "draft": []}[i.state]
+    return {"title": p.title, "tags": [i.state, *(["18+"] if i.age18 else []), *(["No return"] if i.no_return else [])], "place": {"state": s.state_code, "district": s.district}, "pictures": i.pictures, "facts": [["Store", "", s.name], ["Kind", "", k.name if k else "not set"], ["Price", "GST inside" if i.gst_included else "GST comes on top", _rs(p.price or None)], ["Printed price (MRP)", "", _rs(i.was)],
+            ["GST", "", "not set" if i.gst_bps is None else f"{i.gst_bps / 100:g}%"], ["Words", "", p.desc[:1000]], ["Opens another page", "", i.url or "no"], ["Reason last time", "", i.reason or ""]], "actions": [{"key": x, "name": n} for x, n in acts]}
+
+@SA.act("products")
+def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id)
+    if a.id in B.people_of(db, s, "products"): raise HTTPException(403, "Somebody else must decide about this store")      # nobody checks their own products
+    if action == "yes" and (why := N.stop(db, s, i.kind_id)): raise HTTPException(409, f"Not yet. The store has to do this first: {why}")
+    if action == "yes" and not N.brand_ok(db, s, i, p.title): raise HTTPException(409, "Not yet. The brand check comes first")
+    to = {"yes": "live", "no": "refused", "block": "blocked", "free": "draft"}[action]
+    i.state, i.reason, p.active = to, "" if action in ("yes", "free") else reason[:300], to == "live"
+    say = {"yes": "Your product is in the shop", "no": "Your product was not accepted", "block": "Your product was blocked", "free": "You can change your product again"}[action]
+    for uid in B.people_of(db, s, "products"): B.tell(db, uid, say, p.title + (f": {reason}" if i.reason else ""), "ShopStoreProducts", s.id)
+    return {"said": {"yes": "It is in the shop", "no": "Sent back", "block": "Blocked", "free": "The store can change it"}[action]}
+
+@SA.tile
+def waiting(db: Session, a: M.User, w: SA.Where) -> dict:
+    f = w.sql(ST.state_code, ST.district); n = db.scalar(select(func.count()).select_from(I).join(ST, ST.id == I.store_id).where(I.state == "waiting", *([f] if f is not None else []))); return {"name": "Products to check", "value": n, "note": "", "desk": "products"}
+
+
+# ---------------------------------------------------------------- the tree of kinds
+KIND = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)*$")
+def _kinds(db: Session) -> list[S.ShopKind]: return list(db.scalars(select(S.ShopKind).order_by(S.ShopKind.id)))
+def _start() -> list[dict]:
+    try: from .shop_kinds_start import START
+    except ImportError: return []
+    return START
+@SA.desk("kinds", "Kinds of products", area="config", group="Plans and fees", by_place=False)
+def kinds(db: Session, a: M.User, q: SA.Ask) -> dict:
+    n = dict(db.execute(select(I.kind_id, func.count()).group_by(I.kind_id)).all()); rows = [k for k in _kinds(db) if q.q.lower() in f"{k.name} {k.id}".lower()]; off = _off(q)
+    return {"head": ["Name", "Under", "GST", "Products"], "rows": [{"id": k.id, "cells": [k.name, k.parent_id or "", "not set" if k.gst_bps is None else f"{k.gst_bps / 100:g}%", n.get(k.id, 0)], "on": k.active} for k in rows[off:off + q.limit]], "next": _page(rows[off:], q, off),
+            "settings": [{"key": "add", "name": "Add a kind", "note": "Short code, then the name. A dot puts it under another kind: grocery.milk = Milk", "kind": "text", "value": ""}, *([{"key": "start", "name": "Add the starting list", "note": "Common kinds with their questions. What is there stays as it is; GST stays not set", "kind": "switch", "value": False}] if _start() else [])]}
+@SA.save("kinds")
+def add_kind(db: Session, a: M.User, v: dict) -> None:
+    if v.get("start") is True:
+        have = {k.id for k in _kinds(db)}
+        for n, k in enumerate(_start()):      # a kind above comes before the ones under it
+            if k["id"] not in have: db.add(S.ShopKind(id=k["id"], parent_id=k.get("parent"), name=k["name"], icon=k.get("icon", ""), pos=n, asks=k.get("asks") or [], needs=k.get("needs") or [], checked_by=k.get("by"), closed=bool(k.get("closed"))))
+    if not v.get("add"): return
+    m = re.fullmatch(r"\s*([a-z0-9.-]{2,60})\s*=\s*(.{2,60}?)\s*", str(v.get("add") or ""))
+    if not m or not KIND.match(m[1]): raise HTTPException(422, "Write it like grocery.milk = Milk")
+    up = m[1].rsplit(".", 1)[0] if "." in m[1] else None
+    if db.get(S.ShopKind, m[1]): raise HTTPException(409, "This code is there already")
+    if up and not db.get(S.ShopKind, up): raise HTTPException(422, f"Add {up} first")
+    db.add(S.ShopKind(id=m[1], parent_id=up, name=m[2], asks=[], needs=[]))
+@SA.one("kinds")
+def kind(db: Session, a: M.User, rid: str) -> dict | None:
+    k = db.get(S.ShopKind, rid); r = N.rule(db, rid) if k else None
+    return k and {"title": k.name, "tags": [] if k.active else ["hidden"], "place": {}, "facts": [["Code", "", k.id], ["GST", "From your accountant", "not set" if k.gst_bps is None else f"{k.gst_bps / 100:g}%"], ["Asked about a product", "", ", ".join(x.get("name", "") for x in k.asks) or "nothing extra"], ["Papers of the store", "With what the kinds above ask", ", ".join(f"{N.NAMES.get(p, p)}: {h}" for p, h in r["papers"].items()) or "none"], ["Who checks", "", r["by"]], ["Closed until we open it", "", "yes" if r["closed"] else "no"], ["A paper of the brand first", "", "yes" if N.brand_first(db, k.id) else "no, only after a report"]],
+        "actions": [{"key": "change", "name": "Change", "fields": [{"key": "name", "name": "Name", "kind": "text", "value": k.name}, {"key": "gstBps", "name": "GST in hundredths of a percent (500 = 5%)", "kind": "number", "value": k.gst_bps}, {"key": "icon", "name": "Icon", "kind": "text", "value": k.icon}, {"key": "pos", "name": "Place in the list", "kind": "number", "value": k.pos},
+                                                                      {"key": "asks", "name": "Questions about a product, with a comma between", "kind": "text", "value": ", ".join(x.get("name", "") for x in k.asks)}, {"key": "needs", "name": f"Papers a store needs, with a comma between ({', '.join(N.NAMES)}). A ? behind it: optional. A - behind it: not asked", "kind": "text", "value": ", ".join(n if isinstance(n, str) else n["paper"] + {"optional": "?", "needed": ""}.get(n.get("how"), "-") for n in k.needs)},
+        {"key": "by", "name": "Who checks: raji, person, both, or empty for as above", "kind": "text", "value": k.checked_by or ""}, {"key": "closed", "name": "Closed until we open it (1 yes, 0 no)", "kind": "number", "value": int(k.closed)}, {"key": "brand", "name": "A paper of the brand first (1 yes, 0 no, empty: as the kind above)", "kind": "number", "value": None if k.brand_first is None else int(k.brand_first)}]}, {"key": "hide" if k.active else "show", "name": "Hide it" if k.active else "Show it"}]}
+@SA.act("kinds")
+def kind_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
+    k = db.get(S.ShopKind, rid, with_for_update=True)
+    if action != "change": k.active = action == "show"; return {"said": "Shown" if k.active else "Hidden. Its products stay"}
+    if set(v) - {"name", "gstBps", "icon", "pos", "asks", "needs", "by", "closed", "brand"}: raise HTTPException(422, "Unknown field")
+    for key, col, hi in (("gstBps", "gst_bps", 4000), ("pos", "pos", 9999)):
+        if key in v:
+            x = v[key]
+            if not (x is None and key == "gstBps") and (isinstance(x, bool) or not isinstance(x, int) or not 0 <= x <= hi): raise HTTPException(422, f"A whole number from 0 to {hi}")
+            setattr(k, col, x)
+    if "name" in v:
+        if not 2 <= len(str(v["name"]).strip()) <= 60: raise HTTPException(422, "A name of 2 to 60 letters")
+        k.name = str(v["name"]).strip()
+    if "icon" in v: k.icon = str(v["icon"] or "")[:30]
+    split = lambda t: [x.strip()[:60] for x in str(t or "").split(",") if x.strip()][:20]  # noqa: E731
+    if "asks" in v: had = {x["name"]: x for x in k.asks}; k.asks = [had.get(x, {"name": x}) for x in split(v["asks"])]      # a question whose name stays keeps its choices
+    if "needs" in v:
+        out = [{"paper": x.rstrip("?-").strip(), "how": "optional" if x.endswith("?") else "none" if x.endswith("-") else "needed"} for x in split(v["needs"])]
+        if bad := next((x["paper"] for x in out if x["paper"] not in N.NAMES), None): raise HTTPException(422, f"Unknown paper: {bad[:40]}")
+        k.needs = out
+    if "by" in v:
+        if v["by"] not in ("", None, *N.CHECKS): raise HTTPException(422, "Who checks: raji, person or both")
+        k.checked_by = v["by"] or None
+    if "closed" in v:
+        if v["closed"] not in (0, 1, True, False): raise HTTPException(422, "1 or 0")
+        k.closed = bool(v["closed"])
+        if not k.closed and not k.checked_by: k.checked_by = "person"      # a kind that staff open is looked at by a person, unless they say otherwise
+    if "brand" in v:
+        if v["brand"] not in (0, 1, True, False, None): raise HTTPException(422, "1, 0 or empty")
+        k.brand_first = None if v["brand"] is None else bool(v["brand"])
+    return {"said": "Saved"}
+
+
+# ---------------------------------------------------------------- orders
+def _open(db: Session) -> bool: return db.scalar(select(P.id).join(O, O.id == P.order_id).where(P.state.not_in(S.OVER), O.way != "outside").limit(1)) is not None
+@SA.desk("orders", "Orders", area="shop_help", busy=_open)
+def orders(db: Session, a: M.User, q: SA.Ask) -> dict:
+    tab = q.tab or "open"; off = _off(q); w = _place(q, [O.way != "outside"])
+    w += {"open": [P.state.not_in(S.OVER), O.pay_state.not_in(("waiting", "failed"))], "problem": [select(S.ShopProblem.id).where(S.ShopProblem.part_id == P.id, S.ShopProblem.state == "staff").exists()], "over": [P.state.in_(S.OVER)]}.get(tab, [])
+    if q.q: w.append(O.number.icontains(q.q, autoescape=True) | ST.name.icontains(q.q, autoescape=True))
+    rows = db.execute(select(P, O, ST).join(O, O.id == P.order_id).join(ST, ST.id == P.store_id).where(*w).order_by(P.at.desc(), P.id).offset(off).limit(q.limit + 1)).all()
+    return {"tabs": [{"key": "open", "name": "Open"}, {"key": "problem", "name": "Asked us"}, {"key": "over", "name": "Finished"}], "head": ["Order", "Store", "State", "Comes by", "Sum", "When"], "rows": [{"id": p.id, "cells": [o.number, s.name, p.state, B.NAMES.get(p.service, p.service), _rs(p.total), {"at": p.at}], "on": p.state != "cancelled"} for p, o, s in rows[:q.limit]], "next": _page(rows, q, off)}
+
+@SA.one("orders")
+def one_order(db: Session, a: M.User, rid: str) -> dict | None:
+    """No name, no address and no phone here."""
+    p = db.get(P, rid); o = db.get(O, p.order_id) if p else None
+    if not p or o.way == "outside": return None
+    s = db.get(ST, p.store_id); r = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at.desc()).limit(1)); acts = [("cancel", "Cancel it, all money back")] if "A" in OR.MOVES.get((p.state, "cancelled"), "") else []
+    if r and r.state == "staff": acts += [("buyer", "The buyer is right"), ("store", "The store is right")]
+    if p.code_tries: acts.append(("codes", "Let the store try the code again"))
+    return {"title": f"{o.number}, {s.name}", "tags": [p.state, o.pay_state], "place": {"state": s.state_code, "district": s.district}, "facts": [["Sum", "", _rs(p.total)], ["Comes by", "", B.NAMES.get(p.service, p.service)], ["Paid by", "", o.pay_way], *([["Problem", r.want, f"{r.what}: {r.text}"], ["The store says", "", r.answer or "no answer yet"]] if r else [])],
+            "table": {"head": ["Step", "When", "Why"], "rows": [[x["to"], {"at": x["at"]}, x.get("why", "")] for x in p.steps or []]}, "actions": [{"key": k, "name": n} for k, n in acts]}
+@SA.act("orders")
+def order_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
+    p = db.get(P, rid, with_for_update=True, populate_existing=True); o = db.get(O, p.order_id)
+    if a.id == o.buyer_id or a.id in B.people_of(db, db.get(ST, p.store_id), "orders", "help"): raise HTTPException(403, "Somebody else must decide about this order")      # never a judge of their own
+    if action == "cancel": OR.move(db, rid, "cancelled", a.id, "A", reason); return {"said": "Cancelled"}
+    if action == "codes": p.code_tries = 0; return {"said": "The store can try again"}
+    from .routes_shop_store import ON_PROBLEM
+    r = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == rid, S.ShopProblem.state == "staff").limit(1).with_for_update()); s = db.get(ST, p.store_id)
+    if not r: raise HTTPException(409, "This was decided already")
+    r.state = "agreed" if action == "buyer" else "refused"; steps = f"LoopVib: {reason}"; r.answer = f"{r.answer}\n{steps}".strip()[:1000]
+    for uid in (o.buyer_id, *B.people_of(db, s, "orders", "help")): B.tell(db, uid, "Our staff decided about the report", f"{o.number}: {reason}", "ShopOrder" if uid == o.buyer_id else "ShopStoreOrders", o.id if uid == o.buyer_id else s.id)
+    for f in ON_PROBLEM: f(db, o, p, r)
+    return {"said": "Decided"}
+
+
+# ---------------------------------------------------------------- numbers
+@SA.desk("rules", "Orders and stock", area="config", group="Plans and fees", by_place=False)
+def rules(db: Session, a: M.User, q: SA.Ask) -> dict:
+    v = B.settings(db); return {"head": [], "rows": [], "next": None, "settings": [{"key": k, "name": n, "note": f"{lo} to {hi}, " + ("starts not set" if d is None else f"starts at {d}"), "kind": "number", "value": v[k]} for k, (d, lo, hi, n) in B.NUMBERS.items()]}
+@SA.save("rules")
+def save_rules(db: Session, a: M.User, v: dict) -> None:
+    for k, x in v.items():
+        _, lo, hi, n = B.NUMBERS[k]
+        if isinstance(x, bool) or not isinstance(x, int) or not lo <= x <= hi: raise HTTPException(422, f"{n}: a whole number from {lo} to {hi}")
+    r = kv_lock(db, "shop", "settings"); r.value = {**(r.value or {}), **v}

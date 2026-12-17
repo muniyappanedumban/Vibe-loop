@@ -7,11 +7,12 @@ import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { isGone } from '../lib/gone';
 import { creator, useSocial, type Post } from '../store/useSocial';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { Btn, Screen, Header } from './UI';
 import { MarkOr } from './Mark';
 import { Icon } from './Icon';
 import { Media } from './Lens';
+import { ContinueRow } from './ContinueRow';
 
 export function DropGrid({ posts, navigation, onRemove }: { posts: Post[]; navigation: any; onRemove?: (p: Post) => void }) {
   const blocked = useSocial(s => s.blocked);
@@ -28,17 +29,17 @@ export function DropGrid({ posts, navigation, onRemove }: { posts: Post[]; navig
 }
 
 /** What I watched, newest first; it can be cleared. Server: glow_library.py. */
-export function Watched({ navigation, topSlot }: { navigation: any; topSlot?: React.ReactNode }) {
+export function Watched({ navigation, topSlot, seen = true, carry = false }: { navigation: any; topSlot?: React.ReactNode; seen?: boolean; carry?: boolean }) {
   const [items, setItems] = useState<Post[]>([]); const [next, setNext] = useState<number | null>(null); const [busy, setBusy] = useState(true); const [err, setErr] = useState(''); const [sure, setSure] = useState(false);
   const run = useRef(0);
   const load = async (cursor: number | null) => {
-    if (!online()) { setBusy(false); return; }
+    if (!online() || !seen) { setBusy(false); return; }
     const n = ++run.current; const mine = scope(); const now = () => n === run.current && same(mine); setBusy(true); setErr('');
     try { const r = await call<{ items: Post[]; next: number | null }>('GET', `/me/library/history${cursor ? `?cursor=${cursor}` : ''}`);
       if (now()) { setItems(x => { const old = cursor ? x : []; const have = new Set(old.map(p => p.id)); return [...old, ...r.items.filter(p => !have.has(p.id))]; }); setNext(r.next); } }
     catch (e: any) { if (now()) setErr(e?.message ?? $t("app.components.DropGrid.failed", "That didn't load. Try again.")); } finally { if (now()) setBusy(false); }
   };
-  useEffect(() => { load(null); return () => { run.current++; }; }, []);
+  useEffect(() => { load(null); return () => { run.current++; }; }, [seen]);
   const clear = async () => {
     if (!sure) return setSure(true);
     const n = ++run.current; const mine = scope(); const now = () => n === run.current && same(mine); setBusy(true); setErr('');
@@ -48,9 +49,10 @@ export function Watched({ navigation, topSlot }: { navigation: any; topSlot?: Re
   return <Screen onEndReached={() => { if (next && !busy && !err) load(next); }} onRefresh={() => load(null)}>
     <Header title={$t("app.components.DropGrid.watched", "Watched")} sub={$t("app.components.DropGrid.watched_sub", "Only you see this")} />
     {topSlot}
+    {carry ? <ContinueRow /> : null}
     <DropGrid posts={items} navigation={navigation} />
     {err ? <View><Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginVertical: 8 }]}>{err}</Text><Btn small kind="ghost" title={$t("app.components.DropGrid.again", "Try again")} onPress={() => load(items.length ? next : null)} /></View> : null}
-    {!items.length && !busy && !err ? <Text style={T.small}>{$t("app.components.DropGrid.none", "Drops you watch appear here.")}</Text> : null}
+    {seen && !items.length && !busy && !err ? <Text style={T.small}>{$t("app.components.DropGrid.none", "Drops you watch appear here.")}</Text> : null}
     {next && !busy && !err ? <Btn small kind="ghost" title={$t("app.components.DropGrid.more", "Show more")} onPress={() => load(next)} style={{ marginTop: S.md }} /> : null}
     {items.length ? <Btn small kind="ghost" disabled={busy} title={sure ? $t("app.components.DropGrid.sure", "Clear it all? This can't be undone") : $t("app.components.DropGrid.clear", "Clear my watch history")} onPress={clear} style={{ marginTop: S.md }} /> : null}
   </Screen>;

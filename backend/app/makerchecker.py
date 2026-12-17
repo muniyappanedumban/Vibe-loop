@@ -125,6 +125,8 @@ LOOK = {"finance.debit_note": "Finance > Debit notes: is a note with this invoic
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
         "trust.retention": "Trust rules: are the keep times the ones asked for?",
         "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible.",
+        "join.settings": "Joining fee: are the rules the ones asked for?", "pay.cash": "Payments, cash: is the highest amount the one asked for?", "pay.see": "Payments: is this kind shown or hidden as asked?", "pay.times": "Payments: are the waiting times the ones asked for?",
+        "creator_rewards.plan": "Creator rewards: are the levels, milestones and seasons the ones asked for?",
         "trust.needed": "Certificates by profession: is it Needed?",
         "config.layer": "App settings: are the values the ones asked for?",
         "location.rules": "Location rules: is the rule for this feature the one asked for, and is it a narrowing (off) rule?",
@@ -232,6 +234,8 @@ def approver_perm(r: "ApprovalRequest") -> str:
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
     if r.target == "feature.hold_release": return "ops.write"
     if r.action == "publish": return "marketing.write" if r.target in ("house.ads", "promos.add", "promos.edit", "drops.add", "drops.edit") else "content.write"
+    if r.target.startswith("income."):      # creators' income: the second person needs the same right
+        from .routes_income import RIGHT; return RIGHT[r.target]
     if r.target == "config.layer" and not (r.payload or {}).get("money"): return "config.write"
     return "finance.write"
 
@@ -241,7 +245,7 @@ def _may_decide(db: Session, rid: str, a: M.User, request: Request):
     if not r: raise HTTPException(404, "Request not found")
     need = approver_perm(r)
     if a.role != "owner" and need not in user_perms(db, a): raise HTTPException(403, f"Requires permission: {need}")
-    if need.startswith("finance."): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
+    if need.startswith(("finance.", "income_")): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
 
 @router.post("/admin/approvals/requests/{rid}/approve")
 def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):

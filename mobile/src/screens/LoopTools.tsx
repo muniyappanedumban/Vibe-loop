@@ -13,7 +13,7 @@ import { uploadMedia } from '../lib/uploads';
 import { useGet } from '../lib/useGet';
 import { pullSync } from '../lib/sync';
 import { busiest, EXIT, ownsLoop, reportText, type Report } from '../lib/loopTools';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 
 type Loop = { id: string; title: string; status: string; members: { id: string; name: string }[]; drafts: { version: string; title: string; hook: string; caption: string }[]; reactions: { id: string; version: string; kind: string; text: string; memberId: string; anonymous: boolean }[] };
 type Q = { id: string; by: string | null; version: string; text: string; answer: string | null };

@@ -109,7 +109,7 @@ def parse_since(raw: str, ep: str) -> int | None:
     if e: return v if e == ep else -1
     return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party."))
+    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party.", "board."))
 
 class Hub:
     def __init__(self):
@@ -611,7 +611,7 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
     from . import config_resolver as R
     ck = ("vl_features", u.id if u else None)
     from .feature_registry import CLIENT, asked
-    if ck not in db.info: db.info[ck] = R.resolve(db, u, client=CLIENT.get())["features"]      # the phone asking: device and app version layers hold here too, as in /app-config
+    if ck not in db.info: db.info[ck] = R.features_of(db, u, client=CLIENT.get())      # the phone asking: device and app version layers hold here too, as in /app-config
     ok = asked(db.info[ck], flag, side)
     if ok and u is not None:
         from .pulse import note_use; note_use(db, u.id, flag)
@@ -630,6 +630,8 @@ def _auth_claims(token: str):
         u = db.get(M.User, str(data["sub"]))
         if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401, {}
         if u.suspended: return None, False, 4403, {}
+        from .join_fee import closed as _unpaid
+        if _unpaid(db, u): return None, False, 4402, {}      # the joining fee is not paid yet
         from .security import signed_in
         if signed_in(db, f"Bearer {token}") is None: return None, False, 4401, {}   # this device was signed out, or the account is deleted
         if not feature(db, u, "realtime"): return None, False, 4403, {}

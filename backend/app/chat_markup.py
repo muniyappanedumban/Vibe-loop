@@ -135,6 +135,7 @@ def chat_clip(b: ClipIn, u: M.User = Depends(write_limit("trust_write")), db: Se
     if f.duration_sec and b.start >= f.duration_sec: raise HTTPException(422, "The start is after the end of the video")
     from .render import FFMPEG, FFmpegError, build_cmd, has_audio, path_of, poster_cmd, release, run, _new_media
     if not FFMPEG: raise HTTPException(503, "Trimming isn't available right now. Send the video as it is.")
+    db.commit()      # cutting is slow: no connection is kept meanwhile
     src = path_of(b.url)
     if not src: raise HTTPException(404, "The video file isn't here")
     out = []

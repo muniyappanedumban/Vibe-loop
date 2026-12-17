@@ -19,7 +19,7 @@ import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
 import { testName } from '../Assessments';
 import { CompanyPageCard, usePages } from '../BusinessPage';
-import { useFeature } from '../../lib/config';
+import { useFeature, useSwitch } from '../../lib/config';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -30,7 +30,7 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
   useEffect(load, [path, ...deps]);
   return { data, err, status, load, setData };
 }
-async function pickEvidence(): Promise<string | null> {
+export async function pickEvidence(): Promise<string | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
   const a = !r.canceled ? r.assets[0] : null; if (!a) return null;
   return (await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name)).url;   // private until used in a post — never is
@@ -39,7 +39,7 @@ async function pickEvidence(): Promise<string | null> {
 /** EM-17-098 professional dashboard */
 export function ProHome({ navigation }: any) {
   const pages = usePages();
-  const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages');
+  const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages'), allBiz = useSwitch('businessList');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return <Screen>
@@ -53,6 +53,7 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="Find jobs" sub="All jobs, or near you" onPress={() => navigation.navigate('Jobs')} />
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
       {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
+      {allBiz ? <Row icon="shop" title={$t('app.biz.title', 'All businesses')} sub={$t('app.biz.sub', 'Shops, food, stays, health and more')} onPress={() => navigation.navigate('AllBusiness')} /> : null}
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="users" title={$t('app.screens.Pro.invitations', 'Workspace invitations')} sub={$t('app.screens.Pro.invitations_sub', 'Join a business that asked you')} onPress={() => navigation.navigate('OrgInvites')} />
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
@@ -334,8 +335,9 @@ export function BookService({ route, navigation }: any) {
   return <Screen>
     <Header title={`Book ${data.provider.name}`} sub="Times in IST" />
     {!data.items.length ? <Text style={T.small}>No bookable services right now.</Text> : data.items.map((s: any) =>
-      <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={() => setSid(s.id)}>
+      <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={s.canBook === false ? undefined : () => setSid(s.id)}>
         <Text style={T.h3}>{s.title}</Text><Text style={T.small}>{s.durationMin} min · {s.mode.replace('_', ' ')} · {inr(s.pricePaise)}</Text>
+        {s.canBook === false ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_later', 'This one can’t be booked yet: paying isn’t open.')}</Text> : s.pricePaise ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_after', 'You pay only after they say yes to the time.')}</Text> : null}
         {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>

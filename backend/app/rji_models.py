@@ -198,7 +198,7 @@ def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: st
     if prefer in ("auto", "server"):
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
-        if int(usage(db, u.id).get("server") or 0) < quota:
+        if tier == "staff" or int(usage(db, u.id).get("server") or 0) < quota:      # the admin panel's own jobs go first and have no daily number
             t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
             if not t and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
                 name = cfg["fallbackModel"]; t = _one_at_a_time(db, u, tier, {**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)

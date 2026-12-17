@@ -117,7 +117,9 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
     from .leaving import Away   # the erasure wait and blocks, visible to the door check (leaving_doors RULES)
     hide = Away(db, u).load(usr.id for _, usr in rows)   # blocked since, by either: neither is shown to the other
-    return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
+    from . import more_glow as MG
+    find = MG.on(db, u, "storyFinder"); said = MG.replied(db, u, s.id, [usr.id for _, usr in rows]) if find else set()
+    return [{"user": user_json(usr), "viewedAt": v.at, **({"replied": usr.id in said} if find else {})} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
     return dict(db.execute(select(M.SparkView.spark_id, func.count()).where(M.SparkView.spark_id.in_(ids)).group_by(M.SparkView.spark_id)).all()) if ids else {}
@@ -237,9 +239,10 @@ class HiddenAuthors:
         if not ids: return self
         from .private_account import private_rows
         from .leaving import LIST
+        from .db import among
         db, me = self.db, self.me
-        going = set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids)))) - {me.id}      # somebody leaving is hidden from followers too
-        priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), private_rows()))) - {me.id}
+        going = set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST, among(M.KV.key, ids)))) - {me.id}      # somebody leaving is hidden from followers too
+        priv = set(db.scalars(select(M.User.id).where(among(M.User.id, ids), private_rows()))) - {me.id}
         if priv: priv -= set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(priv))))
         for i in ids: self.known[i] = i in going or i in priv
         from .v2common import pending

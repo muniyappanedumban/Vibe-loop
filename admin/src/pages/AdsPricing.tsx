@@ -13,7 +13,7 @@ import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
 type Window = { clickDays: number; viewDays: number };
-const NEW_GOALS = ['discovery', 'enquiries', 'creator_promo', 'subscriptions'];   // server ads_goals.NEW_GOALS
+const NEW_GOALS = ['discovery', 'enquiries', 'creator_promo', 'subscriptions', 'sales', 'conversions', 'products', 'app_engagement', 'store_visits', 'local', 'word_link'];   // server ads_goals.NEW_GOALS
 type Policy = { windows?: Record<string, Window>; goalsOff?: string[]; goalsOn?: string[]; placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 /** The lines the Ads Manager reads when the switch is ON (same codes as the server's PRICE_BOOK_KEYS / BID_MIN_CODES). */
@@ -24,7 +24,7 @@ const USED: Record<string, string> = {
 
 /* the same keys as OBJECTIVES in backend/app/ads_goals.py */
 const GOALS: [string, string][] = [['reach', 'Reach'], ['engagement', 'Engagement'], ['profile_visits', 'Profile visits'], ['clicks', 'Website clicks'], ['video_views', 'Video views'], ['leads', 'Leads'],
-  ['followers', 'Followers'], ['app_installs', 'App installs'], ['events', 'Events'],
+  ['followers', 'Followers'], ['app_installs', 'App installs'], ['events', 'Events'], ['word_link', 'Comment a word (switch commentLinkAds)'],
   ['discovery', 'Product discovery'], ['enquiries', 'Business enquiries'], ['creator_promo', 'Creator promotion'], ['subscriptions', 'Subscriptions']];
 
 export function AdsPricing() {

@@ -1,7 +1,7 @@
 // Vibe Reach owner spec (28 Nov) §05/§12 screens that reuse existing APIs — no new backend:
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
-import { FormCounts, LeadStep, LeadTools } from './leadTools';
+import { FormCounts, LeadMore, LeadStep, LeadTools, OpenTasks, type LeadExtras } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
 import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
@@ -52,7 +52,7 @@ type Resp = { id: string; version: number; source?: { kind: string } | string | 
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
-export function LeadForms() {
+export function LeadForms({ ideas = false }: { ideas?: boolean }) {
   const q = useLoad(() => api<Form[]>('/lead-forms'), []);
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
   if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">LoopVib hasn't turned lead forms on for your account yet.</Empty></section>;
@@ -60,7 +60,8 @@ export function LeadForms() {
     <section data-mscreen="LeadForms" className="page">
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
       <p className="muted">One form, placed anywhere — each person answers once, sees who gets their details and why, and gets a receipt. You only receive what they chose to share. No data is ever sold.</p>
-      {creating && <FormBuilder done={() => { setCreating(false); q.reload(); }} />}
+      {creating && <FormBuilder canIdeas={ideas} done={() => { setCreating(false); q.reload(); }} />}
+      <OpenTasks show={setOpen} />
       <Gate q={q}>{forms => forms.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Form</th><th scope="col">Status</th><th scope="col">Responses</th><th scope="col" /></tr></thead>
           <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td>{(() => { const st = formState(f, Date.now()); return <><span className={`pill pill--${st.tone}`}>{st.label}</span>{st.why ? <div className="muted small">{st.why}</div> : null}</>; })()}</td><td>{f.responses ?? 0}</td>
             <td><button className="btn btn--link" onClick={() => setOpen(open === f.id ? null : f.id)}>{open === f.id ? 'Hide' : 'Open'}</button></td></tr>)}</tbody></table></div>
@@ -97,8 +98,11 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
   );
 }
 
-function FormBuilder({ done }: { done: () => void }) {
-  const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
+type FormQ = { id: string; label: string; type: string; options: string[]; required: boolean };
+function FormBuilder({ done, canIdeas }: { done: () => void; canIdeas: boolean }) {
+  const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90, questions: [] as FormQ[] });
+  const [ideas, setIdeas] = useState<FormQ[] | null>(null); const asked = f.questions ?? [];      // a draft kept before this had no questions
+  const suggest = () => a.run(async () => setIdeas((await api<{ questions: FormQ[] }>('/rji/lead-forms/ideas', { method: 'POST', body: { template: f.template, purpose: f.purpose } })).questions));
   const [join, setJoin] = useState(''); const a = useAction(); const [kept, sent] = useKept('leadform', f, setF);
   // #347: people who answer may tick a separate box to join one of YOUR Hush groups or Towns (admin caps members per group).
   const places = useLoad(() => api<Join[]>('/lead-forms/join-targets').then(ts => ts.map(x => ({ v: `${x.kind}:${x.refId}`, label: x.title ?? 'Your group' }))).catch(() => []), []);
@@ -111,10 +115,14 @@ function FormBuilder({ done }: { done: () => void }) {
       <Field label="Why you're asking (shown to people) *"><input value={f.purpose} onChange={e => setF({ ...f, purpose: e.target.value })} required minLength={5} maxLength={300} /></Field>
       <fieldset className="field"><legend className="field__label">Details to ask for (ask only what you need)</legend>
         {STD.map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}</fieldset>
+      {asked.length || canIdeas ? <fieldset className="field"><legend className="field__label">Your own questions (up to 10)</legend>
+        {[...asked, ...(ideas ?? []).filter(q => !asked.some(x => x.id === q.id))].map(q => { const on = asked.some(x => x.id === q.id);
+          return <label key={q.id} className="check"><input type="checkbox" checked={on} disabled={!on && asked.length >= 10} onChange={() => setF({ ...f, questions: on ? asked.filter(x => x.id !== q.id) : [...asked, q] })} /> {q.label}{q.options.length ? <span className="muted small"> ({q.options.join(', ')})</span> : null}</label>; })}
+        {canIdeas ? <button type="button" className="btn" disabled={a.busy} onClick={suggest}>Get ideas from RAJI</button> : null}</fieldset> : null}
       <Field label="Consent text *" hint="Name your business, the purpose and how long you keep answers."><textarea value={f.consent} onChange={e => setF({ ...f, consent: e.target.value })} required minLength={10} maxLength={500} rows={2} /></Field>
       {places.data?.length ? <Field label="Let people join a group (optional)" hint="Shown as a separate unticked box. Only groups and Towns you run. Hush and Glow each have an admin member cap."><select value={join} onChange={e => setJoin(e.target.value)}><option value="">No group</option>{places.data.map(p => <option key={p.v} value={p.v}>{p.label}</option>)}</select></Field> : null}
       <Field label="Keep answers for (days)"><input type="number" min={7} max={365} value={f.retentionDays} onChange={e => setF({ ...f, retentionDays: Number(e.target.value) || 90 })} /></Field>
-      <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || !f.fields.length}>{a.busy ? 'Saving…' : 'Create form'}</button>
+      <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy || !(f.fields.length || asked.length)}>{a.busy ? 'Saving…' : 'Create form'}</button>
     </form>
   );
 }
@@ -122,12 +130,13 @@ function FormBuilder({ done }: { done: () => void }) {
 function FormInbox({ id }: { id: string }) {
   const [due, setDue] = useState(false);      // L1547: only the follow-ups that are due
   const q = useLoad(() => api<Resp[] | { responses: Resp[] }>(`/lead-forms/${id}/responses${due ? '?due=true' : ''}`).then(r => Array.isArray(r) ? r : r.responses ?? []), [id, due]);
+  const more = useLoad(() => api<LeadExtras>(`/lead-forms/${id}/more`).catch(() => null), [id, q.data]); const [tag, setTag] = useState('');      // Growth 06: null while leadMore is off
   const followUp = (rid: string, at: number) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { followUpAt: at } }); q.reload(); });
   const a = useAction(); const [link, setLink] = useState<string | null>(null);
   const triage = (rid: string, status: string) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { status } }); q.reload(); });
   return (
     <div data-mscreen="FormInbox" className="card">
-      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label><span className="grow" />
+      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label>{more.data?.tags.length ? <select aria-label="Tag" value={tag} onChange={e => setTag(e.target.value)}><option value="">All tags</option>{more.data.tags.map(t => <option key={t} value={t}>{t}</option>)}</select> : null}<span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}
@@ -136,8 +145,8 @@ function FormInbox({ id }: { id: string }) {
       <FormError err={a.err} />
       <FormCounts id={id} seen={q.data?.length ?? 0} />
       <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Follow up (IST)</th><th scope="col">Charged</th></tr></thead>
-        <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /></td>
+        <tbody>{rs.filter(r => !tag || more.data?.items[r.id]?.tags.includes(tag)).map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
+          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /><LeadMore form={id} id={r.id} x={more.data?.items[r.id]} done={q.reload} /></td>
           <td><input type="datetime-local" aria-label="Follow up on" value={r.followUpAt ? toIstInput(r.followUpAt) : ''} disabled={a.busy} onChange={e => e.target.value && followUp(r.id, fromIstInput(e.target.value))} />
             {r.followUpAt ? <button className="btn btn--link small" disabled={a.busy} onClick={() => followUp(r.id, 0)}>Clear</button> : null}</td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>

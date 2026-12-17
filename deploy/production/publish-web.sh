@@ -45,7 +45,7 @@ build)
   echo "Build $root/$dir for $API_URL into $out/$name"; go
   [ -d "$root/$dir/node_modules" ] || die "Run npm ci in $root/$dir first"
   mkdir -p "$out"; out="$(cd "$out" && pwd)"; cd "$root/$dir"
-  if [ "$what" = app ]; then EXPO_BASE_URL=/app EXPO_PUBLIC_API_URL="$API_URL" npx expo export --platform web --clear --output-dir "$tmp/new"
+  if [ "$what" = app ]; then EXPO_BASE_URL=/app EXPO_PUBLIC_API_URL="$API_URL" npx expo export --platform web --clear --output-dir "$tmp/new"; node scripts/web-squeeze.mjs "$tmp/new"
   else npx tsc -b; VITE_API_URL="$API_URL" npx vite build --outDir "$tmp/new" --emptyOutDir; node scripts/check-brand.mjs "$tmp/new"; fi      # web/package.json "build", into another folder
   grep -rqF "$API_URL" "$tmp/new" || die "The build doesn't name $API_URL: not kept"
   COPYFILE_DISABLE=1 tar -C "$tmp/new" -czf "$out/$name" .

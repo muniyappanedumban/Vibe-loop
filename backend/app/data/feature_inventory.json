@@ -1,4 +1,136 @@
 {
+"ownRaji": {"name": "RAJI for our other apps", "purpose": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownWeek": {"name": "My lunch week", "purpose": "Five lunches with a money limit. It asks in the morning; nothing is ordered by itself.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownStore": {"name": "A store's one list", "purpose": "Orders of LoopVib and of the joined apps in one list for the store.", "category": "future", "place": "LoopVib", "status": "development"},
+"readAloud": {"name": "Read new orders aloud", "purpose": "The phone reads a new order to a driver or a store. Each person turns it on themselves.", "category": "future", "place": "LoopVib", "status": "development"},
+ "ownGrow": {"name": "Grow my store", "purpose": "How the store's videos did, the hour people look, and tools for photos, offers and answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "commentLinkAds": {"name": "Ad goal: link by message", "purpose": "The same as a goal in Ads Manager, with counts of words, messages and openings.", "category": "future", "place": "LoopVib", "status": "development"},
+ "commentLink": {"name": "Comment a word, get the link", "purpose": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing.", "category": "future", "place": "LoopVib", "status": "development"},
+ "movingWallpaper": {"name": "Moving chat wallpaper", "purpose": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low.", "category": "future", "place": "LoopVib", "status": "development"},
+ "listPerson": {"name": "Lists with a person and a day", "purpose": "A line of a shared list can say who it is for and by which day.", "category": "future", "place": "LoopVib", "status": "development"},
+ "chatActs": {"name": "Act on a message", "purpose": "A date, a phone number, an address, a flight number or an amount in a message becomes a small card with buttons. Read on the phone only.", "category": "future", "place": "LoopVib", "status": "development"},
+ "knownAboutMe": {"name": "What is known about me", "purpose": "One page that shows a person what LoopVib keeps about them, and who can see it. Only their own data.", "category": "future", "place": "LoopVib", "status": "development"},
+ "boardParts": {"name": "Boards with parts", "purpose": "Parts inside a saved board, and planning one board together with friends.", "category": "future", "place": "LoopVib", "status": "development"},
+ "readsPage": {"name": "Reading page", "purpose": "A quiet page for one long story: text size, listen, save and follow.", "category": "future", "place": "LoopVib", "status": "development"},
+ "reads": {"name": "Reads", "purpose": "A place for long stories from posts: topics, reading time, newest first or from people a person follows.", "category": "future", "place": "LoopVib", "status": "development"},
+ "myDayRings": {"name": "My Day: Habit rings", "purpose": "People see their own habits as rings in My Day, with days in a row and a rest day.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayGarden": {"name": "My Day: Year garden", "purpose": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayRoutines": {"name": "My Day: Routines", "purpose": "People make a morning or evening list of small steps and go through it one by one.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayFriend": {"name": "My Day: Little friend", "purpose": "A small plant that grows on the days a person cared for themselves. It never gets ill.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayJars": {"name": "My Day: Savings jars", "purpose": "People note what they put aside for something, as a jar that fills. LoopVib holds no money.", "category": "future", "place": "My Day", "status": "development"},
+ "jarTogether": {"name": "Savings jars: together", "purpose": "Two friends can fill one savings jar together. Each writes their own amounts; no money moves.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayTimer": {"name": "My Day: Focus timer", "purpose": "A focus timer of 10 to 50 minutes that holds back notifications until it ends.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayHead": {"name": "RAJI: Empty my head", "purpose": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayEnergy": {"name": "RAJI: Plan by energy", "purpose": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayBrief": {"name": "RAJI: Morning brief", "purpose": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.", "category": "future", "place": "My Day", "status": "development"},
+ "rajiParts": {"name": "RAJI: Help with the new parts", "purpose": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.", "category": "future", "place": "RAJI", "status": "development"},
+ "rajiOwnTasks": {"name": "RAJI: Tasks in own words", "purpose": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.", "category": "future", "place": "RAJI", "status": "development"},
+ "photoLight": {"name": "Light and colour for photos", "purpose": "Sliders for exposure, contrast, highlights, shadows and warmth. The photo is worked on only on the person's own phone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "videoColour": {"name": "Video colour", "purpose": "Temperature, tint and an own look file (.cube) for a person's own video. Our server makes a new file; the original stays.", "category": "future", "place": "LoopVib", "status": "development"},
+ "proCamera": {"name": "Pro camera view", "purpose": "A grid, a level, a light graph and the sound level in the Make camera. Focus can be held on iPhone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "swipeSplit": {"name": "One picture across slides", "purpose": "Cuts a wide photo into 2 to 10 slides for one post, so it goes on from slide to slide. Made on the phone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "moodSplit": {"name": "Split for Moods", "purpose": "Cuts a long video into parts of 15, 30, 60 or 90 seconds, in order, ready to post as Moods.", "category": "future", "place": "LoopVib", "status": "development"},
+ "fileChange": {"name": "Change or shrink a file", "purpose": "Smaller videos and photos, a video as a moving picture, another photo type, and up to 20 photos as one PDF.", "category": "future", "place": "LoopVib", "status": "development"},
+ "birthdayNumber": {"name": "Birthday number poster", "purpose": "The age as a big number filled with the person's own photo, in Photo Maker.", "category": "future", "place": "LoopVib", "status": "development"},
+ "sideBySide": {"name": "Two things side by side", "purpose": "A card that compares two things: names, up to five lines for each, in Design maker.", "category": "future", "place": "LoopVib", "status": "development"},
+  "savedPay": {
+    "name": "Saved ways to pay",
+    "purpose": "People can keep a card or UPI for next time. Only a token is kept, never a number. Test mode until a gateway is approved",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "autoRenew": {
+    "name": "Plan renews by itself",
+    "purpose": "A person may let their plan renew by itself. They hear at least 24 hours before, and never pay more than they agreed to. Test mode",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "quizPolls": {
+    "name": "Quiz with a right answer",
+    "purpose": "A poll in a chat or on a post can have one right answer, shown after a person has answered",
+    "category": "future",
+    "place": "Chats and posts",
+    "status": "development"
+  },
+  "linksOpened": {
+    "name": "Links I opened",
+    "purpose": "The links a person opened in the last 30 days, kept only on their phone. They can clear them",
+    "category": "future",
+    "place": "Settings",
+    "status": "development"
+  },
+  "allChatFiles": {
+    "name": "All photos and files",
+    "purpose": "Photos, files and links from all chats in one place, with search, the biggest first and deleting many at once",
+    "category": "future",
+    "place": "Hush settings",
+    "status": "development"
+  },
+  "privateChatMode": {
+    "name": "Keep this chat private",
+    "purpose": "In one chat, LoopVib takes away saving, forwarding and the PDF, and RAJI stays out. Both people see it",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "firstMsgKey": {
+    "name": "Key for first messages",
+    "purpose": "A stranger needs 4 digits before they can write for the first time. Friends never need them",
+    "category": "future",
+    "place": "Privacy",
+    "status": "development"
+  },
+  "listenTogether": {
+    "name": "Listen together",
+    "purpose": "People in a chat hear the same song from the LoopVib sounds at the same time",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "postAlerts": {
+    "name": "Tell me when a person posts",
+    "purpose": "A person picks whose posts, videos, stories or lives they want to hear about, at once, once a day or once a week",
+    "category": "future",
+    "place": "A profile",
+    "status": "development"
+  },
+  "friendPhotos": {
+    "name": "Photos from friends",
+    "purpose": "Friends can add a photo to a post. The author decides about each one, and the friend is named",
+    "category": "future",
+    "place": "A post",
+    "status": "development"
+  },
+  "deletedPosts": {
+    "name": "Recently deleted posts",
+    "purpose": "A deleted post can be put back for some weeks. After that it is removed for good",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "handsFreeVideos": {
+    "name": "Hands-free videos",
+    "purpose": "The next video plays by itself, and stops after the time the person picks",
+    "category": "future",
+    "place": "Videos",
+    "status": "development"
+  },
+  "storyFinder": {
+    "name": "Find who saw my story",
+    "purpose": "Search the people who saw a story, see who answered, and hide stories from a person",
+    "category": "future",
+    "place": "Stories",
+    "status": "development"
+  },
+  "newParts": {
+    "name": "New features page",
+    "purpose": "One page where each person switches the new parts on and off for themselves",
+    "category": "future",
+    "place": "Settings",
+    "status": "development"
+  },
   "trialVideo": {
     "name": "Trial videos",
     "purpose": "A video is shown first to people who do not follow its author. The author sees the numbers and decides whether to share it with everyone. Adults only",
@@ -25,6 +157,146 @@
     "purpose": "A short flight over a 3D place with the person's own words, in Story maker. Marked computer-made, with the map credit",
     "category": "future",
     "place": "Story maker",
+    "status": "development"
+  },
+  "orderProof": {
+    "name": "Packing photos",
+    "purpose": "Photos of an order before packing, after packing, at pick up and at the door. The buyer answers: right, or not right and why. Only the two of them open the photos",
+    "category": "future",
+    "place": "Orders, and the chat with the shop",
+    "status": "development"
+  },
+  "orderProofMust": {
+    "name": "Packing photos are needed",
+    "purpose": "An order can be marked ready only after the packing photos are added",
+    "category": "future",
+    "place": "Orders",
+    "status": "development"
+  },
+  "cameraScript": {
+    "name": "Script on screen",
+    "purpose": "The person's own words roll over the camera while they record: speed, letter size and pause. Never in the video, never sent",
+    "category": "future",
+    "place": "Make camera, Video",
+    "status": "development"
+  },
+  "homeWidget": {
+    "name": "Home screen widget",
+    "purpose": "Two numbers (new messages, alerts) and a post button on the phone's home screen. No name and no word from a chat. Android; iPhone needs the Apple account",
+    "category": "future",
+    "place": "The phone's home screen",
+    "status": "development"
+  },
+  "driverMyDay": {
+    "name": "My driver day",
+    "purpose": "A goal for the day, money typed in or earned, petrol, what is left, papers that end soon, a break and the usual busy hours",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "helpNow": {
+    "name": "Help in danger",
+    "purpose": "A person holds a button for 3 seconds. Trusted people who said yes, delivery people nearby who said yes and our team are told. The place goes when it ends. 112 stays the person's own press",
+    "category": "future",
+    "place": "Safety",
+    "status": "development"
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "purpose": "The phone reads a new job aloud, a card shows which papers staff checked, and a way to petrol and other places nearby",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "purpose": "A person shares the way to a place with one chat: the map, about how long, and one message on arrival if they want. It ends by itself when they are there",
+    "category": "future",
+    "place": "Hush chat",
+    "status": "development"
+  },
+  "shopTimesShown": {
+    "name": "Times of an order",
+    "purpose": "The buyer, the driver and the store see about when an order is ready, picked up and there, how late it is, and the real times afterwards. Nothing is shown when it isn't known",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "callCaptions": {
+    "name": "Captions in a call",
+    "purpose": "In a one-to-one call each person's words are shown to the other after both say yes. The phone turns speech into words itself, no sound is sent and nothing is kept. Works on Android 13 or newer and must be tried on real phones first",
+    "category": "future",
+    "place": "Hush calls",
+    "status": "development"
+  },
+  "shopHandCode": {
+    "name": "Store's hand-over code",
+    "purpose": "The driver types the store's 4 digits at the pick up, so the packet goes to the right driver. Which orders need a code is set in admin under All times in one place. Staff never see a code",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "liftRing": {
+    "name": "Lift requests that ring",
+    "purpose": "A new lift or parcel request rings on the phones of drivers on duty until somebody answers or the time ends. It works without the shop. No name or place on a locked phone",
+    "category": "future",
+    "place": "Lifts",
+    "status": "development"
+  },
+  "shopRing": {
+    "name": "Orders that ring",
+    "purpose": "A new order rings on the store's phones, a new job on the driver's, until somebody answers or the time ends. Full screen on Android when the person allows it. No name or address on a locked phone",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "purpose": "People aged 18 or over join to deliver with their own two or three-wheeler: papers, a staff check, jobs near their place, the door code, nobody at home, the day's money and help. Staff say the final yes",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "purpose": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it. Counted from finished orders and trips; picture, PDF and Excel. Not an identity document",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "purpose": "The person chooses which map opens for Show me the way: VibeMap, Google Maps or the phone's own map app. Only the place to go to is handed over, never where they are",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
+  "shopLiveMap": {
+    "name": "Where my order is",
+    "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "sharedBoard": {
+    "name": "Shared board",
+    "purpose": "People of a chat, a call or a class draw together on one board: pen, colours, text, undo, and saving it as a picture. Only their phones can open the drawing",
+    "category": "future",
+    "place": "A chat, a call or a class",
     "status": "development"
   },
   "liveLocation": {
@@ -74,6 +346,83 @@
     "purpose": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS",
     "category": "future",
     "place": "Payments",
+    "status": "development"
+  },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "purpose": "Creators show their prices to brands",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "purpose": "Offer, agreement and answer between a creator and a brand",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "purpose": "Compare with a group of similar creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "purpose": "One person looks after several creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "purpose": "Promotions between our own brands, with a yes for each pair and a report for each brand",
+    "category": "future",
+    "place": "Promotions",
+    "status": "development"
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "purpose": "All tasks and waiting requests on one page, with priority, deadline, pause, change and quiet hours",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rajiWhy": {
+    "name": "RAJI: why is this closed, and help with a payment",
+    "purpose": "RAJI says why a part or the account is closed and what to do, and where a payment or refund stands, only from what the server recorded. It never pays, refunds or asks for a PIN or code.",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rajiMorning": {
+    "name": "RAJI: morning note for staff",
+    "purpose": "Yesterday's payments, what failed, waits, looks unusual or ends soon, each with its numbers. Totals only, for staff who may read the money.",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "rajiBills": {
+    "name": "RAJI: find my bills",
+    "purpose": "RAJI finds a person's own bills and says what they paid in a month. It opens the bill or its Send page; the person sends it.",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rjiYes": {
+    "name": "RAJI: a clear yes, with a receipt",
+    "purpose": "A yes counts only for the words, place and cost the person saw, until its end time, and leaves a receipt",
+    "category": "future",
+    "place": "RAJI",
     "status": "development"
   },
   "rjiPricesLimits": {
@@ -1076,7 +1425,7 @@
   },
   "rootedWarning": {
     "name": "Rooted phone warning",
-    "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+    "purpose": "One warning after start, and a line in Login & security, when the phone looks rooted or jailbroken. Nothing is blocked",
     "category": "future",
     "place": "Settings",
     "status": "development"
@@ -1710,6 +2059,41 @@
     "category": "core",
     "place": "Creator Studio"
   },
+  "viewIncome": {
+    "name": "Income by views",
+    "purpose": "Creators earn for views that count",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "adShare": {
+    "name": "Share of ads for creators",
+    "purpose": "A creator gets a part of an ad shown right after their video",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "memberTerms": {
+    "name": "Memberships for longer",
+    "purpose": "A creator can also offer 3 months and a year, at a price they type",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "memberGifts": {
+    "name": "Give a membership",
+    "purpose": "People can give a creator's membership to somebody who follows them and takes presents",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "incomePage": {
+    "name": "One income page",
+    "purpose": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
   "creatorFees": {
     "name": "Creator fees",
     "purpose": "What LoopVib keeps of each sale",
@@ -2027,6 +2411,24 @@
     "purpose": "A game to play in a chat",
     "category": "social",
     "place": "Messages"
+  },
+  "game_roadrace": {
+    "name": "Highway Dash",
+    "purpose": "A small driving game for one person, with our own drawings",
+    "category": "social",
+    "place": "Games"
+  },
+  "game_railyard": {
+    "name": "Signal Express",
+    "purpose": "A small railway game for one person: set the points, bring each train to its platform",
+    "category": "social",
+    "place": "Games"
+  },
+  "game_akhada": {
+    "name": "Akhada Bout",
+    "purpose": "A small wrestling game for one person, without any harm shown",
+    "category": "social",
+    "place": "Games"
   },
   "game_kabaddi": {
     "name": "Mini Kabaddi",
@@ -4490,5 +4892,127 @@
     "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
     "category": "utility",
     "place": "Finance"
+  },
+  "familyPeople": {
+    "name": "My family",
+    "purpose": "A family of people: each says yes first, shares only what they choose and can leave any time",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "groupKinds": {
+    "name": "What a group is",
+    "purpose": "A label on a group (family, team, brand, customer help, college) set by its admins, and a folder for it",
+    "category": "future",
+    "place": "Hush, Group info",
+    "status": "development"
+  },
+  "accountNotices": {
+    "name": "Account notices",
+    "purpose": "Notices about the account and its benefits in staff's words, in the app, on the phone and by e-mail",
+    "category": "future",
+    "place": "Notifications",
+    "status": "development"
+  },
+  "contentLicencePaid": {
+    "name": "Price for using a post",
+    "purpose": "An author's price and words for using a post, yes from both sides and a written record; no money through LoopVib",
+    "category": "future",
+    "place": "Edit post, Post",
+    "status": "development"
+  },
+  "ownBills": {
+    "name": "My bills",
+    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsFiles": {
+    "name": "My bills: files",
+    "purpose": "Save a month of bills as PDF or Excel",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsOffice": {
+    "name": "My bills: for the office",
+    "purpose": "Mark bills the office pays and make a list of them with the company name and GST number",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "transactions": {
+    "name": "Transactions",
+    "purpose": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billPhoto": {
+    "name": "Bills: as a picture",
+    "purpose": "Save or share a bill as a picture. It says the same as the PDF",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billSend": {
+    "name": "Bills: send in a Hush chat",
+    "purpose": "Choose a chat and send the bill there. The person sees first what is on it",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "billHush": {
+    "name": "Bills and payment news in Hush",
+    "purpose": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsShare": {
+    "name": "My bills: share a cost",
+    "purpose": "Put a bill on the Tab of a chat, split between the people there",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "adminFindById": {
+    "name": "Find by ID",
+    "purpose": "Staff type an account ID or an order number in the search bar and its page opens",
+    "category": "utility",
+    "place": "Admin"
+  },
+  "keyNotices": {
+    "name": "Notice before a key ends",
+    "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
+    "category": "utility",
+    "place": "Admin"
+  },
+  "moneyBook": {"name": "My money", "purpose": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it.", "category": "future", "place": "Me, Create", "status": "development"},
+  "moneyTogether": {"name": "Money for a family or a business", "purpose": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBills": {"name": "Bills of a business", "purpose": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBillsMail": {"name": "Bills of a business by e-mail", "purpose": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day.", "category": "future", "place": "Me, Create", "status": "development"},
+  "brandBooks": {"name": "Books of our brands", "purpose": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person.", "category": "future", "place": "Admin", "status": "development"},
+  "creatorLevels": {
+    "name": "Creator levels",
+    "purpose": "Levels for creators",
+    "category": "future",
+    "place": "Earnings",
+    "status": "development"
+  },
+  "creatorMilestones": {
+    "name": "Creator milestones",
+    "purpose": "Goals reached once",
+    "category": "future",
+    "place": "Earnings",
+    "status": "development"
+  },
+  "creatorSeasons": {
+    "name": "Season campaigns for creators",
+    "purpose": "Goals for a season",
+    "category": "future",
+    "place": "Earnings",
+    "status": "development"
   }
 }

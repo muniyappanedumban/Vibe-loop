@@ -1,4 +1,4 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { extraBody, extraOf, frameAt, toggle, wordsAt } from '../src/promoRules';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { extraBody, extraOf, frameAt, shopAt, toggle, wordsAt } from '../src/promoRules';
 const p = { format: 'card', surfaces: ['home'], style: {}, segment: { countries: [], adultsOnly: false }, perUserDaily: 3 };
 test('an untouched promotion is sent back unchanged', () => { assert.deepEqual(extraBody(extraOf(p)), p); });
 test('frames go only with a story or carousel; all day is no hour rule', () => {
@@ -11,4 +11,9 @@ test('a language version is switched off when its words change, and an empty one
   const x = wordsAt(extraOf(p), 'ta', { title: 'Vanakkam' }); assert.equal(x.style.words?.ta.on, false);
   const on = wordsAt(x, 'ta', { on: true }); assert.equal(on.style.words?.ta.on, true); assert.equal(wordsAt(on, 'ta', { text: 'New' }).style.words?.ta.on, false);
   assert.deepEqual(wordsAt(x, 'ta', { title: ' ' }).style.words, {});
+});
+
+test('a place in the shop is one place', () => {
+  const s = { id: 'home_top', name: 'Top', surface: 'shophome', on: false }; const a = shopAt({ ...extraOf(p), surfaces: ['home', 'feed'] }, s);
+  assert.deepEqual([a.surfaces, a.style.slot], [['shophome'], 'home_top']); assert.deepEqual([shopAt(a, s).surfaces, shopAt(a, s).style.slot], [['home'], undefined]);
 });

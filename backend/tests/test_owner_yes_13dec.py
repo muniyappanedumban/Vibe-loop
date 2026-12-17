@@ -26,16 +26,16 @@ def test_live_keys_take_nothing_until_the_owner_allows(client, admin, monkeypatc
     assert r.json()["live"] is False and (g["set"], g["mode"], g["source"]) == (True, "live", "admin") and "sekret" not in r.text and "rzp_live" not in r.text
     fin = as_role(client, "finance_admin")
     assert client.put("/admin/money/live", json={"on": True}, headers=fin).status_code == 403 and not can()
-    # every step first (owner, 16 Dec): one missing step keeps it shut
-    put = lambda b, h=admin: client.put("/admin/money/live/steps", json=b, headers=h); shut = lambda: client.put("/admin/money/live", json={"on": True}, headers=admin)      # noqa: E731
-    r = shut(); assert r.status_code == 409 and "accountant" in r.json()["detail"] and not can()
-    assert put({"approved": {"gateway": "razorpay", "yes": True}}, fin).status_code == 200; put({"accountant": {"name": "A. Rao", "date": "2026-12-16", "ok": True}}); assert shut().status_code == 409
-    put({"trial": {"gateway": "razorpay", "reference": "pay_123", "amount": 100, "ok": True}}); assert "not tested" in shut().json()["detail"]
-    monkeypatch.setattr("app.providers.razorpay.test", lambda cfg: {"ok": True, "message": "ok"}); client.post("/admin/integrations/razorpay/test", headers=admin)
-    s = client.get("/admin/money/live", headers=admin); assert s.json()["ready"] and s.json()["gateways"][0]["missing"] == [] and "sekret" not in s.text
-    keys(client, admin, "rzp_live_y"); assert shut().status_code == 409      # new keys: the old test says nothing about them
-    client.post("/admin/integrations/razorpay/test", headers=admin); assert shut().status_code == 200 and can()
+    # owner, 17 Dec: keys, Activate, everyone pays. The accountant and the other steps are reminders
+    go = lambda h=admin, ours=True: client.post("/admin/money/activate", json={"gateway": "razorpay", "ours": ours}, headers=h)      # noqa: E731
+    assert client.put("/admin/money/live", json={"on": True}, headers=admin).status_code == 409 and go(fin).status_code == 403 and go(ours=False).status_code == 409 and not can()
+    monkeypatch.setattr("app.providers.razorpay.test", lambda cfg: {"ok": False, "message": "no"}); assert go().status_code == 409 and not can()
+    monkeypatch.setattr("app.providers.razorpay.test", lambda cfg: {"ok": True, "message": "ok"}); r = go(); assert r.status_code == 200 and can() and "sekret" not in r.text and "accountant check" in r.json()["reminders"]
+    assert client.put("/admin/money/live/steps", json={"accountant": {"name": "A. Rao", "date": "2026-12-16", "ok": True}}, headers=fin).status_code == 200
+    keys(client, admin, "rzp_live_y"); assert not can() and go().status_code == 200 and can()      # new keys: shut until the owner activates again
     assert client.put("/admin/money/live", json={"on": False}, headers=fin).status_code == 200 and not can()
+    assert client.put("/admin/money/live", json={"on": True}, headers=fin).status_code == 403 and client.put("/admin/money/live", json={"on": True}, headers=admin).status_code == 200 and can()
+    client.put("/admin/money/live", json={"on": False}, headers=admin)
 
 
 def test_server_secrets_win_whole_or_not_at_all(client, admin, monkeypatch):

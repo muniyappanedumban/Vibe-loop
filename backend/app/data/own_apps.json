@@ -1,0 +1,7 @@
+[
+  {"id": "dendo", "app": "dendo", "role": "buyer", "plug": "food", "name": "Dendo", "people": "everyone", "android": "com.dendo.update.user", "slug": "dendo", "ios": "6754545236"},
+  {"id": "dendostore", "app": "dendo", "role": "store", "name": "Dendo Restaurant Partner", "people": "stores", "android": "com.dendo.update.store", "slug": "dendo-restaurant-partner", "ios": "6754547094"},
+  {"id": "dendodriver", "app": "dendo", "role": "driver", "name": "Dendo Delivery Partner", "people": "drivers", "android": "com.dendo.update.delivery", "slug": "dendo-delivery-partner", "ios": "6754546419"},
+  {"id": "nxaride", "app": "nxaride", "role": "buyer", "plug": "ride", "name": "Nxa Ride", "people": "everyone", "android": "com.nexaride.userapp", "slug": "nxa-ride", "ios": "6791447323"},
+  {"id": "nxadriver", "app": "nxaride", "role": "driver", "name": "Nxa Ride Partner", "people": "drivers", "android": "com.nexadriver", "slug": "nxa-ride-partner", "ios": "6797983546"}
+]

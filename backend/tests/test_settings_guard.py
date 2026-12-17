@@ -57,7 +57,9 @@ def test_config_staff_cannot_make_paid_things_free_but_can_stop_them(client, adm
     assert put(client, h, {**b, "entitlements": {"off": ["hd_export"]}}).status_code == 200
     assert put(client, admin, {**b, "entitlements": {"free": ["hd_export"]}}).status_code == 200
 
-FINANCE_KEYS = ["creatorTaxDocs", "liveTickets", "money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup", "payouts", "paidLoops", "earn", "wallet", "creatorFees", "personBilling", "creatorBooks", "creatorSales", "storeRevoke", "bizPay", "financeClose", "rewardCash", "rewardCoupon", "rewardGift", "productReviews", "areaPlans", "creatorAffiliate", "streamMargin", "placePayouts", "adsPrepayFull", "earlyAccess", "invoiceNotice", "invoicePdf", "invoiceRegister", "shopShipping", "taxRules", "buyerGstin", "creditsLow", "debitNotes", "payMail", "payNotDone", "planPause", "proformaInvoice"]
+FINANCE_KEYS = ["creatorTaxDocs", "autoRenew", "savedPay", "liveTickets", "money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup", "payouts", "paidLoops", "earn", "wallet", "creatorFees", "personBilling", "creatorBooks", "creatorSales", "storeRevoke", "bizPay", "financeClose", "rewardCash", "rewardCoupon", "rewardGift", "productReviews", "areaPlans", "creatorAffiliate", "streamMargin", "placePayouts", "adsPrepayFull", "earlyAccess", "invoiceNotice", "invoicePdf", "invoiceRegister", "shopShipping", "taxRules", "buyerGstin", "creditsLow", "debitNotes", "payMail", "payNotDone", "planPause", "proformaInvoice",
+                "adsManagerPlan", "billHush", "billPhoto", "billSend", "brandCampaigns", "brandFigures", "transactions",
+                "adShare", "memberTerms", "memberGifts", "moneyBook", "moneyTogether", "brandBooks", "viewIncome", "incomePage", "creatorLevels", "creatorMilestones", "creatorSeasons", "bizBills", "bizBillsMail"]
 @pytest.mark.parametrize("key", FINANCE_KEYS)
 def test_each_money_switch_is_locked(client, admin, key):
     from app.settings_guard import money_switches

@@ -43,6 +43,10 @@ def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
     if not r: raise HTTPException(404, "Company not found")
     return r[0]
 
+def kind(c: dict) -> str:
+    from html import escape as E
+    return "" if (c.get("category") or "other") == "other" else f" · {E(c['category'])}"
+
 def card(a: A.Advertiser, area: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get(area or "")}
 
 def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["validUntil"].as_string().is_(None), kv_ms("validUntil") > now))
@@ -67,16 +71,43 @@ def put_page(b: PageIn, u: M.User = Depends(current_user), db: Session = Depends
     if b.on and not on(db): raise HTTPException(409, "Public business pages aren't open yet")
     if b.on and not db.execute(businesses(u.id).where(A.Advertiser.id == adv.id)).first(): raise HTTPException(409, "Only a verified business can show a public page. Get verified first, under Trustcheck.")
     if b.about.strip(): _clean(b.about)
+    from . import biz_webpage as W
+    if W.on(db) and b.about.strip() != mine(db, adv.id)["about"]: raise HTTPException(409, "Words are checked before they are public now. Change them on your website page")
     kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return {**mine(db, adv.id), "open": on(db)}
 
 @S.router.get("/b/{oid}", response_class=HTMLResponse)
 def business(oid: str, req: Request, db: Session = Depends(get_db)):
-    if not on(db) or not (p := mine(db, oid))["on"]: return S.not_found(req)
+    from . import biz_webpage as W
+    if not on(db): return S.not_found(req)
+    web = W.on(db); w = None
+    if web: oid, w = W.public(db, oid)
+    if not (p := mine(db, oid))["on"]: return S.not_found(req)
     r = db.execute(businesses("").where(A.Advertiser.id == oid)).first()      # "": nobody signed in
     if not r: return S.not_found(req)
     c = card(*r); E = S.E; where = NAMES.get(c["state"], "India")
     rows = db.scalars(select(M.KV).where(live(M.now_ms()), M.KV.key.startswith(oid + ":", autoescape=True)).order_by(kv_ms("at").desc()).limit(10)).all() if resolve(db, None)["features"].get("businessBuzz") is True else []
-    news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p></div>' for x in rows)
-    body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business · {E(c["category"])} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
+    when = lambda v: f'<p class="muted">{E(_day(v["startAt"]))}{" · " + E(v["place"]) if v.get("place") else ""}</p>' if v.get("startAt") else ""      # noqa: E731
+    news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p>{when(x.value)}</div>' for x in rows)
+    if w: W.seen(db, oid, req); return _own_page(req, r[0].id, c, where, w, news)
+    body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business{kind(c)} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
     out = S.page(req, f'{c["name"]} · LoopVib', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
     out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour
+
+def _day(ms: int) -> str:
+    from datetime import datetime, timedelta, timezone
+    d = datetime.fromtimestamp(ms / 1000, timezone(timedelta(hours=5, minutes=30))); return f"{d.day} {d:%b %Y}, {d:%H:%M}"
+
+def _own_page(req: Request, oid: str, c: dict, where: str, w: dict, news: str) -> HTMLResponse:
+    """The version staff said yes to (biz_webpage.py): its words, parts, picture and the contact line the business chose to show."""
+    E = S.E; base = S.cfg(req)["base"]; title = w.get("title") or c["name"]; path = f"/b/{w.get('word') or oid}"; img = w.get("image"); t = w.get("contact") or ""
+    mail = "@" in t; phone = "".join(x for x in t if x.isdigit() or x == "+") if t and not mail else ""
+    line = f'<p>Contact: <a href="{"mailto:" + E(t) if mail else "tel:" + E(phone)}">{E(t)}</a></p>' if t else ""
+    text = lambda s: "".join(f"<p>{E(x.strip())}</p>" for x in s.split("\n") if x.strip())      # noqa: E731
+    parts = "".join(f'<section class="card"><h2>{E(x["title"])}</h2>{text(x["text"])}</section>' for x in w.get("parts") or [])
+    body = f'<h1>{E(title)}</h1><p class="muted">{E(c["name"])} · Verified business{kind(c)} · {E(where)}</p>' + (f'<img src="{E(img)}" alt="{E(w.get("imageText") or title)}" style="width:100%;max-height:420px;object-fit:cover;border-radius:20px">' if img else "") \
+        + text(w.get("about") or "") + line + (f'<div class="grid">{parts}</div>' if parts else "") + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
+    desc = w.get("desc") or (w.get("about") or f'{c["name"]}, a verified business in {where}.')[:200]
+    ld = {"@context": "https://schema.org", "@type": "LocalBusiness", "name": c["name"], "description": desc, "url": base + path, "address": {"@type": "PostalAddress", "addressRegion": where, "addressCountry": "IN"},
+          **({"image": base + img} if img else {}), **({"email": t} if mail else {"telephone": phone} if phone else {})}
+    out = S.page(req, f"{title} · LoopVib", desc, body, path, index=bool(w.get("search")), ld=[ld], og_image=base + img if img else None)
+    out.headers["Cache-Control"] = "public, max-age=60"; return out

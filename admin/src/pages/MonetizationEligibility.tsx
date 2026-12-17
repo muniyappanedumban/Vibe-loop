@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type C = { enabled: boolean; minAccountDays: number; minFollowers: number; minPosts: number; maxCopyrightStrikes: number; requireVerifiedEmailOrPhone: boolean; adultOnly: boolean };
-const NUMS: [keyof C, string][] = [['minAccountDays', 'Minimum account age (days)'], ['minFollowers', 'Minimum followers'], ['minPosts', 'Minimum visible posts'], ['maxCopyrightStrikes', 'Maximum copyright takedowns']];
+type C = { enabled: boolean; minAccountDays: number; minFollowers: number; minPosts: number; maxCopyrightStrikes: number; requireVerifiedEmailOrPhone: boolean; minViews30?: number; adultOnly: boolean };
+const NUMS: [keyof C, string][] = [['minAccountDays', 'Minimum account age (days)'], ['minFollowers', 'Minimum followers'], ['minPosts', 'Minimum visible posts'], ['maxCopyrightStrikes', 'Maximum copyright takedowns'], ['minViews30', 'Views in the last 30 days (0 = no such rule)']];
 
 export function MonetizationEligibility() {
   const { Card, Pill } = KIT;
@@ -23,7 +23,7 @@ export function MonetizationEligibility() {
     <Card title="Who may earn" extra={<Pill tone="violet">18+ always required</Pill>}>
       <p className="muted small">Who may earn on Glow (Props, Kiosk, Backstage Pass, paid Loops). Creators see each rule, what they have and how to fix it. Payouts also need KYC.</p>
       <label className="row"><input type="checkbox" checked={f.enabled} onChange={e => setF({ ...f, enabled: e.target.checked })} /> Apply the criteria below (off = adults in good standing only)</label>
-      <div className="grid2">{NUMS.map(([k, l]) => <label key={k}><span className="small">{l}</span><input type="number" min={0} value={Number(f[k])} onChange={e => setF({ ...f, [k]: Math.max(0, Number(e.target.value) || 0) })} /></label>)}</div>
+      <div className="grid2">{NUMS.map(([k, l]) => <label key={k}><span className="small">{l}</span><input type="number" min={0} value={Number(f[k] ?? 0)} onChange={e => setF({ ...f, [k]: Math.max(0, Number(e.target.value) || 0) })} /></label>)}</div>
       <label className="row"><input type="checkbox" checked={f.requireVerifiedEmailOrPhone} onChange={e => setF({ ...f, requireVerifiedEmailOrPhone: e.target.checked })} /> Require a verified email or phone</label>
       <label><span className="small">Reason for this change (kept in the history)</span><input value={reason} onChange={e => setReason(e.target.value)} placeholder="e.g. launch criteria approved by owner" /></label>
       <div className="row"><button className="btn sm prism" disabled={busy || reason.trim().length < 3} onClick={save}>{busy ? 'Saving…' : 'Save criteria'}</button>{msg && <span className="small" role="status">{msg}</span>}</div>

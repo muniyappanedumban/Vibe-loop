@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { QuickHideRow } from '../lib/quickHide';
 import { EmptyArt } from '../components/EmptyArt';
 import { skylineOn } from '../theme/skylineTheme';
 import { noGreen, noGreenSoft } from '../theme/skylineTheme';
@@ -58,6 +59,7 @@ export function SecurityCenter({ navigation }: any) {
         {pwOn ? <Row icon="lock" title={$t("app.screens.Security.password", "Password")} sub={$t("app.screens.Security.change_password", "Change the password you sign in with")} onPress={() => navigation.navigate('ChangePassword')} /> : null}
         {keysOn ? <Row icon="lock" title={$t("app.screens.Passkeys.title", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
         {Platform.OS !== 'web' && (pinOn || hasPin) ? <Row icon="lock" title={$t("app.screens.AppPin.title", "App PIN")} sub={$t("app.screens.AppPin.sub", "Open LoopVib with a PIN of its own instead of your phone's unlock")} onPress={() => navigation.navigate('AppPin')} /> : null}
+        <QuickHideRow />
         <Row icon="chat" title={$t("app.screens.Security.phone_number", "Phone number")} sub={$t("app.screens.Security.add_or_change_the_mobile_number_you_sign", "Add or change the mobile number you sign in with (code by SMS to the new number)")} onPress={() => navigation.navigate('AddPhone')} />
         {shared ? <Row icon="user" title={$t("app.screens.PhoneAccounts.title", "Accounts on your number")} sub={$t("app.screens.PhoneAccounts.row", "Who can sign in with your mobile number")} onPress={() => navigation.navigate('PhoneAccounts')} /> : null}
         <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />

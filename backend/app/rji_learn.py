@@ -20,7 +20,7 @@ router = APIRouter(tags=["rji"])
 NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
-          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits")
+          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -28,10 +28,12 @@ LESSONS = [
     {"id": "replies",  "title": "Reply ideas you approve",      "body": "RAJI drafts a reply to a message. Nothing is sent until you tap Send, unless you turn on automatic replies for that chat.", "route": "RjiInbox", "needs": "rjiMessaging"},
     {"id": "shield",   "title": "Check a message for scams",    "body": "Paste a message or link. RAJI tells you which warning signs it found and why. It never asks for an OTP, PIN or card number.", "route": "RjiShield", "needs": "rjiShield"},
     {"id": "family",   "title": "A trusted person for scam warnings", "body": "Choose one person in RAJI Shield. They must accept first. If a message looks like a scam you can tap Tell, and they are told you may need help. They never see the message.", "route": "RjiShield", "needs": "familyShield"},
+    {"id": "messageplan", "title": "Message plan", "body": "For your business: one message to customers who agreed. You see how many get it, a second person says yes, and it keeps to quiet hours.", "route": "MessagePlans", "needs": "bizMessagePlan"},
     {"id": "winback",  "title": "Win back customers", "body": "For your shop: an offer to customers who have stopped visiting and have agreed to hear from you. Once a month at most, and they can stop it with one tap.", "route": "WinBack", "needs": "bizWinBack"},
     {"id": "visits",   "title": "Visits from your counter code", "body": "For your shop: customers scan the code at your counter and say which ad or post brought them. You see counts only, never names.", "route": "ShopVisits", "needs": "bizQrVisits"},
     {"id": "write",    "title": "Captions and posts in your language", "body": "Give a few words; get a caption and hashtags in the language you write. You edit and post it yourself.", "route": "RjiWrite", "needs": "rjiSocial"},
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
+    {"id": "sites",    "title": "Help with websites", "body": "RAJI reads a page, or fills the boxes of a form on a listed website after your yes. You sign in, send and pay yourself, and Stop now is always there.", "route": "RjiSites", "needs": "rjiSites"},
     {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]

@@ -61,7 +61,10 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"replyPrivately",   # answers a group message in a chat of two; off = no such button, nothing becomes less private
+FINE = {"rajiScreen",      # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
+        "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)
+        "deletedPosts",   # a list to put one's own deleted post back; OFF, a deleted post stays hidden and what was promised to go for good still goes (vibeloop5, 16 Dec)
+        "replyPrivately",   # answers a group message in a chat of two; off = no such button, nothing becomes less private
         "travelEmergency",   # a new page of help numbers and nearby hospitals; OFF, it still says to call 112. No protection is switched off
         "staffGoogleSignIn",   # one more way in for staff; off, they sign in with the password as before. The second step is asked either way
         "magicErase",   # takes things out of a photo, not data

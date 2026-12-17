@@ -14,6 +14,8 @@ import { PlaceReviews } from '../components/PlaceReviews';
 import { AddPlace, ReportPlace } from '../components/PlaceSuggest';
 import { RoadReports } from '../components/RoadReports';
 import { RouteLine, RoutePanel } from '../components/MapRoute';
+import { TransitLines } from '../components/TransitLines';
+import { TRANSIT_LAYERS } from '../lib/transit';
 import { Way, decodeLine, fitWay } from '../lib/tripRoute';
 import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
@@ -26,11 +28,12 @@ import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 import { City3dView, useFlatWhy } from '../components/City3dView';
 import { LookPrefs, cityAt, middleOf } from '../lib/city3d';
+import { openMapApp } from '../lib/openMapApp';
 import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
 export function CityMap({ route, navigation }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true);
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
@@ -178,12 +181,15 @@ export function CityMap({ route, navigation }: any) {
       </View>}
       {!off && layer.startsWith('near:') ? <View style={{ marginTop: S.sm }}>
         {shopRent && layer === nearLayer('rental') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.shop_rent", "Vehicles from checked shops")} onPress={() => navigation.navigate('RentVehicles', { lat: mid.lat, lng: mid.lng })} /> : null}
+        {listed && layer === nearLayer('parking') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.listed_parking", "Parking you can ask for")} onPress={() => navigation.navigate('StayFind', { kind: 'parking', lat: mid.lat, lng: mid.lng })} /> : null}
         {info.drive && layer === nearLayer('road') ? <Btn small kind="ghost" icon="bolt" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.drive", "Drive alerts")} onPress={() => navigation.navigate('DriveAlerts', { side })} /> : null}
         <Text style={[T.small, { color: C.inkSoft }]}>{layer === nearLayer('road') ? $t("app.screens.CityMap.road_note", "Road alerts come from open map data. They show only where the data has them, so a road with none marked may still have one.")
           : layer === nearLayer('rental') ? $t("app.screens.CityMap.rental_note", "Rental places from open map data. Rent shows only when the shop gave it. You pay at the shop: LoopVib takes no booking money.")
           : layer === nearLayer('charge') ? $t("app.screens.CityMap.charge_note", "Charging places from open map data. We can't tell if a charger is free or working right now.")
           : $t("app.screens.CityMap.near_note", "Places within 5 km of the middle of the map. Your place is used only to move the map; it is not saved or shown to anyone.")}</Text>
       </View> : null}
+      {!off && TRANSIT_LAYERS.includes(layer) ? <TransitLines side={side} layer={layer} at={mid} on={info.lines === true && z >= 11}
+        onLine={ps => { setWay(ps.map(p => ({ lat: p.lat, lng: p.lng }))); const f = ps.length ? fitWay(ps, w, H) : null; if (f) { setMid(f.mid); setZ(Math.max(11, f.z)); } }} onStop={p => { setMid({ lat: p.lat, lng: p.lng }); if (z < 14) setZ(14); }} /> : null}
       {!info.tiles && !off && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
         : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
@@ -195,6 +201,7 @@ export function CityMap({ route, navigation }: any) {
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
+          {info.go && !info.route ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
           {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}

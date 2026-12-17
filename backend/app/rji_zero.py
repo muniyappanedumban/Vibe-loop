@@ -317,6 +317,13 @@ class AskIn(BaseModel):
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    got = _ask(b, u, db)
+    if got.get("kind") not in ("app", "answer"): return got
+    from .raji_basics import sums
+    from .raji_paywords import answer as no_closed_prices
+    return got if sums(" ".join(b.text.split())) else no_closed_prices(db, u, got)      # the person's own sum is no price of ours
+
+def _ask(b: AskIn, u: M.User, db: Session):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
     if CARE.search(q): return {**out, "kind": "fixed", "fact": "care", "say": CARE_SAY}
@@ -325,6 +332,10 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
+    from .raji_why import chat as why_or_bill
+    if got := why_or_bill(db, u, q): return {**out, **got}      # facts of the server only
+    from .raji_parts import part_answer
+    if got := part_answer(db, u, q): return {**out, **got}      # by rule, so it costs no question
     from .pet_care import pet_answer
     if (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
@@ -333,6 +344,10 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use
+    from .raji_trust import look, on as trusts
+    if trusts(db, u, "rajiSources") and (got := look(db, u, q)):
+        if left is not None: count_use(db, u.id, "raji01"); db.commit()
+        return {**out, "kind": "app", "say": got["say"], "sources": got["sources"], "agree": got["agree"], "dated": True, "left": None if left is None else left - 1}
     from .rji_support import answer_for
     try: page = answer_for(db, u, q, "en", None) if (ABOUT_APP.search(q) or HELPISH.search(q)) else {}
     except Exception: page = {}

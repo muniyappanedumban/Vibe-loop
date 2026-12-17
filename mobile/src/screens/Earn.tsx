@@ -76,7 +76,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
       if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
-  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales'); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
+  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks', null), sales = useMoney('creatorSales', null); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
     try { await call('POST', '/me/earn/apply', { features: ['tips', 'gifts', 'memberships'] }); show('Application sent — the team will review it'); reload(); }

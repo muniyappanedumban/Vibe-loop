@@ -17,8 +17,7 @@ import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
-import { mediaUri } from '../Studio';
-import type { AddonEntry } from './B2';
+import { mediaUri } from '../../lib/mediaUri';
 import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -212,7 +211,7 @@ export function PetCornerPet({ route, navigation }: any) {
         </Chips> : null}
       </Card>
       {d.mine ? <PetCareEntry id={d.id} name={d.name} /> : null}
-      {d.mine ? <PetPlanEntry id={d.id} name={d.name} /> : null}
+      <PetPlanEntry id={d.id} name={d.name} />
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
         {edit ? <>
           <Field label={$t("app.screens.extras.B12.name", "Name")} value={edit.name} onChangeText={v => setEdit({ ...edit, name: v })} maxLength={40} />
@@ -351,15 +350,3 @@ export function CreatorMilestone({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = {
-  FitCheck, FitCheckPost, StudyNotesExchange, StudyNoteView, PetCorner, PetCornerPet, LocalDealsBoard, DailyDoodlePrompt, CreatorMilestones, CreatorMilestone,
-};
-export const ENTRIES: AddonEntry[] = [
-  { route: 'FitCheck', title: 'Fit Check', sub: 'Post your outfit · rated on style, colour, vibe', icon: 'camera', module: 'glow', flag: 'glow.fitCheck' },
-  { route: 'StudyNotesExchange', title: 'Study Notes', sub: 'Share notes with Fans · save and upvote', icon: 'book', module: 'glow', flag: 'glow.studyNotes' },
-  { route: 'PetCorner', title: 'Pet Corner', sub: 'Pet profiles · follow · Pet of the Week', icon: 'heart', module: 'glow', flag: 'glow.petCorner' },
-  { route: 'LocalDealsBoard', title: 'Local Deals', sub: 'Neighbourhood offers that expire on their own', icon: 'shop', module: 'glow', flag: 'glow.localDeals' },
-  { route: 'DailyDoodlePrompt', title: 'Daily Doodle', sub: 'One word a day — draw it and share', icon: 'palette', module: 'glow', flag: 'glow.dailyDoodle' },
-  { route: 'CreatorMilestones', title: 'Creator Milestones', sub: '100 / 1k / 10k Fan cards to cheer', icon: 'trophy', module: 'glow', flag: 'glow.creatorMilestones' },
-];

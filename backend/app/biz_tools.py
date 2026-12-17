@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
+from .kvutil import kv_ms
 from .ratelimit import write_limit
 from .feature_registry import META
 from .security import audit, current_user
@@ -212,7 +213,9 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
     if len(recent) >= most: raise HTTPException(429, f"Up to {most} broadcasts a day")
     lst = next((x for x in ((db.get(M.KV, ("bizlists", u.id)) or M.KV(value=[])).value or []) if x["id"] == lid), None)
     if not lst: raise HTTPException(404, "List not found")
-    yes = opted(db, u.id); sent = []
+    from .biz_plan import MUTE
+    quiet = {k.partition(":")[0] for k in db.scalars(select(M.KV.key).where(M.KV.ns == MUTE, M.KV.key.in_([f"{i}:{u.id}" for i in lst["members"]]), kv_ms("until") > now))}      # "mute for a month" (bizMessagePlan)
+    yes = opted(db, u.id) - quiet; sent = []
     log.value = [*recent, now]; db.commit()      # counted before sending: a second tap waits and is refused
     for uid in [i for i in lst["members"] if i in yes]:
         t = db.get(M.User, uid)
@@ -334,6 +337,9 @@ def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message
     if blocked_between(db, u.id, other) or gone_for(u, db.get(M.User, other)): raise HTTPException(404, "Order not found")
     visit = v.get("kind") == "booking"
     if b.status not in moves_of(v, u.id == v["shop"]): raise HTTPException(409, f"This {'booking' if visit else 'order'} is {v['status']}: it can't be {b.status} now")
+    if b.status == "ready" and not visit and _on(db, u, "orderProof") and _on(db, u, "orderProofMust"):
+        from .shop_proof import packed
+        if not packed(v): raise HTTPException(409, "Add the packing photos first")
     v.update(status=b.status, updatedAt=M.now_ms(), by=u.id); r.value = v
     c = db.get(M.Conv, v["conv"]); m = None
     if c and u.id in c.members:

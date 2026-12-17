@@ -15,7 +15,7 @@ def put(c, admin, key, on, **more): return c.put(f"/admin/main-switches/{key}", 
 
 def test_the_six_and_their_defaults(client, admin, riya):
     r = rows(client, admin)
-    assert list(r) == ["adsApp", "adsWeb", "landing", "hush", "glow", "rji"]
+    assert list(r) == ["adsApp", "adsWeb", "landing", "webApp", "hush", "glow", "rji"]
     assert r["hush"]["on"] and r["glow"]["on"]                                   # the app itself is on
     assert not r["rji"]["on"] and not r["adsWeb"]["on"] and not r["landing"]["on"]   # new parts start off
     assert r["adsWeb"]["needsAddress"] and r["landing"]["needsAddress"]
@@ -200,3 +200,21 @@ def test_the_public_website_is_told_which_products_are_off(client, admin, monkey
         put(client, admin, key, True); assert name not in off()
     assert client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, **WHY}).status_code == 200
     assert all(p["key"] != "landing" for p in client.get("/web-properties").json())
+
+
+def test_only_the_website_left_on(client, admin, riya):
+    """Owner 16 Dec: everything else may be off and the public website stays, without naming what is off."""
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "https://only-site.example", "enabled": False, **WHY}).status_code == 200
+    keys = ["adsApp", "adsWeb", "webApp", "hush", "glow", "rji"]; before = rows(client, admin)
+    try:
+        assert put(client, admin, "landing", True).json()["on"] is True
+        for k in keys: assert put(client, admin, k, False).json()["on"] is False, k
+        assert [k for k, r in rows(client, admin).items() if r["on"]] == ["landing"]
+        seen = client.get("/web-properties").json(); assert [p["key"] for p in seen] == ["landing"]
+        assert {"glow", "hush", "raji", "ads"} <= set(seen[0].get("modulesOff") or [])
+        assert client.get("/feed", headers=riya).status_code == client.get("/conv", headers=riya).status_code == 503
+        assert client.get("/rji/settings", headers=riya).status_code == 404
+        assert client.get("/me", headers=riya).status_code == client.get("/me/export", headers=riya).status_code == 200      # a person's own data stays in reach
+    finally:
+        for k in ("hush", "glow", "adsApp"): put(client, admin, k, before[k]["on"])
+        put(client, admin, "landing", False)

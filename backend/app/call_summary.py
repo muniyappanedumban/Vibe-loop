@@ -151,16 +151,19 @@ def blocks(v: dict) -> list[tuple[str, str]]:
     if v["todos"]: out += [("head", "To do"), *(("item", f"{w}: {t['text']}" if (w := _who(v, t["who"])) else t["text"]) for t in v["todos"])]
     return out + [("small", "Made by RAJI on LoopVib. A summary can have mistakes.")]
 
-def as_pdf(v: dict) -> bytes:
+def as_pdf(v: dict) -> bytes: return draw_pdf(v["title"], blocks(v))
+
+def draw_pdf(title: str, what: list[tuple[str, str]]) -> bytes:
+    """(kind, words) as a PDF: the call summary and a saved RAJI answer (raji_save.py) share this one look."""
     from reportlab.lib.colors import HexColor
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import Paragraph, SimpleDocTemplate
     from .pdf_fonts import BASE as FONT, markup, ready
     f = FONT if ready() else "Helvetica"; st = lambda n, size, color, before, **k: ParagraphStyle(n, fontName=f, fontSize=size, leading=size * 1.5, textColor=HexColor(color), spaceBefore=before, **k)      # noqa: E731
-    look = {"title": st("t", 22, "#0D1A40", 0), "small": st("s", 10, "#4A5478", 4), "head": st("h", 14, "#4B4BD8", 16), "item": st("i", 11.5, "#0D1A40", 5, leftIndent=14, bulletIndent=2)}
-    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=v["title"], author="LoopVib", leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54).build(
-        [Paragraph(markup(t), look[k], bulletText="•" if k == "item" else None) for k, t in blocks(v)]); return buf.getvalue()
+    look = {"title": st("t", 22, "#0D1A40", 0), "small": st("s", 10, "#4A5478", 4), "head": st("h", 14, "#4B4BD8", 16), "item": st("i", 11.5, "#0D1A40", 5, leftIndent=14, bulletIndent=2), "text": st("x", 11.5, "#0D1A40", 6)}
+    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=title, author="LoopVib", leftMargin=54, rightMargin=54, topMargin=54, bottomMargin=54).build(
+        [Paragraph(markup(t), look[k], bulletText="•" if k == "item" else None) for k, t in what]); return buf.getvalue()
 
 def as_docx(v: dict) -> bytes:
     W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"; pk = "http://schemas.openxmlformats.org/package/2006"; od = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -257,7 +260,9 @@ def loop(stop):
     from .db import SessionLocal
     while not stop.is_set():
         db = SessionLocal()
-        try: jobs.each(db, purge)
+        try:
+            from .story3d import sweep
+            jobs.each(db, purge); sweep(db)      # and invitations of 3D stories past their last day
         finally: db.close()
         jobs.beat("callsummary", 3600)
         stop.wait(3600)

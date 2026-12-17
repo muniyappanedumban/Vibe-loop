@@ -8,13 +8,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
+import { openLinkSafely } from '../lib/linkSafety';
 import { Ev } from '../lib/motionEvent';
 import { MomentArt } from '../components/MomentArt';
 import { OneTapAsk } from './OneTapAsk';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
 /** The order's word moves once when its state changes while you look; each state has its own switch. */
-const STATE_MOTION: Record<string, string> = { placed: 'both.moment_onetap_40', accepted: 'both.moment_onetap_44', on_the_way: 'both.moment_onetap_48', cancelled: 'both.moment_onetap_51', refused: 'both.moment_onetap_43' };
+const STATE_MOTION: Record<string, string> = { placed: 'both.moment_onetap_40', accepted: 'both.moment_onetap_44', on_the_way: 'both.moment_onetap_48', cancelled: 'both.moment_onetap_51', refused: 'both.moment_onetap_43', delivered: 'both.moment_onetap_50', link: 'both.moment_onetap_44' };
 export const stateMotion = (app: string, state: string) => (state === 'done' ? (app === 'ride' ? 'both.moment_onetap_61' : 'both.moment_onetap_50') : Object.hasOwn(STATE_MOTION, state) ? STATE_MOTION[state] : 'both.moment_onetap_42');
 
 type Mine = { count: number; unknown: number; items: OneTapOrder[]; next: number | null };
@@ -71,6 +72,7 @@ export function OneTap() {
               <Text style={T.h3}>{nameOf(o.app)}</Text><MomentArt motionKey={stateMotion(o.app, o.state)} trigger={o.state} /><Ev motionKey={stateMotion(o.app, o.state)} kind="rise" trigger={o.state}><Text style={T.body}>{stateWord(o.state)}</Text></Ev>
             </View>
             <Text style={T.small}>{[dateTime(o.at), total(o), o.ref ?? ''].filter(Boolean).join(' · ')}</Text>
+            {o.url ? <Btn small kind="ghost" title={$t('app.own.see_map', 'See where it is')} onPress={() => { openLinkSafely(o.url!); }} /> : null}
             {o.text ? <Text style={[T.body, { marginTop: 6 }]}>{o.text}</Text> : null}
             {said?.id === o.id ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{said.text}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>

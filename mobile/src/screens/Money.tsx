@@ -42,7 +42,7 @@ import { useConfig, useFeature, useStrings } from '../lib/config';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useChat } from '../chat/useChat';
 import { Image, Linking } from 'react-native';
 import { useSession as useSess } from '../lib/api';
@@ -71,7 +71,7 @@ export function Profile({ navigation }: any) {
   const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New post' on one line on small phones
   const hushNew = usePulse()['chat']; const chatOn = useConfig(x => x.cfg.modules.chat !== false && x.cfg.features.chatBubble !== false);   // the floating chat button stood over this page's cards
-  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
+  const st = useStore(); const so = useSocial(); const moneyOn = useMoney(undefined, null), sells = useMoney(undefined, 'product'); const adsOn = useMoney('ads', 'ad_topup'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
   const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings(); const ads = useAdsEntry(); const adsSection = ads.show; const lrOn = useSwitch('learnRoute'), lrApp = useSwitch('learnRouteMobile'); const learnOn = lrOn && lrApp;
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
   const gateRoute = (it: any) => !it.route ? true : it.route === 'CashFlow' ? moneyOn : it.route === 'FollowRequests' ? feats.followRequests !== false : it.route === 'LiveCamera' ? feats.liveCamera !== false : scr(it.route);
@@ -102,9 +102,9 @@ export function Profile({ navigation }: any) {
         top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} />{!simple && chatOn ? <IconBtn dark name="chat" label={$t('app.screens.Money.open_hush', 'Open Hush')} badge={hushNew} onPress={() => switchModule(navigation, 'chat')} /> : null}<IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
       <View style={{ paddingHorizontal: 20 }}>
         <Text style={[T.body, { marginTop: S.sm, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
-        {(prof?.links?.length || (moneyOn && feats.store && !simple)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
+        {(prof?.links?.length || (sells && feats.store && !simple)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
           {(prof?.links ?? []).map((l: string) => <Mo key={l} motionKey="glow.r72_profile_creator_bio_link_press" trigger={linkTap === l}><Chip icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => { setLinkTap(l); Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {}); }} /></Mo>)}
-          {moneyOn && feats.store && !simple ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
+          {sells && feats.store && !simple ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
         {shareCardOn && !sky ? <View style={{ flexDirection: 'row', marginTop: S.sm }}><Chip icon="link" label={$t("app.screens.Money.share_profile", "Share profile")} active={showShare} onPress={() => setShowShare(v => !v)} /></View> : null}
         {showShare ? <Mo motionKey="glow.r72_profile_creator_share_profile_card_flip" now>{shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} onForward={() => navigation.navigate('ShareToChat', { type: 'profile', id: prof?.handle ?? acct?.handle ?? st.user.handle, title: prof?.name ?? acct?.name ?? st.user.name })} /> : null}</Mo> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New post" never wraps */}

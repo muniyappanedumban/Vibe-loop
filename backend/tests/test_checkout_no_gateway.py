@@ -34,7 +34,7 @@ def test_the_server_picks_the_gateway_when_the_app_sends_none(client, admin, riy
     seen = []
     def link(cfg, **kw): seen.append("cashfree"); return {"ref": "cf_1", "url": "https://pay.example/1"}
     monkeypatch.setattr(RM.cashfree, "create_link", link)
-    money(client, admin)
+    money(client, admin); monkeypatch.setattr(RM, "payer_phone", lambda u: "9876500000")      # Cashfree needs a number; who has none is tested in test_pay_activate.py
     r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)   # no provider: the new app
     assert r.status_code == 200 and seen == ["cashfree"] and "provider" not in r.json(), r.text
 

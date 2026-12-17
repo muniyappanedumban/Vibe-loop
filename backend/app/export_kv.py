@@ -17,6 +17,7 @@ def _own(v):
     return [_own(x) for x in v] if isinstance(v, list) else v
 
 def some(*fields): return lambda v: _own({k: v[k] for k in fields if k in v})
+def _book(*fields): return lambda v: {**some(*fields)(v), **{k: decrypt(v[k]) for k in ("phone", "email") if v.get(k)}}      # a business's suppliers and places: phone and e-mail are kept encrypted
 def each(field, *fields): return lambda v: {field: [some(*fields)(x) for x in v.get(field) or []]}
 
 def _notes(v):
@@ -29,6 +30,22 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "join": (["{u}"], some("state", "why", "kind", "place", "amount", "at", "openAt")),      # the joining fee: what was asked and how the account was opened
+    "resume": (["{u}"], lambda v: {"stoppedAt": {k: x[0] for k, x in v.items()}}),      # where they stopped in long videos (seconds, by Drop)
+    "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service
+    "nogift": (["{u}"], some("at")), "creator_rewards_me": (["{u}"], some("on", "since", "level", "months", "seasons", "got")), "income_yes": (["{u}:*"], some("on", "at")),      # income: what they said yes or no to (the amounts are in their report)
+    "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
+    "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
+    "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
+    "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
+    "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
+    "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
+    "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
+    "studiostyle": (["{u}"], lambda v: {"items": [{k: x for k, x in s.items() if k != "was"} for s in v.get("items") or []]}),      # their saved styles
+    "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
+    "shoppaperask": (["{u}"], lambda v: {"asked": [{k: g.get(k) for k in ("name", "why", "until", "at")} for g in v.values()]}),      # papers the shop asked them for by name
+    "shoppaper": (["{u}:*"], some("ok", "why", "at")),      # what RAJI said about a paper of their store
+    "shopguide": (["{u}"], lambda v: {"seen": sorted(k for k in v if "@" not in k)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
     "callsum": (["~people"], some("title", "at", "secs", "points")),      # the summaries of calls they said yes to
@@ -41,19 +58,28 @@ GIVEN = {
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "petcare": (["{u}:*"], some("moods")),
+    "videolook": (["{u}:*"], some("name", "at")),      # look files for their own videos: the names; the numbers are the file they brought
+    "jarshare": (["{u}:*", "*:{u}"], some("name", "goal", "by", "ok", "moves")),      # savings jars noted with a friend: both see the same amounts
+    "petshare": (["{u}:*", "*:{u}"], some("ok", "at")),      # who helps with their pet, and whose pet they help with: only the answer and the time
     "petplan": (["{u}:*"], some("care", "weights")),      # Pet Corner: the care list and weight log they wrote for their pets      # Pet Corner: the feelings they kept for their pets (never health ticks)
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
+    "bizclaim": (["*:{u}"], some("name", "note", "state", "at", "answer")), "bizremove": (["*:{u}"], some("name", "why", "note", "state", "at", "answer")), "bizlists": (["{u}"], some("lists")),
+    "sitecheck": (["{u}"], lambda v: {"websites": [{"host": h, "proved": s.get("proved"), "checked": s.get("at"), "report": s.get("report")} for h, s in (v.get("sites") or {}).items()]}),
+    "liftwoman": (["{u}"], some("at")),   # when our team saw the papers of a woman who drives
     "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
+    "msgplan": (["{u}:*"], some("name", "text", "at", "state", "sentAt")), "msgplan_got": (["{u}"], lambda v: {"times": [x["at"] for x in v.get("items") or []]}), "bizmute": (["{u}:*"], some("until")),      # their business's message plans; when planned messages came; whom they muted
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
     "shopvisit": (["code:{u}:*", "n:{u}:*"], some("name", "at", "by")),   # their own shop's codes and counts (no person in them)
     "bizstamp": (["*:{u}"], some("n", "used", "at", "on", "need", "reward")),   # their stamps at each shop (the key names the shop), and their own shop's card
-    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at", "kind", "when", "note")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
+    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at", "kind", "when", "note", "proofAnswer")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
-    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
+    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at", "can")),   # L1557 creator team roles
+    "rate_card": (["{u}"], some("on", "items", "terms")), "peer_me": (["{u}"], some("on")), "brandquote": (["{u}:*", "*:{u}"], some("brand", "lines", "due", "usage", "terms", "state", "at", "until", "agreedAt", "agreedText")),
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
+    "postpath": (["=by"], some("items")), "hoodsponsor": (["=owner"], some("words", "url", "days", "state", "why", "at", "until", "closed")),      # choices under their posts; Hoods their business asked to sponsor
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
@@ -61,7 +87,7 @@ GIVEN = {
     "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
-    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
+    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
@@ -71,12 +97,19 @@ GIVEN = {
     "invited_by": (["{u}"], some("at")),      # that they said an invite brought them (not whose)   # their offers still going out (the customers left out)
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
     "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
+    "story3d": (["=owner"], some("story", "url", "kind", "at")), "story3d_me": (["{u}"], some("show", "move", "sound")),      # their 3D stories; guests' answers are the guests' own words, shown on the page
+    "shopbanners": (["{u}"], some("news", "follow", "picked", "moving", "video", "hidden")),      # which banners of the shop they want
+    "shoppartnerme": (["{u}"], some("show", "pick", "hidden", "kinds")),      # which other brands they want to see
+    "msgkey": (["{u}"], some("code", "at")), "autorenew": (["=owner"], some("most", "at")), "postalert": (["*:{u}"], some("kinds", "when", "since")), "friendpic": (["=by"], some("url", "at", "state")),      # their key for first messages, whose posts they follow closely, photos they added to friends' posts
+    "licence_deal": (["=author", "=buyer"], some("post", "use", "pricePaise", "note", "days", "state", "askedAt", "yesAt", "paidAt", "until", "overAt")),      # permissions to use a post: asked and agreed
+    "makeroles": (["{u}"], some("roles", "areas")),      # staff: their part in Make and send
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
+    "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
-    "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
+    "brief_invites": (["{u}"], some("on")), "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
     "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
@@ -84,28 +117,41 @@ GIVEN = {
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*", "memory:{u}"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
-    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "bizrev_reply": (["=owner"], some("text", "at")), "biznum": (["=owner"], some("day", "visit", "call", "directions", "message")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_web": (["=owner"], some("draft", "live", "state", "reason")), "biz_word": (["=owner"], some("org")), "biz_visits": (["=owner"], some("n")),
+    "bizsupply": (["=owner"], _book("name", "person", "gstin", "brings", "note")), "bizplace": (["=owner"], _book("kind", "name", "address", "pin", "person", "open", "note", "stock")), "bizcoming": (["*:{u}"], some("at")),
+    "bizrev_reply": (["=owner"], some("text", "at")), "biznum": (["=owner"], some("day", "visit", "call", "directions", "message")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
     "b15_settled": (["=by"], some("at", "conv")),   # R72: "Settled" marks this person put on shared payee cards
     "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
     "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
-    "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "intcert": (["=uid"], some("pid", "at")), "special": (["{u}:*"], some("no", "levelName", "kind", "state", "start", "end", "paidUntil", "brands", "goal", "terms", "yesAt", "words", "note")), "specialme": (["{u}"], some("hide")), "learncert": (["{u}:*"], some("course", "status", "at", "no", "givenAt", "note")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "ownplanme": (["=by"], some("food", "paid")),      # the food they voted for and "I paid" on a chat's event plan
     "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
+    "inst_member": (["=by"], some("role", "department", "state", "at")),      # which institution lists them
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
+    "driverday": (["{u}:*"], some("ms", "costs", "income", "paise")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
     "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
     "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
-BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
+BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
+    "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
+    "which quotations a brand got (the quotations are in the download)": "brandquote_in",
+    "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
+    "an order that rings on their phones now (gone within 15 minutes)": "ring",
+    "how often a helper called off a visit, for the people who check (the visits themselves are in the bookings)": "homeoff",
+    "a marker that a driver was told a paper ends": "driverpaper",
+    "when the shop last told them that it is busy or ready again near them (times of one day)": "shoplivetold",
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "chat history on its way to their new phone, locked with a code we never get; deleted on arrival or after 15 minutes": "chatmove",
@@ -118,12 +164,14 @@ LEFT = {
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",
     "a business's campaign QR codes and their scans per day (no person)": "adqr adqr_n",
+    "the shop's money papers, kept under an order or a plan, never under a person: the bill without the buyer's name and address, what went back, what a plan cost, bill numbers, banner days used, our monthly invoice to a store (orders, plans and wallet lines are in the download)": "shop_bill shop_back shop_paid shop_bill_no shop_told shop_benefit shop_fee_bill shop_fee_run",
     "a keyed hash that holds one shop visit a day, deleted the day after (can't be read back to a person)": "shopvisit_d",
     "staff's experiment log: findings, never a person": "expLog",
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",
+    "a business's own tags and tasks on an answer it received": "leadmore",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "bizinbox hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
-    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx studiodoc studiolook lifereel trust_views contact_find idea_vote",
     "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport frankproof mood_held suspend_until device_block",
     "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }

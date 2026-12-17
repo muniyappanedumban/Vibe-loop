@@ -24,7 +24,7 @@ describe('R94 web lane', () => {
 
   it('K4: the home page has How it works and FAQ sections and shows no testimonials', () => {
     const { container } = at('/');
-    for (const id of ['eco-title', 'tour-title', 'who-title', 'safety-title', 'how-title', 'values-title', 'lang-title', 'faq-title'])
+    for (const id of ['eco-title', 'parts-title', 'who-title', 'safety-title', 'how-title', 'values-title', 'lang-title', 'faq-title'])
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'From hello to your first loop.' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Still curious?' })).toBeInTheDocument();

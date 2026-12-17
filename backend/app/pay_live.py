@@ -1,7 +1,8 @@
 """Owner 13 Dec: taking real money from customers stays refused until the owner allows it (off by default), the twin of payouts.put_live.
   GET /admin/money/live   finance: per gateway set / not set, test or live, and where the keys come from. Never a key, not even a part of one.
-  PUT /admin/money/live   {on}: only the owner allows; any finance person may take it back at once. Audited. It opens only when every step is done for one gateway.
-  PUT /admin/money/live/steps   account approved, accountant check, the one small real payment: what people did outside the app. Audited.
+  POST /admin/money/activate {gateway, ours}   the owner: keys are tested, then everything the first payment needs is opened. Audited.
+  PUT /admin/money/live   {on}: any finance person stops real payments at once; the owner opens them again for gateways already activated. Audited.
+  PUT /admin/money/live/steps   account approved, accountant check, the one small real payment: reminders that people tick. Audited.
 Keys can come from the server's secrets (ENV below). Those win over what staff stored in Admin -> Plugs."""
 import os
 from typing import Literal
@@ -36,10 +37,14 @@ def mode(name: str, cfg: dict) -> str:
 def allowed(db: Session) -> bool:
     v = db.scalar(select(M.KV.value).where(M.KV.ns == "money", M.KV.key == "livePayments")); return isinstance(v, dict) and v.get("on") is True
 
-def open_for(db: Session, name: str, cfg: dict) -> bool: return mode(name, cfg) == "test" or allowed(db)
+def open_for(db: Session, name: str, cfg: dict) -> bool:
+    """Real money: the owner activated this gateway with exactly these keys. Other keys (somebody else's account) take nothing until the owner activates again."""
+    if mode(name, cfg) == "test": return True
+    return allowed(db) and (_steps(db).get("active") or {}).get(name, {}).get("keys") == _account(name, cfg)
 
 
-# ---- "Ready for payments" (owner, 16 Dec): every step is ticked in admin, and the last switch opens only when one gateway has them all.
+# ---- "Ready for payments". Owner, 17 Dec: "I enter the API keys in admin, then activate payment, then everyone pays. No other complications."
+# What stops money: no keys, test keys, keys the gateway refuses, no tick that it pays into the company's own account. Everything else is a reminder.
 SIGNS_WITH_KEY = ("paytm", "payu")      # their messages are signed with the merchant key or salt itself: no separate webhook secret exists
 
 def _steps(db: Session) -> dict:
@@ -51,6 +56,10 @@ def _print(cfg: dict) -> str:
     from .hmac_keys import mac
     return mac("sandbox", ("golive:" + json.dumps(cfg, sort_keys=True, default=str)).encode(), 24)
 
+def _account(name: str, cfg: dict) -> str:
+    """The same for the keys that say whose gateway account it is: a new webhook secret changes nothing here."""
+    return _print({"gateway": name, **{k: cfg.get(k) for k in ENV[name] if k != "webhookSecret"}})
+
 def note_test(db: Session, name: str, cfg: dict, ok: bool) -> None:
     """Called by the keys page after "Test connection". The caller commits."""
     if name not in ENV: return
@@ -59,30 +68,77 @@ def note_test(db: Session, name: str, cfg: dict, ok: bool) -> None:
 
 def ready(db: Session) -> dict:
     from . import connect
+    from .company_account import why_not
     from .first_release import no_payments
     from .routes_integrations import get_config
-    v = _steps(db); out = []; off = connect.global_state(db).get("emergencyOff")
+    from .routes_money import checkout_provider, usable
+    v = _steps(db); out = []; stop = bool(connect.global_state(db).get("emergencyOff")); live = allowed(db); first = checkout_provider(db)
     for n in ENV:
         c = get_config(db, n); t = (v.get("tests") or {}).get(n); fresh = bool(c and t and t.get("keys") == _print(c)); m = mode(n, c) if c else None
-        hook = bool(c) and (n in SIGNS_WITH_KEY or bool(c.get("webhookSecret"))); on = connect.policy(db, n)["enabled"] is True and not off; yes = (v.get("approved") or {}).get(n) is True
-        miss = [w for w, ok in (("switched off in Connect", on), ("account not approved yet", yes), ("no keys", bool(c)), ("no webhook secret", hook), ("test keys, not live ones", m == "live"), ("these keys are not tested, or the test failed", fresh and t["ok"] is True)) if not ok]
-        out.append({"name": n, "set": bool(c), "webhookSet": hook, "mode": m, "source": ("server" if from_env(n) else "admin") if c else None, "on": on, "approved": yes,
+        hook = bool(c) and (n in SIGNS_WITH_KEY or n == "cashfree" or bool(c.get("webhookSecret"))); on = connect.policy(db, n)["enabled"] is True and not stop
+        act = (v.get("active") or {}).get(n); same = bool(c and act and act.get("keys") == _account(n, c))
+        miss = [w for w, ok in (("no keys", bool(c)), ("test keys, not live ones", m != "test")) if not ok]
+        out.append({"name": n, "set": bool(c), "webhookSet": hook, "mode": m, "source": ("server" if from_env(n) else "admin") if c else None, "on": on, "approved": (v.get("approved") or {}).get(n) is True,
+                    "active": live and same and usable(db, n), "first": live and same and n == first, "newKeys": bool(act and c and not same),
                     "lastTest": {"ok": t["ok"], "at": t["at"], "oldKeys": not fresh} if t else None, "missing": miss})
     ac, tr = v.get("accountant") or {}, v.get("trial") or {}
-    general = [w for w, ok in (("accountant check", ac.get("ok") is True), ("one small real payment", tr.get("ok") is True)) if not ok]
-    return {"live": allowed(db), "gateways": out, "accountant": ac or None, "trial": tr or None, "missing": general, "ready": not general and any(not g["missing"] for g in out), "serverLock": no_payments()}
+    later = [w for w, ok in ((why_not(db), why_not(db) is None), ("accountant check", ac.get("ok") is True), ("one small real payment", tr.get("ok") is True)) if not ok]
+    return {"live": live and any(g["active"] for g in out), "gateways": out, "accountant": ac or None, "trial": tr or None, "missing": [], "reminders": later, "stopped": stop,
+            "ready": any(not g["missing"] for g in out), "serverLock": no_payments()}
 
 
 @router.get("/admin/money/live")
 def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return ready(db)
 
+SWITCHES = ("payments", "money", "subscriptions")      # the main ones: without them no pay page is seen. Each kind of payment keeps its own switch
+SAME_PLACE = "Tick that this gateway pays into the company's own account"
+
+class ActivateIn(BaseModel): gateway: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"]; ours: bool = False      # ours: the tick
+
+@router.post("/admin/money/activate")
+def activate(b: ActivateIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """One tap (owner, 17 Dec). Asks the gateway about the keys now, then opens everything the first payment needs. Tapped again for another gateway: that one becomes the first, the one before helps out."""
+    if a.role != "owner": raise HTTPException(403, "Only the owner can activate payments")
+    from . import connect, config_resolver as R
+    from .feature_registry import META
+    from .first_release import no_payments
+    from .kvutil import kv_lock
+    from .providers.adapters import ADAPTERS
+    from .routes_config import save_layer
+    from .routes_integrations import get_config
+    from .settings_guard import plug_key
+    n = b.gateway; cfg = get_config(db, n)
+    if not cfg: raise HTTPException(409, "Enter the keys of this gateway first")
+    if no_payments(): raise HTTPException(409, "Payments are locked on the server itself. That lock comes off with the go-live of this version")
+    if connect.global_state(db).get("emergencyOff"): raise HTTPException(409, "The emergency stop for outside services is on. Take it off in Connect first")
+    real = mode(n, cfg) == "live"
+    if real and not b.ours: raise HTTPException(409, SAME_PLACE)
+    plug_key(db, a, n); db.commit()      # nothing is held while the gateway is asked
+    got = ADAPTERS[n].test(cfg); note_test(db, n, cfg, got["ok"])
+    if not got["ok"]: db.commit(); raise HTTPException(409, got["message"])
+    base = dict(R.layers(db).get("base") or {}); f = dict(base.get("features") or {}); want = {k: True for k in SWITCHES if k in META and f.get(k, R.BASE["features"].get(k)) is not True}
+    if want:
+        db.commit(); r = save_layer(db, a, "base", {**base, "features": {**f, **want}}, why="Payments activated")
+        if not (isinstance(r, dict) and r.get("ok")): return r      # two people for settings is switched on: it waits for the second one, and nothing is open yet
+    row = kv_lock(db, "money", "goLive", {}); v = dict(row.value or {})
+    if real: row.value = {**v, "active": {**(v.get("active") or {}), n: {"keys": _account(n, cfg), "by": a.handle, "at": M.now_ms()}}}
+    cur = connect.routes(db); old = cur.get("payments") or {}; second = next((x for x in (old.get("primary"), old.get("fallback")) if x and x != n), None)
+    saved = kv_lock(db, "connect", "routes", {}); saved.value = {**(saved.value or {}), "payments": {"primary": n, "fallback": second}}
+    db.merge(M.KV(ns="connect", key=n, value={**connect.policy(db, n), "enabled": True}))
+    if real:
+        db.merge(M.KV(ns="money", key="livePayments", value={"on": True})); db.merge(M.KV(ns="money", key="recheckLive", value={"on": True}))
+    audit(db, a.handle, "money.activate", f"{n} {'live' if real else 'test'}"); db.commit(); return {**ready(db), "message": got["message"]}
+
 class LiveIn(BaseModel): on: bool
 
 @router.put("/admin/money/live")
 def write(b: LiveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Off: any finance person, at once. What was paid meanwhile is still confirmed. On again: for gateways the owner activated with the same keys."""
     if b.on and a.role != "owner": raise HTTPException(403, "Only the owner can allow live payments")
-    if b.on and not (r := ready(db))["ready"]:
-        best = min(r["gateways"], key=lambda g: len(g["missing"])); raise HTTPException(409, "Not ready: " + ", ".join([*r["missing"], *(f"{best['name']}: {w}" for w in best["missing"])]))
+    if b.on:
+        from .routes_integrations import get_config
+        v = _steps(db).get("active") or {}
+        if not any((c := get_config(db, n)) and v.get(n, {}).get("keys") == _account(n, c) for n in ENV): raise HTTPException(409, "Choose a gateway and tap Activate")
     db.merge(M.KV(ns="money", key="livePayments", value={"on": b.on})); audit(db, a.handle, "money.live", str(b.on)); db.commit()
     return {"live": b.on}
 

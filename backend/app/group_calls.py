@@ -50,6 +50,12 @@ def _live(c: GroupCall) -> list[dict]:
     return [p for p in (c.participants or []) if not p.get("leftAt") and (t - p["joinedAt"] < GRACE_MS or hub.online(p["id"]))]
 
 
+def _left_over(db: Session, c: GroupCall, conv: M.Conv, u: M.User) -> bool:
+    """The only one still counted as in this call is the person who starts a new one, and not from a moment ago (a double press)."""
+    from .group_stage import standing
+    live = _live(c); return not standing(db, conv) and [p["id"] for p in live] == [u.id] and now_ms() - live[0]["joinedAt"] > GRACE_MS
+
+
 def _state(db: Session, c: GroupCall, viewer: str | None = None) -> dict:
     live = _live(c); no = blocked_with(db, viewer, [p["id"] for p in live]) if viewer else set(); live = [p for p in live if p["id"] not in no]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
     feel = next((p["feel"] for p in reversed(c.participants or []) if p.get("feel")), None)
@@ -132,8 +138,14 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         conv = db.get(M.Conv, str(msg.get("convId", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
         if not conv or not conv.group or u.id not in (conv.members or []): return err("not_found", "Group not found", t)
+        from .routes_groups import closed
+        if closed(conv): return err("closed", "This chat is closed", t)      # a temporary group, or the chat of a finished lift
         db.execute(sql("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"gcall:{conv.id}"})      # two people start at once: one call
-        if (c := active_for(db, conv.id)):
+        c = active_for(db, conv.id)
+        if c and _left_over(db, c, conv, u):      # their app closed in the middle and is open again: nobody is in that call, so this one rings
+            c.ended_at = now_ms(); old = c.id; c = None; db.commit(); publish(list(conv.members), {"type": "call.group.ended", "callId": old, "convId": conv.id})
+            db.execute(sql("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"gcall:{conv.id}"}); c = active_for(db, conv.id)
+        if c:
             db.commit(); return {"type": "call.group.exists", **_state(db, c, u.id)}
         c = GroupCall(conv_id=conv.id, started_by=u.id, media=media, participants=[{"id": u.id, "joinedAt": now_ms(), "leftAt": None}])
         db.add(c); db.commit()

@@ -7,6 +7,7 @@ import { DUR } from '../theme/motionTokens';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleProp, ViewStyle, TextStyle, Text, View } from 'react-native';
 import { useMotion } from './motion';
+import { C } from '../theme/tokens';
 
 const ND = true; // useNativeDriver for transform/opacity
 type Base = { motionKey: string; children?: React.ReactNode; style?: StyleProp<ViewStyle> };
@@ -117,9 +118,9 @@ export function RupeeSpinner({ motionKey, size = 44 }: { motionKey: string; size
   useEffect(() => { if (!on) return; const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={$t("app.lib.motionKit.paying", "Paying")}>
-      <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: '#7b3fe455', borderTopColor: '#7b3fe4',
+      <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.line, borderTopColor: C.violet,
         transform: on ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] : [] }} />
-      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: '#7b3fe4' }}>₹</Text>
+      <Text style={{ fontWeight: '800', fontSize: size * 0.38, color: C.violet }}>₹</Text>
     </View>
   );
 }

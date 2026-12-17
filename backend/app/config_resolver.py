@@ -1,9 +1,10 @@
 """Server-driven app config: layered deep-merge (base → country → zone → slab → lang) + validation.
 Layers live in kv ns "config" (key = layerKey); version in kv ("config_meta","version"); zones/slabs/languages in kv ns "appcfg"."""
-import copy, re, json, hashlib
-from sqlalchemy import select, func
+import copy, marshal, re, json, hashlib
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from . import button_rules as _buttons  # admin control of single buttons
 from . import sections_cfg as _sections  # admin control of collapsible sections
 
 # Our own Gen-Z names (server-driven). Screen keys never change — only labels/strings.
@@ -56,6 +57,7 @@ BASE_MENUS["back"] = {"home": "confirm", "hush": "glow"}  # EM-05-016: ask befor
 BASE = {
     "motion": __import__('app.motion_cfg', fromlist=['DEFAULT']).DEFAULT,
     "menus": BASE_MENUS,
+    "buttons": {},  # admin: {screen or "*": {English words: false}}; see button_rules (must-have ones never off)
     "sections": {},  # admin: {screen: {sectionId: {shown, open}}}; see sections_cfg (safety sections never hidden)
     "modules": {"social": True, "chat": True},
     "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
@@ -171,6 +173,7 @@ BASE["features"]["callFilters"] = False  # owner (row 670): the call list by mis
 BASE["features"]["homeDistrict"] = False  # choosing one's own district in the profile; OFF until the admin turns it on
 BASE["features"]["watchHistory"] = False  # the Drops one watched, beside the saved ones; OFF until the admin turns it on
 BASE["features"]["notifTypes"] = False  # choosing single notifications in the app; OFF until the admin turns it on
+BASE["features"]["adStoryPages"] = False  # a story ad may have up to five pages (adPages.ts); one page while OFF
 BASE["features"]["adCards"] = False  # a carousel ad shows all its cards, an event ad its time and place; OFF until the admin turns it on
 for _k in ("adEnquiries", "adArea"): BASE["features"].setdefault(_k, False)   # R153: in the app, a campaign that asks for messages or a form, and the choice of where it runs
 BASE["features"]["adLeadForm"] = False  # a lead-form ad opens its short form inside the app, OFF until the admin turns it on
@@ -313,7 +316,7 @@ BASE["features"].setdefault("forgotPassword", False)  # vl5 audit #31: self-serv
 BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
 BASE["features"].setdefault("rjiPricesLimits", False)  # 16 Dec, OFF: RAJI prices for an area or one person, and monthly, talking-time, length and at-once limits
 for _k in ("planPause", "buyerGstin", "debitNotes", "creditsLow"): BASE["features"].setdefault(_k, False)  # 16 Dec, OFF: plan_pause.py, buyer_gst.py, debit_notes.py
-BASE["features"].setdefault("payNotDone", False); BASE["features"].setdefault("payMail", False)  # 16 Dec, OFF: notices about a payment (pay_notices.py)
+BASE["features"].setdefault("payNotDone", False); BASE["features"].setdefault("payMail", False); BASE["features"].update({k: False for k in ("ownBills", "ownBillsFiles", "ownBillsOffice", "ownBillsShare")})  # 16 Dec, OFF: notices about a payment (pay_notices.py)
 BASE["features"].setdefault("proformaInvoice", False)  # 16 Dec, OFF: a proforma invoice PDF for a payment that is started and not paid yet
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
@@ -573,7 +576,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
     if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return read()     # unflushed changes: read through this session
     from .reqcache import remember
     return remember(("kv", USER_NS, uid), read)
-TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "buttons": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
 TOP_KEYS["landingHelpAskSettings"] = dict
@@ -679,6 +682,7 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     cfg["sections"] = _sections.clean(cfg.get("sections"))
+    cfg["buttons"] = _buttons.clean(cfg.get("buttons"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     for key in (f"country:{country}", f"zone:{zone}"):      # C/13: a country or zone may offer fewer of them, never more, and always the default one
         few = ((ls.get(key) or {}).get("languages") or {}).get("available")
@@ -723,7 +727,7 @@ def followers(db: Session, uid: str) -> int:
     return remember(("followers", uid), lambda: _followers(db, uid))
 
 def _followers(db: Session, uid: str) -> int:
-    return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
+    from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
 META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
@@ -738,7 +742,7 @@ def meta_cached(db: Session, ttl: float) -> dict:
     from .cache import cache
     if ttl <= 0: return _meta(db)
     gen = cache.peek(GEN_KEY) or 0
-    m = cache.peek(META_KEY)
+    m = cache.shared(META_KEY)      # read only: nobody below changes it
     if isinstance(m, dict) and m.get("_gen") == gen and all(k in m for k in META_KEYS): return m
     m = _meta(db); m["_gen"] = gen
     cache.put(META_KEY, m, ttl)
@@ -788,8 +792,39 @@ def addons_follow(cfg: dict) -> dict:
     return cfg if not off else {**cfg, "addons": {**a, **{s: {k: False if v is True and k not in SAFETY_EXTRAS else v for k, v in a[s].items()} for s in off}}}
 
 
+def own_copy(v):
+    """A copy that shares nothing. marshal knows plain values only and is several times quicker than deepcopy; anything else goes the slow way."""
+    try: return marshal.loads(marshal.dumps(v))
+    except ValueError: return copy.deepcopy(v)
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None, zone: str | None = None) -> dict:
+    """The viewer's config, the caller's own copy."""
+    return own_copy(_resolve(db, user, country, lang, slab, narrow, client, zone))
+
+
+def features_of(db: Session, user: M.User | None = None, client: dict | None = None) -> dict:
+    """Only the switches: the same rules as resolve(), asked again each time, without copying words, themes and menus nobody asked for."""
+    return dict(_resolve(db, user, client=client)["features"])
+
+
+def _resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
+             client: dict | None = None, zone: str | None = None) -> dict:
+    """resolve() without the copy: read it, never change it. The gates and the route of ONE request ask the same question up to six times: the answer
+    is kept for that request only, and forgotten at any write (reqcache). Unsaved changes are never answered from it."""
+    from .reqcache import memo
+    m = memo()
+    if m is None or db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    from .feature_registry import CLIENT
+    k = ("resolved", user.id if user else None, country, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
+    if k not in m:
+        out = _resolve_now(db, user, country, lang, slab, narrow, client, zone); m[k] = out; return out
+    return m[k]
+
+
+def _resolve_now(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
+                 client: dict | None = None, zone: str | None = None) -> dict:
     """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
     writes invalidate. Output depends only on (version, country, zone, slab, lang), so many users share one cache entry."""
     from .cache import cache
@@ -821,7 +856,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
+    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
@@ -927,6 +962,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         return "wallet has eligible (a list of price-book categories)"
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
+    if err := _buttons.validate(override.get("buttons")): return err
     if err := _UA.validate(override): return err
     if key.startswith("lang:") and "appearance" in override: return "A language layer may not change appearance"
     if err := _AP.validate(override): return err
@@ -947,7 +983,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     was = ((existing.get(key) or {}).get("languages") or {}).get("available")      # one saved earlier never blocks other changes to the layer
     if few is not None and few != was and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
     strings = override.get("languages", {}).get("strings", {})
-    if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 200 or len(k) > 80 for k, v in strings.items()): return "strings must map keys to text (≤200 chars)"
+    if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 400 or len(k) > 120 for k, v in strings.items()): return "strings must map keys to text (≤400 chars)"
     for k in ("module.social", "module.chat"):
         if k in strings and (not 1 <= len(strings[k].strip()) <= 16 or not any(ch.isalnum() for ch in strings[k])): return "Module names are 1–16 characters with a letter or number"
     # Every combination this layer can take part in must keep ≥1 nav item per enabled module. Check it over base (+ the layer).

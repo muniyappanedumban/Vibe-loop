@@ -52,6 +52,7 @@ def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
 def export_pdf(cid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); reading(db, u, c); _on(db, u)    # members only (404 otherwise)
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    from .more_chat import refuse_private; refuse_private(c, "exported")
     write_limit("chat_export")(req, u, db)      # counted (and asked of under-18s) only once it is allowed: a locked or switched-off try costs no export
     rows = rows_for(db, c, u)
     from .lead_billing import export_bytes

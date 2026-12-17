@@ -94,7 +94,7 @@ def buy(pid: str, b: BuyIn, u: M.User = Depends(current_user), db: Session = Dep
     from .routes_creator_money import paused
     if paused(db, p.author_id): raise HTTPException(409, "This creator has paused paid features")
     from .pay_orders import replay
-    if (same := replay(db, u, "early", pid, p.author_id, price, "INR", "Early access")): return same
+    if (same := replay(db, u, "early", pid, p.author_id, price, "INR", pid)): return same      # the note create_order stores, else a second tap is called a different payment
     return create_order(db, u, kind="early", ref_id=pid, creator_id=p.author_id, amount=price, currency="INR", provider=b.provider,
                         description="Early access to a Drop", note=pid)
 

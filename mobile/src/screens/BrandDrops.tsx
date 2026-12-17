@@ -6,7 +6,7 @@ import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native'
 import { R, T } from '../theme/tokens';
 import { Screen, Header, Card, Tag, Btn } from '../components/UI';
 import { call, online } from '../lib/api';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
 import { useConfig } from '../lib/config';
 import { Mo } from '../lib/motionKit';

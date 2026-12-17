@@ -54,7 +54,8 @@ def forget_post(db: Session, bid: str) -> None:
 
 def forget_town(db: Session, tid: str) -> None:
     for bid in db.scalars(select(M.TownBoard.id).where(M.TownBoard.town_id == tid)): forget_post(db, bid)
-    if (r := db.get(M.KV, (CFG, tid))): db.delete(r)
+    for ns in (CFG, "townboardshop"):      # the second: products and paid posts of this Hood (shop_hoods)
+        if (r := db.get(M.KV, (ns, tid))): db.delete(r)
 
 
 @router.get("/towns/{tid}/board/posts")
@@ -65,12 +66,14 @@ def list_posts(tid: str, u: M.User = Depends(current_user), db: Session = Depend
     counts: dict = {}
     if cfg["comments"] and rows:
         for k in db.scalars(select(M.KV.key).where(M.KV.ns == CMT, M.KV.value["town"].as_string() == t.id)): counts[k.split(":")[0]] = counts.get(k.split(":")[0], 0) + 1
-    out = []
+    from .shop_hoods import board as shop_board      # products on the board (shop + shopHoods, OFF)
+    out = []; cards, shop = shop_board(db, u, t, mem.role, metas)
     for x in rows:
         m = metas.get(x.id) or {}
-        out.append({"id": x.id, "text": x.text, "at": x.at, "pinned": bool(m.get("pinned")), "pinnedAt": m.get("pinnedAt"), "editedAt": m.get("editedAt"), "comments": counts.get(x.id, 0)})
+        if m.get("product") and x.id not in cards: continue
+        out.append({"id": x.id, "text": x.text, "at": x.at, "pinned": bool(m.get("pinned")), "pinnedAt": m.get("pinnedAt"), "editedAt": m.get("editedAt"), "comments": counts.get(x.id, 0), **({"official": True} if m.get("official") else {}), **({"product": cards[x.id]} if x.id in cards else {})})
     out.sort(key=lambda p: (not p["pinned"], -(p["pinnedAt"] or 0) if p["pinned"] else 0, -p["at"]))
-    return {"items": out, "comments": cfg["comments"], "max": cap(db, u), "canPost": mem.role in C.STAFF}
+    return {"items": out, "comments": cfg["comments"], "official": C.cfg(db, CFG, t.id, {**DEF, "official": True})["official"], "max": cap(db, u), "canPost": mem.role in C.STAFF, **({"shop": shop} if shop else {})}
 
 
 class PostIn(BaseModel): text: str = Field(min_length=1, max_length=1000); pinned: bool = False
@@ -108,13 +111,14 @@ def remove_post(tid: str, bid: str, u: M.User = Depends(current_user), db: Sessi
     forget_post(db, x.id); db.delete(x); audit(db, u.handle, "town.board_delete", f"{t.id} {x.id}"); db.commit(); return {"ok": True}
 
 
-class CfgIn(BaseModel): comments: bool
+class CfgIn(BaseModel): comments: bool; official: bool | None = None      # official false: no posts of LoopVib itself on this board (make_send.py)
 
 @router.put("/towns/{tid}/board/settings")
 def settings(tid: str, b: CfgIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); t, _ = C.staff(db, tid, u)
-    db.merge(M.KV(ns=CFG, key=t.id, value={"comments": b.comments})); audit(db, u.handle, "town.board_settings", f"{t.id} comments={b.comments}"); db.commit()
-    return {"comments": b.comments}
+    had = C.cfg(db, CFG, t.id, {**DEF, "official": True}); off = b.official if b.official is not None else had["official"]
+    db.merge(M.KV(ns=CFG, key=t.id, value={"comments": b.comments, **({"official": False} if off is False else {})})); audit(db, u.handle, "town.board_settings", f"{t.id} comments={b.comments}"); db.commit()
+    return {"comments": b.comments, "official": off}
 
 
 def _comments_open(db: Session, tid: str, u: M.User, bid: str):

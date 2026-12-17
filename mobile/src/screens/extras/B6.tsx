@@ -1,9 +1,10 @@
 import { useSkyline } from '../../theme/skylineHooks';
+import { LiftDoor } from '../../lift/LiftDoor';
 import { OnMap } from '../../components/OnMap';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -76,7 +77,8 @@ export const CheckInCircle = withVault('CheckInCircle', CheckInCircleScreen);
 
 // ---------------- Plan Board ----------------
 type Plan = { id: string; title: string; place: string; startsAt: number; createdBy: U; mine: boolean; me: string | null; counts: Record<'yes' | 'maybe' | 'no', number>; rsvps: { user: U; answer: string }[] };
-function PlanBoardScreen({ route }: any) {
+function PlanBoardScreen({ route, navigation }: any) {
+  const ownOn = useSwitch('ownApps'), eventOn = useSwitch('ownEventPlan');
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show); const moEvent = useMotion('hush.community_event');
   const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 19:00', 'err');
@@ -98,6 +100,7 @@ function PlanBoardScreen({ route }: any) {
           onPress={() => act('POST', `/addons/b6/plans/${p.id}/rsvp`, { answer: a })} />)}
       </View></Fx>
       {p.rsvps.length ? <Ev motionKey="hush.rsvp" kind="pop" trigger={p.counts.yes}><Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text></Ev> : null}
+      {ownOn && eventOn ? <Btn small icon="gift" style={{ marginTop: 10, alignSelf: 'flex-start' }} title={$t('app.own.event.open', 'Food, rides and who paid')} onPress={() => navigation.navigate('EventPlan', { id: p.id })} /> : null}
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.remove", "Remove")} onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
     </Card></Ev>)}
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}
@@ -153,6 +156,7 @@ function RideRotaScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.free_seats", "Free seats")} value={seats} onChangeText={t => setSeats(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
       <Btn title={$t("app.screens.extras.B6.i_m_driving", "I’m driving")} icon="compass" disabled={!dest.trim() || !at.trim() || !+seats} onPress={add} />
     </Card>
+    <LiftDoor parcel={false} />
     {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Ev key={r.id} motionKey="hush.r72_hush_extras_ride_rota_next_slide" kind="slide"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.dest}</Text>
         <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? C.money : C.pink} /></View>
@@ -236,13 +240,3 @@ function GiftPoolScreen({ route, navigation }: any) {
   </Screen>{toast}</View>;
 }
 export const GiftPool = withVault('GiftPool', GiftPoolScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { CheckInCircle, PlanBoard, BirthdayBuddy, RideRota, DecisionDice, GiftPool };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'CheckInCircle', title: 'Check-in Circle', sub: 'A daily mood check-in for group chats', icon: 'smile', module: 'hush', flag: 'hush.checkInCircle', needsConv: true },
-  { route: 'PlanBoard', title: 'Plan Board', sub: 'Shared plans with RSVPs', icon: 'calendar', module: 'hush', flag: 'hush.planBoard', needsConv: true },
-  { route: 'BirthdayBuddy', title: 'Birthday Buddy', sub: 'Never miss a birthday in the chat', icon: 'gift', module: 'hush', flag: 'hush.birthdayBuddy', needsConv: true },
-  { route: 'RideRota', title: 'Ride Rota', sub: 'Who’s driving and who’s riding', icon: 'compass', module: 'hush', flag: 'hush.rideRota', needsConv: true },
-  { route: 'DecisionDice', title: 'Decision Dice', sub: 'Vote or roll to decide', icon: 'bolt', module: 'hush', flag: 'hush.decisionDice', needsConv: true },
-  { route: 'GiftPool', title: 'Gift Pool', sub: 'Pledge toward a group gift', icon: 'heart', module: 'hush', flag: 'hush.giftPool', needsConv: true },
-];

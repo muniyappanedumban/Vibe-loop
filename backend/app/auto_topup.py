@@ -57,6 +57,8 @@ def _one(db: Session, adv_id: str, c: dict, out: dict) -> bool:
     try: may_begin(db, None, a.owner_id)      # a background run: nothing may start while a money change is held (vibeloop1)
     except PayError: out["skipped"].append({"advertiser": adv_id, "reason": "account closing"}); return False
     if wallet(db, adv_id) >= c["thresholdPaise"]: return False
+    from . import money_pauses
+    if not money_pauses.shown(db, db.get(M.User, a.owner_id), "ad_topup"): out["skipped"].append({"advertiser": adv_id, "reason": "payments for ads are switched off"}); return False
     if a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); return False
     if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
         out["skipped"].append({"advertiser": adv_id, "reason": "monthly cap reached"}); return False

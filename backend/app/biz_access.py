@@ -21,7 +21,7 @@ import contextvars, re
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers
 from . import models as M
 
 AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only", "marketing_manager", "customer_support")
@@ -44,7 +44,10 @@ GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_man
 # (methods, path regex, permission). First match wins; anything else under /business needs owner/admin.
 R = re.compile
 RULES = [
+    ({"GET"}, R(r"^/business/(ad-bundles|hood-sponsor/[^/]+)$"), "campaigns.read"),
+    ({"POST", "DELETE"}, R(r"^/business/hood-sponsor/[^/]+$"), "campaigns.write"),
     ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/ads-plan$"), "campaigns.read"),      # is Ads Manager open, and until when (ads_plan)
     ({"GET"}, R(r"^/business/notifications$"), "campaigns.read"),          # R176 35: the business notices (business_notices.py)
     ({"POST"}, R(r"^/business/notifications/[^/]+/read$"), "campaigns.read"),
     ({"GET"}, R(r"^/business/brands(/[^/]+)?$"), "brands.read"),                       # A01 brands under one advertiser (#490)
@@ -64,6 +67,7 @@ RULES = [
     ({"GET"}, R(r"^/business/creatives$"), "creatives.read"),                          # the library: every campaign's creatives in one list
     ({"GET"}, R(r"^/business/campaigns/[^/]+/(billing-events|bill-preview)$"), "billing.read"),   # audit 12 Dec: money pages, not for every campaign reader
     ({"GET"}, R(r"^/business/festivals$"), "campaigns.read"),      # festival planner (ad_tools)
+    ({"GET"}, R(r"^/business/week$"), "campaigns.read"),      # posts, ads, messages and banners of one week (biz_week)
     ({"GET"}, R(r"^/business/ads/options$"), "campaigns.read"),      # small-shop ads (shop_ads)
     ({"POST"}, R(r"^/business/ads/easy$"), "campaigns.write"),
     ({"GET"}, R(r"^/business/(campaigns(/.*)?|audiences)$"), "campaigns.read"),         # a saved audience is only targeting choices, no people
@@ -81,16 +85,16 @@ def need_for(method: str, path: str) -> str:
         if method in ms and rx.match(path): return perm
     return "owner"
 
-class BusinessAccessMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request, call_next):
-        tok = None
+class BusinessAccessMiddleware:
+    """Pure ASGI: every request passes here, and a BaseHTTPMiddleware costs each one a task group and two streams."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
         from .route_path import route_path
-        path = route_path(request.scope)
-        if path.startswith("/business/"):
-            tok = _need.set((need_for(request.method, path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
-        try: return await call_next(request)
-        finally:
-            if tok is not None: _need.reset(tok)
+        if scope["type"] != "http" or not (path := route_path(scope)).startswith("/business/"): return await self.app(scope, receive, send)
+        h = Headers(scope=scope); tok = _need.set((need_for(scope["method"], path.rstrip("/")), h.get("authorization", ""), h.get("x-step-up", ""), scope["method"], path.rstrip("/")))
+        try: await self.app(scope, receive, send)
+        finally: _need.reset(tok)
 
 
 def role_in(db: Session, u: M.User):
@@ -121,11 +125,12 @@ def resolve(db: Session, u: M.User):
     ctx = _need.get()
     if ctx is not None and not ctx[0].endswith(".read") and stopped(db, a.id): raise HTTPException(403, "This company is frozen. Ask LoopVib support.")
     if ctx is None: return a                                   # called outside a /business request (internal use)
-    perm, auth, x_step = ctx
+    perm, auth, x_step, method, path = ctx
     if perm == "owner":
         if role not in ("owner", "admin"): raise HTTPException(403, "Only the business owner or an admin can do that")
     elif perm not in GRANTS.get(role, set()):
         raise HTTPException(403, f"Your role ({role.replace('_', ' ')}) can't do this — ask the business owner")
+    from .ads_plan import must; must(db, a, perm, method, path)      # Ads Manager by plan (OFF)
     if perm in STEP_UP: _step_up(db, u, STEP_UP[perm], auth, x_step)
     return a
 

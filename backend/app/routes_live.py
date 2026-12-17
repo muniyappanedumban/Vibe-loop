@@ -13,7 +13,7 @@ Replay: the host posts their own recording of an ended live as a Flick (no serve
 import time
 from typing import Literal
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, case, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -164,11 +164,12 @@ def live_now(limit: int = Query(30, ge=1, le=100), town: str | None = Query(defa
 class JoinIn(BaseModel): viewers: int | None = Field(default=None, ge=0, le=10_000_000)
 
 @router.post("/live/{lid}/join")
-def join(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def join(lid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
     _may_watch(db, v, u)
     from .live_tickets import need_ticket; need_ticket(db, v, u, _mod(db, v.id).get("guests", []))      # L1659 a ticketed live
+    from .view_quality import live_beat; from .ratelimit import client_ip; live_beat(db, v, u, _mod(db, v.id).get("guests", []), client_ip(req))      # the app asks again every 30 s; qualifiedViews (OFF)
     cfg = _server(db)
     return {**_live_json(v, db.get(M.User, v.author_id)), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=(u.id == v.author_id or u.id in _mod(db, v.id).get("guests", []))),
             "guest": u.id in _mod(db, v.id).get("guests", [])}

@@ -118,8 +118,9 @@ def after_spend(db: Session, adv_id: str):
 # ---------------- advertiser ----------------
 def billing_json(db: Session, adv_id: str) -> dict:
     from .routes_advertisers import wallet
-    b = profile(db, adv_id); now = M.now_ms()
-    return {"gstin": b.gstin, "stateCode": b.state_code, "spendLimitMonth": b.spend_limit_month, "spentThisMonth": month_spend(db, adv_id, now),
+    from .campaign_budget import aside_on, set_aside
+    b = profile(db, adv_id); now = M.now_ms(); held = set_aside(db, adv_id) if aside_on(db) else None
+    return {**({} if held is None else {"setAside": held, "freeForNew": max(0, spendable(db, adv_id) - held)}), "gstin": b.gstin, "stateCode": b.state_code, "spendLimitMonth": b.spend_limit_month, "spentThisMonth": month_spend(db, adv_id, now),
             "limitLeft": limit_left(db, adv_id, now), "wallet": wallet(db, adv_id), "creditLimit": b.credit_limit, "creditTermsDays": b.credit_terms_days,
             "spendable": spendable(db, adv_id), "recharge": {"on": b.recharge_on, "below": b.recharge_below, "amount": b.recharge_amount},
             "gstOn": gst.on(db)}
@@ -358,7 +359,7 @@ def gst_report(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to
                a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s, e = _period(frm, to)
     r = gst.report(db, s, e, includeTest); r.pop("rows")
-    return {"from": frm, "to": to, "settings": gst.settings(db), **r}
+    return {"from": frm, "to": to, "settings": gst.settings(db), "shopTax": gst.shop_booked(db, s, e, includeTest), **r}
 
 SAC = {"ad_spend": "998365"}      # internet advertising space; other sources stay blank until the CA confirms their code
 
@@ -409,7 +410,7 @@ def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends
         for f in ("taxable", "igst", "cgst", "sgst"): v[f] += getattr(x, f)
     audit(db, a.handle, "gst.gstr1", month); db.commit()
     return {"month": month, "gstin": gst.settings(db).get("gstin"), "b2b": b2b, "cdnr": cdnr, "b2cl": b2cl, "b2cs": sorted(sums.values(), key=lambda v: (v["placeOfSupply"], v["ratePct"])),
-            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here."}
+            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here." + (f" NOT in this draft: ₹{t / 100:,.2f} of tax booked for the shop (its fees, fees from wallets, TCS and TDS). See Shop, Reports, GST." if (t := gst.shop_booked(db, s, e)) else "")}
 
 
 def _register():

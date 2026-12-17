@@ -1,28 +1,34 @@
-"""Main switches (owner 13 Dec): the six whole-product switches in one place. Nothing new is stored: each one reads and writes
+"""Main switches (owner 13 Dec): the whole-product switches in one place. Nothing new is stored: each one reads and writes
 the switch that already exists, so there is one source and no duplicate key.
 
   adsApp   Ads Manager inside the app   features.adsManagerApp   (RjiOff below also refuses the section's calls, marked X-Module: ads)
   adsWeb   Ads Manager website          web property adsPortal   (web_properties: refused at the edge while off)
   landing  Public website               web property landing
+  webApp   Web app                      web property webapp     (16 Dec: here too, so that every whole on/off is on one page)
   hush     Hush (private chat, calls)   modules.chat             (middleware answers 503 while off)
   glow     Glow (public social)         modules.social
   rji      RAJI                       features.rji             (RjiOff below: every /rji/* call answers 404 while off)
 
 A change needs a reason and is written to the audit log by the store it belongs to (settings version + snapshot, or the website history).
 """
+import re
 from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M, config_resolver as R, web_properties as W
 from .db import get_db
+from .feature_registry import META
 from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["main-switches"])
 STAFF = perm("config")
+R.BASE["features"].setdefault("hideOffButtons", True); META.setdefault("hideOffButtons", ("both", "vibeloop8", "normal", []))      # owner 16 Dec, said again in the evening: what admin turned off is not shown, so this is ON from the start (mobile/src/lib/openDoor.ts)
 SWITCHES: dict[str, tuple[str, str, str, str]] = {      # key: (label, store, name, what OFF does)
     "adsApp": ("Ads Manager inside the app", "features", "adsManagerApp", "The Ads Manager section is hidden in the app and the server refuses its calls."),
     "adsWeb": ("Ads Manager website", "web", "adsPortal", "The Ads Manager website is not served."),
     "landing": ("Public website", "web", "landing", "The public website is not served."),
+    "webApp": ("Web app", "web", "webapp", "The web app and its sign-in page are not served."),
     "hush": ("Hush", "modules", "chat", "Private chat and calls are hidden and the server refuses them."),
     "glow": ("Glow", "modules", "social", "The public feed and posting are hidden and the server refuses them."),
     "rji": ("RAJI", "features", "rji", "Every RAJI entry point is hidden and the server refuses every RAJI call."),
@@ -81,6 +87,8 @@ class RjiOff:
                 from starlette.responses import JSONResponse
                 h = dict(scope.get("headers") or [])
                 on, _ = await run_in_threadpool(_state, "rji", h.get(b"authorization", b"").decode("latin-1"), None)
+                if not on and p.startswith("/rji/call/"):      # captions in a call work without RAJI (callCaptions, OFF); rji_call.py still refuses RAJI's own parts
+                    on, _ = await run_in_threadpool(_state, "callCaptions", h.get(b"authorization", b"").decode("latin-1"), None)
                 if not on:
                     await JSONResponse({"detail": "Not found"}, status_code=404)(scope, receive, send); return
             elif p.startswith("/business/") and scope["method"] != "OPTIONS":
@@ -96,3 +104,31 @@ class RjiOff:
                     if not on:
                         await JSONResponse({"detail": "This feature is switched off", "feature": "adsManagerApp"}, status_code=403)(scope, receive, send); return
         await self.app(scope, receive, send)
+
+
+# ---------------- Which pages the admin panel lists (owner 16 Dec: keep it simple) ----------------
+# Hiding takes a page out of the menu and the search for all staff. It is not a lock: roles decide who may do what, and a saved link still opens.
+PAGES_KEY = ("admin", "hiddenPages")
+ALWAYS = frozenset("dashboard users moderation payouts health flags audit privacy abuse appeals incidents legaldesk roles staffaccess emergency lawful safetydesk childsafety breaches approvals "
+                   "settingsapprovals refunds disputes grievance compliance copyright speakup switches switchdesk screens simpleplaces launch identity settings search".split())
+
+def hidden_pages(db: Session) -> list[str]:
+    r = db.get(M.KV, PAGES_KEY); return sorted(set((r.value if r else None) or {}) - ALWAYS)
+
+@router.get("/admin/hidden-pages")
+def pages_get(a: M.User = Depends(perm()), db: Session = Depends(get_db)): return {"hidden": hidden_pages(db), "always": sorted(ALWAYS)}
+
+class PagesIn(BaseModel):
+    hidden: list[str] = Field(max_length=300); was: list[str] = Field(max_length=300); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/hidden-pages")
+def pages_put(b: PagesIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    new = sorted(set(b.hidden))
+    if any(not re.fullmatch(r"[a-z0-9]{2,30}", k) for k in new): raise HTTPException(422, "That isn't a page name")
+    if (bad := sorted(set(new) & ALWAYS)): raise HTTPException(422, f"These pages always stay: {', '.join(bad)}")
+    r = kv_lock(db, *PAGES_KEY, {}); now = hidden_pages(db)
+    if sorted(set(b.was)) != now: db.rollback(); raise HTTPException(409, "Somebody changed this list since. Load the page again")
+    r.value = {k: True for k in new}
+    audit(db, a.handle, "admin.pages", f"({b.reason}): " + ("; ".join([f"hidden: {k}" for k in new if k not in now] + [f"shown: {k}" for k in now if k not in new]) or "no change"))
+    db.commit(); return {"hidden": new, "always": sorted(ALWAYS)}

@@ -24,10 +24,33 @@ def test_search_health_and_export(client, admin):
     assert csv.status_code == 200 and "'=cmd2" in csv.text  # formula-injection guard
     db = SessionLocal(); assert db.query(M.Audit).filter_by(action="money.orders.export").count() == 1; db.close()
 
+def test_payments_to_look_at_leave_when_the_money_went_back(client, admin):
+    from app.pay_orders import alert
+    from app.models_recon import Refund
+    look = lambda: client.get("/admin/money/health", headers=admin).json()["look"]
+    _orders(); assert look() == []
+    with SessionLocal() as db:
+        alert(db, db.get(M.Order, "ord_tx0"), "paid, but the same had been paid already; the same was also paid as ord_x: refund one of them"); alert(db, db.get(M.Order, "ord_tx1"), "gateway shows 5 paid, order is 2000"); db.commit()
+    assert {x["id"]: x["twice"] for x in look()} == {"ord_tx0": True, "ord_tx1": False}
+    with SessionLocal() as db:
+        db.add(Refund(order_id="ord_tx0", amount=1000, status="processed", reason="paid twice", requested_by="admin")); db.get(M.Order, "ord_tx1").status = "cancelled"; db.commit()
+    assert look() == []
+
+def test_counted_by_way_plan_and_day(client, admin):
+    _orders()
+    with SessionLocal() as db:
+        p = M.Plan(name="Plus"); db.add(p); db.flush(); pid = p.id
+        db.add(M.Order(id="ord_sub", user_id="u4", kind="subscription", ref_id=pid, amount=9900, provider="payu", status="paid", paid_at=M.now_ms())); db.add(M.KV(ns="payhow", key="ord_sub", value={"way": "upi"})); db.commit()
+    at = f"from={M.now_ms() - 3 * 3_600_000}"; d = client.get(f"/admin/money/orders-by?{at}", headers=admin).json(); g = {x["key"]: x for x in d["gateway"]}
+    assert (g["razorpay"]["orders"], g["razorpay"]["paid"], g["razorpay"]["paidRate"], g["razorpay"]["value"]) == (2, 1, 0.5, 1000)
+    assert d["plan"] == [{"key": pid, "orders": 1, "paid": 1, "paidRate": 1.0, "value": 9900, "name": "Plus"}] and {x["key"]: x["orders"] for x in d["way"]} == {"upi": 1, None: 3}
+    assert sum(x["orders"] for x in d["day"]) == 4 and len(d["day"][0]["key"]) == 10
+    for f in ("way=upi", f"plan={pid}"): assert [o["id"] for o in client.get(f"/admin/money/orders?{f}", headers=admin).json()["orders"]] == ["ord_sub"] and len(client.get(f"/admin/money/orders-by?{f}", headers=admin).json()["gateway"]) == 1
+
 def test_rbac(client, admin):
     db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "moderator"; db.commit(); email = u.email; db.close()
     mod = login(client, email)
-    for p in ("/admin/money/orders", "/admin/money/orders.csv", "/admin/money/health"):
+    for p in ("/admin/money/orders", "/admin/money/orders.csv", "/admin/money/orders-by", "/admin/money/health"):
         assert client.get(p, headers=mod).status_code == 403
 
 

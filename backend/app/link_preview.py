@@ -40,6 +40,10 @@ UA = "VibeLoopLinkPreview/1.0 (+https://vibeloop.app)"
 CGNAT = ipaddress.ip_network("100.64.0.0/10")
 
 
+class Gone(HTTPException):
+    """The site itself said the page isn't there any more (404 or 410)."""
+
+
 class Refused(Exception):
     """The address isn't public: no preview."""
 
@@ -119,9 +123,10 @@ def _charset(ctype: str) -> str:
     except LookupError: return "utf-8"
 
 
-def fetch(db: Session, url: str, pool=None) -> dict:
-    """The page's preview, or raises HTTPException(400/422). pool: injectable for tests."""
-    start = time.monotonic(); cur = checked(db, url)
+def fetch(db: Session, url: str, pool=None, *, check=None, types=("text/html",), most: int = MAX_BYTES, raw: bool = False) -> dict:
+    """The page's preview, or raises HTTPException(400/422). pool: injectable for tests.
+    For the shop (shop_links.py): check = a stricter rule asked at every hop, types and most = what may be read, raw = the bytes come back as they are ("body", "type")."""
+    start = time.monotonic(); checked = check or globals()["checked"]; cur = checked(db, url)
     own = pool is None
     pool = pool or httpcore.ConnectionPool(network_backend=CheckedBackend(), retries=0, max_connections=2)
     try:
@@ -131,19 +136,21 @@ def fetch(db: Session, url: str, pool=None) -> dict:
             db.commit()      # nothing is held while the page is fetched
             t = {"connect": left, "read": left, "write": left, "pool": left}
             try:
-                with pool.stream("GET", cur, headers=[(b"User-Agent", UA.encode()), (b"Accept", b"text/html")], extensions={"timeout": t}) as r:
+                with pool.stream("GET", cur, headers=[(b"User-Agent", UA.encode()), (b"Accept", ", ".join(types).encode())], extensions={"timeout": t}) as r:
                     if r.status in (301, 302, 303, 307, 308):
                         loc = dict((k.lower(), v) for k, v in r.headers).get(b"location", b"").decode("latin-1")
                         if not loc: raise HTTPException(422, "That page couldn't be read")
                         cur = checked(db, urljoin(cur, loc)); continue       # every hop is checked like the first
+                    if r.status in (404, 410): raise Gone(422, "That page isn't there any more")
                     if r.status != 200: raise HTTPException(422, "That page couldn't be read")
                     ctype = dict((k.lower(), v) for k, v in r.headers).get(b"content-type", b"").decode("latin-1").lower()
-                    if "text/html" not in ctype: raise HTTPException(422, "That link isn't a web page")
+                    if not any(t in ctype for t in types): raise HTTPException(422, "That link isn't a web page")
                     body = bytearray()
                     for chunk in r.iter_stream():
                         body += chunk
-                        if len(body) >= MAX_BYTES: break
+                        if len(body) >= most: break
                         if time.monotonic() - start > TIMEOUT_S: raise HTTPException(422, "That page took too long")
+                    if raw: return {"body": bytes(body[:most]), "type": ctype, "url": cur, "full": len(body) < most}
                     return {**parse(bytes(body[:MAX_BYTES]), cur, _charset(ctype)), "url": cur, "domain": (urlparse(cur).hostname or "").removeprefix("www.")}
             except Refused: raise HTTPException(400, "That link can't be previewed")
             except HTTPException: raise

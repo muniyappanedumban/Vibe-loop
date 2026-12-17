@@ -39,6 +39,7 @@ def vote(pid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = D
     db.refresh(p, with_for_update={"key_share": True})      # one vote at a time: none is lost
     if not p.poll: raise HTTPException(400, "This post has no poll")
     if b.option >= len(p.poll["options"]): raise HTTPException(400, "Unknown option")
+    if p.poll.get("right") is not None and p.author_id == u.id: raise HTTPException(409, "You wrote this quiz")
     if u.id in (p.poll.get("voters") or {}): raise HTTPException(409, "You already voted")
     poll = {**p.poll, "options": [dict(o) for o in p.poll["options"]], "voters": {**(p.poll.get("voters") or {}), u.id: b.option}}
     poll["options"][b.option]["votes"] += 1; p.poll = poll; db.commit(); return post_json(db, p, u)

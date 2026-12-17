@@ -1,2 +1,3 @@
-// Expo's own preset (what is used without this file), plus the in-app text size (Curated 041) and, on the web, selected/checked/open for screen readers.
-module.exports = api => { api.cache(true); return { presets: ['babel-preset-expo'], plugins: ['./scripts/babel-text-size.js', './scripts/babel-aria-state.js'] }; };
+// Expo's own preset (what is used without this file), plus the in-app text size (Curated 041) and, on the web, selected/checked/open for screen readers, buttons to a page that is off are not drawn, and the admin's buttons on/off.
+// On the web a page's code is fetched when the page is first opened (babel-lazy-pages, first: it reads the imports as written); the phone app keeps one file.
+module.exports = api => { const web = api.caller?.(c => c?.platform === 'web'); api.cache(() => !!web); return { presets: ['babel-preset-expo'], plugins: [...(web ? ['./scripts/babel-lazy-pages.js'] : []), './scripts/babel-text-size.js', './scripts/babel-aria-state.js', './scripts/babel-open-doors.js', './scripts/babel-press.js'] }; };

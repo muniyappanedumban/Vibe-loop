@@ -2,7 +2,7 @@
 import { CHAT_SCREENS, texts } from './vaultRules';
 /** Screens with messages, chat names, or a way to switch the lock off. test/hushLock.test.ts goes red for a new Hush screen that is in neither list. */
 const ASKS: ReadonlySet<string> = new Set(['CallPlanNew', 'FileTransfer', ...CHAT_SCREENS, 'ChatSearch', 'Starred', 'ChatDecisions', 'NewChat', 'ShareToChat', 'DataUse', 'ChatSecurity', 'ChatBackup', 'MoveChats', 'CallLog', 'CallSummary', 'CallLinks', 'GlowMessages',
-  'Friends', 'Vibes', 'TownRoom', 'HoodEvents', 'Channel', 'Channels', 'StatusView', 'MoodSettings', 'OldMoods', 'GroupInvites', 'Pacts', 'PrivacyCheckup', 'ChatGamesList', 'ChatGameRoom', 'BizChatTools', 'BizApiPeople', 'BizInbox', 'BizInboxChat', 'HushBusiness', 'BizBroadcasts', 'BizShop', 'BizCatalogue', 'BizOrders', 'BizBook', 'GroupThread', 'SafetyNumber',
+  'Friends', 'Vibes', 'TownRoom', 'HoodEvents', 'Channel', 'Channels', 'StatusView', 'MoodSettings', 'OldMoods', 'AllFiles', 'GroupInvites', 'Pacts', 'PrivacyCheckup', 'ChatGamesList', 'SharedBoard', 'ChatGameRoom', 'BizChatTools', 'BizApiPeople', 'BizInbox', 'BizInboxChat', 'HushBusiness', 'BizBroadcasts', 'BizShop', 'BizCatalogue', 'BizOrders', 'OrderProof', 'BizBook', 'GroupThread', 'SafetyNumber',
   // add-ons that list the person's chats or show what was written in one
   'RemindThem', 'MeetingNotes', 'MemoryJar', 'KindnessStreak', 'QuietReply', 'ConfessionBox', 'TimeZoneBoard', 'ReadLaterShelf', 'StudySprint', 'SharedBudget', 'VoteToPin', 'RecipeSwap', 'WorkoutPair',
   'PackingKits', 'MoodWeather', 'NightQuestion', 'LostFoundBoard', 'SharedNotesPad', 'GroupAnniversary', 'PollOfPlans', 'ExpenseCards', 'HouseRules', 'PlaceNoteDrop', 'CountdownTogether', 'WakeUpBuddy',

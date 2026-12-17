@@ -1,0 +1,1034 @@
+{
+ "version": 1,
+ "guides": [
+  {
+   "id": "store.start",
+   "group": "store",
+   "kinds": [],
+   "title": "Your first day",
+   "seconds": 32,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "Your store is open. Orders come to your phone."
+    },
+    {
+     "kind": "do",
+     "words": "Keep the sound on and answer in time."
+    },
+    {
+     "kind": "not",
+     "words": "Don't leave a new order without an answer. It is cancelled, and the buyer gets everything back."
+    },
+    {
+     "kind": "do",
+     "words": "Say yes only when you have it on the shelf."
+    },
+    {
+     "kind": "say",
+     "words": "Closed today? Tap Taking orders and switch it off."
+    }
+   ],
+   "ask": {
+    "text": "What happens when you don't answer an order?",
+    "answers": [
+     "It waits for ever",
+     "It is cancelled and the buyer gets everything back"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "store.photos",
+   "group": "store",
+   "kinds": [],
+   "title": "Take good photos",
+   "seconds": 26,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Put the product near a window, on a plain cloth."
+    },
+    {
+     "kind": "not",
+     "words": "No photo from the internet and no other brand's picture."
+    },
+    {
+     "kind": "do",
+     "words": "Take the front, the back and the label."
+    },
+    {
+     "kind": "say",
+     "words": "RAJI can put a plain background behind it. The product's colour stays as it is."
+    }
+   ],
+   "ask": {
+    "text": "Which photo is right?",
+    "answers": [
+     "My own, in daylight",
+     "One I found online"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.pack",
+   "group": "store",
+   "kinds": [],
+   "title": "Pack it right",
+   "seconds": 26,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Check the name, the size and the number on the order."
+    },
+    {
+     "kind": "do",
+     "words": "Take one photo before you close the packet."
+    },
+    {
+     "kind": "not",
+     "words": "Don't close it without the photo. It protects you when somebody says something is missing."
+    },
+    {
+     "kind": "say",
+     "words": "Write the order number on the packet."
+    }
+   ],
+   "ask": {
+    "text": "When do you take the photo?",
+    "answers": [
+     "Before closing the packet",
+     "After the delivery"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.stock",
+   "group": "store",
+   "kinds": [],
+   "title": "When something is out of stock",
+   "seconds": 29,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Write down what came in and what went out."
+    },
+    {
+     "kind": "say",
+     "words": "LoopVib counts what is sold here. What you sell at the counter you write down yourself."
+    },
+    {
+     "kind": "not",
+     "words": "Don't say yes and then call the buyer that it is finished."
+    },
+    {
+     "kind": "say",
+     "words": "RAJI tells you what will run out, from your own sales."
+    }
+   ],
+   "ask": {
+    "text": "You sold five at the counter. What now?",
+    "answers": [
+     "Nothing",
+     "I write it down in Stock"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "store.courier",
+   "group": "store",
+   "kinds": [],
+   "title": "Send by post or courier",
+   "seconds": 27,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Send it in time. The order shows until when."
+    },
+    {
+     "kind": "do",
+     "words": "Add a photo of the slip, or type the number."
+    },
+    {
+     "kind": "not",
+     "words": "A receipt number or a payment number can't follow the parcel."
+    },
+    {
+     "kind": "say",
+     "words": "RAJI reads the slip and asks you if it is the right number."
+    }
+   ],
+   "ask": {
+    "text": "Which number follows the parcel?",
+    "answers": [
+     "The article or AWB number next to the barcode",
+     "The payment number"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.return",
+   "group": "store",
+   "kinds": [],
+   "title": "No return, and what is still owed",
+   "seconds": 26,
+   "must": true,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "You can say: no return for this product."
+    },
+    {
+     "kind": "not",
+     "words": "That never covers damaged, wrong, missing or spoilt goods."
+    },
+    {
+     "kind": "do",
+     "words": "Answer a report with a photo and a clear yes or no."
+    },
+    {
+     "kind": "say",
+     "words": "If you and the buyer don't agree, a person from LoopVib looks at it."
+    }
+   ],
+   "ask": {
+    "text": "The wrong size was packed. Does “no return” count?",
+    "answers": [
+     "Yes",
+     "No, the buyer gets the right one or the money back"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "store.money",
+   "group": "store",
+   "kinds": [],
+   "title": "Your money",
+   "seconds": 27,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "The payment company keeps the buyer's money until the order has come."
+    },
+    {
+     "kind": "say",
+     "words": "Then our fee is taken off and the rest is sent to you."
+    },
+    {
+     "kind": "do",
+     "words": "Look at Money to see each order and its day."
+    },
+    {
+     "kind": "say",
+     "words": "An order waits while a buyer reports something about it."
+    }
+   ],
+   "ask": {
+    "text": "Why can money for one order wait?",
+    "answers": [
+     "A buyer reported something about it",
+     "It never waits"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.food.safe",
+   "group": "store",
+   "kinds": [
+    "home_food",
+    "kitchen",
+    "food"
+   ],
+   "title": "Pack food right",
+   "seconds": 26,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Wash your hands, tie your hair, use clean boxes."
+    },
+    {
+     "kind": "do",
+     "words": "Close the box so that everybody sees if it was opened."
+    },
+    {
+     "kind": "do",
+     "words": "Write what is in it, the day it was made and the allergies."
+    },
+    {
+     "kind": "not",
+     "words": "Don't send food that stood outside too long."
+    }
+   ],
+   "ask": {
+    "text": "What stands on the box?",
+    "answers": [
+     "What is in it, the day and the allergies",
+     "Only the price"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.kitchen",
+   "group": "store",
+   "kinds": [
+    "kitchen",
+    "home_food"
+   ],
+   "title": "The kitchen screen",
+   "seconds": 30,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "Every order you said yes to comes to the kitchen screen."
+    },
+    {
+     "kind": "do",
+     "words": "Tap Start with the minutes you need, and Ready when it is done."
+    },
+    {
+     "kind": "do",
+     "words": "Too much to do? Add 15 or 30 minutes. Buyers see it before they order."
+    },
+    {
+     "kind": "say",
+     "words": "A dish is finished? Switch it off for today."
+    }
+   ],
+   "ask": {
+    "text": "The kitchen is full. What do you do?",
+    "answers": [
+     "Say no to all orders",
+     "Add minutes"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "store.grocery",
+   "group": "store",
+   "kinds": [
+    "street",
+    "grocery"
+   ],
+   "title": "Fruit, vegetables and milk",
+   "seconds": 27,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Choose them as you would for your own home."
+    },
+    {
+     "kind": "not",
+     "words": "Don't send something soft or near its last day without asking."
+    },
+    {
+     "kind": "do",
+     "words": "Keep milk and eggs cold until they are picked up."
+    },
+    {
+     "kind": "say",
+     "words": "Weigh it before you pack it, and take the photo on the scale."
+    }
+   ],
+   "ask": {
+    "text": "The last tomatoes are soft. What do you do?",
+    "answers": [
+     "I ask the buyer first",
+     "I pack them at the bottom"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.online",
+   "group": "store",
+   "kinds": [
+    "brand"
+   ],
+   "title": "Your website and LoopVib",
+   "seconds": 27,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "People can order here, or on your own page."
+    },
+    {
+     "kind": "do",
+     "words": "Keep the price here the same as on your page."
+    },
+    {
+     "kind": "not",
+     "words": "LoopVib can't follow what was ordered on your page. Tell your buyers where to ask."
+    },
+    {
+     "kind": "say",
+     "words": "A broken link is hidden until you repair it."
+    }
+   ],
+   "ask": {
+    "text": "Who follows an order from your own page?",
+    "answers": [
+     "LoopVib",
+     "You"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "store.print",
+   "group": "store",
+   "kinds": [
+    "print"
+   ],
+   "title": "Xerox and printing",
+   "seconds": 24,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Print only what the order says: pages, sides, colour."
+    },
+    {
+     "kind": "not",
+     "words": "Don't copy, keep or share the file. It can be somebody's ID."
+    },
+    {
+     "kind": "do",
+     "words": "Put it into a cover, with the order number outside."
+    },
+    {
+     "kind": "say",
+     "words": "The file is deleted after it was collected."
+    }
+   ],
+   "ask": {
+    "text": "What do you do with the file afterwards?",
+    "answers": [
+     "I keep a copy",
+     "Nothing. It is deleted"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "driver.start",
+   "group": "driver",
+   "kinds": [],
+   "title": "Your first delivery",
+   "seconds": 24,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Go online only when you can drive now."
+    },
+    {
+     "kind": "do",
+     "words": "Look at the way and the pay before you take a job."
+    },
+    {
+     "kind": "say",
+     "words": "Nobody is punished for saying no to a job."
+    },
+    {
+     "kind": "do",
+     "words": "Wear your helmet. Stop before you use the phone."
+    }
+   ],
+   "ask": {
+    "text": "When do you look at the phone?",
+    "answers": [
+     "When I stand still",
+     "While I drive"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "driver.pickup",
+   "group": "driver",
+   "kinds": [],
+   "title": "At the store",
+   "seconds": 24,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Say the order number and look at the packet."
+    },
+    {
+     "kind": "do",
+     "words": "Take one photo of the closed packet."
+    },
+    {
+     "kind": "not",
+     "words": "Don't open it, and don't take it when it is already open."
+    },
+    {
+     "kind": "say",
+     "words": "It isn't ready? Tap Waiting. It is written down."
+    }
+   ],
+   "ask": {
+    "text": "The packet is open. What do you do?",
+    "answers": [
+     "I close it myself",
+     "I don't take it and tell the store"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "driver.door",
+   "group": "driver",
+   "kinds": [],
+   "title": "At the door",
+   "seconds": 27,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Ask for the code, or take the photo the order asks for."
+    },
+    {
+     "kind": "not",
+     "words": "Never tap delivered before it is in the buyer's hands."
+    },
+    {
+     "kind": "do",
+     "words": "Nobody opens? Call in the app and wait the minutes it shows."
+    },
+    {
+     "kind": "say",
+     "words": "Then bring it back to the store. The way back is shown."
+    }
+   ],
+   "ask": {
+    "text": "When do you tap delivered?",
+    "answers": [
+     "When the buyer has it",
+     "When I am in the street"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "driver.cash",
+   "group": "driver",
+   "kinds": [],
+   "title": "Cash at the door",
+   "seconds": 25,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Take the sum the order shows, no rupee more."
+    },
+    {
+     "kind": "do",
+     "words": "Count it in front of the buyer."
+    },
+    {
+     "kind": "not",
+     "words": "Don't ask for a tip and don't send your own UPI code."
+    },
+    {
+     "kind": "say",
+     "words": "What you collected and what you give back stands in My money."
+    }
+   ],
+   "ask": {
+    "text": "How much do you take?",
+    "answers": [
+     "The sum in the order",
+     "A little more for the way"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "driver.safe",
+   "group": "driver",
+   "kinds": [],
+   "title": "Stay safe",
+   "seconds": 24,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Rain, flood or a dark road: you can stop the job and say why."
+    },
+    {
+     "kind": "say",
+     "words": "In danger, call 112. The button is in Help."
+    },
+    {
+     "kind": "not",
+     "words": "Don't drive faster because an order is late."
+    },
+    {
+     "kind": "do",
+     "words": "Share your place only while a job runs."
+    }
+   ],
+   "ask": {
+    "text": "The road is under water. What do you do?",
+    "answers": [
+     "I try it",
+     "I stop the job and say why"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "driver.care",
+   "group": "driver",
+   "kinds": [],
+   "title": "Food, medicine, fragile things",
+   "seconds": 24,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Food flat and closed, away from fuel."
+    },
+    {
+     "kind": "do",
+     "words": "Keep the medicine packet closed. Give it only to the person in the order."
+    },
+    {
+     "kind": "not",
+     "words": "No parcel with gas, fireworks, alcohol or animals."
+    },
+    {
+     "kind": "say",
+     "words": "Not sure what is inside? Ask before you take it."
+    }
+   ],
+   "ask": {
+    "text": "A parcel smells of petrol. What do you do?",
+    "answers": [
+     "I take it",
+     "I leave it and report it"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "driver.person",
+   "group": "driver",
+   "kinds": [],
+   "title": "Be kind, keep it private",
+   "seconds": 27,
+   "must": true,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Say the name on the order and hand it over."
+    },
+    {
+     "kind": "not",
+     "words": "Don't keep a phone number or an address, and don't write to a buyer later."
+    },
+    {
+     "kind": "say",
+     "words": "The address goes away when the job is done."
+    },
+    {
+     "kind": "say",
+     "words": "A buyer is rude? Leave, and tell us in Help."
+    }
+   ],
+   "ask": {
+    "text": "May you write to the buyer the next day?",
+    "answers": [
+     "Yes",
+     "No"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "driver.money",
+   "group": "driver",
+   "kinds": [],
+   "title": "Your money",
+   "seconds": 24,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "Every finished job stands in My money, with its pay."
+    },
+    {
+     "kind": "say",
+     "words": "It is sent after the days shown there."
+    },
+    {
+     "kind": "do",
+     "words": "Something is missing? Open the job and tap Help."
+    },
+    {
+     "kind": "say",
+     "words": "Money you earned is always sent, also when a plan has ended."
+    }
+   ],
+   "ask": {
+    "text": "Where do you see what a job pays?",
+    "answers": [
+     "Before I take it, and in My money",
+     "Nowhere"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "driver.mistake",
+   "group": "driver",
+   "kinds": [],
+   "title": "Warnings and your answer",
+   "seconds": 24,
+   "must": true,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "Something went wrong? You see what, and the proof."
+    },
+    {
+     "kind": "do",
+     "words": "Answer in the days shown, with your photo or your words."
+    },
+    {
+     "kind": "say",
+     "words": "A person decides, never a machine."
+    },
+    {
+     "kind": "say",
+     "words": "You can ask a second person to look at it."
+    }
+   ],
+   "ask": {
+    "text": "Who decides about a warning?",
+    "answers": [
+     "A person, after hearing you",
+     "RAJI"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.how",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Quick, normal, post or collect",
+   "seconds": 23,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "Quick: today, when the shop is near and open."
+    },
+    {
+     "kind": "say",
+     "words": "Normal or courier: the page shows the days."
+    },
+    {
+     "kind": "say",
+     "words": "Collect: show your code at the store."
+    },
+    {
+     "kind": "say",
+     "words": "The days are an estimate. If it is late, RAJI tells you."
+    }
+   ],
+   "ask": {
+    "text": "What do you show when you collect?",
+    "answers": [
+     "My code",
+     "My password"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.ways",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Three ways to order",
+   "seconds": 26,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "In LoopVib: we follow the order and help you."
+    },
+    {
+     "kind": "say",
+     "words": "From the store directly, in its chat."
+    },
+    {
+     "kind": "say",
+     "words": "On the store's own page: then only they can follow it."
+    },
+    {
+     "kind": "do",
+     "words": "Look at the small line under the button. It says where you order."
+    }
+   ],
+   "ask": {
+    "text": "Who follows an order on the store's own page?",
+    "answers": [
+     "LoopVib",
+     "That store"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "buyer.wrong",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Damaged, wrong or missing",
+   "seconds": 26,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Open the order and tap Something is wrong."
+    },
+    {
+     "kind": "do",
+     "words": "Add one photo and choose: money back or a new one."
+    },
+    {
+     "kind": "say",
+     "words": "The store has to answer. If it doesn't, a person from LoopVib does."
+    },
+    {
+     "kind": "say",
+     "words": "That counts also when the product has no return."
+    }
+   ],
+   "ask": {
+    "text": "The packet came torn. What do you do first?",
+    "answers": [
+     "A photo, and I report it in the order",
+     "I throw it away"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.pay",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Pay safely",
+   "seconds": 30,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Pay only on the payment page in the app, or in cash at the door."
+    },
+    {
+     "kind": "not",
+     "words": "Never give a code, a PIN or a password to anybody. Nobody from LoopVib asks for it."
+    },
+    {
+     "kind": "not",
+     "words": "Don't pay to a number somebody sends you in a chat."
+    },
+    {
+     "kind": "say",
+     "words": "Not sure? Ask in Help before you pay."
+    }
+   ],
+   "ask": {
+    "text": "Somebody asks for your UPI PIN to give money back. What do you do?",
+    "answers": [
+     "I tell it",
+     "I don't, and report it"
+    ],
+    "right": 1
+   }
+  },
+  {
+   "id": "buyer.print",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Print at a shop near you",
+   "seconds": 24,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "do",
+     "words": "Choose the file, the pages, colour and cover."
+    },
+    {
+     "kind": "say",
+     "words": "You see the price before you send it."
+    },
+    {
+     "kind": "say",
+     "words": "The shop can print it, but not keep it. It is deleted after you collected it."
+    },
+    {
+     "kind": "do",
+     "words": "For an ID, hide what isn't needed first."
+    }
+   ],
+   "ask": {
+    "text": "What happens to your file?",
+    "answers": [
+     "It is deleted after I collected it",
+     "The shop keeps it"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.live",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Follow your order on the map",
+   "seconds": 24,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "The store says yes. Then a delivery person says yes."
+    },
+    {
+     "kind": "say",
+     "words": "The map shows them on the way to the store, then to you, with the minutes."
+    },
+    {
+     "kind": "do",
+     "words": "Say your code only when you hold the order."
+    },
+    {
+     "kind": "say",
+     "words": "The map is gone when the order has come."
+    }
+   ],
+   "ask": {
+    "text": "When do you say your code?",
+    "answers": [
+     "When I hold the order",
+     "When somebody calls"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.bill",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Your bill and what you pay",
+   "seconds": 23,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "What you see is what you pay. Every part of the price is shown before you pay."
+    },
+    {
+     "kind": "say",
+     "words": "The bill shows the price before GST, the GST and the total."
+    },
+    {
+     "kind": "do",
+     "words": "Save it as PDF, Excel or a picture, also under the order's chat."
+    }
+   ],
+   "ask": {
+    "text": "Where do you see every part of the price?",
+    "answers": [
+     "Before I pay",
+     "Only after it came"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.quickpay",
+   "group": "store",
+   "kinds": [],
+   "title": "Who pays Quick delivery",
+   "seconds": 27,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "For a Quick order the store can pay the delivery. The buyer then pays none."
+    },
+    {
+     "kind": "say",
+     "words": "The order's page shows the delivery, our fee and what is left for you."
+    },
+    {
+     "kind": "do",
+     "words": "Bring it yourself if you can. Then no delivery is taken off."
+    },
+    {
+     "kind": "say",
+     "words": "LoopVib sets the steps by place, order value and distance. You see them in Money."
+    }
+   ],
+   "ask": {
+    "text": "Who sees what is left for the store?",
+    "answers": [
+     "The store, on the order",
+     "Nobody"
+    ],
+    "right": 0
+   }
+  }
+ ]
+}

@@ -15,7 +15,6 @@ import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
-import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
 const GREEN = C.money;
@@ -341,13 +340,3 @@ function LostFoundBoardScreen({ route }: any) {
   </Screen>{toast}</View>;
 }
 export const LostFoundBoard = withVault('LostFoundBoard', LostFoundBoardScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { RecipeSwap, WorkoutPair, PackingKits, MoodWeather, NightQuestion, LostFoundBoard };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'RecipeSwap', title: 'Recipe Swap', sub: 'Share recipe cards in a chat; save the good ones', icon: 'book', module: 'hush', flag: 'hush.recipeSwap', needsConv: true },
-  { route: 'WorkoutPair', title: 'Workout Pair', sub: 'Log workouts with a friend; weekly totals side by side', icon: 'flame', module: 'hush', flag: 'hush.workoutPair', needsConv: true },
-  { route: 'PackingKits', title: 'Packing Kits', sub: 'Reusable packing lists, ticked off together', icon: 'archive', module: 'hush', flag: 'hush.packingKits', needsConv: true },
-  { route: 'MoodWeather', title: 'Mood Weather', sub: 'Sunny to stormy — the group’s mood forecast', icon: 'smile', module: 'hush', flag: 'hush.moodWeather', needsConv: true },
-  { route: 'NightQuestion', title: 'Question of the Night', sub: 'A nightly question; answers unlock together', icon: 'comment', module: 'hush', flag: 'hush.nightQuestion', needsConv: true },
-  { route: 'LostFoundBoard', title: 'Lost & Found', sub: 'Post lost and found items in a group', icon: 'search', module: 'hush', flag: 'hush.lostFound', needsConv: true },
-];

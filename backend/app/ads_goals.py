@@ -23,13 +23,13 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["ads-goals"])
 OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions",
-              "sales", "conversions", "products", "app_engagement", "store_visits", "local")      # R191: OFF until the admin offers each (NEW_GOALS)
-NEW_GOALS = OBJECTIVES[9:]      # R169 owner's list: OFF until the admin offers each (policy goalsOn)
+              "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link")      # R191: OFF until the admin offers each (NEW_GOALS)
+NEW_GOALS = OBJECTIVES[9:]      # R169 owner's list: OFF until the admin offers each (policy goalsOn). word_link also needs its switch, commentLinkAds (routes_advertisers._goals_off)
 ARCHIVABLE = ("completed", "cancelled", "rejected")
 LABEL = {"reach": "People reached", "engagement": "Taps", "profile_visits": "Taps", "clicks": "Taps", "video_views": "Video views",
          "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups",
          "discovery": "Item views", "enquiries": "Enquiries", "creator_promo": "New followers", "subscriptions": "Subscriptions",
-         "sales": "Purchases", "conversions": "Conversions", "products": "Item views", "app_engagement": "App opens", "store_visits": "Store visits", "local": "People reached nearby"}
+         "sales": "Purchases", "conversions": "Conversions", "products": "Item views", "app_engagement": "App opens", "store_visits": "Store visits", "local": "People reached nearby", "word_link": "Links sent"}
 
 
 def goals_off(p: dict) -> list:
@@ -59,7 +59,9 @@ def results(db: Session, c) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
     conv = lambda e: db.scalar(select(func.count()).select_from(AdConversion).where(AdConversion.campaign_id == c.id, AdConversion.event == e, AdConversion.attribution != "none")) or 0  # noqa: E731
     o = c.objective if c.objective in OBJECTIVES else "reach"; measured, n = True, None
+    words = __import__("app.word_link", fromlist=["x"]).ad_counts(db, c.id, c.post_id) if o == "word_link" else None      # commentLinkAds: counts only
     if o == "reach": n = reach
+    elif words: n = words["sent"]
     elif o in ("engagement", "profile_visits", "clicks"): n = ev.get("click", 0)
     elif o == "video_views": n = ev.get("view", 0)
     elif o == "leads": n = conv("lead")
@@ -80,9 +82,11 @@ def results(db: Session, c) -> dict:
                       .where(M.Edge.kind == "follow", M.Edge.target == adv.owner_id, M.Edge.at >= first.c.t)) or 0 if adv else 0
     else: measured = False
     spent = int(c.spent or 0)
-    return {"objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
+    # Return on ad spend (module 37.3): only what the business itself reported as the value of results linked to this ad; nothing reported = not measured.
+    got = int(db.scalar(select(func.coalesce(func.sum(AdConversion.value), 0)).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none")) or 0)
+    return {"valuePaise": got or None, "returnOnSpend": round(got / spent, 2) if got and spent else None, "objective": o, "label": LABEL[o], "measured": measured, "count": n, "costPer": (spent // n) if (measured and n) else None,
             "impressions": ev.get("impression", 0), "reach": reach, "clicks": ev.get("click", 0), "views": ev.get("view", 0), "spent": spent,
-            "note": None if measured else "Not measured yet: LoopVib can't count this result for ads today."}
+            **({"words": words} if words else {}), "note": None if measured else "Not measured yet: LoopVib can't count this result for ads today."}
 
 
 @router.get("/business/campaigns/{cid}/results")

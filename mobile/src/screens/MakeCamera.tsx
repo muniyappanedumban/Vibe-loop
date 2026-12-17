@@ -14,6 +14,8 @@ import { Icon } from '../components/Icon';
 import { LightStatusBar } from '../components/LightStatusBar';
 import { LooksCarousel } from '../components/LooksCarousel';
 import { LensOverlay } from '../components/Lens';
+import { ScriptOnScreen } from '../components/ScriptOnScreen';
+import { ProButton, ProView, useProView } from '../components/ProView';
 import { S, T } from '../theme/tokens';
 
 const Cam: any = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
@@ -28,6 +30,7 @@ export function MakeCamera({ navigation }: any) {
   const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
   const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
   const [look, setLook] = useState<string | null>(null); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const pro = useProView({ camera: ref, photo: mode === 'photo', recording, focused });      // features.proCamera
   const tick = useRef<any>(null); const started = useRef(0);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); };
   useEffect(() => () => clearInterval(tick.current), []);
@@ -68,14 +71,15 @@ export function MakeCamera({ navigation }: any) {
   const bar = { position: 'absolute' as const, backgroundColor: 'rgba(0,0,0,0.55)' };
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <LightStatusBar />
-    <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} />
+    <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} {...pro.camera} />
     {look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
+    <ProView pro={pro} box={g} />
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
     <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
       <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
-      <View style={{ flex: 1 }} />
+      <View style={{ flex: 1 }} /><ProButton pro={pro} />
       <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
       <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={10}>
         <Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : $t("app.screens.MakeCamera.timer", "Timer")}</Text></Pressable>
@@ -83,6 +87,7 @@ export function MakeCamera({ navigation }: any) {
         <Text style={{ color: '#fff', fontWeight: '800' }}>{`${1 + zoom * 4}x`}</Text></Pressable>
       <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
     </View>
+    {mode === 'video' ? <ScriptOnScreen recording={recording} secs={allowedSecs(secs, max)} top={92} /> : null}
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: S.md }}>
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}

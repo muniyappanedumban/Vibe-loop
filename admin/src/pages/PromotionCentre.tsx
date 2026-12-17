@@ -10,19 +10,23 @@ import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
+import { BrandCross } from './BrandCross';
 import { PromoEdit } from './PromoEdit';
+import { MAKE_TABS, MakeSend, type MakeTab } from './MakeSend';
+import { may, type Make } from '../makeSend';
 import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
+import { reachLine } from '../reachLine';
 import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
-  ownDirect?: boolean; notInterested?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; allPlaces?: string[]; productList?: { id: string; name: string }[] };
+  ownDirect?: boolean; notInterested?: boolean; appCheck?: boolean; tapResults?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; allPlaces?: string[]; productList?: { id: string; name: string }[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
 type Version = { version: number; action: string; by: string; note: string; at: number };
-type Reach = { byType: Record<string, { events: number; accounts: number; devices: number }> };
+type Reach = { people?: { offered: number; drawn: number; seen: number }; byType: Record<string, { events: number; accounts: number; devices: number }> };
 type Rule = { id: string; title: string; body: string; createdBy: string; broadcast: boolean;
   rules: { version: number; active: boolean; priority: string; requireAck: boolean; once: boolean }; acks: Record<string, { accounts: number; devices: number }> };
 
@@ -49,22 +53,24 @@ const REVIEW = ['approve', 'request_changes', 'reject'];
 const TONE: Record<string, string> = { live: 'mint', approved: 'mint', scheduled: 'blue', in_review: 'amber', changes_requested: 'amber', paused: 'gray', on_hold: 'amber',
   draft: 'gray', completed: 'gray', rejected: 'red', stopped: 'red', archived: 'gray' };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-type Tab = 'settings' | 'brands' | 'promotions' | 'rules';
+type Tab = MakeTab | 'settings' | 'brands' | 'promotions' | 'rules';
 
 export function PromotionCentre() {
   const { Card } = KIT;
-  const [tab, setTab] = useState<Tab>('promotions'); const [msg, setMsg] = useState<string | null>(null);
+  const make = useApi<Make>('/admin/make'); const m = make.data?.on ? make.data : null; const [picked, setTab] = useState<Tab | null>(null);      // makeSend off, or not on this server: the centre as it was
+  const steps = m ? MAKE_TABS.filter(([, , role]) => !role || may(m, role)) : []; const tab: Tab = picked ?? steps[0]?.[0] ?? 'promotions'; const mine = steps.find(([k]) => k === tab); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { const r = await fn() as { approvalRequired?: boolean } | null;
     setMsg(r?.approvalRequired ? 'Sent for approval — a second person must approve it' : ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return (
     <div className="grid">
-      <Card title="Promotion Centre" extra={<div className="row">
-        {([['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
+      <Card title="Promotion Centre" extra={<div className="row wrap">
+        {([...steps.map(([k, l]) => [k, l]), ['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
           <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
       </div>}>
-        <p className="note">Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.</p>
+        <p className="note">{m ? 'Everything LoopVib itself shows or sends. Never in private chats or private groups. Paid business ads stay in Ads Desk.' : 'Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.'}</p>
         {msg && <div className="note" role="status">{msg}</div>}
       </Card>
+      {m && mine && <MakeSend tab={mine[0]} m={m} reload={make.reload} go={go} />}
       {tab === 'settings' && <SettingsTab go={go} />}
       {tab === 'brands' && <BrandsTab go={go} />}
       {tab === 'promotions' && <><PromoSummary /><PromotionsTab go={go} /></>}
@@ -100,6 +106,8 @@ function SettingsTab({ go }: { go: Go }) {
     {d.newLooks ? <Card title="Our own products">
       <p className="note">New looks, new places and products start off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls or payments. Sign-in takes our own promotions only, below the form.</p>
       <div className="row"><Toggle on={!!d.ownDirect} label="Publish our own at once" onClick={() => put({ ownDirect: !d.ownDirect })} /><span>Publish our own promotions at once, without a second reviewer</span></div>
+      <div className="row"><Toggle on={!!d.tapResults} label="Count what happens after a tap" onClick={() => put({ tapResults: !d.tapResults })} /><span>Count what happens after a tap: stayed five seconds, opened a business account, joined on the website</span></div>
+      <div className="row"><Toggle on={!!d.appCheck} label="Check for our own apps on the phone" onClick={() => put({ appCheck: !d.appCheck })} /><span>Check if our own apps are on the phone. Only for people who allow personal ads, and only in the new app</span></div>
       <div className="row"><Toggle on={!!d.notInterested} label="Not interested ends it" onClick={() => put({ notInterested: !d.notInterested })} /><span>“Not interested” ends a promotion for that person for good</span></div>
       {([['Looks', 'looks', d.newLooks.map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Places', 'places', (d.allPlaces ?? []).map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Products', 'products', d.productList ?? []]] as const).map(([l, k, xs]) => <div key={k}><b className="small">{l}</b>
         <div className="row wrap">{xs.map(x => { const on = d[k]?.[x.id] ?? (k === 'places' && !d.newPlaces?.includes(x.id)); return <span key={x.id} className="row"><Toggle on={on} label={x.name} onClick={() => put({ [k]: { [x.id]: !on } })} />{x.name}</span>; })}</div></div>)}
@@ -132,7 +140,8 @@ function BrandsTab({ go }: { go: Go }) {
               {x.status === 'active' ? 'Archive' : 'Restore'}</button> <button className="btn sm ghost" onClick={() => setOpen(open === x.id ? '' : x.id)}>Staff and drops</button></td></tr>)}
         </tbody></table>}</Gate>
     </Card>
-    {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}</>;
+    {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}
+    <BrandCross /></>;
 }
 
 const EMPTY_PROMO = { brandId: '', channel: 'card', klass: 'official', title: '', text: '', format: 'card', modules: ['glow'], surfaces: ['home'], media: null as PromoFull['media'] };
@@ -184,7 +193,7 @@ function Detail({ id, version, go, reload }: { id: string; version: number; go: 
   return <Gate rs={[v, r]}>{() => <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
     <div><b className="small">Reach (accounts / devices)</b>
       {Object.keys(r.data!.byType).length === 0 ? <p className="muted small">Not served yet.</p> :
-        <ul>{Object.entries(r.data!.byType).map(([t, n]) => <li key={t}>{t}: {n.events} events · {n.accounts} accounts · {n.devices} devices</li>)}</ul>}</div>
+        <>{r.data!.people ? <p>{reachLine(r.data!.people)}</p> : null}<ul>{Object.entries(r.data!.byType).map(([t, n]) => <li key={t}>{t}: {n.events} events · {n.accounts} accounts · {n.devices} devices</li>)}</ul></>}</div>
     <div><b className="small">History</b><ul>{v.data!.map((x, i) => <li key={i}>v{x.version} {x.action} by {x.by} · {when(x.at)}{x.note && ` — ${x.note}`}
       {x.version < version && x.action !== 'rollback' && <button className="btn sm ghost" onClick={() => go(() => api(`/admin/promotions/${id}/rollback`, { method: 'POST', body: { version: x.version } }), `Rolled back to v${x.version} (back in review)`, reload)}>Roll back</button>}</li>)}</ul></div>
   </div>}</Gate>;

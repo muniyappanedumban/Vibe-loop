@@ -13,7 +13,7 @@ import { useSimple } from '../lib/simple';
 import type { IconName } from '../components/Icon';
 
 export function ProfileTools({ navigation }: any) {
-  const moneyOn = useMoney(), adsOn = useMoney('ads'); const f = useConfig(s => s.cfg.features) as any;
+  const moneyOn = useMoney(undefined, 'product'), adsOn = useMoney('ads', 'ad_topup'); const f = useConfig(s => s.cfg.features) as any;
   const personas = useFeature('personas'), reel = useFeature('lifeReel'), learnA = useSwitch('learnRoute'), learnB = useSwitch('learnRouteMobile');
   const spark = useConfig(c => (c.cfg as any).addons?.glow?.dailySpark) !== false; const on = online();
   const simple = useSimple(); const [more, setMore] = React.useState(false); const show = (r: string) => shownInTools(r, simple, more);

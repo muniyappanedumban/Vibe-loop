@@ -73,6 +73,8 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     if (own := own_names(db, cfg.get("features") or {})): cfg = {**cfg, "ownNames": own}
     from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
+    from . import money_pauses as MPs      # Z2: which payments this person sees, and nothing else
+    cfg = {**cfg, "pay": MPs.public(db, u)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
@@ -129,7 +131,7 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
     if not h: raise HTTPException(404, "No such change for this layer")
     SG.hold_settings(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
-    SG.check(db, a, layer_key, before, target, was)
+    SG.check(db, a, layer_key, before, target, was); _shop_ready(db, layer_key, before, target)
     if target is None and layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
     if target is not None and (err := R.validate_layer(layer_key, target, R.layers(db))): raise HTTPException(400, f"Can't roll back: {err}")
     if (g := CA.gate(db, a, layer_key, before, target, f"back to before v{version}")): return g
@@ -144,6 +146,15 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
 def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20), why: str | None = Query(None, max_length=300)):
     return save_layer(db, a, layer_key, override, was, why=(why or "").strip())
 
+def _shop_ready(db: Session, layer_key: str, before: dict | None, after: dict | None) -> None:
+    """A part of the shop is turned on only when what it waits for is filled in (shop_opening.py)."""
+    from .shop_opening import refuse
+    refuse(db, layer_key, before, after)
+    from .rji_pictures import may_turn_on
+    may_turn_on(db, before, after)
+    from . import join_fee
+    join_fee.may_turn_on(db, before, after); join_fee.turned_off(db, layer_key, before, after)
+
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
     """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
     SG.hold_settings(db)
@@ -151,12 +162,13 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
         uid = layer_key[5:]
         if not db.get(M.User, uid): raise HTTPException(404, "No such person")
-        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, layer_key, mine.value if mine else None, override, was)
+        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, layer_key, mine.value if mine else None, override, was); _shop_ready(db, layer_key, mine.value if mine else None, override)
         db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
         if commit: db.commit()
         return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    _shop_ready(db, layer_key, before, override)
     if not asked_by:
         SG.check(db, a, layer_key, before, override, was)
         if (g := CA.gate(db, a, layer_key, before, override, why)): return g
@@ -189,7 +201,7 @@ def remove_layer(db: Session, a: M.User, layer_key: str) -> dict:
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
-    before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    before = r.value; __import__("app.join_fee", fromlist=["x"]).turned_off(db, layer_key, before, None); db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
 def preview(country: str = "IN", slab: str | None = None, lang: str = "en", zone: str = Query("", max_length=60), platform: Literal["", "android", "ios", "web"] = "",

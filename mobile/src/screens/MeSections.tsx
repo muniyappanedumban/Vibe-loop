@@ -38,10 +38,24 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'CityMap', label: 'City view', sub: 'Public places on a map', icon: 'layers', needs: 'travelMap' },
     { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
+    { route: 'ShopCorner', label: 'My shop corner', sub: 'Your product and your picks from other shops', icon: 'gift', needs: 'shopCreators' },
+    { route: 'ShopBook', label: 'Book a visit', sub: 'Choose a store and a free time', icon: 'calendar', needs: 'shopBookings' },
+    { route: 'HomeServices', label: 'Home services', sub: 'Home helpers, cooks and tour guides', icon: 'home', needs: 'shopHome' },
+    { route: 'ShopPrint', label: 'Print and Xerox', sub: 'Send a file to a store, collect the pages', icon: 'book', needs: 'shopPrint' },
     { route: 'OneTap', label: 'One Tap', sub: 'Ask a shop: flights, hotels, grocery, gifts and more', icon: 'bolt', needs: 'oneTapFlights|oneTapHotels|oneTapGrocery|oneTapGifts|oneTapParcel|oneTapDeals' },
+    { route: 'MyWork', label: 'My work', sub: 'Your days, leave and tasks with your brand', icon: 'calendar', needs: 'employees' },
+    { route: 'Institutions', label: 'Colleges and training', sub: 'Join your college or training place', icon: 'book', needs: 'institutions' },
     { route: 'MyDay', label: 'My Day', sub: 'Your health notes stay on this phone', icon: 'calendar', needs: 'myDay' },
     { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
+    { route: 'ShopHome', label: 'VIBE STORE', sub: 'Products, food and shops near you', icon: 'shop', needs: 'shop' },
+    { route: 'LiftGo', label: 'Go', sub: 'Lifts with people going your way', icon: 'pin', needs: 'lift' },
+    { route: 'OwnApp', label: 'Our other apps', sub: 'Food and rides: choose what you see', icon: 'bolt', needs: 'ownApps' },
+    { route: 'FamilyPeople', label: 'My family', sub: 'People who said yes, and what each one shares', icon: 'heart', needs: 'familyPeople' },
+    { route: 'ShopOrders', label: 'My orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
+    { route: 'MyBills', label: 'My bills', sub: 'Our apps and the shop, month by month', icon: 'cash', needs: 'ownBills' },
+    { route: 'Transactions', label: 'Transactions', sub: 'Every payment with its bill', icon: 'cash', needs: 'transactions' },
+    { route: 'MyMoney', label: 'My money', sub: 'What comes in and goes out, limits, bills to pay', icon: 'wallet', needs: 'moneyBook' },
     { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
     { route: 'BusinessHub', label: 'Business', sub: 'Everything for your shop or service', icon: 'shop', needs: 'loopvibBusiness' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
@@ -121,10 +135,11 @@ export function MeSection({ navigation, route }: any) {
 export function Saved({ navigation, route }: any) {
   const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
   const seen = useConfig(s => (s.cfg.features as any).watchHistory === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
+  const carry = useConfig(s => (s.cfg.features as any).continueWatching === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
   const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>('stacks');
-  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
+  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen || carry ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
   if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
-  if (tab === 'watched' && seen) return <Watched navigation={navigation} topSlot={tabs} />;
+  if (tab === 'watched' && (seen || carry)) return <Watched navigation={navigation} topSlot={tabs} seen={seen} carry={carry} />;
   return tab !== 'quick' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };

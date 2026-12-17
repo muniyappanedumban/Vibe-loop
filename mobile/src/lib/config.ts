@@ -1,3 +1,4 @@
+import { rememberWords } from './buttons';
 import { lensWith } from './recipe';
 // Server-driven app config: nav bars, modules, screens, features, limits and UI language come from GET /app-config.
 // The last good config is cached so the app still renders offline; built-in defaults apply before first fetch.
@@ -11,6 +12,7 @@ import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
 import { skyCopy, skyPacked } from './skyCopy';
 import { setSides } from './sides';
+import { setPayShown } from './payKinds';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -18,9 +20,11 @@ export type AppConfig = {
   modules: { social: boolean; chat: boolean }; nav: { social: NavItem[]; chat: NavItem[] };
   screens: Record<string, boolean>; features: Record<string, boolean>; limits: Record<string, number>; fees: { platformFee: number };
   /** User App Settings (admin → User App Settings). Optional so older cached configs still type-check. */
+  /** Single buttons the admin switched off (lib/buttons.ts). */ buttons?: import('./buttons').ButtonCfg;
   defaults?: UserAppDefaults; access?: UserAppAccess;
   /** APPEAR-2: admin-controlled light/dark/system per module, chat wallpapers, keyboard look. */
   appearance?: AppearanceCfg;
+  /** Kinds of payment open for this person (lib/payKinds.ts). Missing = none. */ pay?: { shown: string[]; minutes?: Record<string, number>; see?: string[] };
   languages: { default: string; available: string[]; strings: Record<string, string> }; theme?: import('../theme/applyTheme').Theme; banner: { id: string; text: string; tone?: string; suggestLang?: string } | string | null;
 };
 export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'gradient' | 'photo' | 'dark' | 'filter'; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -63,7 +67,7 @@ export const langNeedsReview = (l: string) => { const m = (useConfig.getState().
 
 type S = { cfg: AppConfig; loadedAt: number | null; error: string | null };
 export const useConfig = create<S>()(persist((): S => ({ cfg: DEFAULT_CONFIG, loadedAt: null, error: null }), { name: 'vibeloop-config', storage: createJSONStorage(() => AsyncStorage) }));
-useConfig.subscribe(s => setSides(s.cfg.modules));   // Glow or Hush switched off by the admin: rows and tiles of that side go too
+useConfig.subscribe(s => { setSides(s.cfg.modules); setPayShown(s.cfg); });   // Glow or Hush switched off by the admin: rows and tiles of that side go too
 export function loadConfig(): Promise<void> { return require('./sharedGet').sharedGet('app-config', loadConfigNow, 0); }   // 0: share only while in flight, so a foreground or admin-change reload always fetches   // launch + sign-in hydration asked twice at once: one fetch
 async function loadConfigNow() {
   try { const lang = useConfig.getState().cfg.resolvedFor.lang;
@@ -82,17 +86,18 @@ export const langPacksOn = (features: Record<string, unknown> | undefined | null
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
 export { langsFirst } from './langsFirst';
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
-const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
+const packText = (cfg: AppConfig, key: string, en?: string): string | undefined => { const v = fromPack(cfg, key); if (en && v !== undefined && cfg.buttons) rememberWords(v, en); return v; };
+const fromPack = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 const NO_STRINGS: Record<string, string> = {};
 /** The pack strings to use (empty while R100 English-only is on). The ONLY way screens may read pack text (test/r100EnglishOnly). */
 export const useStrings = (): Record<string, string> => useConfig(s => (langPacksOn(s.cfg.features as any) ? s.cfg.languages?.strings ?? NO_STRINGS : NO_STRINGS));
 export const useShownLang = (): string => useConfig(s => shownLang(s.cfg));
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
 /** One text as shown. While Skyline is ON the coined words in it become the plain names (lib/skyCopy.ts), here, so every screen says the same. */
-const said = (cfg: AppConfig, key: string, fallback: string): string => { const p = packText(cfg, key);
+const said = (cfg: AppConfig, key: string, fallback: string): string => { const p = packText(cfg, key, fallback);
   if (cfg.features?.skyline !== true) return p ?? fallback;
-  const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) return skyPacked(p!, cfg.languages.strings);
-  let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } return v; };
+  const id = p === undefined || shownLang(cfg) === 'en' ? p ?? fallback : null; if (id === null) { const q = skyPacked(p!, cfg.languages.strings); if (cfg.buttons) rememberWords(q, fallback); return q; }
+  let v = plainSaid.get(id); if (v === undefined) { v = skyCopy(id); if (plainSaid.size < 8000) plainSaid.set(id, v); } if (cfg.buttons) rememberWords(v, fallback); return v; };   // buttons on/off go by the English words
 const plainSaid = new Map<string, string>();      // the texts of the app are fixed, so each is worked out once
 export const t = (key: string, fallback: string) => said(useConfig.getState().cfg, key, fallback);
 export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => said(cfg, key, fallback); };

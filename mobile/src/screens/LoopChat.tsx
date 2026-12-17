@@ -6,7 +6,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, useToast } from '../components/UI';
 import { withVault } from '../components/VaultGate';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
+import { listLine } from '../lib/chatActs';
 import { absUrl } from '../chat/media';
 import { confirm } from '../lib/dialog';
 
@@ -43,6 +44,8 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
   const [d, setD] = useState<List | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [about, setAbout] = useState(''); const [who, setWho] = useState<string[]>([]); const [days, setDays] = useState(0); const [why, setWhy] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<{ id: string; name: string }[] | null>(null); const [file, setFile] = useState<string | null>(null);      // a file that is in this chat already
+  const lineOn = useConfig(s => (s.cfg.features as any).listPerson === true) && tasks, [line, setLine] = useState(''), [exact, setExact] = useState<number | null>(null), [asks, setAsks] = useState<string | null>(null); const mineId = useSession(s => s.activeId);      // listPerson (OFF): one line fills the form
+  const read = (x: string) => { setLine(x); const r = listLine(x, d?.members ?? [], mineId ?? '', Date.now()); setTitle(r.title); setWho(r.who ? [r.who] : mineId && !r.asks && x.trim() ? [mineId] : []); setExact(r.dueAt); setDays(0); setAsks(r.asks); };
   const choose = () => run(async () => { const xs = await Promise.all((['files', 'media'] as const).map(k => call<{ items: any[] }>('GET', `/conv/${cid}/media?kind=${k}&limit=20`)));
     setFiles(xs.flatMap(x => x.items).map(m => ({ id: m.id, name: m.attachment?.name || m.caption || new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) }))); });
   const load = useCallback(() => { setErr(''); call<List>('GET', `/loop-chat/${cid}/${kind}`).then(setD).catch(e => setErr(e.message)); }, [cid, kind]);
@@ -50,8 +53,8 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
   const run = async (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await f(); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const pick = (id: string) => setWho(w => tasks ? [id] : w.includes(id) ? w.filter(x => x !== id) : [...w, id].slice(0, 5));
   const add = () => run(async () => {
-    await call('POST', `/loop-chat/${cid}/${kind}`, { title: title.trim(), about: about.trim(), ...(tasks ? { who: who[0], dueAt: days ? Date.now() + days * DAY : null } : { reviewers: who, fileId: file }) });
-    setTitle(''); setAbout(''); setWho([]); setDays(0); setFile(null); setFiles(null);
+    await call('POST', `/loop-chat/${cid}/${kind}`, { title: title.trim(), about: about.trim(), ...(tasks ? { who: who[0], dueAt: exact ?? (days ? Date.now() + days * DAY : null) } : { reviewers: who, fileId: file }) });
+    setLine(''); setExact(null); setAsks(null); setTitle(''); setAbout(''); setWho([]); setDays(0); setFile(null); setFiles(null);
   });
   const act = (r: Rec, body: object) => run(() => call('POST', `/loop-chat/${kind}/${r.id}`, body));
   const again = (r: Rec) => { setTitle(r.title); setAbout(r.about); setWho(r.people.flatMap(p => p.user && d?.members.some(m => m.id === p.user!.id) ? [p.user.id] : [])); show($t(K + 'copied', 'Copied to the form at the top')); };
@@ -60,11 +63,13 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
     <Header title={tasks ? $t(K + 'tasks', 'Tasks') : $t(K + 'approvals', 'Approvals')} sub={tasks ? $t(K + 'tasks_sub', 'Who does what, and by when') : $t(K + 'approvals_sub', 'Ask people here to approve something')} />
     {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>
       <Card>
+        {lineOn ? <><Field label={$t(K + 'in_a_line', 'In one line')} value={line} onChangeText={read} maxLength={160} placeholder={$t(K + 'in_a_line_eg', 'Power bank, for Arjun, by Friday')} />
+          <Text style={[T.small, { marginBottom: S.md }]} accessibilityLiveRegion="polite">{asks ? $t(K + 'who_is', 'Who is {w}? Choose below.').replace('{w}', asks) : exact ? $t(K + 'by_day', 'By {d}').replace('{d}', new Date(exact).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : $t(K + 'line_how', 'Write a name and a day: it goes to that person.')}</Text></> : null}
         <Field label={tasks ? $t(K + 'new_task', 'New task') : $t(K + 'new_request', 'New request')} value={title} onChangeText={setTitle} maxLength={120} />
         <Field label={$t(K + 'about', 'Details (optional)')} value={about} onChangeText={setAbout} maxLength={600} multiline />
         <Text style={[T.small, { marginBottom: 6 }]}>{tasks ? $t(K + 'who', 'Who does it') : $t(K + 'reviewers', 'Reviewers, in order')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{d.members.map(m => <Chip key={m.id} label={!tasks && who.includes(m.id) ? `${who.indexOf(m.id) + 1}. ${m.name}` : m.name} active={who.includes(m.id)} onPress={() => pick(m.id)} />)}</View>
-        {tasks ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([[0, $t(K + 'no_date', 'No date')], [1, $t(K + 'day', 'In 1 day')], [3, $t(K + 'days3', 'In 3 days')], [7, $t(K + 'week', 'In 1 week')]] as const).map(([n, l]) => <Chip key={n} label={l} active={days === n} onPress={() => setDays(n)} />)}</View> : null}
+        {tasks ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([[0, $t(K + 'no_date', 'No date')], [1, $t(K + 'day', 'In 1 day')], [3, $t(K + 'days3', 'In 3 days')], [7, $t(K + 'week', 'In 1 week')]] as const).map(([n, l]) => <Chip key={n} label={l} active={days === n && !exact} onPress={() => { setExact(null); setDays(n); }} />)}</View> : null}
         {tasks ? null : !files ? <Btn small kind="ghost" title={$t(K + 'attach', 'Attach a file from this chat')} disabled={busy} onPress={choose} style={{ marginBottom: S.md }} />
           : !files.length ? <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'no_files', 'There are no files in this chat yet.')}</Text>
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{files.map(f => <Chip key={f.id} label={f.name.slice(0, 40)} active={file === f.id} onPress={() => setFile(file === f.id ? null : f.id)} />)}</View>}

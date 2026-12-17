@@ -110,9 +110,9 @@ def wallpaper_ok(cfg: dict, value: str | None, owner_media: bool) -> str | None:
         if not p: return "Unknown wallpaper"
         return None if kinds.get(p["kind"], True) else "That wallpaper style is turned off"
     if kind == "color": return None if HEX.match(arg) and kinds.get("color", True) else "Colour wallpapers need #RRGGBB (or are turned off)"
-    if kind == "personal":
+    if kind in ("personal", "video"):
         if not kinds.get("personal", True): return "Personal photo wallpapers are turned off"
-        return None if MEDIA.match(arg) and owner_media else "Use a photo you uploaded"
+        return None if MEDIA.match(arg) and owner_media else "Use a video you uploaded" if kind == "video" else "Use a photo you uploaded"
     return "wallpaper is none | preset:<id> | color:#RRGGBB | personal:/media/…"
 
 

@@ -298,6 +298,7 @@ def purge_expired(db: Session) -> int:
     n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount
     db.execute(delete(M.KV).where(M.KV.ns == FOLLOW, M.KV.key.not_in(select(LeadResponse.id))))      # a follow-up goes with its answer
     db.execute(delete(M.KV).where(M.KV.ns == REVEAL, M.KV.key.not_in(select(LeadResponse.id))))      # L1452: a reveal goes with its answer
+    db.execute(delete(M.KV).where(M.KV.ns == "leadmore", M.KV.key.not_in(select(LeadResponse.id))))      # tags and tasks go with their answer
     db.commit(); return n or 0
 
 
@@ -355,6 +356,7 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
     r = db.get(LeadResponse, rid, with_for_update=True, populate_existing=True)
     if not r: raise HTTPException(404, "Response not found")
     if b.status and r.status == "disputed": raise HTTPException(409, "Our team is checking this answer: its status changes when they decide")
+    was, back = (r.status, r.assignee), False
     if b.assignee is not None:
         who = db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))) if b.assignee else None
         if b.assignee and (not who or who not in team(db, f.owner_id)): raise HTTPException(404, "Assign it to yourself or someone in your business team")
@@ -365,7 +367,7 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
         if who and r.status == "new" and not b.status: r.status = "assigned"
     if b.status: r.status = b.status
     if b.status in LB_REJECTED and r.user_id:      # turned down: a paid applicant fee goes back
-        from . import lead_billing as LB; LB.refund_fee(db, r.user_id, f.id, "the application was turned down")
+        from . import lead_billing as LB; back = LB.refund_fee(db, r.user_id, f.id, "the application was turned down") is not None
     if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
         r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)
     if b.followUpAt is not None:
@@ -373,6 +375,7 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
         if b.followUpAt == 0:
             if k: db.delete(k)
         else: db.merge(M.KV(ns=FOLLOW, key=r.id, value={"at": b.followUpAt, "form": f.id}))
+    from . import lead_more; lead_more.moved(db, f, r, was, back)      # so this step can be undone
     audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
     return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note, "followUpAt": (b.followUpAt or None) if b.followUpAt is not None else follow_ups(db, [r.id]).get(r.id)}
 
@@ -382,6 +385,7 @@ def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: S
     _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r)
     if (k := db.get(M.KV, (FOLLOW, rid))): db.delete(k)
     if (k := db.get(M.KV, (REVEAL, rid))): db.delete(k)      # L1452
+    from . import lead_more; lead_more.gone(db, rid)
     audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
 
 @router.get("/lead-forms/{fid}/export.csv")

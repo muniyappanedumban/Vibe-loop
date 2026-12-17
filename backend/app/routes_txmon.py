@@ -18,11 +18,13 @@ FIN = perm("finance")
 STUCK_MS = 3_600_000  # created and unpaid for over an hour
 
 
-def _q(status, provider, kind, q, frm, to, test):
+def _q(status, provider, kind, q, frm, to, test, way=None, plan=None):
     s = select(M.Order)
     if status: s = s.where(M.Order.status == status)
     if provider: s = s.where(M.Order.provider == provider)
     if kind: s = s.where(M.Order.kind == kind)
+    if plan: s = s.where(M.Order.kind == "subscription", M.Order.ref_id == plan)
+    if way: s = s.where(M.Order.id.in_(select(M.KV.key).where(M.KV.ns == "payhow", M.KV.value["way"].as_string() == way)))
     if test is not None: s = s.where(M.Order.test_mode == test)
     if frm: s = s.where(M.Order.at >= frm)
     if to: s = s.where(M.Order.at < to)
@@ -49,27 +51,44 @@ def stages(db: Session, rows: list[M.Order]) -> dict[str, str]:
     return {o.id: "disputed" if o.id in disputed else "partly_refunded" if o.status == "paid" and o.id in back else o.status for o in rows}
 
 Filters = dict(status=Query(None, max_length=12), provider=Query(None, max_length=12), kind=Query(None, max_length=12), q=Query(None, max_length=80),
-               frm=Query(None, alias="from", ge=0), to=Query(None, ge=0), testMode=Query(None))
+               frm=Query(None, alias="from", ge=0), to=Query(None, ge=0), testMode=Query(None), way=Query(None, max_length=40), plan=Query(None, max_length=80))
 
 @router.get("/admin/money/orders")
 def orders(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
-           frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"],
+           frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
            limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0, le=100_000), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    s = _q(status, provider, kind, q, frm, to, testMode)
+    s = _q(status, provider, kind, q, frm, to, testMode, way, plan)
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(M.Order.at.desc()).limit(limit).offset(offset)).all()
     st = stages(db, rows)
     how = hows(db, [o.id for o in rows])
     return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {})} for o in rows]}
 
+@router.get("/admin/money/orders-by")
+def orders_by(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
+              frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
+              a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """The orders of the list, counted by gateway, by way to pay, by what was bought, by plan and by day (India time): how many were started, how many were paid, and the money of the paid ones."""
+    o = _q(status, provider, kind, q, frm, to, testMode, way, plan).subquery(); paid = o.c.paid_at.is_not(None)      # later given back: it was still paid
+    from sqlalchemy import desc
+    def by(key, src=o, n=200, newest=False):
+        k = key.label("k"); c = func.count()
+        rows = db.execute(select(k, c, func.count().filter(paid), func.coalesce(func.sum(o.c.amount).filter(paid), 0)).select_from(src).group_by("k").order_by(desc("k") if newest else c.desc()).limit(n)).all()
+        return [{"key": x, "orders": int(t), "paid": int(p), "paidRate": round(p / t, 4), "value": int(v)} for x, t, p, v in rows]
+    how = o.outerjoin(M.KV, (M.KV.ns == "payhow") & (M.KV.key == o.c.id)); subs = o.c.kind == "subscription"
+    from sqlalchemy import case
+    plans = [x for x in by(case((subs, o.c.ref_id))) if x["key"]]; names = dict(db.execute(select(M.Plan.id, M.Plan.name).where(M.Plan.id.in_([x["key"] for x in plans]))).all()) if plans else {}
+    return {"gateway": by(o.c.provider), "way": by(M.KV.value["way"].as_string(), how), "kind": by(o.c.kind), "plan": [{**x, "name": names.get(x["key"], x["key"])} for x in plans],
+            "day": by(func.to_char(func.timezone("Asia/Kolkata", func.to_timestamp(o.c.at / 1000.0)), "YYYY-MM-DD"), n=92, newest=True)}
+
 @router.get("/admin/money/orders.csv")
 def orders_csv(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],
-               frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"],
+               frm: int | None = Filters["frm"], to: int | None = Filters["to"], testMode: bool | None = Filters["testMode"], way: str | None = Filters["way"], plan: str | None = Filters["plan"],
                a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     buf = io.StringIO(); w = csv.writer(buf); cols = ["id", "userId", "creatorId", "kind", "amount", "currency", "provider", "providerRef", "status", "fee", "testMode", "at", "paidAt"]
     from .csv_safe import row as safe
     w.writerow(cols)
-    for o in db.scalars(_q(status, provider, kind, q, frm, to, testMode).order_by(M.Order.at.desc()).limit(50_000)):
+    for o in db.scalars(_q(status, provider, kind, q, frm, to, testMode, way, plan).order_by(M.Order.at.desc()).limit(50_000)):
         r = row(o); w.writerow(safe(r[c] for c in cols))
     audit(db, a.handle, "money.orders.export", f"status={status} provider={provider} q={q}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="orders.csv"'})
@@ -120,6 +139,18 @@ def _events(db: Session, frm: int, to: int, kinds: tuple, test: bool, *cols):
     q = select(*cols).select_from(SubEvent).join(M.Subscription, M.Subscription.id == SubEvent.sub_id).outerjoin(M.Order, M.Order.id == M.Subscription.order_id)
     return db.execute(q.where(SubEvent.at >= frm, SubEvent.at < to, SubEvent.kind.in_(kinds), func.coalesce(M.Order.test_mode, False) == test).order_by(SubEvent.at.desc()).limit(ROWS + 1)).all()
 
+def look(db: Session, since: int, most: int = 50) -> list[dict]:
+    """Payments a person has to look at (pay_orders.alert): maybe paid twice, paid too little, no clear answer. Gone from here once the money went back or the order was closed without a payment."""
+    from .pay_orders import NS
+    from .routes_recon import refunded_sum
+    out = []
+    for o, r in db.execute(select(M.Order, M.KV).join(M.KV, (M.KV.ns == NS) & (M.KV.key == M.Order.id)).where(M.Order.at >= since).order_by(M.Order.at.desc()).limit(1000)):
+        why = (r.value or {}).get("alerts") or []
+        if not why or o.status in ("failed", "expired", "cancelled", "refunded") or o.status == "paid" and refunded_sum(db, o.id) >= o.amount: continue
+        out.append({"id": o.id, "kind": o.kind, "amount": o.amount, "status": o.status, "at": o.at, "testMode": bool(o.test_mode), "twice": any("refund" in w for w in why), "why": why[-1]})
+        if len(out) >= most: break
+    return out
+
 @router.get("/admin/money/health")
 def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Per provider over the window: orders by status, paid share, paid value, and unpaid orders older than an hour;
@@ -139,4 +170,4 @@ def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: S
     for p in out.values():
         tot = sum(p["byStatus"].values()); p["total"] = tot
         p["paidRate"] = round(p["byStatus"].get("paid", 0) / tot, 4) if tot else None
-    return {"hours": hours, "providers": out}
+    return {"hours": hours, "providers": out, "look": look(db, since)}

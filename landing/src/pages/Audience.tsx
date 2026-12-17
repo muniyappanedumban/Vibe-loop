@@ -1,8 +1,9 @@
 import { Icon } from '../components/Icon';
-import { On, pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
+import { On, pathHidden, payShown, sectionOff, useSiteLook, useSiteOpen } from '../lib/siteLook';
+import { Questions, ShortAnswer } from '../components/Answers';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
-import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual, SiteLink } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Visual, SiteLink } from '../components/ui';
 
 type Item = { icon: string; title: string; body: string; to?: string };
 function ItemGrid({ items: all }: { items: Item[] }) {
@@ -33,9 +34,10 @@ export function Creators() {
           </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new test in LoopVib: title, opening hook, template, group size and minimum score' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/app/make-light.jpg', alt: 'The New post screen in LoopVib: a post, a Thought or a story' }} eager className="phone--sm" />
         </div>
       </section>
+      <ShortAnswer path="/creators" />
       <section className="section section--alt" aria-labelledby="ct">
         <div className="container">
           <H2 id="ct">Your creator toolkit</H2>
@@ -49,42 +51,20 @@ export function Creators() {
           ]} />
         </div>
       </section>
-      <section className="section" aria-labelledby="cscreens">
-        <div className="container">
-          <H2 id="cscreens">A creator's day in LoopVib</H2>
-          <ShotGallery items={[
-            { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: '2. Test it', tag: 'Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
-            { file: 'drift', title: '3. Get discovered', tag: 'Find', icon: 'glow', caption: 'Released to Glow and Find.', to: '/features/glow' },
-            { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and voice replies.', to: '/features/echo' },
-          ]} />
-        </div>
-      </section>
-
       <section className="section section--alt" aria-labelledby="promise">
         <div className="container container--narrow stack">
           <H2 id="promise">Our promise to creators</H2>
           <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, followers or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
-      <On part="faq">
-      <section className="section" aria-labelledby="cfaq">
-        <div className="container container--narrow">
-          <H2 id="cfaq">Creator questions</H2>
-          <Faq items={[
-            { q: 'Do I need a special account to be a creator?', a: <p>No. Every LoopVib account can post, use drafts and collaborate.</p> },
-            { q: 'Who sees a draft I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
-            { q: 'Can I keep my work life separate?', a: <p>Yes — use Facets to show a work face to people on your work list and a different face to everyone else.</p> },
-          ]} />
-        </div>
-      </section>
-      </On>
+      <Questions path="/creators" title="Creator questions" />
       <CtaBand title="Start making on LoopVib." body="Create your account, then open drafts." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
 }
 
 export function Business() {
+  const look = useSiteLook();
   return (
     <>
       <Crumbs trail={[{ label: 'Business' }]} />
@@ -99,9 +79,10 @@ export function Business() {
         </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a local group in LoopVib: name, about and open or secret' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/app/ads-create-light.jpg', alt: 'Ads Manager in LoopVib: create a campaign' }} eager className="phone--sm" />
         </div>
       </section>
+      <ShortAnswer path="/business" />
       <section className="section section--alt" aria-labelledby="bhow">
         <div className="container">
           <H2 id="bhow">How businesses use LoopVib</H2>
@@ -111,23 +92,12 @@ export function Business() {
             { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on posts and videos, with both names on the work.', to: '/creators' },
             { icon: 'loops', title: 'Test before you launch', body: 'Use drafts to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
             { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Facets so customers see your work face and friends see the rest.', to: '/features/personas' },
-            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: 'Set up a business account in the app, fund an ad wallet and promote your posts — with GST invoices and lead forms.', to: '/advertisers' },
+            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: payShown(look, 'ad_topup') ? 'Set up a business account in the app, fund an ad wallet and promote your posts — with GST invoices and lead forms.' : 'Set up a business account in the app, plan campaigns and collect leads with your own forms.', to: '/advertisers' },
             { icon: 'spark', title: 'Festival posters', body: 'Make Diwali, Pongal, Onam or Eid offers and event invitations on your own photos with Festcraft.', to: '/features/festcraft' },
           ]} />
         </div>
       </section>
-      <section className="section" aria-labelledby="bscreens">
-        <div className="container">
-          <H2 id="bscreens">Set up in minutes</H2>
-          <ShotGallery items={[
-            { file: 'new-hood', title: 'Start your local group', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
-            { file: 'create-studio', title: 'Share your first post', tag: 'Posts', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: 'Test a campaign', tag: 'Drafts', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
-            { file: 'drift', title: 'Get discovered', tag: 'Find', icon: 'glow', caption: 'Found through #tags and local groups.', to: '/features/glow' },
-          ]} />
-        </div>
-      </section>
-
+      <Questions path="/business" title="Questions from businesses" />
       <CtaBand title="Let's grow together." body="Tell us about your business and what you want to achieve." primary={{ to: '/contact?topic=business', label: 'Contact our team', id: 'business_cta' }} secondary={{ to: '/advertisers', label: 'Advertising', id: 'business_ads' }} />
     </>
   );
@@ -135,6 +105,7 @@ export function Business() {
 
 export function Advertisers() {
   const look = useSiteLook(); const sky = look?.skyline === true;   // R190: the Skyline desktop pictures while the website's Skyline is on
+  const adsOpen = useSiteOpen('adsPortal'); const adsUrl = adsOpen && !sectionOff(look, 'adsWeb') ? config.adsManagerUrl : '';   // the button goes when the admin closes that website
   return (
     <>
       <Crumbs trail={[{ label: 'Advertisers' }]} />
@@ -143,10 +114,11 @@ export function Advertisers() {
         <h1>Advertising that respects the people you reach.</h1>
         <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          {config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
-          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
+          {adsUrl ? <a className="btn btn--prism" href={adsUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
+          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={adsUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
+      <ShortAnswer path="/advertisers" />
       <On part="adsWeb">
       <section className="section" aria-labelledby="aweb">
         <div className="container">
@@ -156,16 +128,15 @@ export function Advertisers() {
             {[
               ['One LoopVib account', 'Sign in with the LoopVib account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
               ['Campaigns end to end', 'Draft, pick a post or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
-              ['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.'],
+              ...(payShown(look, 'ad_topup') ? [['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.']] : []),
               ['Leads and app installs', 'Consent-based lead forms with a receipt for the person who answers, and app-install campaigns that count an install only when it is verified.'],
               ['GST invoices', 'Add your GSTIN for tax invoices with input credit. Monthly statements and invoices stay in Billing.'],
               ['Teams and agencies', 'Invite colleagues with roles, switch between the businesses you manage, and keep each client separate.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="megaphone" size={18} /> {h}</h3><p>{p}</p></article>)}
           </div>
-          <div className="grid grid--2" style={{ marginTop: 'var(--s-6)' }}>
+          <div className="grid" style={{ marginTop: 'var(--s-6)' }}>
             {[
-              ['ads-web-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
-              ['ads-web-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
+              ['ads-web-create', 'Create: ad campaign, post to Glow or app installs'],
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
                 <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
@@ -197,12 +168,13 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Ads Manager and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billing keeps your spend limit and invoices.</p></li>
+            <li><h3>Set your budget</h3><p>{payShown(look, 'ad_topup') ? 'Ads are paid from an ad wallet. You can add money once you\'re verified. Billing keeps your spend limit and invoices.' : 'Choose how much a campaign may use and for how many days. Billing keeps your spend limit and invoices.'}</p></li>
             <li><h3>Build a campaign</h3><p>Pick a post to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>
         </div>
       </section>
+      <Questions path="/advertisers" title="Questions about advertising" />
     </>
   );
 }

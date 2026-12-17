@@ -16,6 +16,7 @@ from .security import current_user
 
 router = APIRouter()
 BASE["features"].setdefault("creatorAnalytics", False)
+BASE["features"].setdefault("comparePosts", False)      # two of your own posts side by side (owner 16 Dec): the app puts two /insights answers next to each other, nothing new is counted
 BASE["features"].setdefault("audienceGrowth", False)
 WINDOWS = [("15m", 15), ("30m", 30), ("1h", 60), ("3h", 180), ("6h", 360), ("12h", 720), ("24h", 1440), ("48h", 2880), ("7d", 10080), ("30d", 43200)]
 K = 5

@@ -75,14 +75,14 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # the Free plan's core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks", "web")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks", "web", "pictures", "sites")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web", "pictures")) for k in USER_SWITCHES},
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False, "wakeWord": False, "callVoice": False, "voice247": False, "memoryDays": 0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
@@ -149,6 +149,11 @@ def emergency(db: Session) -> bool:
         return stop_row(db, KILL)
     except Exception: db.rollback(); return True
 
+def _plans_shown(db: Session, u: M.User) -> bool:
+    """RAJI's plans are named only to a person for whom paying for them is switched on (REST_23 Z2)."""
+    from .raji_paywords import shown
+    return shown(db, u, "rji")
+
 def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True, switches: bool = True) -> dict:
     """Every RAJI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
     if fid not in CATALOGUE: raise HTTPException(500, f"unknown RAJI feature {fid}")
@@ -166,8 +171,8 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
     if tier == "free":
         from .rji_plans import free_open
-        if not free_open(db, u): raise HTTPException(402, f"Choose an {NAME} plan to use {name}.")       # the admin priced Free or switched it off
-    if v == "off": raise HTTPException(403, f"{name} is not in your {NAME} plan" if fid not in (a.get("off") or []) else f"{name} is off for this account")
+        if not free_open(db, u): raise HTTPException(402, f"Choose an {NAME} plan to use {name}." if _plans_shown(db, u) else f"{name} isn't open right now.")       # the admin priced Free or switched it off
+    if v == "off": raise HTTPException(403, (f"{name} is not in your {NAME} plan" if _plans_shown(db, u) else f"{name} isn't open right now.") if fid not in (a.get("off") or []) else f"{name} is off for this account")
     if isinstance(v, int):                                                                                                          # 7 limit
         used = int(usage(db, u.id).get(fid) or 0)
         if used + (1 if count else 0) > v: raise HTTPException(429, f"Today's limit for {name} is {v}. It resets at midnight.")
@@ -283,6 +288,7 @@ def overview(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     acts = db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.action == "rji.act", M.Audit.at > now - 86_400_000)) or 0
     live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
     return {"on": live.get("rji") is True, "stopped": stopped(db), "emergency": emergency_json(db), "engines": {k: live.get(k) is True for k in ENGINES},
+            "parts": {k: live.get(k) is True for k, m in __import__("app.feature_registry", fromlist=["x"]).META.items() if m[0] == "rji"},
             "people": {"withSettings": settled, "activeToday": len(today), "paidByTier": by_tier}, "requestsToday": reqs, "actionsToday": acts, "plans": plans(db)}
 
 def emergency_json(db: Session) -> dict:

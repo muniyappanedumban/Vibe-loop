@@ -1,4 +1,5 @@
 """Security & scalability hardening: IDOR, private media, suspension, prod config, rate limits, webhook replay, caps, health."""
+import re
 import base64, hashlib, hmac, json, time
 import pytest
 from app.db import SessionLocal
@@ -61,7 +62,7 @@ def test_idor_collections_uploads_comments_circle(client, riya):
     u4 = u(client, "u4")
     col = client.post("/collections", headers=riya, json={"name": "Mine"}).json()
     assert client.post(f"/collections/{col['id']}/items", headers=u4, json={"postId": "p1"}).status_code == 404
-    assert client.delete(f"/collections/{col['id']}/items/p1", headers=u4).status_code == 404
+    gone = client.delete(f"/collections/{col['id']}/items/p1", headers=u4); assert gone.status_code == 404
     sid = client.post("/uploads", headers=riya, json={"filename": "x.pdf", "size": 10}).json()["uploadId"]
     assert client.get(f"/uploads/{sid}", headers=u4).status_code == 404
     assert client.put(f"/uploads/{sid}/chunk?offset=0", headers={**u4, "Content-Type": "application/octet-stream"}, content=b"%PDF-12345").status_code == 404
@@ -73,7 +74,7 @@ def test_idor_collections_uploads_comments_circle(client, riya):
     assert client.post("/posts/circ-h/share", headers=u4).status_code == 404
     assert client.post("/posts/circ-h/comments", headers=u(client, "u1"), json={"text": "hi"}).status_code == 200  # u1 is close
     cid = client.get("/posts/circ-h/comments", headers=riya).json()["items"][0]["id"]
-    assert client.delete(f"/comments/{cid}", headers=u4).status_code == 403
+    gone = client.delete(f"/comments/{cid}", headers=u4); assert gone.status_code == 403
     assert client.post(f"/comments/{cid}/like", headers=u4).status_code == 404
     assert "circ-h" not in {p["id"] for p in client.get("/users/usr_riya/pinned", headers=u4).json()}
 
@@ -95,8 +96,7 @@ def test_every_admin_route_is_owner_only(client, riya):
     checked = 0
     for path, ops in app.openapi()["paths"].items():  # every registered route, including included routers
         if not (path.startswith("/admin") or path == "/pages/{slug}/versions"): continue
-        url = path
-        for seg in [s for s in path.split("/") if s.startswith("{")]: url = url.replace(seg, "x1")
+        url = re.sub(r"\{[^}]*\}", "x1", path)      # "{key}.csv" keeps its ending, or the real route is never asked
         for meth in [m.upper() for m in ops]:
             res = client.request(meth, url, headers=riya, json={})
             assert res.status_code == 403, (meth, path, res.status_code)

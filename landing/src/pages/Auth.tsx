@@ -1,4 +1,5 @@
-import { pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
+import { promoSignup } from '../components/WebPromo';
+import { pathHidden, sectionOff, useSiteLook, useSiteOpen } from '../lib/siteLook';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -40,8 +41,8 @@ function NotConnected({ mode }: { mode: 'login' | 'signup' }) {
 
 /** HGV2-30: separate Hush and Glow entry points into the one signed-in web app (same account, no second login system). */
 export function WebSpaces({ only }: { only?: 'hush' | 'glow' }) {
-  const look = useSiteLook(); const spaces = ((only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[]).filter(s => !sectionOff(look, s));
-  if (!webAppLink('glow') || !spaces.length) return null;
+  const look = useSiteLook(); const open = useSiteOpen('webapp'); const spaces = ((only ? [only] : ['glow', 'hush']) as ('hush' | 'glow')[]).filter(s => !sectionOff(look, s));
+  if (!open || !webAppLink('glow') || !spaces.length) return null;
   return (
     <div className="stack" aria-label="Use LoopVib on the web">
       <p className="caption">Use LoopVib in your browser with the same account:</p>
@@ -53,13 +54,14 @@ export function WebSpaces({ only }: { only?: 'hush' | 'glow' }) {
 }
 
 export function SpaceLogin({ space }: { space: 'hush' | 'glow' }) {
+  const open = useSiteOpen('webapp');      // the web app closed in admin: no button into it
   const name = space === 'hush' ? 'Hush' : 'Glow';
   return (
     <section className="container auth-wrap">
       <div className="form-card stack">
         <h1>Log in to {name}</h1>
         <p className="lead">{space === 'hush' ? 'Your private chats, calls and local groups.' : 'Your public posts, videos and stories.'} One LoopVib account works for both.</p>
-        {webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
+        {open && webAppLink(space) ? <WebSpaces only={space} /> : <NotConnected mode="login" />}
         {pathHidden(useSiteLook(), space === 'hush' ? '/login/glow' : '/login/hush') ? null : <p className="caption">Using the other side? <SiteLink to={space === 'hush' ? '/login/glow' : '/login/hush'}>Log in to {space === 'hush' ? 'Glow' : 'Hush'}</SiteLink>.</p>}
       </div>
     </section>
@@ -171,7 +173,7 @@ export function Signup() {
       await auth.logout(r.token);
       setV(s => ({ ...s, password: '' }));
       setState({ kind: 'done', handle: r.user?.handle ?? '@' + normaliseHandle(v.handle) });
-      track({ name: 'form_result', form: 'signup', outcome: 'success' });
+      track({ name: 'form_result', form: 'signup', outcome: 'success' }); promoSignup();
     } catch (err) {
       const e = err as ApiError;      // 404: joining on the website is switched off (landingSignup)
       setState({ kind: 'error', message: e.status === 404 ? 'Joining on the website is turned off right now. Please get the LoopVib app.' : e.message });

@@ -268,6 +268,7 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     ind = _india_only(b)
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
+    from .ads_plan import opening; opening(db, u); a.at = M.now_ms()      # on the right side of the line
     db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
 
 @router.get("/business/account")
@@ -334,7 +335,7 @@ def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
 class CampaignIn(BaseModel):
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -396,7 +397,8 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 def _goals_off(db: Session) -> list:
     from .ads_goals import goals_off
-    return goals_off(policy(db))
+    from .realtime import feature
+    off = goals_off(policy(db)); return off if "word_link" in off or feature(db, None, "commentLinkAds") is True else [*off, "word_link"]
 
 
 def goal_on(db: Session, objective: str):
@@ -422,6 +424,8 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
         if not sponsorable(p, a.owner_id): raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
+        if b.objective == "word_link": from .word_link import need_set; need_set(db, b.postId, a.owner_id)
+    elif b.objective == "word_link": raise HTTPException(400, "This goal needs one of your posts")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
@@ -528,6 +532,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
+        from .campaign_budget import check_aside; check_aside(db, c, need)
         goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
@@ -797,6 +802,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
 class EventIn(BaseModel):
     type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
+    after: str = Field(default="", max_length=40)      # the video right before a full-screen ad: income.count_ad checks it
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
 @router.post("/ads/campaigns/{cid}/event")
@@ -862,6 +868,11 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
         if spent_out(db, c, now): c.status = "completed"
+        if tok.get("pl") == "flicks" and b.after:
+            from .income import count_ad
+            try:
+                with db.begin_nested(): count_ad(db, u, b.after, cost, ev.id)      # last: the rows of the engine are locked for the shortest time
+            except HTTPException: pass      # the same event at the same moment: it was counted there
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 
@@ -1253,6 +1264,16 @@ def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db
                        "Sponsored posts never use your messages, Moods, location history or anything private. They are off until you turn them on. Off, you still see sponsored posts; "
                        f"these can be {other}." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
+
+@router.get("/me/ad-preferences/hidden")
+def my_hidden_ads(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """features.adsHiddenList (OFF): the ads this person hid, newest first, so one can be shown again (DELETE /ads/{cid}/hide). Only what the
+    ad itself showed: its headline and the business's name, never the campaign's own name."""
+    from .realtime import feature
+    if feature(db, u, "adsHiddenList") is not True: raise HTTPException(404, "Not found")
+    ids = hidden_ads(u)[::-1][:50]
+    rows = {c.id: (c, a) for c, a in db.execute(select(A.Campaign, A.Advertiser).join(A.Advertiser, A.Advertiser.id == A.Campaign.advertiser_id).where(A.Campaign.id.in_(ids)))} if ids else {}
+    return {"items": [{"id": i, "title": str((rows[i][0].creative or {}).get("title") or "")[:80], "business": rows[i][1].business_name} for i in ids if i in rows]}
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

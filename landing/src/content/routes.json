@@ -1,8 +1,8 @@
 [
   {
     "path": "/",
-    "title": "LoopVib — share, chat and create with your people",
-    "description": "LoopVib is a social app crafted in Dharmapuri, Tamil Nadu: Glow for posts and discovery, Hush for private chats and calls, plus short videos, stories and local groups.",
+    "title": "LoopVib — posts, private chats and calls in one Indian app",
+    "description": "LoopVib is a social app from Tamil Nadu, India: Glow for posts and short videos, Hush for private chats and calls, plus stories, local groups and the assistant RAJI.",
     "index": true
   },
   {
@@ -13,14 +13,14 @@
   },
   {
     "path": "/features/glow",
-    "title": "Glow — posts, discovery and profiles | LoopVib",
-    "description": "Glow is LoopVib's social space: share posts, browse the Find discovery grid and choose who sees what.",
+    "title": "Glow — posts, short videos and discovery | LoopVib",
+    "description": "Glow is the public side of LoopVib: share photos, short videos, thoughts and polls, find creators and tags, and choose who sees what.",
     "index": true
   },
   {
     "path": "/features/hush",
-    "title": "Hush — private messages and calls | LoopVib",
-    "description": "Hush is LoopVib's private side: one-to-one and group chats, message requests, voice notes and voice/video calls.",
+    "title": "Hush — private chats and calls on LoopVib",
+    "description": "How Hush works: private one-to-one and group chats, message requests, voice notes, files, and voice and video calls, with your own rules for who can write to you.",
     "index": true
   },
   {
@@ -108,6 +108,102 @@
     "index": true
   },
   {
+    "path": "/features/shop",
+    "title": "VIBE STORE — shops near you, inside LoopVib",
+    "description": "VIBE STORE is the Shop in LoopVib: products, food and shops near you, one cart for several stores, and an order you can follow. Being switched on step by step.",
+    "index": true
+  },
+  {
+    "path": "/features/home-services",
+    "title": "Home services — help, cooks and guides | LoopVib",
+    "description": "Find somebody who helps in the house, cooks in your kitchen, or shows you a city, a temple or nature.",
+    "index": true
+  },
+  {
+    "path": "/features/lift",
+    "title": "Lift — share a bike, auto or car ride | LoopVib",
+    "description": "Lift brings together people who drive somewhere and people who need to get there. How it works, who can drive and how to stay safe. Being switched on step by step.",
+    "index": true
+  },
+  {
+    "path": "/features/vibe-map",
+    "title": "VibeMap — a map of India inside LoopVib",
+    "description": "VibeMap shows public places in India inside LoopVib and can keep a city on your phone for when there is no internet. Being switched on step by step.",
+    "index": true
+  },
+  {
+    "path": "/features/watch-together",
+    "title": "Watch together | LoopVib",
+    "description": "Start a party in a chat and watch the same video at the same time. Write and reply beside the video, or start a voice call while it plays.",
+    "index": true
+  },
+  {
+    "path": "/features/games",
+    "title": "Games | LoopVib",
+    "description": "Play board games and small games of our own inside LoopVib, with a friend in a chat or by yourself.",
+    "index": true
+  },
+  {
+    "path": "/features/shared-board",
+    "title": "Shared board | LoopVib",
+    "description": "People of a chat, a call or a class draw and write on one board at the same time. Good for a maths problem, a seating plan or a quick idea.",
+    "index": true
+  },
+  {
+    "path": "/features/colleges",
+    "title": "Colleges | LoopVib",
+    "description": "A college, a school or a training place can ask for its own page and look after its members in one place. Every member says yes before joining.",
+    "index": true
+  },
+  {
+    "path": "/features/pets",
+    "title": "Pet Corner | LoopVib",
+    "description": "Keep walks, vaccines, grooming and tablets in one list, get a reminder when something is due, and ask family or friends to help with the care.",
+    "index": true
+  },
+  {
+    "path": "/features/circuit-mode",
+    "title": "Circuit Mode | LoopVib",
+    "description": "Give somebody you don't know a one-time code and talk in a private chat that ends at the time you set. You don't have to share your number or your @ID.",
+    "index": true
+  },
+  {
+    "path": "/features/scam-shield",
+    "title": "Family Scam Shield | LoopVib",
+    "description": "Your phone warns you about messages that look like a scam. With one tap you can tell a person you trust that you need a second look.",
+    "index": true
+  },
+  {
+    "path": "/features/elder-mode",
+    "title": "Elder Mode | LoopVib",
+    "description": "Call, Messages, Photos and Help in large letters on one page. Nothing else is in the way.",
+    "index": true
+  },
+  {
+    "path": "/features/passport",
+    "title": "LoopVib Passport | LoopVib",
+    "description": "One passport with pages for your profile, your store, and your rides with parcels. Choose one of three designs, in light, dark or glass.",
+    "index": true
+  },
+  {
+    "path": "/features/bills",
+    "title": "Transactions and bills | LoopVib",
+    "description": "What you paid, what came back and what is still waiting, on one page.",
+    "index": true
+  },
+  {
+    "path": "/features/creator-campaigns",
+    "title": "Creator campaigns | LoopVib",
+    "description": "A brand writes down what it needs and invites creators. Both sides agree before work starts, and rate each other when it is done.",
+    "index": true
+  },
+  {
+    "path": "/features/business-api",
+    "title": "Business Messaging API | LoopVib",
+    "description": "Checked businesses get keys so that their own systems can write to customers in Hush: an order on its way, an appointment, an answer to a question.",
+    "index": true
+  },
+  {
     "path": "/products",
     "title": "Our other apps — NXA Ride rides and parcels | LoopVib",
     "description": "Other apps from the team behind LoopVib: NXA Ride for cabs, autos, bikes, EVs and parcels, and NXA Ride Partner for drivers.",
@@ -127,26 +223,26 @@
   },
   {
     "path": "/creators",
-    "title": "For creators — LoopVib",
-    "description": "LoopVib for creators: drafts, creator profiles, collaborations, vouches, Create and insights.",
+    "title": "LoopVib for creators — test, make and share",
+    "description": "Test a draft with a small group, make photos and videos, work with other creators and see how your posts do. Questions and answers for creators.",
     "index": true
   },
   {
     "path": "/business",
-    "title": "For businesses — LoopVib",
-    "description": "How local shops, studios, venues and brands use LoopVib to reach customers, build communities and work with creators.",
+    "title": "LoopVib for business — reach local customers",
+    "description": "How a shop, studio or brand uses LoopVib: posts in Glow, a local group for regulars, work with creators and adverts for one town.",
     "index": true
   },
   {
     "path": "/advertisers",
-    "title": "Advertising on LoopVib",
-    "description": "Vibe Ads: advertising on LoopVib with reviewed campaigns, no ads in private spaces and no targeting of minors or sensitive traits.",
+    "title": "LoopVib Ads Manager — advertise in your town",
+    "description": "Make and follow adverts on LoopVib: choose a goal, a place and an audience. Every campaign is looked at by staff, and there are no ads in private chats.",
     "index": true
   },
   {
     "path": "/safety",
-    "title": "Safety, privacy and wellbeing — LoopVib",
-    "description": "The controls LoopVib gives you: privacy settings, blocking, reporting, wellbeing tools, data download and account deletion.",
+    "title": "Safety and privacy on LoopVib — your controls",
+    "description": "How LoopVib keeps you safe: who can see and write to you, blocking and reporting, two-step sign-in, your data, and the numbers to call in danger.",
     "index": true
   },
   {

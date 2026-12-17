@@ -137,4 +137,40 @@ def due_loop(stop, every_sec: int = 10):
             from .live_location import sweep as places_over
             places_over(db)
         except Exception: log.exception("ended live locations failed"); db.rollback()
+        try:
+            from .shared_board import sweep as boards_over
+            boards_over(db)
+        except Exception: log.exception("old boards failed"); db.rollback()
+        try:
+            from .own_raji import sweep as lunch_asks
+            lunch_asks(db)
+        except Exception: log.exception("lunch of the day was not asked"); db.rollback()
+        try:
+            from .ring import sweep as rings_over
+            rings_over(db)
+        except Exception: log.exception("orders that ring: the clock failed"); db.rollback()
+        try:
+            from .shop_drivers import sweep as drivers_over
+            drivers_over(db)
+        except Exception: log.exception("shop drivers' clock failed"); db.rollback()
+        try:
+            from .shop_send import sweep as parcels_late
+            parcels_late(db)
+        except Exception: log.exception("courier and post: the clock failed"); db.rollback()
+        try:
+            from .own_people import sweep as lists_over
+            lists_over(db)
+        except Exception: log.exception("order together: old lists stayed"); db.rollback()
+        try:
+            from .help_now import sweep as help_over
+            help_over(db)
+        except Exception: log.exception("help in danger: the clock failed"); db.rollback()
+        try:
+            from .shop_parcels import sweep as parcels_over
+            parcels_over(db)
+        except Exception: log.exception("parcels: old addresses stayed"); db.rollback()
+        try:
+            from .shop_live import sweep as looks_over
+            looks_over(db); db.commit()
+        except Exception: log.exception("live map: old counts stayed"); db.rollback()
         finally: db.close()

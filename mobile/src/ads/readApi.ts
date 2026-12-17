@@ -11,7 +11,7 @@ const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (ad
 import type { Campaign } from './api';
 
 export type CampaignFull = Campaign & { type?: string; pricing?: string; dailyCap?: number | null; placements?: string[]; ctr?: number | null };
-export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
+export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null; valuePaise?: number | null; returnOnSpend?: number | null };
 export type Report = CampaignFull & { reach: number | null; reachNote: string; refunded: number; metricsNote: string;
   byDay: { day: string; impressions: number; clicks: number; spend: number }[] };
 export type Lead = { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string };
@@ -34,7 +34,7 @@ export const loadInvoice = (iid: string) => call<InvoiceFull>('GET', `/business/
 //   GET /learn/guides?module=glow&section=ads-learn     guides of a section; /learn/guides/{slug}?module=glow one guide
 //   GET /business/campaigns/{cid}/suggestions           {enabled, items} (enabled false while adworks.ai is off)
 export type CreativeRow = { id: string; title?: string; headline?: string; kind?: string; format?: string; status: string; at: number };
-export type Billing = { wallet: number; spendable: number; spentThisMonth?: number; spendLimitMonth?: number | null; limitLeft?: number | null;
+export type Billing = { wallet: number; spendable: number; setAside?: number; freeForNew?: number; spentThisMonth?: number; spendLimitMonth?: number | null; limitLeft?: number | null;
   creditLimit?: number; gstOn: boolean; gstin?: string };
 export type LibraryAd = { campaignId: string; sponsor: string; verified: boolean; running: boolean; startAt: number; endAt: number;
   impressionsRange?: string | null; spendRange?: string | null; creatives: { headline?: string; title?: string; body?: string }[] };

@@ -20,7 +20,9 @@ NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "o
                   "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp",
                   "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius",
                   "landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps",
-                  "adworks.newCampaigns", "adworks.walletTopup", "skyline", "adminNav20", "accountTypes"}   # adminNav20: numbered admin sidebar, ON by the owner 12 Dec (redesign preview)     # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
+                  "adworks.newCampaigns", "adworks.walletTopup", "skyline", "adminNav20", "accountTypes",
+                  "hideOffButtons"}   # hideOffButtons: ON by the owner, 16 Dec, said many times: a button of an OFF part is not shown (it shows nothing new)
+                    # adminNav20: numbered admin sidebar, ON by the owner 12 Dec (redesign preview)     # 12 Dec: two released Ads Manager actions got their own switch; Skyline ON by the owner   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
     admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
     both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock
@@ -34,9 +36,11 @@ RELEASED_MOTIONS = set("""
 # R184 items 2 and 3 (vibeloop1): released surfaces, ON on purpose. The switch only lets admin turn them off.
 R184_RELEASED = {"downloadOwnOriginal", "downloadOthers", "postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # downloadOwnOriginal, downloadOthers: two halves of what mediaDownloads (OFF) already allowed. reason: released surface; the switch only lets admin turn it off
 
+from app import money_pauses as MP  # noqa: E402
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
-    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED
+    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED | {f"pay_{k}" for k in MP.KINDS}      # owner 17 Dec: each kind is ON under the main switch `payments`, and that is OFF
+    assert CR.BASE["features"][MP.MAIN] is False
     assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"
     assert sorted(on - want) == [], "new features start OFF"
 

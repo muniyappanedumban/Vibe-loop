@@ -4,6 +4,22 @@ is not plainly known to both."""
 
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
+    "employees": "id brand job state number department branch place joined consent consent_at taken_back_at at left_at",      # with the contact and all records opened: employees.mine
+    # The shop. Saved addresses are encrypted in the row: shop_erase.copy adds them, opened, to the person's copy.
+    "shop_stores": "id name kind about logo banner state reason address pin town district state_code lat lng hours paused_until services order_ways site_url app_url quick_km self_delivery sent_at decided_at at",
+    "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
+    "shop_cart_lines": "product_id variant_id qty price_seen at", "shop_addresses": "id label pin town district state_code lat lng at",
+    "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no report_days at",
+    "travel_requests": "id number kind what from_at until_at many people total_paise deposit_paise terms state state_at why note record steps at",
+    "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
+    "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
+    "lift_vehicles": "id kind name colour seats photos helmets works per_km parcel_kg state reason opened_at sent_at decided_at at", "lift_trips": "id vehicle_id state from_name from_lat from_lng to_name to_lat to_lng km leave_at seats per_km parcels women at",
+    "lift_answers": "id order_id vehicle_id state price at answered_at", "lift_fees": "id kind order_id vehicle_id amount gst state why at state_at",
+    "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
+    "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_tells": "store_id product_id variant_id until at", "shop_banners": "id slot_id kind_id words area store_id from_at until_at unit price in_plan pay_state paid_at state reason decided_at at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
+    "shop_own_links": "app wanted tell state roles store_id joined_at at", "shop_own_jobs": "app ref side kind state total store_id answer_by at updated_at",
+    "shop_prints": "id store_id job lines total paper binding cover note state state_at why at",
+    "shop_drivers": "state vehicle works allowed pin town state_code km store_id on_since reason sent_at decided_at at",
     "biz_api_keys": "id name scopes ips day_limit test created_at last_used_at ends_at",   # Business API keys the person made (never the key or its hash)
     "biz_api_messages": "id org_id template at",       # Business API: messages a business sent the person through its key
     "biz_api_consents": "org_id state source at",      # the person's yes or stop for each business
@@ -165,7 +181,7 @@ OWN = {t: cols.split() for t, cols in {
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
     "onetap_orders": "id user_id app remote_ref state total_minor currency at updated_at",
-    "trust_docs": "id user_id kind last4 status reason reupload_due valid_until decided_at at",   # R123: masked only, never numbers or files
+    "trust_docs": "id user_id kind last4 status reason reupload_due valid_until decided_at tries second_why at",   # R123: masked only, never numbers or files
     "trust_checks": "id user_id kind slab scope status reason at decided_at",
     "trust_seals": "user_id type plan months scope from_at until show_glow show_hush status revoked_reason",
     "trust_seal_orders": "order_id user_id type months refunded at",
@@ -174,7 +190,7 @@ OWN = {t: cols.split() for t, cols in {
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount_paise status at",   # amount moved to whole paise (b4d6f8a0c2e4)
     "post_reactions": "user_id post_id key at",
-    "post_views": "id post_id viewer_id day watch_ms completed pings source first_at last_at",
+    "post_views": "id post_id viewer_id day watch_ms completed pings source first_at last_at ok_ms qual",
     "privacy_requests": "id user_id kind status at",
     "qr_tokens": "id kind target_kind target_id created_by expires_at max_uses uses revoked_at at",
     "reports": "id reporter_id target reason reason_code status at",
@@ -203,6 +219,16 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "employees": "user_id manager_id contact_enc",
+    "shop_own_links": "id user_id ask_enc ask_until token_enc person_hash", "shop_own_jobs": "id link_id user_id asking version body",
+    "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
+    "lift_vehicles": "user_id plate_enc plate_hash decided_by", "lift_trips": "driver_id key line free state_code district lat0 lat1 lng0 lng1", "lift_answers": "driver_id", "lift_fees": "once who_id ref",
+    "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
+    "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
+    "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
+    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
+    "travel_requests": "user_id key org_id item_id cancel_hours code tries", "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
+    "shop_drivers": "user_id lat lng helper_enc version",
     "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts
     "biz_api_messages": "key_id user_id msg_id idem test",
     "biz_api_consents": "user_id", "biz_api_consent_log": "id user_id",
@@ -220,7 +246,7 @@ DROP = {t: cols.split() for t, cols in {
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
     "onetap_orders": "client_key asked_hash text_enc purge_at",
-    "trust_docs": "number_enc number_bidx fields_enc files_enc files_purge_at version",   # R123: encrypted values, the duplicate index and blob names never leave
+    "trust_docs": "number_enc number_bidx fields_enc files_enc files_purge_at version decided_by",   # R123: encrypted values, the duplicate index and blob names never leave
     "trust_checks": "docs order_id provider provider_ref decided_by version",   # decided_by: staff names never go to the person
     "trust_seals": "check_id",
     "trust_consents": "subject_ref doc_id keep_until",   # the person→subject_ref link is never exported (vibeloop5)   # keys of the connection; the text is shown and can be read in the app (GET /onetap/orders)
@@ -293,6 +319,10 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
+    "lift_orders": {"person_id": "id number service state seats from_name from_lat from_lng to_name to_lat to_lng km later_at offer price fee fee_gst women parcel why at", "driver_id": "id number service state seats from_name to_name km later_at price driver_fee at"},
+    "lift_tips": {"person_id": "id about amount way at", "driver_id": "id about amount way at"}, "lift_stars": {"by_id": "id order_id stars words at", "about_id": "id stars words at"},
+    "shop_jobs": {"sender_id": "id order_ref work state from_name from_addr from_pin packets at over_at", "buyer_id": "id order_ref work state packets at over_at",
+                  "driver_id": "id work state packets cash_paise cash_taken pay_paise at over_at"},      # never the buyer's door to the driver, nor the driver to the buyer
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
     "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
                    "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields

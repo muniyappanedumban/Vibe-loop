@@ -144,7 +144,7 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
         with SessionLocal() as db: assert db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) is None
 
 # ---- complete: whoever starts a program or an outside AI call has a row ----
-KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
+KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
          "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks", "dubbing.py": "asks",
          "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
@@ -152,17 +152,24 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
          "clear_sound.py": "never stopped: plain sound and picture filters, no AI",
+         "studio_render.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",
+         "studio_smart.py": "asks",      # runs inside studio_jobs' queue; reading speech also asks the person's own switch (reads)
+         "studio_desk.py": "never stopped: staff time how fast the server makes a test film, no AI",
          "magic_video.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks before every batch)",
          "rji_studio.py": "asks", "rji_voice.py": "asks",
          "rji_avatar.py": "never stopped: engine wrapper run only inside rji_studio's job (run_studio asks ai_stop before every batch)",
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
+         "studio_more.py": "asks",
+         "ad_pictures.py": "never stopped: moves the layers of the person's own ad picture (ffmpeg, no shell, 150 s), no AI",
          "maker_video.py": "never stopped: joins the person's own finished slides into a video, no AI",
          "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",
          "photo_paper_extras.py": "never stopped: cuts the short film of the person's own moving photo (render.run), no AI",
          "social_more.py": "never stopped: cuts a sticker from the person's own photo in a separate program (20 s), and finds scene changes in a video (25 s), no AI",
+         "shop_guide_film.py": "never stopped: joins the drawings and words of a shop guide into a video (ffmpeg, no shell, 120 s), no AI",
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
+         "make_pictures.py": "never stopped: makes a short film from the staff's own drawn pictures (ffmpeg, no shell, 150 s), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()

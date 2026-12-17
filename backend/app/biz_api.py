@@ -40,6 +40,7 @@ for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("business",
 router = APIRouter(tags=["business-api"])
 READ = perm("config"); WRITE = perm("config")
 SCOPES = ("send", "templates", "status", "webhooks")
+SHOP_RIGHTS = ("products.read", "products.write", "stock.write", "shop_orders.read", "shop_orders.write")      # shop_keys.py; they open nothing while features.shop is OFF
 # What a key is for (owner 15 Dec): each one has its own admin switch, OFF until staff turn it on. Stored in the key's scopes as "p:<name>".
 PURPOSES = ("otp", "alerts", "inbox", "offers", "signin", "payInChat", "raji", "places")
 CFG, ORG_OFF, ME, COUNT, REPORTS = "bizapi_cfg", "bizapi_org", "bizapi_me", "bizapi_count", "bizapi_report"
@@ -161,10 +162,10 @@ def panel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"owner": adv.owner_id == u.id, "keys": [key_view(k) for k in keys], "templates": [tpl_view(t) for t in tpls], "usage": usage(db, adv.id),
             "rules": {"rule24h": c["rule24h"], "perMinute": c["perMinute"], "perKeyDay": c["perKeyDay"]},
             "plan": {"model": c["priceModel"], "msgPaise": c["msgPaise"], "monthPaise": c["monthPaise"]},
-            "parts": {k: _feat(db, u, k) for k in PARTS}, "scopes": list(SCOPES), "purposes": [p for p in PURPOSES if c["purposes"].get(p)], "events": list(EVENTS)}
+            "parts": {k: _feat(db, u, k) for k in PARTS}, "scopes": [*SCOPES, *(SHOP_RIGHTS if _feat(db, u, "shop") else ())], "purposes": [p for p in PURPOSES if c["purposes"].get(p)], "events": list(EVENTS)}
 
 class KeyIn(BaseModel):
-    name: str = Field(min_length=2, max_length=60); scopes: list[Literal["send", "templates", "status", "webhooks"]] = Field(min_length=1, max_length=4)
+    name: str = Field(min_length=2, max_length=60); scopes: list[Literal[SCOPES + SHOP_RIGHTS]] = Field(min_length=1, max_length=9)
     purposes: list[Literal[PURPOSES]] = Field(default_factory=lambda: ["inbox"], min_length=1, max_length=8)
     dayLimit: int = Field(1000, ge=1, le=100_000); ips: list[str] = Field(default_factory=list, max_length=20); test: bool = False
 class KeyEdit(BaseModel):

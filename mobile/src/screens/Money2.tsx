@@ -1,3 +1,4 @@
+import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
 import { FeeLine } from '../components/FeeLine';
 import { appOf, appsOf, type App } from '../lib/myPlan';
 import { liveSheet } from '../theme/liveSheet';
@@ -19,7 +20,7 @@ import { Icon } from '../components/Icon';
 import * as DocumentPicker from 'expo-document-picker';
 import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { call, online, useSession } from '../lib/api';
 import { useConfig, useSwitch, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
@@ -27,7 +28,8 @@ import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
 import { PlanBuy } from '../components/PlanBuy';
 
-export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
+/** Money parts: the switch, the part's own flag, and (Z2) the kind of payment the admin has to have opened for this person. null = nothing is paid here (ads shown, own income). */
+export const useMoney = (flag: string | undefined, kind: PayKind | null) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true) && (kind === null || payShown(s.cfg, kind)));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
 type Plan = { module?: string; trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
@@ -43,7 +45,7 @@ export async function checkout(path: string, body: any, show: (m: string, k?: 'o
 }
 /** Which ways to pay are switched on (Mission Control → payment methods, /app-config payments.methods). The hosted
  *  checkout shows exactly these; this line just tells people before they tap Buy. Older servers: nothing shown. */
-function PayMethods() {
+export function PayMethods() {
   const m = useConfig(st => (st.cfg as any).payments?.methods);
   if (!m) return null;
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
@@ -115,7 +117,7 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
 }
 
 export function Stash({ navigation }: any) {
-  const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
+  const on = useMoney('store', 'product'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [adding, setAdding] = useState(false);
   const load = () => { if (!online()) { setErr('Sign in to see the shop.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   usePulled(() => { if (on) load(); });
@@ -139,7 +141,7 @@ export function Stash({ navigation }: any) {
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
               <Mo motionKey="glow.r72_kiosk_shop_paid_files_stash_item_tuck" trigger={!!p.owned}>{p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
+                : <Btn small title={p.price.amount === 0 ? 'Get' : payTitle(p.price.display)} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
             </View>
           </Card>); })}
       </View>
@@ -166,7 +168,7 @@ function SubHistory() {
 export function BackstagePass({ navigation, route }: any) {
   const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const forBiz = route?.params?.type === 'business';
-  const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
+  const on = useMoney('subscriptions', 'subscription'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const apps = appsOf(plans); const [app, setApp] = useState<App | null>(null); const pick = apps.length > 1 ? (app && apps.includes(app) ? app : apps.includes('both') ? 'both' : apps[0]) : null; const shown = pick ? plans.filter(p => appOf(p) === pick) : plans;
   const names: Record<App, string> = { glow: $t('app.screens.Money2.app_glow', 'Glow'), hush: $t('app.screens.Money2.app_hush', 'Hush'), both: $t('app.screens.Money2.app_both', 'Glow and Hush') };
   const load = () => {
@@ -191,17 +193,17 @@ export function BackstagePass({ navigation, route }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 13 }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
+          <PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} />
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
+      <Text style={[T.small, { marginTop: 10 }]}>{require('../lib/config').feature('autoRenew') ? $t('app.screens.Money2.prices_auto', 'Prices are in rupees (₹) and shown before you pay. A plan renews by itself only if you choose that under My plan.') : $t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }
 
 export function Props({ route }: any) {
-  const on = useMoney('tips'); const tr = useT(); const to = route?.params?.to ?? 'u1'; const c = creator(to); const [amt, setAmt] = useState(5000); const [note, setNote] = useState(''); const { toast, show } = useToast();
+  const on = useMoney('tips', 'tip'); const tr = useT(); const to = route?.params?.to ?? 'u1'; const c = creator(to); const [amt, setAmt] = useState(5000); const [note, setNote] = useState(''); const { toast, show } = useToast();
   if (!on) return <Off what={tr('name.tip', 'Props')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -210,13 +212,13 @@ export function Props({ route }: any) {
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
       <PayLabel /><PayMethods />
       <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
-      <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
+      <Btn title={payTitle(`₹${amt / 100}`)} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );
 }
 
 export function CashFlow({ navigation }: any) {
-  const on = useMoney(); const tr = useT(); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const f = useConfig(s => s.cfg.features);
+  const on = useMoney(undefined, null), sells = usePayShown('product'), plans = usePayShown('subscription'), tips = usePayShown('tip'); const tr = useT(); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const f = useConfig(s => s.cfg.features);
   useEffect(() => { if (on && online()) call('GET', '/money/me').then(setMe).catch(e => setErr(e.message)); }, [on]);
   if (!on) return <Off what="Cash Flow" />;
   const inc = me?.income ?? {};
@@ -229,9 +231,9 @@ export function CashFlow({ navigation }: any) {
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
-        {f.store ? <Row icon="shop" title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
-        {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.plans_your_subscription", "Plans & your subscription")} onPress={() => navigation.navigate('BackstagePass')} /> : null}
-        {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub={$t("app.screens.Money2.tips_you_ve_sent_received", "Tips you've sent & received")} onPress={() => navigation.navigate('Props')} /> : null}
+        {f.store && sells ? <Row icon="shop" title={tr('name.store', 'Shop')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
+        {f.subscriptions && plans ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.plans_your_subscription", "Plans & your subscription")} onPress={() => navigation.navigate('BackstagePass')} /> : null}
+        {f.tips && tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub={$t("app.screens.Money2.tips_you_ve_sent_received", "Tips you've sent & received")} onPress={() => navigation.navigate('Props')} /> : null}
         <Row icon="cash" title={$t("app.screens.Money2.my_payments", "My payments")} sub={$t("app.screens.Money2.status_receipts_and_retry_for_everything", "Status, receipts and retry for everything you paid")} onPress={() => navigation.navigate('Payments')} />
       </Card>
     </Screen>

@@ -157,3 +157,31 @@ def test_r105_money_switches_off_by_default(client, admin):
     m = client.get("/admin/money/settings", headers=admin).json()
     assert m["subscriptions"] is False and m["platformFees"] is False and m["money"] is False
     assert client.get("/admin/earn/settings", headers=admin).json()["memberships"] is False
+
+
+def _more(client, admin, *names):
+    c = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base", {})
+    assert client.put("/admin/config/base", json={**c, "features": {**c.get("features", {}), **{n: True for n in names}}}, headers=admin).status_code == 200
+
+def test_a_membership_for_longer(client, admin, riya):
+    on(client, admin); adult("usr_riya"); approve(client, admin, riya, "usr_riya", "memberships"); fan = login(client, "u4@demo.vibeloop.app")
+    t = client.post("/me/earn/tiers", json={"name": "Inner Circle", "price": 9900, "perks": []}, headers=riya).json(); path = f"/me/earn/tiers/{t['id']}/terms"
+    assert client.put(path, json={"m3": 25_000}, headers=riya).status_code == 404 and client.post("/earn/memberships/join", json={"tierId": t["id"], "days": 90}, headers=fan).status_code == 409      # OFF
+    _more(client, admin, "memberTerms"); assert client.put(path, json={"m3": 29_701}, headers=riya).status_code == 400      # more than three single months
+    assert client.put(path, json={"m3": 25_000}, headers=riya).json()["terms"] == [{"days": 90, "price": 25_000}] and client.get("/creators/usr_riya/tiers", headers=fan).json()[0]["terms"] == [{"days": 90, "price": 25_000}]
+    assert client.post("/earn/memberships/join", json={"tierId": t["id"], "days": 90, "amount": 24_000}, headers=fan).status_code == 409 and client.post("/earn/memberships/join", json={"tierId": t["id"], "days": 365}, headers=fan).status_code == 409
+    now = M.now_ms(); o = client.post("/earn/memberships/join", json={"tierId": t["id"], "days": 90, "amount": 25_000}, headers=fan).json(); pay(o["orderId"]); m = client.get("/me/memberships", headers=fan).json()[0]
+    assert abs(m["renewsAt"] - now - 90 * 86_400_000) < 120_000
+
+def test_a_membership_as_a_present(client, admin, riya):
+    on(client, admin); adult("usr_riya"); adult("u4"); approve(client, admin, riya, "usr_riya", "memberships"); fan = login(client, "u4@demo.vibeloop.app")
+    t = client.post("/me/earn/tiers", json={"name": "Inner Circle", "price": 9900, "perks": []}, headers=riya).json()
+    db = SessionLocal(); to = next(u for u in db.query(M.User).order_by(M.User.id) if u.id not in ("usr_riya", "u4") and u.role == "creator" and not u.suspended and not (u.profile or {}).get("private")); tid, handle = to.id, to.handle; db.commit(); db.close(); adult(tid)
+    body = {"tierId": t["id"], "to": handle, "days": 30, "message": "Happy birthday"}; give = lambda: client.post("/earn/memberships/gift", json=body, headers=fan)  # noqa: E731
+    assert give().status_code == 404; _more(client, admin, "memberGifts")
+    db = SessionLocal(); db.query(M.Edge).filter(M.Edge.kind == "follow", M.Edge.user_id == tid, M.Edge.target == "u4").delete(); db.commit(); assert give().status_code == 404      # doesn't follow the giver
+    db.add(M.Edge(user_id=tid, target="u4", kind="follow")); db.commit(); r = give(); assert r.status_code == 200, r.text
+    assert not db.query(E.Membership).filter(E.Membership.member_id == tid).count(); pay(r.json()["orderId"]); db.expire_all()
+    m = db.query(E.Membership).filter(E.Membership.member_id == tid).one(); assert m.creator_id == "usr_riya" and m.status == "active" and not client.get("/me/memberships", headers=fan).json()
+    assert db.query(M.Notice).filter(M.Notice.user_id == tid, M.Notice.kind == "gift", M.Notice.body == "Happy birthday").count() == 1
+    db.add(M.KV(ns="nogift", key=tid, value={"at": 1})); db.commit(); db.close(); assert give().status_code == 409

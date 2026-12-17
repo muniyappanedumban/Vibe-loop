@@ -38,6 +38,7 @@ E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
 
 # ---------------------------------------------------------------- admin switches (site_settings.py)
+SIDES = {"social": ("glow", "profiles", "posts", "search"), "chat": ("hush",)}      # the menu, the sitemap and links inside pages follow by themselves (off_sections)
 ALWAYS = ("/manifest.webmanifest", "/og.png", "/.well-known/assetlinks.json", "/.well-known/apple-app-site-association")   # installed apps and share previews keep working
 
 
@@ -66,6 +67,9 @@ def site_gate(req: Request, db: Session = Depends(get_db)):
         raise _Stop(HTMLResponse(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>LoopVib</title></head>'
                                  f'<body style="font:18px/1.6 system-ui,sans-serif;max-width:520px;margin:20vh auto;padding:0 20px;text-align:center"><h1>LoopVib</h1><p>{E(s["message"])}</p></body></html>',
                                  status_code=503, headers={"Cache-Control": "no-store", "Retry-After": "3600"}))
+    from .config_resolver import resolve
+    mods = resolve(db, None)["modules"]; gone = {x for side, xs in SIDES.items() if mods.get(side) is not True for x in xs}      # Admin > Main switches: Glow or Hush off closes its public pages too
+    if gone: s = req.state.site = {**s, "sections": {k: v and k not in gone for k, v in s["sections"].items()}}
     if sec and not s["sections"][sec]: raise _Stop(not_found(req))
     from .site_look import shown; req.state.look = shown(db, "pages")
     from .public_discover import discover_on; req.state.discover = discover_on(db)      # the menu shows Watch only then
@@ -142,7 +146,7 @@ def marketing(path: str):
 
 
 def cfg(req: Request) -> dict:
-    base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
+    base = os.environ.get("SITE_URL", "").rstrip("/") or (html.escape(str(req.base_url).rstrip("/"), quote=True) + "/_site")      # the host the caller names: nothing but an address
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 
@@ -287,7 +291,7 @@ def home(req: Request):
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "LoopVib", "url": c["base"] + "/", "inLanguage": "en-IN",
            "publisher": {"@id": c["base"] + "/#org"},
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
-          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
+          {"@context": "https://schema.org", "@type": "MobileApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
     return page(req, "LoopVib: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
@@ -590,6 +594,8 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+        from .biz_webpage import listed
+        urls += [(c["base"] + path, at, "weekly") for path, at in listed(db)]      # business pages staff said yes to (bizWebPage)
     if (getattr(req.state, "look", None) or {}).get("hideFromSearch"): urls = []
     off = off_sections(req); urls = [x for x in urls if section_of(x[0][len(c["base"]):]) not in off]
     iso = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")

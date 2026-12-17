@@ -27,3 +27,5 @@ export const lowWith = (on: boolean, p: LowBatteryPref, batteryLow: boolean): bo
 /** True only while the admin switch is on and (the battery is low, or the person keeps the mode on). */
 export const lowBatteryNow = (cfg: any): boolean => { const on = cfg?.features?.lowBatteryMode === true; if (on) watchBattery(Number(cfg?.limits?.lowBatteryPct) || 20); return lowWith(on, pref, low); };
 export const onBatteryChange = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+/** The battery by itself, for things that are costly on every phone (the moving chat wallpaper), whatever the low-battery mode says. */
+export const batteryLow = () => low || pref === 'on';

@@ -63,3 +63,21 @@ def test_hush_off_also_stops_live_frames(client, admin, riya):
 def test_what_a_person_put_in_glow_closes_the_person_stays():
     assert module_more("/users/u1/posts", "GET") == "social" and module_more("/users/u1", "GET") is None and module_more("/safe-circle", "GET") is None
     assert [module_more(p, m) for p, m in (("/me/blocked", "GET"), ("/me/earnings", "GET"), ("/speakup", "POST"), ("/keys", "POST"), ("/me/highlights/h1", "DELETE"))] == [None] * 5
+
+
+def test_public_website_follows_its_side(client, admin, riya):
+    """Profiles, posts, search, embeds and the sitemap of the public website close with Glow; the Hush page closes with Hush."""
+    from app.cache import cache
+    from app.site_settings import CACHE_KEY
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "public page check"}).json()["id"]
+    h = client.get("/me", headers=riya).json()["handle"].lstrip("@"); cache.delete(CACHE_KEY)
+    glow, hush = ("/glow", f"/@{h}", f"/p/{pid}", "/search?q=public"), ("/hush",)
+    got = lambda ps: {p: client.get("/_site" + p).status_code for p in ps}; smap = lambda: client.get("/_site/sitemap.xml").text
+    was = got((*glow, *hush)); assert was["/glow"] == was["/hush"] == was["/search?q=public"] == 200 and "/glow<" in smap()
+    put(client, admin, "glow", False)
+    assert set(got(glow).values()) <= {404, 503} and got(hush) == {"/hush": 200}
+    m = smap(); assert "/glow<" not in m and "/@" not in m and "/p/" not in m and "/hush<" in m
+    assert '/glow"' not in client.get("/_site/").text and client.get("/_site/legal/privacy").status_code in (200, 404)
+    put(client, admin, "glow", True); put(client, admin, "hush", False)
+    assert got(hush) == {"/hush": 404} and "/hush<" not in smap() and got(("/glow",)) == {"/glow": 200}
+    put(client, admin, "hush", True); assert got((*glow, *hush)) == was

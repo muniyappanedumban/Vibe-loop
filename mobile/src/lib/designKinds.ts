@@ -3,15 +3,16 @@
 // wrapped by the server, the PDF. Nothing here is somebody else's design: plain blocks, the person's own words and their own photo.
 import { cardLines } from './cardLines';
 
-export type DesignKind = 'resume' | 'invitation' | 'card' | 'photo';
+export type DesignKind = 'resume' | 'invitation' | 'card' | 'photo' | 'compare';
 export type DField = { key: string; label: string; max: number; lines?: number; hint?: string };
 export type Look = { key: string; name: string; bg: string; ink: string; soft: string; accent: string; onAccent: string };
 export type Op =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
-  | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end' }
+  | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end'; /** other letters than the page's own */ face?: string }
+  | { t: 'photoText'; x: number; y: number; size: number; text: string; px: number; py: number; w: number; h: number }      // the photo seen only through the words
   | { t: 'circle'; x: number; y: number; r: number; fill: string }
   | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; opacity?: number }
-  | { t: 'photo'; x: number; y: number; w: number; h: number; n?: 1; top?: boolean };      // n 1: the second picture of the sheet; top: a tall photo keeps its top, where the face is
+  | { t: 'photo'; x: number; y: number; w: number; h: number; n?: 1; top?: boolean; /** all of the picture inside the box, nothing cut off */ meet?: boolean };      // n 1: the second picture of the sheet; top: a tall photo keeps its top, where the face is
 
 export const LOOKS: Look[] = [      // no green anywhere (owner's rule)
   { key: 'sky', name: 'Sky', bg: '#FFFFFF', ink: '#0E1838', soft: '#5B6480', accent: '#2563EB', onAccent: '#FFFFFF' },
@@ -39,15 +40,18 @@ export const KINDS: Record<DesignKind, { name: string; w: number; h: number; pho
     { key: 'phone', label: 'Phone', max: 20 }, { key: 'email', label: 'Email', max: 50 }, { key: 'address', label: 'Address', max: 110, lines: 2 }, { key: 'site', label: 'Website', max: 50 }] },
   photo: { name: 'Photo card', w: 400, h: 400, photo: true, need: 'title', fields: [
     { key: 'title', label: 'Big line', max: 40 }, { key: 'line', label: 'Small line', max: 80 }, { key: 'from', label: 'From', max: 40 }] },
+  compare: { name: 'Two side by side', w: 400, h: 500, photo: false, need: 'one', fields: [      // shown when features.sideBySide is on
+    { key: 'title', label: 'Title', max: 60, hint: 'Which one is for me?' }, { key: 'one', label: 'First thing', max: 30 }, { key: 'onelines', label: 'What to know about it', max: 300, lines: 5, hint: 'One on each line, up to 5' },
+    { key: 'two', label: 'Second thing', max: 30 }, { key: 'twolines', label: 'What to know about it', max: 300, lines: 5, hint: 'One on each line, up to 5' }, { key: 'end', label: 'Last line', max: 80 }] },
 };
-export const KIND_ORDER: DesignKind[] = ['resume', 'invitation', 'card', 'photo'];
+export const KIND_ORDER: DesignKind[] = ['resume', 'invitation', 'card', 'photo', 'compare'];
 
 type V = Record<string, string | undefined>;
 const s = (v: V, k: string) => (v[k] ?? '').replace(/\s+/g, ' ').trim();
 const rows = (v: V, k: string) => (v[k] ?? '').split(/\n+/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
 
 /** Can it be saved: the one field a design can't do without, and the photo where the kind is built on one. */
-export const ready = (kind: DesignKind, v: V, hasPhoto: boolean) => s(v, KINDS[kind].need).length >= 2 && (!KINDS[kind].photo || hasPhoto);
+export const ready = (kind: DesignKind, v: V, hasPhoto: boolean) => s(v, KINDS[kind].need).length >= 2 && (!KINDS[kind].photo || hasPhoto) && (kind !== 'compare' || s(v, 'two').length >= 2);
 
 function resume(v: V, L: Look): Op[] {
   const { w, h } = KINDS.resume; const out: Op[] = [{ t: 'rect', x: 0, y: 0, w, h, fill: L.bg }, { t: 'rect', x: 0, y: 0, w, h: 92, fill: L.accent }];
@@ -105,8 +109,20 @@ function photo(v: V, L: Look): Op[] {
   return out;
 }
 
+function compare(v: V, L: Look): Op[] {
+  const { w, h } = KINDS.compare; const out: Op[] = [{ t: 'rect', x: 0, y: 0, w, h, fill: L.bg }]; const title = s(v, 'title') ? cardLines(s(v, 'title'), 30, 2) : [];
+  title.forEach((l, i) => out.push({ t: 'text', x: w / 2, y: 46 + i * 26, size: 21, weight: '800', anchor: 'middle', fill: L.ink, text: l }));
+  const top = title.length ? 46 + title.length * 26 : 24, end = s(v, 'end'), low = h - (end ? 62 : 24), wide = (w - 48 - 12) / 2;
+  ([['one', 'onelines'], ['two', 'twolines']] as const).forEach(([name, lines], i) => { const x = 24 + i * (wide + 12);
+    out.push({ t: 'rect', x, y: top, w: wide, h: low - top, r: 16, fill: L.accent, opacity: 0.12 }, { t: 'rect', x, y: top, w: wide, h: 56, r: 16, fill: L.accent });
+    const head = cardLines(s(v, name), 16, 2); head.forEach((l, k) => out.push({ t: 'text', x: x + wide / 2, y: top + (head.length === 1 ? 34 : 25) + k * 18, size: head.length === 1 ? 17 : 14, weight: '800', anchor: 'middle', fill: L.onAccent, text: l }));
+    let y = top + 84; rows(v, lines).slice(0, 5).forEach(r => { const ls = cardLines(r, 21, 3); if (y + ls.length * 16 > low - 8) return; out.push({ t: 'rect', x: x + 14, y: y - 8, w: 5, h: 5, r: 2.5, fill: L.accent }); ls.forEach(l => { out.push({ t: 'text', x: x + 26, y, size: 12.5, fill: L.ink, text: l }); y += 16; }); y += 10; }); });
+  if (end) out.push({ t: 'text', x: w / 2, y: h - 28, size: 14, weight: '700', anchor: 'middle', fill: L.accent, text: cardLines(end, 44, 1)[0] });
+  return out;
+}
+
 /** Every draw step of one design, in order. Words never leave the sheet: a long text is cut with … (cardLines). */
-export function layout(kind: DesignKind, v: V, look: Look): Op[] { return { resume, invitation, card, photo }[kind](v, look); }
+export function layout(kind: DesignKind, v: V, look: Look): Op[] { return { resume, invitation, card, photo, compare }[kind](v, look); }
 
 /** Pixels of the saved picture: sharp enough to print (a resume is A4 at about 150 dots an inch). */
 export const pixels = (kind: DesignKind) => { const k = KINDS[kind]; const f = kind === 'resume' ? 3 : kind === 'card' ? 2.5 : 2.7; return { width: Math.round(k.w * f), height: Math.round(k.h * f) }; };

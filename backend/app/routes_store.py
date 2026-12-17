@@ -94,6 +94,8 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if not thing: gate(db, u, "store")
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
+    from .models_shop import ShopItem
+    if db.get(ShopItem, pid): raise HTTPException(409, "This product is in your shop. Change it there")      # its name and pictures are checked by staff there
     d = b.model_dump(exclude_unset=True)
     if (d.get("kind") or p.kind) == "physical": _physical(db, u, d.get("mediaUrl"))
     price = d.get("price", p.price); old = p.media_url
@@ -199,7 +201,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
         if own_stock: PV.hold(db, u, p, v)      # the colour's own last pieces: open payment pages of others count (money read, vibeloop3)
         PV.remember(db, u.id, o.id, p, v)
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=amount, currency=p.currency, provider=b.provider, description=p.title + (f" ({v['name']})" if v else ""),
-                        on_created=made)
+                        on_created=made, same=lambda o: PV.colour_of(db, u.id, o.id) == (v["id"] if v else None))
 
 # ---------- admin moderation ----------
 from .perms import perm

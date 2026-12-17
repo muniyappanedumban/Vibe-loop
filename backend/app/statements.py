@@ -28,9 +28,9 @@ SWITCH = "financeStatements"
 BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["finance"])
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
 LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Customers still owe us (debit notes)",
-         "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "tax_payable": "GST owed to the government",
+         "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Paid to delivery people", "tax_payable": "GST owed to the government",
          "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Commission on creator sales", "revenue_subscription": "Plans",
-         "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections"}
+         "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections", "creator_rewards": "Creators' income for views, ads and rewards"}
 
 
 def _ms(day: str, end: bool = False) -> int:
@@ -93,3 +93,35 @@ def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = 
     return _csv(f"balance-sheet-{asOf}", [("Part", "Account", "Rupees")] + [("Asset", r["label"], R(r["amount"])) for r in out["assets"]]
                 + [("Liability", r["label"], R(r["amount"])) for r in out["liabilities"]] + [("Profit kept", "", R(out["profitKept"])), ("Total assets", "", R(out["totalAssets"])),
                 ("Total liabilities", "", R(out["totalLiabilities"])), ("Balanced", "", "yes" if out["balanced"] else "NO")], format)
+
+
+# ---------------------------------------------------------------- income that comes back every month (financeRepeating, OFF)
+BASE["features"].setdefault("financeRepeating", False); META["financeRepeating"] = ("both", "vibeloop8", "normal", ["finance"])
+MONTH = 30 * 86_400_000
+
+def repeating(db: Session, now: int, test: bool = False) -> dict:
+    """What the plans that run today were bought for, brought to 30 days. An order counts once, only when really paid; free and given plans are 0 and not counted."""
+    from .models_earn import Membership
+    from .models_shop import ShopPlan, ShopPlanUse
+    from .routes_subs import period_ms
+    good = lambda o: o is not None and o.status == "paid" and o.amount > 0 and o.currency == "INR" and (test or not o.test_mode)      # noqa: E731
+    O = M.Order; money = {"plans": [0, 0], "members": [0, 0], "stores": [0, 0]}; by: dict[str, list] = {}; length: dict[str, int] = {}
+    def add(k: str, paise: float): money[k][0] += 1; money[k][1] += paise
+    for s, o in db.execute(select(M.Subscription, O).join(O, O.id == M.Subscription.order_id).where(M.Subscription.status == "active", M.Subscription.renews_at > now)):
+        if not good(o): continue
+        if s.plan_id not in length: length[s.plan_id] = period_ms(db, s.plan_id) or MONTH
+        n = o.amount * MONTH / length[s.plan_id]; add("plans", n); r = by.setdefault(s.plan_id, [0, 0]); r[0] += 1; r[1] += n
+    for _, o in db.execute(select(Membership.id, O).join(O, O.id == Membership.order_id).where(Membership.status == "active", Membership.renews_at > now)):
+        if good(o): add("members", o.fee or 0)      # ours is the fee, the rest is the creator's
+    for _, p, o in db.execute(select(ShopPlanUse.id, ShopPlan, O).join(ShopPlan, ShopPlan.id == ShopPlanUse.plan_id).join(O, O.id == ShopPlanUse.pay_order_id).where(ShopPlanUse.from_at <= now, ShopPlanUse.until_at > now, ShopPlanUse.state.in_(("live", "grace")))):
+        if good(o) and p.days: add("stores", o.amount * 30 / p.days)
+    names = dict(db.execute(select(M.Plan.id, M.Plan.name).where(M.Plan.id.in_(list(by)))).all()) if by else {}
+    total = round(sum(v[1] for v in money.values()))
+    return {"month": total, "year": total * 12, "parts": [{"key": k, "label": l, "count": money[k][0], "month": round(money[k][1])} for k, l in (("plans", "LoopVib plans"), ("members", "Our part of creators' memberships"), ("stores", "Store and buyer plans"))],
+            "plans": sorted(({"id": i, "name": names.get(i, i), "count": c, "month": round(n)} for i, (c, n) in by.items()), key=lambda x: -x["month"])}
+
+@router.get("/admin/finance/repeating")
+def repeating_route(includeTest: bool = False, a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, None, "financeRepeating"): raise HTTPException(404, "Not found")
+    return {"at": M.now_ms(), "includesTest": includeTest, **repeating(db, M.now_ms(), includeTest)}

@@ -1,9 +1,12 @@
 import { Platform } from 'react-native';
 import { useSession } from './api';
 import { clearViews, isNarrow, plays, viewOf } from './mediaView';
+/** A photo sent a moment ago, by its address: shown from this phone. Most of these open only with a signed address, and the answer to an upload has none. */
+const sent = new Map<string, string>();
+export const keepSent = (url: string, uri: string): void => { if (!url.startsWith('/media/') || plays(url)) return; sent.set(url, uri); if (sent.size > 40) sent.delete(sent.keys().next().value!); };
 /** The full address to SHOW a file at: a picture's signed link for this account when the server gave one, else as it is. Never for saving or sending. */
 export const showUrl = (u?: string | null): string | null => {
-  if (!u) return null; const s = useSession.getState();
+  if (!u) return null; const own = sent.get(u); if (own) return own; const s = useSession.getState();
   const v = u.startsWith('/media/') && (Platform.OS === 'web' || !plays(u)) ? viewOf(u, s.activeId) : u; return v.startsWith('/') ? s.apiUrl + v : v;
 };
 /** For a video or sound player: a file that opens only for some people is asked for with who asks; anything else is its address (a shared copy elsewhere mustn't get the sign-in). */

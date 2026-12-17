@@ -109,6 +109,10 @@ export async function encryptFor(userId: string, text: string, franked = false):
   for (const pk of [...new Set([myPk, ...peer.seal, ...own])].slice(0, 10)) boxes[pk] = encodeBase64(nacl.box(msg, nonce, decodeBase64(pk), mine.secretKey));
   return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk, ...(fr ? { fc: fr.fc } : {}) }, keyChanged: changed };
 }
+/** Words that wait on this phone for the connection, locked with this phone's own key; null: no key here yet, so nothing is kept. */
+export function lockOwn(text: string): OwnLock | null { if (!mine) return null; const n = nacl.randomBytes(nacl.box.nonceLength); return { n: encodeBase64(n), c: encodeBase64(nacl.box(decodeUTF8(text), n, mine.publicKey, mine.secretKey)) }; }
+export function openOwn(l: OwnLock | undefined): string | null { if (!mine || !l) return null; try { const r = nacl.box.open(decodeBase64(l.c), decodeBase64(l.n), mine.publicKey, mine.secretKey); return r ? encodeUTF8(r) : null; } catch { return null; } }
+export type OwnLock = { n: string; c: string };
 /** Decrypt a message. The claimed senderKey must be a key the sender published (or we pinned) — never trusted from the payload alone. */
 export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): Promise<string | null> {
   const raw = await openRaw(enc, otherUserId, fromMe); if (raw == null) return null;

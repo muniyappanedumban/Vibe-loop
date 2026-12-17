@@ -32,7 +32,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "copyright": "account", "approval": "account", "test": "account",
             "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social",
-            "biz_update": "social", "biz_reply": "social", "biz_order": "social", "onetap_request": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
+            "biz_update": "social", "biz_reply": "social", "biz_order": "social", "onetap_request": "social", "store_order": "account", "driver_job": "account"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
@@ -125,7 +125,7 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
     if n.get("kind") == "campaign" and not (n.get("params") or {}).get("push"): return      # in-app only
-    if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
+    if n.get("kind") in PUSH_KINDS and not (isinstance(n.get("params"), dict) and n["params"].get("noPush")): _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
 
 def _actor(uid: str) -> str | None:
     """Whose request this is, when it tells somebody else: their name may stand in the words, so a stored letter is found when they are erased. What the clock does has nobody."""
@@ -143,10 +143,10 @@ def _keep_caps(db: Session, token: str, channels: list[str] | None) -> None:
     if channels: kv_put(db, CAPS, _cap(token), {"channels": sorted(set(channels))})      # one statement: the sweep may be deleting it just now
     else: _drop_caps(db, [token])
 def _drop_caps(db: Session, tokens) -> None: db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_([_cap(t) for t in tokens])), execution_options={"synchronize_session": False})
-def with_safety(db: Session, tokens) -> set[str]:
+def with_safety(db: Session, tokens, channel: str = SAFETY_CHANNEL) -> set[str]:
     """The phones that made the safety channel. A channel a phone doesn't have is never named: what Android does then nobody can promise. Can't be read = not made."""
     by = {_cap(t): t for t in tokens}
-    return {by[k.key] for k in db.scalars(select(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(by))) if isinstance(k.value, dict) and isinstance(k.value.get("channels"), list) and SAFETY_CHANNEL in k.value["channels"]}
+    return {by[k.key] for k in db.scalars(select(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(by))) if isinstance(k.value, dict) and isinstance(k.value.get("channels"), list) and channel in k.value["channels"]}
 def sweep_caps(db: Session) -> int:
     """Hourly: what is left of phones that were signed out, replaced or erased (those ways delete tokens in bulk)."""
     from sqlalchemy import exists, literal_column
@@ -155,6 +155,23 @@ def sweep_caps(db: Session) -> int:
     for i in range(0, len(old), 500):      # asked again: a phone may have registered in between
         n += db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500]), gone), execution_options={"synchronize_session": False}).rowcount; db.commit()
     return n
+
+RING_CHANNEL = "orders_ring"      # orders that ring (ring.py): only phones whose app made this channel ring; the others get one usual notice
+def ring_stop(uids: list[str], rid: str) -> None:
+    """Somebody answered, or the time is over: the phones that can ring stop. Silent, and only the ring's own id goes out. An iPhone's tone ends by itself."""
+    db = SessionLocal()
+    try:
+        from .routes_integrations import get_config
+        from .session_end import live
+        from .user_app import setting
+        import os
+        if os.environ.get("NOTIFY_SANDBOX") == "1" or setting(db, "safety.pushSandbox"): return
+        toks = [t.token for x in uids if (w := db.get(M.User, x)) for t in live(db, w) if t.provider == "expo" and t.platform == "android"]
+        toks = sorted(with_safety(db, toks, RING_CHANNEL)); cfg = get_config(db, "expo") or {}
+        hdr = {"Accept": "application/json", "Content-Type": "application/json", **({"Authorization": f"Bearer {cfg['accessToken']}"} if cfg.get("accessToken") else {})}
+        for i in range(0, len(toks), 100): _ask_expo(db, [{"to": t, "data": {"ringStop": rid}, "priority": "high", "ttl": 60} for t in toks[i:i + 100]], hdr, None, 1)
+    except Exception as e: log.warning("ring not stopped (%s)", type(e).__name__)      # it ends by itself
+    finally: db.close()
 
 def _about(db: Session, data: dict | None) -> str | None:
     """Whose Safe Arrival a push tells of: their name stands in its words, so a stored letter goes when they are erased."""
@@ -309,7 +326,7 @@ import re as _re
 _EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
-DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
+DATA_KEEP = {"ringId", "ringSecs", "kind", "route", "params", "sound", "vibration", "noticeId", "category"}
 PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring"}   # media, ring: a group call rings first, and as the voice or video call it is
 
 
@@ -324,7 +341,7 @@ GLOW_ONLY = {"reaction", "comment", "like", "blink", "post", "live", "collection
 HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
               "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
-              "post": "New post", "live": "A live has started"}
+              "post": "New post", "live": "A live has started", "store_order": "New order. Open LoopVib to answer.", "driver_job": "New delivery. Open LoopVib to answer."}
 
 
 def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
@@ -491,8 +508,13 @@ def _deliver(db, u: M.User, uid: str, kind: str, as_kind: str, camp, title: str,
         snd, vib = NR.style(db, u, data) if not force else ("default", "default")
         data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
         alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
-        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else cat,
-                 "priority": "high" if cat in ("messages", "calls") or alarm else "default", **extra} for t in expo]
+        rid, rings = data.get("ringId"), set()
+        if rid:      # orders that ring: loud, short-lived, and the same line on an iPhone is replaced, not added
+            rings = with_safety(db, [t.token for t in expo], RING_CHANNEL); extra = {**extra, "ttl": max(5, int(data.get("ringSecs") or 30)), "collapseId": f"ring-{rid}"[:64]}
+            if full.get("ringAgain"): expo = [t for t in expo if t.platform == "ios" and t.token in rings]
+            if not expo: return "none"
+        msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else RING_CHANNEL if t.token in rings else cat,
+                 "priority": "high" if cat in ("messages", "calls") or alarm or rid else "default", **extra, **({"sound": "ring.wav"} if t.token in rings and snd != "none" else {})} for t in expo]
         tickets = _ask_expo(db, msgs, hdr, line, len(expo))
         said, pending = _rows(db, uid, kind, as_kind, camp, title, body, full, module, force, _retrying, by, only_row, expo, tickets, said)
         db.flush()
@@ -580,10 +602,10 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
           "reminder": "Reminders", "campaign": "News from LoopVib",
-          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests"}
+          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders", "onetap_request": "One Tap requests", "store_order": "New orders of my store", "driver_job": "New delivery jobs"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
-BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap"}
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders", "onetap_request": "oneTap", "store_order": "shopRing", "driver_job": "shopRing"}
 
 @router.get("/me/notification-types")
 def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

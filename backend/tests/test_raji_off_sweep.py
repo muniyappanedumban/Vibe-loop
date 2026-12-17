@@ -5,13 +5,14 @@ import re
 # Open by design while RAJI is off:
 #  - the two status routes say only "off", so the app can hide every entry point;
 #  - a person can always erase their own RAJI data, also after the module was switched off (DPDP erasure).
-OPEN = {("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conversations"), ("DELETE", "/rji/learning"), ("DELETE", "/rji/memory"),
+OPEN = {("DELETE", "/rji/sites"), ("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conversations"), ("DELETE", "/rji/learning"), ("DELETE", "/rji/memory"),
         ("DELETE", "/rji/memory/{mid}"), ("DELETE", "/rji/reminders/{rid}"), ("DELETE", "/rji/studio/voice-sample")}
 
 
 # Routes whose empty body is refused (422) before the switch is asked: each gets a valid body, so the switch is what answers.
-BODY = {("POST", "/raji/day/plan"): {"text": "plan tomorrow"}, ("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}}, ("PUT", "/raji/business/faq"): {"items": []},
-        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}, ("POST", "/raji/business/template"): {"about": "Your order is ready"}, ("POST", "/raji/marketing/words"): {"about": "fresh dosa"}, ("POST", "/raji/map/points"): {"stops": [{"name": "Home"}]}, ("POST", "/rji/ads/draft"): {"idea": "Run an ad for my saree shop for 500 rupees a day", "dailyPaise": 50000, "days": 3, "budget": 50000}}
+BODY = {("POST", "/rji/sites/open"): {"url": "https://example.com"}, ("POST", "/rji/sites/{tid}/yes"): {"values": {"a": "b"}}, ("POST", "/rji/sites/{tid}/go"): {"values": {"a": "b"}}, ("POST", "/rji/sites/{tid}/done"): {"filled": 0, "left": 0},
+        ("POST", "/raji/day/plan"): {"text": "plan tomorrow"}, ("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}}, ("PUT", "/raji/business/faq"): {"items": []},
+        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}, ("POST", "/raji/business/template"): {"about": "Your order is ready"}, ("POST", "/raji/marketing/words"): {"about": "fresh dosa"}, ("POST", "/raji/paper/read"): {"url": "/media/abc.jpg"}, ("POST", "/raji/paper/remind"): {"text": "Pay the bill", "at": 4102444800000}, ("POST", "/raji/map/points"): {"stops": [{"name": "Home"}]}, ("POST", "/rji/ads/draft"): {"idea": "Run an ad for my saree shop for 500 rupees a day", "dailyPaise": 50000, "days": 3, "budget": 50000}}
 
 
 def _routes(client):
@@ -22,12 +23,22 @@ def _routes(client):
     return out
 
 
+def _url(client, m, p):
+    """The address with a value its own type takes: a wrong type is refused before the switch is asked, which proves nothing."""
+    want = {x["name"]: x["schema"] for x in client.app.openapi()["paths"][p][m.lower()].get("parameters", []) if x["in"] == "path"}
+    def one(k): sc = want.get(k[1], {}); return str(sc["enum"][0] if "enum" in sc else max(1, sc.get("minimum", 1)) if sc.get("type") == "integer" else "x")
+    return re.sub(r"\{([^}:]+)[^}]*\}", one, p)
+
+def _body(client, m, p):
+    rb = (client.app.openapi()["paths"][p][m.lower()].get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
+    return _value(client, rb) if rb else {} if m in ("POST", "PUT", "PATCH") else None
+
+
 def test_nothing_of_raji_answers_while_it_is_off(client, riya):
     served, seen = [], 0
     for m, p in _routes(client):
         if (m, p) in OPEN: continue
-        url = re.sub(r"\{[^}]+\}", "x", p)
-        r = client.request(m, url, headers=riya, json=BODY.get((m, p), {}) if m in ("POST", "PUT", "PATCH") else None)
+        r = client.request(m, _url(client, m, p), headers=riya, json=BODY.get((m, p)) or _body(client, m, p))
         seen += 1
         if r.status_code < 300 or r.status_code == 422: served.append(f"{m} {p} -> {r.status_code}")   # 422 = the body was judged before the switch: not proved
     assert seen > 80, seen                      # the sweep really found the module
@@ -76,8 +87,8 @@ def test_master_on_opens_no_separate_part(client, riya, monkeypatch):
     api = client.app.openapi()["paths"]; served = []
     for m, p in _routes(client):
         if (m, p) in OPEN | BASE_ROUTES: continue
-        op = api[p][m.lower()]; rb = (op.get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
+        op = api[p][m.lower()]
         q = {x["name"]: _value(client, x["schema"], x["name"]) for x in op.get("parameters", []) if x["in"] == "query" and x.get("required")}
-        r = client.request(m, re.sub(r"\{[^}]+\}", "x", p), headers=riya, params=q, json=BODY.get((m, p)) or (_value(client, rb) if rb else None))
+        r = client.request(m, _url(client, m, p), headers=riya, params=q, json=BODY.get((m, p)) or _body(client, m, p))
         if r.status_code not in (403, 404): served.append(f"{m} {p} -> {r.status_code} {r.text[:120]}")
     assert not served, "\n".join(served)

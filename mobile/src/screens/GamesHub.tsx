@@ -17,13 +17,15 @@ import { tabAlias } from '../lib/tabs';
 import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
 import { regModes, regRules } from '../lib/gameRegShape';
 import { gameSoundsOn, useMySounds } from '../components/GameSound';
+import { OrderOnTop, useIsWaiting } from '../shop/WaitingOrder';
 import { inChat } from '../lib/phoneGames';
+import { LOCAL_ROUTE } from '../lib/gameRoutes';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
-/** Which screen plays a game on this phone today (only the built ones). */
-export const LOCAL_ROUTE: Record<string, string> = { badminton: 'GameBadminton', volleyball: 'GameVolleyball', tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze', pallanguzhi: 'GamePallanguzhi', thisorthat: 'GameThisOrThat', emojimystery: 'GameEmoji', riddles: 'GameRiddles', quizduel: 'GameDuel', gillidanda: 'GameGilli', lattu: 'GameLattu', paperplane: 'GamePlane', fivestones: 'GameFiveStones', nondi: 'GameNondi', kancha: 'GameKancha', carromtarget: 'GameCarromTarget', pocketcarrom: 'GamePocketCarrom', paperboat: 'GameBoat', ashtachamma: 'GameAshta', chowkabara: 'GameChowka', kabaddi: 'GameKabaddi', khokho: 'GameKhoKho', lagori: 'GameLagori', antakshari: 'GameAntakshari', drawguess: 'GameDraw', wordchain: 'GameWordChain', ludo: 'GameLudo', mokshapatam: 'GameSnakes', carrom: 'GameCarrom', chess: 'GameChess', cricket: 'GameCricket', football: 'GameFootball', footballmatch: 'GameFootballMatch' };   // R79: Gilli-Danda (gillidanda2) and Kabaddi hidden: screens kept, no entry
+export { LOCAL_ROUTE };
 export function GamesHub({ navigation }: any) {
+  const waiting = useIsWaiting();      // an order is on its way: it stays on top, and nothing can be won
   const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const comps = useConfig(x => ['competitions', 'gamingPassport', 'gameRewards', 'internships'].some(k => (x.cfg.features as Record<string, unknown>)[k] === true));   // R78, OFF
@@ -37,10 +39,10 @@ export function GamesHub({ navigation }: any) {
   const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
   const list = (reg ?? []).filter(g => g.built !== false).filter(g => g.open || (g.mine === false && g.admin)).filter(g => group === 'all' || g.group === group);
-  return <Screen><View testID="games-hub">
+  return <OrderOnTop><Screen><View testID="games-hub">
     <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
-    {comps ? <Btn small kind="ghost" icon="star" title={$t("app.screens.GamesHub.competitions", "Competitions")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('Competitions')} /> : null}
+    {comps && !waiting ? <Btn small kind="ghost" icon="star" title={$t("app.screens.GamesHub.competitions", "Competitions")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('Competitions')} /> : null}
     {history ? <Btn small kind="ghost" icon="clock" title={$t("app.screens.GameHistory.title", "My games")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('GameHistory')} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />
@@ -61,7 +63,7 @@ export function GamesHub({ navigation }: any) {
       </View>
       {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}
-  </View></Screen>;
+  </View></Screen></OrderOnTop>;
 }
 /** The registry falls back to the app's own list (same JSON) only to show names and rules; never to open a game. */
 export const OFFLINE_NAMES = GAMES30.map(g => g.name);

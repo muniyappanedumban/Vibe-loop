@@ -4,7 +4,7 @@
 import { cardLines } from './cardLines';
 import type { Op } from './designKinds';
 
-export type Theme = 'comic' | 'sketchbook' | 'sketch' | 'coloursketch' | 'paint' | 'film' | 'quote' | 'poster' | 'festival' | 'birthday' | 'photo';
+export type Theme = 'comic' | 'sketchbook' | 'sketch' | 'coloursketch' | 'paint' | 'film' | 'quote' | 'poster' | 'festival' | 'birthday' | 'number' | 'photo';
 export const SHEET = { w: 400, h: 500 }; export const SHEET_PX = { width: 1080, height: 1350 }; export const BAKE_MOST = 1400;
 
 // px is one pixel of the new picture; u makes strokes and dots the same size on a small and a big photo (u = 1 at 600 pixels wide). k: strength 0 to 1.
@@ -34,14 +34,14 @@ export const strokes = (w: number) => Math.max(0.6, w / 600);
 export const THEMES: { key: Theme; name: string; one: string; two: string; photoAlso?: boolean }[] = [
   { key: 'comic', name: 'Comic', one: 'First speech bubble', two: 'Second speech bubble' }, { key: 'sketchbook', name: 'Sketchbook', one: 'Title', two: 'Small line', photoAlso: true }, { key: 'sketch', name: 'Pencil sketch', one: 'Title', two: 'Small line' },
   { key: 'coloursketch', name: 'Colour sketch', one: 'Title', two: 'Small line' }, { key: 'paint', name: 'Painting', one: 'Title', two: 'Small line' }, { key: 'film', name: 'Film still', one: 'Words at the bottom', two: 'Second line' }, { key: 'quote', name: 'Quote', one: 'Your quote', two: 'Who said it' },
-  { key: 'poster', name: 'Poster', one: 'Big title', two: 'Small line' }, { key: 'festival', name: 'Festival card', one: 'Greeting', two: 'From' }, { key: 'birthday', name: 'Birthday card', one: 'Name', two: 'From' }, { key: 'photo', name: 'Photo with words', one: 'Title', two: 'Small line' }];
+  { key: 'poster', name: 'Poster', one: 'Big title', two: 'Small line' }, { key: 'festival', name: 'Festival card', one: 'Greeting', two: 'From' }, { key: 'birthday', name: 'Birthday card', one: 'Name', two: 'From' }, { key: 'number', name: 'Birthday number', one: 'Age, for example 25', two: 'Name' }, { key: 'photo', name: 'Photo with words', one: 'Title', two: 'Small line' }];
 export const ONE_MAX = 90, TWO_MAX = 60;
 
 const INK = '#14193A';
 const tidy = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 type Txt = Extract<Op, { t: 'text' }>;
 /** Lines of words around a middle height; the size goes down for a long text, so nothing leaves its box. */
-function words(text: string, x: number, mid: number, size: number, wide: number, max: number, o: Partial<Txt> & { fill: string }): Op[] {
+export function words(text: string, x: number, mid: number, size: number, wide: number, max: number, o: Partial<Txt> & { fill: string }): Op[] {
   if (!text) return []; let z = size, L: string[] = []; const per = () => Math.max(4, Math.floor(wide / (z * 0.56)));
   for (; z > size * 0.55; z -= 1) { L = cardLines(text, per(), 99); if (L.length <= max) break; }
   L = cardLines(text, per(), max); const lh = z * 1.25; return L.map((l, i) => ({ t: 'text', x, y: mid + (i - (L.length - 1) / 2) * lh + z * 0.35, size: z, text: l, anchor: 'middle', weight: '700', ...o }));
@@ -67,6 +67,9 @@ export function photoOps(k: Theme, oneRaw: string, twoRaw: string, greet = 'Happ
       ...Array.from({ length: 12 }, (_, i) => ({ t: 'path' as const, d: `M${28 + i * 28.7} 368 L${42.3 + i * 28.7} 384 L${56.6 + i * 28.7} 368 Z`, fill: '#F2B632' })), ...words(one, mid, two ? 423 : 432, 27, w - 60, 2, { fill: '#FFFFFF', weight: '800' }), ...words(two, mid, 468, 14, w - 60, 1, { fill: '#FFE9B8' })];
     case 'birthday': return [{ t: 'rect', x: 0, y: 0, w, h, fill: '#FFF1F5' }, ...Array.from({ length: 26 }, (_, i) => ({ t: 'rect' as const, x: (i * 83) % 392, y: (i * 137) % 490, w: 8, h: 8, r: i % 3 ? 4 : 1, fill: ['#DB2777', '#2563EB', '#F59E0B', '#7C3AED'][i % 4], opacity: 0.6 })), { t: 'rect', x: 34, y: 34, w: w - 68, h: 336, r: 12, fill: '#FFFFFF' }, { t: 'photo', x: 42, y: 42, w: w - 84, h: 320, top: true },
       { t: 'rect', x: 34, y: 384, w: w - 68, h: 92, r: 12, fill: '#FFFFFF' }, ...words(greet, mid, 403, 16, w - 80, 1, { fill: '#DB2777' }), ...words(one, mid, two ? 430 : 438, 26, w - 80, 1, { fill: INK, weight: '800' }), ...words(two, mid, 460, 13, w - 80, 1, { fill: '#5B6480' })];
+    case 'number': { const n = (one.match(/\d{1,3}/) ?? [''])[0], size = n.length > 2 ? 205 : n.length > 1 ? 300 : 400;      // the age is filled with the photo; bits of paper around it
+      return [{ t: 'rect', x: 0, y: 0, w, h, fill: '#F1F5FF' }, ...Array.from({ length: 34 }, (_, i) => ({ t: 'rect' as const, x: (i * 97) % 390, y: i % 2 ? (i * 23) % 84 : 400 + ((i * 41) % 96), w: 7, h: 7, r: i % 3 ? 3.5 : 1, fill: ['#2563EB', '#DB2777', '#F59E0B', '#7C3AED'][i % 4], opacity: 0.55 })),
+        ...words(greet, mid, 60, 24, w - 60, 1, { fill: '#2563EB', weight: '800' }), ...(n ? [{ t: 'photoText' as const, x: mid, y: 250 + size * 0.36, size, text: n, px: 0, py: 90, w, h: 320 }] : [{ t: 'photo' as const, x: 60, y: 100, w: w - 120, h: 290, top: true }]), ...words(two, mid, 446, 30, w - 60, 1, { fill: INK, weight: '800' })]; }
     default: return [...full, ...strip('#0E1838', k === 'sketch' ? 0.85 : 0.7)];
   }
 }
