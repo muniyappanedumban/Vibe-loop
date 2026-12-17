@@ -584,6 +584,7 @@ type MyPerms = { role: string; perms: string[]; granular: boolean; closed?: stri
 const PermCtx = createContext<MyPerms | null>(null);
 /** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
 const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
+function CreatorIncome() { return <IncomeDesk may={useMay()} />; }
 type Slug = typeof PAGES[number][0];
 
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -3127,7 +3128,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   reach: ReachOverview,
   monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,
   brandbooks: () => <BrandBooks />,
-  creatorincome: () => <IncomeDesk may={useMay()} />,
+  creatorincome: CreatorIncome,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   peopledesk: PeopleDesk,
