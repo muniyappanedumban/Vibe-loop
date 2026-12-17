@@ -28,7 +28,8 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
+NOBODY = {"rajiAhead",      # staff: what RAJI sees coming, from totals (raji_ahead.py)
+          "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
