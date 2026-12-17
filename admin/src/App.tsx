@@ -485,7 +485,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   accessdesk: 'config.read',
   special: 'users.read',
   team: 'staff_people.read|finance.write',
-  joinfees: 'finance.read',
+  joinfees: 'joining.read',
   rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',

@@ -1,6 +1,6 @@
 // Special accounts (owner 17 Dec, modules 34, 35, 36, 50; features.specialAccounts, OFF): what I was invited to, what it gives and until when, what is still missing, and the numbers of the month.
 import React, { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
@@ -11,7 +11,7 @@ import { date } from '../lib/locale';
 import { PaySheet } from '../components/PaySheet';
 import type { PayOrder } from '../components/PaySheet';
 import { usePayShown } from '../lib/payShown';
-import { canPay, closed, daysLeft, KIND, share, STATE, toolName, type Edition, type Fee, type Mine, type OpenLevel } from '../lib/special';
+import { canPay, closed, daysLeft, KIND, share, sideBySide, STATE, toolName, type Edition, type Fee, type Mine, type OpenLevel } from '../lib/special';
 import { pickEvidence } from './pro/Pro';
 
 const K = 'app.screens.SpecialAccounts.'; const w = (k: string, en: string) => $t(K + k, en); const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, alignItems: 'center' } as const;
@@ -32,7 +32,7 @@ export function SpecialAccounts({ navigation }: any) {
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !d.items.length && !d.open.length ? w('none', 'You have no invitation, and nothing is open to ask for.') : null} />
     {now.map(x => <One key={x.id} x={x} busy={busy} run={run} navigation={navigation} links={links} />)}
     {now.some(x => x.badge && x.state === 'on') ? <Card style={{ marginBottom: S.md }}><ToggleRow label={w('badge', 'Show my badge on my profile')} value={!d!.hidden} onChange={v => run(() => call('PUT', '/me/special/badge', { show: v }))} /></Card> : null}
-    {levels.length ? <Section title={w('ask_title', 'You can ask for')}>{levels.map(l => <Ask key={l.id} l={l} busy={busy} run={run} />)}</Section> : null}
+    {levels.length ? <Section title={w('ask_title', 'You can ask for')}><Compare ls={levels} />{levels.map(l => <Ask key={l.id} l={l} busy={busy} run={run} />)}</Section> : null}
     {old.length ? <Section title={w('before', 'Before')}><Card>{old.map(x => <Row key={x.id} title={x.levelName} sub={[w('s_' + x.state, STATE[x.state]), x.note].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
   </Screen>{toast}</View>;
 }
@@ -69,6 +69,22 @@ function One({ x, busy, run, navigation, links }: { x: Edition; busy: boolean; r
     <View style={[wrap, { marginTop: S.md }]}>{x.state === 'invited' ? <><Btn small title={x.terms ? w('agree', 'I read it and agree') : w('yes', 'Yes, I want it')} disabled={busy || (!!x.terms && !read)} onPress={() => send('yes')} /><Btn small kind="ghost" title={w('no', 'No, thank you')} disabled={busy} onPress={() => send('no')} /></>
       : <Btn small kind="ghost" title={x.state === 'asked' ? w('take_back', 'Take my request back') : w('leave', 'Leave')} disabled={busy} onPress={x.state === 'asked' ? () => send('leave') : leave} />}</View>
   </Card>;
+}
+
+const papersOf = (l: OpenLevel) => [l.needs.phone && w('n_phone', 'phone by code'), l.needs.email && w('n_email', 'e-mail by code'), l.needs.papers && w('n_papers', 'papers')].filter(Boolean).join(', ');
+/** Two or more levels side by side: price, days, what is needed, what each gives. Every cell says its own words to a screen reader. */
+function Compare({ ls }: { ls: OpenLevel[] }) {
+  const [open, setOpen] = useState(false); const tools = sideBySide(ls); if (ls.length < 2) return null;
+  const line = (k: string, name: string, cells: string[], strong?: boolean) => <View key={k} style={{ flexDirection: 'row', borderTopWidth: strong ? 0 : 1, borderTopColor: C.line, paddingVertical: S.sm }}>
+    <Text style={[T.small, { width: 116, paddingRight: S.sm }]}>{name}</Text>{cells.map((c, i) => <Text key={ls[i]!.id} accessibilityLabel={`${ls[i]!.name}${name ? `, ${name}` : ''}: ${c}`} style={[strong ? T.h3 : T.body, { width: 124, paddingRight: S.sm }]}>{c}</Text>)}</View>;
+  return <Card style={{ marginBottom: S.sm }}><Btn small kind="ghost" title={open ? w('compare_close', 'Close the comparison') : w('compare', 'Compare side by side')} onPress={() => setOpen(!open)} style={{ alignSelf: 'flex-start' }} />
+    {open ? <ScrollView horizontal showsHorizontalScrollIndicator style={{ marginTop: S.sm }}><View>
+      {line('name', '', ls.map(l => l.name), true)}
+      {line('price', w('c_price', 'Price'), ls.map(l => l.fee ? inr(l.fee.amount) : w('c_free', 'Nothing to pay')))}
+      {ls.some(l => l.fee) ? line('days', w('c_days', 'How long'), ls.map(l => l.fee ? w('c_n_days', '{n} days').replace('{n}', String(l.fee.days)) : w('c_agreed', 'As agreed'))) : null}
+      {line('needs', w('needs', 'Needed'), ls.map(l => papersOf(l) || w('c_none', 'Nothing')))}
+      {tools.map(x => line(x.tool, w('t_' + x.tool, toolName(x.tool)), x.has.map(h => h ? w('c_yes', 'Yes') : w('c_no', 'No'))))}
+    </View></ScrollView> : null}</Card>;
 }
 
 function Ask({ l, busy, run }: { l: OpenLevel; busy: boolean; run: (f: () => Promise<unknown>) => void }) {

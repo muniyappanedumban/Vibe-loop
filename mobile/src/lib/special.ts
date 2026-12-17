@@ -18,6 +18,8 @@ export const toolName = (k: string) => TOOL[k] ?? k.replace(/_/g, ' ').replace(/
 export const daysLeft = (e: Pick<Edition, 'state' | 'end'>, now: number): number | null => { if (e.state !== 'on' && e.state !== 'paused') return null; const d = Math.ceil((e.end - now) / 86_400_000); return d > 14 ? null : Math.max(0, d); };
 /** How far the goal of this month is, 0 to 1. */
 export const share = (m: Month | undefined): number => (m?.goal ? Math.min(1, m[m.goal.what] / m.goal.n) : 0);
+/** Levels side by side: every benefit that one of them has, and which of them have it. Shown from two levels on. */
+export const sideBySide = (ls: readonly Pick<OpenLevel, 'tools'>[]): { tool: string; has: boolean[] }[] => ls.length < 2 ? [] : [...new Set(ls.flatMap(l => l.tools))].map(tool => ({ tool, has: ls.map(l => l.tools.includes(tool)) }));
 export const closed = (s: State) => s === 'refused' || s === 'no' || s === 'left' || s === 'ended';
 /** May a payment page be opened: only when the payment is the one thing missing, or in the last 14 days of a paid period. The server asks the same. */
 export const canPay = (e: Pick<Edition, 'state' | 'missing' | 'fee' | 'paidUntil'>, now: number): boolean => !!e.fee && (e.state === 'proof' ? e.missing.length === 1 && e.missing[0] === 'fee' : e.state === 'on' && !!e.paidUntil && e.paidUntil < now + 14 * 86_400_000);

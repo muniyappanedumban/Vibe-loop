@@ -47,6 +47,12 @@ WORDS = {
     "invite.work": ("A brand invites a person to work together", "{name} invites you", "Read what it is about and say yes or no."),
     "booking.yes": ("A booking was confirmed", "Your booking is confirmed", "{name}, {date}."),
     "invoice.ready": ("An invoice can be opened", "Your invoice is ready", "Number {number}."),
+    # join_fee.py (features.joinFee)
+    "join.paid": ("A joining fee was paid", "Welcome to LoopVib", "Your payment is confirmed and your account is open."),
+    "join.place_ok": ("Staff said yes to a place (joining fee)", "Your place is checked", "You can go on now."),
+    "join.place_no": ("Staff said no to a place (joining fee)", "Please say your place again", "We couldn't confirm it."),
+    "join.open": ("Staff opened an account that was waiting", "Your account is open", "You can start now."),
+    "join.back": ("A joining fee went back and staff closed the account", "Your joining fee went back", "Pay it again to go on using your account."),
     "team.news": ("A team gets news from its business", "News from {name}", "{text}"),
 }
 def rs(paise: int) -> str: return f"₹{paise / 100:g}"

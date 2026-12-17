@@ -35,6 +35,7 @@ AREAS = {
     "income_rules": "Creators' income: limits, budgets and what counts", "income_rates": "Creators' income: amounts for views, ads and people",
     "income_review": "Creators' income: look at one person's earnings", "income_adjust": "Creators' income: a change by hand, with a reason", "income_approve": "Creators' income: close and approve a month",
     "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
+    "joining": "Joining and fees: who waits, a place to check, opening or closing one account, what each kind of account gets (amounts need Pricing, rules need Finance)",
     "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
@@ -55,6 +56,7 @@ def expand_actions(grants: set[str]) -> set[str]:
         if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
     if "users.write" in grants and "users.no_suspend" not in grants: out.add("users.suspend")
     if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
+    out |= {f"joining.{x}" for x in ("read", "write") if f"finance.{x}" in out}      # joining and fees was part of finance: whoever had it keeps it
     if "moderation.read" in out: out.add("adreview.read")      # whoever could read the ad review lists before they had a permission of their own keeps reading them
     return {g for g in out if not g.endswith((".limited", ".no_suspend"))}
 OWNER_ONLY = "roles.manage"
@@ -96,7 +98,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
-    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs", "shop_money", "shop_drivers", *INCOME)],
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs", "shop_money", "shop_drivers", "joining", *INCOME)],
 }
 
 def granular_on(db: Session, u) -> bool:
@@ -144,7 +146,7 @@ def action_of(request: Request) -> str | None:
     if "export" in path or path.endswith(".csv") or request.query_params.get("format", "").lower() == "csv": return "export"
     return None
 
-MONEY_AREAS = {"finance", "pricing", "refunds", "payouts", "shop_money"}
+MONEY_AREAS = {"finance", "pricing", "refunds", "payouts", "shop_money", "joining"}
 
 def money_step_up(db: Session, u, request: Request):
     """Same rule as stepup.require_step_up("payment"): off unless security.stepUp; a sign-in < 5 min old or a valid
