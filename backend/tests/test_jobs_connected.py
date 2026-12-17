@@ -46,11 +46,11 @@ def test_a_crashed_loop_without_a_leader_starts_again(monkeypatch):
 
 def test_one_step_that_fails_does_not_stop_the_next():
     did = []
-    class Db:
-        def rollback(self): did.append("rollback")
+    from types import SimpleNamespace
+    db = SimpleNamespace(rollback=lambda: did.append("rollback"))
     def bad(db): raise RuntimeError("x")
     def good(db): did.append("good")
-    jobs.each(Db(), bad, good)
+    jobs.each(db, bad, good)
     assert did == ["rollback", "good"]
 
 

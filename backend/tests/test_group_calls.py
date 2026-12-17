@@ -86,7 +86,7 @@ def test_removed_from_the_group_is_out_of_its_live_call(client, riya):
         with _ws(client, riya) as r, _ws(client, a1) as w1, _ws(client, a4) as w4:
             r.send_json({"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}); cid = recv_until(r, "call.group.state")["callId"]
             for w in (w1, w4): w.send_json({"type": "call.group.join", "callId": cid}); recv_until(w, "call.group.state")
-            assert client.delete("/conv/cv_weekend/members/u1", headers=riya).status_code == 200
+            gone = client.delete("/conv/cv_weekend/members/u1", headers=riya); assert gone.status_code == 200
             assert recv_until(w1, "call.group.removed")["callId"] == cid
             assert recv_until(w4, "call.group.left")["userId"] == "u1"
             r.send_json({"type": "call.group.signal", "callId": cid, "to": "u1", "kind": "ice", "candidate": {}}); assert recv_until(r, "error")["code"] == "not_found"
