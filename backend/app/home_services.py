@@ -442,7 +442,7 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
     if name not in view(db, r, u, store)["can"]: raise HTTPException(409, "This isn't possible for this booking now")
     if note: check_words(loose=(note,))
     other = lambda title, body="": [tell(db, i, title, body or f"{r.what}, {K.when(r.from_at)}", "HomeBooking", r.id) for i in ([r.user_id] if store else B.people_of(db, s, "orders"))]      # noqa: E731
-    g = group(db, r, lock=True); head = g[0]
+    g = group(db, r, lock=True); head = g[0]; far = {"far": False, "metres": 0}
     if step in ("yes", "no"): ring.stop(db, f"home-{head.id}")
     if step in HX.STEPS: HX.do(db, u, r, g, s, step, b, store, other)
     elif step == "yes":
