@@ -206,11 +206,11 @@ def d_coupons(db, cfg, now):
     One flag per person and code, for whoever paid in the last day; another when the accounts have doubled."""
     if not cfg["couponCheck"]: return []
     from sqlalchemy.orm import aliased
-    from .coupons import note
-    O, S = aliased(M.Order), aliased(M.AuthSession); used = M.Order.note.startswith(note("")) & (M.Order.kind == "subscription")
+    from .coupons import SOLD, note
+    O, S = aliased(M.Order), aliased(M.AuthSession); used = M.Order.note.startswith(note("")) & M.Order.kind.in_(SOLD)
     rows = db.execute(select(M.Order.user_id, M.Order.note, func.count(func.distinct(O.user_id)))
                       .join(M.AuthSession, and_(M.AuthSession.user_id == M.Order.user_id, M.AuthSession.device_id != ""))
-                      .join(S, S.device_id == M.AuthSession.device_id).join(O, and_(O.user_id == S.user_id, O.note == M.Order.note, O.kind == "subscription", O.status.in_(("paid", "refunded"))))
+                      .join(S, S.device_id == M.AuthSession.device_id).join(O, and_(O.user_id == S.user_id, O.note == M.Order.note, O.kind.in_(SOLD), O.status.in_(("paid", "refunded"))))
                       .where(live_orders(), used, M.Order.paid_at >= now - DAY)
                       .group_by(M.Order.user_id, M.Order.note, M.AuthSession.device_id).having(func.count(func.distinct(O.user_id)) >= cfg["couponAccounts"])).all()
     most: dict = {}
