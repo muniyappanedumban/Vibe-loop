@@ -33,7 +33,7 @@ type VoiceCfg = { wakeModel?: { version: string; files: unknown[] }; wakeFetch?:
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
 type Desk = { sections: { key: string; name: string; on: boolean; page: string }[]; queues: { what: string; n: number; page: string }[]; numbers: Record<string, any>; suggestions: string[];
-  summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
+  summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[]; ahead?: { kind: string; text: string; why: string; page: string }[] | null };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
@@ -249,6 +249,10 @@ export function RjiAi() {
         <table className="tbl"><tbody>{desk.queues.map(q => <tr key={q.what}><td>{q.what}</td><td><b>{q.n}</b></td><td><a className="chip" href={'#' + q.page}>Take me there</a></td></tr>)}</tbody></table>
         <p className="muted">{desk.rules.join(' ')}</p>
       </Card>
+      {desk.ahead && <Card title="RAJI looks ahead" extra={<Pill tone="gray">read-only</Pill>}>
+        {desk.ahead.length ? <table className="tbl"><tbody>{desk.ahead.map(x => <tr key={x.text}><td><b>{x.text}</b><p className="muted" style={{ margin: 0 }}>{x.why}</p></td><td><a className="chip" href={'#' + x.page}>Take me there</a></td></tr>)}</tbody></table>
+          : <p className="muted">Nothing unusual is coming. No plan ends in the next 7 days.</p>}
+      </Card>}
       <Card title="Your promotions (free, to everyone or by State / district), measured by the server">
         <div className="kpis">{Object.entries(desk.numbers.promotions.today as Record<string, number>).map(([k, v]) => <Kpi key={k} label={`${k} today`} value={String(v)} />)}<Kpi label="Live" value={String(desk.numbers.promotions.live)} /><Kpi label="People reached, 7 days" value={String(desk.numbers.promotions.week.peopleReached)} /></div>
         {desk.numbers.paidAds && <p className="muted">Paid network: {desk.numbers.paidAds.active} active, {desk.numbers.paidAds.pendingReview} in review, ₹{(desk.numbers.paidAds.spentPaise / 100).toLocaleString('en-IN')} verified spend. {desk.numbers.paidAds.note}</p>}

@@ -81,6 +81,10 @@
     "line": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.",
     "name": "RAJI: Tasks in own words"
   },
+  "rajiAhead": {
+    "line": "The RAJI desk shows staff what is coming: plans that end, days that were unusual, and States where more people join.",
+    "name": "RAJI: Looks ahead for staff"
+  },
   "rajiParts": {
     "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
     "name": "RAJI: Help with the new parts"
