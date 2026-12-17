@@ -2038,6 +2038,41 @@
     "category": "core",
     "place": "Creator Studio"
   },
+  "viewIncome": {
+    "name": "Income by views",
+    "purpose": "Creators earn for views that count",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "adShare": {
+    "name": "Share of ads for creators",
+    "purpose": "A creator gets a part of an ad shown right after their video",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "memberTerms": {
+    "name": "Memberships for longer",
+    "purpose": "A creator can also offer 3 months and a year, at a price they type",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "memberGifts": {
+    "name": "Give a membership",
+    "purpose": "People can give a creator's membership to somebody who follows them and takes presents",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "incomePage": {
+    "name": "One income page",
+    "purpose": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
   "creatorFees": {
     "name": "Creator fees",
     "purpose": "What LoopVib keeps of each sale",
@@ -4932,5 +4967,10 @@
     "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
     "category": "utility",
     "place": "Admin"
-  }
+  },
+  "moneyBook": {"name": "My money", "purpose": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it.", "category": "future", "place": "Me, Create", "status": "development"},
+  "moneyTogether": {"name": "Money for a family or a business", "purpose": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBills": {"name": "Bills of a business", "purpose": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBillsMail": {"name": "Bills of a business by e-mail", "purpose": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day.", "category": "future", "place": "Me, Create", "status": "development"},
+  "brandBooks": {"name": "Books of our brands", "purpose": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person.", "category": "future", "place": "Admin", "status": "development"}
 }

@@ -115,6 +115,7 @@ def start_loops(stop):
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .money_book import loop as moneybook_loop; jobs.start("moneybook", moneybook_loop, stop)      # bills to pay that are due soon or late (hourly)
     from .shop_pay import loop as shoppay_loop; jobs.start("shopmoney", shoppay_loop, stop)      # shop plans that end, store money that is ready (hourly)
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
@@ -1404,6 +1405,8 @@ from . import routes_advertisers; app.include_router(routes_advertisers.router) 
 from . import business_brands; app.include_router(business_brands.router)  # A01 several brands under one advertiser
 from . import routes_subs; app.include_router(routes_subs.router)  # subscription lifecycle: cancel/resume/renew/grace/expiry/plan change
 from . import creator_fees; app.include_router(creator_fees.router)  # R137 creator fees (OFF)
+from . import creator_income; app.include_router(creator_income.router)  # longer and given memberships (memberTerms, memberGifts, OFF)
+from . import routes_income; app.include_router(routes_income.router)  # creators' income: one engine (income.py), the page and the desk (incomePage, viewIncome, adShare, OFF)
 from . import routes_books; app.include_router(routes_books.router)  # payout settlement, liability, statements, settlement reports
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
 from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach one-press emergency stop (ads + promotions + campaign sends)
@@ -1635,6 +1638,7 @@ from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # eve
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
 from . import transactions as _transactions; app.include_router(_transactions.router)  # Z3: every payment with its bill (transactions, billPhoto, billSend, billHush OFF)
+from . import money_bills as _money_bills, money_book as _money_book, brand_books as _brand_books; app.include_router(_money_bills.router); app.include_router(_money_book.router); app.include_router(_brand_books.router)  # modules 47, 57, 59: money books, bills of a business, one report over our brands (moneyBook, moneyTogether, bizBills, bizBillsMail, brandBooks, OFF)
 from . import second_copy as _second_copy; app.include_router(_second_copy.router)  # ENT-10: backups in a second place (OFF)
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
 from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)

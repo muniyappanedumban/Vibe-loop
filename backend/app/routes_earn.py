@@ -194,7 +194,8 @@ class TierIn(BaseModel):
 @router.get("/me/earn/tiers")
 def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cnt = dict(db.execute(select(E.Membership.tier_id, func.count()).where(E.Membership.creator_id == u.id, E.Membership.status == "active").group_by(E.Membership.tier_id)).all())
-    return [tier_json(t, cnt.get(t.id, 0)) for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
+    from .creator_income import terms
+    return [{**tier_json(t, cnt.get(t.id, 0)), "terms": terms(db, u, t)} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
 
 def limits_for(db: Session, u: M.User, s: dict) -> dict:
     """What this creator may charge a month. R132 screen 58: the admin can set a narrower range for a profession (price book, member.<profession>); never wider than everybody's."""
@@ -249,25 +250,31 @@ def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Dep
     if not mine and paused_new(db.get(E.CreatorMonetization, cid)): return []
     from .members_posts import admin_on, member_posts
     n = member_posts(db, cid) if admin_on(db, u) else 0          # R105: how many members-only Drops a membership opens ("Join to see")
-    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": n} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
+    from .creator_income import terms
+    return [{**tier_json(t), "terms": terms(db, u, t), "joined": t.id in mine, "memberPosts": n} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
 
-class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
+class JoinIn(BaseModel): tierId: str = Field(max_length=40); days: Literal[30, 90, 365] = 30; amount: int | None = Field(default=None, ge=0); provider: Literal["razorpay", "cashfree"] | None = None
 
-@router.post("/earn/memberships/join")
-def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Join, or renew an existing membership of the same tier (pay again for the next 30 days)."""
-    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
-    from .routes_money import create_order
-    money_on(db, u)
+def open_tier(db: Session, u: M.User, tid: str, member: M.User) -> tuple[E.MembershipTier, M.User]:
+    """The tier and its creator when `member` may have it now, paid by u."""
     if not earn_settings(db)["memberships"]: raise HTTPException(403, "Memberships are turned off")
-    t = db.get(E.MembershipTier, b.tierId)
+    t = db.get(E.MembershipTier, tid)
     if not t or not t.active: raise HTTPException(404, "Tier not found")
     if t.creator_id == u.id: raise HTTPException(400, "You can't join your own membership")
     c = db.get(M.User, t.creator_id)
     if gone_for(u, c) or not can_earn(db, c, "memberships"): raise HTTPException(403, "This creator isn't taking members right now")
     not_blocked(db, u.id, c.id)
-    if paused_new(db.get(E.CreatorMonetization, c.id)) and not is_member(db, u.id, c.id): raise HTTPException(403, "This creator isn't taking members right now")
-    return create_order(db, u, kind="membership", ref_id=t.id, creator_id=t.creator_id, amount=t.price, currency="INR", provider=b.provider, description=f"{t.name} membership · {c.handle}")
+    if paused_new(db.get(E.CreatorMonetization, c.id)) and not is_member(db, member.id, c.id): raise HTTPException(403, "This creator isn't taking members right now")
+    return t, c
+
+@router.post("/earn/memberships/join")
+def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Join, or renew an existing membership of the same tier (pay again for the next 30 days, 3 months or a year)."""
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
+    from .routes_money import create_order
+    from . import creator_income as CI
+    money_on(db, u); t, c = open_tier(db, u, b.tierId, u); p = CI.price_of(db, u, t, b.days, b.amount)
+    return create_order(db, u, kind="membership", ref_id=t.id, creator_id=t.creator_id, amount=p, currency="INR", provider=b.provider, description=f"{t.name} membership · {c.handle}", note=CI.note(b.days))
 
 def advance_memberships(db: Session, where):
     now = M.now_ms()
@@ -303,20 +310,24 @@ def is_member(db: Session, member_id: str, creator_id: str) -> bool:
 
 def _one_at_a_time(db: Session, o: M.Order) -> None:
     """Two payments, or a payment and a refund, for the same membership take turns (the order is locked before this, everywhere)."""
+    from .creator_income import member_of
     from sqlalchemy import text
-    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"membership:{o.user_id}:{o.ref_id}"})
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"membership:{member_of(o)}:{o.ref_id}"})
 
 def on_membership_back(db: Session, o: M.Order) -> None:
-    """Money of this order went back (refund or lost dispute). A payment counts until all of it has gone back, whichever way; the membership lasts 30 days for each that still counts."""
+    """Money of this order went back (refund or lost dispute). A payment counts until all of it has gone back, whichever way; the membership lasts as long as each that still counts paid for (30 days, 3 months or a year), whoever paid."""
     if o.kind != "membership": return
+    from .creator_income import given_to, member_of, of
     from .ledger import LedgerEntry as L
+    who = member_of(o)
     _one_at_a_time(db, o); db.flush(); now = M.now_ms(); end = 0
-    orders = db.execute(select(M.Order.id, M.Order.amount, M.Order.status, M.Order.paid_at).where(M.Order.user_id == o.user_id, M.Order.kind == "membership", M.Order.ref_id == o.ref_id,
+    orders = db.execute(select(M.Order.id, M.Order.amount, M.Order.status, M.Order.paid_at, M.Order.note, M.Order.user_id).where((M.Order.user_id == who) | given_to(who), M.Order.kind == "membership", M.Order.ref_id == o.ref_id,
                                                                                       M.Order.status.in_(("paid", "refunded", "chargeback")), M.Order.paid_at != None).order_by(M.Order.paid_at)).all()  # noqa: E711
+    orders = [x for x in orders if member_of(x) == who]      # not what this person gave to others
     back = dict(db.execute(select(L.order_id, -func.sum(L.gross)).where(L.order_id.in_([x.id for x in orders]), L.account == "platform", L.kind == "refund").group_by(L.order_id)).all())
     for x in orders:
-        if x.status != "refunded" and (back.get(x.id) or 0) < x.amount: end = max(end, x.paid_at) + PERIOD
-    for m in db.scalars(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id, E.Membership.status.in_(("active", "cancelled"))).execution_options(populate_existing=True)):
+        if x.status != "refunded" and (back.get(x.id) or 0) < x.amount: end = max(end, x.paid_at) + of(x.note)["days"] * DAY
+    for m in db.scalars(select(E.Membership).where(E.Membership.member_id == who, E.Membership.tier_id == o.ref_id, E.Membership.status.in_(("active", "cancelled"))).execution_options(populate_existing=True)):
         m.renews_at = min(m.renews_at, max(end, now))
         if m.renews_at <= now: m.status = "expired"
 
@@ -334,16 +345,24 @@ def on_earn_paid(db: Session, o: M.Order):
         db.add(M.Notice(user_id=o.creator_id, kind="gift", title=f"{sender.handle if sender else 'Someone'} sent you {item.name if item else 'a gift'}",
                         body=g.message, route="Earnings", params={"giftId": o.ref_id, "animation": item.animation if item else "pop"}))
     elif o.kind == "membership":
+        from .creator_income import of
+        v = of(o.note); who = v.get("to") or o.user_id; time = v["days"] * DAY
         _one_at_a_time(db, o)
         if db.scalar(select(E.Membership.id).where(E.Membership.order_id == o.id)): return
-        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()).limit(1).execution_options(populate_existing=True))
+        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == who, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()).limit(1).execution_options(populate_existing=True))
         now = o.paid_at or M.now_ms()
         more = bool(cur and cur.status in ("active", "cancelled") and cur.renews_at > now)
         if more:
-            cur.renews_at += PERIOD; cur.status = "active"; cur.order_id = o.id
+            cur.renews_at += time; cur.status = "active"; cur.order_id = o.id
         else:
-            db.add(E.Membership(tier_id=o.ref_id, creator_id=o.creator_id, member_id=o.user_id, renews_at=now + PERIOD, order_id=o.id))
-        member = db.get(M.User, o.user_id)
+            db.add(E.Membership(tier_id=o.ref_id, creator_id=o.creator_id, member_id=who, renews_at=now + time, order_id=o.id))
+        member = db.get(M.User, who)
+        if who != o.user_id:
+            giver = db.get(M.User, o.user_id); c = db.get(M.User, o.creator_id)
+            if not member or member.suspended:
+                from .pay_orders import alert
+                alert(db, o, "a membership was given to somebody who has left: refund it")
+            else: db.add(M.Notice(user_id=who, kind="gift", title=f"{giver.handle if giver else 'Someone'} gave you a membership of {c.handle if c else 'a creator'}", body=v.get("msg") or "", route="Memberships"))
         db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} {'renewed' if more else 'joined'} your membership", route="Earnings"))
 
 

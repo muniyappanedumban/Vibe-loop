@@ -25,7 +25,7 @@ export const TREE: Record<number, [string, string][]> = {
       ['Studio and games', 'studioadmin maker gamesdesk gamerewards'], ['Calls and live', 'callsdesk calls realtime']],
   9: [['People', 'users accounttools identity kyc otp'], ['Roles and access', 'roles staffaccess accessdesk special team'], ['Trust', 'trustdesk professioncerts appeals']],
   10: [['Map and places', 'location travel geo'], ['Zones', 'zones countries'], ['Languages', 'languages i18n'], ['Trends by region', 'trends']],
-  11: [['Pricing', 'joinfees workpricing adspricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization'],
+  11: [['Pricing', 'joinfees workpricing adspricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization creatorincome brandbooks'],
        ['Payments', 'paymethods money finance cashflow txmon recon'], ['Payouts, refunds and disputes', 'payouts refunds disputes'],
        ['Tax and books', 'taxdesk earn revenue'], ['Shop', 'shop'], ['Store and creators', 'stash plugs shopdelivery promos creators']],
   12: [['RAJI', 'rjiai aimodels'], ['Keys and security links', 'allkeys pinning e2ee']],
