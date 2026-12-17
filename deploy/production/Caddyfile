@@ -99,5 +99,13 @@
 		uri /web-properties/gate?prop=landing
 		header_up -Authorization
 	}
+	# The Android app file and app.json (version, size, checksum), put there by hand: deploy/production/get on the host. The page is /download.
+	handle_path /get/* {
+		root * /srv/get
+		header Cache-Control "public, max-age=300"
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		file_server
+	}
 	reverse_proxy web:8080
 }

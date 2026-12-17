@@ -41,3 +41,4 @@ deploy/production/web-app*
 deploy/production/ads-portal*
 deploy/staging/web-app*
 deploy/staging/ads-portal*
+deploy/production/get/

@@ -246,6 +246,12 @@
     "index": true
   },
   {
+    "path": "/download",
+    "title": "Download LoopVib for Android",
+    "description": "Get the LoopVib app for Android phones: how to install the file safely, and how to check it is ours.",
+    "index": true
+  },
+  {
     "path": "/delete-account",
     "title": "Delete your account — LoopVib",
     "description": "How to delete your LoopVib account and data, in the app or by email without the app, and what can be kept.",
