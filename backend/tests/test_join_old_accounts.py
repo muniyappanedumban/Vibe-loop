@@ -96,7 +96,10 @@ def test_old_accounts_in_a_large_number(client, admin, ready):
         try: assert not any(JF.closed(db, u, "/feed") for u in us)
         finally: event.remove(engine, "before_cursor_execute", spy)
         assert len(seen) <= 2, f"{len(seen)} reads for 2,000 old accounts"
-        db.query(M.User).filter(M.User.id.startswith(f"old{t}")).delete(synchronize_session=False); db.commit()
+        db.expunge_all()
+        for i in range(0, 2000, 100):      # in parts: every table that names a person is looked at for each row, and one statement may take 15 seconds
+            db.query(M.User).filter(M.User.id.in_([f"old{t}{j}" for j in range(i, i + 100)])).delete(synchronize_session=False); db.commit()
+        assert not db.scalar(select(func.count()).select_from(M.User).where(M.User.id.startswith(f"old{t}")))
 
 
 def test_off_again_locks_nobody_out_and_on_again_closes_nobody(client, admin, ready):
