@@ -188,7 +188,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     from app import models as _Mo
     from app.money_book import MoneyEntry
     from sqlalchemy import select as _sel
-    with SessionLocal() as db: br = Brand(name="Gate brand", slug="gate-brand", ownership="own", status="active"); db.add(br); db.commit(); bb = br.id
+    with SessionLocal() as db: br = Brand(name="Gate brand", slug="gate-" + _Mo.nid("x")[-8:].lower(), ownership="own", status="active"); db.add(br); db.commit(); bb = br.id
     with monkeypatch.context() as mp:
         for k in ("money", "brandBooks"): mp.setitem(BASE["features"], k, True)
         cache.clear(); day = __import__("app.activity", fromlist=["x"]).today(); one = {"rows": [{"day": day, "way": "in", "category": "Sales", "amount": 5}], "reason": "gate calls"}

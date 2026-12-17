@@ -100,12 +100,12 @@ def test_a_view_that_was_left_out_does_not_come_back_by_the_side_door(earning, c
 # ---- 2. one event, two sources
 def test_one_event_earns_under_one_source(earning, client, riya):
     client.put("/me/income/sources/ads", headers=riya, json={"on": True}); rate(20_00); rate(90_00, source="ads"); now = M.now_ms()
-    a = count(view("u1", now))[0]; b = count(view("u1", now), source="ads")[0]; e, = events()
+    a = count(view("u1", now))[0]; b = count(view("u1", now, base=10), source="ads")[0]; e, = events()
     assert b.get("twice") and b["key"] == a["key"] and e["source"] == "views" and milli() == 2000
 
 def test_two_sources_at_the_same_moment(earning, client, riya):
     client.put("/me/income/sources/ads", headers=riya, json={"on": True}); rate(20_00); rate(20_00, source="ads"); now = M.now_ms()
-    together([lambda s=s: count(view("u1", now), source=s) for s in ("views", "ads") * 4]); assert len(events()) == 1 and milli() == 2000
+    together([lambda s=s: count(view("u1", now, base=10), source=s) for s in ("views", "ads") * 4]); assert len(events()) == 1 and milli() == 2000
 
 
 # ---- 3. rates
@@ -172,7 +172,7 @@ def test_back_and_again_in_one_transaction_leaves_the_budget_right(earning):
     with SessionLocal() as db:
         income.count(db, "views", [whole_day(10, 1, at=now)]); income.count(db, "views", [whole_day(6, 2, at=now)]); income.count(db, "views", [whole_day(9, 3, at=now)]); db.commit()
     with SessionLocal() as db: assert milli() == 18_000 and spent(db) == 18_000
-    with SessionLocal() as db: income.take_back(db, "pst_a", "test"); income.restore(db, "pst_a"); income.take_back(db, "pst_a", "test"); income.restore(db, "pst_a"); db.commit()
+    with SessionLocal() as db: income.take_back(db, "pst_a", "removed"); income.restore(db, "pst_a"); income.take_back(db, "pst_a", "removed"); income.restore(db, "pst_a"); db.commit()
     with SessionLocal() as db: assert milli() == 18_000 and spent(db) == 18_000
 
 def test_a_temporary_amount_does_not_end_the_ordinary_one(earning, client, admin):
