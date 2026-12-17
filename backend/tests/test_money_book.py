@@ -161,7 +161,7 @@ def test_quote_receipt_and_claim(client, riya, arjun, on):
 def two_brands():
     with SessionLocal() as db:
         out = []
-        for n in ("Dendo", "Nxa Ride"): x = Brand(name=n, slug=f"mb-{n.lower().replace(' ', '-')}-{M.nid('x')[-6:]}", ownership="own", status="active"); db.add(x); db.flush(); out.append(x.id)
+        for n in ("Own One", "Own Two"): x = Brand(name=n, slug=f"mb-{n.lower().replace(' ', '-')}-{M.nid('x')[-6:]}", ownership="own", status="active"); db.add(x); db.flush(); out.append(x.id)
         db.commit(); return out
 
 def test_our_brands_in_one_report(client, admin, on):

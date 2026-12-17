@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import internships as I, models as M, routes_learn_route as LR
+from .perms import perm
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -27,6 +28,7 @@ from .security import audit, current_user
 KEY, NS = "learnRouteCertificate", "learncert"
 BASE["features"].setdefault(KEY, False); META[KEY] = ("glow", "vibeloop2", "normal", ["learnRoute"])
 router = APIRouter(tags=["learn-route"])
+STAFF = perm("content")
 SAYS = "LoopVib looked at a proof that this course was finished. The course is given by its provider, not by LoopVib."
 
 
@@ -78,7 +80,7 @@ def paper(lid: str, req: Request, u: M.User = Depends(current_user), db: Session
 
 # ---------------- staff ----------------
 @router.get("/admin/learn-route/certificates")
-def desk(status: Literal["waiting", "yes", "no", "back"] = "waiting", a: M.User = Depends(LR.STAFF), db: Session = Depends(get_db)):
+def desk(status: Literal["waiting", "yes", "no", "back"] = "waiting", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == status).limit(500)):
         uid, lid = r.key.split(":", 1); p = db.get(M.User, uid)
@@ -89,7 +91,7 @@ def desk(status: Literal["waiting", "yes", "no", "back"] = "waiting", a: M.User 
 class DecideIn(BaseModel): decision: Literal["yes", "no", "back"]; reason: str = Field(min_length=3, max_length=300)
 
 @router.post("/admin/learn-route/certificates/{uid}/{lid}")
-def decide(uid: str, lid: str, b: DecideIn, a: M.User = Depends(LR.STAFF), db: Session = Depends(get_db)):
+def decide(uid: str, lid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if uid == a.id: raise HTTPException(403, "You can't decide about your own proof")
     r = db.get(M.KV, (NS, f"{uid}:{lid[:40]}"), with_for_update=True, populate_existing=True); p = db.get(M.User, uid); v = dict((r.value if r else None) or {})
     if not p or v.get("status") != ("yes" if b.decision == "back" else "waiting"): raise HTTPException(409, "This one is already decided")
