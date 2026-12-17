@@ -158,7 +158,8 @@ def test_nothing_else_makes_a_file_public():
     for p in app.rglob("*.py"):
         for line in p.read_text().splitlines():
             if re.search(r"\b\w+\.public\s*=\s*True|MediaFile\(.*public=True", line.split("#")[0]) and "storage.url" not in line: found.add((p.name, line.split("#")[0].strip()[:40]))
-    assert {(f, l) for f, l in found if not l.startswith("mf.public = True") or f != "media_publish.py"} == {("render.py", 'mf = M.MediaFile(id=mid, owner_id=owner,')}
+    assert {(f, l) for f, l in found if not l.startswith("mf.public = True") or f != "media_publish.py"} == {("render.py", 'mf = M.MediaFile(id=mid, owner_id=owner,'),
+        ("mobility.py", "f = own_photo(db, u, x); db.merge(M.Medi")}      # a rental's record photo, never used before (lift_parcels._own): only its two sides open it, asked at every opening (media_scope "rental_record")
 
 
 def test_staff_can_put_their_own_picture_into_a_help_article(client, admin):
