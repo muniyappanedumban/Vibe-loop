@@ -39,7 +39,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         most = min([n for n in (left, i.most_per_order if i else None) if n is not None], default=None); bad |= bool(why)
         pt = parts.setdefault(sid, {"store": s, "json": {"store": {"id": sid, "name": sname}, "lines": [], "ways": [], "way": None, "noReturn": []}, "lines": []})
         pt["json"]["lines"].append({"id": x.get("id") or "", "productId": x["productId"], "variantId": x["variantId"] or None, "name": MR.named(p.title, words), "variant": v.name if v else None, "picture": (v.picture if v and v.picture else (i.pictures or [None])[0] if i else None), "qty": x["qty"],
-                                    "price": price or 0, "was": L.was(i, p, v, price) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
+                                    "price": price or 0, "was": (w + more if (w := L.was(i, p, v, None if price is None else price - more)) else None) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
         if i: pt["store"] = s; pt["lines"].append({"item": i, "product": p, "variant": v, "name": MR.named(p.title, words), "qty": x["qty"], "price": price, "key": x.get("id") or f"{p.id}:{x['variantId']}"}); pt["json"]["noReturn"] += [p.title] if i.no_return else []
     from .code_desk import not_for
     from .shop_pay import may_sell, sold

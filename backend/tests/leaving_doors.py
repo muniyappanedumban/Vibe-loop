@@ -496,5 +496,5 @@ KEPT = {
         "GET /me/special"],
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
         "GET /raji/folders/pick", "GET /raji/folders/{fid}", "PATCH /raji/folders/{fid}", "POST /raji/folders", "POST /raji/folders/{fid}/items", "DELETE /raji/folders/{fid}/items/{kind}/{rid}"],
-    "Ways to pay and what opening a vehicle costs, read by vibeloop4 (17 Dec): shop_pay.sold and cash_ok only fetch the caller's own account to ask their switches; nobody is named": ["GET /shop/pay-ways", "GET /lift/vehicles/{vid}/fee"],
+    "Ways to pay and what opening a vehicle costs, read by vibeloop4 (17 Dec): shop_pay.sold and cash_ok only fetch the caller's own account to ask their switches; nobody is named": ["GET /shop/pay-ways", "GET /lift/vehicles/{vid}/fee", "GET /home/helpers/{sid}/times", "POST /home/helpers/{sid}/price"],
 }

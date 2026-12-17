@@ -34,7 +34,7 @@ def _line(db: Session, kind: str, uid: str | None, service: str, state: str | No
     """{amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
     w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan}.items() if v}; now = M.now_ms()
     rs = [r for r in SP.rules(db) if r["kind"] == KEYS[kind]]; l = MO.line(rs, KEYS[kind], w, now, base=base, metres=km * 1000)
-    if l and not l.get("notSet") and l["gross"] and not SP.sold(db, uid, KIND): return {"amount": 0, "gst": 0}      # our fee is not seen and not taken while its payment is off: the lift goes on without it
+    if (not l or l.get("notSet") or l["gross"]) and not SP.sold(db, uid, KIND): return {"amount": 0, "gst": 0}      # our fee is not seen, not taken and needs no price while its payment is off: the lift goes on without it
     if l: return None if l.get("notSet") else {"amount": l["gross"], "gst": l["tax"]}
     return {"amount": 0, "gst": 0} if any(MO.fits(r.get("scope"), w) and MO._live(r, now) for r in rs) else None      # a rule is there and says: not for them
 
