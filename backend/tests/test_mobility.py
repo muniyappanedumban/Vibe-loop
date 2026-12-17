@@ -53,7 +53,7 @@ def test_never_more_than_there_is(client, admin, riya):
     assert page(4, 6)["left"] == 0 and page(5, 6)["left"] == 2      # the day one leaves, the next one comes
     assert ask(client, u2, v, "key-00003", a=3, b=4).status_code == 409
     assert step(client, u1, a["id"], "cancel", why="Plans changed").json()["state"] == "cancelled" and step(client, riya, b["id"], "yes").status_code == 200
-    assert client.delete(f"/org/listings/{v['id']}", headers=riya).status_code == 409
+    gone = client.delete(f"/org/listings/{v['id']}", headers=riya); assert gone.status_code == 409
 
 def test_price_conditions_and_the_same_key(client, admin, riya):
     _, u1 = shop(client, admin, riya, **ON); v = add(client, riya, admin, offerPct=10, offerUntil=day(2))

@@ -55,7 +55,7 @@ def test_the_lists_are_the_business_own(client, riya, shop, on):
     p = put("/org/places", kind="warehouse", name="Godown", stock=[{"name": "Beans", "qty": 2, "unit": "kg", "low": 5}, {"name": "Milk", "qty": 9, "low": 1}]).json()["items"][0]; assert p["low"] == ["Beans"]
     assert client.get("/org/suppliers", headers=riya).status_code != 200 or not client.get("/org/suppliers", headers=riya).json()["items"]
     from app.erase_extra import BY_OWNER, BY_PERSON; assert {X.SUP, X.PLACE, W.NS, W.WORD, W.VISITS} <= set(BY_OWNER) and X.COMING in BY_PERSON
-    assert client.delete(f"/org/suppliers/{s['id']}", headers=h).json() == {"items": []}
+    gone = client.delete(f"/org/suppliers/{s['id']}", headers=h); assert gone.json() == {"items": []}
 
 def test_i_am_coming(client, riya, shop, on):
     h = owner(client); now = M.now_ms(); post = lambda **x: client.post("/org/updates", headers=h, json={"kind": "event", "text": "Tasting evening", "validUntil": now + 3 * 86_400_000, **x})      # noqa: E731
