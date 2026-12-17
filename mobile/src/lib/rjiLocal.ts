@@ -1,9 +1,9 @@
 // RAJI on this phone (owner go, 12 Dec): the admin names one model file; the person chooses to download it; after that RAJI can chat with
 // no internet and nothing asked leaves the phone. This file is the whole phone side except the engine itself.
 //
-// The engine (the native code that runs a .gguf file) is NOT in this build: it is a native package that has to be added and tried on a real
-// phone in an app build. Until a build registers one with setEngine(), engineReady() is false, the settings card says so, and no download is
-// offered, so nobody spends 1 GB on a file this app version cannot run.
+// The engine (the native code that runs a .gguf file) is lib/rjiEngine.ts, in app builds that have llama.rn. Where none is registered with
+// setEngine() (the web, older builds), engineReady() is false, the settings card says so, and no download is offered, so nobody spends 1 GB
+// on a file this app version cannot run.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { Directory, File, Paths } from 'expo-file-system';
