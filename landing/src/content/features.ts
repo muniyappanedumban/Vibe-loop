@@ -33,7 +33,7 @@ export const FEATURES: Feature[] = [
     steps: ['Make a post: a photo, short video, thought or poll.', 'Choose who can see it and who can comment.', 'Add #tags, @mentions or a place if you want to.', 'Open Find to discover people, tags and local groups.'],
     controls: ['Private profile with follow requests', 'Choose who can comment on your posts', 'Save posts for later', 'Give cheers and VibeMoji reactions', 'Pin posts to your profile', 'Share a post into a Hush chat', 'Report or block from any post or profile'],
     safety: 'Blocked accounts are filtered out of your home feed and search. Private profiles only show posts to approved followers, and reported posts go to LoopVib\'s moderation team.',
-    visuals: [S('drift', 'The Find discovery grid in LoopVib, with search and #tag filters'), S('onboarding', 'The Glow welcome screen in LoopVib: Share your world. Let it glow.')],
+    visuals: [S('app/make-light', 'The New post screen in LoopVib: a post, a Thought or a story')],
     related: ['blinks', 'loops', 'feed-dial', 'echo'],
     faq: [{ q: 'Can I keep my Glow profile private?', a: 'Yes. With a private profile, only followers you approve can see your posts.' }],
   },
@@ -45,7 +45,7 @@ export const FEATURES: Feature[] = [
     steps: ['Find someone by their @ID.', 'If they don\'t know you yet, your message arrives as a request they can accept.', 'Chat with text, voice notes, photos, video, files and polls.', 'Start a voice or video call right from the chat.'],
     controls: ['Who can slide into your messages: everyone, group only or nobody', 'Ghost hours: hide your online status and typing', 'Hidden identity: only friends with your exact @ID can find you', 'Read receipts and typing indicators — on or off', 'Edit or unsend within a time window', 'View-once media and disappearing chats', 'Lock a chat on your device', 'Folders, pins, mute and archive'],
     safety: 'Message requests keep strangers out of your inbox until you accept. You can block or report from any chat.',
-    visuals: [S('hush-privacy', 'Hush privacy settings in LoopVib: who can message you, last seen, ghost hours, read receipts and hidden identity')],
+    visuals: [S('app/hush-privacy-light', 'Hush privacy settings in LoopVib: who can message you, last seen, ghost hours, read receipts and hidden identity')],
     related: ['moods', 'vault', 'hoods'],
     faq: [{ q: 'Can someone I don\'t know message me?', a: 'Their message arrives as a request. Nothing lands in your inbox until you accept, and you can limit who can message you in settings.' }],
   },
@@ -380,4 +380,13 @@ export const FEATURES: Feature[] = [
 ];
 
 export const featureBySlug = (slug: string) => FEATURES.find(f => f.slug === slug);
-export const ECOSYSTEM = FEATURES.map(f => f.slug);
+/** The parts by what they are for: the home page's panels and the Features page. Every part is in exactly one. */
+export const FEATURE_GROUPS: { title: string; slugs: string[] }[] = [
+  { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
+  { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
+  { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
+  { title: 'Shops, help and getting around', slugs: ['shop', 'home-services', 'lift', 'vibe-map', 'bills'] },
+  { title: 'Together', slugs: ['watch-together', 'games', 'shared-board', 'colleges', 'pets'] },
+  { title: 'You in control', slugs: ['personas', 'wellbeing', 'passport', 'circuit-mode', 'scam-shield', 'elder-mode'] },
+  { title: 'For creators and businesses', slugs: ['creator-campaigns', 'business-api'] },
+];

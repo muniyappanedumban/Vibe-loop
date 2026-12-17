@@ -1,8 +1,8 @@
 [
   {
     "path": "/",
-    "title": "LoopVib — share, chat and create with your people",
-    "description": "LoopVib is a social app crafted in Dharmapuri, Tamil Nadu: Glow for posts and discovery, Hush for private chats and calls, plus short videos, stories and local groups.",
+    "title": "LoopVib — posts, private chats and calls in one Indian app",
+    "description": "LoopVib is a social app from Tamil Nadu, India: Glow for posts and short videos, Hush for private chats and calls, plus stories, local groups and the assistant RAJI.",
     "index": true
   },
   {
@@ -13,14 +13,14 @@
   },
   {
     "path": "/features/glow",
-    "title": "Glow — posts, discovery and profiles | LoopVib",
-    "description": "Glow is LoopVib's social space: share posts, browse the Find discovery grid and choose who sees what.",
+    "title": "Glow — posts, short videos and discovery | LoopVib",
+    "description": "Glow is the public side of LoopVib: share photos, short videos, thoughts and polls, find creators and tags, and choose who sees what.",
     "index": true
   },
   {
     "path": "/features/hush",
-    "title": "Hush — private messages and calls | LoopVib",
-    "description": "Hush is LoopVib's private side: one-to-one and group chats, message requests, voice notes and voice/video calls.",
+    "title": "Hush — private chats and calls on LoopVib",
+    "description": "How Hush works: private one-to-one and group chats, message requests, voice notes, files, and voice and video calls, with your own rules for who can write to you.",
     "index": true
   },
   {
@@ -109,26 +109,26 @@
   },
   {
     "path": "/features/shop",
-    "title": "Shop | LoopVib",
-    "description": "The Shop is a place for every seller, from a home cook to a clothes store.",
+    "title": "VIBE STORE — shops near you, inside LoopVib",
+    "description": "VIBE STORE is the Shop in LoopVib: products, food and shops near you, one cart for several stores, and an order you can follow. Being switched on step by step.",
     "index": true
   },
   {
     "path": "/features/home-services",
-    "title": "Home services | LoopVib",
+    "title": "Home services — help, cooks and guides | LoopVib",
     "description": "Find somebody who helps in the house, cooks in your kitchen, or shows you a city, a temple or nature.",
     "index": true
   },
   {
     "path": "/features/lift",
-    "title": "Lift | LoopVib",
-    "description": "Lift brings together people who drive somewhere and people who need to get there: on a bike, in an auto or in a car.",
+    "title": "Lift — share a bike, auto or car ride | LoopVib",
+    "description": "Lift brings together people who drive somewhere and people who need to get there. How it works, who can drive and how to stay safe. Being switched on step by step.",
     "index": true
   },
   {
     "path": "/features/vibe-map",
-    "title": "VibeMap | LoopVib",
-    "description": "VibeMap shows public places on a map without leaving the app.",
+    "title": "VibeMap — a map of India inside LoopVib",
+    "description": "VibeMap shows public places in India inside LoopVib and can keep a city on your phone for when there is no internet. Being switched on step by step.",
     "index": true
   },
   {
@@ -223,26 +223,26 @@
   },
   {
     "path": "/creators",
-    "title": "For creators — LoopVib",
-    "description": "LoopVib for creators: drafts, creator profiles, collaborations, vouches, Create and insights.",
+    "title": "LoopVib for creators — test, make and share",
+    "description": "Test a draft with a small group, make photos and videos, work with other creators and see how your posts do. Questions and answers for creators.",
     "index": true
   },
   {
     "path": "/business",
-    "title": "For businesses — LoopVib",
-    "description": "How local shops, studios, venues and brands use LoopVib to reach customers, build communities and work with creators.",
+    "title": "LoopVib for business — reach local customers",
+    "description": "How a shop, studio or brand uses LoopVib: posts in Glow, a local group for regulars, work with creators and adverts for one town.",
     "index": true
   },
   {
     "path": "/advertisers",
-    "title": "Advertising on LoopVib",
-    "description": "Vibe Ads: advertising on LoopVib with reviewed campaigns, no ads in private spaces and no targeting of minors or sensitive traits.",
+    "title": "LoopVib Ads Manager — advertise in your town",
+    "description": "Make and follow adverts on LoopVib: choose a goal, a place and an audience. Every campaign is looked at by staff, and there are no ads in private chats.",
     "index": true
   },
   {
     "path": "/safety",
-    "title": "Safety, privacy and wellbeing — LoopVib",
-    "description": "The controls LoopVib gives you: privacy settings, blocking, reporting, wellbeing tools, data download and account deletion.",
+    "title": "Safety and privacy on LoopVib — your controls",
+    "description": "How LoopVib keeps you safe: who can see and write to you, blocking and reporting, two-step sign-in, your data, and the numbers to call in danger.",
     "index": true
   },
   {

@@ -3,20 +3,12 @@ import { On } from '../lib/siteLook';
 import { Navigate, useParams } from 'react-router-dom';
 import { PROMO_PAGES, WebPromo } from '../components/WebPromo';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
-import { FEATURES, featureBySlug } from '../content/features';
-import { ScreenTour } from '../components/ScreenTour';
+import { CtaBand, CtaLink, Crumbs, FeatureCard, Visual, useSeo } from '../components/ui';
+import { FEATURES, FEATURE_GROUPS, featureBySlug } from '../content/features';
+import { Questions, ShortAnswer } from '../components/Answers';
+import { ThemedTour } from '../components/ThemedTour';
 import { pathHidden, say, useSiteLook, withText } from '../lib/siteLook';
 
-const GROUPS: { title: string; slugs: string[] }[] = [
-  { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
-  { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
-  { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
-  { title: 'Shops, help and getting around', slugs: ['shop', 'home-services', 'lift', 'vibe-map', 'bills'] },
-  { title: 'Together', slugs: ['watch-together', 'games', 'shared-board', 'colleges', 'pets'] },
-  { title: 'You in control', slugs: ['personas', 'wellbeing', 'passport', 'circuit-mode', 'scam-shield', 'elder-mode'] },
-  { title: 'For creators and businesses', slugs: ['creator-campaigns', 'business-api'] },
-];
 
 export function FeaturesIndex() {
   const look = useSiteLook();      // B30
@@ -30,11 +22,11 @@ export function FeaturesIndex() {
       </section>
       <On part="tour">
       <section className="section section--alt section--tight" aria-labelledby="ftour">
-        <div className="container"><h2 id="ftour" style={{ fontSize: '1.5rem', marginBottom: 'var(--s-3)' }}>Take a quick tour</h2><p className="muted">Real screens from the app — tap any one to jump to that feature.</p></div>
-        <ScreenTour />
+        <div className="container"><h2 id="ftour" style={{ fontSize: '1.5rem', marginBottom: 'var(--s-3)' }}>{say(look, "home.tourTitle", "Real screens from LoopVib.")}</h2><p className="muted">Real screens from the app — tap any one to jump to that feature.</p></div>
+        <ThemedTour />
       </section>
       </On>
-      {GROUPS.filter(g => g.slugs.some(s => !look?.hideFeatures?.includes(s))).map(g => (
+      {FEATURE_GROUPS.filter(g => g.slugs.some(s => !look?.hideFeatures?.includes(s))).map(g => (
         <section key={g.title} className="section section--tight" aria-labelledby={`g-${g.title}`}>
           <div className="container">
             <h2 id={`g-${g.title}`} style={{ fontSize: '1.5rem', marginBottom: 'var(--s-5)' }}>{g.title}</h2>
@@ -72,6 +64,7 @@ export function FeatureDetail() {
           <Visual v={f.visuals[0]} eager className="phone--sm" />
         </div>}
       </section>
+      <ShortAnswer path={`/features/${f.slug}`} />
       {PROMO_PAGES.includes(f.slug) ? <WebPromo key={f.slug} page={f.slug} /> : null}
 
       <section className="section section--alt" aria-labelledby="how">
@@ -94,24 +87,7 @@ export function FeatureDetail() {
         </div>
       </section>
 
-      {f.visuals[1] && (
-        <section className="section section--tight" aria-label={`More from ${f.name}`}>
-          <div className="container" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 'var(--s-6)' }}>
-            {f.visuals.slice(1).map(v => <Visual key={v.alt} v={v} className="phone--sm" />)}
-          </div>
-        </section>
-      )}
-
-      {f.faq && (
-        <On part="faq">
-        <section className="section" aria-labelledby="ffaq">
-          <div className="container container--narrow">
-            <h2 id="ffaq" style={{ fontSize: '1.6rem', marginBottom: 'var(--s-5)' }}>Questions about {f.name}</h2>
-            <Faq items={f.faq.map(x => ({ q: x.q, a: <p>{x.a}</p> }))} />
-          </div>
-        </section>
-        </On>
-      )}
+      <Questions path={`/features/${f.slug}`} title={`Questions about ${f.name}`} />
 
       <section className="section section--alt" aria-labelledby="related">
         <div className="container">

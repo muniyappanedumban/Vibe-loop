@@ -592,3 +592,25 @@ html[data-off~="myDay"] :is(a[href="/features/my-day"], [aria-labelledby="spot-m
 html[data-off~="ads"] a[href="/advertisers"],
 html[data-off~="adsApp"] [aria-labelledby="adworks-title"],
 html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
+
+/* Home: every part of LoopVib in panels by what it is for */
+.parts { columns: 300px 3; column-gap: var(--s-5); }
+.parts__panel { break-inside: avoid; margin-bottom: var(--s-5); background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: var(--s-5); }
+.parts__panel h3 { font-size: 1.05rem; margin: 0 0 var(--s-3); }
+.parts__panel ul { list-style: none; margin: 0; padding: 0; }
+.parts__link { display: flex; gap: var(--s-3); align-items: flex-start; padding: 10px 8px; margin: 0 -8px; border-radius: 14px; color: inherit; text-decoration: none; min-height: 44px; }
+.parts__link:hover, .parts__link:focus-visible { background: var(--surface-2); }
+.parts__link .card__icon { width: 36px; height: 36px; flex: none; }
+.parts__link strong { display: block; color: var(--ink); }
+.parts__link strong + span { display: block; font-size: 0.9rem; color: var(--ink-soft); }
+.parts__soon { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; opacity: 0.8; }
+/* The direct answer near the top of a main page */
+.answer { border-left: 4px solid var(--brand, #5b4cf5); padding-left: var(--s-5); }
+.answer h2 { font-size: 1.6rem; margin: 0 0 var(--s-3); }
+.answer .lead { margin: 0; }
+/* Home: the main parts in words, two beside each other */
+.words { display: grid; gap: var(--s-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.words__part { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--spot-tint, var(--line)); border-radius: 24px; padding: var(--s-6); }
+.words__part h3 { font-size: 1.5rem; line-height: 1.2; margin: var(--s-3) 0; }
+.words__part .btn-row { margin-top: var(--s-5); }
+.grid + .btn-row { margin-top: var(--s-6); }
