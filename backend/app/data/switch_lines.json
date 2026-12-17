@@ -1,4 +1,6 @@
 {
+  "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},
+  "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
   "ownRaji": {
     "name": "RAJI for our other apps",
     "line": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app."
@@ -3939,22 +3941,10 @@
     "name": "My bills: for the office",
     "line": "Mark bills the office pays and make a list of them with the company name and GST number."
   },
-  "transactions": {
-    "name": "Transactions",
-    "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."
-  },
-  "billPhoto": {
-    "name": "Bills: as a picture",
-    "line": "Save or share a bill as a picture. It says the same as the PDF."
-  },
-  "billSend": {
-    "name": "Bills: send in a Hush chat",
-    "line": "Choose a chat and send the bill there. The person sees first what is on it."
-  },
-  "billHush": {
-    "name": "Bills and payment news in Hush",
-    "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."
-  },
+  "transactions": {"name": "Transactions", "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."},
+  "billPhoto": {"name": "Bills: as a picture", "line": "Save or share a bill as a picture. It says the same as the PDF."},
+  "billSend": {"name": "Bills: send in a Hush chat", "line": "Choose a chat and send the bill there. The person sees first what is on it."},
+  "billHush": {"name": "Bills and payment news in Hush", "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."},
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
@@ -4088,8 +4078,8 @@
     "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
   },
   "payments": {
-    "name": "Payments, the main switch",
-    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
+    "name": "Payments",
+    "line": "The main switch for every payment. Off: nobody sees a price or a pay button, and the server takes no new payment. Receipts, refunds and what was paid stay."
   },
   "pay_subscription": {
     "name": "Pay: Plans",
@@ -4215,12 +4205,18 @@
     "name": "Codes on the joining fee",
     "line": "A person can type a code that lowers the joining fee."
   },
-  "shopMenu": {
-    "name": "Choices and hours of a dish",
-    "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."
+  "payments": {
+    "name": "Payments, the main switch",
+    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
   },
-  "shopEditions": {
-    "name": "Special editions",
-    "line": "A product starts on a day and says how many were made. People can ask to be told."
-  }
+  "viewIncome": {"name": "Income by views", "line": "Creators earn for views that count. Nothing is earned until you type an amount, limits and a budget."},
+  "adShare": {"name": "Share of ads for creators", "line": "A creator gets a part of an ad shown right after their video. You type the percent."},
+  "memberTerms": {"name": "Memberships for longer", "line": "A creator can also offer 3 months and a year, at a price they type."},
+  "memberGifts": {"name": "Give a membership", "line": "People can give a creator's membership to somebody who follows them and takes presents."},
+  "incomePage": {"name": "One income page", "line": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid."},
+  "moneyBook": {"name": "My money", "line": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it."},
+  "moneyTogether": {"name": "Money for a family or a business", "line": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what."},
+  "bizBills": {"name": "Bills of a business", "line": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers."},
+  "bizBillsMail": {"name": "Bills of a business by e-mail", "line": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day."},
+  "brandBooks": {"name": "Books of our brands", "line": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person."}
 }

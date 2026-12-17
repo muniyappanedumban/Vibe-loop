@@ -146,7 +146,7 @@ def marketing(path: str):
 
 
 def cfg(req: Request) -> dict:
-    base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
+    base = os.environ.get("SITE_URL", "").rstrip("/") or (html.escape(str(req.base_url).rstrip("/"), quote=True) + "/_site")      # the host the caller names: nothing but an address
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 

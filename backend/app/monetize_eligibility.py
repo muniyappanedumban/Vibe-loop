@@ -24,7 +24,7 @@ from .security import audit, current_user
 router = APIRouter()
 DAY = 86_400_000
 # Off until the owner approves thresholds (the numbers below are proposals); off = existing rule: not a teen, not suspended.
-DEFAULTS = {"enabled": False, "minAccountDays": 30, "minFollowers": 100, "minPosts": 5, "maxCopyrightStrikes": 0, "requireVerifiedEmailOrPhone": True}
+DEFAULTS = {"enabled": False, "minAccountDays": 30, "minFollowers": 100, "minPosts": 5, "maxCopyrightStrikes": 0, "requireVerifiedEmailOrPhone": True, "minViews30": 0}      # minViews30: views of their posts in the last 30 days; 0 = no such rule
 
 
 def criteria(db: Session) -> dict:
@@ -59,6 +59,11 @@ def check(db: Session, u: M.User) -> dict:
     if c["requireVerifiedEmailOrPhone"]:
         v = bool(getattr(u, "email_verified", False) or getattr(u, "phone_verified", False))
         rules.append({"id": "verified_contact", "ok": v, "need": "verified email or phone", "have": "verified" if v else "not verified", "fix": "Verify your email or phone in Settings."})
+    if c["minViews30"]:
+        from .activity import today
+        from .models_signals import PostView as V
+        n = db.scalar(select(func.count()).select_from(V).join(M.Post, M.Post.id == V.post_id).where(M.Post.author_id == u.id, M.Post.hidden == False, V.day >= today(M.now_ms() - 30 * DAY))) or 0  # noqa: E712
+        rules.append({"id": "views", "ok": n >= c["minViews30"], "need": f"{c['minViews30']} views in the last 30 days", "have": str(n), "fix": "Share posts and videos people want to watch."})
     ok = all(r["ok"] for r in rules) if c["enabled"] else (not prof.get("teen") and not u.suspended)
     return {"eligible": ok, "rulesOn": c["enabled"], "rules": rules,
             "note": "Criteria are the same for everyone and can't be bought. Payouts also need identity (KYC) verification."}
@@ -86,7 +91,7 @@ def my_eligibility(u: M.User = Depends(current_user), db: Session = Depends(get_
 class CriteriaIn(BaseModel):
     enabled: bool = True
     minAccountDays: int = Field(ge=0, le=3650); minFollowers: int = Field(ge=0, le=10_000_000); minPosts: int = Field(ge=0, le=100_000)
-    maxCopyrightStrikes: int = Field(ge=0, le=100); requireVerifiedEmailOrPhone: bool = True
+    maxCopyrightStrikes: int = Field(ge=0, le=100); requireVerifiedEmailOrPhone: bool = True; minViews30: int | None = Field(None, ge=0, le=1_000_000_000)      # not sent: stays as it is
     reason: str = Field(min_length=3, max_length=200)
 
 
@@ -97,7 +102,7 @@ def get_criteria(a: M.User = Depends(perm("finance")), db: Session = Depends(get
 
 @router.put("/admin/monetization/eligibility")
 def put_criteria(b: CriteriaIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
-    before = criteria(db); new = b.model_dump(exclude={"reason"})
+    before = criteria(db); new = {**before, **b.model_dump(exclude={"reason"}, exclude_none=True)}
     db.merge(M.KV(ns="monetization", key="eligibility", value=new))
     audit(db, a.handle, "monetization.eligibility", f"{before} -> {new} · {b.reason}"); db.commit()
     return {**criteria(db), "adultOnly": True}

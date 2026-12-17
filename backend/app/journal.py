@@ -31,7 +31,7 @@ from .db import Base
 from . import models as M
 
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
-            "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
+            "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense", "creator_rewards": "expense",
             "tax_payable": "liability", "deferred_revenue": "liability",
             "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store

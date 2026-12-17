@@ -61,7 +61,7 @@ def test_pdf_picture_and_page_say_the_same(client, riya, on, monkeypatch):
     from PIL import Image
     uid = me(client, riya); oid = order(uid, "paid", 123456); drawn = []; real = P.picture; monkeypatch.setattr(P, "picture", lambda L: drawn.append(L) or real(L)); pdf = P.render_lines; monkeypatch.setattr(P, "render_lines", lambda L: drawn.append(L) or pdf(L))
     a = client.get(f"/me/transactions/{oid}/file?format=pdf&copy=share", headers=riya); b = client.get(f"/me/transactions/{oid}/file?format=png&copy=share", headers=riya)
-    assert a.content[:4] == b"%PDF" and Image.open(io.BytesIO(b.content)).size[0] == 1080 and "no-store" in b.headers["cache-control"]
+    wide = Image.open(io.BytesIO(b.content)).size[0]; assert a.content[:4] == b"%PDF" and wide == 1080 and "no-store" in b.headers["cache-control"]
     assert drawn[0] == drawn[1] and ["Total paid", "Rs 1,234.56"] in drawn[0]["rows"]
     d = client.get(f"/me/transactions/{oid}", headers=riya).json(); assert d["shared"] == T.shown(drawn[0]) and d["bill"]["orderId"] == oid
     said = str(d["shared"]); assert oid not in said and oid[4:].upper() not in said and f"pay_{oid[4:]}" not in said      # no order number, no payment reference on the copy for others
@@ -73,7 +73,8 @@ def test_a_picture_grows_with_its_words_and_shows_a_test():
     d = {"id": "RCPT-1", "orderId": "ord_1", "kind": "product", "label": "தமிழ் हिंदी " + "Long" * 80, "document": "Receipt", "amount": 100, "currency": "INR", "paidAt": M.now_ms(), "status": "paid", "testMode": True}
     one = P.bill_lines({**d, "label": "A"}, {}, "Riya"); long = P.bill_lines(d, {"legalName": "L", "address": "word " * 90}, "Riya"); assert "TEST" in one["title"] and one["test"]
     a, b = (Image.open(io.BytesIO(P.picture(x))) for x in (one, long)); assert b.size[1] > a.size[1] and a.size[0] == b.size[0] == 1080
-    assert (0xFB, 0xE3, 0xE3) in {c for _, c in a.getcolors(1 << 24)} and (0xFB, 0xE3, 0xE3) not in {c for _, c in Image.open(io.BytesIO(P.picture({**one, "test": False}))).getcolors(1 << 24)}
+    plain = Image.open(io.BytesIO(P.picture({**one, "test": False}))); pink = (0xFB, 0xE3, 0xE3)
+    assert pink in {c for _, c in a.getcolors(1 << 24)} and pink not in {c for _, c in plain.getcolors(1 << 24)}
 
 
 def test_one_payment_one_bill_in_hush(client, riya, on):

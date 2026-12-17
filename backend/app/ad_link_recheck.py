@@ -55,7 +55,7 @@ def recheck_loop(stop):
     from . import jobs
     while not stop.is_set():
         db = SessionLocal()
-        try: jobs.each(db, recheck); from .ads_money import spend_jumps; jobs.each(db, spend_jumps)      # the same hour: ad spending that jumps (adsSpendAlert, OFF)
+        try: jobs.each(db, recheck); from .ads_money import spend_jumps; jobs.each(db, spend_jumps); from .income import due; jobs.each(db, due)      # the same hour: ad spending that jumps (adsSpendAlert, OFF)
         finally: db.close()
         jobs.beat("adlinks", 3600)
         stop.wait(3600)

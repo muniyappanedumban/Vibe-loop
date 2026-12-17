@@ -12,18 +12,26 @@ DOORS = ("/feed", "/bootstrap", "/me/trust/docs", "/notifications")      # signe
 
 
 def put(client, admin, key, on):
-    r = client.put(f"/admin/features/center/{key}/switch", headers=admin, json={"on": on, "reason": "old accounts stay open"}); assert r.status_code == 200, r.text
+    r = client.put(f"/admin/features/center/{key}/switch", headers=admin, json={"on": on, "reason": "old accounts stay open"}); assert r.status_code == 200, r.text; fresh()
 
 
 @pytest.fixture()
 def ready(client, admin, monkeypatch):
-    """Amounts and texts are there, so that the fee would really be asked: else every test below would pass for the wrong reason (no amount = free)."""
-    monkeypatch.setattr(JF, "missing", lambda db: [])
-    for code in ("join.joining_fee", "join.another_account"):
-        assert client.put(f"/admin/prices/{code}", headers=admin, json={"price": 9900, "active": True, "reason": "test"}).status_code in (200, 202)
-        assert client.post(f"/admin/prices/{code}/publish", headers=admin, json={"reason": "test"}).status_code in (200, 202)
+    """Payments work, the amounts and words are there, every place counts, so that the fee is really asked: else every test below would pass for the wrong reason (no amount = free)."""
+    from app import price_book as PB, sandbox
+    F = JF.BASE["features"]
+    from tests.test_ledger import money_on
+    money_on(client, admin); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(F, "payments", True)
+    monkeypatch.setattr(JF, "missing", lambda db: []); fresh()
+    with SessionLocal() as db:
+        PB.ensure(db)
+        for code in ("join.joining_fee", "join.another_account"): i = db.get(PB.PriceItem, code); i.price, i.active = 9900, True
+        db.merge(M.KV(ns="join", key="settings", value={"places": {"all": True}})); db.commit()
     yield
     for k in ("joinFee", "joinSecond"): put(client, admin, k, False)
+
+
+def fresh(): JF._first.update(at=0.0, ms=None); JF._open.clear()      # what the server remembers for a few seconds
 
 
 def begin(client, born="1995-04-12"):
@@ -32,8 +40,8 @@ def begin(client, born="1995-04-12"):
     return mail, r.json(), dev
 
 def finish(client, begun):
-    mail, r, dev = begun; code = r.get("demoCode") or r["email"]["demoCode"]
-    d = client.post("/auth/register/verify", json={"email": mail, "emailCode": code, "ticket": r.get("signupTicket")}, headers=dev); assert d.status_code == 200 and d.json().get("token"), d.text
+    mail, r, dev = begun
+    d = client.post("/auth/otp/verify", json={"identifier": mail, "code": r["demoCode"], "ticket": r["signupTicket"]}, headers=dev); assert d.status_code == 200 and d.json().get("token"), d.text
     return d.json()["user"]["id"], {"Authorization": f"Bearer {d.json()['token']}"}
 
 def rows():
@@ -73,17 +81,19 @@ def test_every_kind_of_old_account_stays_open(client, admin, riya, ready):
 
 
 def test_old_accounts_in_a_large_number(client, admin, ready):
-    """2,000 accounts of every age: turning on writes nothing, and the question costs an old account no more than one small read."""
+    """2,000 accounts of every age: turning on writes nothing, and the question asked at every request (closed) costs an old account no read at all once the time is known."""
     with SessionLocal() as db:
         n0 = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "join")); t = secrets.token_hex(3)
         db.add_all([M.User(id=f"old{t}{i}", email=f"old{t}{i}@example.com", handle=f"@old{t}{i}", name="Old", password_hash="!otp-only", role="creator", hue=1, created_at=1_600_000_000_000 + i, profile={}, settings={}) for i in range(2000)]); db.commit()
     put(client, admin, "joinFee", True); assert rows() == n0
+    _, h = finish(client, begin(client)); waits(client, h); fresh()      # from here on the server really asks
     with SessionLocal() as db:
-        us = list(db.scalars(select(M.User).where(M.User.id.startswith(f"old{t}")))); assert len(us) == 2000; JF.mine(db, us[0])
+        us = list(db.scalars(select(M.User).where(M.User.id.startswith(f"old{t}")))); assert len(us) == 2000; assert {JF.view(db, u)["state"] for u in us[:200]} == {"open"}
+        JF.closed(db, us[0], "/feed")      # reads once when the switch went on; kept for 5 seconds
         seen = []; spy = lambda *a: seen.append(a[2]); event.listen(engine, "before_cursor_execute", spy)      # noqa: E731
-        try: assert {JF.mine(db, u)["state"] for u in us[:200]} == {"open"}
+        try: assert not any(JF.closed(db, u, "/feed") for u in us)
         finally: event.remove(engine, "before_cursor_execute", spy)
-        assert len(seen) <= 200, f"{len(seen) / 200:.1f} reads for one old account"
+        assert len(seen) <= 2, f"{len(seen)} reads for 2,000 old accounts"
         db.query(M.User).filter(M.User.id.startswith(f"old{t}")).delete(synchronize_session=False); db.commit()
 
 

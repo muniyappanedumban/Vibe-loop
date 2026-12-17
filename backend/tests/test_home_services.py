@@ -13,9 +13,10 @@ at = lambda h, d=0, m=0: int(datetime(DAY.year, DAY.month, DAY.day, h, m, tzinfo
 @pytest.fixture
 def home(client, riya, admin, monkeypatch):
     from app.cache import cache
-    for k in ON: monkeypatch.setitem(BASE["features"], k, True)
+    for k in (*ON, "payments", "cashHelper"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
     with SessionLocal() as db:
+        db.merge(M.KV(ns="money", key="cash", value={"helper": 10_000_000}))      # the most that may be paid in cash
         for x in (A, C): db.execute(S.ShopBooking.__table__.delete().where(S.ShopBooking.store_id == x))
         db.execute(S.ShopFeeRule.__table__.delete().where(S.ShopFeeRule.kind.like("home_%"))); db.execute(M.KV.__table__.delete().where(M.KV.ns == H.NS)); db.execute(S.ShopWalletLine.__table__.delete().where(S.ShopWalletLine.owner_id == "usr_riya"))
         db.execute(M.KV.__table__.delete().where(M.KV.ns == "shop_area")); db.merge(M.KV(ns="shop_area", key="IN", value={p: True for p in H.PART.values()}))
@@ -24,7 +25,7 @@ def home(client, riya, admin, monkeypatch):
     assert page(client, riya, sex="woman", rates={"cleaning": {"hour": 20_000, "day": 90_000, "month": 800_000}}).status_code == 200; yes_prices(client, admin, A)
     h3 = login(client, "u3@demo.vibeloop.app"); assert page(client, h3, C, sex="man", rates={"cleaning": {"hour": 15_000}}).status_code == 200; yes_prices(client, admin, C)
     yield
-    with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns.in_((H.NS, "shop_area")))); db.execute(S.ShopFeeRule.__table__.delete().where(S.ShopFeeRule.kind.like("home_%"))); db.commit()
+    with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns.in_((H.NS, "shop_area")))); db.execute(M.KV.__table__.delete().where(M.KV.ns == "money", M.KV.key == "cash")); db.execute(S.ShopFeeRule.__table__.delete().where(S.ShopFeeRule.kind.like("home_%"))); db.commit()
 
 def page(client, h, sid=A, **k): return client.put(f"/home/stores/{sid}", headers=h, json={"on": True, "kinds": ["cleaning"], "offers": True, "km": 20, **k})
 def yes_prices(client, admin, sid): r = client.post(f"/admin/shop/desks/home-helpers/{sid}", headers=admin, json={"action": "yes", "reason": "looked at it"}); assert r.status_code == 200, r.text
@@ -279,7 +280,7 @@ def test_the_late_fee_once_the_steps_and_the_tax(client, admin, me, home):      
 
 def test_no_way_to_pay_means_nothing_new_and_a_booked_visit_goes_on(client, riya, me, home, monkeypatch):      # REST_23 Z4
     from app import money_pauses as MP
-    b = ask(client, me, at(9)).json()["id"]; go(client, riya, b, "yes"); off = lambda v: monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: v and what == "helper", raising=False)      # noqa: E731
+    b = ask(client, me, at(9)).json()["id"]; go(client, riya, b, "yes"); off = lambda v: monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: v and what == "helper")      # noqa: E731
     need = {"kind": "cleaning", "by": "hour", "minutes": 120, "at": [at(15)]}; body = {**need, "key": f"home-{next(N):08d}", "total": 40_000, "place": PLACE}
     off(False)
     for m, p, j in (("GET", "/home/helpers?kind=cleaning&pin=636701", None), ("GET", f"/home/helpers/{A}", None), ("POST", f"/home/helpers/{A}/price", need), ("POST", f"/home/helpers/{A}/book", body), ("POST", "/home/any/price", {**need, "pin": "636701"}), ("POST", "/home/any", {**body, "pin": "636701", "most": 90_000})): assert client.request(m, p, headers=me, json=j).status_code == 404, p      # an old app sends the same
@@ -290,9 +291,19 @@ def test_no_way_to_pay_means_nothing_new_and_a_booked_visit_goes_on(client, riya
 
 def test_the_most_that_is_paid_straight_and_a_closed_wallet(client, riya, me, home, monkeypatch):
     from app import money_pauses as MP
-    monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: amount <= 50_000, raising=False); assert ask(client, me, at(9)).status_code == 200 and ask(client, me, at(13), minutes=180).status_code == 409
+    monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: amount <= 50_000); assert ask(client, me, at(9)).status_code == 200 and ask(client, me, at(13), minutes=180).status_code == 409
     fee("home_fee", amount=1_000); p = lambda: client.post(f"/home/helpers/{A}/price", headers=me, json={"kind": "cleaning", "minutes": 60, "at": [at(15)]}).json()["total"]      # noqa: E731
-    monkeypatch.setattr(MP, "shown", lambda db, u, kind: True, raising=False); assert p() == 21_000
-    monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind != "shop_wallet", raising=False); assert p() == 20_000      # no top-up possible: nothing is asked of the helper
+    monkeypatch.setattr(MP, "shown", lambda db, u, kind: True); assert p() == 21_000
+    monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind != "shop_wallet"); assert p() == 20_000      # no top-up possible: nothing is asked of the helper
     with SessionLocal() as db: SP.put(db, "usr_riya", "store", "fee", 100, "test-owes"); db.commit()
     assert p() == 20_000
+
+def test_the_admins_own_switches_for_cash(client, me, home, monkeypatch):      # the real ones: main, cash to the helper, highest amount
+    from app.cache import cache
+    url = f"/home/helpers/{A}"; ok = lambda: client.get(url, headers=me).status_code      # noqa: E731
+    assert ok() == 200
+    for k in ("payments", "cashHelper"): monkeypatch.setitem(BASE["features"], k, False); cache.clear(); assert ok() == 404 and client.get("/home/start", headers=me).status_code == 404; monkeypatch.setitem(BASE["features"], k, True); cache.clear()
+    with SessionLocal() as db: db.merge(M.KV(ns="money", key="cash", value={"helper": 30_000})); db.commit()
+    assert ask(client, me, at(9)).status_code == 409 and ask(client, me, at(9), minutes=90).status_code == 200      # 400 rupees, 300 rupees
+    with SessionLocal() as db: db.merge(M.KV(ns="money", key="cash", value={"helper": 0})); db.commit()
+    assert ok() == 404

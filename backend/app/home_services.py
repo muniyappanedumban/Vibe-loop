@@ -67,7 +67,7 @@ def _may(db: Session, u: M.User, part: str) -> bool:
 def cash(db: Session, u: M.User, amount: int = 0) -> bool:
     """Today a helper is paid by the customer directly and in no other way: the admin's "Cash to the helper" with its highest amount (money_pauses.cash). While that is off there is no way to pay, so nothing new can be booked and no price is shown. What was booked is finished as agreed."""
     from . import money_pauses as MP
-    ask = getattr(MP, "cash", None); return ask is None or bool(ask(db, u, "helper", amount))
+    return MP.cash(db, u, "helper", amount)
 
 def need(db: Session, u: M.User) -> None:
     if not any(_may(db, u, p) for p in PART.values()): raise HTTPException(404, "Not available")
@@ -92,7 +92,7 @@ def helper(db: Session, u: M.User, sid: str, new: bool = True) -> S.ShopStore:
 def wallet_open(db: Session, s: S.ShopStore) -> bool:
     """Can the helper put money into the wallet today? If not, LoopVib takes nothing from it and hides nobody for an empty one: they could not do anything about it."""
     from . import money_pauses as MP
-    ask = getattr(MP, "shown", None); return ask is None or bool(ask(db, db.get(M.User, s.owner_id), "shop_wallet"))
+    return MP.shown(db, db.get(M.User, s.owner_id), "shop_wallet")
 
 def reach(db: Session, u: M.User, s: S.ShopStore) -> float:
     """How far this helper comes: their usual distance, and further when they said so and the part is open."""
@@ -442,7 +442,7 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
     if name not in view(db, r, u, store)["can"]: raise HTTPException(409, "This isn't possible for this booking now")
     if note: check_words(loose=(note,))
     other = lambda title, body="": [tell(db, i, title, body or f"{r.what}, {K.when(r.from_at)}", "HomeBooking", r.id) for i in ([r.user_id] if store else B.people_of(db, s, "orders"))]      # noqa: E731
-    g = group(db, r, lock=True); head = g[0]
+    g = group(db, r, lock=True); head = g[0]; far = {"far": False, "metres": 0}
     if step in ("yes", "no"): ring.stop(db, f"home-{head.id}")
     if step in HX.STEPS: HX.do(db, u, r, g, s, step, b, store, other)
     elif step == "yes":

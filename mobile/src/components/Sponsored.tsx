@@ -52,7 +52,9 @@ const loadHidden = async () => { if (hidden) return hidden; try { hidden = new S
 const abs = (u?: string) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
 // One after another: the server refuses a "complete" that arrives before its "view".
 let sent: Promise<unknown> = Promise.resolve(); const used = new WeakSet<Ad>();
-const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '' })).catch(() => {}); };
+/** The video right before a full-screen ad: its creator may have a share of it (adShare). The server checks the video. */
+const after = new WeakMap<Ad, string>(); export const cameAfter = (ad: Ad, postId?: string) => { if (postId) after.set(ad, postId); };
+const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent = sent.then(() => call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type, session: SESSION, token: ad.token ?? '', ...(after.has(ad) ? { after: after.get(ad) } : {}) })).catch(() => {}); };
 /** The ad's token lasts an hour on the server: one nobody has seen by then is fetched again. */
 const FRESH_MS = 50 * 60_000;
 
