@@ -1922,6 +1922,10 @@
     "name": "Same video posted twice",
     "line": "A list for staff of public videos like an earlier one, from switch-on, 40 an hour. Cut or turned copies are missed. Nothing is removed."
   },
+  "adsSamePages": {
+    "name": "Same Ads Manager in app and website",
+    "line": "The app gets the website's pages and the website the app's: sales, appeals, copies, QR codes, notices. Each part keeps its own switch."
+  },
   "adsManagerPlan": {
     "name": "Ads Manager by plan",
     "line": "New businesses need a plan to make ads, in the app and on the website. Those here before stay open. Ad wallet money is separate."

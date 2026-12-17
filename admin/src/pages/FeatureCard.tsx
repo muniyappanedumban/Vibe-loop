@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
-import { MODELS, stateOf, type Grant } from '../accessGrants';
+import { MODELS, stateOf, timesWords, type Grant } from '../accessGrants';
 
 type CardOf = { id: string; name: string; purpose: string; on: boolean | null; alwaysOn: boolean; rule: boolean; limits: Record<string, number>; times: { on: boolean; startAt: number; endAt?: number | null; zones?: string[] | null }[];
   asked: { admin_approval?: boolean; verification?: boolean; mobile?: boolean }; grants: Grant[] };
@@ -22,7 +22,7 @@ export function FeatureCard() {
         {row('Set times', c.times.length ? c.times.map((t, i) => <div key={i}>{t.on ? 'On' : 'Off'} from {at(t.startAt)} to {at(t.endAt)}{t.zones?.length ? ` · ${t.zones.join(', ')}` : ''}</div>) : 'None', '#/schedules', 'Set times')}
         {row('How many', Object.entries(c.limits).map(([p, n]) => `${p}: ${n}`).join(' · ') || 'No limit set', '#/switchdesk', 'Switch desk')}
         {row('Asked for first', need || 'No', '#/accessdesk', 'Requests, below')}
-        {row('For whom', c.grants.length ? c.grants.map(g => <div key={g.id}>{g.subject} <code>{g.subjectId}</code> · {MODELS.find(m => m[0] === g.model)?.[1] ?? g.model} · {stateOf(g, now)} · from {at(g.startAt)} to {at(g.endAt)}</div>) : 'No rule for a person or a group', '#/accessdesk', 'Give or refuse, below')}
+        {row('For whom', c.grants.length ? c.grants.map(g => <div key={g.id}>{g.subject} <code>{g.subjectId}</code> · {MODELS.find(m => m[0] === g.model)?.[1] ?? g.model} · {stateOf(g, now)} · from {at(g.startAt)} to {at(g.endAt)}{g.uses ? ` · ${timesWords(g.uses)}` : ''}</div>) : 'No rule for a person or a group', '#/accessdesk', 'Give or refuse, below')}
       </tbody></table></> : null}
   </Card>;
 }

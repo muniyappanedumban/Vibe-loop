@@ -265,3 +265,29 @@ def test_the_reason_for_ending_a_grant_can_be_in_the_body(client, admin, monkeyp
     end = lambda g, **k: client.request("DELETE", f"/admin/access/grants/{g}", headers=admin, **k).status_code  # noqa: E731
     a, b = new(), new(); assert end(a) == 422 == end(a, json={"reason": "no"})
     assert end(a, json={"reason": "a mistake"}) == 200 and end(b, params={"reason": "a mistake"}) == 200
+
+
+def test_a_gift_for_a_number_of_times(client, riya, admin, monkeypatch):
+    """Module 52: each person has the number for themselves; a film that couldn't be made gives its use back; a plan goes first."""
+    from app import access_uses as U, studio_jobs as SJ
+    from tests.test_studio_jobs import media
+    on(monkeypatch, "access_v2", "studioJobs"); src = media()
+    film = lambda q="1080p", **b: client.post("/studio/jobs", headers=riya, json={"type": "export", "src": src, "quality": q, "format": "mp4", **b})
+    give = lambda **b: client.post("/admin/access/grants", headers=admin, json={"reason": "test grant reason", "subject": "user", "subjectId": "usr_riya", "model": "free", "feature": "hd_export", **b})
+    assert film().status_code == 402      # paid HD, and nobody gave it
+    assert give(uses=2, feature="exclusive_access").status_code == 400 and give(uses=2, model="denied").status_code == 400 and give(uses=0).status_code == 422      # a number only where it is counted
+    g = give(uses=2).json(); assert g["uses"] == 2 and client.get("/admin/access/grants", headers=admin).json()["items"][0]["uses"] == 2
+    c = client.get("/admin/access/card/hd_export", headers=admin).json(); assert [x["uses"] for x in c["grants"]] == [2] and c["on"] is None      # the one card shows it too
+    left = lambda: next(i for i in client.get("/me/access", headers=riya).json()["items"] if i["feature"] == "hd_export").get("left")
+    assert left() == 2 and film("720p").status_code == 200 and left() == 2      # an ordinary film uses nothing
+    r = film(); assert r.status_code == 200 and left() == 1
+    with SessionLocal() as db:
+        row = db.get(M.KV, (SJ.NS, r.json()["id"])); assert row.value["uses"] == [g["id"]]
+        row.value = {**row.value, "status": "failed"}; U.settle(db, row); db.commit(); U.settle(db, row); db.commit()      # once, not twice
+    assert left() == 2 and film().status_code == 200 and film().status_code == 200 and left() is None
+    assert film().status_code == 402      # used up
+    with SessionLocal() as db:
+        assert U.used(db, "usr_riya") == {g["id"]: 2}
+        EN.grant(db, "usr_riya", "hd_export", "ord_x", None, "test"); db.commit()
+    assert film().status_code == 200      # what they paid for has no number
+    give(uses=1, feature="watermark_free"); assert film("720p", watermark="none").status_code == 200 and film("720p", watermark="none").status_code == 402 and film("720p").status_code == 200
