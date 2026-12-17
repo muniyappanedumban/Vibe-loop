@@ -353,6 +353,7 @@ GOAL = {"taken": "store", "picked": "home", "going_back": "store"}      # where 
 def goal(j: ShopJob) -> tuple: return (j.to_lat, j.to_lng) if GOAL.get(j.state) == "home" else (j.from_lat, j.from_lng)
 def way(db: Session, j: ShopJob, vehicle: str | None) -> dict:
     """How far and how long to where they are going now: by road when our road server said it, else the straight guess."""
+    if j.live and M.now_ms() - j.live["at"] > LE.FRESH: return {"to": GOAL.get(j.state), "metres": None, "minutes": None, "byRoad": False}      # the phone is silent: an old place is shown with its time, never as "3 minutes"
     to = GOAL.get(j.state); left = metres(j.live["lat"], j.live["lng"], *goal(j)) if to and j.live else None; m = LE.minutes(j.live, to, M.now_ms()) if to else None
     return {"to": to if left is not None else None, "metres": left, "minutes": m if m is not None else about(left, vehicle), "byRoad": m is not None}
 def seen_by_store(db: Session, j: ShopJob, u: M.User) -> dict | None:

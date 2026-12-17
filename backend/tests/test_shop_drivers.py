@@ -218,3 +218,9 @@ def test_the_road_server_says_when_they_arrive(client, people, monkeypatch):
     at(12.005); t = see(); assert asked[-1][0] == DOOR[0] and t["minutes"] == 17 and t["byRoad"]
     monkeypatch.setattr(R, "ask", lambda b, wait=12: 1 / 0); assert at(12.015).json() == {"live": True} and see()["minutes"] == 17      # a broken road server never hurts
     go(client, h, j, "at_door"); assert see()["minutes"] is None
+
+def test_a_silent_phone_gives_no_minutes():
+    """An old place is shown with its time, never as "3 minutes"."""
+    from types import SimpleNamespace as N
+    from app import live_eta as LE, models as M, shop_drivers as D
+    j = N(state="picked", live={"lat": 12.0, "lng": 78.0, "at": M.now_ms() - LE.FRESH - 1000}); assert D.way(None, j, "two") == {"to": D.GOAL["picked"], "metres": None, "minutes": None, "byRoad": False}
