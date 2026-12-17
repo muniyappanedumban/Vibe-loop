@@ -4246,5 +4246,9 @@
   "creatorSeasons": {
     "name": "Season campaigns for creators",
     "line": "A goal between two days that a creator can join. An amount is optional and needs a budget and a second person."
+  },
+  "postCards": {
+    "name": "Post cards",
+    "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
   }
 }

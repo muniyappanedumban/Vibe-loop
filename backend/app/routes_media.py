@@ -401,6 +401,7 @@ class SparkIn(BaseModel):
     recipe: Recipe | None = None  # lens strength
     layers: list[Sticker] | None = Field(default=None, max_length=BLINK_MAX)  # text and art over the Blink
     views: Literal[1, 3, 5] | None = None; showSec: Literal[1, 3, 5, 10] | None = None   # blink_limits.py
+    cardOf: str | None = Field(default=None, max_length=40)   # a post card: the post it carries (reposts.py, postCards)
 
 from .config_resolver import BASE as _BASE  # noqa: E402
 _BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
@@ -456,6 +457,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {}), **BL.tray(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
+    card = __import__("app.reposts", fromlist=["card_post"]).card_post(db, b.cardOf, u) if b.cardOf else None
+    if card and not b.mediaUrl: raise HTTPException(400, "A post card needs its picture")
     from . import filter_catalog as FC
     if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, "Unknown lens")
     if b.lens and not FC.allowed(db, u, b.lens): raise HTTPException(400, "This look is turned off")
@@ -484,8 +487,9 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); look_recipe.put_blink(db, s.id, look, layers)
     if limit: BL.put(db, s, limit)
+    if card: __import__("app.reposts", fromlist=["keep_card"]).keep_card(db, s, card)
     audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
-    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {}), **BL.tray(db, u, [s]).get(s.id, {})}
+    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {}), **BL.tray(db, u, [s]).get(s.id, {}), **({"card": {"of": card.id}} if card else {})}
 
 def revault_chain_frames(db: Session, limit: int = 200, dry: bool = False) -> int:
     """Repair (vibeloop8, after the fix in 0cafa8cdb): a frame added before that fix to a chain for chosen people had no audience of
