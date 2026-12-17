@@ -3451,6 +3451,7 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
   const isNew = editId === 'new' || editId.startsWith('new:');
   const [d, setD] = useState<PageRow | null>(null);
   const [note, setNote] = useState('');
+  const [later, setLater] = useState('');
   const vs = useApi<PageVersionRow[]>(isNew ? null : `/pages/${editId}/versions`);
   const { run, busy } = useAct();
   useEffect(() => { if (isNew) setD(NEW_PAGE(editId.split(':')[1] ?? kinds[0])); else { const x = rows.find(p => p.slug === editId); setD(x ? clone2(x) : null); } setNote(''); }, [editId, rows]);
@@ -3458,7 +3459,6 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
   const set = (p: Partial<PageRow>) => setD(x => x && { ...x, ...p });
   const orig = rows.find(p => p.slug === d.slug);
   const dirty = !orig || JSON.stringify({ ...orig, updatedAt: 0, version: 0, updatedBy: '' }) !== JSON.stringify({ ...d, updatedAt: 0, version: 0, updatedBy: '' });
-  const [later, setLater] = useState('');
   const after = () => { reload(); vs.reload(); };
   const plan = (at: number | null) => run(() => api(`/admin/pages/${d.slug}/later`, { method: 'POST', body: { at } }), at ? 'It will be published at that time' : 'No time is set any more', () => { setLater(''); after(); });
   const save = () => run(() => isNew ? api<PageRow>('/admin/pages', { method: 'POST', body: d })

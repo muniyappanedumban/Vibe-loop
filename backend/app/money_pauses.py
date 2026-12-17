@@ -81,7 +81,7 @@ def check_sees(db: Session, u: M.User, item: str) -> None:
     if not sees(db, u, item): raise HTTPException(409, f"{SEE[item]}: this page is closed at the moment. Nothing was deleted. Write to us in Help and you get it")
 
 def public(db: Session, u: M.User | None) -> dict:
-    """/app-config "pay". What isn't in a list is not shown at all: no price, no button, no "coming soon"."""
+    """/app-config "pay". What isn't in a list is not shown at all: no price, no button, no promise."""
     from . import money_limits as ML, pay_methods as PM
     ks = [k for k in KINDS if shown(db, u, k)]; most = cash_most(db); every = PM.ways(db)
     return {"shown": ks, "minutes": {k: ML.times(db, k)["page"] for k in ks}, "ways": {k: w for k in ks if (w := PM.ways(db, k)) != every},
