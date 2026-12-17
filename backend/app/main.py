@@ -1127,11 +1127,13 @@ def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Dep
 # ---------- admin (owner only) ----------
 @app.get("/admin/overview")
 def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    from .perms import user_perms
+    money = "finance.read" in user_perms(db, a)      # sums of money only for staff who may see finance
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     return {"users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
-            "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review"),
-            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))),
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
+            "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
+            "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
+            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None}
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
                 state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, newest: bool = False, more: bool = False):

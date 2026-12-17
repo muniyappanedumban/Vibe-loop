@@ -10,7 +10,7 @@ const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1)
 
 export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean;
   state?: string | null; district?: string | null; kind?: string; phones?: string[]; phoneChecked?: boolean; emailChecked?: boolean; plan?: string | null; closing?: boolean }
-export interface Overview { users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number; pendingPrivacy: number; gross: number; fees: number }
+export interface Overview { users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
 export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
