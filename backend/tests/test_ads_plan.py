@@ -12,7 +12,7 @@ DAY = 86_400_000
 def _fresh(monkeypatch, client, admin):
     from app import config; from app.cache import cache; from app.config_resolver import BASE
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear(); monkeypatch.setitem(BASE["features"], "adsManager", True)
-    client.put("/admin/money/settings", json={"money": True, "ads": True, "subscriptions": True}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "subscriptions": True, "reason": "test setup"}, headers=admin)
 
 def plan(pid="plan_ads", keys=("ads_manager",), price=10000):
     with SessionLocal() as db:
