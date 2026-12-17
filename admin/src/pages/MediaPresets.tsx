@@ -13,7 +13,7 @@ export function MediaPresets() {
   useEffect(() => { if (cur.data) setText(JSON.stringify(cur.data.items, null, 2)); }, [cur.data]);
   const save = async () => {
     let items: unknown; try { items = JSON.parse(text); } catch { setMsg('Not valid JSON'); return; }
-    try { const r = await api<{ configVersion: number }>('/admin/media/presets', { method: 'PUT', body: items }); setMsg(`Saved · config v${r.configVersion}`); cur.reload(); }
+    try { await api('/admin/media/presets', { method: 'PUT', body: items }); setMsg('Saved successfully.'); cur.reload(); }
     catch (e) { setMsg((e as Error).message); }
   };
   return (

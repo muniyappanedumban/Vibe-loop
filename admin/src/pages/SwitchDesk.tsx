@@ -6,6 +6,7 @@
    - whether a person may switch it for themselves (off unless allowed here),
    - the history of every change (who, when, why, before, after), any of which can be put back.
    Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
+import { careful, noted } from '../noted';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
 import { ask } from '../Ask';
@@ -66,10 +67,11 @@ export function SwitchDesk() {
   const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more ? 300 : 12);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
-    const w = words(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
+    const w = words(k); const sens = (reg ?? []).find(r => r.key === k)?.sensitivity; const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
+    const why = await (asks ? ask : noted)(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
     if (why === null) return; if (why.trim().length < 5) { setNote('Not changed: write a reason of 5 characters or more.'); return; }
     setFlip(k); setNote(null);
-    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setNote(`${w.name} is now ${on ? 'ON' : 'OFF'}.`); }
+    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setNote(`Saved successfully. ${w.name} is now ${on ? 'ON' : 'OFF'}.`); }
     catch (e) { setNote(e instanceof ApprovalPending ? `${w.name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
     finally { await loadAbout(); if (key === k) await load(k); setFlip(null); }
   };
@@ -146,7 +148,7 @@ export function SwitchDesk() {
               <span className="small">Only on:</span>{PLATFORMS.map(p => <label key={p}><input type="checkbox" checked={pl.includes(p)} onChange={e => setPl(e.target.checked ? [...pl, p] : pl.filter(x => x !== p))} /> {p === 'ios' ? 'iPhone' : p === 'android' ? 'Android' : 'Website'}</label>)}
               <input aria-label="Oldest app version that gets it" placeholder="Oldest app version, e.g. 1.4.0" value={minV} onChange={e => setMinV(e.target.value)} style={{ width: 210 }} />
             </div> : <p className="muted small">This switch guards money, privacy or safety, so it cannot be limited to some phones or versions: use off or a stop.</p>}
-            <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/modes/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ mode, ...(pl.length ? { platforms: pl } : {}), ...(minV ? { minAppVersion: minV } : {}) }) }), 'Saved')}>Save</button>
+            <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/modes/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ mode, ...(pl.length ? { platforms: pl } : {}), ...(minV ? { minAppVersion: minV } : {}) }) }), 'Saved successfully.')}>Save</button>
           </Card>
           <Card title="Stop it for a safety, legal or parent reason">
             {v.hold ? <><p className="muted">Stopped ({v.hold.kind}): {v.hold.reason}</p>

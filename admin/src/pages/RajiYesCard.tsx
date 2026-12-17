@@ -8,7 +8,7 @@ export function RajiYesCard() {
   const { Card, Pill } = KIT; const r = useApi<D>('/admin/rji/yes'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (!r.data) return <Card title="A clear yes, with a receipt">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
   const d = r.data;
-  const save = async (hours: number) => { setBusy(true); setMsg(''); try { await api('/admin/rji/yes', { method: 'PUT', body: { hours } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async (hours: number) => { setBusy(true); setMsg(''); try { await api('/admin/rji/yes', { method: 'PUT', body: { hours } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="A clear yes, with a receipt" extra={<Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'on' : 'off'}</Pill>}>
     <p className="muted">RAJI shows the exact words, the place, the cost and the end time. If any of them changes, it asks again. Staff never see the words.</p>
     <label className="lbl" htmlFor="raji-yes-hours">A request ends after this many hours (1 to 168)</label>

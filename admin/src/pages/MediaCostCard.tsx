@@ -16,7 +16,7 @@ export function MediaCostCard() {
   if (!rr.data?.on) return <Card title="Media and call costs"><p className="muted small">Off. Turn on “Media and call cost estimate” in Switches to see it. Traffic is counted only while it is on.</p></Card>;
   const now = { ...was, ...t }; const bad = rateProblem(now); const same = JSON.stringify(now) === JSON.stringify(was);
   const save = async () => { const reason = await ask('Where are these prices from? (5 letters or more)'); if (reason === null) return; setBusy(true); setMsg(null);
-    try { await api('/admin/media-costs/rates', { method: 'PUT', body: { rates: now, was, reason } }); setT({}); setMsg('Saved'); rr.reload(); m.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    try { await api('/admin/media-costs/rates', { method: 'PUT', body: { rates: now, was, reason } }); setT({}); setMsg('Saved successfully.'); rr.reload(); m.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const num = { width: 150, display: 'block' } as const;
   return <Card title="Media and call costs: an estimate">
     <p className="muted small">What LoopVib measured, times the prices you type from each supplier’s price page. Nothing is read from a supplier or paid. Not added to the bills above.</p>

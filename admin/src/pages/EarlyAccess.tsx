@@ -13,7 +13,7 @@ export function EarlyAccess() {
     const p = rupees.trim() ? Math.round(Number(rupees) * 100) : null; const h = Number(hours);
     const bad = (p !== null && (!Number.isFinite(p) || p < 100)) || !Number.isInteger(h) || h < 1 || h > 720;
     const save = async () => { setBusy(true); setMsg('');
-      try { await api('/admin/early-access/settings', { method: 'PUT', body: { pricePaise: p, maxHours: h } }); setE({}); setMsg('Saved'); r.reload(); }
+      try { await api('/admin/early-access/settings', { method: 'PUT', body: { pricePaise: p, maxHours: h } }); setE({}); setMsg('Saved successfully.'); r.reload(); }
       catch (err) { setMsg((err as Error).message); } finally { setBusy(false); } };
     return <Card title="Creator early access">
       <p className="small">Creators can open a Drop to paying fans first; everyone else sees a locked card until the window ends. Turn it on or off with the switch "Creator early access" (earlyAccess) in the feature centre. With no price, nobody can sell it.</p>

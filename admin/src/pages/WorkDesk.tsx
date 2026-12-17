@@ -34,7 +34,7 @@ const JOB_TABS = [['pending_review', 'Waiting'], ['reported', 'Reported'], ['ope
 function Jobs() {
   const { Card, Gate } = KIT; const [status, setStatus] = useState('pending_review'); const r = useApi<{ items: Job[] }>(`/admin/hiring/jobs?status=${status}`);
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove' | 'hold') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
+  const decide = async (j: Job, decision: 'approve' | 'reject' | 'remove' | 'hold') => { setBusy(true); setMsg(''); try { await api(`/admin/hiring/jobs/${encodeURIComponent(j.id)}/review`, { method: 'POST', body: { decision, note: notes[j.id].trim() } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); r.reload(); } finally { setBusy(false); } };
   return <Card title="Job posts" extra={<div className="tabs">{JOB_TABS.map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>Job</th><th>Employer</th><th>Pay and type</th><th>Reports</th><th>Status</th><th>Decide</th></tr></thead><tbody>

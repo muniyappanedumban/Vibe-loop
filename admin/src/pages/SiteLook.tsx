@@ -103,7 +103,7 @@ function EnquiryBands() {
   useEffect(() => { api<S>('/admin/brand-enquiries/settings').then(take).catch(e => setMsg((e as Error).message)); }, []);
   if (!s) return <Card title="Brand enquiry budgets"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
   const save = async () => { setMsg(null);
-    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved.'); }
+    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Brand enquiry budgets">
     <p className="muted small">The budget choices in creators' brand-enquiry forms. Empty keeps the built-in words.</p>
@@ -124,7 +124,7 @@ function CreatorDeals() {
   if (!d) return <Card title="Quotations and creator groups"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
   const ok = reason.trim().length >= 5 && +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
   const save = async () => { setMsg(null); const r = reason.trim();
-    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved.'); }
+    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Quotations and creator groups">
     <p className="muted small">A creator and a brand agree in plain words; the brand pays the creator directly. Ask a lawyer to read your own line before you add it.</p>

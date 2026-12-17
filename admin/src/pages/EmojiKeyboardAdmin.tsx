@@ -36,7 +36,7 @@ export function EmojiKeyboardAdmin() {
       await api('/admin/config/base', { method: 'PUT', body: { ...b,
         ...(next.on !== undefined || next.tips !== undefined ? { features: { ...(b.features ?? {}), ...(next.on !== undefined ? { emojiKeyboard: next.on } : {}), ...(next.tips !== undefined ? { emojiSuggest: next.tips } : {}) } } : {}),
         ...(next.packs || next.word ? { emojiKeyboard: { ...(b.emojiKeyboard ?? {}), ...(next.packs ? { packs: next.packs } : {}), ...(next.word ? { words: withWord(b.emojiKeyboard?.words ?? {}, ...next.word) } : {}) } } : {}) } });
-      await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+      await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const q = find.trim().toLowerCase(); const hits = q ? [...ICON_NAMES.map((n, i) => [`i${i + 1}`, n, 'Icons'] as const), ...VIBEMOJI.map(m => [`v${m.id}`, m.name, m.category] as const)].filter(x => `${x[1]} ${x[2]}`.toLowerCase().includes(q)).slice(0, 32) : [];
   const addWord = async () => { const w = cleanWord(word); if (!w || !chosen.length) { setMsg('Type one word and choose at least one emoji or icon.'); return; } if (!(w in words) && Object.keys(words).length >= 300) { setMsg('Up to 300 words. Remove one first.'); return; } await save({ word: [w, chosen] }); setWord(''); setFind(''); setChosen([]); };

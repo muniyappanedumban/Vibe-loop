@@ -34,7 +34,7 @@ export function SafetyDesk() {
     const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) }; const cr = base.contentRules ?? {};
     const next = { ...(cr.rules ?? {}) }; for (const [c, per] of Object.entries(draft)) next[c] = { ...(next[c] ?? {}), ...per };
     await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }), ...(fresh === null ? {} : { newAccountDays: fresh }) } } });
-    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved (versioned, kept in the history)'); });
+    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved successfully.'); });
   const dirty = warn !== null || fresh !== null || Object.keys(draft).length > 0;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}

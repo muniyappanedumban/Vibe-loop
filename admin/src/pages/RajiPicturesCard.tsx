@@ -15,7 +15,7 @@ export default function RajiPicturesCard() {
   const load = useCallback(async () => { setD(await api<Cfg>('/admin/raji/pictures')); setItems((await api<{ items: Pic[] }>(`/admin/raji/pictures/list?state=${list}`)).items); }, [list]);
   useEffect(() => { load().catch(e => setMsg((e as Error).message)); }, [load]);
   const run = async (f: () => Promise<string | void>) => { setBusy(true); setMsg(''); try { const m = await f(); await load(); if (m) setMsg(m); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const save = (body: Record<string, unknown>) => run(async () => { await api('/admin/raji/pictures', { method: 'PUT', body }); return 'Saved'; });
+  const save = (body: Record<string, unknown>) => run(async () => { await api('/admin/raji/pictures', { method: 'PUT', body }); return 'Saved successfully.'; });
   const turn = (key: string, on: boolean) => run(async () => { const base = (await api<{ layers: Record<string, Record<string, unknown>> }>('/admin/config/layers')).layers.base ?? {};
     await api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features as Record<string, unknown> ?? {}), [key]: on } } }); return on ? 'Turned on' : 'Turned off'; });
   const say = async (p: Pic, what: 'show' | 'hide' | 'delete') => { if (what === 'delete' && !await sure('Delete this picture? It can’t be brought back.')) return; void run(async () => { await api(`/admin/raji/pictures/${p.id}`, { method: 'POST', body: { do: what, why } }); setWhy(''); }); };

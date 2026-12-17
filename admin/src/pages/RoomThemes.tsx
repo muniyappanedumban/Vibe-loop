@@ -21,7 +21,7 @@ export function RoomThemes() {
   };
   const save = () => { if (!edit) return; const name = edit.name.trim();
     const id = edit.id || `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 16) || 'theme'}-${Date.now().toString(36).slice(-4)}`; const t = { ...edit, id, name };
-    return put(now => now.some(x => x.id === id) ? now.map(x => (x.id === id ? t : x)) : [...now, t], 'Saved'); };
+    return put(now => now.some(x => x.id === id) ? now.map(x => (x.id === id ? t : x)) : [...now, t], 'Saved successfully.'); };
   return <Card title="Room themes" extra={<span className="muted small">Groups can choose these while the VibeRooms switch is on. Changing a theme doesn't change groups that already use it.</span>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => <>

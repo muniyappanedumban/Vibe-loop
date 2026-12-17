@@ -11,7 +11,7 @@ const say = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function FamilyRules() {
   const { Card, ApiErr } = KIT; const r = useApi<Rules>('/admin/family'); const [pick, setPick] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const d = r.data, now = pick ?? d?.shares ?? [];
   if (r.error?.startsWith('Requires permission')) return null;
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/family', { method: 'PUT', body: { shares: now, reason: why.trim() } }); setPick(null); setWhy(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg(say(e)); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/family', { method: 'PUT', body: { shares: now, reason: why.trim() } }); setPick(null); setWhy(''); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg(say(e)); } finally { setBusy(false); } };
   return <Card title="Families">{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !d ? <p className="muted" role="status">Loading…</p> : <>
     <p className="note">Families: {d.families}. Members besides the main persons: {d.members}. Questions open: {d.waiting}. On hold: {d.onHold}. At most {d.most} people in one; change that under App settings.</p>
     <p className="small">What a member may choose to share. Everything starts switched off for each person, and chats are never on this list.</p>

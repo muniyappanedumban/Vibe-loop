@@ -48,7 +48,7 @@ export function AdsPricing() {
     const next = withPlace((await api<Policy>('/admin/ads/policy')).placements ?? [], place, want);   // read again: another admin's change stays
     if (!next) throw new Error('At least one place must stay on');
     await api('/admin/ads/policy', { method: 'PUT', body: { placements: next } });
-  }, 'Saved');
+  }, 'Saved successfully.');
 
   const goal = (key: string, offer: boolean) => run(async () => {
     const pol = await api<Policy>('/admin/ads/policy');   // read again: another admin's change stays
@@ -58,12 +58,12 @@ export function AdsPricing() {
     }
     const off = (pol.goalsOff ?? []).filter(x => !NEW_GOALS.includes(x));
     await api('/admin/ads/policy', { method: 'PUT', body: { goalsOff: offer ? off.filter(x => x !== key) : [...off.filter(x => x !== key), key] } });
-  }, 'Saved');
+  }, 'Saved successfully.');
 
   const credit = (goal: string, w: Partial<Window>) => run(async () => {
     const now = (await api<Policy>('/admin/ads/policy')).windows ?? {};   // read again: another admin's change stays
     await api('/admin/ads/policy', { method: 'PUT', body: { windows: { ...now, [goal]: { ...(now[goal] ?? { clickDays: 7, viewDays: 1 }), ...w } } } });
-  }, 'Saved');
+  }, 'Saved successfully.');
 
   if (missing) return <Card title="Ads pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit.</p></Card>;
   if (!book || !pol) return <Card title="Ads pricing"><p className="muted">{err ?? 'Loading…'}</p></Card>;

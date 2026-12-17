@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
 import { MorningNote } from './MorningNote';
@@ -21,7 +22,6 @@ import RajiSourcesCard from './RajiSourcesCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
-import { ask } from '../Ask';
 import { KIT } from '../App';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
@@ -75,10 +75,10 @@ export function RjiAi() {
   const isOn = (k: string) => !!ov && (k === 'rji' ? ov.on : (ov.engines[k] ?? ov.parts?.[k]) === true);
   /** The same server call as the Switch desk: a reason, the history, and a second person where the rule asks for one. */
   const turn = async (k: string, name: string) => {
-    const on = !isOn(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
+    const on = !isOn(k); const why = await noted(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
     if (why === null) return; if (why.trim().length < 5) { setMsg('Not changed: write a reason of 5 characters or more.'); return; }
     setBusy(true); setMsg(null);
-    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setMsg(`${name} is now ${on ? 'ON' : 'OFF'}.`); }
+    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setMsg(`Saved successfully. ${name} is now ${on ? 'ON' : 'OFF'}.`); }
     catch (e) { setMsg(e instanceof ApprovalPending ? `${name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
     finally { await load(); setBusy(false); }
   };

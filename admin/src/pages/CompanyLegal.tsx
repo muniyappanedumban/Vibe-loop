@@ -20,7 +20,7 @@ export function CompanyLegal() {
   const bad = [g.email && !EMAIL.test(g.email.trim()) ? 'Grievance Officer email' : '', f.supportEmail && !EMAIL.test(f.supportEmail.trim()) ? 'Support email' : ''].filter(Boolean);
   const empty = ([['Registered business name', f.registeredBusinessName && !/^(vibeloop|loopvib)$/i.test(f.registeredBusinessName)], ['Registered address', f.registeredAddress], ['Grievance Officer name', g.name],
     ['Grievance Officer email', g.email], ['Grievance Officer postal address', g.postalAddress], ['Support email', f.supportEmail], ['Refund policy', f.refundPolicyText]] as [string, unknown][]).filter(([, v]) => !v).map(([k]) => k);
-  const save = async () => { setBusy(true); setMsg(''); try { const { registeredBusinessName: _n, refundPolicyUpdatedAt: _u, ...body } = f; await api('/admin/company', { method: 'PUT', body }); setMsg('Saved'); q.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { const { registeredBusinessName: _n, refundPolicyUpdatedAt: _u, ...body } = f; await api('/admin/company', { method: 'PUT', body }); setMsg('Saved successfully.'); q.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   const inp = (label: string, v: string, on: (s: string) => void, max = 200) => <label className="col">{label}<input aria-label={label} maxLength={max} disabled={!can} value={v} onChange={e => on(e.target.value)} /></label>;
   return <div className="grid">
     <Card title="Still empty"><p className="note">Until these are filled, the legal drafts keep their [brackets] and the website keeps its current text.</p>
@@ -71,7 +71,7 @@ const GATEWAY: Record<string, string> = { razorpay: 'Razorpay', cashfree: 'Cashf
 function AccountGateways({ can }: { can: boolean }) {
   const { Card, Pill } = KIT; const q = useApi<{ missing: string | null; gateways: { name: string; confirmed: boolean }[]; income: { name: string }[] }>('/admin/company/account/gateways');
   const [last, setLast] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const d = q.data; const put = async (body: Record<string, unknown>) => { setBusy(true); setMsg(''); try { await api('/admin/company/account/gateways', { method: 'PUT', body }); setMsg('Saved'); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const d = q.data; const put = async (body: Record<string, unknown>) => { setBusy(true); setMsg(''); try { await api('/admin/company/account/gateways', { method: 'PUT', body }); setMsg('Saved successfully.'); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Gateways that pay into it">{!d ? <p className="note">{q.error || 'Loading…'}</p> : <>
     <p className="small">What goes there: {d.income.map(x => x.name.toLowerCase()).join('; ')}. A store’s own share is sent to the store by the payment company.</p>
     {d.missing ? <p className="note" role="status">No real payment is taken: {d.missing}.</p> : <><p className="note">Look in the gateway’s own page where it pays out, and type the last 4 digits shown there. After a change of the account, confirm each one again.</p>

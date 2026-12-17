@@ -11,7 +11,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function StyleTexts() {
   const { Card, Toggle } = KIT; const r = useApi<View>('/admin/style'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [pick, setPick] = useState('seasons.hot'); const [draft, setDraft] = useState<Row | null>(null); const [st, setSt] = useState('IN'); const [mon, setMon] = useState<string | null>(null); const [loc, setLoc] = useState<Row | null>(null);
   if (!r.data) return null; const v = r.data, [g, k] = pick.split('.') as ['seasons' | 'places', string]; const row = draft ?? v[g][k]; const local = v.local[st] ?? { men: '', women: '' }; const [own, months] = [mon ?? v.months[st] ?? v.months.IN, v.months[st] !== undefined];
-  const save = async (body: object) => { setBusy(true); setMsg(''); try { await api('/admin/style', { method: 'PUT', body }); setMsg('Saved'); setDraft(null); setLoc(null); setMon(null); r.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
+  const save = async (body: object) => { setBusy(true); setMsg(''); try { await api('/admin/style', { method: 'PUT', body }); setMsg('Saved successfully.'); setDraft(null); setLoc(null); setMon(null); r.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
   return <Card title="My Style: parts and words">
     {msg && <p className="note" role="status">{msg}</p>}
     <table><tbody>{Object.entries(PARTS).map(([p, n]) => <tr key={p}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={n} on={v.parts[p]} disabled={busy} onClick={() => save({ parts: { [p]: !v.parts[p] } })} /></td></tr>)}</tbody></table>

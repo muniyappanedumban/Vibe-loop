@@ -1,5 +1,6 @@
 /* Launch control (owner 16 Dec): one simple list of what is ready, and one button for everything that is. GET /admin/launch, PUT /admin/launch/{key},
    POST /admin/launch/on and /undo (config). It extends All switches and Switch desk; money, ads, protection and unlicensed parts are never in the button. */
+import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ask, sure } from '../Ask';
@@ -25,14 +26,14 @@ export function LaunchControl() {
     const c = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: 'Check before turning on', dryRun: true } }); const on = c.on ?? [];
     if (!on.length) return 'Nothing is ready to turn on.';
     if (!await sure(`Turn on ${on.length} ${on.length === 1 ? 'feature' : 'features'} for everyone?\n\n${on.map(x => x.name).join('\n')}\n\n${c.left ?? 0} others stay off.`)) return null;
-    const reason = (await ask('Reason (kept in the history)'))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
+    const reason = await noted(`Launch control: turn on ${on.length}`);
     const r = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason, keys: on.map(x => x.id) } });
     return r.on ? `${r.on.length} turned on.` : WAITS; });
   const undo = () => run(async () => {
     const reason = (await ask(`Turn off the ${d.last?.n} that were turned on last? Reason (kept in the history)`))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
     const r = await api<OffReply>('/admin/launch/undo', { method: 'POST', body: { reason } });
     return r.off ? `${r.off.length} turned off again.${r.left?.length ? ` ${r.left.length} were changed since, so they stay as they are.` : ''}` : WAITS; });
-  const save = () => edit && run(async () => { await api(`/admin/launch/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { state: edit.state, words: edit.words.trim(), reason: edit.reason.trim() } }); setEdit(null); return 'Saved.'; });
+  const save = () => edit && run(async () => { await api(`/admin/launch/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { state: edit.state, words: edit.words.trim(), reason: edit.reason.trim() } }); setEdit(null); return 'Saved successfully.'; });
   const list = pickLaunch(d.items, tab, find); const problem = edit ? proofProblem(edit.state, edit.words, edit.reason) : null;
   return <Card title="Launch control">
     <p className="muted small">A feature is Ready only when somebody recorded a test. Payments, ads, safety locks and unlicensed parts are never in the button: turn those on alone.</p>

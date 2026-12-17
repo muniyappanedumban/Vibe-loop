@@ -105,7 +105,7 @@ export function TrustDesk() {
         {!docs.length ? <tr><td colSpan={4} className="muted small">No documents.</td></tr> : null}
       </tbody></table> : null}
     </Card>
-    {rules ? <TrustRules cfg={rules} busy={busy} save={f => run(async () => api('/admin/trust/rules', { method: 'PUT', body: await f() }), 'Saved', load)} /> : null}
+    {rules ? <TrustRules cfg={rules} busy={busy} save={f => run(async () => api('/admin/trust/rules', { method: 'PUT', body: await f() }), 'Saved successfully.', load)} /> : null}
     <Card title="Retention">
       {rules ? <>
         <p className="small">ID pictures kept <b>{String(rules.docFileKeepDays ?? '-')}</b> days after a decision · consent proof kept <b>{String(rules.consentKeepDays ?? '-')}</b> days · alarm after <b>{String(rules.viewAlarmPerDay ?? '-')}</b> picture views a day per staff member.</p>

@@ -33,7 +33,7 @@ export function TeamDesk() {
 
 function useRun(after: () => void): [Run, boolean, string] {
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
-  return [async (fn, done = 'Saved') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); after(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } }, busy, msg];
+  return [async (fn, done = 'Saved successfully.') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); after(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } }, busy, msg];
 }
 
 function People({ write }: { write: boolean }) {

@@ -12,8 +12,8 @@ export function BrandTools({ id, name, admins, active, reload }: { id: string; n
   const [staff, setStaff] = useState(admins.join(' ')); const [f, setF] = useState(NEW); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const go = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(''); try { await fn(); setMsg(ok); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
   const save = async () => { const body = { title: f.title.trim(), body: f.body.trim(), mediaUrl: f.mediaUrl || null, link: f.link.trim() || null, launchAt: f.id && f.at === f.was ? null : istToMs(f.at) ?? (f.id ? Date.now() : null) };      // null keeps the start of a drop being edited
-    if (await go(() => api(f.id ? `${b}/drops/${encodeURIComponent(f.id)}` : `${b}/drops`, { method: f.id ? 'PUT' : 'POST', body }), 'Saved')) { setF(NEW); r.reload(); } };
-  const saveStaff = async () => { if (await go(() => api(`${b}/admins`, { method: 'PUT', body: { userIds: staff.split(/[\s,]+/).filter(Boolean) } }), 'Saved')) reload(); };
+    if (await go(() => api(f.id ? `${b}/drops/${encodeURIComponent(f.id)}` : `${b}/drops`, { method: f.id ? 'PUT' : 'POST', body }), 'Saved successfully.')) { setF(NEW); r.reload(); } };
+  const saveStaff = async () => { if (await go(() => api(`${b}/admins`, { method: 'PUT', body: { userIds: staff.split(/[\s,]+/).filter(Boolean) } }), 'Saved successfully.')) reload(); };
   return <Card title={`${name}: staff and drops`}>
     <p className="note">Ids of the staff who may post for this brand. Empty: all marketing staff.</p>
     <div className="row"><input aria-label="Staff ids" style={{ minWidth: 260 }} value={staff} onChange={e => setStaff(e.target.value)} /><button className="btn sm" disabled={busy || staff.trim() === admins.join(' ')} onClick={saveStaff}>Save staff</button></div>

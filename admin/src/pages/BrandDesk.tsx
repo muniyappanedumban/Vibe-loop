@@ -13,7 +13,7 @@ export function BrandDesk() {
   const load = useCallback(async () => { try { setD(await api<Desk>('/admin/brand-desk')); } catch (e) { setMsg((e as { status?: number }).status === 404 ? 'This page is switched off. Turn on “A section for every brand” in the Switch desk.' : loadError(e as Error)); } }, []);
   useEffect(() => { load(); }, [load]);
   const save = async () => { if (!edit) return; if (why.trim().length < 5) { setMsg('Write why (5 characters or more)'); return; } setBusy(true); setMsg(null);
-    try { await api(`/admin/brand-desk/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { parts: edit.parts, reason: why.trim() } }); setEdit(null); setWhy(''); await load(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    try { await api(`/admin/brand-desk/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { parts: edit.parts, reason: why.trim() } }); setEdit(null); setWhy(''); await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {d && !d.items.length ? <Card title="Brands"><p className="muted">No brand yet. Add one in the <a href="#/promocentre">Promotion centre</a>.</p></Card> : null}

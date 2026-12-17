@@ -1,8 +1,8 @@
 // The media player everywhere (owner, 15 Dec): its switches and two limits. Every change needs a reason and is recorded.
+import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { ask } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { HEIGHTS, SWITCHES, limitChanges, limitsError, type Limits } from '../mediaPlayer';
 
@@ -11,10 +11,10 @@ export function MediaPlayerCard() {
   const [now, setNow] = useState<Limits | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setNow(q.data.limits); }, [q.data]);
   const save = async (what: string, run: (reason: string) => Promise<unknown>, after: () => void) => {
-    const reason = await ask(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
+    const reason = await noted(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
     if (reason === null) { setMsg('Cancelled: nothing was changed.'); return; }
     if (!reasonOk(reason)) { setMsg('Not saved: write a reason of 5 characters or more.'); return; }
-    setBusy(true); try { await run(reason.trim()); setMsg('Saved. People see it within a minute.'); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { after(); setBusy(false); }
+    setBusy(true); try { await run(reason.trim()); setMsg('Saved successfully.'); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { after(); setBusy(false); }
   };
   const on = (k: string) => sw.data?.items.find(i => i.id === k)?.switchOn === true; const main = on('inAppPlayer'), every = on('playerEverywhere');
   const was = q.data?.limits; const diff = was && now ? limitChanges(was, now) : []; const bad = now ? limitsError(now) : null;
@@ -31,7 +31,7 @@ export function MediaPlayerCard() {
         <tr><td><label htmlFor="mp-s">Videos: seconds before the buttons go</label></td><td><input id="mp-s" type="number" min={1} max={10} value={Number.isNaN(now.hideSec) ? '' : now.hideSec ?? 2} disabled={busy} onChange={e => setNow({ ...now, hideSec: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr></tbody></table>
       {bad ? <p role="alert">{bad}</p> : null}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <button className="btn" disabled={busy || !diff.length || !!bad} onClick={() => save(`Change ${diff.join(', ')}.`, reason => api('/admin/player/limits', { method: 'PUT', body: { limits: now, was, reason } }), q.reload)}>{busy ? 'Saving…' : 'Review and save'}</button>
+        <button className="btn" disabled={busy || !diff.length || !!bad} onClick={() => save(`Change ${diff.join(', ')}.`, reason => api('/admin/player/limits', { method: 'PUT', body: { limits: now, was, reason } }), q.reload)}>{busy ? 'Saving…' : 'Save'}</button>
         <button className="btn ghost" disabled={busy || !diff.length} onClick={() => { setNow(was); setMsg(null); }}>Undo changes</button></div></>}
   </Card>;
 }
