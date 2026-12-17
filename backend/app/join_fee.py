@@ -448,7 +448,7 @@ def people(show: Literal["wait", "refunded", "place", "all"] = "wait", q: str = 
     if show == "place": s = s.where(M.KV.key.in_([x.id for x in _to_check(db, 500)]))
     if after: s = s.where(M.KV.key > after)
     xs = db.execute(s.order_by(M.KV.key).limit(51)).all()
-    return {"items": [{"id": u.id, "handle": u.handle, "state": r.value["state"], "why": r.value.get("why"), "kind": r.value.get("kind"), "place": r.value.get("place"), "orderId": r.value.get("order"), "amount": r.value.get("amount"), "refundedAt": r.value.get("back"), "at": r.value.get("at")} for r, u in xs[:50]], "next": xs[49][1].id if len(xs) > 50 else None}
+    return {"items": [{"id": u.id, "handle": u.handle, "state": r.value["state"], "why": r.value.get("why"), "kind": r.value.get("kind"), "place": r.value.get("place"), "orderId": r.value.get("order"), "amount": r.value.get("amount"), "refundedAt": r.value.get("back"), "at": r.value.get("at"), "openAt": r.value.get("openAt")} for r, u in xs[:50]], "next": xs[49][1].id if len(xs) > 50 else None}
 
 class DecideIn(BaseModel): to: Literal["open", "wait"]; reason: str = Field(min_length=5, max_length=300)
 
