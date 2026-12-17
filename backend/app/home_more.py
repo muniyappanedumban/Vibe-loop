@@ -15,6 +15,7 @@ from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
+STEPS = ("swapYes", "swapNo", "swapAgain", "swapStop", "changeYes", "changeNo", "delay", "seen", "pause", "resume", "cost", "costYes", "costNo", "budget", "paidNo", "gotNo")      # before the next line: home_services.py reads it while it loads
 from . import home_services as H, models as M, models_shop as S, shop_base as B, shop_book as K, shop_papers as PA
 from .crypto_store import decrypt, encrypt
 from .db import get_db
@@ -269,7 +270,6 @@ def noted(db: Session, s: ST, r: BK, why: str, emergency: bool) -> None:
 
 
 # ---------------------------------------------------------------- steps of a visit
-STEPS = ("swapYes", "swapNo", "swapAgain", "swapStop", "changeYes", "changeNo", "delay", "seen", "pause", "resume", "cost", "costYes", "costNo", "budget", "paidNo", "gotNo")
 def can(db: Session, u: M.User, s: ST, r: BK, h: dict, head: dict, store: bool, had: list[str]) -> list[str]:
     if r.state == "search": return [] if store else {"found": ["swapYes", "swapNo"], "none": ["swapAgain"]}.get(search_of(r).get("state"), []) + ["swapStop"]
     out = [x for x in had if not (x == "change" and h.get("shift"))]; c = cust_of(db, r); step = h.get("step"); live = r.state == "yes"; q = head.get("bill") or {}; paid, got, no = (head.get(k) or {} for k in ("paid", "got", "no"))

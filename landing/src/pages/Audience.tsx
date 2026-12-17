@@ -1,8 +1,9 @@
 import { Icon } from '../components/Icon';
 import { On, pathHidden, payShown, sectionOff, useSiteLook, useSiteOpen } from '../lib/siteLook';
+import { Questions, ShortAnswer } from '../components/Answers';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
-import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual, SiteLink } from '../components/ui';
+import { CtaBand, CtaLink, Crumbs, Visual, SiteLink } from '../components/ui';
 
 type Item = { icon: string; title: string; body: string; to?: string };
 function ItemGrid({ items: all }: { items: Item[] }) {
@@ -33,9 +34,10 @@ export function Creators() {
           </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-loop.jpg', alt: 'Starting a new test in LoopVib: title, opening hook, template, group size and minimum score' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/app/make-light.jpg', alt: 'The New post screen in LoopVib: a post, a Thought or a story' }} eager className="phone--sm" />
         </div>
       </section>
+      <ShortAnswer path="/creators" />
       <section className="section section--alt" aria-labelledby="ct">
         <div className="container">
           <H2 id="ct">Your creator toolkit</H2>
@@ -49,36 +51,13 @@ export function Creators() {
           ]} />
         </div>
       </section>
-      <section className="section" aria-labelledby="cscreens">
-        <div className="container">
-          <H2 id="cscreens">A creator's day in LoopVib</H2>
-          <ShotGallery items={[
-            { file: 'create-studio', title: '1. Make it', tag: 'Vibe Lenses', icon: 'studio', caption: 'Shoot, add a lens, caption.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: '2. Test it', tag: 'Score', icon: 'loops', caption: 'A small group reacts first.', to: '/features/loops' },
-            { file: 'drift', title: '3. Get discovered', tag: 'Find', icon: 'glow', caption: 'Released to Glow and Find.', to: '/features/glow' },
-            { file: 'vibemoji', title: '4. Feel the reaction', tag: '1,000 VibeMoji', icon: 'moods', caption: 'Reactions, emoji and voice replies.', to: '/features/echo' },
-          ]} />
-        </div>
-      </section>
-
       <section className="section section--alt" aria-labelledby="promise">
         <div className="container container--narrow stack">
           <H2 id="promise">Our promise to creators</H2>
           <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, followers or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
-      <On part="faq">
-      <section className="section" aria-labelledby="cfaq">
-        <div className="container container--narrow">
-          <H2 id="cfaq">Creator questions</H2>
-          <Faq items={[
-            { q: 'Do I need a special account to be a creator?', a: <p>No. Every LoopVib account can post, use drafts and collaborate.</p> },
-            { q: 'Who sees a draft I\'m testing?', a: <p>Only the people you invite. It isn't public until you release it.</p> },
-            { q: 'Can I keep my work life separate?', a: <p>Yes — use Facets to show a work face to people on your work list and a different face to everyone else.</p> },
-          ]} />
-        </div>
-      </section>
-      </On>
+      <Questions path="/creators" title="Creator questions" />
       <CtaBand title="Start making on LoopVib." body="Create your account, then open drafts." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );
@@ -100,9 +79,10 @@ export function Business() {
         </div>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ src: '/screens/new-hood.jpg', alt: 'Starting a local group in LoopVib: name, about and open or secret' }} eager className="phone--sm" />
+          <Visual v={{ src: '/screens/app/ads-create-light.jpg', alt: 'Ads Manager in LoopVib: create a campaign' }} eager className="phone--sm" />
         </div>
       </section>
+      <ShortAnswer path="/business" />
       <section className="section section--alt" aria-labelledby="bhow">
         <div className="container">
           <H2 id="bhow">How businesses use LoopVib</H2>
@@ -117,18 +97,7 @@ export function Business() {
           ]} />
         </div>
       </section>
-      <section className="section" aria-labelledby="bscreens">
-        <div className="container">
-          <H2 id="bscreens">Set up in minutes</H2>
-          <ShotGallery items={[
-            { file: 'new-hood', title: 'Start your local group', tag: 'Community', icon: 'hoods', caption: 'Open or secret, your rules.', to: '/features/hoods' },
-            { file: 'create-studio', title: 'Share your first post', tag: 'Posts', icon: 'studio', caption: 'Photos, videos and polls.', to: '/features/vibe-studio' },
-            { file: 'new-loop', title: 'Test a campaign', tag: 'Drafts', icon: 'loops', caption: 'Feedback before launch.', to: '/features/loops' },
-            { file: 'drift', title: 'Get discovered', tag: 'Find', icon: 'glow', caption: 'Found through #tags and local groups.', to: '/features/glow' },
-          ]} />
-        </div>
-      </section>
-
+      <Questions path="/business" title="Questions from businesses" />
       <CtaBand title="Let's grow together." body="Tell us about your business and what you want to achieve." primary={{ to: '/contact?topic=business', label: 'Contact our team', id: 'business_cta' }} secondary={{ to: '/advertisers', label: 'Advertising', id: 'business_ads' }} />
     </>
   );
@@ -149,6 +118,7 @@ export function Advertisers() {
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={adsUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
+      <ShortAnswer path="/advertisers" />
       <On part="adsWeb">
       <section className="section" aria-labelledby="aweb">
         <div className="container">
@@ -164,10 +134,9 @@ export function Advertisers() {
               ['Teams and agencies', 'Invite colleagues with roles, switch between the businesses you manage, and keep each client separate.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="megaphone" size={18} /> {h}</h3><p>{p}</p></article>)}
           </div>
-          <div className="grid grid--2" style={{ marginTop: 'var(--s-6)' }}>
+          <div className="grid" style={{ marginTop: 'var(--s-6)' }}>
             {[
               ['ads-web-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
-              ...(payShown(look, 'ad_topup') ? [['ads-web-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices']] : []),
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
                 <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
@@ -205,6 +174,7 @@ export function Advertisers() {
           </ol>
         </div>
       </section>
+      <Questions path="/advertisers" title="Questions about advertising" />
     </>
   );
 }

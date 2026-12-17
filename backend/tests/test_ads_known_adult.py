@@ -68,7 +68,7 @@ def house_promotions_for_adults(S):
         assert go(ADULT) and not any(go(p) for p in MINORS); row.segment = {}; assert go({}) and go(ADULT)
         row.format = "fullscreen"; assert go(ADULT) and not any(go(p) for p in MINORS)
         row.format, row.skippable, row.max_sec = "banner", False, 5; assert go(ADULT) and not any(go(p) for p in MINORS)
-    finally: PS.settings, P.effective, P._zone_ok, MS.on = keep
+    finally: PS.settings, P.effective, P._zone_ok, MS.on, BC.on = keep
 def nothing_is_kept_of_who_is_not_known(S):
     from sqlalchemy import select
     from app import models_ads as AD, routes_ad_measure as ME
