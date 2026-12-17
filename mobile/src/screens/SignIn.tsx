@@ -17,6 +17,7 @@ import NewSignIn from './NewSignIn';
 import PhoneFirst from './PhoneFirst';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
@@ -64,7 +65,7 @@ export function SignInLegacy({ navigation, route }: any) {
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
-  const codeRef = useRef<any>(null); const { toast, show } = useToast();
+  const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   useEffect(() => { if (!eWait && !pWait) return; const t = setTimeout(() => { setEWait(w => Math.max(0, w - 1)); setPWait(w => Math.max(0, w - 1)); }, 1000); return () => clearTimeout(t); }, [eWait, pWait]);
   const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety);
@@ -82,9 +83,9 @@ export function SignInLegacy({ navigation, route }: any) {
       if (tab === 'up') {
         const t = await register(handle, name, email, (dob && toIsoBirth(dob)) || undefined, '+91' + digitsOf(phone));
         if (t.phone && t.email) { setTwo({ email: t.email, phone: t.phone }); setECode(''); setPCode(''); setDone2({ email: false, phone: false }); setEWait(30); setPWait(30); setStep('verify2'); return; }
-        setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); return;
+        setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); return;
       }
-      const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); }
+      const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); }
     catch (e: any) { if (tab === 'up') { const no = signupRefusal(e); if (no) { setRefused(no); return; } } show(e.message, 'err'); if (e instanceof ApiError && e.status === 429) setWait(Math.max(e.retryAfter ?? 60, resendSec, 1)); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
@@ -268,10 +269,9 @@ export function SignInLegacy({ navigation, route }: any) {
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel={$t("app.screens.SignIn.one_time_code", "One-time code")}>
+          <CodeEntry boxes={s.boxes} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")}>
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn, sky ? skyBox(sky, code.length === i, !!code[i]) : null]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
-          </Pressable>
-          <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
+          </CodeEntry>
           {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
@@ -310,7 +310,6 @@ const s = liveSheet(() => StyleSheet.create({
   boxes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
   box: { width: 48, height: 58, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }, boxOn: { borderColor: C.violet },
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
-  hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
 }));
 
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for

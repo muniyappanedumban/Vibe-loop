@@ -5,6 +5,7 @@ import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
@@ -24,7 +25,6 @@ export default function SkySignIn(p: P) {
   const floats = useMotion('both.signin_floats'), mark = useMotion('both.signin_mark_glint'), title = useMotion('both.signin_title_rise');
   const fields = useMotion('both.signin_fields_rise'), shine = useMotion('both.signin_button_shine'), press = useMotion('both.signin_button_press');
   const bg = useMotion('both.signin_bg'), glow = useMotion('both.signin_box_glow'), shake = useMotion('both.signin_error_shake');
-  const codeRef = useRef<any>(null);
   const cine = useConfig(x => (x.cfg.features as any).signinCinema === true) && p.step === 'id';   // owner 12 Dec: the same cinematic hero as the classic sign-in
   const [focus, setFocus] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null);   // hover: web and pointer devices
   const panel = { backgroundColor: c.surface, borderRadius: radius.sheet, borderWidth: glass ? 1 : 0, borderColor: c.line, ...(glass || p.sky.mode === 'dark' ? null : shadow.card) };
@@ -61,16 +61,13 @@ export default function SkySignIn(p: P) {
                 <Text style={[type.small, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.demo_code', 'Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{p.demoCode}</Text></Text></View>
               <Pressable onPress={() => p.onCode(p.demoCode!)} accessibilityRole="button" {...hv('usecode')} style={[st.use, { borderRadius: radius.pill, backgroundColor: hover === 'usecode' ? c.accent : c.surface, borderColor: c.accent }]}><Text style={[type.label, { color: hover === 'usecode' ? c.onAccent : c.accent }]}>{$t('app.screens.SkySignIn.use', 'Use')}</Text></Pressable>
             </View></Fx> : null}
-            <Pressable onPress={() => codeRef.current?.focus()} accessibilityRole="button" accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} style={st.boxes} {...hv('boxes')}>
+            <CodeEntry boxes={st.boxes} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}>
               {[0, 1, 2, 3, 4, 5].map(i => { const at = p.code.length === i && focus; return (
                 <View key={i} style={[st.box, { borderRadius: radius.input, backgroundColor: c.surface2, borderColor: at || p.code[i] || hover === 'boxes' ? c.accent : c.line, borderWidth: at ? 2 : 1, transform: [{ translateY: at ? -3 : 0 }] },
                   at && glow ? { shadowColor: c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null]}>
                   {p.code[i] ? <Fx on={fields} kind="pop" trigger={p.code[i]}><Text style={[type.title, { color: c.ink }]}>{p.code[i]}</Text></Fx> : null}
                 </View>); })}
-            </Pressable>
-            <TextInput ref={codeRef} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} keyboardType="number-pad" maxLength={6} autoFocus
-              autoComplete="one-time-code" textContentType="oneTimeCode" accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}
-              caretHidden style={st.hidden} />
+            </CodeEntry>
           </>)}
           <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' && p.code.length !== 6)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
@@ -106,7 +103,6 @@ const st = liveSheet(() => StyleSheet.create({
   input: { minHeight: 52, paddingHorizontal: 14, fontSize: 16 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   box: { flex: 1, maxWidth: 52, height: 58, alignItems: 'center', justifyContent: 'center' },
-  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
   demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   use: { paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderWidth: 1 },
   cta: { height: 54, alignItems: 'center', justifyContent: 'center' },
