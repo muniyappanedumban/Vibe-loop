@@ -4283,5 +4283,21 @@
   "clearChat": {
     "name": "Clear chat",
     "line": "Removes every message from your copy of a chat. Others keep theirs: deleting can't remove copies already received."
+  },
+  "adsCustomerList": {
+    "name": "Ads: customer lists",
+    "line": "Scrambled phones or e-mails of customers who agreed. Only matches are kept, the list deletes itself; the business sees a count, no names."
+  },
+  "adsSimilar": {
+    "name": "Ads: similar people",
+    "line": "Shows an ad to adults with personalised ads on who share common interests with a business's customer list. Groups only, with a minimum size."
+  },
+  "adsRetarget": {
+    "name": "Ads: show again to visitors",
+    "line": "Shows a business's ad again to people who opened its shop from an ad or watched its video ad. Only with personalised ads on, never in Hush."
+  },
+  "adsAvoidPlaces": {
+    "name": "Ads: places to avoid",
+    "line": "A business picks places and topics where its ad must never appear."
   }
 }
