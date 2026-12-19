@@ -217,5 +217,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     from .providers import razorpayx, cashfree_payouts
     res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": payu.test, "phonepe": phonepe.test, "paytm": paytm.test, "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     from .pay_live import note_test; note_test(db, name, cfg, res["ok"])
+    from .integration_health import note as health_note; health_note(db, name, bool(res["ok"]))      # AUDIT20: times and a count only
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}
