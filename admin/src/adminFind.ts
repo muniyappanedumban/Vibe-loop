@@ -29,3 +29,13 @@ export function matches(q: string, ...text: (string | number | null | undefined)
   const hay = text.join(' ').toLowerCase(); const words = hay.split(/[^\p{L}\p{N}_.#-]+/u);
   return want.every(alts => alts.some(w => hay.includes(w) || (w.length >= 4 && words.some(x => near(w, x)))));
 }
+
+/* Saved and recent admin searches: kept only in this browser, words only (no results), at most 8 each; Clear empties both. */
+type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
+const RECENT = 'lv.admin.recentSearches', SAVED = 'lv.admin.savedSearches';
+const read = (s: Store, k: string): string[] => { try { const v = JSON.parse(s.getItem(k) ?? '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 8) : []; } catch { return []; } };
+const put = (s: Store, k: string, q: string) => { const w = q.trim(); if (!w || w.length > 80) return; try { s.setItem(k, JSON.stringify([w, ...read(s, k).filter(x => x !== w)].slice(0, 8))); } catch { /* private mode */ } };
+export const searches = (s: Store) => ({ recent: read(s, RECENT), saved: read(s, SAVED) });
+export const noteSearch = (s: Store, q: string) => put(s, RECENT, q);
+export const saveSearch = (s: Store, q: string) => put(s, SAVED, q);
+export const clearSearches = (s: Store) => { try { s.removeItem(RECENT); s.removeItem(SAVED); } catch { /* private mode */ } };
