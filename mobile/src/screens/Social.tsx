@@ -486,7 +486,9 @@ export function Home({ navigation }: any) {
   const allowed = useConfig(c => c.cfg.defaults?.glow?.feedTabs);
   // Topics is its own section (features.topicFollow), not one of the admin's stream tabs; it needs the server (no offline copy).
   const topicsOn = useConfig(c => c.cfg.features.topicFollow === true) && online(); const [topicsRev, setTopicsRev] = useState(0);
-  const tabs = FEEDS.filter(f => f === 'Topics' ? topicsOn : f === 'Mood' && !moods.length ? false : !allowed?.length || allowed.map(t => (LEGACY[t] ?? t).toLowerCase()).includes(MODE[f]));
+  const latestOn = useConfig(c => c.cfg.features.feedLatest === true);   // owner 19 Dec: 'Latest first' (time order) next to For you; OFF by default
+  const tabs0 = FEEDS.filter(f => f === 'Topics' ? topicsOn : f === 'Mood' && !moods.length ? false : !allowed?.length || allowed.map(t => (LEGACY[t] ?? t).toLowerCase()).includes(MODE[f]));
+  const tabs = latestOn && tabs0.includes('Fresh') ? [tabs0[0], 'Fresh' as typeof tabs0[number], ...tabs0.slice(1).filter(f => f !== 'Fresh')] : tabs0;
   useEffect(() => { if (tabs.length && (simple && !own ? feed !== tabs[0] : !tabs.includes(feed))) setFeed(tabs[0]); }, [tabs.join(), simple, own]);
   const [srv, setSrv] = useState<{ key: string; items: Post[]; next: string | number | null; loading: boolean; err?: string }>({ key: '', items: [], next: null, loading: false });
   const v2 = React.useRef(true);  // ranked keyset feed (/feed/v2); falls back to the offset /feed on older servers
@@ -562,7 +564,7 @@ export function Home({ navigation }: any) {
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}</>,
     blinks: <><MyDayPin navigation={navigation} /><SparkRow navigation={navigation} /><GlowMoods navigation={navigation} /></>,
-    tabs: <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</View>
+    tabs: <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{tabs.map(f => <Chip key={f} label={latestOn && f === 'Fresh' ? $t('app.screens.Social.latest_first', 'Latest first') : f} active={feed === f} onPress={() => setFeed(f)} />)}</View>
       {feed === 'For You' && isEleven(eleven) ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} icon="smile" active={mood === m.key} onPress={() => setMood(m.key)} />)}</ScrollView> : null}
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
