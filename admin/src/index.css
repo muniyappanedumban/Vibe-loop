@@ -733,3 +733,7 @@ label.col { display: inline-flex; flex-direction: column; gap: 4px; width: min(3
 h1, h2, .brand b { font-family: Fraunces, Georgia, "Times New Roman", serif; font-weight: 900; letter-spacing: -0.02em; }
 .card, .panel { border-radius: 22px; }
 nav a.on { background: var(--accent); color: #fff; }
+/* Round E, tighter (owner 19 Dec): smaller type and spacing to match the app's scale; menu icons blue-led. */
+body { zoom: 0.93; }
+.side nav svg, nav a svg { color: var(--accent); }
+nav a.on svg { color: #fff; }
