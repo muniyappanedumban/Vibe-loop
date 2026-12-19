@@ -32,3 +32,24 @@ def test_how_to_video_only_when_uploaded(client, riya, admin, sw):
     with SessionLocal() as db:
         u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app"))
         assert R.how_to_video(db, u, "studio") is None
+
+def test_make_me_a_design_only_when_on(client, riya, admin, monkeypatch):
+    from app.cache import cache
+    from app import maker as K
+    with SessionLocal() as db:
+        u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        monkeypatch.setitem(BASE["features"], "designLibrary", False); cache.clear()
+        assert R.design_ideas(db, u, "make me a wedding invitation") == []
+    for k in ("designMaker", "designLibrary"): assert client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": True}).status_code == 200
+    cache.clear()
+    with SessionLocal() as db:
+        u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        got = R.design_ideas(db, u, "make me a wedding invitation"); assert got and all(x["set"] == "invite" for x in got)
+        assert R.design_ideas(db, u, "what time is it") == []
+    client.put("/admin/maker/sets", headers=admin, json={"set": "invite", "on": False})
+    with SessionLocal() as db:
+        u = db.scalar(select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        assert all(x["set"] != "invite" for x in R.design_ideas(db, u, "make me a wedding invitation"))
+    client.put("/admin/maker/sets", headers=admin, json={"set": "invite", "on": True})
+    for k in ("designMaker", "designLibrary"): client.put("/admin/maker/switch", headers=admin, json={"key": k, "on": False})
+    cache.clear()

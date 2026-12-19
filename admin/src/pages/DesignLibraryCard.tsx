@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 type Step = (string | number)[];
 type Item = { id: string; set: string; name: string; look: string; ops: Step[]; on: boolean };
 type Sets = Record<string, { name: string; w: number; h: number; fields: { key: string; label: string; hint?: string }[] }>;
-type View = { items: Item[]; total: number; all: number; hidden: number; next: number | null; page: number; sets: Sets };
+type View = { items: Item[]; total: number; all: number; hidden: number; next: number | null; page: number; sets: Sets; setsOff?: string[] };
 const PEN = { bg: '#fffaf0', ink: '#3b2300', soft: '#6b5638', accent: '#c2410c', onAccent: '#ffffff' } as Record<string, string>;      // one colour set is enough to see the arrangement; people pick their own
 
 /** The design with its field names in place of words: where things go, not the person's finished picture. */
@@ -33,6 +33,11 @@ export function DesignLibraryCard() {
     try { await api('/admin/maker/templates', { method: 'PUT', body: { ids, on } }); setMsg(`${what}: ${on ? 'shown' : 'hidden'}`); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); }
     r.reload(); setBusy(false);
   };
+  const kindOn = async (set: string, on: boolean, name: string) => {      // a whole kind on or off; each design's own switch is kept
+    if (busy) return; setBusy(true); setMsg('');
+    try { await api('/admin/maker/sets', { method: 'PUT', body: { set, on } }); setMsg(`${name}: ${on ? 'on' : 'off'} for everyone`); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); }
+    r.reload(); setBusy(false);
+  };
   return <Card title="Ready-made designs">
     <form className="row" style={{ flexWrap: 'wrap' }} onSubmit={e => { e.preventDefault(); setStart(0); setFind(q.trim()); }}>
       <select aria-label="Kind" value={kind} onChange={e => { setKind(e.target.value); setStart(0); }}><option value="">All kinds</option>{Object.entries(r.data?.sets ?? {}).map(([k, s]) => <option key={k} value={k}>{s.name}</option>)}</select>
@@ -40,6 +45,8 @@ export function DesignLibraryCard() {
     {msg ? <p className="note" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => { const d = r.data!; return <>
       <p className="note">{d.all} designs, {d.hidden} hidden. {d.total ? `Showing ${start + 1} to ${start + d.items.length} of ${d.total}.` : 'Nothing found.'} A hidden design cannot be chosen by anyone; designs people saved earlier stay theirs.</p>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 12, marginBottom: 10 }}>{Object.entries(d.sets).map(([k, st]) => { const on = !(d.setsOff ?? []).includes(k);
+        return <span key={k} className="row" style={{ gap: 6 }}><Toggle on={on} disabled={busy} label={`${st.name} on for everyone`} onClick={() => kindOn(k, !on, st.name)} />{st.name}</span>; })}</div>
       <div className="row" style={{ marginBottom: 10 }}><button className="btn sm ghost" disabled={busy || !d.items.length} onClick={() => show(d.items.map(x => x.id), false, 'These designs')}>Hide these {d.items.length}</button>
         <button className="btn sm ghost" disabled={busy || !d.items.length} onClick={() => show(d.items.map(x => x.id), true, 'These designs')}>Show these {d.items.length}</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 14 }}>{d.items.map(x => <div key={x.id}><Preview item={x} set={d.sets[x.set]} />
