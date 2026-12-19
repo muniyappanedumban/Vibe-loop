@@ -7,6 +7,7 @@ import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
+import { TrackLinks } from './TrackLinks';
 import { BUYER, WHY, WISH, far, wishLines, type Track, type Wishes } from './driver';
 
 const K = 'app.shop.Track.';
@@ -30,5 +31,6 @@ export function ShopTrack({ route }: any) {
     {open && d.wishes ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'how', 'How to deliver')}</Text>
       {edit ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}>{WISH.map(([k, n]) => <Chip key={k} label={$t(K + 'wish_' + k, n)} active={edit[k]} onPress={() => setEdit({ ...edit, [k]: !edit[k] })} />)}</View><Field label={$t(K + 'landmark', 'Gate code or something to look for')} value={edit.landmark} onChangeText={v => setEdit({ ...edit, landmark: v })} maxLength={120} /><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => act(() => call('PUT', `${url}/wishes`, edit)).then(ok => { if (ok) setEdit(null); })} /></>
         : <>{w.length ? w.map(x => <Text key={x} style={T.body}>{x}</Text>) : <Text style={T.small}>{$t(K + 'no_wish', 'Nothing special')}</Text>}<Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'change', 'Change')} onPress={() => setEdit({ ...EMPTY, ...d.wishes })} /></>}</Card> : null}
+    {d.state !== 'delivered' && d.state !== 'cancelled' ? <TrackLinks ref_={ref} show={show} /> : null}
     <Card>{d.steps.map((s, i) => <Row key={i} icon={s.to === 'late' ? 'clock' : 'check'} tint={i === d.steps.length - 1 ? C.violet : C.inkSoft} title={$t(K + 'state_' + s.to, BUYER[s.to] ?? s.to)} sub={[time(s.at), s.why ? $t(K + 'why_' + s.why, WHY[s.why] ?? '') : ''].filter(Boolean).join(', ')} />)}</Card>{toast}</Screen>;
 }
