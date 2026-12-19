@@ -512,7 +512,8 @@ def complaint(): return select(S.ShopProblem.part_id).where(S.ShopProblem.state.
 
 def ready_rows(db: Session, store_id: str, hold: bool = False) -> list[SE]:
     """The orders whose money can go out now. The desk, the question to a second person and send() all read this one list."""
-    q = select(SE).where(SE.store_id == store_id, SE.state == "ready", SE.part_id.not_in(complaint())).order_by(SE.id); return list(db.scalars(q.with_for_update().execution_options(populate_existing=True) if hold else q))
+    from .disputes import open_orders      # a chargeback on the buyer's payment holds that order's money too, until it is won or lost (owner 19 Dec, one order path)
+    held = open_orders(db); q = select(SE).where(SE.store_id == store_id, SE.state == "ready", SE.part_id.not_in(complaint()), *([SE.part_id.not_in(select(P.id).join(O, O.id == P.order_id).where(O.pay_order_id.in_(held)))] if held else [])).order_by(SE.id); return list(db.scalars(q.with_for_update().execution_options(populate_existing=True) if hold else q))
 
 def too_small(db: Session, n: int) -> str | None:
     least = settings(db)["least"]; return f"₹{PA.rupees(n)} is less than the smallest amount to send (₹{PA.rupees(least)}). It waits for the next orders" if least and 0 < n < least else None
