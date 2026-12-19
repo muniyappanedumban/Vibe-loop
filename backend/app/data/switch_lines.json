@@ -3871,6 +3871,22 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "worthit": {
+    "name": "Worth it",
+    "line": "Ask before you buy: what people who bought it say, and whether it is worth the price."
+  },
+  "worthitBest": {
+    "name": "Worth it: best pick",
+    "line": "Shows the best choice among the products you compare."
+  },
+  "worthitReviews": {
+    "name": "Worth it: reviews",
+    "line": "Reviews from people who really bought the product."
+  },
+  "worthitShops": {
+    "name": "Worth it: find in a shop",
+    "line": "Opens a shop's own search for the product name; you buy there with your own account."
+  },
   "dineIn": {
     "name": "Table booking",
     "line": "A store that serves food shows Book a table for its bookings: a time, how many people and a note; the store says yes or no."

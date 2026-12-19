@@ -36,7 +36,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 export function ShopHome({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
-  const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
+  const quick = useSwitch('quickStore'); const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
@@ -50,6 +50,7 @@ export function ShopHome({ navigation }: any) {
     {picture ? null : <OpeningBanner pin={d?.address?.pin} />}<ShopBanners page="home" pin={d?.address?.pin} />
     {state}
     {d ? <>
+      {quick ? <Card style={{ paddingVertical: vsp(4), marginBottom: S.md }}><Row icon="clock" title={$t('app.shop.quick_t', 'Quick store')} sub={$t('app.shop.quick_s', 'Daily things and groceries from stores near you')} onPress={() => navigation.navigate('ShopSearch', { kind: 'grocery', name: $t('app.shop.quick_t', 'Quick store') })} /></Card> : null}
       {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
       <Card style={{ paddingVertical: vsp(4) }}>
         <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
