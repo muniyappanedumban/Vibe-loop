@@ -31,3 +31,10 @@ test('saving needs the first line, and the photo on a photo card; the address is
   assert.equal(pagePath('', ' tea & coffee ', 12), '/maker/templates?start=12&q=tea%20%26%20coffee'); assert.equal(templateFile(D.sets.offer, { title: '20% off' }), 'shop-offer-20-off');
   assert.equal(lookOf(D.templates[0].look).key, D.templates[0].look); assert.ok(fit('one two', 100, 20, 10, true).lines.length >= 1);
 });
+test('800 and more designs in every kind, with Hindi and Tamil sample words, filters in the path', () => {
+  assert.ok(D.templates.length >= 800); assert.equal(new Set(D.templates.map((t: any) => t.id)).size, D.templates.length);
+  for (const k of ['resume', 'poster', 'letter', 'invite', 'certificate', 'menu']) assert.ok(D.templates.filter((t: any) => t.set === k).length >= 60, k);
+  for (const l of ['hi', 'ta']) { const ts = D.templates.filter((t: any) => t.lang === l); assert.ok(ts.length >= 250, l); for (const t of ts) assert.ok(t.say?.title && t.tags.includes(l === 'hi' ? 'hindi' : 'tamil'), t.id); }
+  for (const t of D.templates.filter((x: any) => x.say)) for (const o of drawTemplate(t, D.sets[t.set], t.say, LOOKS[0]) as any[]) if (o.t === 'text') assert.ok(!o.text.endsWith('…'), `${t.id}: ${o.text}`);
+  assert.equal(pagePath('resume', '', 0, 'ta'), '/maker/templates?start=0&kind=resume&lang=ta');
+});

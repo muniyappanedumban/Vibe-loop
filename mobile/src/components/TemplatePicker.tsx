@@ -8,20 +8,20 @@ import { Btn, Chip, Field } from './UI';
 import { DesignSheet } from './DesignSheet';
 import { call } from '../lib/api';
 import { lookOf } from '../lib/designKinds';
-import { LSet, Page, Template, drawTemplate, pagePath } from '../lib/designLibrary';
+import { LANG_NAMES, LSet, Page, Template, drawTemplate, pagePath } from '../lib/designLibrary';
 
 const K = 'app.screens.DesignMaker.lib_';
 const Tile = React.memo(({ item, set, w, onPick }: { item: Template; set: LSet; w: number; onPick: (t: Template, s: LSet) => void }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={`${set.name}: ${item.name}`} onPress={() => onPick(item, set)} style={({ pressed }) => ({ width: w, marginBottom: S.md, opacity: pressed ? 0.8 : 1 })}>
-    <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }} pointerEvents="none"><DesignSheet ops={drawTemplate(item, set, {}, lookOf(item.look), true)} w={set.w} h={set.h} shown={w - 2} /></View>
+    <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }} pointerEvents="none"><DesignSheet ops={drawTemplate(item, set, item.say ?? {}, lookOf(item.look), true)} w={set.w} h={set.h} shown={w - 2} /></View>
     <Text numberOfLines={2} style={[T.small, { marginTop: 4 }]}>{item.name}</Text></Pressable>);
 
 export function TemplatePicker({ onPick }: { onPick: (t: Template, set: LSet) => void }) {
-  const [kind, setKind] = useState(''); const [q, setQ] = useState(''); const [start, setStart] = useState(0); const [tries, setTries] = useState(0);
+  const [kind, setKind] = useState(''); const [q, setQ] = useState(''); const [start, setStart] = useState(0); const [lang, setLang] = useState(''); const [tries, setTries] = useState(0);
   const [page, setPage] = useState<Page | null>(null); const [bad, setBad] = useState(''); const [busy, setBusy] = useState(true); const { width } = useWindowDimensions(); const nth = useRef(0);
   useEffect(() => { const me = ++nth.current; setBusy(true);      // a slow earlier answer never replaces a newer one
-    const go = setTimeout(() => call<Page>('GET', pagePath(kind, q, start)).then(p => { if (me === nth.current) { setPage(p); setBad(''); setBusy(false); } }).catch(e => { if (me === nth.current) { setBad(e?.message ?? 'Not loaded'); setBusy(false); } }), q ? 350 : 0);
-    return () => clearTimeout(go); }, [kind, q, start, tries]);
+    const go = setTimeout(() => call<Page>('GET', pagePath(kind, q, start, lang)).then(p => { if (me === nth.current) { setPage(p); setBad(''); setBusy(false); } }).catch(e => { if (me === nth.current) { setBad(e?.message ?? 'Not loaded'); setBusy(false); } }), q ? 350 : 0);
+    return () => clearTimeout(go); }, [kind, q, start, tries, lang]);
   const to = (f: () => void) => { f(); setStart(0); };
   const room = Math.min(width, 720) - S.lg * 2; const cols = room > 520 ? 3 : 2; const w = Math.floor((room - S.md * (cols - 1)) / cols);
   return <View>
@@ -31,6 +31,10 @@ export function TemplatePicker({ onPick }: { onPick: (t: Template, set: LSet) =>
       {Object.entries(page?.sets ?? {}).map(([k, s]) => <Chip key={k} label={$t(`${K}set_${k}`, s.name)} active={kind === k} onPress={() => to(() => setKind(k))} />)}</ScrollView>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingBottom: S.md }}>
       {(page?.ideas ?? []).map(x => <Chip key={x} label={$t(`${K}idea_${x}`, x[0].toUpperCase() + x.slice(1))} active={q.trim().toLowerCase() === x} onPress={() => to(() => setQ(o => (o.trim().toLowerCase() === x ? '' : x)))} />)}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingBottom: S.sm }}>
+      <Chip label={$t(K + 'lang_all', 'Every language')} active={!lang} onPress={() => to(() => setLang(''))} />
+      {(page?.langs ?? []).map(x => <Chip key={x} label={LANG_NAMES[x] ?? x} active={lang === x} onPress={() => to(() => setLang(x))} />)}</ScrollView>
+    {page?.count ? <Text style={[T.small, { marginBottom: S.sm }]}>{`${page.count.designs} ${$t(K + 'count_designs', 'designs')} · ${page.count.kinds} ${$t(K + 'count_kinds', 'kinds')} · ${page.count.drawings} ${$t(K + 'count_drawings', 'drawings')} · ${page.count.languages} ${$t(K + 'count_langs', 'languages')}`}</Text> : null}
     {bad ? <View style={{ marginBottom: S.md }}><Text style={T.small}>{bad}</Text><Btn small kind="ghost" title={$t(K + 'again', 'Try again')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => setTries(n => n + 1)} /></View> : null}
     {!page && busy ? <ActivityIndicator color={C.violet} /> : null}
     {page && !bad ? <>
