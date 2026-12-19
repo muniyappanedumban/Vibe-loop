@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, Segmented, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Chip, Field, Tag, Segmented, ToggleRow, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { usePages } from '../lib/businessPages';
 import { t as $t, useSwitch } from '../lib/config';
 import { When } from './Lift';

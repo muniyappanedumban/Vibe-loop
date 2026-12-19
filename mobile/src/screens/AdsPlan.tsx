@@ -2,7 +2,8 @@
 // The plans, the price and the payment are the ones of Business plans (/money/plans, /money/subscribe); only the server says whether the tools are open.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
-import { Btn, Card, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { Btn, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { Text } from './rjiKit';
 import { PlanBuy } from '../components/PlanBuy';
 import { call } from '../lib/api';

@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Card, Header, Screen } from '../components/UI';
+import { Btn, Header, Screen } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
