@@ -1,4 +1,5 @@
 // What the calls of 15 Dec add to a 1:1 call page (preview screens 2, 4, 8, 28-30). Each part has its own switch, OFF (lib/callParts).
+import { Aurora, NIGHT, useNight } from './night/NightKit';
 import { vfs, vsp } from '../theme/tokens';
 import { useReduceMotion } from '../lib/motion';
 import { liveSheet } from '../theme/liveSheet';
@@ -23,8 +24,9 @@ const said = (e: any) => flash(e?.message ?? $t('app.chat.CallParts.failed', 'Th
 export const CallNew = createContext(false);
 /** The page behind a call: the approved blue when a new part is on, else as it was. */
 export function CallLook({ children, ...p }: ViewProps) {
-  const on = [usePart('callMini'), usePart('callWaiting'), usePart('callQuickReply'), usePart('callNoAnswer'), usePart('callAddPeople')].some(Boolean);
-  return <View {...p} style={{ flex: 1, backgroundColor: '#0B1F24' }}>{on ? <LinearGradient colors={['#2A62F5', '#122A83']} locations={[0, 0.75]} style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}<CallNew.Provider value={on}>{children}</CallNew.Provider></View>;
+  const on = [usePart('callMini'), usePart('callWaiting'), usePart('callQuickReply'), usePart('callNoAnswer'), usePart('callAddPeople')].some(Boolean); const night = useNight();
+  // approved look (owner 19 Dec): the call sits on the violet sky; hushNight off keeps the old ground
+  return <View {...p} style={{ flex: 1, backgroundColor: night ? NIGHT.deep : '#0B1F24' }}>{night ? <Aurora height={2000} /> : on ? <LinearGradient colors={['#2A62F5', '#122A83']} locations={[0, 0.75]} style={StyleSheet.absoluteFill} pointerEvents="none" /> : null}<CallNew.Provider value={on}>{children}</CallNew.Provider></View>;
 }
 const Big = ({ icon, title, onPress, kind = 'soft', busy }: { icon: ChatIconName; title: string; onPress: () => void; kind?: 'main' | 'soft' | 'red'; busy?: boolean }) => (
   <Pressable accessibilityRole="button" accessibilityState={{ busy: !!busy, disabled: !!busy }} disabled={busy} onPress={onPress}
