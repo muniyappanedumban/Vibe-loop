@@ -49,7 +49,7 @@ export function LiftGo({ navigation }: any) {
   const { d, load, state } = useLoad(async () => { const none = <A,>(p: Promise<A>) => p.catch(() => null); const [home, apps, orders] = await Promise.all([on ? api.home() : null, own ? none(ownApi.list()) : null, tap ? none(call<{ items: OneTapOrder[] }>('GET', '/onetap/orders')) : null]); return { home, apps: (apps?.items ?? []).filter((a: OwnApp) => a.on), orders: (orders?.items ?? []).filter(o => !tapOver(o.state)).slice(0, 5) }; }, [on, own, tap]);
   const go = (r: string, p?: object) => () => navigation.navigate(r, p); const run = d ? [...(d.home?.running ?? [])] : [];
   const title = $t('app.lift.go', 'Go'); if (!on) return <Page title={title}>{off()}</Page>;
-  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}{d ? <>
+  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard />{d ? <>
     {run.length || d.orders.length ? <Card style={{ marginBottom: S.md, paddingVertical: vsp(4) }}>{run.map(o => <Row key={o.id} icon={o.service === 'parcel' ? 'gift' : 'pin'} title={orderTitle(o)} sub={[stateWord(o, $t), o.laterAt ? when(o.laterAt) : ''].filter(Boolean).join(', ')} onPress={go('LiftOrder', { id: o.id })} />)}{d.orders.map(o => <Row key={o.id} icon="bolt" title={d.apps.find(a => (CODE[a.id] ?? a.id) === o.app)?.name ?? o.text ?? $t('app.lift.order', 'Order')} sub={tapState(o.state)} onPress={go('OneTap')} />)}</Card> : null}
     <Card style={{ paddingVertical: vsp(4) }}>{d.home?.services.some(s => s.key !== 'parcel') || d.home?.services.length === 0 ? <Row icon="users" title={$t('app.lift.lifts', 'Lifts')} sub={$t('app.lift.lifts_sub', 'With somebody going your way')} onPress={go('LiftFind')} /> : null}
       {d.home?.services.some(s => s.key === 'parcel') ? <Row icon="gift" title={$t('app.lift.parcel.title', 'Send a parcel')} sub={$t('app.lift.parcel.sub', 'Somebody on the way brings it')} onPress={go('LiftParcel')} /> : null}
@@ -132,6 +132,7 @@ export function LiftOrder({ route, navigation }: any) {
     {d.driver && !['asking', 'paying'].includes(d.state) ? <Card style={gap}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Avatar name={d.driver.name} uri={d.driver.avatar} size={48} /><View style={{ flex: 1, minWidth: 0 }}><Text style={T.h3}>{v?.plate || d.driver.name}</Text><Text style={T.small}>{[v?.plate ? d.driver.name : '', driverSub(d.driver)].filter(Boolean).join(', ')}</Text></View>{d.chat && d.chatOpen !== false ? <Btn small iconOnly icon="chat" title={$t('app.lift.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { convId: d.chat })} /> : null}</View>{d.chat && d.chatOpen === false ? <Text style={[T.small, gap]}>{$t('app.lift.chat_closed', 'This chat is closed')}</Text> : null}{d.price !== null ? <View style={gap}><Line a={toDriver(cash)} b={inr(d.price)} /></View> : null}</Card> : null}
     {d.code ? <Code code={d.code} note={d.service === 'parcel' ? $t('app.lift.code_parcel', 'Say this code when the driver takes the parcel.') : $t('app.lift.code', 'Say this code when you get in. First look at the number plate.')} /> : null}{d.endCode ? <Code code={d.endCode} note={d.service === 'parcel' ? $t('app.lift.code_end', 'For the one who receives it. They say it at the door, with the parcel in their hand.') : $t('app.lift.code_arrive', 'Say this code when you have arrived.')} /> : null}
     <LiftProof order={d} />
+    {d.service !== 'parcel' && !over ? <SplitCard o={d} put={put} run={run} /> : null}
     {!over && !['asking', 'paying'].includes(d.state) && safe ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="shield" title={$t('app.lift.safe', 'Share my way')} sub={$t('app.lift.safe_sub', 'People you trust see when you arrive')} onPress={() => navigation.navigate('SafeArrival')} /></Card> : null}
     {['booked', 'here', 'riding'].includes(d.state) ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="bell" title={$t('app.lift.112', 'Call 112')} sub={$t('app.lift.112_sub', 'Police, ambulance, fire. Your phone calls.')} onPress={() => { Linking.openURL('tel:112').catch(() => show($t('app.lift.no_call', 'This device can’t call. Use a phone and dial 112.'), 'err')); }} /></Card> : null}
     {d.state === 'done' && d.driver ? <Stars id={d.id} name={d.driver.name} say={show} /> : null}
@@ -182,4 +183,26 @@ export function LiftChoice() {
   if (!on) return <Page title={title}>{off()}</Page>;
   return <Page title={title} sub={$t('app.lift.choice_sub', 'Show only what you use')} toast={toast}>{state}{d ? <><Card>{d.choices.map(c => <View key={c.key} style={{ marginBottom: 4 }}><ToggleRow label={c.name} value={c.on} onChange={v => set(c.key, v)} /><Text style={T.small}>{c.line}</Text></View>)}{!d.choices.length ? <Text style={T.body}>{$t('app.lift.no_choice', 'Nothing to choose here yet.')}</Text> : null}</Card>
     <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="lock" title={$t('app.lift.always', 'Always on')} sub={$t('app.lift.always_sub', 'Checked papers, codes, 112, receipts and reporting')} /></Card></> : null}</Page>;
+}
+
+/** vibeloop6 19 Dec (liftSplit, OFF): share the fare with up to three people by @ID; each sees their part. No money moves here. */
+function SplitCard({ o, put, run }: { o: any; put: (o: any) => void; run: (f: () => Promise<void>) => void }) {
+  const on = useSwitch('liftSplit'); const [ids, setIds] = useState('');
+  if (!on) return null;
+  const sp = o.split as { n: number; each: number | null; names: string[] } | undefined;
+  const send = () => run(async () => put(await call<any>('POST', `/lift/orders/${encodeURIComponent(o.id)}/split`, { people: ids.split(/[\s,]+/).filter(Boolean).slice(0, 3) })));
+  return <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t('app.lift.split', 'Split the fare')}</Text>
+    {sp ? <Text style={T.body}>{$t('app.lift.split_each', 'Your part: {a}. Shared with {n}.').replace('{a}', sp.each === null ? '—' : `₹${Math.round(sp.each / 100)}`).replace('{n}', sp.names.join(', '))}</Text> : null}
+    {o.side === 'person' ? <><Field label={$t('app.lift.split_who', '@IDs of up to three friends')} value={ids} onChangeText={setIds} maxLength={120} autoCapitalize="none" /><Btn small title={$t('app.lift.split_go', 'Share the fare')} onPress={send} disabled={!ids.trim()} /></> : null}
+    <Text style={[T.small, { marginTop: 6 }]}>{$t('app.lift.split_note', 'Each pays the driver their own part.')}</Text></Card>;
+}
+
+/** vibeloop6 19 Dec (liftIncentive, OFF): a driver's trips towards the target LoopVib set. Shown only. */
+function TargetCard() {
+  const on = useSwitch('liftIncentive'); const [t, setT] = useState<any>(null);
+  useEffect(() => { if (on) call<any>('GET', '/lift/incentive').then(setT).catch(() => {}); }, [on]);
+  if (!on || !t?.on) return null;
+  return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.lift.target', 'Your target')}</Text>
+    <Text style={T.body}>{t.reached ? $t('app.lift.target_done', 'Reached! LoopVib adds ₹{r}.').replace('{r}', String(t.rupees)) : $t('app.lift.target_left', '{d} of {n} trips in {days} days. Reach it for ₹{r}.').replace('{d}', String(t.done)).replace('{n}', String(t.trips)).replace('{days}', String(t.days)).replace('{r}', String(t.rupees))}</Text>
+    <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 8 }}><View style={{ width: `${Math.round((t.done / t.trips) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: C.violet }} /></View></Card>;
 }
