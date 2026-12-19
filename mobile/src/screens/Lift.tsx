@@ -12,6 +12,7 @@ import { SkyStars } from '../components/SkyGlyph';
 import { Map } from '../chat/LiveLocation';
 import { FromTo } from '../lift/where';
 import { LiftProof } from '../lift/LiftProof';
+import { WaitCard } from '../lift/WaitCard';
 import { CodeTiles, Dock, SkyTop, TripBar } from '../lift/look';
 import { call } from '../lib/api';
 import { downloadFile } from '../lib/downloadPdf';
@@ -132,7 +133,7 @@ export function LiftOrder({ route, navigation }: any) {
     {d.driver && !['asking', 'paying'].includes(d.state) ? <Card style={gap}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Avatar name={d.driver.name} uri={d.driver.avatar} size={48} /><View style={{ flex: 1, minWidth: 0 }}><Text style={T.h3}>{v?.plate || d.driver.name}</Text><Text style={T.small}>{[v?.plate ? d.driver.name : '', driverSub(d.driver)].filter(Boolean).join(', ')}</Text></View>{d.chat && d.chatOpen !== false ? <Btn small iconOnly icon="chat" title={$t('app.lift.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { convId: d.chat })} /> : null}</View>{d.chat && d.chatOpen === false ? <Text style={[T.small, gap]}>{$t('app.lift.chat_closed', 'This chat is closed')}</Text> : null}{d.price !== null ? <View style={gap}><Line a={toDriver(cash)} b={inr(d.price)} /></View> : null}</Card> : null}
     {d.code ? <Code code={d.code} note={d.service === 'parcel' ? $t('app.lift.code_parcel', 'Say this code when the driver takes the parcel.') : $t('app.lift.code', 'Say this code when you get in. First look at the number plate.')} /> : null}{d.endCode ? <Code code={d.endCode} note={d.service === 'parcel' ? $t('app.lift.code_end', 'For the one who receives it. They say it at the door, with the parcel in their hand.') : $t('app.lift.code_arrive', 'Say this code when you have arrived.')} /> : null}
     <LiftProof order={d} />
-    {d.service !== 'parcel' && !over ? <SplitCard o={d} put={put} run={run} /> : null}
+    {d.service !== 'parcel' && !over ? <SplitCard o={d} put={put} run={run} /> : null}<WaitCard w={(d as any).wait} />
     {!over && !['asking', 'paying'].includes(d.state) && safe ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="shield" title={$t('app.lift.safe', 'Share my way')} sub={$t('app.lift.safe_sub', 'People you trust see when you arrive')} onPress={() => navigation.navigate('SafeArrival')} /></Card> : null}
     {['booked', 'here', 'riding'].includes(d.state) ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="bell" title={$t('app.lift.112', 'Call 112')} sub={$t('app.lift.112_sub', 'Police, ambulance, fire. Your phone calls.')} onPress={() => { Linking.openURL('tel:112').catch(() => show($t('app.lift.no_call', 'This device can’t call. Use a phone and dial 112.'), 'err')); }} /></Card> : null}
     {d.state === 'done' && d.driver ? <Stars id={d.id} name={d.driver.name} say={show} /> : null}

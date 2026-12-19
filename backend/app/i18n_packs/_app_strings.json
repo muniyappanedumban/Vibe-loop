@@ -17925,6 +17925,12 @@
   "app.lift.split_who": "@IDs of up to three friends",
   "app.lift.split_go": "Share the fare",
   "app.lift.split_note": "Each pays the driver their own part.",
+  "app.lift.wait": "Waiting at the pick up",
+  "app.lift.wait_free": "Free waiting: {a} left",
+  "app.lift.wait_paid": "Waiting price: {a} so far",
+  "app.lift.wait_over": "The free waiting time is over",
+  "app.lift.wait_leave": "The driver may leave in {a}",
+  "app.lift.wait_may": "The driver may now say nobody came",
   "app.lift.target": "Your target",
   "app.lift.target_done": "Reached! LoopVib adds ₹{r}.",
   "app.lift.target_left": "{d} of {n} trips in {days} days. Reach it for ₹{r}."

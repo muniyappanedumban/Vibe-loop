@@ -340,6 +340,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from . import lift_times as LT
     from .shop_cases import must_buy
     must_buy(db, u); place = where(db, b.from_.lat, b.from_.lng); p = {"state": place[0], "district": place[1]}; check(db, u, b.service, *place); now = M.now_ms()
+    for f in ASK_GUARD: f(db, u, b.from_.lat, b.from_.lng)      # vibeloop6 (map_guard): service areas
     if b.service == "way" and not b.tripId: raise HTTPException(422, "Choose somebody who goes that way")
     if b.tripId and b.service not in ("way", "parcel"): raise HTTPException(422, "Own-way drops are booked as such")
     if b.women and (not on(db, u, "liftWomen") or not open_at(db, "liftWomen", *place) or not is_woman(db, u)): raise HTTPException(409, "Women only is for women, where it is available")
@@ -451,6 +452,8 @@ def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depe
     a.state, a.price, a.answered_at = "yes", price, M.now_ms(); o.until_at = min(o.begin_at, max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)) if o.later_at else max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)
     ring.stop(db, o.id, u.id); tell(db, o.person_id, f"{_first(u)} can take you" if o.service != "parcel" else f"{_first(u)} can bring it", f"{o.number}: choose and it is yours", o.id); db.commit(); return {"ok": True, "price": price}
 class StepIn(BaseModel): to: Literal["here", "riding", "done"]; code: str = Field("", max_length=6); photo: str | None = Field(None, max_length=400)
+ASK_GUARD: list = []      # vibeloop6 (map_guard): f(db, u, lat, lng) -> 404 outside the service areas
+PLACE_GUARD: list = []      # vibeloop6 (map_guard): f(db, driver, mock, fix_at) -> 422/409 for a fake or old place
 BEFORE_YES: list = []      # f(db, order, driver) -> 409 to stop a yes
 BEFORE_STEP: list = []      # vibeloop7: f(db, order, to, photo) -> 409 when a parcel's proof is missing
 @router.post("/lift/orders/{oid}/step")

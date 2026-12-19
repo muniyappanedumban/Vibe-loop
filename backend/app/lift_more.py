@@ -3,7 +3,9 @@
                  Nothing is collected here: each pays the driver their own part the usual way.
   liftIncentive  GET /lift/incentive: a driver's progress to the admin's target (trips in so many days) and the amount shown.
                  Shown only; LoopVib pays it by its own steps, never by this code.
-  liftRest       a driver who drove more than the admin's minutes today can't say yes to a new lift until tomorrow (IST)."""
+  liftRest       a driver who drove more than the admin's minutes today can't say yes to a new lift until tomorrow (IST).
+  liftNoShow     the wait timer at the pick up (gap part 7): order_json "wait" gives when the driver arrived, the free minutes (admin),
+                 the waiting price after them (admin, shown only, never charged here) and when "Nobody came" opens (liftWaitMin)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -18,11 +20,13 @@ from .security import current_user
 router = APIRouter(tags=["lift-more"]); NS = "lift_split"; IST = 19_800_000
 PARTS = {"liftSplit": ("Split the fare", "Up to three friends share a lift; each sees their part and pays the driver."),
          "liftIncentive": ("Driver targets", "A driver sees how many trips are left to reach the target and the amount set by LoopVib."),
-         "liftRest": ("Rest for drivers", "After the most driving time in a day, a driver takes no new lift until the next day.")}
+         "liftRest": ("Rest for drivers", "After the most driving time in a day, a driver takes no new lift until the next day."),
+         "liftNoShow": ("Wait timer", "At the pick up both see the free waiting minutes, the waiting price after them and when the driver may leave.")}
 for _k, (_n, _l) in PARTS.items(): F.PARTS.setdefault(_k, (_n, _l)); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop6", "normal", [F.MASTER]))
 B.NUMBERS.update({"liftDriveMinDay": (600, 120, 960, "Lift: the most minutes a driver drives in a day (Rest for drivers)"),
                   "liftTargetTrips": (0, 0, 500, "Lift: trips for the driver target (0: no target)"), "liftTargetDays": (7, 1, 31, "Lift: days the driver target counts"),
-                  "liftTargetRupees": (0, 0, 100_000, "Lift: amount shown for reaching the driver target, in rupees")})
+                  "liftTargetRupees": (0, 0, 100_000, "Lift: amount shown for reaching the driver target, in rupees"),
+                  "liftFreeWaitMin": (3, 0, 30, "Lift: free waiting minutes at the pick up (Wait timer)"), "liftWaitPaiseMin": (0, 0, 10_000, "Lift: waiting price for a minute after the free ones, in paise, shown only (Wait timer)")})
 
 def _day_start(now: int) -> int: return (now + IST) // F.DAY * F.DAY - IST
 def driven_min(db: Session, uid: str, now: int) -> int:
@@ -40,6 +44,15 @@ def split_json(db: Session, o, me: M.User) -> dict:
     n = len(ppl) + 1; price = o.price or o.offer
     return {"split": {"n": n, "each": -(-price // n) if price else None, "names": [(db.get(M.User, x).name or "").split(" ")[0] for x in ppl if db.get(M.User, x)]}}
 F.EXTRA.append(split_json)
+
+def wait_json(db: Session, o, me: M.User) -> dict:
+    if o.state != "here" or not F.on(db, me, "liftNoShow"): return {}
+    from .lift_times import start_of
+    since = max(start_of(o), o.state_at); free = B.setting(db, "liftFreeWaitMin")
+    leave = since + F.rule(db, "liftWaitMin", place={"state": o.state_code, "district": o.district}) * F.MIN
+    per = B.setting(db, "liftWaitPaiseMin"); paid = max(0, (M.now_ms() - since - free * F.MIN) // F.MIN)
+    return {"wait": {"since": since, "freeUntil": since + free * F.MIN, "leaveAt": leave, "perMin": per, "owed": paid * per if per else 0}}
+F.EXTRA.append(wait_json)
 
 class SplitIn(BaseModel): people: list[str] = Field(max_length=3)
 @router.post("/lift/orders/{oid}/split")

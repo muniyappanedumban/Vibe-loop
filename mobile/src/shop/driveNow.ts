@@ -12,7 +12,7 @@ const me = () => useSession.getState().activeId;
 export async function here(ask = false): Promise<At | null> {
   const L = require('expo-location'); const ok = await (ask ? askPlace(L) : L.getForegroundPermissionsAsync()).catch(() => null); if (!ok?.granted) return null;
   let t: any; const p = await Promise.race([L.getCurrentPositionAsync({ accuracy: L.Accuracy.High }).catch(() => null), new Promise(r => { t = setTimeout(() => r(null), 12_000); })]).finally(() => clearTimeout(t)) as any;
-  if (!p) return null; const at = { lat: p.coords.latitude, lng: p.coords.longitude }; useDrive.setState({ at }); return at;
+  if (!p) return null; const at = { lat: p.coords.latitude, lng: p.coords.longitude }; useDrive.setState({ at }); return { ...at, ...(p.mocked ? { mock: true } : {}), ...(p.timestamp ? { fixAt: Math.round(p.timestamp) } : {}) } as At;      // mapGuard: a fake place app, and when the fix was taken
 }
 export async function loadJobs(at: At | null = useDrive.getState().at): Promise<Jobs | null> {
   const of = me(); if (!of) return null; const jobs = await call<Jobs>('POST', '/me/driver/jobs', at ? { at } : {}); if (me() !== of) return null;

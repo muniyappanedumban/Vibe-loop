@@ -23,3 +23,18 @@ def test_target_progress(lift):      # noqa: F811
         r = ok(lift.c.get("/lift/incentive", headers=lift.d)); assert r["on"] and r["trips"] == 5 and r["done"] == 0 and r["rupees"] == 300 and not r["reached"]
     finally:
         with SessionLocal() as db: kv_put(db, "shop", "settings", {**B.settings(db), "liftTargetTrips": 0}); db.commit()
+
+def test_map_guard_areas_and_fake_place(lift):      # noqa: F811
+    from tests.test_lift import A, do, pick
+    with SessionLocal() as db: kv_put(db, "map_guard", "areas", {"areas": [{"name": "Far", "lat": 28.6, "lng": 77.2, "km": 5, "on": True}]}); db.commit()
+    try: want(lift, code=404)      # the pick up is outside every area
+    finally:
+        with SessionLocal() as db: kv_put(db, "map_guard", "areas", {"areas": []}); db.commit()
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o); do(x, o, "here")
+    at = {"lat": A["lat"], "lng": A["lng"]}
+    assert x.c.put(f"/lift/orders/{o['id']}/place", headers=x.d, json={**at, "mock": True}).status_code == 422
+    assert x.c.put(f"/lift/orders/{o['id']}/place", headers=x.d, json={**at, "fixAt": M.now_ms() - 3_600_000}).status_code == 409
+    assert x.c.put(f"/lift/orders/{o['id']}/place", headers=x.d, json={**at, "fixAt": M.now_ms()}).status_code == 200
+    w = ok(x.c.get(f"/lift/orders/{o['id']}", headers=x.u))["wait"]      # liftNoShow: the timer at the pick up
+    assert w["freeUntil"] - w["since"] == 3 * 60_000 and w["leaveAt"] > w["since"] and w["perMin"] == 0 and w["owed"] == 0
+    assert x.c.get("/admin/map-guard/areas", headers=x.u).status_code in (401, 403)

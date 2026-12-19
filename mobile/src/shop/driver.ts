@@ -3,7 +3,7 @@ import type { Needs, Times } from './types';
 export type Paper = { id: string | null; kind: string; state: 'missing' | 'added' | 'accepted' | 'renewing' | 'again' | 'ended'; until: number | null; reason: string | null };
 export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
   online: boolean; onSince: number | null; reason: string | null; sentAt: number | null; papers: Paper[]; missing: string[]; cannot: string | null; places: boolean; maxKm: number; atOnce: number };
-export type At = { lat: number; lng: number };
+export type At = { lat: number; lng: number; mock?: boolean; fixAt?: number };
 export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: boolean; landmark: string };
 export type JobState = 'open' | 'taken' | 'picked' | 'at_door' | 'delivered' | 'going_back' | 'came_back' | 'cancelled';
 export type Home = { rings?: number; rangAt?: number; waitUntil?: number; neighbour?: 'asked' | 'yes' | 'no' };
