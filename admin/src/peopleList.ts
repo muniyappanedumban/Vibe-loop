@@ -6,6 +6,7 @@ export const PEOPLE_FILTERS: [string, string, [string, string][]][] = [
   ['phone', 'Phone', [['android', 'Android'], ['ios', 'iPhone'], ['none', 'Not known']]],
   ['paid', 'Plan', [['true', 'Paid'], ['false', 'Free']]],
   ['checked', 'Mobile number', [['true', 'Confirmed'], ['false', 'Not confirmed']]],
+  ['verified', 'Verified badge', [['true', 'Verified'], ['false', 'Not verified']]],
   ['group', 'Group', [['creator:*', 'Creators'], ['business:*', 'Businesses']]],
   ['newest', 'Order', [['true', 'Newest first']]],
 ];

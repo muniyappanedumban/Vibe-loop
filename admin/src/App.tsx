@@ -732,6 +732,13 @@ function MostUsed() {
     <div className="easytop__grid">{top.map(k => <a key={k} href={'#/' + k} className="easytop__card"><Icon name={k} /><span><b>{ok.find(p => p[0] === k)![1]}</b><small>{HELP[k] ?? ''}</small></span></a>)}</div></section>;
 }
 
+/** The same figures for today, 7 days and 30 days. India days, today counted; test payments are left out by the server. */
+function DashPeriods({ by }: { by: NonNullable<Overview['periods']> }) {
+  const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k]; const n = (x: number) => x.toLocaleString('en-IN');
+  return <Card title="New in this time" extra={<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} />}>
+    <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} /><Kpi label="People who used the app" value={n(p.active)} /><Kpi label="New posts" value={n(p.posts)} /><Kpi label="New reactions" value={n(p.reactions)} />
+      <Kpi label="New reports" value={n(p.reports)} /><Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} /></div></Card>;
+}
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
   const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
@@ -754,6 +761,7 @@ function Dashboard() {
         <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
         {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
+      {o.periods ? <DashPeriods by={o.periods} /> : null}
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
         {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
@@ -796,20 +804,21 @@ function Users() {
       <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
       <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Last sign-in</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
         <td><select style={{ maxWidth: 110 }} value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
-        <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
+        <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}{u.verified ? <> <Pill tone="violet">verified</Pill></> : null}</td>
         <td className="small">{cap(u.kind ?? 'personal')}</td><td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
         <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}{u.phoneChecked ? <><br /><small className="muted">number checked</small></> : null}</td><td className="small">{u.plan ?? 'Free'}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
+        <td className="muted small">{u.lastSignInAt ? ago(u.lastSignInAt) : 'not known'}{u.failed30 ? <><br /><small role="note"><b>{u.failed30} failed</b> in 30 days</small></> : null}</td>
         <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={12} className="empty">No accounts match.</td></tr>}
+      {!r.data.length && <tr><td colSpan={13} className="empty">No accounts match.</td></tr>}
     </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
   </Card><FamilyRules /></>;
 }
@@ -2488,16 +2497,19 @@ function MemberAvatar({ src, name, hue, size = 64 }: { src: string | null; name:
   return src ? <img className="mav" style={{ width: size, height: size }} src={mediaSrc(src)!} alt="" /> :
     <span className="mav" style={{ width: size, height: size, fontSize: size * .38, background: `hsl(${hue ?? 250} 30% 92%)`, color: `hsl(${hue ?? 250} 35% 32%)` }}>{name.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase()}</span>;
 }
-type SecInfo = { twoFactor: boolean; sessions: { id: string; device: string; ip: string; createdAt: number; lastSeen: number }[]; events: { at: number; kind: string; detail: string; ip: string }[] };
+type SecInfo = { failed30?: number; activeDays30?: number; history?: { id: string; device: string; ip: string; createdAt: number; lastSeen: number; endedAt: number | null }[]; twoFactor: boolean; sessions: { id: string; device: string; ip: string; createdAt: number; lastSeen: number }[]; events: { at: number; kind: string; detail: string; ip: string }[] };
 /** Login safety for one member: 2FA state, signed-in devices, recent security events; support can reset 2FA or sign out everywhere. */
 function MemberSecurity({ id }: { id: string }) {
-  const r = useApi<SecInfo>(`/admin/users/${encodeURIComponent(id)}/security`); const { run, busy } = useAct(); const s = r.data;
+  const r = useApi<SecInfo>(`/admin/users/${encodeURIComponent(id)}/security`); const { run, busy } = useAct(); const s = r.data; const [all, setAll] = useState(false); const some = all ? 50 : 8;
   return <>
     <h6 className="dsec">Login & security</h6>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !s ? <p className="loading">Loading…</p> : <>
       <div className="kv"><span>Two-factor</span><span>{s.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</span>
         <span>Devices</span><span>{s.sessions.length ? s.sessions.map(x => <div key={x.id}>{x.device} <small className="muted">· {ago(x.lastSeen)}{x.ip ? ' · ' + x.ip : ''}</small></div>) : '—'}</span>
-        <span>Recent events</span><span>{s.events.length ? s.events.slice(0, 8).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span></div>
+        <span>Recent events</span><span>{s.events.length ? s.events.slice(0, some).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span>
+        <span>Sign-ins</span><span>{s.history?.length ? s.history.slice(0, some).map(x => <div key={x.id}>{when(x.createdAt)} <small className="muted">· {x.device || 'unknown device'}{x.ip ? ' · ' + x.ip : ''} · {x.endedAt ? `ended ${ago(x.endedAt)}` : 'still open'}</small></div>) : '—'}</span>
+        <span>Failed tries, 30 days</span><b>{s.failed30 ?? 0}</b><span>Days used, of 30</span><b>{s.activeDays30 ?? 0}</b></div>
+      {Math.max(s.events.length, s.history?.length ?? 0) > 8 ? <button className="linkbtn" onClick={() => setAll(x => !x)}>{all ? 'Show fewer' : 'Show all'}</button> : null}
       <div className="row mt">
         <button className="btn sm danger" disabled={busy || !s.sessions.length} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/sessions/revoke`, { method: 'POST' }), 'Signed out of every device', r.reload)}>Sign out everywhere</button>
         <button className="btn sm ghost" disabled={busy} onClick={async () => { const reason = await ask('Warning shown to the member (5–300 chars, kept in the history)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>

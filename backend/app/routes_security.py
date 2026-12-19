@@ -341,7 +341,13 @@ def admin_user_security(uid: str, a: M.User = Depends(STAFF), db: Session = Depe
     if not u: raise HTTPException(404, "No such user")
     ses = db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == uid, M.AuthSession.revoked_at == None).order_by(M.AuthSession.last_seen.desc()).limit(50)).all()  # noqa: E711
     ev = db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == uid).order_by(M.SecurityEvent.at.desc()).limit(50)).all()
-    return {"twoFactor": bool(u.totp_secret), "sessions": [session_json(s, None) for s in ses],
+    from . import activity as A
+    from .staff_news import failed_tries
+    S = M.AuthSession; t = A.today()
+    past = db.scalars(select(S).where(S.user_id == uid).order_by(S.created_at.desc()).limit(50)).all()      # every sign-in we still keep, ended ones too
+    return {"history": [{**session_json(s, None), "endedAt": s.revoked_at} for s in past], "failed30": failed_tries(db, [uid], M.now_ms() - 30 * 86_400_000).get(uid, 0),
+            "activeDays30": db.scalar(select(func.count()).select_from(A.ActiveDay).where(A.ActiveDay.user_id == uid, A.ActiveDay.day >= A.day_add(t, -29))) or 0,
+            "twoFactor": bool(u.totp_secret), "sessions": [session_json(s, None) for s in ses],
             "events": [{"at": e.at, "kind": e.kind, "detail": e.detail, "ip": e.ip} for e in ev]}
 
 def _may_touch(a: M.User, u: M.User) -> None:
