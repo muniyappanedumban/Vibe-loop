@@ -4422,5 +4422,6 @@
     "name": "Taglines",
     "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
   },
-  "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."}
+  "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."},
+  "myButtons": {"name": "My buttons", "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."}
 }

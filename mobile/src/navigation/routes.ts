@@ -331,6 +331,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ReachWindows', folder: '246d-reach-windows' },
   { name: 'ProfileTools', folder: '15t-profile-tools' },
   { name: 'SoundSettings', folder: '64s-sound-settings' },
+  { name: 'MyButtons', folder: '64s2-my-buttons' },
   { name: 'PlayerSettings', folder: '64t-player-settings' }, { name: 'PhoneVideos', folder: '64u-phone-videos' },
   { name: 'InviteLink', folder: '64t-invite-link' },
   { name: 'MyDay', folder: '64ua-myday' },

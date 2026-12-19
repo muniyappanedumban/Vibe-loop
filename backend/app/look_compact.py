@@ -7,3 +7,6 @@ BASE["features"].setdefault("lookCompact", False); META["lookCompact"] = ("core"
 
 # Creative Studio (owner 19 Dec): one design editor for every size (Post, Story and Blink, Square, Cover). OFF; needs the Design maker.
 BASE["features"].setdefault("designSizes", False); META["designSizes"] = ("core", "vibeloop10", "low", ["designMaker"])
+
+# My buttons (owner 20 Dec): each person hides buttons they never use; must-haves stay (button_rules.py). OFF.
+BASE["features"].setdefault("myButtons", False); META["myButtons"] = ("core", "vibeloop10", "low", [])

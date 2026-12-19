@@ -5041,5 +5041,6 @@
     "place": "Look",
     "status": "development"
   },
-  "designSizes": {"name": "Design sizes", "purpose": "One design as post, story, square or cover", "category": "utility", "place": "Design", "status": "development"}
+  "designSizes": {"name": "Design sizes", "purpose": "One design as post, story, square or cover", "category": "utility", "place": "Design", "status": "development"},
+  "myButtons": {"name": "My buttons", "purpose": "Each person hides buttons they never use; must-haves stay", "category": "utility", "place": "Settings", "status": "development"}
 }

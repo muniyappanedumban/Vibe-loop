@@ -75,6 +75,9 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
     from . import money_pauses as MPs      # Z2: which payments this person sees, and nothing else
     cfg = {**cfg, "pay": MPs.public(db, u)}
+    if u and (cfg.get("features") or {}).get("myButtons") is True:      # the person's own hidden buttons on top of the admin's (button_rules)
+        from . import button_rules as BRx
+        if (own_b := BRx.mine(db, u.id)): cfg = {**cfg, "buttons": BRx.merged(cfg.get("buttons"), own_b)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.

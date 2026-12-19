@@ -485,6 +485,8 @@ import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > T
 Object.assign(ADDON_SCREENS, { ProfileTools });
 import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
 Object.assign(ADDON_SCREENS, { SoundSettings });
+import { MyButtons } from '../MyButtons';      // hide my own buttons (myButtons, OFF)
+Object.assign(ADDON_SCREENS, { MyButtons });
 import { PhoneVideos, PlayerSettings } from '../PlayerSettings';      // the media player everywhere (playerEverywhere, OFF)
 Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
