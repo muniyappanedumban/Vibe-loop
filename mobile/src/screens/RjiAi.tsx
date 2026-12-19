@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { CHero } from '../ads/cLook';
 import { RajiHero } from '../components/RajiHero';
 import { openPaymentResult } from '../lib/payResult';
 import { payTitle, usePayShown } from '../lib/payShown';
@@ -383,6 +384,8 @@ export function RjiInbox({ navigation }: any) {
       .catch(e => { setErr(e?.message ?? 'Not done'); if (bound) setEdit(x => { const { [it.id]: _, ...rest } = x; return rest; }); }).finally(() => { setBusy(''); load(); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} sub={$t('app.screens.RjiInbox.sub', 'Replies RAJI drafted for you. Nothing goes out without your tap.')} right={<Chip label={$t("app.screens.RjiAi.rules", "Rules")} color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
+    {items ? (() => { const wk = Date.now() - 7 * 86_400_000, waiting = items.filter(x => x.status === 'waiting').length, done = items.filter(x => x.status !== 'waiting' && x.status !== 'failed' && (x.at ?? 0) >= wk);
+      return <CHero label={$t('app.raji.c.waiting', 'Waiting for your yes')} value={String(waiting)} kpis={[{ label: $t('app.raji.c.done_week', 'Done this week'), value: String(done.length) }, { label: $t('app.raji.c.replies', 'Replies sent'), value: String(done.filter(x => x.kind !== 'ask').length) }, { label: $t('app.raji.c.asks', 'Tasks done'), value: String(done.filter(x => x.kind === 'ask').length) }]} />; })() : null}{/* the C look (owner 19 Dec): tasks and results from this list only */}
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
     {(items ?? []).map(it => it.kind === 'ask' || it.status !== 'waiting' ? <Card key={it.id}>
       <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.need_yes', 'YOUR YES IS NEEDED')} · {when(it.at)}</Text>
