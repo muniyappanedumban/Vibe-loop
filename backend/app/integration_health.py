@@ -36,7 +36,7 @@ def note(db: Session, name: str, ok: bool) -> None:
     r = kv_lock(db, NS, name, {}); v = dict(r.value) if isinstance(r.value, dict) else {}
     now = M.now_ms()
     v = {**v, "lastOk": now, "failsInRow": 0} if ok else {**v, "lastFail": now, "failsInRow": int(v.get("failsInRow") or 0) + 1}
-    r.value = v
+    r.value = v; db.flush()
 
 
 @router.get("/admin/integrations/health")
