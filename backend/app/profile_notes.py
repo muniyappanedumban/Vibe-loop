@@ -48,3 +48,14 @@ def get_note(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
             f = db.get(M.Friend, (uid, u.id))
             if not (f and f.close): return {"note": None}
     return {"note": {"text": v["text"], "audience": v["audience"], "until": v["at"] + DAY}}
+
+class PrefIn(BaseModel):
+    show: bool
+
+@router.get("/me/profile-note/pref")
+def get_pref(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); return {"show": ((u.settings or {}).get("profileNotes") or {}).get("show") is not False}
+
+@router.put("/me/profile-note/pref")
+def put_pref(b: PrefIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); s = dict(u.settings or {}); s["profileNotes"] = {**(s.get("profileNotes") or {}), "show": b.show}; u.settings = s; db.commit(); return {"show": b.show}

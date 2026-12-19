@@ -26,3 +26,11 @@ export function ProfileNote({ uid, own }: { uid: string; own?: boolean }) {
     <Icon name={n?.audience === 'close' ? 'users' : 'chat'} size={16} color={C.violet} />
     <Text numberOfLines={2} style={{ fontSize: vfs(13), fontWeight: '600', color: n ? C.ink : C.inkSoft, maxWidth: 260 }}>{n ? n.text : 'Add a note'}</Text></Pressable>;
 }
+
+/** Settings row: see other people's notes or not (each person's own choice). */
+export function ProfileNotesPref({ Row, Toggle }: { Row: any; Toggle: any }) {
+  const on = useFeature('profileNotes'); const [v, setV] = useState<boolean | null>(null);
+  useEffect(() => { if (on) call<{ show: boolean }>('GET', '/me/profile-note/pref').then(r => setV(r.show)).catch(() => {}); }, [on]);
+  if (!on || v === null) return null;
+  return <Row icon="chat" title="See profile notes" sub="Short 24-hour lines over people's pictures" right={<Toggle value={v} label="See profile notes" onChange={(x: boolean) => { setV(x); call('PUT', '/me/profile-note/pref', { show: x }).catch(() => setV(!x)); }} />} />;
+}
