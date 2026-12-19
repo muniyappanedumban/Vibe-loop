@@ -18,11 +18,11 @@ export function RajiOrb({ size = 86 }: { size?: number }) {
 
 export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; onAsk: (q: string) => void }) {
   const asks = [$t('app.raji.c.ask1', 'Plan my Saturday'), $t('app.raji.c.ask2', 'Reply to my messages'), $t('app.raji.c.ask3', 'Find coffee near me')];
-  return <View style={{ marginBottom: 14 }}>
-    <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-      <RajiOrb /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{title}</Text><Text style={{ color: '#fff', opacity: 0.85, marginTop: 2 }}>{sub}</Text></View>
+  return <View style={{ marginBottom: 10 }}>
+    <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <RajiOrb /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{title}</Text><Text style={{ color: '#fff', opacity: 0.85, marginTop: 2 }}>{sub}</Text></View>
     </LinearGradient>
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>{asks.map((q, i) => <Pressable key={q} style={{ flex: 1 }} accessibilityRole="button" onPress={() => onAsk(q)}>
-      <LinearGradient colors={ASK[i] as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 96, borderRadius: 22, padding: 12, justifyContent: 'flex-end' }}><Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={3}>{q}</Text></LinearGradient></Pressable>)}</View>
+      <LinearGradient colors={ASK[i] as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 80, borderRadius: 22, padding: 12, justifyContent: 'flex-end' }}><Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={3}>{q}</Text></LinearGradient></Pressable>)}</View>
   </View>;
 }
