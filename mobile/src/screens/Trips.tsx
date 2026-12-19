@@ -87,7 +87,7 @@ function TripTop({ title, sub }: { title: string; sub?: string }) { return <Warm
 export function Trips({ navigation, route }: any) {
   const add: { id: string; name: string } | undefined = route?.params?.add; const [d, err, load] = useGet<List>('/travel/trips'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [n, setN] = useState('2'); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const iso = toIsoDate(from.trim());
-  const go = (id: string) => navigation.navigate('Trip', { id, add });
+  const go = (id: string) => navigation.navigate('Trip', { id, add }); const tix = useTravelOn('travelTickets', 'glow') && !add;
   const run = (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); f().catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const make = () => run(async () => { const t = await call<Own>('POST', '/travel/trips', { title: title.trim(), days: Math.min(d!.maxDays, Math.max(1, parseInt(n, 10) || 1)), starts: iso }); setTitle(''); setFrom(''); go(t.id); });
   const say = (id: string, yes: boolean) => run(async () => { await call('POST', `/travel/trips/${id}/answer`, { yes }); load(); });
@@ -97,6 +97,7 @@ export function Trips({ navigation, route }: any) {
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !d.items.length && !d.asked.length ? $t("app.screens.Trips.no_trips_yet_make_the_first_one", "No trips yet. Make the first one.") : null} />
     {d?.asked.map(x => <Card key={x.id} style={{ marginBottom: 10 }}><Text style={T.h3}>{x.by} {$t("app.screens.Trips.asks_you_to_join", "asks you to join")} {x.title}</Text><Text style={T.small}>{sub({ ...x, by: null })}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{d.open ? <Btn small title={$t("app.screens.Trips.join", "Join")} disabled={busy} onPress={() => say(x.id, true)} /> : null}<Btn small kind="ghost" title={$t("app.screens.Trips.no_thanks", "No thanks")} disabled={busy} onPress={() => say(x.id, false)} /></View></Card>)}
+    {tix ? <Card style={{ marginBottom: 10 }}><Row icon="bookmark" title={$t("app.screens.Trips.my_tickets", "My tickets")} sub={$t("app.screens.Trips.my_tickets_sub", "Tickets, stays and refunds in one place")} onPress={() => navigation.navigate('TripTickets')} /></Card> : null}
     {d?.items.length ? <Card>{d.items.map(x => <Row key={x.id} icon="compass" title={x.title} sub={sub(x)} onPress={() => go(x.id)} />)}</Card> : null}
     {d?.open ? <Section title={$t("app.screens.Trips.new_trip", "New trip")}><Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.Trips.first_day_optional", "First day (optional)")} value={from} onChangeText={setFrom} maxLength={10} placeholder="30-01-2027" />
