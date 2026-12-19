@@ -8,6 +8,7 @@ import { Btn, Card, Choices, Field, Header, LoadState, Row, Screen, useToast } f
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { toIsoDate } from '../lib/whenField';
+import { useTravelOn } from '../lib/travel';
 
 type Mode = 'flight' | 'bus' | 'train' | 'hotel' | 'other'; type Refund = 'none' | 'asked' | 'waiting' | 'got' | 'refused';
 type Tix = { id: string; mode: Mode; title: string; frm: string; to: string; start: number; end: number | null; ref: string; seat: string; notes: string; refund: Refund; refund_paise: number; refund_by: number | null };
@@ -22,12 +23,17 @@ export function TripTickets({ route }: any) {
   const [mode, setMode] = useState<Mode>('train'); const [frm, setFrm] = useState(''); const [to, setTo] = useState(''); const [when, setWhen] = useState(''); const [ref, setRef] = useState(''); const [seat, setSeat] = useState(''); const [busy, setBusy] = useState(false);
   const run = (f: () => Promise<View_>) => { if (busy) return; setBusy(true); f().then(v => set(v)).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const iso = toIsoDate(when.trim());
+  // owner 20 Dec (travelPnr, OFF): live train status for a 10-digit PNR; no key yet = the server says "not connected yet", shown as a note.
+  const pnrOn = useTravelOn('travelPnr', side); const pnrOf = (x: Tix) => (x.ref.match(/\d{10}/) || [])[0];
+  const live = (p: string) => call<{ live: boolean; says?: string; data?: { status?: string } }>('GET', `/travel/pnr/${p}?side=${side}`)
+    .then(r => show(r.live ? `${p}: ${r.data?.status ?? w('liveOk', 'status received')}` : (r.says ?? w('notYet', 'Live status is not connected yet')))).catch(e => show(e.message, 'err'));
   const add = () => run(async () => { const v = await call<View_>('POST', `/travel/tickets?side=${side}`, { mode, frm: frm.trim(), to: to.trim(), start: new Date(iso!).getTime(), ref: ref.trim(), seat: seat.trim() }); setFrm(''); setTo(''); setWhen(''); setRef(''); setSeat(''); return v; });
   const refund = (x: Tix, r: Refund) => run(() => call<View_>('PUT', `/travel/tickets/${x.id}?side=${side}`, { ...x, refund: r }));
   const drop = (x: Tix) => run(() => call<View_>('DELETE', `/travel/tickets/${x.id}?side=${side}`));
   const line = (x: Tix) => <View key={x.id} style={{ marginBottom: S.sm }}>
     <Row icon={ICON[x.mode]} title={[x.frm, x.to].filter(Boolean).join(' → ') || x.title || w('m_' + x.mode, x.mode)} sub={[day(x.start), x.ref, x.seat].filter(Boolean).join(' · ')} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {pnrOn && x.mode === 'train' && pnrOf(x) ? <Btn small kind="ghost" icon="compass" title={w('live', 'Live status')} onPress={() => live(pnrOf(x)!)} /> : null}
       {x.refund === 'none' ? <Btn small kind="ghost" title={w('cancelled', 'Cancelled: track the refund')} onPress={() => refund(x, 'waiting')} /> : null}
       {x.refund === 'waiting' || x.refund === 'asked' ? <Btn small kind="ghost" icon="check" title={w('got', 'Refund came')} onPress={() => refund(x, 'got')} /> : null}
       <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => drop(x)} /></View></View>;

@@ -4458,5 +4458,10 @@
   "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."},
   "accountLife": {"name": "Account states", "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."},
   "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."},
-  "mediaCdn": {"name": "Media through a CDN", "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."}
+  "mediaCdn": {"name": "Media through a CDN", "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."},
+  "riskCases": {"name": "Fraud case desk", "line": "Staff take a fraud case to work on it and keep notes, so two people never work one case."},
+  "devDocs": {"name": "Developer page", "line": "A plain page at /developers that explains the business API and webhooks. Docs only; keys are made in the business panel."},
+  "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
+  "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
+  "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."}
 }
