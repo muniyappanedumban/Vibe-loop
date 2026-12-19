@@ -2,6 +2,7 @@
 // Plan and payments, not a list beside it (MyReceipts.tsx shows this while the switch is on). Bill as PDF or photo: save, share, send in a Hush chat.
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, ToggleRow, useToast } from '../components/UI';
 import type { IconName } from '../components/Icon';
@@ -43,8 +44,8 @@ export function TransactionsBody({ navigation }: any) {
     {d && (d.kinds.length > 1 || kind) ? <View style={[wrap, gap]}>{d.kinds.map(k => <Chip key={k.id} label={k.name} active={kind === k.id} onPress={() => setKind(kind === k.id ? null : k.id)} />)}</View> : null}
     {state ?? (err ? <Text accessibilityRole="alert" style={[T.small, gap, { color: C.danger }]}>{err}</Text> : null)}
     {d ? <>
-      {month && d.totals ? <Card style={gap}><Text style={T.small}>{label}</Text><Text style={[T.h2, { marginTop: 4 }]}>{inr(d.totals.paid ?? 0)}</Text><Text style={T.small}>{$t('app.pay.paid', 'Paid')}</Text>
-        {(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => <View key={s} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 8 }}><Text style={[bold(), { flex: 1 }]}>{stateName(s)}</Text><Text style={bold()}>{inr(d.totals![s]!)}</Text></View>)}</Card> : null}
+      {d.totals ? <LinearGradient colors={[C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[gap, { borderRadius: 22, padding: S.md }]}><Text style={[T.small, { color: C.white }]}>{label || $t('app.pay.all_time', 'All')}</Text><Text style={{ color: C.white, fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 }}>{inr(d.totals.paid ?? 0)}</Text><Text style={[T.small, { color: C.white }]}>{$t('app.pay.paid', 'Paid')}</Text>
+        {(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => <View key={s} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 8 }}><Text style={[bold(), { flex: 1, color: C.white }]}>{stateName(s)}</Text><Text style={[bold(), { color: C.white }]}>{inr(d.totals![s]!)}</Text></View>)}</LinearGradient> : null}
       {!items.length ? <LoadState empty={any ? $t('app.pay.none_here', 'Nothing here. Choose something else above.') : $t('app.pay.none', 'No payments yet. They appear here with their bill.')} />
         : <Card style={{ ...gap, paddingVertical: 4 }}>{items.map(p => <Row key={p.id} icon={ICON[p.state]} title={p.what} sub={about(p)} right={<Text style={bold()}>{sum(p)}</Text>} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</Card>}
       {next ? <Btn kind="ghost" title={$t('app.pay.older', 'Older payments')} disabled={busy} onPress={go} style={{ marginTop: S.sm }} /> : null}
