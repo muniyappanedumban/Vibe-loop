@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Field } from '../components/UI';
 import { call } from '../lib/api';
+import { showIsoDate, toIsoDate } from '../lib/whenField';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 
@@ -28,9 +29,9 @@ export function LineWeigh({ sid, part, line, state }: { sid: string; part: strin
 export function BestBeforeEdit({ sid, pid }: { sid: string; pid: string }) {
   const on = useSwitch('shopBestBefore'); const [d, setD] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   if (!on) return null;
-  const save = () => call('PUT', `/shop/stores/${sid}/products/${pid}/best-before`, { date: d.trim() }).then(() => setMsg($t(K + 'saved', 'Saved'))).catch(e => setMsg(e?.message ?? null));
+  const save = () => call('PUT', `/shop/stores/${sid}/products/${pid}/best-before`, { date: d.trim() ? toIsoDate(d.trim()) ?? d.trim() : '' }).then(() => setMsg($t(K + 'saved', 'Saved'))).catch(e => setMsg(e?.message ?? null));
   return <View style={{ marginTop: S.md }}>
-    <Field label={$t(K + 'bb', 'Best before (YYYY-MM-DD)')} value={d} onChangeText={setD} maxLength={10} />
+    <Field label={$t(K + 'bb', 'Best before (DD-MM-YYYY)')} value={d} onChangeText={setD} maxLength={10} />
     <Btn small kind="ghost" title={$t(K + 'bb_save', 'Save the date')} onPress={save} style={{ marginTop: S.sm }} />
     {msg ? <Text style={T.small}>{msg}</Text> : null}
   </View>;
@@ -42,5 +43,5 @@ export function BestBeforeLine({ pid }: { pid: string }) {
   useEffect(() => { if (on) call<{ on: boolean; date: string | null; short?: boolean }>('GET', `/shop/products/${pid}/best-before`).then(r => setB(r.on ? r : null)).catch(() => setB(null)); }, [on, pid]);
   if (!on || !b?.date) return null;
   return <Text style={[T.small, { color: b.short ? C.danger : C.inkSoft, marginTop: S.xs }]}>
-    {(b.short ? $t(K + 'short', 'Short date: best before {d}') : $t(K + 'bb_line', 'Best before {d}')).replace('{d}', b.date)}</Text>;
+    {(b.short ? $t(K + 'short', 'Short date: best before {d}') : $t(K + 'bb_line', 'Best before {d}')).replace('{d}', showIsoDate(b.date))}</Text>;
 }
