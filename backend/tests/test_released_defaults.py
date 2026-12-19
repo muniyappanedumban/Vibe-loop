@@ -34,7 +34,7 @@ RELEASED_MOTIONS = set("""
 
 
 # R184 items 2 and 3 (vibeloop1): released surfaces, ON on purpose. The switch only lets admin turn them off.
-R184_RELEASED = {"downloadOwnOriginal", "downloadOthers", "postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # downloadOwnOriginal, downloadOthers: two halves of what mediaDownloads (OFF) already allowed. reason: released surface; the switch only lets admin turn it off
+R184_RELEASED = {"chatLists", "downloadOwnOriginal", "downloadOthers", "postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # downloadOwnOriginal, downloadOthers: two halves of what mediaDownloads (OFF) already allowed. reason: released surface; the switch only lets admin turn it off
 
 from app import money_pauses as MP  # noqa: E402
 # hushNight: owner 19 Dec, the approved Hush look everywhere ("the real app still looks old"); admin can turn it off
