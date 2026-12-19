@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -26,7 +27,7 @@ function useLoad<X>(path: string | null, needConv = true): [X | null, string | n
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B14.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
   (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; });

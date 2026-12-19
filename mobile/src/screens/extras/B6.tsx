@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { useSkyline } from '../../theme/skylineHooks';
 import { LiftDoor } from '../../lift/LiftDoor';
 import { OnMap } from '../../components/OnMap';
@@ -31,7 +32,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B6.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const cur = (minor: number, c: string) => `${c === 'INR' ? '₹' : c + ' '}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;

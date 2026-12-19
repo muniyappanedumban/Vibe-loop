@@ -1,4 +1,5 @@
 import { vfs } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -28,8 +29,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B2.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

@@ -1,4 +1,5 @@
 import { niceDay } from '../../lib/niceDay';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { PetCareEntry } from '../PetCare';
 import { PetPlanEntry } from '../PetPlan';
 import { t as $t } from '../../lib/config';
@@ -32,8 +33,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B12.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
   ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;

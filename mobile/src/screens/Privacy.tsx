@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { saveText } from '../lib/savePng';
 import { noGreen } from '../theme/skylineTheme';
 import { DetailsForm } from './Winners';
@@ -57,7 +58,7 @@ export function DeleteAccount({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave LoopVib for good")} />
-        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
+        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ListLoading />) : d.scheduled ? (
           <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
@@ -175,7 +176,7 @@ export function AccountStanding({ navigation }: any) {
         <Header title={$t("app.screens.Privacy.account_standing", "Account standing")} sub={$t("app.screens.Privacy.actions_on_your_account_and_your_appeals", "Actions on your account and your appeals")} back={!d?.suspended && navigation.canGoBack()} />
         {!d ? (err ? <Card><Text style={T.body}>{signedIn ? err : $t("app.screens.Privacy.suspended_sign_in", "This account is suspended. To see why and to appeal, sign in with a code by SMS or email. A password, passkey or Google won’t work.")}</Text>
           {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
-            : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
+            : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ListLoading />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
             <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : noGreen('#0D795C')}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}

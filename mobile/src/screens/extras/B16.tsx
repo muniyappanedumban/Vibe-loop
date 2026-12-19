@@ -1,5 +1,6 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { vsp } from '../../theme/tokens';
 import { SkyGlyph } from '../../components/SkyGlyph';
 import { Ev } from '../../lib/motionEvent';
@@ -29,7 +30,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B16.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
@@ -80,7 +81,7 @@ function RecipeSwapScreen({ route }: any) {
     </View>
     {mode === 'box' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.extras.B16.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B16.less_chilli_for_the_kids", "Less chilli for the kids")} />
-      {boxErr ? <Wait err={boxErr} retry={loadBox} /> : !box ? <ActivityIndicator color={C.violet} /> : !box.length ? <Empty text="Your Recipe Box is empty — type one instead." />
+      {boxErr ? <Wait err={boxErr} retry={loadBox} /> : !box ? <ListLoading /> : !box.length ? <Empty text="Your Recipe Box is empty — type one instead." />
         : box.map(b => <Pressable key={b.id} disabled={busy} accessibilityRole="button" accessibilityLabel={`Share ${b.title}`}
           onPress={() => act('POST', `/addons/b16/convs/${cid}/recipes`, { recipeId: b.id, note: note.trim() }, 'Recipe shared').then(r => { if (r) { setNote(''); setMode('chat'); } })}
           style={{ paddingVertical: vsp(10), borderBottomWidth: 1, borderBottomColor: C.line }}>

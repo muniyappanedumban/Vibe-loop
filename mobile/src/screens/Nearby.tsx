@@ -1,6 +1,7 @@
 // Nearby (Resonance Radius, v7 Google Maps): opt-in discovery of PUBLIC posts tagged near you.
 // Location is read only after the user taps "Show what's near me", rounded to ~1 km, and never stored; results show whole-km
 // distances only (the server strips coordinates). No people are listed — only public posts with a place.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import { Drop } from '../lib/motionKit';
@@ -67,7 +68,7 @@ export function Nearby({ navigation }: any) {
         </View>)}
       {err && refused ? <MomentArt motionKey="both.moment_adsloc_51" /> : null}
       {err ? <Text style={[T.small, { color: C.danger, marginTop: S.md }]}>{err}</Text> : null}
-      {busy && !items ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : null}
+      {busy && !items ? <ListLoading style={{ marginTop: S.xl }} /> : null}
       {items && !items.length && !busy ? <Text style={[T.small, { textAlign: 'center', marginTop: S.xl }]}>{$t("app.screens.Nearby.no_public_posts_tagged_within", "No public posts tagged within")} {radius} {$t("app.screens.Nearby.km_yet_try_a_wider_radius", "km yet. Try a wider radius.")}</Text> : null}
       {items?.map(p => (
         <View key={p.id} style={{ marginBottom: S.md }}>

@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vfs, vsp } from '../theme/tokens';
 import { QuickHideRow } from '../lib/quickHide';
 import { EmptyArt } from '../components/EmptyArt';
@@ -38,7 +39,7 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
 }
 const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Security.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)

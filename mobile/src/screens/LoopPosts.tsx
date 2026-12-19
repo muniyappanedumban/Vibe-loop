@@ -1,4 +1,5 @@
 import type { IconName } from '../components/Icon';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -65,7 +66,7 @@ export function LoopPosts({ navigation, route }: any) {
   const more = async () => { const n = turn.current; if (!d?.next || busy) return; const r = await call<List>('GET', `${path}&before=${encodeURIComponent(d.next)}`).catch(() => null); if (r && n === turn.current) setD({ items: [...d.items, ...r.items], next: r.next }); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={o?.name ?? POST_MODULES[module] ?? ''} />
-    {err ? <Failed err={err} retry={load} /> : !o || !at ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>
+    {err ? <Failed err={err} retry={load} /> : !o || !at ? <ListLoading style={{ marginTop: 30 }} /> : <>
       {o.sides.length > 1 ? <Segmented options={o.sides.map(k => ({ key: k, label: k === 'hush' ? 'Hush' : 'Glow' }))} value={at} onChange={k => { setD(null); setForm(false); setSide(k); }} style={{ marginBottom: S.md }} /> : null}
       <Text style={[T.small, { marginBottom: S.md }]}>{at === 'hush' ? $t(K + 'hush_note', 'Private. Only people you share it with can see it.') : $t(K + 'glow_note', 'Public. Anyone here can reply.')}</Text>
       {!o.adult ? <Card><Text style={T.body}>{$t(K + 'adults', 'This is for people aged 18 and over. Add your date of birth in your profile first.')}</Text></Card>
@@ -76,7 +77,7 @@ export function LoopPosts({ navigation, route }: any) {
       {at === 'glow' ? <Pick of={{ open: $t(K + 'find', 'Find'), mine: $t(K + 'mine', 'Mine') }} value={view} set={k => { setD(null); setView(k as 'open' | 'mine'); }} /> : null}
       {view === 'open' || at === 'hush' ? <><Pick of={{ '': $t(K + 'all', 'All'), ...o.types }} value={type} set={k => { setD(null); setType(k); }} />
         <Field value={q} onChangeText={setQ} onSubmitEditing={() => setFind(q.trim())} returnKeyType="search" maxLength={60} placeholder={$t(K + 'search', 'Search by word or area')} /></> : null}
-      {!d ? <ActivityIndicator color={C.violet} /> : !d.items.length ? <Text style={T.small}>{$t(K + 'none', 'Nothing here right now.')}</Text>
+      {!d ? <ListLoading /> : !d.items.length ? <EmptyNote text={$t(K + 'none', 'Nothing here right now.')} />
         : <Card>{d.items.map(p => <Row key={p.id} icon="bulb" title={p.title} sub={line(p)} onPress={() => navigation.navigate('LoopPost', { id: p.id })} />)}</Card>}
       {d?.next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} onPress={more} style={{ marginTop: S.md }} /> : null}
       {module === 'loopServices' && o.adult ? <TeacherDoor navigation={navigation} /> : null}
@@ -115,7 +116,7 @@ function Discussion({ id, open, navigation }: { id: string; open: boolean; navig
   const load = useCallback(() => { setErr(''); call<{ items: Said[] }>('GET', url).then(x => setD(x.items)).catch(e => setErr(e.message)); }, [url]);
   useEffect(load, [load]); const { toast, busy, run } = useRun(load);
   return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'discussion', 'Discussion')}</Text>
-    {err ? <Failed err={err} retry={load} /> : !d ? <ActivityIndicator color={C.violet} /> : d.map(x => <View key={x.id} style={{ marginBottom: 12 }}>
+    {err ? <Failed err={err} retry={load} /> : !d ? <ListLoading /> : d.map(x => <View key={x.id} style={{ marginBottom: 12 }}>
       <Text style={T.small}>{x.user.name} ({x.user.handle})</Text><Text style={T.body}>{x.text}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
         {x.canDelete ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `/loop-posts/comments/${x.id}`))} /> : null}
@@ -133,7 +134,7 @@ export function LoopPost({ navigation, route }: any) {
   const { toast, busy, run } = useRun(load); const post = (path: string, body: object = {}) => call<any>('POST', `/loop-posts/${encodeURIComponent(id)}/${path}`, body);
   const sure = async (title: string, f: () => Promise<unknown>, said: string) => { if (await confirm({ title, ok: $t(K + 'yes', 'Yes'), cancel: $t(K + 'no', 'No'), destructive: true })) run(f, said); };
   const chat = (uid: string) => run(async () => { const c = await store.newConv([uid], undefined, p!.side); navigation.navigate('ChatRoom', { id: c.id }); });
-  if (!p) return <Screen><Header title="" />{err ? <Failed err={err} retry={load} /> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />}</Screen>;
+  if (!p) return <Screen><Header title="" />{err ? <Failed err={err} retry={load} /> : <ListLoading style={{ marginTop: 30 }} />}</Screen>;
   const active = p.status === 'open' || p.status === 'agreed'; const replied = p.my && p.my.status !== 'shared';
   const vouch = p.isOwner ? p.replies?.find(r => r.status === 'chosen' && r.confirmed)?.user : p.my?.status === 'chosen' && p.my.confirmed ? p.owner : undefined;      // both said it's done
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>

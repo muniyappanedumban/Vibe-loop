@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -30,7 +31,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B5.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ t }: { t: string }) => <Text style={T.small}>{t}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const chips = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginVertical: 8 };
@@ -99,7 +100,7 @@ export function OfficeHours({ navigation }: any) {
         {!d.hosts.length ? <Empty t="No one you follow has open slots right now." /> : null}
       </Card></CollapsibleSection>
       {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} own title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
-        {!hs ? <ActivityIndicator color={C.violet} /> : <>{!hs.canBook ? <Text style={T.small}>{$t("app.screens.extras.B5.follow_this_creator_to_book", "Follow this creator to book.")}</Text> : null}
+        {!hs ? <ListLoading /> : <>{!hs.canBook ? <Text style={T.small}>{$t("app.screens.extras.B5.follow_this_creator_to_book", "Follow this creator to book.")}</Text> : null}
           {hs.slots.map(s => <SlotRow key={s.id} s={s} />)}{!hs.slots.length ? <Empty t="No upcoming slots." /> : null}</>}
       </Card></CollapsibleSection> : null}
       <CollapsibleSection screen="OfficeHours" id="your-bookings" index={2} title={$t("app.screens.extras.B5.your_bookings", "Your bookings")}><Card>{d.booked.map(s => <SlotRow key={s.id} s={s} />)}{!d.booked.length ? <Empty t="Nothing booked yet." /> : null}</Card></CollapsibleSection>

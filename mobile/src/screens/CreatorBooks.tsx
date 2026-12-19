@@ -1,4 +1,5 @@
 // Earn → Costs and profit: what came in, what it cost, who supports me, and an estimate. Every number is the server's. OFF: features.creatorBooks.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -29,7 +30,7 @@ export function useGet<A>(path: string) {
   const load = useCallback(() => { const n = ++turn.current; setErr(null); call<A>('GET', path).then(a => { if (n === turn.current) setGot({ path, a }); }).catch(e => { if (n === turn.current) setErr(e?.message ?? $t("app.screens.CreatorBooks.could_not_load", "Could not load this")); }); }, [path]);
   useEffect(() => { load(); return () => { turn.current++; }; }, [load]);
   const a = got?.path === path ? got.a : null;
-  return { a, err, load, set: (x: A) => { turn.current++; setGot({ path, a: x }); }, wait: a ? null : err ? <LoadError msg={err} onRetry={load} style={{ marginTop: S.md }} /> : <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> };
+  return { a, err, load, set: (x: A) => { turn.current++; setGot({ path, a: x }); }, wait: a ? null : err ? <LoadError msg={err} onRetry={load} style={{ marginTop: S.md }} /> : <ListLoading style={{ marginTop: 24 }} /> };
 }
 
 function MonthView({ show }: { show: any }) {
