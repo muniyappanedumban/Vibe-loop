@@ -4328,5 +4328,9 @@
   "bizQuotes": {
     "name": "Business quotations",
     "line": "A business sends a priced quote with GST in its chat; the customer accepts or declines before it expires. Nothing is paid."
+  },
+  "shopLoyalty": {
+    "line": "Buyers earn points on delivered orders and spend them at stores that take points. Admin sets the rate, cap and how long they last.",
+    "name": "Shop: Loyalty points"
   }
 }

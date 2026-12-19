@@ -23,6 +23,7 @@
  "myDayHead": {"name": "RAJI: Empty my head", "purpose": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.", "category": "future", "place": "My Day", "status": "development"},
  "myDayEnergy": {"name": "RAJI: Plan by energy", "purpose": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.", "category": "future", "place": "My Day", "status": "development"},
  "myDayBrief": {"name": "RAJI: Morning brief", "purpose": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.", "category": "future", "place": "My Day", "status": "development"},
+ "shopLoyalty": {"name": "Shop: Loyalty points", "purpose": "Buyers earn points on delivered orders and spend them at stores that take points.", "category": "future", "place": "Shop", "status": "development"},
  "secretChat": {"name": "Hush: Secret chat", "purpose": "A chat of two where messages leave the server once delivered, with a timer and no forwarding.", "category": "future", "place": "Hush", "status": "development"},
  "rajiHush": {"name": "RAJI: Find inside Hush", "purpose": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards.", "category": "future", "place": "RAJI", "status": "development"},
  "searchMore": {"name": "Search: helpers and my orders", "purpose": "One search also finds home helpers and your own shop orders.", "category": "future", "place": "Search", "status": "development"},
