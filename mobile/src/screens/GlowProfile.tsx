@@ -1,4 +1,5 @@
 import { vsp } from '../theme/tokens';
+import { ProfileNotesPref } from '../components/ProfileNote';
 import { StoryCommentsChoice } from '../components/StoryMore';
 import { OffNote } from '../components/OffNote';
 import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
@@ -88,6 +89,7 @@ export function ProfileOptions() {
         <Chip label={$t("app.screens.GlowProfile.layout_featured", "Pinned first")} active={layout === 'featured'} onPress={() => pick('featured')} />
       </View></Card> : null}
     {metricsOn ? <Card>
+      <ProfileNotesPref Row={Row} Toggle={Toggle} />
       <Row icon="eye" title={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} right={<Toggle value={!!p.hideViews} onChange={v => setPrivacy('hideViews', v)} label={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} />} />
       <Row icon="send" title={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} right={<Toggle value={!!p.hideShares} onChange={v => setPrivacy('hideShares', v)} label={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} />} />
       <Row icon="chat" title={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} right={<Toggle value={!!p.hideCommentCount} onChange={v => setPrivacy('hideCommentCount', v)} label={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} />} />

@@ -22,6 +22,9 @@ def test_note_everyone_close_and_hide(client, riya, admin):
         f = db.get(M.Friend, (rid, oid)) or M.Friend(user_id=rid, friend_id=oid); f.close = True; db.merge(f); db.commit()
     assert client.get(f"/users/{rid}/profile-note", headers=other).json()["note"]["text"] == "Only close"
     assert client.get(f"/users/{rid}/profile-note", headers=riya).json()["note"]["text"] == "Only close"
+    assert client.put("/me/profile-note/pref", headers=other, json={"show": False}).json()["show"] is False
+    assert client.get(f"/users/{rid}/profile-note", headers=other).json()["note"] is None
+    client.put("/me/profile-note/pref", headers=other, json={"show": True})
     assert client.delete("/me/profile-note", headers=riya).status_code == 200
     assert client.get(f"/users/{rid}/profile-note", headers=riya).json()["note"] is None
     set_features(client, admin, profileNotes=False)
