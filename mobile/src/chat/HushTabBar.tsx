@@ -14,6 +14,7 @@ import { pressTab } from '../navigation/tabPress';
 import { tabAlias } from '../lib/tabs';
 import { useOwnLook, useOwnWord } from '../lib/own';
 import { OWN_HUSH, placeFor } from '../lib/ownLook';
+import { TourSpot } from '../components/Tour';
 import { OwnBar, SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { ChatIcon, ChatIconName } from './ChatIcon';
@@ -57,9 +58,9 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
   if (sky) return <OwnBar sky={sky} make={{ label: strings['app.components.OwnLook.new'] ?? 'New', onPress: () => navigation.navigate('NewChat') }}
     items={HUSH_TABS.map(t => ({ key: t.key, focused: t.key === current.key, badge: t.key === 'chats' ? unread : 0, onPress: () => go(t),
       label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label,
-      iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} /> }))} />;
+      iconEl: (color: string, size: number) => { const ic = <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />; return t.key === 'calls' ? <TourSpot id="hush.call">{ic}</TourSpot> : ic; } }))} />;
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
-    badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
+    badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => { const ic = <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />; return t.key === 'calls' ? <TourSpot id="hush.call">{ic}</TourSpot> : ic; }, onPress: () => go(t) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {HUSH_TABS.map(t => {
