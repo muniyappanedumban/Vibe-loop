@@ -19,6 +19,7 @@ def test_bi_overview(client, admin, riya):
     f = {s["step"]: s["users"] for s in d["funnel"]}; assert f["returned"] >= 1 and f["paid"] == 1
     assert d["creators"]["active"] >= 1 and len(d["acquisition"]["perDay"]) == 30
 
+    assert d["shop"] == {"orders": 0, "buyers": 0, "paidOrders": 0, "paidTotalPaise": 0}      # no shop orders in the seed: real counts, nothing made up
 def test_bi_needs_analytics(client):
     assert client.get("/admin/bi/overview", headers=as_role(client, "support")).status_code == 403
     assert client.get("/admin/bi/overview", headers=as_role(client, "analyst")).status_code == 200

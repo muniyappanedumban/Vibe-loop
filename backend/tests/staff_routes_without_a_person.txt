@@ -347,3 +347,4 @@
 /admin/money/pay-times/{kind}
 /admin/money/see/{what}
 /admin/faults/{fid}
+/admin/place-launch/{place}
