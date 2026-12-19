@@ -9,7 +9,7 @@ from . import models as M
 
 CLOSED = "This isn't open right now."
 KINDS = [      # kind of payment, words that name it. Only words about buying: "plan my day" or a festival plan is no price.
-    ("join_fee", r"\bjoining fees?\b|\bfee to join\b"), ("join_second", r"\bfee (?:of|for) (?:another|a second|your second) account\b"), ("edition_fee", r"\b(?:creator|brand) edition\b"),
+    ("join_fee", r"\bverification amounts?\b|\bjoining fees?\b|\bfee to join\b"), ("join_second", r"\bfee (?:of|for) (?:another|a second|your second) account\b"), ("edition_fee", r"\b(?:creator|brand) edition\b"),
     ("rji", r"\braji plans?\b"), ("subscription", r"\b(?:paid|monthly|yearly|premium|free|loopvib|your|our|this|that|a|the|which|any|higher|bigger|advanced|these|those|all|every|other|another) plans?\b(?! (?:of|for) (?:the|my|your) (?:day|week|trip|event|festival))|\bopen plans\b|\bplans (?:page|and prices)\b|\bsubscri\w+|\bupgrad\w+|\bpremium\b|\brenew\w*|प्लान|सदस्यता"),
     ("membership", r"\bmemberships?\b|\bpaid members?\b"), ("tip", r"\b(?:send|give|leave|get|receive)\b.{0,16}\btips?\b|\btip jar\b"), ("gift", r"\b(?:buy|send|paid)\b.{0,16}\bgifts?\b"),
     ("ad_topup", r"\btop.?ups?\b|\badd money\b|\bad (?:wallet|credits?|budget)\b"), ("service", r"\b(?:verification|badge|check(?:ing)?) (?:fee|price|costs?)\b|\bpaid badge\b"),
