@@ -211,3 +211,11 @@
 :root[data-theme="dark"] { --bg: #0b1022; --bg-elev: #151c36; --surface: #151c36; --surface-2: #1c2547; --ink: #eef2ff; --ink-soft: #9aa6d1; --line: #232c50; --accent: #6f9bff; --accent-ink: #0b1022; }
 h1, h2, .brand__name, .section-head h2 { font-family: var(--font-title); font-weight: 900; letter-spacing: -0.02em; }
 .brand__name b { color: inherit; }
+
+/* Round E, tighter (owner 19 Dec: text, padding and spacing were too big; match the app's scale). */
+:root { --fs-body: 0.9375rem; --fs-label: 0.8125rem; --fs-caption: 0.75rem; --fs-lead: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --fs-h3: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem); --fs-h2: clamp(1.5rem, 1.25rem + 1.2vw, 2.25rem); --fs-h1: clamp(2rem, 1.45rem + 2.6vw, 3.5rem);
+  --s-5: 1.25rem; --s-6: 1.75rem; --s-7: 2.5rem; --s-8: 3rem; --s-9: 4.5rem; --section-y: clamp(2.5rem, 2rem + 2.5vw, 4.5rem); }
+.card__icon, .parts__link .card__icon { color: #fff; background: linear-gradient(160deg, #2f6bff, #6a4dff) !important; }
+:root .hero h1 { font-size: clamp(2rem, 1.5rem + 2.2vw, 3.25rem); }
+:root .hero p, :root .hero .lead { font-size: var(--fs-lead); }
