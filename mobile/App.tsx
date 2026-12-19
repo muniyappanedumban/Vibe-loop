@@ -66,6 +66,8 @@ import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
 import { useVideoBars } from './src/lib/videoBars';
 import { useRoute, setNavigator } from './src/lib/guard';
+import { RouteTour } from './src/components/Tour';
+const TourNow = () => <RouteTour route={useRoute(s => s.name)} />;      // tours on the first visit to each module (appTour, OFF)
 import { ChatBubble } from './src/components/ModuleSwitch';
 import Onboarding from './src/screens/Onboarding';
 import SignIn from './src/screens/SignIn';
@@ -411,6 +413,7 @@ export default function App() {
         </Stack.Navigator>
         </View><RajiSide navRef={navRef} /></View>
       </NavigationContainer>
+      <TourNow />
       </AppErrorBoundary>
       <ConsentGate />
       <LocationConsentHost />

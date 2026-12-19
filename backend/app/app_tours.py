@@ -33,6 +33,18 @@ DEFAULT: dict[str, dict] = {
     "travel": {"name": "Travel", "steps": [S("travel.plan", "Plan a trip", "Choose where and when; see the ways to get there."), S("travel.saved", "Saved trips", "Your plans stay here.")]},
     "business": {"name": "Business", "steps": [S("biz.home", "Your business", "Orders, messages and numbers for your shop."), S("biz.new", "Add", "Add a product, an offer or an ad.")]},
     "studio": {"name": "Studio", "steps": [S("studio.add", "Add a clip", "Pick videos and photos to edit."), S("studio.tools", "Tools", "Trim, music, text and effects are along the bottom.")]},
+    "lift": {"name": "Lift", "steps": [S("", "Share a ride", "Offer the seats in your car, or find someone going your way."), S("", "Safe rides", "Both of you see the route, the code and the time. Share your trip with family.")]},
+    "parcel": {"name": "Parcel", "steps": [S("", "Send a parcel", "Add the pickup and drop places and what you are sending."), S("", "Track it", "See where it is and the code to hand it over.")]},
+    "food": {"name": "Food", "steps": [S("", "Order food", "Find places near you and order from their menu."), S("", "Your orders", "See the time it will reach you and the code for the delivery.")]},
+    "quickstore": {"name": "Quick store", "steps": [S("", "Daily things, fast", "Groceries and daily things from stores near you."), S("", "Your cart", "Check your cart and pay when ready.")]},
+    "homeservices": {"name": "Home services", "steps": [S("", "Book help at home", "Helpers, cooks and guides, with their ratings."), S("", "Your bookings", "Times, codes and messages for each booking.")]},
+    "videos": {"name": "Videos", "steps": [S("", "Watch", "Swipe for the next video. Double tap pauses."), S("", "Share and save", "Save a video for later or send it to a friend.")]},
+    "blinks": {"name": "Blinks", "steps": [S("", "Short moments", "Share a quick photo or video as a Blink."), S("", "Who sees them", "Choose who can see each Blink.")]},
+    "games": {"name": "Games", "steps": [S("", "Play", "Pick a game and play alone or with friends."), S("", "Your scores", "Your history and rewards are here.")]},
+    "pets": {"name": "Pet Corner", "steps": [S("", "Your pet", "Add your pet with its photo, food and vaccine dates."), S("", "Care", "Reminders, vets and pet friends near you.")]},
+    "party": {"name": "Party", "steps": [S("", "Watch together", "Start a party and watch with friends at the same time."), S("", "Invite", "Share the link or the code with your friends.")]},
+    "safety": {"name": "Safety", "steps": [S("", "Help in an emergency", "Ask for help and tell your trusted people where you are."), S("", "Your trusted people", "Choose who is told when you ask for help.")]},
+    "settings": {"name": "Settings", "steps": [S("", "Find a setting", "Search for any setting by its name."), S("", "Privacy", "Choose who sees your posts, your status and your profile.")]},
 }
 MODULES = tuple(DEFAULT)
 

@@ -25,7 +25,7 @@ import { RadiusMap, RadiusPick, useCircle } from '../components/RadiusMap';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { Card } from '../components/CompactCard';
-import { HowItWorks, TourHost } from '../components/Tour';
+import { HowItWorks } from '../components/Tour';
 import { FixedFooter, FooterHost } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { BillCard, useBill } from '../components/BillPreview';
@@ -107,7 +107,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
-        <View style={{ marginTop: S.md }} /><TourHost module="ads" /><HowItWorks module="ads" /><CHero label={$t('app.screens.Business.money_for_ads', 'Money for ads')} value={inr(a.wallet)} kpis={[{ label: $t('app.screens.Business.campaigns', 'Campaigns'), value: String(cs.length) }, { label: $t('app.screens.Business.live', 'Live'), value: String(cs.filter(c => c.status === 'active').length) }, { label: $t('app.screens.Business.spent', 'Spent'), value: inr(cs.reduce((n, c) => n + (c.spent ?? 0), 0)) }]} />
+        <View style={{ marginTop: S.md }} /><HowItWorks module="ads" /><CHero label={$t('app.screens.Business.money_for_ads', 'Money for ads')} value={inr(a.wallet)} kpis={[{ label: $t('app.screens.Business.campaigns', 'Campaigns'), value: String(cs.length) }, { label: $t('app.screens.Business.live', 'Live'), value: String(cs.filter(c => c.status === 'active').length) }, { label: $t('app.screens.Business.spent', 'Spent'), value: inr(cs.reduce((n, c) => n + (c.spent ?? 0), 0)) }]} />
         <View style={{ marginTop: S.md }} />
         <CollapsibleSection screen="Business" id="campaigns" index={0} title={$t("app.screens.Business.campaigns", "Campaigns")} summary={cs.length}>
           {cs.length ? cs.map((c, i) => (
@@ -406,7 +406,7 @@ export function BusinessBilling({ navigation }: any) {
       <Header title={$t("app.screens.Business.billing_invoices", "Billing & invoices")} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <LoadError msg={b.err.status === 404 ? 'Billing settings aren’t available right now.' : b.err.msg} onRetry={b.reload} /> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
-        <TourHost module="business" /><HowItWorks module="business" />
+        <HowItWorks module="business" />
         <CHero label={$t('app.screens.Business.money_for_ads', 'Money for ads')} value={inr(b.d.wallet)} kpis={[{ label: 'Spendable', value: inr(b.d.spendable) }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
         {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
         <Card style={{ marginTop: S.md }}>
