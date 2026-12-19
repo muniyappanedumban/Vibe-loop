@@ -38,7 +38,9 @@ def follow_topic(tag: str, u: M.User = Depends(current_user), db: Session = Depe
     if db.get(M.Edge, (u.id, "topic", t)): return {"topic": t, "following": True}  # idempotent (double tap, retry)
     n = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "topic")) or 0
     if n >= MAX_TOPICS: raise HTTPException(409, f"You can follow up to {MAX_TOPICS} topics")
-    db.add(M.Edge(user_id=u.id, kind="topic", target=t)); db.commit()
+    from sqlalchemy.exc import IntegrityError
+    try: db.add(M.Edge(user_id=u.id, kind="topic", target=t)); db.commit()
+    except IntegrityError: db.rollback()   # two follows at once: the other one won, the answer is the same
     return {"topic": t, "following": True}
 
 @router.delete("/topics/{tag}/follow")

@@ -80,6 +80,7 @@ def record(db: Session, u: M.User, items: list[ViewItem], ip: str = "") -> dict:
 @router.post("/posts/{pid}/view")
 def view_one(pid: str, b: ViewIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
+    if not 0 < len(pid) <= 40: raise HTTPException(404, "Post not found")  # ViewItem() here would be a 500
     return record(db, u, [ViewItem(postId=pid, **b.model_dump())], client_ip(req))
 
 
