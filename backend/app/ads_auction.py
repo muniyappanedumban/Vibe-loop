@@ -18,7 +18,7 @@ from .db import Base
 from . import models as M
 
 HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
-# each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
+# each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments, SOS,
 # security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
 PLACEMENTS = ("feed", "explore", "flicks", "blinks", "search") + HUSH_PLACEMENTS   # R191: "search" serves only once the admin adds it to the ad policy
 BID_TYPES = ("cpm", "cpc", "cpv", "cpl", "cpi", "cpd", "cpa", "cpe", "day", "dur")   # cpl/cpi/cpd: R135 §8 pay per outcome (ad_outcomes)
