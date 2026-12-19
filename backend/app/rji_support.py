@@ -42,13 +42,23 @@ def _category(q: str) -> str:
         if any(w in t for w in words): return cat
     return "technical"
 
+def part_pages(db: Session, u: M.User) -> list[dict]:
+    """One help card for every part that is on for this person: the plain name and line from data/switch_lines.json (what it does, never how).
+    Parts that are off for them are never named."""
+    import json, pathlib
+    from .feature_center import _own_switches
+    lines = json.loads((pathlib.Path(__file__).parent / "data" / "switch_lines.json").read_text("utf-8")); on = _own_switches(db, u)[0]
+    return [{"slug": f"part:{k}", "title": v["name"].split(": ", 1)[-1], "summary": v["line"], "kind": "part"} for k, v in lines.items() if isinstance(v, dict) and v.get("line") and on.get(k) is True]
+
 def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
     from .public_help_ask import answer
     cfg = config(db); ctx = _ctx(module, "app", None, base(lang), getattr(u, "state", None), None, None)
     from .rji_languages import answers_in
-    lang = answers_in(db, lang); pages = _articles(db, ctx); out = answer(q, pages); out["lang"] = lang; out["label"] = label(lang)
+    lang = answers_in(db, lang); pages = _articles(db, ctx); out = answer(q, pages)
+    if not out.get("answer") and (pp := part_pages(db, u)): out = answer(q, pp)     # 24/7 help on every part: its own plain line, when no help page fits
+    out["lang"] = lang; out["label"] = label(lang)
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)
     out["sources"] = [{**x, "version": when[x["slug"]][0], "updatedAt": when[x["slug"]][1]} if x.get("slug") in when else x for x in out["sources"]]
