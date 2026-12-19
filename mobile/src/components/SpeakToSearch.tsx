@@ -17,5 +17,5 @@ export function SpeakToSearch({ onWords, say }: { onWords: (t: string) => void; 
   if (!able) return null;
   return <Pressable accessibilityRole="button" accessibilityLabel={say?.label ?? $t('app.components.SpeakToSearch.hold', 'Hold and say what you look for')} accessibilityState={{ busy: hold }} hitSlop={12}
     onPressIn={() => { down.current = true; ask().then(ok => { if (ok && down.current) setHold(true); }); }} onPressOut={() => { down.current = false; setTimeout(() => { if (!down.current) setHold(false); }, 700); }}
-    style={{ padding: vsp(4), borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={say ? 24 : 18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
+    style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: vsp(4), borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={say ? 24 : 18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
 }

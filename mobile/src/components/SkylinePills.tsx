@@ -14,8 +14,8 @@ export function SkylinePills({ sky, options, value, onChange, wrap }: { /** ever
     const on = o.key === value;
     const label = <Text style={{ fontSize: vfs(12), fontWeight: on ? '700' : '600', color: on ? c.onAccent : c.ink }}>{o.label}</Text>;
     return <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={o.label}
-      hitSlop={4} style={{ borderRadius: 99, overflow: 'hidden', flexShrink: 0, minHeight: 36, backgroundColor: c.surface2 }}>
-      <LinearGradient colors={(on ? c.gradient : [c.surface2, c.surface2]) as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 36, justifyContent: 'center', paddingVertical: vsp(7), paddingHorizontal: vsp(13) }}>{label}</LinearGradient>
+      hitSlop={4} style={{ borderRadius: 99, overflow: 'hidden', flexShrink: 0, minHeight: 44, backgroundColor: c.surface2 }}>
+      <LinearGradient colors={(on ? c.gradient : [c.surface2, c.surface2]) as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ minHeight: 44, justifyContent: 'center', paddingVertical: vsp(7), paddingHorizontal: vsp(13) }}>{label}</LinearGradient>
     </Pressable>;
   });
   if (wrap) return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingBottom: vsp(12) }}>{pills}</View>;
