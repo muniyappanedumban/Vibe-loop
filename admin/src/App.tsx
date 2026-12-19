@@ -737,7 +737,7 @@ function DashPeriods({ by }: { by: NonNullable<Overview['periods']> }) {
   const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k]; const n = (x: number) => x.toLocaleString('en-IN');
   return <Card title="New in this time" extra={<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} />}>
     <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} /><Kpi label="People who used the app" value={n(p.active)} /><Kpi label="New posts" value={n(p.posts)} /><Kpi label="New reactions" value={n(p.reactions)} />
-      <Kpi label="New reports" value={n(p.reports)} /><Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} /></div></Card>;
+      <Kpi label="New reports" value={n(p.reports)} />{p.payments === null || p.paidPaise === null ? null : <Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} />}</div></Card>;
 }
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
