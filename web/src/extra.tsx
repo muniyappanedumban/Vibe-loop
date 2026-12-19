@@ -110,7 +110,7 @@ export type ExtraTargeting = { states: string; pins: string; excludeStates: stri
   langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
   radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
   polygon: { points: [number, number][]; label: string } | null; times: Times; people: People;
-  /** ads_reach (each OFF): a customer list, similar people or retargeting, and places the ad must avoid */ reach?: Record<string, unknown> | null; avoid?: string[] };
+  /** ads_reach (each OFF): a customer list, similar people or retargeting, and places the ad must avoid */ reach?: Record<string, unknown> | null; avoid?: string[]; avoidTopics?: string };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
@@ -118,7 +118,7 @@ export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
     langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
     radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots), people: peopleOf(t),
-    reach: (t?.reach as Record<string, unknown>) ?? null, avoid: ((t?.safety as { places?: string[] })?.places) ?? [] };
+    reach: (t?.reach as Record<string, unknown>) ?? null, avoid: ((t?.safety as { places?: string[] })?.places) ?? [], avoidTopics: (((t?.safety as { topics?: string[] })?.topics) ?? []).join(', ') };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -133,7 +133,8 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   Object.assign(out, peopleOut(x.people ?? anyone));
   const times = timesOut(x.times ?? noTimes); if (times) out.slots = times;      // ?? : a form kept in this browser before times existed
   if (x.reach) out.reach = x.reach;
-  if (x.avoid?.length) out.safety = { places: x.avoid };
+  const topics = (x.avoidTopics ?? '').split(',').map(v => v.trim()).filter(Boolean);
+  if (x.avoid?.length || topics.length) out.safety = { places: x.avoid ?? [], topics };
   if (x.from && x.to && !times) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
@@ -387,5 +388,6 @@ function ReachPanel({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting) =>
       <label className="small">Last <input type="number" min={1} max={90} value={r.days ?? 30} style={{ width: 64 }} onChange={e => put({ ...r, days: Number(e.target.value) })} /> days</label></div> : null}
     {r.kind === 'retarget' || r.kind === 'similar' ? <p className="small muted">Only people who keep personalised ads on. Never in Hush.</p> : null}
     {f.adsAvoidPlaces ? <div className="row"><span className="small">Never show it in:</span>{AVOID.map(([p, l]) => <label key={p} className="small"><input type="checkbox" checked={(x.avoid ?? []).includes(p)} onChange={e => set({ ...x, avoid: e.target.checked ? [...(x.avoid ?? []), p] : (x.avoid ?? []).filter(y => y !== p) })} /> {l}</label>)}</div> : null}
+    {f.adsAvoidPlaces ? <label className="field"><span>Never next to posts about (topics, commas)</span><input value={x.avoidTopics ?? ''} onChange={e => set({ ...x, avoidTopics: e.target.value })} placeholder="Food, Travel" /></label> : null}
   </fieldset>;
 }

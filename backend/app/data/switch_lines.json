@@ -4320,5 +4320,9 @@
   "adsAvoidPlaces": {
     "name": "Ads: places to avoid",
     "line": "A business picks places and topics where its ad must never appear."
+  },
+  "bizQuotes": {
+    "name": "Business quotations",
+    "line": "A business sends a priced quote with GST in its chat; the customer accepts or declines before it expires. Nothing is paid."
   }
 }
