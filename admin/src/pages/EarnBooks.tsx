@@ -52,7 +52,7 @@ function Queue() {
     const reason = (await ask(c.pausedNew ? `Why may ${c.handle} have new members again? They read it.` : `Why can’t ${c.handle} have new members? They read it.`))?.trim(); if (reason === undefined) return;
     if (reason.length < 3) { setMsg('Give a reason (3 characters or more).'); return; }
     setBusy(c.creatorId); setMsg(null);
-    try { await api(`/admin/earn/creators/${c.creatorId}/members`, { method: 'POST', body: { paused: !c.pausedNew, reason } }); setMsg('Saved'); r.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
+    try { await api(`/admin/earn/creators/${c.creatorId}/members`, { method: 'POST', body: { paused: !c.pausedNew, reason } }); setMsg('Saved successfully.'); r.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
   };
   return <Card title="Requests to start earning" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
     {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>

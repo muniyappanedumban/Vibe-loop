@@ -5,6 +5,7 @@ import { SignInPromo } from '../components/SignInPromo';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -42,7 +43,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   // an error is also written under the field: the toast can sit behind the keyboard (vibeloop9, iOS)
   const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
   useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
-  const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
+  const inFlight = useRef(false); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
@@ -98,12 +99,11 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const field = [st.input, { backgroundColor: c.surface2, color: c.ink, borderColor: focus ? c.accent : c.line, borderWidth: focus ? 2 : 1 }];
   const fp = { onFocus: () => setFocus(true), onBlur: () => setFocus(false), placeholderTextColor: c.inkSoft, keyboardAppearance: (sky && sky.mode !== 'light' ? 'dark' : 'light') as 'dark' | 'light', autoFocus: true };
   const boxes = (val: string, on: (v: string) => void) => (<>
-    <Pressable onPress={() => codeRef.current?.focus()} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')} style={st.boxes}>
+    <CodeEntry key={step} boxes={st.boxes} value={val} onChangeText={on} {...fp} autoFocus={false} accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')}>
       {[0, 1, 2, 3, 4, 5].map(i => { const here = val.length === i && focus; return (
         <View key={i} style={[st.box, { backgroundColor: c.surface2, borderColor: here || val[i] ? c.accent : c.line, borderWidth: here ? 2 : 1, transform: [{ translateY: here ? -3 : 0 }] }]}>
           {val[i] ? <Fx on={rise} kind="pop" trigger={val[i]}><Text style={[st.boxT, { color: c.ink }]}>{val[i]}</Text></Fx> : null}</View>); })}
-    </Pressable>
-    <TextInput ref={codeRef} value={val} onChangeText={on} {...fp} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" caretHidden style={st.hidden} accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')} />
+    </CodeEntry>
     {sent?.demoCode ? <View style={[st.demo, { backgroundColor: c.surface2, borderColor: c.line }]}><Icon name="flag" size={16} color={c.inkSoft} />
       <Text style={[st.small, { color: c.inkSoft, flex: 1 }]}>{$t('app.screens.PhoneFirst.demo', 'Demo mode. Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{sent.demoCode}</Text></Text>
       <Pressable onPress={() => on(sent.demoCode!)} accessibilityRole="button" style={[st.use, { borderColor: c.accent }]}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.use', 'Use')}</Text></Pressable></View> : null}
@@ -176,7 +176,6 @@ const st = liveSheet(() => StyleSheet.create({
   boxes: { flexDirection: 'row', gap: S.sm },
   box: { flex: 1, height: 56, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
   boxT: { fontSize: 22, fontWeight: '800' },
-  hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
   demo: { flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md, borderRadius: R.md, borderWidth: 1 },
   use: { borderWidth: 1, borderRadius: 999, paddingHorizontal: S.md, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   link: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },

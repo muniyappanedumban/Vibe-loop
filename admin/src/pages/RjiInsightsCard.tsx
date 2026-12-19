@@ -44,7 +44,7 @@ export function RjiLessonsCard() {
   useEffect(() => { load(); }, [load]);
   if (!items) return null;
   const set = (i: number, k: keyof Lesson, v: string) => setItems(items.map((x, j) => j === i ? { ...x, [k]: v } : x));
-  const save = async () => { try { await api('/admin/rji/learning', { method: 'PUT', body: { items } }); setMsg('Saved'); await load(); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { try { await api('/admin/rji/learning', { method: 'PUT', body: { items } }); setMsg('Saved successfully.'); await load(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Learning: lessons with “Take me there”" extra={<Pill tone="gray">switch: rjiLearning</Pill>}>
     {items.map((x, i) => <div key={i} className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
       <input value={x.id} onChange={e => set(i, 'id', e.target.value)} style={{ width: 90 }} aria-label="Lesson id" />

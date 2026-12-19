@@ -1,0 +1,110 @@
+// One campaign, the parts the website had alone (features.adsSamePages, OFF): behind "More" on the campaign page, each with its own switch of the website. Nothing is asked of the server before it is opened.
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, LoadState, Row } from '../components/UI';
+import { ApiError, moduleCall } from '../lib/api';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { rupees } from '../lib/billPreview';
+import { downloadFile } from '../lib/downloadPdf';
+import { ageRows, bodyOf, canCopy, canEdit, changesOf, copyBody, deliveryRows, editOf, editProblem, lastAppeal, refused, type AdCamp, type Appeal, type Delivery, type Earned, type Seen, type Step } from '../lib/adMore';
+
+const call = moduleCall('ads'); const K = 'app.ads.more.'; const path = (id: string) => `/business/campaigns/${encodeURIComponent(id)}`;
+const said = (e: unknown) => e instanceof ApiError ? e.message : $t(K + 'net', 'That didn’t go through. Check your connection and try again.');
+function useGet<X>(url: string | null) {
+  const [d, setD] = useState<X | null>(null), [err, setErr] = useState<string | null>(null), [n, setN] = useState(0);
+  useEffect(() => { setErr(null); if (!url) return; let live = true; call<X>('GET', url).then(x => { if (live) setD(x); }, e => { if (live) setErr(said(e)); }); return () => { live = false; }; }, [url, n]);
+  return { d, err, again: () => setN(x => x + 1) };
+}
+const Line = ({ a, b }: { a: string; b: string }) => <View accessible accessibilityLabel={`${a}: ${b}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: 4 }}><Text style={[T.body, { flexShrink: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
+const Part = ({ title, children }: { title: string; children: React.ReactNode }) => <Card style={{ marginTop: S.md }}><Text style={T.h3}>{title}</Text><View style={{ marginTop: S.xs }}>{children}</View></Card>;
+const Wait = ({ q }: { q: { err: string | null; again: () => void } }) => <LoadState loading={!q.err} err={q.err} onRetry={q.again} />;
+
+function Sales({ id }: { id: string }) {
+  const q = useGet<Earned>(`${path(id)}/earnings`), d = q.d;
+  return <Part title={$t(K + 'sales', 'Sales against cost')}>{!d ? <Wait q={q} /> : <><Line a={$t(K + 'cost', 'What this ad cost')} b={rupees(d.cost)} />
+    <Line a={$t(K + 'reported', 'Sales reported')} b={d.state === 'known' ? rupees(d.value ?? 0) : d.state === 'few' ? $t(K + 'hidden', 'Hidden') : $t(K + 'none', 'None yet')} />
+    {d.state === 'known' && d.perRupee != null ? <Line a={$t(K + 'back', 'For every ₹1 spent')} b={`₹${d.perRupee}`} /> : null}<Text style={T.small}>{d.note}</Text></>}</Part>;
+}
+function Why({ id }: { id: string }) {
+  const q = useGet<Delivery>(`${path(id)}/delivery?days=7`), d = q.d;
+  const name: Record<string, string> = { tried: $t(K + 'tried', 'Chances to be shown'), won: $t(K + 'won', 'Shown'), outranked: $t(K + 'outranked', 'Another ad offered more'), paced: $t(K + 'paced', 'Saved for later in the day'), often: $t(K + 'often', 'Person saw it often enough'), low: $t(K + 'low', 'Price under the lowest allowed'), money: $t(K + 'money', 'Not enough money left') };
+  return <Part title={$t(K + 'why', 'Why it did or didn’t show (7 days)')}>{!d ? <Wait q={q} /> : <>{deliveryRows(d).map(([k, v]) => <Line key={k} a={name[k]} b={v} />)}
+    {d.tips.map(x => <Text key={x} style={[T.body, { marginTop: 4 }]}>{x}</Text>)}<Text style={[T.small, { marginTop: 4 }]}>{d.note}</Text></>}</Part>;
+}
+function Who({ c }: { c: AdCamp }) {
+  const q = useGet<Seen>(`${path(c.id)}/audience`), d = q.d, no = refused(c);
+  const why: Record<string, string> = { token: $t(K + 'r_token', 'No valid view'), inactive: $t(K + 'r_inactive', 'Campaign wasn’t running'), session_cap: $t(K + 'r_cap', 'Shown too often in one visit'), no_impression: $t(K + 'r_seen', 'Ad wasn’t seen first') };
+  return <Part title={$t(K + 'who', 'Who saw your ad')}>{!d ? <Wait q={q} /> : <><Line a={$t(K + 'people', 'People')} b={typeof d.reach === 'number' ? d.reach.toLocaleString('en-IN') : d.reach} />
+    {ageRows(d).map(([k, v]) => <Line key={k} a={$t(K + 'age', 'Age {x}').replace('{x}', k)} b={v} />)}<Text style={T.small}>{d.note}</Text></>}
+    {no.length ? <View style={{ marginTop: S.sm }}><Text style={T.h3}>{$t(K + 'free', 'Not counted or charged')}</Text>{no.map(([k, v]) => <Line key={k} a={why[k] ?? $t(K + 'r_other', 'Other')} b={v} />)}</View> : null}</Part>;
+}
+function AppealPart({ id }: { id: string }) {
+  const q = useGet<{ appealsOn: boolean; appeals: Appeal[] }>('/me/standing'); const [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  if (q.d && !q.d.appealsOn && !lastAppeal(q.d.appeals, 'campaign', id)) return null;
+  const last = q.d ? lastAppeal(q.d.appeals, 'campaign', id) : null;
+  const send = async () => { setBusy(true); setErr(null); try { await call('POST', '/appeals', { kind: 'campaign', target: id, reason: why.trim() }); setWhy(''); q.again(); } catch (e) { setErr(said(e)); } finally { setBusy(false); } };
+  return <Part title={$t(K + 'mistake', 'Think this was a mistake?')}>{!q.d ? <Wait q={q} /> : <>
+    {last ? <Text style={T.body}>{last.status === 'open' ? $t(K + 'checking', 'Your appeal is being checked.') : $t(K + 'decided', 'Your last appeal was decided.')}{last.note ? ` ${last.note}` : ''}</Text> : null}
+    {last?.status === 'open' || !q.d.appealsOn ? null : <><Field label={$t(K + 'tell', 'Tell us why it should be allowed')} value={why} onChangeText={setWhy} multiline maxLength={1000} />
+      <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'tell_sub', 'At least 10 letters. A person reads it.')}</Text><Btn small title={$t(K + 'send', 'Send appeal')} disabled={busy || why.trim().length < 10} onPress={send} /></>}
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.xs }]}>{err}</Text> : null}</>}</Part>;
+}
+function History({ id }: { id: string }) {
+  const q = useGet<Step[]>(`${path(id)}/versions`);
+  const name: Record<string, string> = { name: $t(K + 'f_name', 'name'), objective: $t(K + 'f_goal', 'goal'), pricing: $t(K + 'f_price', 'kind of price'), budget: $t(K + 'f_budget', 'budget'), dailyCap: $t(K + 'f_daily', 'most in a day'), startAt: $t(K + 'f_start', 'start'), endAt: $t(K + 'f_end', 'end'), targeting: $t(K + 'f_people', 'people and places'), placements: $t(K + 'f_where', 'where it shows'), creative: $t(K + 'f_ad', 'the ad') };
+  return <Part title={$t(K + 'history', 'What changed')}>{!q.d ? <Wait q={q} /> : !q.d.length ? <Text style={T.small}>{$t(K + 'no_history', 'Nothing has changed yet.')}</Text> : changesOf(q.d).slice(0, 20).map((v, i) => <View key={i} style={{ paddingVertical: 6 }}>
+    <Text style={T.body}>{v.action.replace(/_/g, ' ').replace(/^./, x => x.toUpperCase())}{v.changed?.length ? `: ${v.changed.map(k => name[k] ?? k).join(', ')}` : ''}</Text>
+    <Text style={T.small}>{v.by}, {new Date(v.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{v.note ? `. ${v.note}` : ''}</Text></View>)}</Part>;
+}
+function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () => void }) {
+  const [e, setE] = useState(() => editOf(c)), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); const no = editProblem(e);
+  const say = { name: $t(K + 'no_name', 'Give it a name of at least 2 letters.'), budget: $t(K + 'no_budget', 'Write the budget in rupees, like 500.'), daily: $t(K + 'no_daily', 'The most in a day can’t be more than the budget.'), days: $t(K + 'no_days', 'Choose 1 to 90 days.') };
+  const save = async () => { if (no) return setErr(say[no]); setBusy(true); setErr(null); try { await call('PUT', path(c.id), bodyOf(c, e, Date.now())); done(); } catch (x) { setErr(said(x)); } finally { setBusy(false); } };
+  return <Part title={$t(K + 'edit_title', 'Change this campaign')}>
+    <Field label={$t(K + 'name', 'Name')} value={e.name} onChangeText={name => setE({ ...e, name })} maxLength={120} />
+    <Field label={$t(K + 'budget', 'Budget in rupees')} value={e.budget} onChangeText={budget => setE({ ...e, budget })} keyboardType="decimal-pad" maxLength={11} />
+    <Field label={$t(K + 'daily', 'Most in a day, in rupees (you can leave it empty)')} value={e.daily} onChangeText={daily => setE({ ...e, daily })} keyboardType="decimal-pad" maxLength={11} />
+    <Field label={$t(K + 'days', 'How many days')} value={e.days} onChangeText={days => setE({ ...e, days })} keyboardType="number-pad" maxLength={2} />
+    <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'edit_sub', 'People, places and the ad itself stay as they are. It is a draft again until you send it for review.')}</Text>
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} disabled={busy} onPress={close} /></View></Part>;
+}
+
+export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigation: any; onChanged: () => void }) {
+  const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals');
+  const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
+  if (!on) return null;
+  const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
+  const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
+    const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
+    const ads = await call<{ creatives: { id: string }[] }>('GET', `${path(c.id)}/creatives`).then(r => r.creatives, () => []);
+    for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
+    navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
+  const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
+  return <View style={{ marginTop: S.md }}>
+    <Card><Row icon="chart" title={$t(K + 'more', 'More about this campaign')} sub={open ? undefined : !ran ? $t(K + 'more_sub_new', 'Change it, copy it, see what changed') : $t(K + 'more_sub', 'Sales, who saw it, history, copy and the report')} onPress={() => setOpen(!open)} /></Card>
+    {!open ? null : <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+        {canEdit(c) && !edit ? <Btn small title={$t(K + 'edit', 'Change it')} icon="text" disabled={busy} onPress={() => setEdit(true)} /> : null}
+        {canCopy(c) ? <Btn small kind="ghost" title={$t(K + 'copy', 'Make a copy')} icon="copy" disabled={busy} onPress={copy} /> : null}
+        {ran ? <Btn small kind="ghost" title={$t(K + 'report', 'Save the report')} icon="download" disabled={busy} onPress={() => run(() => downloadFile(`${path(c.id)}/report.csv`, `campaign-${c.id}-report.csv`))} /> : null}
+      </View>
+      {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
+      {edit && canEdit(c) ? <EditPart c={c} close={() => setEdit(false)} done={() => { setEdit(false); onChanged(); }} /> : null}
+      {appeals && c.status === 'rejected' ? <AppealPart id={c.id} /> : null}
+      {ran && sales ? <Sales id={c.id} /> : null}{ran && why ? <Why id={c.id} /> : null}{ran && who ? <Who c={c} /> : null}
+      <History id={c.id} /></>}
+  </View>;
+}
+
+/** In the ad form: saved audiences to choose from, and saving the people chosen now. As on the website it carries the interests and the adults-only switch. */
+export function SavedPeople({ interests, adultsOnly, onPick }: { interests: string[]; adultsOnly: boolean; onPick: (interests: string[], adultsOnly: boolean) => void }) {
+  const on = useSwitch('adsSamePages'), closed = useConfig(x => (x.cfg.features as any)?.['adworks.audiences'] === false); const q = useGet<{ id: string; name: string; targeting: Record<string, any> }[]>(on && !closed ? '/business/audiences' : null);
+  const [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); if (!on || closed || !q.d) return null;
+  const save = async () => { setBusy(true); setMsg(null); try { await call('POST', '/business/audiences', { name: name!.trim(), targeting: { countries: ['IN'], interests, adultsOnly } }); setName(null); q.again(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
+  return <View style={{ marginTop: S.md }}>{q.d.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'saved', 'Saved audiences')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.d.map(a => <Chip key={a.id} label={a.name} onPress={() => onPick(Array.isArray(a.targeting.interests) ? a.targeting.interests : [], !!a.targeting.adultsOnly)} />)}</View></> : null}
+    {name === null ? interests.length || adultsOnly ? <Btn small kind="ghost" title={$t(K + 'save_people', 'Save these people')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => setName('')} /> : null
+      : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'audience_name', 'Name of this audience')} value={name} onChangeText={setName} maxLength={60} /><View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || name.trim().length < 2} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setName(null)} /></View></View>}
+    {msg ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{msg}</Text> : null}</View>;
+}

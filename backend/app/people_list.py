@@ -13,7 +13,7 @@ PHONES = ("android", "ios", "none")
 U = M.User
 
 
-def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = "", paid: bool | None = None, plan: str = "", group: str = "", checked: bool | None = None):
+def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = "", paid: bool | None = None, plan: str = "", group: str = "", checked: bool | None = None, verified: bool | None = None):
     """The list's query with the chosen filters added. An unknown value is refused, so a typing mistake never looks like "nobody"."""
     for v, allowed, what in ((status, STATUS, "status"), (kind, KINDS, "kind"), (phone, PHONES, "phone")):
         if v and v not in allowed: raise HTTPException(400, f"{what}: one of {', '.join(allowed)}")
@@ -34,6 +34,7 @@ def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = ""
         pays = exists().where(M.Subscription.user_id == U.id, M.Subscription.status == "active", M.Subscription.renews_at > now); s = s.where(pays if paid else ~pays)
     if plan: s = s.where(exists().where(M.Subscription.user_id == U.id, M.Subscription.status == "active", M.Subscription.renews_at > now, M.Subscription.plan_id == plan))
     if group: s = s.where(U.id.in_(_members(group)))
+    if verified is not None: s = s.where(U.verified.is_(verified))
     if checked is not None: s = s.where(U.phone_verified.is_(checked))
     return s
 
@@ -56,5 +57,7 @@ def extras(db: Session, users: list) -> dict[str, dict]:
     mode = dict(db.execute(select(M.KV.key, M.KV.value["mode"].as_string()).where(M.KV.ns == "acct_mode", M.KV.key.in_(ids))).all())
     plan = dict(db.execute(select(M.Subscription.user_id, func.max(M.Plan.name)).join(M.Plan, M.Plan.id == M.Subscription.plan_id)
                            .where(M.Subscription.user_id.in_(ids), M.Subscription.status == "active", M.Subscription.renews_at > M.now_ms()).group_by(M.Subscription.user_id)).all())
-    return {u.id: {"state": u.state or None, "district": (u.profile or {}).get("district") or None, "kind": mode.get(u.id) if mode.get(u.id) in KINDS else "personal", "phones": sorted(phones.get(u.id, ())),
+    from .staff_news import failed_tries
+    S = M.AuthSession; last = dict(db.execute(select(S.user_id, func.max(S.created_at)).where(S.user_id.in_(ids)).group_by(S.user_id)).all()); bad = failed_tries(db, ids, M.now_ms() - 30 * DAY)
+    return {u.id: {"verified": bool(u.verified), "lastSignInAt": last.get(u.id), "failed30": bad.get(u.id, 0), "state": u.state or None, "district": (u.profile or {}).get("district") or None, "kind": mode.get(u.id) if mode.get(u.id) in KINDS else "personal", "phones": sorted(phones.get(u.id, ())),
                    "phoneChecked": bool(u.phone_verified), "emailChecked": bool(u.email_verified), "plan": plan.get(u.id), "closing": bool((u.settings or {}).get("deleteAt"))} for u in users}

@@ -17,7 +17,7 @@ export default function RjiOutreachCard() {
   useEffect(() => { load(); }, [load]);
   if (!d) return null;
   const c = d.settings; const set = (k: keyof Cfg, v: number | boolean | string[] | Cfg['modules']) => setD({ ...d, settings: { ...c, [k]: v } });
-  const save = async () => { try { await api('/admin/rji/outreach', { method: 'PUT', body: c }); setMsg('Saved'); await load(); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { try { await api('/admin/rji/outreach', { method: 'PUT', body: c }); setMsg('Saved successfully.'); await load(); } catch (e) { setMsg((e as Error).message); } };
   const savePerson = async () => {
     const body: Record<string, number | boolean> = { hold: lim.hold }; if (lim.draftsPerDay !== '') body.draftsPerDay = Number(lim.draftsPerDay); if (lim.sendsPerDay !== '') body.sendsPerDay = Number(lim.sendsPerDay);
     try { await api(`/admin/rji/outreach/people/${encodeURIComponent(uid.trim())}`, { method: 'PUT', body }); setMsg('Saved for that person'); await load(); } catch (e) { setMsg((e as Error).message); }

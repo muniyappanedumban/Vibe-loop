@@ -666,7 +666,7 @@ export function Motion({ navigation }: any) {
   const tapVideo = (p: Post) => {
     if (touchOwn) { const n = Date.now(); if (tapT.current) clearTimeout(tapT.current);
       if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (own.tapPause) { flip(p); setBars(true); } else tapReact(p); return; }
-      tapAt.current = n; tapT.current = setTimeout(() => hides ? setBars(b => !b) : simple || reader ? flip(p) : undefined, DOUBLE_TAP_MS); return; }
+      tapAt.current = n; tapT.current = setTimeout(() => stopped === p.id ? flip(p) : hides ? setBars(b => !b) : simple || reader ? flip(p) : undefined, DOUBLE_TAP_MS); return; }
     if (!simple) return tapReact(p); const n = Date.now();
     if (isDoubleTap(n, tapAt.current)) { tapAt.current = 0; if (tapT.current) clearTimeout(tapT.current); if (!canLike(p)) return; if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); return; }
     tapAt.current = n; if (tapT.current) clearTimeout(tapT.current); tapT.current = setTimeout(() => flip(p), DOUBLE_TAP_MS); };
@@ -765,7 +765,7 @@ export function Motion({ navigation }: any) {
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
       {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
-      {hint && withAd.length > 1 ? <SwipeHint /> : null}
+      {hint && !clean && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );
 }
@@ -825,6 +825,7 @@ function SparksScreen({ navigation, start }: any) {
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{placeOn && (sp as any).place ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('PlaceBlinks', { name: (sp as any).place })}><Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }} numberOfLines={1}>{(sp as any).place}</Text></Pressable> : null}{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>Boost</Text></Pressable> : null}
           {sp.close ? <Ev motionKey="glow.close_friends_tag" kind="stamp"><Tag label={$t("app.screens.Studio.close_friends", "Close friends")} color={C.ink} bg={noGreen('#2FB67C')} /></Ev> : null}
+          {(sp as any).card?.of ? <Pressable onPress={() => navigation.navigate('PostDetail', { id: (sp as any).card.of })} style={s.chainPill} accessibilityRole="button"><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{$t("app.screens.Social.card_post", "See the post")}</Text></Pressable> : null}
           <View style={{ flex: 1 }} />{isVideoUrl(shown.mediaUrl) && untouched((shown as any).edit, lensOf(shown)) ? <OpenInPlayer uri={mediaUri(shown.mediaUrl)!} hush before={() => navigation.goBack()} /> : null}{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={onSpark(C.ink)} /><Text style={{ fontWeight: '700', fontSize: 12, color: onSpark(C.ink) }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>

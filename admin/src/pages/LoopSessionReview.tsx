@@ -24,7 +24,7 @@ function LoopReview({ of }: { of: 'sessions' | 'posts' }) {
   const [why, setWhy] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const act = async (s: Item, action: 'approve' | 'refuse' | 'stop') => {
     setBusy(true); setMsg('');
-    try { await api(`/admin/loop-${of}/${encodeURIComponent(s.id)}`, { method: 'POST', body: { action, reason: why[s.id].trim() } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { await api(`/admin/loop-${of}/${encodeURIComponent(s.id)}`, { method: 'POST', body: { action, reason: why[s.id].trim() } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <Card title={of === 'sessions' ? 'Public sessions' : 'Public posts'} extra={<div className="tabs">{TABS[of].map(([k, l]) => <button key={k} className={status === k ? 'on' : ''} onClick={() => setStatus(k)}>{l}</button>)}</div>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}

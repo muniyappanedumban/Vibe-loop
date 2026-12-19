@@ -9,7 +9,9 @@ import { lensOf } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { withVault } from '../components/VaultGate';
 import { withParams } from '../components/RouteGuard';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, View, Text, Pressable, StyleSheet } from 'react-native';
+import { usePlayerCfg, usePlaying } from '../lib/playingNow';
+import { videosFor } from '../lib/playing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S, T, R } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast, LoadState } from '../components/UI';
@@ -27,7 +29,8 @@ import { useChat } from '../chat/useChat';
 import { openRoute } from '../lib/guard';
 import { useSession } from '../lib/api';
 import { useLines } from '../lib/callLines';
-import { clock, partyPos } from '../lib/partyClock';
+import { clock, partyPos, partyTouch } from '../lib/partyClock';
+import { DOUBLE_TAP_MS, isDoubleTap } from '../lib/doubleTap';
 import { closePartyWindow, mayShrink, openPartyWindow } from '../lib/partyWindow';
 import { PartyFaces, PartyHow, PartyPanel, PartyRaji, PartyTalk, usePartyWords, type PartyPerson } from './PartyParts';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
@@ -152,16 +155,31 @@ export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial,
   const mine = (playing: boolean, pos: number) => { base.current = { pos, playing, at: Date.now() }; player.currentTime = pos; playing ? player.play() : player.pause(); setLook({ playing, pos, ok: true }); onUser(playing, pos); };
   const toggle = () => mine(!base.current.playing, player.currentTime ?? 0);
   const jump = (d: number) => mine(base.current.playing, Math.max(0, (player.currentTime ?? 0) + d));
-  const heart = () => { const n = Date.now(); if (n - tap.current < 320) { tap.current = 0; onHeart(); } else tap.current = n; };
+  // The same touches as on the Videos page, under the same switches (owner, 17 Dec): the details go by themselves, one tap brings them back, two taps pause, one tap plays again.
+  // Who may not steer the party never pauses it: for them two taps still send a heart.
+  const own = videosFor(usePlayerCfg(), usePlaying(x => x.prefs)); const [reader, setReader] = useState(false); const hides = own.clean && !reader && !small; const [bars, setBars] = useState(true); const wait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (wait.current) clearTimeout(wait.current); }, []);
+  useEffect(() => {
+    if (Platform.OS === 'web') { const key = () => setBars(true); window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }      // as in Videos: any key shows the buttons
+    AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {}); const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); return () => sub?.remove?.(); }, []);
+  useEffect(() => { if (!hides || !bars || !look.playing) return; const h = setTimeout(() => setBars(false), own.ms); return () => clearTimeout(h); }, [hides, bars, look.playing, look.ok, own.ms]);
+  useEffect(() => { if (!look.playing) setBars(true); }, [look.playing]);
+  const shown = !hides || bars || !look.playing;
+  const touch = () => {
+    const n = Date.now(); if (wait.current) { clearTimeout(wait.current); wait.current = null; }
+    const what = partyTouch({ twice: isDoubleTap(n, tap.current), playing: base.current.playing, steer, hides, tapPause: own.tapPause }); tap.current = isDoubleTap(n, tap.current) ? 0 : n;
+    const run = () => { if (what === 'flip') { toggle(); setBars(true); } else if (what === 'heart') onHeart(); else if (what === 'bars') setBars(b => !b); };
+    if (tap.current) wait.current = setTimeout(run, DOUBLE_TAP_MS); else run();
+  };
   if (small) return <VideoView player={player} pointerEvents="none" style={{ flex: 1 }} contentFit="cover" nativeControls={false} />;
   return (
     <View>
-      <Pressable onPress={heart} accessibilityLabel={$t('app.screens.Chains.double_tap', 'Double tap the video to react')} style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} pointerEvents="none" style={{ width: '100%', height: compact ? 300 : 400 }} contentFit="contain" nativeControls={false} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View></Pressable>
-      {steer ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }}>
-        <IconBtn name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => jump(-10)} />
-        <IconBtn name={look.playing ? 'pause' : 'play'} label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
-        <IconBtn name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => jump(10)} />
+      <Pressable onPress={touch} accessibilityLabel={own.tapPause && steer ? $t('app.screens.Chains.double_tap_pause', 'Double tap the video to pause it for everyone') : $t('app.screens.Chains.double_tap', 'Double tap the video to react')} style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} pointerEvents="none" style={{ width: '100%', height: compact ? 300 : 400 }} contentFit="contain" nativeControls={false} />
+        {shown ? <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View> : null}</Pressable>
+      {steer ? hides && !shown ? null : <View style={hides ? { position: 'absolute', left: 0, right: 0, bottom: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 } : { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }} pointerEvents="box-none">
+        <IconBtn dark={hides} name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => { setBars(true); jump(-10); }} />
+        <IconBtn dark={hides} name={look.playing ? 'pause' : 'play'} label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
+        <IconBtn dark={hides} name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => { setBars(true); jump(10); }} />
       </View> : <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{$t('app.screens.Chains.host_steers', 'The host plays and pauses the video')}</Text>}
     </View>
   );

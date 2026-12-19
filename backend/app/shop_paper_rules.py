@@ -194,5 +194,5 @@ def decide(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) 
     else:
         ready = v.get("ready"); say = str(v.get("why") or "").strip() or (WHY[int(ready)] if ready in {str(i) for i in range(len(WHY))} else "")
         if len(say) < 5: raise HTTPException(422, "Say what is wrong and what to do: the person reads it")
-    TR.decide_doc(d.id, TR.DocDecideIn(action="accept" if how == "yes" else "reupload", reason=say[:300], seen=d.version), a, db)      # its own rules hold: not your own, a reason for every no, the message, the history
+    TR.decide_doc(d.id, TR.DocDecideIn(action="accept" if how == "yes" else "reupload", reason=say[:300], remark=reason[:500], seen=d.version), a, db)      # its own rules hold: not your own, a reason for every no, the message, the history
     return {"said": "Right" if how == "yes" else "Sent back with the reason"}

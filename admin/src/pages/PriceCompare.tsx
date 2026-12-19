@@ -19,7 +19,7 @@ function Edit({ p, done }: { p: Partner; done: () => void }) {
     try {
       const r = await api<Partner & { key?: string }>(`/admin/compare/partners/${encodeURIComponent(v.id.trim())}`, { method: 'PUT',
         body: { name: v.name.trim(), enabled: v.enabled, hosts: v.sites.split(',').map(x => x.trim()).filter(Boolean), affParam: v.affParam || 'tag', affTag: v.affTag ?? '', rotateKey } });
-      setV({ ...v, hasKey: r.hasKey }); if (r.key) setKey(r.key); else done(); setMsg('Saved');
+      setV({ ...v, hasKey: r.hasKey }); if (r.key) setKey(r.key); else done(); setMsg('Saved successfully.');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <div className="grid" style={{ gap: 10, marginTop: 12 }}>

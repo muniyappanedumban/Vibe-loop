@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-const ALLOW = /dendoadd\.in|dendo\.store/gi;
+const ALLOW = /dendoadd\.in|dendo\.store|A Product of Dendo/gi;      // owner 17 Dec: exactly these words beside the logo, set in admin Websites
 function files(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : [p]; });

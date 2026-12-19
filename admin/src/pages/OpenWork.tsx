@@ -21,7 +21,7 @@ function List({ title, note, extra, r, n, msg, none, head, children }: { title: 
 
 type Ex = { key: string; kind: string; severity: string; detail?: string; message?: string; orderId?: string; seenAt: number; status: string; notes: { by: string; at: number; text: string }[] };
 function Exceptions() { const [st, setSt] = useState('open'); const r = useApi<{ items: Ex[]; counts: Record<string, number> }>(`/admin/money/exceptions?status=${st}`); const { busy, msg, run } = useRun(r.reload); const [note, setNote] = useState<Record<string, string>>({});
-  const put = async (x: Ex, status: string) => { if (await run(`/admin/money/exceptions/${encodeURIComponent(x.key)}`, { status, note: (note[x.key] ?? '').trim() }, 'Saved', 'PUT')) setNote({ ...note, [x.key]: '' }); };
+  const put = async (x: Ex, status: string) => { if (await run(`/admin/money/exceptions/${encodeURIComponent(x.key)}`, { status, note: (note[x.key] ?? '').trim() }, 'Saved successfully.', 'PUT')) setNote({ ...note, [x.key]: '' }); };
   return <List title="Problems found by reconciliation" r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Problem', 'Seen', 'Notes', 'Decide']}
     extra={<select aria-label="Which problems" value={st} onChange={e => setSt(e.target.value)}>{['open', 'investigating', 'resolved'].map(k => <option key={k} value={k}>{k}{r.data ? ` (${r.data.counts[k] ?? 0})` : ''}</option>)}</select>}>
     {r.data?.items.map(x => <tr key={x.key}><td>{x.severity}: {x.kind}<br /><small className="muted">{x.detail ?? x.message} {x.orderId}</small></td><td>{when(x.seenAt)}</td><td className="small">{x.notes.map((n, i) => <div key={i}>{n.by}: {n.text}</div>)}</td>
@@ -37,7 +37,7 @@ function Charges() { const r = useApi<Charge[]>('/admin/ads/billing-disputes'); 
 type Gift = { id: string; name: string; icon: string; price: number; animation: string; active: boolean; sort: number };
 const ANIM = ['pop', 'rain', 'spin', 'burst', 'glow']; const NEW: Gift = { id: '', name: '', icon: '', price: 1000, animation: 'pop', active: false, sort: 0 };
 function GiftRow({ g, done }: { g: Gift; done: () => void }) { const [v, setV] = useState({ ...g, rupees: String(g.price / 100) }); const { busy, msg, run } = useRun(done); const price = Math.round(Number(v.rupees) * 100); const ok = v.name.trim() && v.icon.trim() && price >= 100 && price <= 10_000_000;
-  const save = async () => { if (await run(g.id ? `/admin/earn/gifts/${encodeURIComponent(g.id)}` : '/admin/earn/gifts', { name: v.name.trim(), icon: v.icon.trim(), price, animation: v.animation, active: v.active, sort: v.sort }, 'Saved', g.id ? 'PUT' : 'POST') && !g.id) setV({ ...NEW, rupees: '10' }); };
+  const save = async () => { if (await run(g.id ? `/admin/earn/gifts/${encodeURIComponent(g.id)}` : '/admin/earn/gifts', { name: v.name.trim(), icon: v.icon.trim(), price, animation: v.animation, active: v.active, sort: v.sort }, 'Saved successfully.', g.id ? 'PUT' : 'POST') && !g.id) setV({ ...NEW, rupees: '10' }); };
   const n = g.name || 'the new gift';
   return <tr><td><input aria-label={`Name of ${n}`} placeholder="Name" maxLength={40} value={v.name} onChange={e => setV({ ...v, name: e.target.value })} /></td><td><input aria-label={`VibeMoji number of ${n}`} placeholder="VibeMoji no." maxLength={16} size={6} value={v.icon} onChange={e => setV({ ...v, icon: e.target.value })} /></td>
     <td><input aria-label={`Price of ${n} in rupees`} type="number" min={1} max={100000} value={v.rupees} onChange={e => setV({ ...v, rupees: e.target.value })} /></td><td><select aria-label={`Animation of ${n}`} value={v.animation} onChange={e => setV({ ...v, animation: e.target.value })}>{ANIM.map(a => <option key={a}>{a}</option>)}</select></td>
@@ -59,7 +59,7 @@ function Followers() { const r = useApi<Aud[]>('/admin/audience/reviews'); const
 type Ask = { id: string; kind: string; text: string; status: string; votes: number; at: number };
 function Asks() { const r = useApi<{ items: Ask[] }>('/admin/asks'); const { busy, msg, run } = useRun(r.reload);
   return <List title="Questions and requests to creators" note="The newest 300." r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Text', 'Votes', 'State', '']}>{r.data?.items.map(x => <tr key={x.id}><td>{x.text}<br /><small className="muted">{x.kind} {when(x.at)}</small></td><td>{x.votes}</td><td>{x.status}</td>
-    <td>{x.status === 'withdrawn' ? null : <button className="btn sm ghost" disabled={busy} onClick={() => run(`/admin/asks/${encodeURIComponent(x.id)}/${x.status === 'hidden' ? 'restore' : 'hide'}`, undefined, 'Saved')}>{x.status === 'hidden' ? 'Show again' : 'Hide'}</button>}</td></tr>)}</List>; }
+    <td>{x.status === 'withdrawn' ? null : <button className="btn sm ghost" disabled={busy} onClick={() => run(`/admin/asks/${encodeURIComponent(x.id)}/${x.status === 'hidden' ? 'restore' : 'hide'}`, undefined, 'Saved successfully.')}>{x.status === 'hidden' ? 'Show again' : 'Hide'}</button>}</td></tr>)}</List>; }
 
 type Dead = { id: number; source: string; ref: string; error: string; attempts: number; nextAt: number | null; at: number };
 function Undelivered() { const r = useApi<Dead[]>('/admin/dead-letters'); const { busy, msg, run } = useRun(r.reload);

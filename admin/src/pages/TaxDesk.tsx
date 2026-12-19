@@ -22,7 +22,7 @@ function Details() {
     const x = { ...g, ...edit }; const gstin = x.gstin.trim().toUpperCase(); setBusy(true); setMsg('');
     try {
       await api('/admin/gst/settings', { method: 'PUT', body: { enabled: x.enabled, gstin, stateCode: gstin ? gstin.slice(0, 2) : x.stateCode, rateBps: edit.rate === undefined ? g.rateBps : Math.round(Number(edit.rate) * 100), legalName: x.legalName, gstLegalName: x.gstLegalName.trim(), address: x.address } });
-      setEdit({}); setMsg('Saved'); r.reload();
+      setEdit({}); setMsg('Saved successfully.'); r.reload();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   return <Gate rs={[r]}>{() => {
@@ -81,7 +81,7 @@ function TaxRules() {
     const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
     const save = async () => { setBusy(true); setMsg('');
       try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: e.caReference ?? g.caReference, reason: e.reason } });
-        setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
+        setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
     return <Card title="Tax rules (from your CA)">
       <p className="small">SAC codes per category, TDS/TCS rates and how promo credit is booked. Blank means not set: nothing is guessed. TDS/TCS are stored only; nothing is deducted yet.</p>
       <div className="fgrid">{g.categories.map(c => <label key={c}><small>SAC · {word(c)}</small><input maxLength={6} value={sac[c] ?? ''} placeholder="99xxxx" onChange={ev => setE({ ...e, sac: { ...(e.sac ?? {}), [c]: ev.target.value.trim() } })} /></label>)}</div>

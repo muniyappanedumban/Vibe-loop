@@ -24,7 +24,7 @@ export function CallsDesk() {
     try {
       const now = (await api<Layers>('/admin/config/layers')).layers[scope]; const next = withChoice(now, key, c);   // read again: another admin's change stays
       if (next) await api(`/admin/config/${encodeURIComponent(scope)}`, { method: 'PUT', body: next }); else if (now) await api(`/admin/config/${encodeURIComponent(scope)}` + was(now), { method: 'DELETE' });
-      setMsg('Saved');
+      setMsg('Saved successfully.');
     } catch (e) { setMsg((e as Error).message); } finally { await load(); setBusy(false); } };
   return <div className="grid"><GroupCallsNow /><Card title="Calls: who can start one">
     <p className="muted small">"No rule" follows the main switch. When rules disagree, the app's rule wins over the account type's, and that wins over the plan's. A call that is already on can always be hung up.</p>

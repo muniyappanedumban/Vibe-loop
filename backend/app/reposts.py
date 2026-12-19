@@ -143,7 +143,7 @@ def blink_showable(db: Session, s: M.Spark | None, viewer: M.User) -> bool:
 def _root(db: Session, s: M.Spark) -> M.Spark | None:
     """A repost of a repost points at the original."""
     kv = db.get(M.KV, (BR_NS, f"{s.author_id}:{s.id}"))
-    return db.get(M.Spark, str(kv.value.get("of"))) if kv and isinstance(kv.value, dict) else s
+    return db.get(M.Spark, str(kv.value.get("of"))) if kv and isinstance(kv.value, dict) else s      # a post card over somebody's post (kind "post") has no Blink behind it: it isn't reposted
 
 
 @router.get("/me/blink-reposts")
@@ -223,6 +223,9 @@ def drop_orphans(db: Session, u: M.User, sparks: list) -> list:
     on = feature(db, u, "blinkReposts")
     bad = set()
     for kv in rows:
+        if isinstance(kv.value, dict) and kv.value.get("kind") == "post":      # a post card: it goes when its post can't be shown, whatever the switches say
+            if not card_ok(db, db.get(M.Post, str(kv.value.get("of"))), kv.key.split(":", 1)[0], u): bad.add(keys[kv.key])
+            continue
         o = db.get(M.Spark, str((kv.value or {}).get("of"))) if on and isinstance(kv.value, dict) else None
         if not on or not blink_showable(db, o, u): bad.add(keys[kv.key])
     return [s for s in sparks if s.id not in bad]
@@ -253,3 +256,71 @@ def repost_cards(db: Session, u: M.User, sparks: list) -> dict:
         out[rid] = {"id": o.id, "mediaUrl": blink_url(o), "hue": o.hue, "lens": o.lens, "place": spark_out(o)["place"],
                              "layers": look.get("layers") or [], "author": {"id": a.id, "handle": a.handle, "name": a.name}}
     return out
+
+
+# ---------- Post cards (owner, 17 Dec 2026; features.postCards, OFF): a post as a picture for a story ----------
+# The picture is drawn in the app from what is said here: the name, handle and mark come from the account, never from typing. A card that carries
+# a post keeps that post's id beside the story (the same KV "blinkrepost", kind "post"), so the story leaves with the post.
+from .config_resolver import BASE as _B  # noqa: E402
+from .feature_center import META as _META, USER_OFF as _USER_OFF  # noqa: E402
+_B["features"].setdefault("postCards", False); _META.setdefault("postCards", ("glow", "vibeloop2", "normal", ["storyMaker"])); _USER_OFF.add("postCards")
+
+
+def card_ok(db: Session, p: M.Post | None, maker_id: str, viewer: M.User) -> bool:
+    """This post may stand on a card made by maker_id, for this viewer, right now. One's own: public and not removed. Somebody else's: also only
+    when its author lets others pass it on (showable). Never one marked for adults, never one in early access."""
+    from .adult_posts import is_adult
+    from .early_access import windows
+    from .leaving import blocked_between
+    from .routes_feed import can_see
+    if not p or p.hidden or p.publish_at or p.audience != "public" or is_adult(db, p.id) or p.id in windows(db): return False
+    if p.author_id != maker_id: return showable(db, p, viewer)
+    return can_see(db, p, viewer) and (p.author_id == viewer.id or not blocked_between(db, viewer.id, p.author_id))
+
+
+def card_post(db: Session, pid: str, u: M.User) -> M.Post:
+    """The post a card may carry; a repost stands for its original."""
+    from .realtime import feature
+    if not feature(db, u, "postCards"): raise HTTPException(403, "Post cards are turned off")
+    p = db.get(M.Post, pid[:40]); root = (p.canvas or {}).get("repostOf") if p and isinstance(p.canvas, dict) else None
+    if root: p = db.get(M.Post, str(root))
+    if not card_ok(db, p, u.id, u): raise HTTPException(404, "This post can't be put on a card")
+    return p
+
+
+def keep_card(db: Session, s: M.Spark, p: M.Post) -> None:
+    db.merge(M.KV(ns=BR_NS, key=f"{s.author_id}:{s.id}", value={"of": p.id, "kind": "post", "at": M.now_ms()}))
+
+
+def card_links(db: Session, sparks: list) -> dict:
+    """{story id: {"of": post id}}: what a tap on a card opens. Asked after drop_orphans, so the post can be shown."""
+    if not sparks: return {}
+    from sqlalchemy import select
+    keys = {f"{s.author_id}:{s.id}": s.id for s in sparks}
+    return {keys[k.key]: {"of": k.value["of"]} for k in db.scalars(select(M.KV).where(M.KV.ns == BR_NS, M.KV.key.in_(list(keys)))) if isinstance(k.value, dict) and k.value.get("kind") == "post"}
+
+
+def _who(a: M.User) -> dict:
+    return {"name": a.name, "handle": a.handle, "mark": bool(a.badge), "photo": a.avatar_social}
+
+
+def _pictures(p: M.Post) -> list[str]:
+    """Photos as they were posted. One that was cropped or turned afterwards is left out: the file still holds what its author cut off."""
+    turned = (p.canvas or {}).get("photos") if isinstance(p.canvas, dict) else None
+    items = [x for x in (p.media or []) if isinstance(x, dict)] or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else [])
+    out = []
+    for i, x in enumerate(items):
+        if x.get("edit") or (isinstance(turned, list) and i < len(turned) and turned[i]): continue
+        url = x.get("poster") if x.get("kind") == "video" else x.get("url")
+        if url: out.append(url)
+    return out[:4]
+
+
+@router.get("/sparks/cards/{pid}")
+def card_data(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What a card shows. "me": who is making it. Else a post with who wrote it."""
+    from .realtime import feature
+    if not feature(db, u, "postCards"): raise HTTPException(403, "Post cards are turned off")
+    if pid == "me": return _who(u)
+    p = card_post(db, pid, u)
+    return {"id": p.id, "mine": p.author_id == u.id, **_who(db.get(M.User, p.author_id)), "text": p.text or "", "at": p.at, "pictures": _pictures(p)}

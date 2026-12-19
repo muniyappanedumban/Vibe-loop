@@ -1,5 +1,5 @@
 /** Memberships of a creator, in words and checks. No imports (test/members.test.ts). Amounts are paise. Nothing renews by itself. */
-export type Tier = { id: string; creatorId: string; name: string; price: number; perks: string[]; active: boolean; members?: number; joined?: boolean };
+export type Tier = { id: string; creatorId: string; name: string; price: number; perks: string[]; active: boolean; members?: number; joined?: boolean; /** longer times the creator offers now (memberTerms) */ terms?: { days: number; price: number }[] };
 export type Mine = { id: string; creatorId: string; tier: Tier | null; status: string; renewsAt: number };
 export type Member = { memberId: string; handle: string; tierId: string; status: string; renewsAt: number; since: number };
 export const MIN = 1000, MAX = 10_000_000, PERKS = 8, PERK = 80;
@@ -24,3 +24,14 @@ export const priceWords = (from: number, to: number): string | null => (from ===
 export const offWords = (n: number): string => `Nobody new can join it.${n > 0 ? ` Your ${n} member${n === 1 ? '' : 's'} keep${n === 1 ? 's' : ''} what was paid for until it ends.` : ''}`;
 /** May this person make tiers now? Why not, in the server's order. */
 export const mayMake = (st: { status?: string; features?: Record<string, boolean>; open?: Record<string, boolean> } | null, on: boolean): string | null => (!on || st?.open?.memberships === false ? 'Memberships are switched off.' : !st ? 'Your Earn status couldn’t be read. Try again.' : st.status === 'pending' ? 'Your application for Earn is being looked at.' : st.status !== 'approved' ? 'Apply for Earn first, then you can offer memberships.' : !st.features?.memberships ? 'Memberships aren’t part of what was approved for you.' : null);
+
+// Longer times and memberships as a present (backend/app/creator_income.py; features.memberTerms, memberGifts, OFF).
+export const LENGTHS = [{ days: 90, months: 3, key: 'm3' }, { days: 365, months: 12, key: 'y1' }] as const;
+/** Every length that can be bought now, the 30 days first. */
+export const lengths = (t: Pick<Tier, 'price' | 'terms'>): { days: number; price: number }[] => [{ days: 30, price: t.price }, ...(t.terms ?? []).filter(x => x.days !== 30 && x.price > 0)];
+/** What the creator typed for 3 months and a year; empty = not offered. It never costs more than paying each month. */
+export function termsReady(m3: string, y1: string, month: number): { ok: true; body: { m3: number | null; y1: number | null } } | { ok: false; which: 'm3' | 'y1'; most: number } {
+  const out: { m3: number | null; y1: number | null } = { m3: null, y1: null };
+  for (const l of LENGTHS) { const typed = l.key === 'm3' ? m3 : y1; if (!typed.trim()) continue; const p = paiseOf(typed); if (p === null || p < MIN || p > month * l.months) return { ok: false, which: l.key, most: month * l.months }; out[l.key] = p; }
+  return { ok: true, body: out };
+}

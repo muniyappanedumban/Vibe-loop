@@ -29,7 +29,7 @@ export function OneTapDesk() {
   const areas = async (a: AppRow) => {
     const s = await ask(`${a.name}: states where it is open, as short codes with commas (TN, KL). Leave empty for all of India.`, (a.states ?? []).join(', ')); if (s === null) return;
     const reason = await ask('Why? (5–300, kept in the audit log)') ?? ''; if (reason.trim().length < 5) return;
-    try { await api(`/admin/onetap/${a.app}/areas`, { method: 'PUT', body: { states: s.split(',').map(x => x.trim()).filter(Boolean), reason: reason.trim() } }); setMsg('Saved.'); load(); }
+    try { await api(`/admin/onetap/${a.app}/areas`, { method: 'PUT', body: { states: s.split(',').map(x => x.trim()).filter(Boolean), reason: reason.trim() } }); setMsg('Saved successfully.'); load(); }
     catch (e) { setMsg((e as Error).message); }
   };
   // One Tap requests to LoopVib businesses (backend onetap_requests.py): counts and shops only; who asked, and for what, stays between the two
@@ -38,7 +38,7 @@ export function OneTapDesk() {
   useEffect(() => { loadAsks(); }, [loadAsks]);
   const change = async (go: (reason: string) => Promise<unknown>) => {
     const reason = (await ask('Why? (5–300, kept in the audit log)') ?? '').trim(); if (!reason) return; if (reason.length < 5) { setAsksMsg('Write a reason of 5 letters or more.'); return; }
-    try { await go(reason); setAsksMsg('Saved.'); await loadAsks(); } catch (e) { setAsksMsg((e as Error).message); }
+    try { await go(reason); setAsksMsg('Saved successfully.'); await loadAsks(); } catch (e) { setAsksMsg((e as Error).message); }
   };
   const flip = (k: Asks['kinds'][number]) => change(reason => api(`/admin/features/center/${k.switch}/switch`, { method: 'PUT', body: { on: !k.own, reason } }));
   const hide = (shop: string, kind: string, hidden: boolean) => change(reason => api(`/admin/onetap/shops/${encodeURIComponent(shop)}/hide`, { method: 'POST', body: { kind, hidden, reason } }));

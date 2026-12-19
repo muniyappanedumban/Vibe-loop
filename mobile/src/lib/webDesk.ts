@@ -1,4 +1,4 @@
-/** Owner 15 Dec: the WhatsApp-Web layout rules (features.webDesk, OFF). Plain logic, used by chat/WebDesk.tsx. */
+/** Owner 15 Dec: the desktop-chat layout rules (features.webDesk, OFF). Plain logic, used by chat/WebDesk.tsx. */
 export const DESK_MIN = 1000;
 export function isDesk(os: string, width: number, on: boolean) { return os === 'web' && on && width >= DESK_MIN; }
 /** Pages that open on the right side on a computer, beside the chat list; everything else navigates as before. */

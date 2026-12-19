@@ -24,7 +24,7 @@ function List({ sec, can, del }: { sec: Section; can: boolean; del: boolean }) {
   const run = async (f: () => Promise<unknown>, text: string) => { setBusy(true); setMsg(null); try { await f(); setMsg({ ok: true, text }); setEdit(null); } catch (e) { setMsg({ ok: false, text: no(e) }); } finally { setBusy(false); setSure(null); q.reload(); } };
   if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
   if (!q.data) return <p className="muted" role="status">Loading…</p>;
-  const form = (row: Row | null) => sec.set ? <SetForm set={sec.set} row={row} busy={busy} send={body => run(() => api(address(sec.set!.path), { method: sec.set!.method, body }), 'Saved')} /> : null;
+  const form = (row: Row | null) => sec.set ? <SetForm set={sec.set} row={row} busy={busy} send={body => run(() => api(address(sec.set!.path), { method: sec.set!.method, body }), 'Saved successfully.')} /> : null;
   return <>
     {msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null}
     {can && sec.set && !sec.set.keep ? form(null) : null}

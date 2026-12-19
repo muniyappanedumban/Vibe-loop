@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { named, PaperHistory } from '../PaperHistory';
 
 type Row = { creatorId: string; handle: string; status: 'pending' | 'verified' | 'rejected'; legalName: string; pan: string;
   bank: { account: string; ifsc: string } | null; vpa: string | null; note: string; at: number; reviewedAt: number | null };
@@ -14,6 +15,7 @@ export function KycDesk() {
   const list = useApi<Row[]>(`/admin/kyc?status=${status}`); const settings = useApi<{ required: boolean }>('/admin/kyc/settings');
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const decide = async (r: Row, s: 'verified' | 'rejected') => {
+    if (!await named()) { setMsg('Not decided: write your name first.'); return; }
     setBusy(r.creatorId); setMsg(null);
     try { await api(`/admin/kyc/${r.creatorId}`, { method: 'POST', body: { status: s, note: notes[r.creatorId] ?? '' } }); setMsg(`${r.handle}: ${s}`); list.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(null); }
@@ -41,8 +43,9 @@ export function KycDesk() {
                     <button className="btn sm ghost" disabled={busy === r.creatorId || (notes[r.creatorId] ?? '').trim().length < 3} onClick={() => decide(r, 'rejected')}>Reject</button>
                   </div>) : <span className="small muted">by staff · {when(r.reviewedAt)}</span>}</td>
               </tr>))}</tbody></table>)}
-        <p className="muted small">PAN, account numbers and UPI ids are stored encrypted and only ever shown masked. Every decision is in Change history.</p>
+        <p className="muted small">PAN, account numbers and UPI ids are stored encrypted and only ever shown masked. Every decision is kept below. PAN is needed, and a bank account or a UPI id.</p>
       </Card>
+      <PaperHistory />
     </div>
   );
 }

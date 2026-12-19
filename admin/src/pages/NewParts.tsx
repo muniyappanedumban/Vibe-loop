@@ -1,9 +1,10 @@
+import { sure } from '../Ask';
 // The new parts people asked for (owner, 16 Dec): one card with every switch, who may use each, one person, limits, and one stop for all of them.
 // It changes the same switches as the Switch desk; nothing is stored here.
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
-import { ask } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { GROUPS, NEW_PARTS, PHONES, onNow, ruleOf, waitsFor, whoLine, whoOf, whoProblem, type Row, type Rule, type Who } from '../newParts';
 
@@ -21,20 +22,20 @@ export function WhoForm({ row, busy, save, close }: { row: Row; busy: boolean; s
     {zones.data && Object.keys(zones.data).length ? <p><b>Only in these zones</b> <span className="muted small">(none ticked: all of India. A zone holds its states.)</span><br />{Object.entries(zones.data).map(([id, z]) => box(id, z.name, full.regions.includes(id), v => setW({ ...full, regions: v ? [...full.regions, id] : full.regions.filter(x => x !== id) })))}</p> : null}
     <p><label>Only in these cities <input value={full.cities} disabled={busy} placeholder="All, or: chennai, madurai" style={{ minWidth: 260 }} onChange={e => setW({ ...full, cities: e.target.value })} /></label></p>
     {bad ? <p role="alert">{bad}</p> : null}
-    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn" disabled={busy || !w || !!bad} onClick={() => save(ruleOf(full, was), was)}>Review and save</button><button className="btn ghost" disabled={busy} onClick={close}>Close</button><a className="btn ghost" href={`#/switchdesk?q=${row.id}`}>States, districts and more</a></div></div>;
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><button className="btn" disabled={busy || !w || !!bad} onClick={() => save(ruleOf(full, was), was)}>Save</button><button className="btn ghost" disabled={busy} onClick={close}>Close</button><a className="btn ghost" href={`#/switchdesk?q=${row.id}`}>States, districts and more</a></div></div>;
 }
 
 export function NewPartsCard() {
   const { Card } = KIT; const q = useApi<{ items: Row[] }>('/admin/features/center'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
   const rows = q.data?.items ?? []; const live = onNow(rows);
   const save = async (what: string, run: (reason: string) => Promise<unknown>) => {
-    const reason = await ask(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
+    const reason = await noted(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
     if (reason === null) { setMsg('Cancelled: nothing was changed.'); return; }
     if (!reasonOk(reason)) { setMsg('Not saved: write a reason of 5 characters or more.'); return; }
-    setBusy(true); try { await run(reason.trim()); setMsg('Saved. People see it within a minute.'); } catch (e) { setMsg(e instanceof ApprovalPending ? 'Waiting for a second person to approve it.' : `Not saved: ${(e as Error).message}`); } finally { q.reload(); setBusy(false); }
+    setBusy(true); try { await run(reason.trim()); setMsg('Saved successfully.'); } catch (e) { setMsg(e instanceof ApprovalPending ? 'Waiting for a second person to approve it.' : `Not saved: ${(e as Error).message}`); } finally { q.reload(); setBusy(false); }
   };
   const put = (k: string, on: boolean, reason: string) => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on, reason } });
-  const stop = () => save(`Turn off all ${live.length} new features that are on, for everyone.`, async reason => { for (const k of live) await put(k, false, reason); });
+  const stop = async () => { if (!await sure(`Turn off all ${live.length} new features that are on, for everyone?`)) return; await save(`Turn off all ${live.length} new features that are on, for everyone.`, async reason => { for (const k of live) await put(k, false, reason); }); };
   return <Card title="New features">
     <p className="muted">Each starts off. When one is on, a person can still switch it off for themselves. Nothing people made is deleted when you turn one off.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}

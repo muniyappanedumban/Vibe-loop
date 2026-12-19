@@ -80,6 +80,9 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a post card for a story (reposts.py, vibeloop2): the author is named only through card_post, which refuses a removed, private, blocked, 18+ or early post and one whose author turned reposts off": ["GET /sparks/cards/{pid}"],
+    "a business's own website page (biz_webpage.py, vibeloop9): the name is a campaign's, its own ad, not a person's; only the business signed in reads it": [
+        "DELETE /org/web-page/send", "GET /org/web-page", "POST /org/web-page/again/{n}", "POST /org/web-page/send", "PUT /org/web-page"],
     "my own payments and their bills (transactions.py, vibeloop9): the one name is the caller's own, on their own bill; somebody else's id gets 404": ["GET /me/transactions/{tid}", "GET /me/transactions/{tid}/file"],
     "home services, vibeloop8: a helper is a store named by its own name, and helper() refuses one whose owner is gone, suspended or has blocked the person (seller_gone); the customer is named only by shop_book.view, after gone_for, and never in a request": [
         "GET /home/bookings/{bid}", "GET /home/bookings/{bid}/pass", "GET /home/bookings/{bid}/receipt", "GET /home/helpers", "GET /home/helpers/{sid}", "GET /home/now", "GET /home/start", "GET /home/stores/{sid}", "POST /home/any", "POST /home/any/price", "POST /home/bookings/{bid}/{step}", "POST /home/helpers/{sid}/book", "POST /home/requests/{bid}/{word}", "PUT /home/stores/{sid}"],

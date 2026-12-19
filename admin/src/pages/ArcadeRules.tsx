@@ -10,7 +10,7 @@ export const minutesOk = (v: string) => v === '' || (/^\d+$/.test(v) && +v >= 5 
 export function ArcadeRules() {
   const { Card } = KIT; const q = useApi<Rules>('/admin/games/arcade'); const [min, setMin] = useState(''); const [adult, setAdult] = useState<string[]>([]); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) { setMin(q.data.minutesADay == null ? '' : String(q.data.minutesADay)); setAdult(q.data.adultsOnly); } }, [q.data]);
-  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/games/arcade', { method: 'PUT', body: { minutesADay: min === '' ? null : +min, adultsOnly: adult, reason: why.trim() } }); setMsg('Saved.'); setWhy(''); q.reload(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/games/arcade', { method: 'PUT', body: { minutesADay: min === '' ? null : +min, adultsOnly: adult, reason: why.trim() } }); setMsg('Saved successfully.'); setWhy(''); q.reload(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
   return <Card title="Racing, railway and wrestling: time and age">
     <p className="muted">Three small games for one person. No money, no prizes, nobody is hurt. Each has its own switch in the list below and starts OFF.</p>
     {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : <>

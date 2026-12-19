@@ -29,7 +29,7 @@ export function TravelRoute() {
     <Card title="Directions inside the map" extra={<Pill tone={d.roadServer ? 'mint' : 'gray'}>{d.roadServer ? 'road server set' : 'no road server yet'}</Pill>}>
       <p className="note">Directions for all of India come from your own road server, on open map data. This is optional: while it is empty, Directions open the phone's own map app. It doesn't know live traffic.</p>
       {d.roadServerFixed ? <p className="note">The address is set on the server itself, so there is no box here.</p> : <div className="row"><label>Address of your road server (optional) <input placeholder="https://" maxLength={200} value={road ?? d.roadServerUrl} disabled={busy} onChange={e => setRoad(e.target.value.trim())} /></label>
-        <button className="btn sm prism" disabled={busy || road === null || road === d.roadServerUrl} onClick={() => run(() => api('/admin/travel/route/server', { method: 'PUT', body: { url: road } }), road ? 'Address saved' : 'Address removed').then(ok => { if (ok) setRoad(null); })}>Save</button></div>}
+        <button className="btn sm prism" disabled={busy || road === null || road === d.roadServerUrl} onClick={() => run(() => api('/admin/travel/route/server', { method: 'PUT', body: { url: road } }), road ? 'Saved successfully.' : 'Address removed').then(ok => { if (ok) setRoad(null); })}>Save</button></div>}
       <p className="note">Use only a server of your own (Valhalla): the start and end of each trip go there.</p>
       <button className="btn sm" disabled={busy} onClick={() => run(async () => { const a = await api<{ ok: boolean; says: string }>('/admin/travel/route/test', { method: 'POST' }); if (!a.ok) throw new Error(a.says); return a.says; }, 'The road server answers')}>Test the road server</button>
     </Card>
@@ -52,7 +52,7 @@ export function TravelRoute() {
           <td><button className="btn sm ghost" disabled={busy || cars.length < 2} onClick={() => setList(cars.filter((_, n) => n !== i))}>Remove</button></td></tr>)}</tbody></table>
       <div className="row mt">
         <button className="btn sm" disabled={busy || cars.length >= 100} onClick={() => setList([...cars, { id: `v${Date.now().toString(36)}`, kind: 'car', name: '', fuel: 'petrol', per: 15, tank: 40 }])}>Add a vehicle</button>
-        <button className="btn sm prism" disabled={busy || !list || cars.some(v => v.name.trim().length < 2 || !(v.per > 0) || !(v.tank > 0))} onClick={() => saveCars(cars, 'Vehicles saved')}>Save vehicles</button>
+        <button className="btn sm prism" disabled={busy || !list || cars.some(v => v.name.trim().length < 2 || !(v.per > 0) || !(v.tank > 0))} onClick={() => saveCars(cars, 'Saved successfully.')}>Save vehicles</button>
         {list ? <button className="btn sm ghost" disabled={busy} onClick={() => setList(null)}>Undo changes</button> : null}
         {d.ownVehicles ? <button className="btn sm ghost" disabled={busy} onClick={() => saveCars([], 'The starting list is back')}>Use the starting list</button> : null}
       </div>

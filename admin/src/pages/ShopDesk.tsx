@@ -1,5 +1,6 @@
 // The Shop page (owner, 16 Dec; switch shop, OFF): every desk in one place. A desk is registered on the server (backend/app/shop_admin.py) and drawn here; this page adds
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
+import { careful, noted } from '../noted';
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, API_URL, ApprovalPending, downloadCsv, postDownload, uploadFile, useApi } from '../api';
@@ -8,6 +9,7 @@ import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
 import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 
@@ -15,11 +17,11 @@ type State = { code: string; name: string }; type District = { id: string; name:
 /** One change: ask why, send, say what happened. */
 function useSave() {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
-  const save = async (what: string, run: (reason: string) => Promise<{ said?: string } | unknown>, after?: () => void) => {
-    const reason = await askWhy(`${what}\nWhy? (5 characters or more; kept in the history)`);
+  const save = async (what: string, run: (reason: string) => Promise<{ said?: string } | unknown>, after?: () => void, plain = false) => {
+    const reason = await (plain ? noted : askWhy)(`${what}\nWhy? (5 characters or more; kept in the history)`);
     if (reason === null) { setMsg('Cancelled: nothing was changed.'); return; }
     if (!reasonOk(reason)) { setMsg('Not saved: write a reason of 5 characters or more.'); return; }
-    setBusy(true); try { const r = await run(reason.trim()) as { said?: string } | undefined; setMsg(r?.said ?? 'Saved.'); after?.(); }
+    setBusy(true); try { const r = await run(reason.trim()) as { said?: string } | undefined; setMsg(r?.said ?? 'Saved successfully.'); after?.(); }
     catch (e) { setMsg(e instanceof ApprovalPending ? 'Waiting for a second person to approve it.' : `Not saved: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   return { busy, msg, setMsg, save };
@@ -42,11 +44,12 @@ function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean;
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
+const PAPERS = ['papers', 'sellers', 'drivers', 'lift-vehicles'];      // desks that decide about papers: the name is asked once, the decisions are shown below
 type One = { title: string; link?: { page: string; name: string }; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; seen?: string; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
-  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, reason => api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }), () => { setAsk(null); r.reload(); changed(); });
+  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, async reason => { if (PAPERS.includes(desk) && !await named()) throw new Error('write your name first'); return api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }); }, () => { setAsk(null); r.reload(); changed(); });
   const top = useRef<HTMLDivElement>(null); useEffect(() => { if (r.data) top.current?.scrollIntoView({ block: 'nearest' }); }, [!r.data]);
   return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
@@ -59,7 +62,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
     {now?.fields ? <div className="mt"><table className="tbl"><tbody>{now.fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })} off={s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
       {filled.problem && Object.keys(typed).length ? <p className="small" style={{ color: 'var(--danger)' }}>{filled.problem}</p> : null}<button className={now.danger ? 'btn danger' : 'btn'} disabled={s.busy || !!filled.problem} onClick={() => go(now, filled.values)}>{now.name}</button></div> : null}
-  </Card></div>; }}</Gate>;
+  </Card>{PAPERS.includes(desk) ? <PaperHistory of={id} /> : null}</div>; }}</Gate>;
 }
 
 function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: () => void }) {
@@ -67,7 +70,7 @@ function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: (
   return <KIT.Card title="Rules"><Said msg={s.msg} />
     <table className="tbl"><tbody>{fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf(f)} off={!page.canChange || !!f.locked || s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
     {c.problem ? <p className="small" style={{ color: 'var(--danger)' }}>{c.problem}</p> : null}
-    {page.canChange ? <div className="row mt"><button className="btn" disabled={s.busy || !c.names.length || !!c.problem} onClick={() => s.save(`Change ${c.names.join(', ')}.`, reason => api(path, { method: 'PUT', body: { values: c.values, reason } }), () => { setTyped({}); reload(); })}>Review and save</button><button className="btn ghost" disabled={s.busy || !Object.keys(typed).length} onClick={() => setTyped({})}>Undo changes</button></div> : null}
+    {page.canChange ? <div className="row mt"><button className="btn" disabled={s.busy || !c.names.length || !!c.problem} onClick={() => s.save(`Change ${c.names.join(', ')}.`, reason => api(path, { method: 'PUT', body: { values: c.values, reason } }), () => { setTyped({}); reload(); }, !careful(`${path} ${c.names.join(' ')}`))}>Save</button><button className="btn ghost" disabled={s.busy || !Object.keys(typed).length} onClick={() => setTyped({})}>Undo changes</button></div> : null}
   </KIT.Card>;
 }
 
@@ -128,7 +131,7 @@ function Switches() {
       return rows.length ? <table className="tbl"><tbody>{groups.map(g => [<tr key={g}><th colSpan={3} scope="colgroup" style={{ textAlign: 'left' }}>{g}</th></tr>, ...rows.filter(x => x.group === g).map(x => { const row = c.data!.items.find(i => i.id === x.key); const who = whoLine(row?.rule);
         return [<tr key={x.key}><td><b>{x.name}</b><br /><span className="muted small">{x.line}{x.on && !main ? ' Waiting for: Shop.' : ''}</span></td>
           <td>{row ? <button className="btn sm ghost" aria-expanded={open === x.key} aria-label={`Who may use ${x.name}: ${who}`} onClick={() => setOpen(open === x.key ? null : x.key)}>{who}</button> : null}</td>
-          <td><Switch on={x.on} label={x.name} busy={s.busy} go={() => s.save(`Turn ${x.on ? 'off' : 'on'}: ${x.name}.`, reason => api(`/admin/features/center/${x.key}/switch`, { method: 'PUT', body: { on: !x.on, reason } }), reload)} /></td></tr>,
+          <td><Switch on={x.on} label={x.name} busy={s.busy} go={() => s.save(`Turn ${x.on ? 'off' : 'on'}: ${x.name}.`, reason => api(`/admin/features/center/${x.key}/switch`, { method: 'PUT', body: { on: !x.on, reason } }), reload, !careful(`${x.key} ${x.name}`))} /></td></tr>,
         open === x.key && row ? <tr key={x.key + '-who'}><td colSpan={3}><WhoForm row={row} busy={s.busy} close={() => setOpen(null)} save={(rule, was) => s.save(`Who may use ${x.name}: ${whoLine(rule)}.`, reason => api(`/admin/features/center/${x.key}`, { method: 'PUT', body: { rule, was, reason } }), reload)} /></td></tr> : null]; })])}</tbody></table> : <p className="muted">Nothing found.</p>; }}</Gate>
     <p className="note"><a href="#/accessdesk">One person</a></p></Card>;
 }

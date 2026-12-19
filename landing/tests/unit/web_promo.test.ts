@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { cleanPromo, ownPictures } from '../../src/components/WebPromo';
+import { cleanPromo, cleanPromos, ownPictures } from '../../src/components/WebPromo';
 
 describe('Campaign Mirror on the public site', () => {
   it('draws nothing without a labelled campaign', () => {
     for (const d of [null, {}, { item: null }, { item: { title: 'x' } }, { item: { title: ' ', label: 'Sponsored' } }]) expect(cleanPromo(d)).toBeNull();
+  });
+  it('every banner that is on, in order and once; an older server sends one', () => {
+    const i = (id: string, t = id) => ({ id, label: 'Promoted · Shop', title: t });
+    expect(cleanPromos({ item: i('a'), items: [i('b'), i('a'), i('b'), i('c', ' ')] }).map(p => p.id)).toEqual(['b', 'a']);
+    expect(cleanPromos({ item: i('a') }).map(p => p.id)).toEqual(['a']); expect(cleanPromos({ item: null, items: [] })).toEqual([]); expect(cleanPromos(null)).toEqual([]);
   });
   it('keeps the label and only an https button', () => {
     const i = { id: 'p', label: 'Sponsored · Shop', title: 'Hi', text: 't', cta: { label: 'Go', url: 'javascript:alert(1)' } };

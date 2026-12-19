@@ -14,6 +14,7 @@ import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { LOOKS, lookOf, SLIDE, SLIDE_PX, STORY_TEXT_MAX } from '../lib/designKinds';
 import { comicOf, leftOut, PLACES, quizOf, STORY_KINDS, storyPages, wasCut, type Place, type StoryKind } from '../lib/storyKinds';
 import { MapVideo } from '../components/MapVideo';
+import { PostCard } from '../components/PostCard';
 import { Story3D } from '../components/Story3D';
 import { StoryQuizPlay } from '../components/StoryQuizPlay';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
@@ -71,12 +72,15 @@ export function StoryMaker({ navigation, route }: any) {
       else show(e?.message ?? 'Not saved. Please try again.', 'err');
     } finally { setBusy(false); }
   };
+  const cardOn = useFeature('postCards'); const [card, setCard] = useState(!!route?.params?.card); useEffect(() => { if (route?.params?.card) setCard(true); }, [route?.params?.card]);      // a post as a card for a story (17 Dec)
+  const cardChip = cardOn ? <Chip label={$t(K + 'kind_card', 'Post card')} active={card} onPress={() => { if (!busy) setCard(!card); }} /> : null;
+  if (card && cardOn) return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'card_title', 'Post card')} sub={$t(K + 'card_sub', 'A post or your own words as a picture for your story.')} /><PostCard key={String(route?.params?.card?.of ?? '')} start={route?.params?.card} show={show} navigation={navigation} /></Screen>{toast}</View>;
   if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Story maker')} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Story maker')} /><Text style={T.small}>{$t(K + 'off', "The story maker isn't available right now.")}</Text></Screen>;
   const may = counted.current || canMake(mine); const stop = busy || !slides.length || !may || !!ask;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Story maker')} sub={st?.raji?.story ? $t(K + 'sub_raji', 'Your words, made into pictures. RAJI drafts only when you ask.') : $t(K + 'sub', 'Your own words, made into pictures. Nothing is written for you.')} />
-    {kinds.length > 1 || filmOn || threeOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={!film && !three && kind === k} onPress={() => { if (!busy) { setFilm(false); setThree(false); setKind(k); } }} />)}{filmOn ? <Chip label={$t('app.screens.StoryMaker.kind_flight', 'Map video')} active={film && !three} onPress={() => { if (!busy) { setFilm(true); setThree(false); } }} /> : null}{threeOn ? <Chip label={$t('app.screens.StoryMaker.kind_3d', '3D story')} active={three} onPress={() => { if (!busy) { setThree(true); setFilm(false); } }} /> : null}</View> : null}
+    {kinds.length > 1 || filmOn || threeOn || cardOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={!film && !three && kind === k} onPress={() => { if (!busy) { setFilm(false); setThree(false); setKind(k); } }} />)}{cardChip}{filmOn ? <Chip label={$t('app.screens.StoryMaker.kind_flight', 'Map video')} active={film && !three} onPress={() => { if (!busy) { setFilm(true); setThree(false); } }} /> : null}{threeOn ? <Chip label={$t('app.screens.StoryMaker.kind_3d', '3D story')} active={three} onPress={() => { if (!busy) { setThree(true); setFilm(false); } }} /> : null}</View> : null}
     {three && threeOn ? <Story3D key={String(route?.params?.scene3d?.ask ?? '')} navigation={navigation} start={route?.params?.scene3d} show={show} sounds={sounds} myId={myId} /> : film && filmOn ? <MapVideo navigation={navigation} start={route?.params?.mapVideo} show={show} sounds={sounds} myId={myId} /> : <>
     {st?.raji?.story ? <RajiDraft tool="story" hint={$t(K + 'raji_hint', 'What the story is about, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as my story')} use={t => setText(t.slice(0, STORY_TEXT_MAX))} /> : null}
     <Text style={[T.small, { marginBottom: S.sm }]}>{HINT[kind]()}</Text>

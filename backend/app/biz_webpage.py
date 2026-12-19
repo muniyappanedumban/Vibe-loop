@@ -121,6 +121,7 @@ def _json(db: Session, adv: A.Advertiser) -> dict:
     live = v.get("live"); about = B.mine(db, adv.id)
     return {"name": adv.business_name, "shown": about["on"], "state": v.get("state") or ("live" if live else "empty"), "reason": v.get("reason"), "publishAt": v.get("publishAt"),
             "draft": v.get("draft") or live or PageIn(about=about["about"]).model_dump(), "live": live, "next": v.get("next"), "path": f"/b/{(live or {}).get('word') or adv.id}",
+            "ads": [{"name": c.name, "path": f"/b/{(live or {}).get('word') or adv.id}/ad/{c.id}"} for c in B.ad_pages(db, adv.id, M.now_ms())] if live and about["on"] else [],      # a page for each running campaign
             "old": [{"n": i, "until": x["until"], "title": x["page"].get("title") or adv.business_name} for i, x in enumerate(v.get("old") or [])],
             "visits": [{"day": d, "n": days.get(d, 0)} for d in last]}
 

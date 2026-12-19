@@ -1,10 +1,11 @@
 /* Main switches (owner 13 Dec): the six whole-product switches on one card at the top of the dashboard. Reads and writes
    /admin/main-switches (backend main_switches.py), which changes the switch that already exists for each: nothing is stored twice.
    Turning one off asks first; every change needs a reason and is kept in the audit log. */
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { ask, sure } from '../Ask';
+import { sure } from '../Ask';
 
 import { switchNote, type MainSwitch } from '../mainSwitchNote';
 
@@ -16,12 +17,12 @@ export function MainSwitches() {
   const flip = async (s: MainSwitch) => {
     const on = !(s.on || s.heldOff);
     if (!on && !await sure(`Turn off ${s.label}? ${s.offMeans} It stays off for everyone until it is turned on here again.`)) return;
-    const r = await ask(`Reason for turning ${s.label} ${on ? 'on' : 'off'} (kept in the audit log)`); const reason = (r ?? '').trim();
+    const r = await noted(`Reason for turning ${s.label} ${on ? 'on' : 'off'} (kept in the audit log)`); const reason = (r ?? '').trim();
     if (reason.length < 5) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
     setBusy(true); setMsg(null);
     try {
       const a = await api<Partial<MainSwitch> & { pending?: unknown }>(`/admin/main-switches/${s.key}`, { method: 'PUT', body: { on, reason } });
-      setMsg(a.key ? `${s.label} is now ${a.on ? 'on' : 'off'}.` : `${s.label}: the change is waiting for a second person to approve it.`); q.reload();
+      setMsg(a.key ? `Saved successfully. ${s.label} is now ${a.on ? 'on' : 'off'}.` : `${s.label}: the change is waiting for a second person to approve it.`); q.reload();
     } catch (e) { setMsg(`${s.label} was not changed: ${e instanceof Error ? e.message : 'the server refused'}`); } finally { setBusy(false); }
   };
   return <Card title="Main switches">
