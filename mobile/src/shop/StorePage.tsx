@@ -1,5 +1,6 @@
 // A store as people see it: what it sells, when it is open, how to reach it (server: GET /shop/stores/{id}, /shop/search?store=).
 import { moduleOfStore, TourSpot, useTourModule } from '../components/Tour';
+import { ShopBar } from '../screens/shop/ShopBar';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
@@ -8,7 +9,7 @@ import * as Clipboard from 'expo-clipboard';
 import { MapPreview } from '../components/LocationPicker';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
-import { t as $t, useSwitch } from '../lib/config';
+import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
 import { showUrl } from '../lib/showUrl';
@@ -28,6 +29,7 @@ export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${enco
 export function ShopStorePage({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), book = useSwitch('shopBookings'), dine = useSwitch('dineIn'); const s = useLoad<Seen>(id && on ? () => keep.seen(id) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Card1[]>([]), [next, setNext] = useState<string | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(false); const { toast, show } = useToast();
   useEffect(() => { const t = setTimeout(() => setAsk(q.trim()), 350); return () => clearTimeout(t); }, [q]); const find = (cursor?: string | null) => call<{ items: Card1[]; total: number; next: string | null }>('GET', `/shop/search?store=${encodeURIComponent(id)}${ask ? `&q=${encodeURIComponent(ask)}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+  const compact = useFeature('lookCompact');      // the shop's own bar with cart and orders, only in the compact look (OFF = today)
   useTourModule(route?.name ?? null, moduleOfStore(s.v?.kind));      // a food or daily-needs store shows the Food or Quick store tour (appTour, OFF)
   const p = useLoad(id && on ? () => find() : null, [id, on, ask]); useEffect(() => { setMore([]); setNext(p.v?.next ?? null); }, [p.v]); if (!on) return <Off title={$t(K + 'store', 'Store')} />;
   const v = s.v, items = [...(p.v?.items ?? []), ...more]; const chat = async () => { if (busy) return; setBusy(true); try { const r = await call<{ convId: string }>('POST', `/shop/stores/${encodeURIComponent(id)}/chat`, {}); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
@@ -44,5 +46,5 @@ export function ShopStorePage({ navigation, route }: any) {
       {next ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Chip label={$t(K + 'more', 'Show more')} onPress={() => find(next).then(r => { setMore(m => [...m, ...r.items]); setNext(r.next); }).catch(() => {})} /></View> : null}</Section>
     {v.siteUrl || v.appUrl ? <Section title={$t(K + 'p_own', 'Their own pages')}><Card>{v.siteUrl ? <Row icon="globe" title={hostOf(v.siteUrl)} sub={$t(K + 'p_site', 'Website')} onPress={() => out(v.siteUrl!)} /> : null}{v.appUrl ? <Row icon="link" title={hostOf(v.appUrl)} sub={$t(K + 'p_app', 'App')} onPress={() => out(v.appUrl!)} /> : null}</Card></Section> : null}
     <Section title={$t(K + 'p_where', 'Where and when')}><Card>{v.address ? <Text style={T.body}>{v.address}</Text> : null}{v.lat != null && v.lng != null ? <View style={{ marginVertical: S.md }}><MapPreview lat={v.lat} lng={v.lng} name={v.name} /></View> : null}{hourLines(v.hours ?? {}).map(h => <View key={h.days.join()} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={T.small}>{DAYWORD(h.days)}</Text><Text style={[T.small, { color: C.ink }]}>{h.times}</Text></View>)}</Card></Section>
-    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}</Screen>{toast}</View>;
+    <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }

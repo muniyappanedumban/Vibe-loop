@@ -6,6 +6,7 @@ import { useNavigation, useNavigationState } from '@react-navigation/native';
 import { OwnBar } from '../../navigation/SkylineTabBar';
 import { useSkyline } from '../../theme/skylineHooks';
 import { useShop } from '../../shop/api';
+import { TourSpot } from '../../components/Tour';
 import { t as $t } from '../../lib/config';
 
 type K = 'home' | 'kinds' | 'wish' | 'cart' | 'orders';
@@ -29,11 +30,12 @@ const PLACES: { k: K; route: string; word: string; plain: string }[] = [
   { k: 'orders', route: 'ShopOrders', word: 'app.shop.bar_orders', plain: 'My orders' },
 ];
 
-export function ShopBar() {
+/** tour: the store's tour module (food or quickstore); its orders or cart icon is marked for that tour's step. */
+export function ShopBar({ tour }: { tour?: string | null } = {}) {
   const navigation = useNavigation<any>(); const sky = useSkyline('glow'); const cart = useShop(s => s.cart);
   const now = useNavigationState(s => s?.routes?.[s.index]?.name);
   if (!sky) return null;
   return <OwnBar sky={sky} make={{ label: $t('app.shop.bar_search', 'Search the shop'), onPress: () => navigation.navigate('ShopSearch') }}
     items={PLACES.map(p => ({ key: p.route, label: $t(p.word, p.plain), focused: now === p.route, badge: p.k === 'cart' ? cart : 0,
-      iconEl: (color: string, size: number) => <ShopIcon k={p.k} color={color} size={size} />, onPress: () => navigation.navigate(p.route) }))} />;
+      iconEl: (color: string, size: number) => { const icon = <ShopIcon k={p.k} color={color} size={size} />; const spot = tour === 'food' && p.k === 'orders' ? 'food.orders' : tour === 'quickstore' && p.k === 'cart' ? 'quickstore.cart' : null; return spot ? <TourSpot id={spot}>{icon}</TourSpot> : icon; }, onPress: () => navigation.navigate(p.route) }))} />;
 }
