@@ -72,3 +72,12 @@ export function MoreForLess({ more, have, free, onCart, count }: { more: number;
     {onCart ? <Pressable onPress={onCart} accessibilityRole="button" style={{ backgroundColor: CORAL, borderRadius: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(11) }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(12.5) }}>{count ? $t('app.warm.cart_n', 'Cart · {n}').replace('{n}', String(count)) : $t('app.warm.cart', 'Cart')}</Text></Pressable> : null}
   </View>;
 }
+
+/** Worth it ring (round D): how full = the real average out of five from people's reviews; empty when nobody rated yet. */
+export function ScoreRing({ value, of = 5, size = 56, label }: { value: number | null; of?: number; size?: number; label: string }) {
+  const w = useWarm(); const r = (size - 8) / 2, len = 2 * Math.PI * r, part = value === null ? 0 : Math.max(0, Math.min(1, value / of));
+  return <View accessibilityRole="image" accessibilityLabel={label} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <Svg width={size} height={size} style={{ position: 'absolute' }}><Circle cx={size / 2} cy={size / 2} r={r} stroke={w.line} strokeWidth={6} fill="none" />
+      <Circle cx={size / 2} cy={size / 2} r={r} stroke={CORAL} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={`${len * part} ${len}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} /></Svg>
+    <Text style={{ color: w.ink, fontWeight: '800', fontSize: size / 4 }}>{value === null ? '–' : value.toFixed(1)}</Text></View>;
+}
