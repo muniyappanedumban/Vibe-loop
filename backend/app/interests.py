@@ -136,6 +136,7 @@ def put_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends
         for n in (i.names or {}).values(): by_name[n.lower()] = i.id
     picks: dict[str, Pick] = {}
     for x in b.interests:
+        if isinstance(x, str) and not 0 < len(x) <= 40: raise HTTPException(400, "Use an interest of 1-40 characters")  # Pick() here would be a 500
         p = Pick(id=x) if isinstance(x, str) else x
         iid = p.id if p.id in allowed else by_name.get(p.id.lower())
         if not iid: raise HTTPException(400, f"Unknown interest: {p.id}")
