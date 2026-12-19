@@ -17941,5 +17941,7 @@
   "app.shop.alert_at": "Alert at {p}",
   "app.shop.alert_remove": "Tap to remove",
   "app.shop.alert_below": "Tell me when it costs (₹)",
-  "app.shop.alert_set": "Set alert"
+  "app.shop.alert_set": "Set alert",
+  "app.screens.Trips.my_tickets": "My tickets",
+  "app.screens.Trips.my_tickets_sub": "Tickets, stays and refunds in one place"
 }

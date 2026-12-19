@@ -88,7 +88,7 @@ export const APP_SCREENS: string[] = [
   'StudyNotesExchange', 'StudySprint', 'Subscription', 'SunriseNotes', 'SupportTicket', 'SupporterInvite', 'SwipeSplit', 'Tasks',
   'ThankYouStories', 'ThoughtChain', 'ThrowbackThursday', 'TimeBox', 'TimeLockPolls', 'TimeZoneBoard', 'Timers', 'Today', 'TongueSwap',
   'TopicPage', 'TownRoom', 'Towns', 'TrailNew', 'TrailView', 'Trails', 'Transaction', 'Transactions', 'TravelGuide', 'TravelHome',
-  'TravelItem', 'TravelList', 'TravelListings', 'TravelPlace', 'TravelRequests', 'TravelSettings', 'TrialVideos', 'Trip', 'TripCost',
+  'TravelItem', 'TravelList', 'TravelListings', 'TravelPlace', 'TravelRequests', 'TravelSettings', 'TrialVideos', 'Trip', 'TripCost', 'TripTickets',
   'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'TwoTruthsGame', 'TwoTruthsRound', 'Vault', 'VaultTab', 'VibeArchive', 'VibeBridge',
   'VibeCapsules', 'VibeCircle', 'VibeControl', 'VibeFlow', 'VibeId', 'VibeMarket', 'VibeMeter', 'VibePulse', 'VibeSafe', 'VibeSphere',
   'VibeStage', 'VibeSwap', 'VibeTrace', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderList', 'WanderListEdit',

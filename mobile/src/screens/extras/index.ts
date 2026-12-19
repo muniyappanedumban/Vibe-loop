@@ -503,6 +503,8 @@ import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (my
 Object.assign(ADDON_SCREENS, { MyDayRaji });
 import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
 Object.assign(ADDON_SCREENS, { TripCost });
+import { TripTickets } from '../TripTickets';      // My tickets + refunds (travelTickets, OFF)
+Object.assign(ADDON_SCREENS, { TripTickets });
 import { WaysToGo } from '../WaysToGo';      // ways to go between two places, no key (travelGo, OFF)
 Object.assign(ADDON_SCREENS, { WaysToGo });
 import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
