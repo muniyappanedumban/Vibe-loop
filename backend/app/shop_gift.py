@@ -76,7 +76,8 @@ def buy(b: GiftIn, u: M.User = Depends(write_limit("shop")), db: Session = Depen
     to = u
     if b.to:
         to = db.scalar(select(M.User).where(func.lower(M.User.handle) == b.to.lstrip("@").lower()))
-        if not to or to.id == u.id: raise HTTPException(404, "Nobody with that @ID")
+        from .leaving import gone_for
+        if not to or to.id == u.id or gone_for(u, to): raise HTTPException(404, "Nobody with that @ID")      # a person who left or is hidden from u: the same 404
         from .kvutil import kv_lock
         r = kv_lock(db, "shop_gift_sent", u.id); day = M.now_ms() // DAY; v = r.value or {}; n = v.get("n", 0) if v.get("day") == day else 0
         if n >= _rule(db, "giftPerDay"): raise HTTPException(429, "That's the most gift cards for today")
