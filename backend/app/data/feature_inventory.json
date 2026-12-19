@@ -5019,5 +5019,19 @@
     "category": "future",
     "place": "Earnings",
     "status": "development"
+  },
+  "trackLinks": {
+    "name": "Order tracking links",
+    "purpose": "Let someone follow an order without signing in",
+    "category": "utility",
+    "place": "Shop",
+    "status": "development"
+  },
+  "dispatchPlus": {
+    "name": "Dispatch desk",
+    "purpose": "Nearest driver, reassign, batches, manual assign",
+    "category": "utility",
+    "place": "Admin",
+    "status": "development"
   }
 }

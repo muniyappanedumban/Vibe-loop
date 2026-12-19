@@ -312,6 +312,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "story3d_guest": (60, 3600),    # POST /invitation/{token}/reply and /report: guests of one house or hall behind one address
     "web_promo":    (120, 60),      # GET /public/promos/web: the public site asks once a page load
     "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
+    "track_link":   (60, 60),       # GET/POST /t/{token}: an order's tracking link (track_links.py); passwords can't be tried in bulk
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 

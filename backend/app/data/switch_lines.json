@@ -4335,5 +4335,13 @@
   "shopLoyalty": {
     "line": "Buyers earn points on delivered orders and spend them at stores that take points. Admin sets the rate, cap and how long they last.",
     "name": "Shop: Loyalty points"
+  },
+  "trackLinks": {
+    "line": "Buyers share a link to follow an order. It ends by itself, can be taken back and may ask a password. Never shows a phone or address.",
+    "name": "Shop: Tracking links"
+  },
+  "dispatchPlus": {
+    "line": "Shop team gives deliveries to the nearest free driver, moves a job before pickup and sends one store's orders together.",
+    "name": "Shop: Dispatch desk"
   }
 }
