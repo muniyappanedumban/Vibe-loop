@@ -1,3 +1,4 @@
+import { NightBand, useNight } from './night/NightKit';
 import { clockTime, date } from '../lib/locale';
 import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
@@ -63,7 +64,9 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
-export function CTop({ title, sub, right, onTitleLongPress }: { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void }) {
+type TopProps = { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void };
+export function CTop(p: TopProps) { const night = useNight(); return night ? <NightBand title={p.title} sub={p.sub} right={p.right} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />; }
+function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
   const simple = useSimple();
@@ -85,7 +88,9 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   );
 }
 export function CHeader({ title, sub, right, mark, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; mark?: React.ReactNode }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion(); const sky = useSkyline('hush');
+  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion(); const sky = useSkyline('hush'); const night = useNight();
+  // Approved C/D look (owner 19 Dec): the header is a band of sky with white words.
+  if (night) return <NightBand title={shown} sub={sub ? lexText(sub) : undefined} mark={mark} right={right} onBack={onBack || nav.canGoBack() ? (onBack ?? (() => nav.goBack())) : undefined} />;
   // R190 full rebuild (Hush): the kit's header shape. Round quiet back button, title left in the heading face, note under it.
   if (sky) return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }}>
