@@ -94,6 +94,8 @@ const P: Record<IconName, (c: string) => React.ReactNode> = {
 const LINE_ONLY = new Set<IconName>(['indiaFlag', 'hogenakkal', 'check', 'back', 'chevron', 'undo', 'redo', 'link', 'fingerprint', 'trash', 'download', 'live', 'plus', 'close', 'pause', 'hash', 'chart', 'wave', 'wand', 'text', 'scissors', 'more', 'graph']);
 const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
+/** An icon name the admin typed (moduleRules): only one of ours is drawn. */
+export const isIconName = (n: string): n is IconName => Object.prototype.hasOwnProperty.call(P, n);
 export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const clean = useFeature('lookCompact');      // owner 19 Dec: modern clean line icons, no haze, one stroke (lookCompact OFF = today)

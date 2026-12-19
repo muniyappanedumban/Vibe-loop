@@ -3748,6 +3748,10 @@
     "name": "Return pickup and restock",
     "line": "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine."
   },
+  "moduleRules": {
+    "name": "Rules and hours of each part",
+    "line": "Rules, name, icon and open hours of each part, set by the admin in English, Tamil and Hindi; people open them by the Rules icon."
+  },
   "shopGifts": {
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
