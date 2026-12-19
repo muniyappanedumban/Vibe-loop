@@ -59,7 +59,10 @@ def open_at(db: Session, part: str, state: str | None, district: str | None) -> 
 def limits(db: Session, service: str, state: str | None, district: str | None) -> dict | None:
     """{start, least, most} in paise (least and most for each km), or None: not set, so this kind isn't there."""
     v = next((x[service] for x in _near(_kv(db, PRICES), state, district) if service in x), None)
-    return v if isinstance(v, dict) and all(isinstance(v.get(k), int) for k in ("start", "least", "most")) else None
+    v = v if isinstance(v, dict) and all(isinstance(v.get(k), int) for k in ("start", "least", "most")) else None
+    for f in LIMITS: v = f(db, service, state, district, v) if v else v      # vibeloop6 (lift_rides): busy hours raise "most"
+    return v
+LIMITS: list = []
 def money():
     """vibeloop5's lift_money: person_fee(db, u, service, price, state, district) -> {amount, gst} or None (not set); driver_why(db, uid, vehicle) -> reason or None; start_pay(db, u, o) -> dict. None: not there, so nothing can be booked."""
     try: from . import lift_money; return lift_money
