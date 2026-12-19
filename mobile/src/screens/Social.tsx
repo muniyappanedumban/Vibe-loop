@@ -1,4 +1,5 @@
 import { payTitle, usePayShown } from '../lib/payShown';
+import { SideTiles } from '../components/SideTiles';
 import { useReduceMotion } from '../lib/motion';
 import { storyRoom } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
@@ -599,7 +600,7 @@ export function Home({ navigation }: any) {
         </TopBtnCap.Provider>
       </View>
       <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
-      {ownTop}{simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} />{catchMe}<HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
+      {ownTop}<SideTiles navigation={navigation} />{simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} />{catchMe}<HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>
         : <><OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />{bits.blinks}{catchMe}{bits.tabs}</>}</Mo>}
