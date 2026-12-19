@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { SkyTop } from '../lift/look';
 import { MoreTools } from '../components/MoreTools';
 import { DeletedRow, LinksRow, NewPartsRow } from './MoreParts';
 import { hushShown } from '../lib/sides';
@@ -357,7 +358,7 @@ function SettingsHubFull({ navigation }: any) {
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
-      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}><Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
+      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}>{/* redesign 19 Dec (page D-settings): the sky header, as on Settings and Pings */}<SkyTop title={$t("app.screens.Extras.settings", "Settings")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
       <SyncCard navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
       <MoreTools />
