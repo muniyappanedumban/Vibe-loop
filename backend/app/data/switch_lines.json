@@ -3749,7 +3749,7 @@
   },
   "moduleRules": {
     "name": "Rules and hours of each part",
-    "line": "The admin writes the rules of each module and section in English, Tamil and Hindi, names it, picks its icon and open hours; people see them by the Rules icon."
+    "line": "Rules, name, icon and open hours of each part, set by the admin in English, Tamil and Hindi; people open them by the Rules icon."
   },
   "shopGifts": {
     "name": "Gift cards",
