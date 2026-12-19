@@ -1,3 +1,4 @@
+import { LOOP_FOR, LOOP_PATH } from './loopIconSet';
 import { useFeature } from '../lib/config';
 // Original LoopVib "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
 // a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
@@ -97,7 +98,7 @@ export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo 
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && isRtl() ? { transform: [{ scaleX: -1 }] } : undefined}>
       {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.26} /><Stop offset="1" stopColor={b} stopOpacity={0.06} /></LinearGradient></Defs> : null}
-      <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>
+      {clean && LOOP_FOR[name] ? <Path d={LOOP_PATH[LOOP_FOR[name]]} stroke={color} /> : <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>}
     </Svg>
   );
 }
