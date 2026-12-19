@@ -11,16 +11,19 @@ import { pickedFromAsset, toggleOrder } from '../lib/recentShots';
 
 export function RecentShots({ max, onAdd }: { max: number; onAdd: (f: PickedMedia[]) => void }) {
   const on = useConfig(c => (c.cfg.features as any)?.newPostRecents === true) && Platform.OS !== 'web';
-  const [items, setItems] = useState<any[]>([]); const [sel, setSel] = useState<string[]>([]);
-  useEffect(() => { if (!on) return; let live = true; (async () => {
+  const [items, setItems] = useState<any[]>([]); const [sel, setSel] = useState<string[]>([]); const [ask, setAsk] = useState(false);
+  // Phone test 19 Dec: asking on mount popped the photo AND music prompts at app start (the Create tab is mounted early). Now: only look; ask on a tap, photos and videos only.
+  const load = async (request: boolean) => {
     try { // @ts-ignore: owner-approved package
       const M: any = await import('expo-media-library/legacy');
-      let p = await M.getPermissionsAsync(); if (p.status !== 'granted') p = await M.requestPermissionsAsync();
-      if (p.status !== 'granted') return;
-      const r = await M.getAssetsAsync({ first: 30, mediaType: ['photo', 'video'], sortBy: [['creationTime', false]] });
-      if (live) setItems(r.assets ?? []);
-    } catch { /* row stays hidden */ } })(); return () => { live = false; }; }, [on]);
-  if (!on || !items.length) return null;
+      let p = await M.getPermissionsAsync(false, ['photo', 'video']);
+      if (p.status !== 'granted' && request && p.canAskAgain !== false) p = await M.requestPermissionsAsync(false, ['photo', 'video']);
+      if (p.status !== 'granted') { setAsk(p.canAskAgain !== false); return; }
+      setAsk(false); const r = await M.getAssetsAsync({ first: 30, mediaType: ['photo', 'video'], sortBy: [['creationTime', false]] }); setItems(r.assets ?? []);
+    } catch { /* row stays hidden */ } };
+  useEffect(() => { if (on) void load(false); }, [on]);
+  if (!on) return null;
+  if (!items.length) return ask ? <Btn small kind="ghost" icon="image" title="Show my recent photos" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} onPress={() => load(true)} /> : null;
   return <View style={{ marginBottom: S.sm }}>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
       {items.map(a => { const n = sel.indexOf(a.id); return <Pressable key={a.id} onPress={() => setSel(x => toggleOrder(x, a.id, max))} accessibilityRole="checkbox" accessibilityState={{ checked: n >= 0 }} accessibilityLabel={a.mediaType === 'video' ? 'Video' : 'Photo'}>
