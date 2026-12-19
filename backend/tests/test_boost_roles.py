@@ -224,7 +224,6 @@ def test_every_other_door_to_a_business_is_under_business():
         "enterprise_campaigns.py:check /ent/campaigns/check",      # Enterprise (vibeloop4): WRITE asks the company role campaigns.write; it only checks, writes nothing
         "shop_flash.py:get_flash /shop/stores/{sid}/products/{pid}/flash", "shop_flash.py:set_flash /shop/stores/{sid}/products/{pid}/flash",      # flash sale (vibeloop6): store_of / _may_sell ask the store's own role, _own the product
         "raji_hush.py:hush_find /rji/hush/find",      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
-        "raji_hush.py:hush_find /rji/hush/find",
         "shop_loyalty.py:opt_in /shop/stores/{sid}/loyalty",      # loyalty (vibeloop10): store_of with the manager right; spend reads only an open opted-in store      # RAJI in Hush (vibeloop10): reaches businesses only through search_all finders, each with its own rule
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
