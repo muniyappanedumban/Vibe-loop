@@ -39,7 +39,7 @@ export function ShopHome({ navigation }: any) {
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
-  return <ShopPage wide onRefresh={load}>
+  return <ShopPage bar wide onRefresh={load}>
     <ShopOpening coming={d?.counts.coming} />
     {warm ? <WarmHeader kind="shop" label={$t('app.shop.vibe', 'VIBE STORE')} title={$t('app.warm.shop_title', 'Everything you need, near you')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : $t('app.shop.vibe_1', 'What you see is what you pay.')} right={<CartButton navigation={navigation} />}>
       <SearchBox value={q} onChange={setQ} onGo={go} /></WarmHeader> : <>
@@ -74,7 +74,7 @@ export function ShopHome({ navigation }: any) {
 
 export function ShopKinds({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.kinds(), []); const [open, setOpen] = useState<string | null>(null);
-  return <ShopPage onRefresh={load}><Header title={$t("app.screens.shop.Find.all_kinds", "All kinds")} sub={$t("app.screens.shop.Find.open_a_kind_to_see_more", "Open a kind to see more")} right={<CartButton navigation={navigation} />} />
+  return <ShopPage bar onRefresh={load}><Header title={$t("app.screens.shop.Find.all_kinds", "All kinds")} sub={$t("app.screens.shop.Find.open_a_kind_to_see_more", "Open a kind to see more")} right={<CartButton navigation={navigation} />} />
     {state}{d && !d.length ? <><LoadState empty={$t('app.shop.no_kinds_yet', 'No kinds to choose from yet.')} /><Btn title={$t('app.shop.see_all', 'See all products')} onPress={() => navigation.navigate('ShopSearch', { q: '' })} /></> : null}
     {d?.map(k => <Card key={k.id} style={{ marginBottom: S.sm, paddingVertical: vsp(4) }}>
       <Row icon={iconOf(k.icon)} title={k.name} sub={k.count === undefined ? undefined : $t('app.shop.n_products', '{n} products').replace('{n}', num(k.count))} onPress={() => (k.children?.length && open !== k.id ? setOpen(k.id) : navigation.navigate('ShopSearch', { kind: k.id, name: k.name }))} />
