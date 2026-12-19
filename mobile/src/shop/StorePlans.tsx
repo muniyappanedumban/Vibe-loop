@@ -27,7 +27,7 @@ export function ShopPlans({ route }: any) {
   const l = useLoad(side === 'store' ? () => keep.mine().then(r => r.items.filter(s => s.role === 'owner')) : null, [side, on]); const id = String(p.id ?? p.storeId ?? pick ?? (l.v?.length === 1 ? l.v[0].id : '')); const title = $t(K + 'plan', 'Plan and level');
   if (side === 'driver') return <Screen><Header title={title} /><Plans side="driver" storeId="" /></Screen>;
   const store = l.v?.find(s => s.id === id) ?? null;
-  if (store) return <Frame id={id} page="ShopPlans" store={store} title={title} sub={store.name} right={l.v!.length > 1 && !p.id && !p.storeId ? <Chip label={$t(K + 'p_other', 'Other store')} onPress={() => setPick(null)} /> : undefined}><Plans key={id} side="store" storeId={id} /></Frame>;
+  if (store) return <Frame id={id} page="ShopPlans" store={store} title={title} sub={store.name} right={l.v!.length > 1 && !p.id && !p.storeId ? <Chip label={$t(K + 'p_other', 'Other store')} onPress={() => setPick(null)} /> : undefined}><Plans key={id} side="store" storeId={id} service={String((store as any).kind ?? '').startsWith('home_')} /></Frame>;
   return <Screen><Header title={title} /><LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && (!l.v.length || id) ? $t(K + 'p_owner', 'Only the owner of a store sees its plan.') : null} />
     {l.v && !id ? <Card><Text style={T.h3}>{$t(K + 'p_which', 'Which store?')}</Text>{l.v.map(s => <Row key={s.id} icon="shop" title={s.name} onPress={() => setPick(s.id)} />)}</Card> : null}</Screen>;
 }
@@ -38,7 +38,7 @@ const Pair = ({ name, n, strong }: { name: string; n: number; strong?: boolean }
 
 /** Started without paying: free days, or a whole sum of nothing. */
 const free = (o: PlanOffer): boolean => !!o.trialDays || (!o.cost.notSet.includes('plan') && o.cost.total === 0);
-function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string }) {
+function Plans({ side, storeId, service }: { side: 'store' | 'driver'; storeId: string; service?: boolean }) {
   const l = useLoad(() => keep.plans(side, storeId), [side, storeId]); const lv = useLoad(side === 'store' ? () => keep.level(storeId) : null, [side, storeId]); const wallet = useSwitch('shopWallet'), sold = usePayShown('shop_fee');      // not switched on: no price and no pay button; what runs stays visible
   const { toast, show } = useToast();
   const [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [pay, setPay] = useState<(PayOrder & { title: string }) | null>(null); const keys = useRef<Record<string, string>>({}); const v = l.v, now = v?.now ?? null; const mine = v?.items.find(x => x.id === now?.planId);
@@ -54,7 +54,7 @@ function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string })
   const closed = () => { const was = now?.id, until = now?.until; setPay(null); keep.plans(side, storeId).then(x => { l.set(x); if (x.now && (x.now.id !== was || x.now.until !== until)) { keys.current = {}; setOpen(null); } }).catch(() => {}); lv.load(); };
   return <><Wait v={v} err={l.err} load={l.load} />{v ? <>
     {sold ? (() => { const open1 = v.items.map(o => o.cost.lines.filter(x => ['first', 'checking', 'opening'].includes(x.kind) && !x.notSet).reduce((t, x) => t + x.gross, 0)).find(n => n > 0) ?? 0;
-      return open1 && !now ? <View style={{ marginBottom: S.md }}><VerifyCard kind={side} amount={open1} /></View> : null; })() : null}
+      return open1 && !now ? <View style={{ marginBottom: S.md }}><VerifyCard kind={service ? 'service' : side} amount={open1} /></View> : null; })() : null}
     {v.mayOpen ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'p_first', 'One thing first')}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.mayOpen}</Text></Card> : null}
     <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}><Text style={[T.h2, { flex: 1 }]}>{now ? now.name : $t(K + 'plan_none', 'No plan yet')}</Text>{now ? <Tag label={STATE(now.state)} color={now.state === 'grace' ? C.warn : undefined} /> : null}</View>
       {now ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_until', 'Until {d}').replace('{d}', day(now.until))}</Text> : null}

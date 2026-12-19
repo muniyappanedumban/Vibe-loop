@@ -3,6 +3,7 @@
 // with service credits and the rest on the payment page (PaySheet). The form then sends again with the paid order. With payments not
 // open, the server's own words say so; nothing is charged and nothing is posted.
 import { payTitle, usePayShown } from '../lib/payShown';
+import { VerifyCard, type VerifyKind } from './VerifyCard';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call } from '../lib/api';
@@ -14,7 +15,7 @@ import { S, T } from '../theme/tokens';
 type Item = { code: string; name: string; price: number };
 const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
-export function WorkFee({ sections, title, onPaid }: { sections: string[]; title: string; onPaid: (orderId: string) => void }) {
+export function WorkFee({ sections, title, onPaid, kind }: { sections: string[]; title: string; onPaid: (orderId: string) => void; kind?: VerifyKind }) {
   const shown = usePayShown('service'); const [items, setItems] = useState<Item[] | null>(null); const [pick, setPick] = useState<string | null>(null);
   const [order, setOrder] = useState<(PayOrder & { orderId?: string }) | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true;
@@ -36,6 +37,7 @@ export function WorkFee({ sections, title, onPaid }: { sections: string[]; title
   };
   if (!shown && !order) return null;      // a payment under way can still be finished
   return <Card style={{ marginTop: S.md }}>
+    {kind && items?.length ? <View style={{ marginBottom: S.sm }}><VerifyCard kind={kind} amount={items.find(i => i.code === pick)?.price ?? null} /></View> : null}
     <Text style={T.h3}>{title}</Text>
     <Text style={[T.small, { marginTop: 4 }]}>{$t('app.components.WorkFee.why', 'LoopVib asks a fee for this. Paying doesn’t mean it is approved. People you invite or who apply never pay.')}</Text>
     {items === null ? null : !items.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.components.WorkFee.no_prices', 'No price is set for this yet, so it can’t be paid. Try again later.')}</Text>

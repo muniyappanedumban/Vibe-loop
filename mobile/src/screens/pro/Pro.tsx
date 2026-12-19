@@ -111,7 +111,7 @@ export function ProVerify({ route }: any) {
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
     <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={() => send()} />
-    {fee ? <><WorkFee sections={['verification']} title={$t('app.components.WorkFee.review_title', 'Company review fee')} onPaid={id => send(id)} />
+    {fee ? <><WorkFee kind="employer" sections={['verification']} title={$t('app.components.WorkFee.review_title', 'Company review fee')} onPaid={id => send(id)} />
       {fee ? <Text style={[T.small, { marginTop: 6 }]}>{fee}</Text> : null}</> : null}
     {toast}
   </Screen>;

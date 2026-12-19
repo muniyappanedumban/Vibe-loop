@@ -5,6 +5,7 @@ import type { Check } from '../lib/businessPlans';
 import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
 import { CampaignMore, SavedPeople } from '../ads/campaignMore';
 import { usePayShown } from '../lib/payShown';
+import { VerifyCard } from '../components/VerifyCard';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
@@ -80,6 +81,7 @@ export function Business({ navigation }: any) {
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       <Card><Text style={T.h3}>{$t("app.screens.Business.start_advertising", "Start advertising")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.any_account_can_advertise", "Any account can advertise. Your personal account stays as it is; switching to Professional is optional.")}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Business.account_mode", "Account mode")} icon="user" style={{ alignSelf: 'flex-start', marginTop: S.xs }} onPress={() => navigation.navigate('AccountMode')} /></Card>
+      <View style={{ marginTop: S.md }}><VerifyCard kind="advertiser" amount={null} /></View>
       <Card style={{ marginTop: S.md, marginBottom: S.md }}><Text style={T.h3}>{$t("app.screens.Business.create_your_business_account", "Create your business account")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.we_verify_every_advertiser_before_ads_ru", "We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.")}</Text></Card>
       <Field label={$t("app.screens.Business.name_on_your_ads", "Name shown on your ads (yours or your business)")} value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
       <Field label={$t("app.screens.Business.business_email", "Business email")} value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
