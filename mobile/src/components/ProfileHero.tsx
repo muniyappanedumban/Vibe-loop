@@ -5,7 +5,7 @@ import { hushShown } from '../lib/sides';
 import { Seals } from './Seals';
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource, showUrl } from '../lib/showUrl';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
 import React from 'react';
@@ -43,6 +43,7 @@ export type HeroUser = { name: string; handle: string; hue?: number; avatar?: st
   posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; /** the thank-you ring for bringing friends (features.inviteRewards) */ thanksFrame?: boolean; song?: Song | null };
 
 export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, parallax, ours, line }: { /** our own layout (features.profileTabs): the name and today's line on a wide cover */ ours?: boolean; line?: string | null; /** R72 slice 3 (features.profileCoverParallax): the page's scroll, the cover moves at half speed */ parallax?: Animated.Value; user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
+  const lc = useFeature('lookCompact');      // 19 Dec: a low 3:1 cover (lookCompact OFF = today)
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
@@ -54,7 +55,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>
-      <View style={[st.cover, look?.cover, c && { height: ours ? 232 : 120, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
+      <View style={[st.cover, lc ? { height: undefined, aspectRatio: 3 } : null, look?.cover, c && { ...(lc ? { aspectRatio: 3 } : { height: ours ? 232 : 120 }), borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
         {parallax ? <Mo motionKey="glow.r72_profile_creator_header_parallax" style={StyleSheet.absoluteFill}><Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: parallax.interpolate({ inputRange: [-200, 0, 400], outputRange: [-100, 0, 200], extrapolate: 'clamp' }) }, { scale: parallax.interpolate({ inputRange: [-200, 0], outputRange: [1.4, 1], extrapolate: 'clamp' }) }] }]}>{video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}</Animated.View></Mo> : null}
         {parallax ? null : video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
