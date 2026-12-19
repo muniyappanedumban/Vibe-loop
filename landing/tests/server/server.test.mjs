@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApp, oneSlash, validateContact, rateLimited } from '../../server/index.mjs';
+import { createApp, oneSlash, validateContact, rateLimited, _resetHidden } from '../../server/index.mjs';
 
 let server, base, dataDir;
 before(async () => {
@@ -25,7 +25,13 @@ test('serves prerendered routes with security headers and CSP', async () => {
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
 });
 test('owner 19 Dec: with no answer from the admin yet, products behind a main switch are not shown', async () => {
-  for (const p of ['/features/hush', '/features/glow', '/features/raji', '/advertisers']) assert.equal((await fetch(base + p)).status, 404, p);
+  const { createServer } = await import('node:http');
+  const up = createServer((q, r) => { r.writeHead(503); r.end(); }); await new Promise(r => up.listen(0, '127.0.0.1', r));
+  const dir = await mkdtemp(join(tmpdir(), 'vl-closed-')); _resetHidden();
+  const app = createApp({ port: 0, host: '127.0.0.1', dist: new URL('../../dist', import.meta.url).pathname, dataDir: dir, apiOrigin: `http://127.0.0.1:${up.address().port}`, webhook: '', allowedOrigins: [], trustProxy: false });
+  await new Promise(r => app.listen(0, '127.0.0.1', r)); const b = `http://127.0.0.1:${app.address().port}`;
+  try { for (const p of ['/features/hush', '/features/glow', '/features/raji', '/advertisers']) assert.equal((await fetch(b + p)).status, 404, p); }
+  finally { app.close(); up.close(); _resetHidden(); await rm(dir, { recursive: true, force: true }); }
 });
 test('unknown paths return the 404 page with HTTP 404; traversal is blocked', async () => {
   assert.equal((await fetch(base + '/nope')).status, 404);

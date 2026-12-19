@@ -30,7 +30,8 @@ export const pathHidden = (look: SiteLook | null, to: string): boolean => {
 };
 const SECTION_PAGES = ['contact', 'login', 'signup'];
 /** Owner 19 Dec "not shown by default": until the server has answered, every product behind a main switch is hidden (menu, cards, links). */
-let answered = false;
+// The built page (no browser) and a copy without an admin address show every part; a live page shows a product only after the admin's answer.
+let answered = typeof window === 'undefined' || !config.apiBaseUrl;
 export const _setAnswered = (v: boolean) => { answered = v; };
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
