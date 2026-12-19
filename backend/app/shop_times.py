@@ -24,6 +24,7 @@ TIMES: dict[str, tuple] = {
     "returnDays": (7, 0, 60, "days", "Return without a fault within (when the product doesn't say)", "Orders"),
     "cartRemindH": (6, 1, 72, "hours", "Cart reminder after", "Orders"),
     "cartMost": (50, 5, 200, "count", "Different products in one cart", "Orders"), "codeTries": (5, 3, 10, "count", "Wrong codes before staff must help", "Orders"), "checkProducts": (1, 0, 1, "yes", "Staff check every new product first", "Orders"),
+    "tip1": (20, 1, 2000, "count", "Thank-you choice 1 (₹)", "Delivery"), "tip2": (30, 1, 2000, "count", "Thank-you choice 2 (₹)", "Delivery"), "tip3": (50, 1, 2000, "count", "Thank-you choice 3 (₹)", "Delivery"), "tip4": (100, 1, 2000, "count", "Thank-you choice 4 (₹)", "Delivery"),   # shopDriverTips (19 Dec)
     "doorPhoto": (0, 0, 1, "yes", "Photo at the door is needed (proof of delivery)", "Delivery"),
     "jobAnswerSec": (30, 10, 300, "sec", "Delivery person answers a job", "Delivery"), "doorWaitMin": (5, 1, 60, "min", "Delivery person waits at the door", "Delivery"),
     "sendWithinH": (2, 1, 168, "hours", "Parcel is sent within", "Courier and post"), "sendLast": (18 * 60, 0, 1439, "clock", "Last sending time of the day", "Courier and post"), "sendNext": (11 * 60, 0, 1439, "clock", "After that, next working day by", "Courier and post"),
