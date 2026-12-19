@@ -1,4 +1,5 @@
 // The store's products: the list, one product, and adding many (photos, one sentence, a list, one by one). The same form for all of them.
+import { BestBeforeEdit } from './Gap20';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
@@ -96,7 +97,7 @@ export function ShopStoreProduct({ navigation, route }: any) {
     take(x); setTried(false); show(x.state === 'waiting' ? $t(K + 'saved_wait', 'Saved. It is being checked.') : $t(K + 'saved', 'Saved')); });
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreProducts" store={store} title={p?.name ?? $t(K + 'product', 'Product')} sub={p ? [IW(p.state), p.sold ? $t(K + 'n_sold', '{n} sold').replace('{n}', String(p.sold)) : ''].filter(Boolean).join(', ') : undefined}><Wait v={p} err={err} load={load} />
     {p?.reason ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{IW(p.state)}</Text><Text style={T.body}>{p.reason}</Text></Card> : null}
-    {d && p ? <><ProductForm d={d} put={x => setD(v => ({ ...v!, ...x }))} isNew={false} tried={tried} sizes={sz.length > 0} />
+    {d && p ? <><ProductForm d={d} put={x => setD(v => ({ ...v!, ...x }))} isNew={false} tried={tried} sizes={sz.length > 0} /><BestBeforeEdit sid={id} pid={p.id} />
       {!p.combo.length ? <Section title={$t(K + 'sizes', 'Sizes and colours')}><Card>{sz.map((s, i) => <View key={s.id ?? i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'size', 'Size or colour')} value={s.name} onChangeText={name => setSz(l => l.map((y, j) => (j === i ? { ...y, name } : y)))} maxLength={60} /></View><View style={{ flex: 1.4 }}><Field label={$t(K + 'f_price', 'Price, ₹')} value={s.price} placeholder={d.price} onChangeText={price => setSz(l => l.map((y, j) => (j === i ? { ...y, price } : y)))} keyboardType="decimal-pad" /></View><View style={{ flex: 1.2 }}><Field label={$t(K + 'n_have', 'In stock')} value={s.stock} onChangeText={stock => setSz(l => l.map((y, j) => (j === i ? { ...y, stock } : y)))} keyboardType="number-pad" /></View><Btn small kind="ghost" icon="trash" iconOnly title={$t(K + 'remove', 'Remove')} onPress={() => setSz(l => l.filter((_, j) => j !== i))} /></View>)}
         {!sz.length ? <Text style={T.small}>{$t(K + 'sizes_note', 'Only if it comes in more than one size or colour. An empty price means the price above.')}</Text> : null}{sz.length < 60 ? <View style={{ alignItems: 'flex-start', marginTop: S.sm }}><Chip icon="plus" label={$t(K + 'size_add', 'Add a size')} onPress={() => setSz(l => [...l, { name: '', price: '', stock: '', picture: null }])} /></View> : null}</Card></Section> : null}
       <ProductMore id={id} product={p.id} />
