@@ -10,6 +10,7 @@ import { SkyStars } from '../components/SkyGlyph';
 import { Map } from '../chat/LiveLocation';
 import { FromTo } from '../lift/where';
 import { LiftProof } from '../lift/LiftProof';
+import { CodeTiles, Dock, TripBar } from '../lift/look';
 import { call } from '../lib/api';
 import { downloadFile } from '../lib/downloadPdf';
 import { t as $t, useSwitch } from '../lib/config';
@@ -103,8 +104,8 @@ export function Book({ k, g, body, offer, at, onBack, onDone }: { k?: Kind; g?: 
 }
 
 const Bar = ({ o }: { o: Order }) => { const n = stepOf(o.state); if (n === null) return null; const w = [$t('app.lift.b_booked', 'Booked'), $t('app.lift.b_here', 'Here'), $t('app.lift.b_way', 'On the way'), o.service === 'parcel' ? $t('app.lift.b_given', 'Given') : $t('app.lift.b_done', 'Arrived')];
-  return <View accessible accessibilityLabel={w[n - 1]} style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>{w.map((x, i) => <View key={x} style={{ flex: 1 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: i < n ? C.violet : C.line }} /><Text style={[T.small, { marginTop: 5, fontWeight: i === n - 1 ? '800' : '500' }]}>{x}</Text></View>)}</View>; };
-const Code = ({ code, note }: { code: string; note: string }) => <Card style={gap}><Text style={T.small}>{note}</Text><Text style={[T.h1, { letterSpacing: 6 }]} accessibilityLabel={code.split('').join(' ')}>{code}</Text></Card>;
+  return <View><View style={{ marginTop: S.md }}><TripBar part={n / w.length} /></View><View accessible accessibilityLabel={w[n - 1]} style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>{w.map((x, i) => <View key={x} style={{ flex: 1 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: i < n ? C.violet : C.line }} /><Text style={[T.small, { marginTop: 5, fontWeight: i === n - 1 ? '800' : '500' }]}>{x}</Text></View>)}</View></View>; };
+const Code = ({ code, note }: { code: string; note: string }) => <Card style={gap}><Text style={T.small}>{note}</Text><View accessibilityLabel={code.split('').join(' ')}><CodeTiles code={code} /></View></Card>;
 /** One order from asking to the stars. It is asked again by itself while the page is open; an old answer never replaces a newer one. */
 export function LiftOrder({ route, navigation }: any) {
   const offers = useSwitch('shopOffers'), feeOn = usePayShown('lift_fee'); const [code, setCode] = useState('');
@@ -169,7 +170,7 @@ export function LiftMine({ navigation }: any) {
   const { toast, busy, run } = useBusy(); const [over, setOver] = useState<'no' | 'yes'>('no'); const { d, load, put, state } = useLoad(() => api.list(over === 'yes').then(r => ({ ...r, over })), [over]); const show = d?.over === over ? d : null;
   return <Page title={$t('app.lift.mine', 'My lifts and parcels')} onRefresh={load} toast={toast}><Segmented options={[{ key: 'no', label: $t('app.lift.coming', 'Coming') }, { key: 'yes', label: $t('app.lift.past', 'Past') }]} value={over} onChange={setOver} style={{ marginBottom: S.md }} />{!show ? state ?? <LoadState loading /> : null}
     {show && !show.items.length ? <LoadState empty={over === 'no' ? $t('app.lift.none_now', 'Nothing is coming.') : $t('app.lift.none_past', 'Nothing yet.')} /> : null}{show?.items.map(o => <Card key={o.id} style={{ marginBottom: S.sm }}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('LiftOrder', { id: o.id })}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{orderTitle(o)}</Text>{o.price !== null ? <Text style={bold()}>{inr(o.price)}</Text> : null}</View><Text style={T.small}>{[when(o.laterAt ?? o.at), o.driver?.name, o.number].filter(Boolean).join(', ')}</Text><View style={{ marginTop: 6 }}><Tag label={stateWord(o, $t)} /></View></Pressable></Card>)}
-    {show?.next ? <Btn kind="ghost" title={$t('app.lift.more', 'Show more')} disabled={busy} onPress={() => run(async () => { const r = await api.list(over === 'yes', show.next!); put({ ...r, over, items: [...show.items, ...r.items] }); })} /> : null}</Page>;
+    {show?.next ? <Btn kind="ghost" title={$t('app.lift.more', 'Show more')} disabled={busy} onPress={() => run(async () => { const r = await api.list(over === 'yes', show.next!); put({ ...r, over, items: [...show.items, ...r.items] }); })} /> : null}<Dock on="trips" navigation={navigation} /></Page>;
 }
 
 /** What this person wants to see. What admin has off isn't listed; the safety parts have no switch. */
