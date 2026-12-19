@@ -3762,6 +3762,10 @@
     "name": "Open-box delivery",
     "line": "The buyer asks the driver to open the box at the door; a photo is taken before the code."
   },
+  "shopGiftWrap": {
+    "name": "Gift wrap and note",
+    "line": "The buyer asks the store to wrap it, adds a note and asks for no price slip."
+  },
   "orderSplit": {
     "name": "Split orders",
     "line": "Take some products out of an order, or a store sends some later in a second packet."

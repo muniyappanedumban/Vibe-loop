@@ -80,6 +80,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "parcelReturns": ("Parcel returns", "Try again another day, back to the sender, and a claim when it was lost or broken.", "Ways to deliver"),
     "parcelXL": ("Parcels XL", "Heavy parcels in a small goods van or a mini truck, up to the admin's kilograms.", "Ways to deliver"),
     "shopOpenBox": ("Open-box delivery", "The buyer asks the driver to open the box at the door; a photo is taken before the code.", "Ways to deliver"),
+    "shopGiftWrap": ("Gift wrap and note", "The buyer asks the store to wrap it, adds a note and asks for no price slip.", "Ways to buy"),
     "orderSplit": ("Split orders", "Take some products out of an order, or a store sends some later in a second packet.", "Ways to buy"),
     "shopIfMissing": ("If something is missing", "The buyer says what the store does: a similar product, call me, or leave it out.", "Ways to buy"),
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
