@@ -758,7 +758,7 @@ function Dashboard() {
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
-        <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
+        <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={o.gross === null || o.fees === null ? undefined : `Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
         {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
       {o.periods ? <DashPeriods by={o.periods} /> : null}
@@ -768,7 +768,7 @@ function Dashboard() {
         <Card title="Queues" extra={<LivePill />}>
           <ul className="queues">
             <li><a href="#/moderation"><Icon name="moderation" /><span>Open reports</span><b>{o.openReports}</b></a></li>
-            <li><a href="#/payouts"><Icon name="payouts" /><span>Payouts awaiting approval</span><b>{o.pendingPayouts}</b></a></li>
+            {o.pendingPayouts === null ? null : <li><a href="#/payouts"><Icon name="payouts" /><span>Payouts awaiting approval</span><b>{o.pendingPayouts}</b></a></li>}
             <li><a href="#/privacy"><Icon name="privacy" /><span>Open privacy requests</span><b>{o.pendingPrivacy}</b></a></li>
             <li><a href="#/abuse"><Icon name="abuse" /><span>Spam flags & appeals</span><b>→</b></a></li>
             <li><a href="#/incidents"><Icon name="incidents" /><span>Active incidents</span><b>→</b></a></li>
@@ -3343,7 +3343,7 @@ function Console() {
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
-  const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts, privacy: ov.data?.pendingPrivacy };
+  const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts ?? undefined, privacy: ov.data?.pendingPrivacy };
   return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
     <div className={'app' + (navOpen ? ' navopen' : '')}>
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
