@@ -69,7 +69,7 @@ export function FeatureCard({ f }: { f: Feature }) {
       </div>
       <h3>{f.name}</h3>
       <p>{f.tagline}</p>
-      {f.soon ? <p className="fine">Coming step by step</p> : null}
+      {f.soon ? <p className="fine">Not on for everyone yet</p> : null}
       <span className="card__more" aria-hidden="true">Learn more <Icon name="arrow" size={15} /></span>
     </Link>
   );

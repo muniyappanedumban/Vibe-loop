@@ -33,5 +33,5 @@ test('every switch named here is one the app has or a part still being joined', 
 });
 test('no price, no date, no model word, and the text for search machines says what is not open yet', () => {
   for (const f of FEATURES.filter(x => x.needs)) { const all = JSON.stringify(f); expect(all).not.toMatch(/₹|\bRs\b|\b20\d\d\b|lifetime|\bmodel\b|download size/i); }
-  expect(llmsTxt('').split('\n').find(l => l.includes('(/features/lift)'))).toMatch(/step by step/); expect(shotsText + homeText).not.toContain('raji-settings');
+  expect(llmsTxt('').split('\n').find(l => l.includes('(/features/lift)'))).toMatch(/not on for everyone yet/i); expect(shotsText + homeText).not.toContain('raji-settings');
 });
