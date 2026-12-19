@@ -1,3 +1,4 @@
+import { WarmHeader } from '../components/WarmLook';
 // Trips (R154 step 2, off): days and stops, alone or with friends who said yes. The chat's Trip Planner (extras/B7) draws its trips with the same TripDays.
 // Places come from the list, costs and dates from people. Nothing reads the phone's location.
 import { t as $t } from '../lib/config';
@@ -81,6 +82,8 @@ function useGet<X>(path: string): [X | null, string | null, () => void, (x: X) =
 }
 
 /** My trips. With params.add (a place) a tap on a trip takes the place along. */
+/** Trips and a trip's plan in the approved travel look (round D). */
+function TripTop({ title, sub }: { title: string; sub?: string }) { return <WarmHeader kind="travel" label={$t('app.screens.Trips.trips', 'Trips')} title={title} sub={sub} />; }
 export function Trips({ navigation, route }: any) {
   const add: { id: string; name: string } | undefined = route?.params?.add; const [d, err, load] = useGet<List>('/travel/trips'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [n, setN] = useState('2'); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const iso = toIsoDate(from.trim());
@@ -90,7 +93,7 @@ export function Trips({ navigation, route }: any) {
   const say = (id: string, yes: boolean) => run(async () => { await call('POST', `/travel/trips/${id}/answer`, { yes }); load(); });
   const sub = (x: Line) => [x.starts ? showIsoDate(x.starts) : '', x.days === 1 ? '1 day' : `${x.days} days`, x.stops === 1 ? '1 stop' : `${x.stops} stops`, x.by ? `with ${x.by}` : ''].filter(Boolean).join(', ');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Trips.trips", "Trips")} sub={add ? `Choose a trip for ${add.name}` : $t("app.screens.Trips.only_you_and_the_friends_you_ask", "Only you and the friends you ask can see them.")} />
+    <TripTop title={$t("app.screens.Trips.trips", "Trips")} sub={add ? `Choose a trip for ${add.name}` : $t("app.screens.Trips.only_you_and_the_friends_you_ask", "Only you and the friends you ask can see them.")} />
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !d.items.length && !d.asked.length ? $t("app.screens.Trips.no_trips_yet_make_the_first_one", "No trips yet. Make the first one.") : null} />
     {d?.asked.map(x => <Card key={x.id} style={{ marginBottom: 10 }}><Text style={T.h3}>{x.by} {$t("app.screens.Trips.asks_you_to_join", "asks you to join")} {x.title}</Text><Text style={T.small}>{sub({ ...x, by: null })}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{d.open ? <Btn small title={$t("app.screens.Trips.join", "Join")} disabled={busy} onPress={() => say(x.id, true)} /> : null}<Btn small kind="ghost" title={$t("app.screens.Trips.no_thanks", "No thanks")} disabled={busy} onPress={() => say(x.id, false)} /></View></Card>)}
@@ -111,7 +114,7 @@ export function Trip({ navigation, route }: any) {
   const go = (uid: string, gone: boolean) => run(async () => { await call('DELETE', `/travel/trips/${id}/people/${uid}`); if (gone) navigation.goBack(); else load(); });
   const sheet = useTravelOn('travelSheet', 'glow'); const here = t?.people.filter(p => p.state === 'in').length ?? 0; const me = t && !t.mine;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={t?.title ?? 'Trip'} sub={me && t.createdBy ? `by ${t.createdBy.name}` : undefined} />
+    <TripTop title={t?.title ?? 'Trip'} sub={me && t.createdBy ? `by ${t.createdBy.name}` : undefined} />
     <LoadState loading={!t && !err} err={err} onRetry={load} />
     {t ? <>
       {add && t.plus ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>Add {add.name} to</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{t.days.map(x => <Chip key={x.id} label={x.label} onPress={() => patch({ op: 'addItem', dayId: x.id, place: add.id }, $t("app.screens.Trips.stop_added", "Stop added")).then(ok => { if (ok) setAdd(undefined); })} />)}</View></Card> : null}

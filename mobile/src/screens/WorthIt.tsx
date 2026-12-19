@@ -1,5 +1,5 @@
 // WorthIt: a product as the poster stated it, its reviews, and a comparison of two or three. It only shows: people buy elsewhere, with their own account.
-import { WarmHeader, useWarm } from '../components/WarmLook';
+import { WarmHeader, useWarm, ScoreRing } from '../components/WarmLook';
 import React, { useCallback, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -78,7 +78,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
     <Ev motionKey="both.moment_worthit_54" kind="rise" style={{ marginTop: 18 }}>
       <Text accessibilityRole="header" style={T.h3}>Reviews</Text>
       {!r.d ? <LoadState loading={!r.err} err={r.err} onRetry={r.load} /> : <>
-        <Ev motionKey="both.moment_worthit_55" kind="pop" when={r.d.avg !== null}><Ev motionKey="both.moment_worthit_56" kind="rise" when={r.d.avg === null && r.d.count > 0}><Text style={[T.small, { marginBottom: 8 }]}>{ratingLine(r.d)}</Text></Ev></Ev>
+        <Ev motionKey="both.moment_worthit_55" kind="pop" when={r.d.avg !== null}><Ev motionKey="both.moment_worthit_56" kind="rise" when={r.d.avg === null && r.d.count > 0}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>{r.d.avg !== null ? <ScoreRing value={r.d.avg} label={ratingLine(r.d)} /> : null}<Text style={[T.small, { flex: 1 }]}>{ratingLine(r.d)}</Text></View></Ev></Ev>
         {r.err ? <Saying text={`${r.err} What you see may be old.`} bad /> : null}
         {r.d.items.map(x => (
           <Ev key={x.id} motionKey="both.moment_worthit_62" kind="rise"><Card style={{ marginBottom: 8 }}>
