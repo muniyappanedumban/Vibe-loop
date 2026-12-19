@@ -619,3 +619,7 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 .words__part h3 { font-size: 1.5rem; line-height: 1.2; margin: var(--s-3) 0; }
 .words__part .btn-row { margin-top: var(--s-5); }
 .grid + .btn-row { margin-top: var(--s-6); }
+
+/* Taglines on the website (19 Dec): shown only when the admin's taglines switch is on */
+.site-tagline { display: flex; align-items: center; gap: .6rem; margin: .75rem 0 0; font-weight: 700; letter-spacing: .01em; color: var(--sun, #ffb21e); }
+.site-tagline__marks { display: inline-flex; gap: .35rem; color: currentColor; }
