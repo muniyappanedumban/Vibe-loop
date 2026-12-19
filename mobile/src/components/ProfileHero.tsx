@@ -54,7 +54,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>
-      <View style={[st.cover, look?.cover, c && { height: ours ? 232 : 120, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
+      <View style={[st.cover, look?.cover, c && { aspectRatio: 3, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
         {parallax ? <Mo motionKey="glow.r72_profile_creator_header_parallax" style={StyleSheet.absoluteFill}><Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: parallax.interpolate({ inputRange: [-200, 0, 400], outputRange: [-100, 0, 200], extrapolate: 'clamp' }) }, { scale: parallax.interpolate({ inputRange: [-200, 0], outputRange: [1.4, 1], extrapolate: 'clamp' }) }] }]}>{video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}</Animated.View></Mo> : null}
         {parallax ? null : video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
@@ -95,7 +95,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
 const st = liveSheet(() => StyleSheet.create({
   veil: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }, onCover: { position: 'absolute', left: 136, right: 16, bottom: 12 },   // beside the avatar, which overlaps the cover's lower left
   statTile: { flex: 1, backgroundColor: C.surface, borderRadius: 20, paddingVertical: vsp(14), paddingHorizontal: vsp(10), alignItems: 'center' },
-  cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
+  cover: { aspectRatio: 3, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
   topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: vsp(48), paddingHorizontal: vsp(16) },
   vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: vsp(10), paddingVertical: vsp(4) },
   vBadgeT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
