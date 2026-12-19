@@ -50,6 +50,7 @@ def _part(db: Session, j: ShopJob, old: str):
     from .shop_orders import on_job
     on_job(db, j, old)
 BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the store: raises when the store's code is wrong (shop_order_times.py)
+BEFORE_DROP: list = []      # f(db, job, driver) before "delivered": raises when a needed proof is missing (shop_parcel_more)
 MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
 
@@ -338,6 +339,7 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
         if part is not None and B.rule(db, "doorPhoto", st := db.get(S.ShopStore, part.store_id)) == 1 and B.on(db, u, "shopDoorPhoto", st) \
                 and not db.scalar(select(S.ShopProof.id).where(S.ShopProof.part_id == part.id, S.ShopProof.step == "delivered", S.ShopProof.by_id == u.id).limit(1)):
             raise HTTPException(422, "Take a photo of the hand-over first")
+        for f in BEFORE_DROP: f(db, j, u)
     if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
     _step(db, j, b.to, "driver")
     say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]

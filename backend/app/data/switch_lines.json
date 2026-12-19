@@ -3741,6 +3741,22 @@
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
   },
+  "parcelProof": {
+    "name": "Parcel proof",
+    "line": "A pick-up code, photos at pick-up and at the door, and who took it."
+  },
+  "parcelSize": {
+    "name": "Parcel size and value",
+    "line": "Declared value, things that can't be sent, and the admin's price per size."
+  },
+  "parcelReturns": {
+    "name": "Parcel returns",
+    "line": "Try again another day, back to the sender, and a claim when it was lost or broken."
+  },
+  "orderSplit": {
+    "name": "Split orders",
+    "line": "Take some products out of an order, or a store sends some later in a second packet."
+  },
   "shopIfMissing": {
     "name": "If something is missing",
     "line": "The buyer says what the store does: a similar product, call me, or leave it out."
