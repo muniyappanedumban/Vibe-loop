@@ -4,14 +4,16 @@ import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { t as $t } from '../lib/config';
+import { Fx, useMotion } from '../lib/motion';
 
 const HERO = ['#241a8a', '#6a4dff', '#ff6a4d'] as const;
 const ASK = [['#2f6bff', '#6a4dff'], ['#6a4dff', '#ff6a4d'], ['#ff6a4d', '#ffb21e']] as const;
 
-/** The orb, still. Its breathing would come from the shared motion rules (theme/motionTokens), not from here. */
+/** The orb breathes slowly while the admin motion switch and the phone's reduce-motion allow it (both.raji_orb_breath). */
 export function RajiOrb({ size = 86 }: { size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', borderWidth: size / 10, borderColor: '#ffffff2a' }}>
-    <LinearGradient colors={['#ffffff', '#b7a8ff', '#6a4dff', '#2f6bff']} locations={[0, 0.3, 0.65, 1]} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1 }} /></View>;
+  const mo = useMotion('both.raji_orb_breath');
+  return <Fx on={mo} kind="float" loop><View style={{ width: size, height: size, borderRadius: size / 2, overflow: 'hidden', borderWidth: size / 10, borderColor: '#ffffff2a' }}>
+    <LinearGradient colors={['#ffffff', '#b7a8ff', '#6a4dff', '#2f6bff']} locations={[0, 0.3, 0.65, 1]} start={{ x: 0.2, y: 0.1 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1 }} /></View></Fx>;
 }
 
 export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; onAsk: (q: string) => void }) {
