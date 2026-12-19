@@ -18,7 +18,7 @@ export function ZoneHeat() {
   if (!ks.data) return null;
   const top = Math.max(1, ...(h.data?.cells ?? []).map(c => c.count ?? 0));
   return <div className="grid g2-1">
-    <Card title="Zone heat" extra={h.data ? <span className="small muted">As of {new Date(h.data.asOf).toLocaleTimeString()}</span> : null}>
+    <Card title="Zone heat" extra={h.data ? <span className="small muted">As of {new Date(h.data.asOf).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} IST</span> : null}>
       <div className="row">
         <select aria-label="What to count" value={kind} onChange={e => setKind(e.target.value)}>{ks.data.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}</select>
         <select aria-label="Time window" value={span} onChange={e => setSpan(e.target.value)}><option value="live">Last hour</option><option value="day">Last 24 hours</option><option value="week">Last 7 days</option></select>
