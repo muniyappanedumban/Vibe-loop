@@ -82,7 +82,7 @@ export const FEATURES: Feature[] = [
     visuals: [S('app/raji-light', 'RAJI in LoopVib: ask a question by typing or speaking')],
     related: ['hush', 'my-day', 'vibe-studio'],
     faq: [
-      { q: 'Is RAJI available to everyone?', a: 'Not yet. It is being switched on step by step. If you do not see RAJI in the app, it has not reached you.' },
+      { q: 'Is RAJI available to everyone?', a: 'Not yet. It is not on for everyone yet. If you do not see RAJI in the app, it has not reached you.' },
       { q: 'Does RAJI send messages by itself?', a: 'Only if you made a rule that lets it. Otherwise it writes a draft and waits for your tap.' },
       { q: 'Can I delete what RAJI remembers?', a: 'Yes. RAJI settings show everything it remembers, and you can delete any of it.' },
     ],
@@ -98,7 +98,7 @@ export const FEATURES: Feature[] = [
     visuals: [S('app/my-day-light', 'My Day in LoopVib: walks, food, habits and reminders'), S('app/my-day-habits-dark', 'Habit check in My Day: five short questions and your own habits')],
     related: ['wellbeing', 'raji', 'travel'],
     faq: [
-      { q: 'Is My Day available now?', a: 'Not yet. It is being switched on step by step.' },
+      { q: 'Is My Day available now?', a: 'Not yet. It is not on for everyone yet.' },
       { q: 'Can LoopVib see my steps or meals?', a: 'No. They are kept on your phone and are never sent to us. If you lose the phone or remove the app, they are gone.' },
     ],
   },
