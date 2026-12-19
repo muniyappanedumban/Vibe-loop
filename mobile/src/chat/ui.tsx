@@ -96,7 +96,7 @@ export function CHeader({ title, sub, right, mark, onBack }: { /** back to a vie
   if (sky) return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, marginBottom: sky.space.l, minHeight: 48 }}>
       {onBack || nav.canGoBack() ? <Pressable onPress={onBack ?? (() => nav.goBack())} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.back", "Back")} hitSlop={4}
-        style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left', flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{mark}</View>
         {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={2}>{lexText(sub)}</Text> : null}

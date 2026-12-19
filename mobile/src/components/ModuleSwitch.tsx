@@ -82,7 +82,7 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   const Side = ({ m, label, badge }: { m: 'social' | 'chat'; label: string; badge: number }) => {
     const on = module === m;
     return (
-      <Pressable onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
+      <Pressable hitSlop={{ top: 6, bottom: 6 }} onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
         {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {m === 'social' ? <Icon name="spark" size={18} color="#fff" /> : <ChatIcon name="chats" size={18} color="#fff" fill="rgba(255,255,255,.3)" />}{/* owner 19 Dec: icons only; the word is the accessibility name */}</LinearGradient></Fx>
           : <View style={s.off}>{(() => { const col = (skG ?? skH) ? (skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft) : dark ? 'rgba(255,255,255,.7)' : '#5B6690'; return m === 'social' ? <Icon name="spark" size={18} color={col} /> : <ChatIcon name="chats" size={18} color={col} />; })()}</View>}

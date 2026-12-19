@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // Event plan: who is coming, food for all with votes, rides home, and who paid, on one page (server: own_plans.py; ownApps + ownEventPlan, OFF). It belongs to a plan of a chat (Plan Board).
 // People write the choices and prices. Ordering and booking open the apps; no money moves here.
 import React, { useState } from 'react';
@@ -17,7 +18,7 @@ type Food = { id: string; title: string; place: string; price: number | null; by
 type View_ = { id: string; title: string; place: string; startsAt: number; mine: boolean; me: string | null; coming: Who[]; waiting: number; rides: boolean; each: number | null; food: Food[]; myFood: string | null; iPaid: boolean; paid: number };
 const row = { flexDirection: 'row', alignItems: 'center', gap: S.md } as const;
 
-export function EventPlan({ route }: any) {
+function EventPlanBody({ route }: any) {
   const id = String(route?.params?.id ?? ''), a = useSwitch('ownApps'), b = useSwitch('ownEventPlan'), on = a && b; const at = `/own-plans/${encodeURIComponent(id)}`; const { toast, show } = useToast();
   const l = useLoad(on && id ? () => call<View_>('GET', at) : null, [on, id]); const food = useDoor('food', on), ride = useDoor('ride', on); const [busy, setBusy] = useState(false), [add, setAdd] = useState(false), [f, setF] = useState({ title: '', place: '', price: '' }), [each, setEach] = useState<string | null>(null);
   const title = $t(K + 'title', 'Event plan'); if (!on) return <Off title={title} />; const v = l.v;
@@ -46,3 +47,5 @@ export function EventPlan({ route }: any) {
         <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'no_money', 'LoopVib moves no money here. People pay each other their own way.')}</Text></Card> : null}</> : null}
   </Screen>{toast}</View>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const EventPlan = withParams(EventPlanBody, ['id'], 'Event plan');

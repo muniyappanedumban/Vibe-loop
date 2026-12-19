@@ -1,3 +1,4 @@
+import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import { isSimple } from '../../lib/simple';
 import { SeenList } from '../../screens/MoreParts';
@@ -271,4 +272,5 @@ export function MoodSettings({ navigation }: any) {
 }
 
 /** L1794: a Mood/Blink plays on black: light clock and icons. */
-export function StatusView(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }
+function StatusViewBody(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }
+export const StatusView = withParams(StatusViewBody, ['id'], 'Update');

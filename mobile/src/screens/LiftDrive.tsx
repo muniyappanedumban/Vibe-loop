@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // Lifts, the driver's side (server lift.py and lift_drive.py; lift and its parts, all OFF): the order card and the compare list, one running order, my vehicles and services, own-way drop.
 // The fare goes from the person to the driver; LoopVib takes none of it here. 112 is the phone's own call. Titles say "Lifts": the word list turns the word alone into "Boost this".
 import { vsp } from '../theme/tokens';
@@ -83,7 +84,7 @@ export function LiftWork({ navigation, route }: any) {
 }
 
 /** One booked order until it is done. Only the server's answer moves it on; the same press twice changes nothing. */
-export function LiftJob({ navigation, route }: any) {
+function LiftJobBody({ navigation, route }: any) {
   const cash = useCash('driver'); const id = String(route?.params?.id ?? ''); const { toast, show, busy, run } = useBusy(); const [o, setO] = useState<Order & { driverFee?: number | null; person?: { name: string; id?: string } } | null>(null), [err, setErr] = useState<string | null>(null), [code, setCode] = useState(''), [photo, setPhoto] = useState<string | null>(null), [why, setWhy] = useState<string | null>(null); const n = useRef(0), load2 = useLiftWork(s => s.load);
   const load = useCallback(async () => { if (AppState.currentState !== 'active' || !id) return; const k = ++n.current; try { const v = await call<Order>('GET', `/lift/orders/${id_(id)}`); if (k === n.current) { setO(v); setErr(null); } } catch (x) { if (k === n.current) setErr(failed(x)); } }, [id]);
   useEffect(() => { setO(null); load(); const t = setInterval(load, 15_000); return () => clearInterval(t); }, [load]); useEffect(() => { setCode(''); setPhoto(null); }, [o?.state]);
@@ -166,3 +167,5 @@ export function LiftTrips({ navigation }: any) {
       {ls.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'my_per', 'My price for a kilometre')}</Text><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}><Btn small kind="ghost" title={$t(K + 'less', 'Less')} disabled={per <= least} onPress={() => setF({ ...f, per: stepPrice(per, -50, least, most) })} /><Text style={T.h1}>{rupeeText(per)}</Text><Btn small kind="ghost" title={$t(K + 'more', 'More')} disabled={per >= most} onPress={() => setF({ ...f, per: stepPrice(per, 50, least, most) })} /></View><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{$t(K + 'allowed', 'Allowed: {a} to {b}').replace('{a}', rupeeText(least)).replace('{b}', rupeeText(most))}</Text></Card> : null}
       <Btn style={gap} title={busy ? $t(K + 'wait', 'One moment…') : $t(K + 'show_it', 'Show it to people on my way')} disabled={busy || (!seats && !parcels)} onPress={go} /></>}{toast}</Screen>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const LiftJob = withParams(LiftJobBody, ['id'], 'Ride job');

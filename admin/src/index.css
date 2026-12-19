@@ -460,7 +460,10 @@ code { overflow-wrap: anywhere; }
   table { scrollbar-width: thin; background: linear-gradient(to right, var(--surface) 30%, transparent) left / 28px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, transparent) right / 28px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent) left / 12px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) right / 12px 100% no-repeat scroll; }
   /* SKYLINE_ON_CHECK #12/#13: a card's header controls wrap under the title, tab rows scroll inside, file inputs fit */
   .card-h { flex-wrap: wrap; row-gap: 8px; } .card-h > .row { flex-wrap: wrap; min-width: 0; max-width: 100%; }
-  .card-h .tabs { max-width: 100%; overflow-x: auto; }
+  .card-h .tabs, .tabs { max-width: 100%; flex-wrap: wrap; }   /* 19 Dec phone check: a tab row wraps onto a second line, so no tab hides off the edge */
+  table td:empty { min-width: 0; padding: 0; }   /* an empty cell takes no width, so the switch column stays on screen */
+  table td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 110px; }   /* long setting keys wrap */
+  .row > input:only-of-type, .row > input[style*="flex"] { flex-basis: 100%; }   /* a row's growing field gets its own line instead of 3 letters */
   input[type=file] { max-width: 100%; min-width: 0; }
   .hero { flex-direction: column; align-items: flex-start; padding: 22px; }
   .hero h2 { font-size: 22px; }

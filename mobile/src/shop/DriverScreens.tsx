@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
 // Papers go through the trust vault (MyTrustDoc). Nothing here takes money. 112 is the phone's own call.
 import { vfs, vsp } from '../theme/tokens';
@@ -158,7 +159,7 @@ function AppCard({ a, busy, step }: { a: AppJob; busy: boolean; step: (a: AppJob
 }
 
 // ------------------------------------------------------------------ one job
-export function DriverJob({ navigation, route }: any) {
+function DriverJobBody({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const d = useDrive(), account = useSession(s => s.activeId), jobs = d.of === account ? d.jobs : null; const { toast, show } = useToast(); const [busy, setBusy] = useState(false), [code, setCode] = useState(''), [cash, setCash] = useState(false), [late, setLate] = useState(false), [why, setWhy] = useState('traffic'), [done, setDone] = useState<Job | null>(null), [now, setNow] = useState(Date.now());
   useEffect(() => { loadJobs().catch(() => {}); const t = setInterval(() => setNow(Date.now()), 1000), l = setInterval(() => { if (AppState.currentState === 'active') loadJobs().catch(() => {}); }, 15_000); return () => { clearInterval(t); clearInterval(l); }; }, [id]);
   const photoOn = usePhotoOn(), [shot, setShot] = useState<{ at: string; url: string } | null>(null);
@@ -275,3 +276,5 @@ export function DriverPlaceHost() {
   if (!on || !ids || !sends) return null;
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: vsp(14), paddingVertical: vsp(6), maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const DriverJob = withParams(DriverJobBody, ['id'], 'Delivery job');

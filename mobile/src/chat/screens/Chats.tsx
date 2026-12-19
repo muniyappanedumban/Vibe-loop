@@ -1,3 +1,4 @@
+import { withParams } from '../../components/RouteGuard';
 import { vfs, vsp } from '../../theme/tokens';
 import { payTitle, usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
@@ -855,7 +856,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     </KeyboardAvoidingView>
   );
 }
-export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
+export const ChatRoom = withVault('ChatRoom', withParams(ChatRoomScreen, [], 'Chat', (p: any) => !!(p.route?.params?.id ?? p.route?.params?.convId ?? p.route?.params?.cid)));
 /** The ChatRoom page itself: on a computer a chat opened from a link or a notification also sits beside the list (webDesk, OFF). */
 export function ChatRoomPage(props: any) {
   return useDesk() && props.route?.params?.id ? <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} first={props.route.params} /> : <ChatRoom {...props} />;

@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // Lifts, the person's pages (features.lift and one switch for each kind, all OFF; server lift.py, lift_stars.py, lift_tips by vibeloop5). The fare goes straight to the driver; LoopVib takes only its own fee.
 import { vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
@@ -109,7 +110,7 @@ const Bar = ({ o }: { o: Order }) => { const n = stepOf(o.state); if (n === null
   return <View><View style={{ marginTop: S.md }}><TripBar part={n / w.length} /></View><View accessible accessibilityLabel={w[n - 1]} style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>{w.map((x, i) => <View key={x} style={{ flex: 1 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: i < n ? C.violet : C.line }} /><Text style={[T.small, { marginTop: 5, fontWeight: i === n - 1 ? '800' : '500' }]}>{x}</Text></View>)}</View></View>; };
 const Code = ({ code, note }: { code: string; note: string }) => <Card style={gap}><Text style={T.small}>{note}</Text><View accessibilityLabel={code.split('').join(' ')}><CodeTiles code={code} /></View></Card>;
 /** One order from asking to the stars. It is asked again by itself while the page is open; an old answer never replaces a newer one. */
-export function LiftOrder({ route, navigation }: any) {
+function LiftOrderBody({ route, navigation }: any) {
   const offers = useSwitch('shopOffers'), feeOn = usePayShown('lift_fee'); const [code, setCode] = useState('');
   const id = String(route?.params?.id ?? ''); const cash = useCash('driver'); const { toast, show, busy, run } = useBusy(); const [d, setD] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [pay, setPay] = useState<Pay>(null); const [tall, setTall] = useState(false); const n = useRef(0); const tips = useSwitch('liftTips'), safe = useSwitch('safeArrival'), raji = useSwitch('liftRaji'); const { d: home } = useLoad(() => (raji ? api.home() : Promise.resolve(null)), [raji]);
   const put = (o: Order) => { n.current++; setD(o); setErr(null); };
@@ -206,3 +207,5 @@ function TargetCard() {
     <Text style={T.body}>{t.reached ? $t('app.lift.target_done', 'Reached! LoopVib adds ₹{r}.').replace('{r}', String(t.rupees)) : $t('app.lift.target_left', '{d} of {n} trips in {days} days. Reach it for ₹{r}.').replace('{d}', String(t.done)).replace('{n}', String(t.trips)).replace('{days}', String(t.days)).replace('{r}', String(t.rupees))}</Text>
     <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 8 }}><View style={{ width: `${Math.round((t.done / t.trips) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: C.violet }} /></View></Card>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const LiftOrder = withParams(LiftOrderBody, ['id'], 'Ride');

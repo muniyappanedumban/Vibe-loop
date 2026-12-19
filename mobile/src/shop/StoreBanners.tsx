@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // The store books a place for its banner, makes it, pays, follows it; and what a person wants to see of banners (server: shop_banners.py, OFF).
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -38,7 +39,7 @@ function Make({ start, id, c, put, video, busy, run }: { start?: boolean;  id: s
 }
 const lack = (c: Creative): string | null => (c.title.trim().length < 2 ? $t(K + 'need_title', 'Write a title') : c.button.trim().length < 2 ? $t(K + 'need_button', 'Write a word for the button') : !c.media ? $t(K + 'need_pic', 'Add a picture') : c.opens === 'product' && !c.productId ? $t(K + 'need_product', 'Choose the product') : null);
 
-export function ShopMyBanners({ navigation, route }: any) {
+function ShopMyBannersBody({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), sell = useSwitch('shopFeatured'), paid = usePayShown('shop_banner'), { store } = useStore(id); const l = useLoad(id && on ? () => ban.mine(id) : null, [id, on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const lv = useLoad(id && on && sell ? () => ban.level(id) : null, [id, on, sell]); const [pack, setPack] = useState<string | null>(null), [step, setStep] = useState<'list' | 'place' | 'make'>('list'), [area, setArea] = useState<string | null>(null), [unit, setUnit] = useState<Unit>('week'), [start, setStart] = useState(day(Date.now())), [kind, setKind] = useState<string | null>(null), [words, setWords] = useState(''), [ask, setAsk] = useState(''), [pick, setPick] = useState<FreePlace | null>(null), [c, setC] = useState<Creative>(() => { const p = route?.params; return typeof p?.media === 'string' && p.media.startsWith('/media/') ? { ...blank, media: p.media, title: String(p.title ?? '').slice(0, 60), text: String(p.text ?? '').slice(0, 90) } : blank; }), [change, setChange] = useState<Booking | null>(null); const key = useRef(newKey());
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
@@ -79,3 +80,5 @@ export function ShopBannerChoice() {
       <Section title={$t(K + 'p_why', 'Why do I see a banner?')}><Text style={T.body}>{$t(K + 'p_why_text', 'Tap the word on the banner: it says why, and there you can hide it. A paid one always says “Sponsored”. Nobody who pays learns who you are.')}</Text></Section>
       {c.hidden.length ? <Section title={$t(K + 'p_hidden', 'Never from')}><Card>{c.hidden.map(h => <Row key={h.id} title={h.name} right={<Chip label={$t(K + 'p_show', 'Show again')} onPress={() => set({ show: h.id })} />} />)}</Card></Section> : null}</> : null}</Screen>{toast}</View>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const ShopMyBanners = withParams(ShopMyBannersBody, ['id'], 'Store');
