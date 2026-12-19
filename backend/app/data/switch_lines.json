@@ -1,4 +1,5 @@
 {
+  "newPostRecents": {"name": "New post: recent photos", "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."},
   "feedLatest": {"name": "Glow: Latest first", "line": "A Latest first choice next to For you shows posts in time order, newest at the top."},
   "homeSides": {"name": "Home: a tile for each side", "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."},
   "cameraModes": {"name": "Camera: post, story, clip, live", "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."},
