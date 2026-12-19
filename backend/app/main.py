@@ -1875,6 +1875,7 @@ from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its
 from . import loop_passport as _loop_passport; app.include_router(_loop_passport.router)  # LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
 from . import shop_fee_papers as _shop_fee_papers; app.include_router(_shop_fee_papers.router)  # LoopVib's monthly tax invoice to a store (shop, OFF; only with GST and its numbers on)
 from . import shop_chat as _shop_chat  # noqa: F401  the chat of a shop order: its steps and the bill (shopOrderChat, OFF)
+from . import paper_log as _paper_log; app.include_router(_paper_log.router)  # every decision about a paper, kept for good
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address

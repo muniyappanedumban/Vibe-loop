@@ -45,6 +45,8 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
     if action in ("own", "notown"): set_own(db, rid, action == "own"); return {"said": "It is a store of our own now" if action == "own" else "It is not a store of our own any more"}
     if action == "seen": s.decided_at = now; return {"said": "Kept"}
     if action in ("yes", "free"):
+        from .paper_log import may_finish
+        may_finish(db, a)
         from .shop_cases import stopped
         if stopped(db, "store", rid): raise HTTPException(409, "Two people stopped this store. See Warnings and blocking")
         r = N.look(db, s, [s.kind])
@@ -53,6 +55,8 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
         if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
     s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
     for f in ON_STORE: f(db, s, action)
+    from .paper_log import add
+    add(db, a, "store", "final", s.owner_id, {"yes": "yes", "no": "no", "block": "blocked", "free": "open again"}[action], ref=rid, kind=s.kind or "", reason=s.reason, remark=reason)
     B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action]}
 ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
 

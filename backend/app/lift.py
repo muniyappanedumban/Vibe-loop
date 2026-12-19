@@ -553,6 +553,9 @@ def decide_vehicle(db: Session, a: M.User, vid: str, to: Literal["open", "refuse
     if v.state == to: return v
     if v.state not in {"open": ("waiting", "paused"), "refused": ("waiting",), "paused": ("open",)}[to]: raise HTTPException(409, "This can't be done now")
     if to != "open" and len(reason.strip()) < 3: raise HTTPException(422, "Say why")
+    from . import paper_log as PL
+    if to == "open": PL.may_finish(db, a)
+    PL.add(db, a, "vehicle", "final", v.user_id, {"open": "yes", "refused": "no", "paused": "paused"}[to], ref=vid, kind="vehicle", reason="" if to == "open" else reason, remark=reason)
     v.state, v.reason, v.decided_by, v.decided_at = to, reason.strip()[:300], a.id, M.now_ms(); tell(db, v.user_id, {"open": "Your vehicle is ready", "refused": "Your vehicle needs a change", "paused": "Your vehicle is paused"}[to], v.reason or v.name, v.id, "LiftVehicles"); audit(db, a.handle, "lift.vehicle", f"{vid}: {to}"); db.flush()
     if to == "refused" and (f := getattr(money(), "vehicle_refused", None)): f(db, v, reason.strip()[:300])      # the opening amount goes back
     return v

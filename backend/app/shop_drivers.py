@@ -503,13 +503,16 @@ def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDr
     if not d: raise HTTPException(404, "Not found")
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
     if d.state not in CAN[action]: raise HTTPException(409, "Not possible now")
+    from . import paper_log as PL
     if action == "open":
+        PL.may_finish(db, a)
         try: from .shop_cases import stopped      # vibeloop9: what two people decided, one can't undo
         except ImportError: stopped = None
         if stopped and stopped(db, "driver", uid): raise HTTPException(409, "Two people of our staff stopped this account. Only they can open it again, under Warnings")
         if bad := [p["kind"] for p in papers(db, uid, cfg(db)["papers"]) if p["state"] not in OK]: raise HTTPException(409, "Accept every paper first: " + ", ".join(NAMES[k] for k in bad))
         d.allowed = [w for w in WORKS if w in (d.allowed or d.works)] or list(d.works)
     d.state = {"open": "open", "refuse": "refused", "pause": "paused"}[action]; d.reason = "" if action == "open" else reason[:300]; d.decided_at = M.now_ms(); d.version += 1
+    PL.add(db, a, "driver", "final", uid, {"open": "yes", "refuse": "no", "pause": "paused"}[action], ref=uid, kind="driver", reason=d.reason, remark=reason)
     if d.state != "open" and d.on_since is not None: _off(db, d)
     title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused"}[action]
     db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork")); return d

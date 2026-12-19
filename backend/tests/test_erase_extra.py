@@ -81,6 +81,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)
                                 "learnRouteSaved", "learnRoutePlan", "learncert", "special", "specialme",   # R186 Learn Route saved listings and stops (vibeloop5)
                                 "frankproof",   # L1531 proven report text (vibeloop7)
+                                "trust_file", "reviewer_name",   # paper decisions part C (vibeloop5)
                                 "ssaccess", "ssbox", "ssshare",   # L1514 sealed sender (vibeloop7)
                                 "blinkrepost",   # R187 s21 Blink reposts (vibeloop7)
                                 "hypecircle",   # L731 Hype Circle: the group a creator chose (vibeloop4)

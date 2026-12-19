@@ -29,6 +29,7 @@ AREAS = {
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
     "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
+    "papers_final": "Papers: the final yes (a store, a driver, a vehicle, a check, payout details). Whoever only checks papers does not have it",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
     "shop_money": "Shop: fees, plans, wallets and money to stores", "shop_help": "Shop: tickets, warnings and help",
     "staff_people": "Our team: people who work for the brands, their days, leave and expenses (pay needs Finance, write)",

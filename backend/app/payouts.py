@@ -105,12 +105,19 @@ def list_kyc(status: str | None = "pending", a: M.User = Depends(FIN), db: Sessi
 class KycDecideIn(BaseModel):
     status: Literal["verified", "rejected"]
     note: str = Field(default="", max_length=300)
+    remark: str = Field(default="", max_length=500)      # for our team only
 
 @router.post("/admin/kyc/{cid}")
 def decide_kyc(cid: str, b: KycDecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     k = db.get(CreatorKyc, cid)
     if not k: raise HTTPException(404, "No KYC submitted")
     if b.status == "rejected" and len(b.note.strip()) < 3: raise HTTPException(400, "Tell the creator what to fix")
+    from . import paper_log as PL
+    if a.id == cid: raise HTTPException(403, "Somebody else must decide about your own details")
+    if b.status == "verified": PL.may_finish(db, a)
+    said = "yes" if b.status == "verified" else "no"
+    for kind in ("pan", *(("bank",) if k.bank_enc else ()), *(("upi",) if k.vpa_enc else ())): PL.add(db, a, "payout", "paper", cid, said, ref=cid, kind=kind, needed=True, reason=b.note, remark=b.remark)
+    PL.add(db, a, "payout", "final", cid, said, ref=cid, kind="payout details", reason=b.note, remark=b.remark)
     k.status, k.note, k.reviewed_by, k.reviewed_at = b.status, b.note.strip(), a.handle, M.now_ms()
     db.add(M.Notice(user_id=cid, kind="earning", title=f"Payout details {b.status}", body=b.note, route="Earnings"))
     audit(db, a.handle, f"kyc.{b.status}", f"{cid} {b.note}"); db.commit()
