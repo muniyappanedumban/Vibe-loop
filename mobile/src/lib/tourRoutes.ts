@@ -6,3 +6,6 @@ const BY_ROUTE: [RegExp, string][] = [[/^Lift/, 'lift'], [/^Parcel/, 'parcel'], 
   [/^(VibeMap|CityMap|Map)/, 'map'], [/^(Safety|HelpNow|Sos)/, 'safety'], [/^Settings/, 'settings'], [/^(Social|Feed|Home)$/, 'glow'], [/^(Chats|HushChats)$/, 'hush'], [/^Rji/, 'raji'],
   [/^Shop/, 'shop'], [/^Wallet/, 'wallet'], [/^Travel/, 'travel'], [/^Ads/, 'ads'], [/^Business/, 'business']];
 export const moduleOfRoute = (name: string | null | undefined): string | null => (name ? BY_ROUTE.find(([r]) => r.test(name))?.[1] ?? null : null);
+/** Food and Quick store live inside Shop's store pages: the store's kind says which tour fits. */
+export const moduleOfStore = (kind: string | null | undefined): 'food' | 'quickstore' | null =>
+  /food|restaurant|cafe|bakery|kitchen|hotel|dhaba|sweet/i.test(kind ?? '') ? 'food' : /grocer|kirana|super|mart|daily|provision|vegetable|fruit|dairy|pharma|medical/i.test(kind ?? '') ? 'quickstore' : null;

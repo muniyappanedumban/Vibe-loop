@@ -13,6 +13,7 @@ import { C, LOOK, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { MoModal } from '../lib/motion';
 import { moduleOfRoute } from '../lib/tourRoutes';
+import { create } from 'zustand';
 
 type Step = { spot: string; title: string; text: string };
 export type TourData = { show: boolean; steps?: Step[]; video?: string | null; name?: string };
@@ -80,6 +81,9 @@ export function HowItWorks({ module, data }: { module: string; data?: TourData |
   </>;
 }
 
-export { TOUR_MODULES, moduleOfRoute } from '../lib/tourRoutes';
+export { TOUR_MODULES, moduleOfRoute, moduleOfStore } from '../lib/tourRoutes';
 /** One host for the whole app (App.tsx): follows the current screen, so no screen needs its own TourHost. */
-export function RouteTour({ route }: { route: string | null }) { const on = useFeature('appTour'); const m = moduleOfRoute(route); return on && m ? <TourHost key={m} module={m} /> : null; }
+const useOver = create<{ route: string | null; m: string | null }>(() => ({ route: null, m: null }));
+/** A screen that belongs to another module than its route name says (a food store inside Shop) tells the one host which tour to show. */
+export function useTourModule(route: string | null, m: string | null) { useEffect(() => { if (!route || !m) return; useOver.setState({ route, m }); return () => { if (useOver.getState().route === route) useOver.setState({ route: null, m: null }); }; }, [route, m]); }
+export function RouteTour({ route }: { route: string | null }) { const on = useFeature('appTour'); const o = useOver(); const m = o.route && o.route === route ? o.m : moduleOfRoute(route); return on && m ? <TourHost key={m} module={m} /> : null; }
