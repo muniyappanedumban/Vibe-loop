@@ -70,3 +70,11 @@ def test_split_and_part_cancel(shop, monkeypatch):
     assert x.c.post(f"/shop/stores/{x.sid}/parts/{p}/lines/{lines['Dal']}/cancel", headers=x.seller, json={"qty": 1, "why": "x"}).status_code == 422
     assert x.c.get(f"/shop/orders/{o['id']}/parts/{p}/ships", headers=x.seller).status_code == 404
     do(x, p, "accept"); do(x, p, "packed", media=[photo(x.c, x.seller)]); assert x.c.post(cut, headers=x.buyer, json={"qty": 1}).status_code == 409
+
+def test_xl_parcels_by_van_or_truck(x, monkeypatch):
+    price(); online(x); w = lambda g: x.c.post("/shop/parcels/ways", headers=x.me, json={**x.ask, "grams": g}).json()["ways"][0]["why"]      # noqa: E731
+    assert w(300_000) == "Up to 50 kg"      # OFF: as before
+    monkeypatch.setitem(BASE["features"], "parcelXL", True)
+    assert w(300_000) == "Nobody is free now" and w(1_500_000 // 3) == "Nobody is free now"      # a van, a truck: our two-wheeler can't carry it
+    from app import shop_parcels as P2
+    assert P2._vehicle(1000, "small", 10) is None

@@ -5,7 +5,7 @@ import { Map } from '../chat/LiveLocation';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { TrackLinks } from './TrackLinks';
 import { BUYER, WHY, WISH, far, wishLines, type Track, type Wishes } from './driver';
@@ -14,6 +14,7 @@ const K = 'app.shop.Track.';
 const time = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const EMPTY: Wishes = { leave: false, noBell: false, call: false, noBag: false, landmark: '' };
 export function ShopTrack({ route }: any) {
+  const openBox = useSwitch('shopOpenBox');
   const ref: string = route?.params?.id ?? ''; const [d, setD] = useState<Track | null>(null), [err, setErr] = useState<string | null>(null), [edit, setEdit] = useState<Wishes | null>(null), [busy, setBusy] = useState(false), [tall, setTall] = useState(false); const { toast, show } = useToast(); const url = `/shop-jobs/of/${encodeURIComponent(ref)}`;
   const load = useCallback(() => { if (AppState.currentState !== 'active') return; call<Track>('GET', url).then(v => { setD(v); setErr(null); }).catch(e => setErr(e?.message ?? 'Try again')); }, [url]);
   const over = !!d && ['delivered', 'came_back', 'cancelled'].includes(d.state);
@@ -29,7 +30,7 @@ export function ShopTrack({ route }: any) {
     {d.code ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t(K + 'code', 'Your delivery code. Say it only when you hold the order.')}</Text><Text style={[T.h1, { letterSpacing: 6 }]} accessibilityLabel={d.code.split('').join(' ')}>{d.code}</Text>{d.cashPaise ? <Text style={T.small}>{$t(K + 'cash', 'Keep {a} ready').replace('{a}', rupeeText(d.cashPaise))}</Text> : null}</Card> : null}
     {d.neighbour === 'asked' ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'neighbour', 'Leave it with a neighbour?')}</Text><Text style={T.small}>{$t(K + 'neighbour_note', 'Your driver is at the door and nobody answers.')}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><Btn small title={$t(K + 'yes', 'Yes')} disabled={busy} onPress={() => act(() => call('POST', `${url}/neighbour`, { yes: true }))} /><Btn small kind="ghost" title={$t(K + 'no', 'No')} disabled={busy} onPress={() => act(() => call('POST', `${url}/neighbour`, { yes: false }))} /></View></Card> : null}
     {open && d.wishes ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'how', 'How to deliver')}</Text>
-      {edit ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}>{WISH.map(([k, n]) => <Chip key={k} label={$t(K + 'wish_' + k, n)} active={edit[k]} onPress={() => setEdit({ ...edit, [k]: !edit[k] })} />)}</View><Field label={$t(K + 'landmark', 'Gate code or something to look for')} value={edit.landmark} onChangeText={v => setEdit({ ...edit, landmark: v })} maxLength={120} /><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => act(() => call('PUT', `${url}/wishes`, edit)).then(ok => { if (ok) setEdit(null); })} /></>
+      {edit ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}>{WISH.filter(([k]) => k !== 'openBox' || openBox).map(([k, n]) => <Chip key={k} label={$t(K + 'wish_' + k, n)} active={edit[k]} onPress={() => setEdit({ ...edit, [k]: !edit[k] })} />)}</View><Field label={$t(K + 'landmark', 'Gate code or something to look for')} value={edit.landmark} onChangeText={v => setEdit({ ...edit, landmark: v })} maxLength={120} /><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => act(() => call('PUT', `${url}/wishes`, edit)).then(ok => { if (ok) setEdit(null); })} /></>
         : <>{w.length ? w.map(x => <Text key={x} style={T.body}>{x}</Text>) : <Text style={T.small}>{$t(K + 'no_wish', 'Nothing special')}</Text>}<Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'change', 'Change')} onPress={() => setEdit({ ...EMPTY, ...d.wishes })} /></>}</Card> : null}
     {d.state !== 'delivered' && d.state !== 'cancelled' ? <TrackLinks ref_={ref} show={show} /> : null}
     <Card>{d.steps.map((s, i) => <Row key={i} icon={s.to === 'late' ? 'clock' : 'check'} tint={i === d.steps.length - 1 ? C.violet : C.inkSoft} title={$t(K + 'state_' + s.to, BUYER[s.to] ?? s.to)} sub={[time(s.at), s.why ? $t(K + 'why_' + s.why, WHY[s.why] ?? '') : ''].filter(Boolean).join(', ')} />)}</Card>{toast}</Screen>;

@@ -1,6 +1,7 @@
 {
   "chatLists": {"name": "Your own chat lists", "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."},
   "channelThreads": {"name": "Comments under channel posts", "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."},
+  "channelStats": {"name": "Channel numbers", "line": "A channel owner sees subscribers, new joins, muted, posts and reactions. Counts only, no names."},
   "newPostRecents": {"name": "New post: recent photos", "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."},
   "feedLatest": {"name": "Glow: Latest first", "line": "A Latest first choice next to For you shows posts in time order, newest at the top."},
   "homeSides": {"name": "Home: a tile for each side", "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."},
@@ -3753,6 +3754,14 @@
     "name": "Parcel returns",
     "line": "Try again another day, back to the sender, and a claim when it was lost or broken."
   },
+  "parcelXL": {
+    "name": "Parcels XL",
+    "line": "Heavy parcels in a small goods van or a mini truck, up to the admin's kilograms."
+  },
+  "shopOpenBox": {
+    "name": "Open-box delivery",
+    "line": "The buyer asks the driver to open the box at the door; a photo is taken before the code."
+  },
   "orderSplit": {
     "name": "Split orders",
     "line": "Take some products out of an order, or a store sends some later in a second packet."
@@ -4363,5 +4372,13 @@
   "dispatchPlus": {
     "line": "Shop team gives deliveries to the nearest free driver, moves a job before pickup and sends one store's orders together.",
     "name": "Shop: Dispatch desk"
+  },
+  "travelTickets": {
+    "name": "My tickets",
+    "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
+  },
+  "lookCompact": {
+    "line": "The new compact look: smaller cards, pill tabs and one ask bar. Off keeps today's look.",
+    "name": "Look: Compact"
   }
 }

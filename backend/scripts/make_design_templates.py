@@ -25,6 +25,13 @@ SETS = {
     ("title", "The words", 140, ""), ("from", "Who said it", 40, "")]),
  "status": dict(name="Status picture", w=360, h=640, mm=[100, 178], need="title", body=["line", "from"], fields=[
     ("title", "Big line", 50, ""), ("line", "Small line", 110, ""), ("from", "Your name", 40, "")]),
+ "resume": dict(name="Resume", w=400, h=566, mm=[210, 297], need="title", body=["role", "contact", "about", "work*", "study*", "skills"], fields=[
+    ("title", "Your name", 40, ""), ("role", "Job you want", 50, ""), ("contact", "Phone and email", 80, ""), ("about", "About you", 200, ""),
+    ("work", "Work done", 600, "One on each line: 2022-24 Shop manager"), ("study", "Studies", 400, "One on each line: 2021 B.Com"), ("skills", "Skills", 120, "")]),
+ "poster": dict(name="Poster", w=400, h=560, mm=[210, 294], need="title", body=["line", "when", "where", "from"], fields=[
+    ("title", "What is happening", 50, "Music night"), ("line", "About it", 120, ""), ("when", "Date and time", 60, ""), ("where", "Place", 90, ""), ("from", "Contact", 60, "")]),
+ "letter": dict(name="Letter", w=400, h=566, mm=[210, 297], need="title", body=["line", "from"], fields=[
+    ("title", "Dear", 40, "Dear Amma"), ("line", "Your letter", 600, ""), ("from", "From", 60, "")]),
  "thanks": dict(name="Thank you and wishes", w=500, h=360, mm=[178, 128], need="title", body=["to", "line", "from"], fields=[
     ("title", "Big line", 40, "Thank you"), ("to", "To", 40, ""), ("line", "Your words", 120, ""), ("from", "From", 40, "")]),
 }
@@ -248,6 +255,9 @@ PICK = {      # 21 drawings for each category, chosen for it, in the order of th
  "menu": "teacup thali pot flowers umbrella branch lantern bag sunrise boat tree waves paisley hills lotus tiles arcs garland bubbles kolam city",
  "quote": "marks birds hills sunrise branch boat moon tree bulb waves lotus ladder bubbles arcs heart mosaic halftone chevrons umbrella hands train",
  "status": "sunrise balloons moon hills music heart birds boat diya waves city kites flowers fireworks tree camera rickshaw rangoli confetti branch peacock",
+ "resume": "books bulb ladder palette camera mic tailor city tiles arcs mosaic halftone chevrons bubbles waves hills branch tree train envelope marks",
+ "poster": "fireworks music mic drum balloons confetti cricket camera sunrise city kites bunting lantern rickshaw boat umbrella trophy halftone chevrons mosaic peacock",
+ "letter": "envelope marks birds branch flowers heart lotus hands tree hills moon sunrise waves arcs bubbles paisley teacup books tiles bulb lantern",
  "thanks": "heart flowers hands gift balloons lotus envelope birds branch confetti cake garland sunrise bunting diya teacup paisley arcs tree lantern peacock",
 }
 
@@ -333,7 +343,7 @@ def words(st, t, b, al, w, h):
         end = b[1] + b[3]; cut = end - max(.1, b[3] * .3); t = (t[0], t[1], t[2], cut - .03 - t[1], t[4]); b = (b[0], cut, b[2], end - cut, b[4])
     q = min(w, h); ink = lambda on, first: "onAccent" if on == A else "ink" if first else "soft"; pad = .0
     tx, ty, tw, th, ton = t; out = [["t", "title", n1(tx * w), n1(ty * h), n1(tw * w), n1(th * h), n1(min(q * (.085 if st["key"] == "quote" else .115), th * h * .62)), "onAccent" if ton == A else "ink", 800, al, "b" if b[1] >= ty + th - .01 and st["key"] != "quote" else "m"]]
-    bx, by, bw, bh, bon = b; fs = st["body"]; share = [9 if f.endswith("*") else 2 if f in ("line", "where", "address") else 1.3 for f in fs]; gap = .035 * bh; free = bh - gap * (len(fs) - 1); y = by
+    bx, by, bw, bh, bon = b; fs = st["body"]; share = [(9 if len(fs) < 3 else 3) if f.endswith("*") else 6 if (st["key"], f) == ("letter", "line") else 2 if f in ("line", "where", "address") else 1.3 for f in fs]; gap = .035 * bh; free = bh - gap * (len(fs) - 1); y = by
     for i, (f, n) in enumerate(zip(fs, share)):
         fh = free * n / sum(share)
         if len(fs) == 1: fh = min(fh, .14)
@@ -343,12 +353,24 @@ def words(st, t, b, al, w, h):
         y += fh + gap
     return out
 
-def build():
-    sets, rows = {}, []
+# Each round puts every drawing with a different arrangement (turned on by 5), with another colour and the sample words in one language.
+ROUNDS = ("en", "hi", "ta", "en")
+SAY = {"invite": ("शुभ विवाह", "திருமண அழைப்பிதழ்"), "visiting": ("शर्मा टेलर्स", "முருகன் டெய்லர்ஸ்"), "photo": ("यादें", "நினைவுகள்"),
+ "festival": ("दीपावली की शुभकामनाएँ", "இனிய பொங்கல் நல்வாழ்த்துகள்"), "offer": ("20% छूट", "20% தள்ளுபடி"), "certificate": ("प्रशस्ति पत्र", "பாராட்டுச் சான்றிதழ்"),
+ "menu": ("चाय की दुकान", "தேநீர் கடை"), "quote": ("मेहनत ही सफलता की कुंजी है", "முயற்சி திருவினையாக்கும்"), "status": ("आज का दिन", "இன்றைய நாள்"),
+ "thanks": ("धन्यवाद", "நன்றி"), "resume": ("रिज़्यूमे", "சுயவிவரம்"), "poster": ("संगीत संध्या", "இசை நிகழ்ச்சி"), "letter": ("प्रिय माँ", "அன்புள்ள அம்மா")}
+LANG = {"en": "english", "hi": "hindi हिन्दी", "ta": "tamil தமிழ்"}
+def build_all():
+    out = build(0)
+    for r in range(1, len(ROUNDS)): out["templates"] += build(r)["templates"]
+    return out
+def build(rnd=0):
+    sets, rows = {}, []; lang = ROUNDS[rnd]
     for key, st in SETS.items():
+        if rnd and st.get("photo"): continue      # a photo card has no drawing: another round would only be another colour, which is not a new design
         st["key"] = key; w, h = st["w"], st["h"]; plan = WIDE if w / h > 1.2 else TALL
-        sets[key] = {"name": st["name"], "w": w, "h": h, "mm": st["mm"], "need": st["need"], "photo": bool(st.get("photo")), "fields": [dict(key=k, label=l, max=m, **({"hint": x} if x else {}), **({"lines": 8} if k == "items" else {"lines": 3} if m > 100 else {})) for k, l, m, x in st["fields"]]}
-        arts = (PICK[key] or "").split()
+        sets[key] = {"name": st["name"], "w": w, "h": h, "mm": st["mm"], "need": st["need"], "photo": bool(st.get("photo")), "fields": [dict(key=k, label=l, max=m, **({"hint": x} if x else {}), **({"lines": 8} if k in ("items", "work", "study") or (key, k) == ("letter", "line") else {"lines": 3} if m > 100 else {})) for k, l, m, x in st["fields"]]}
+        arts = (PICK[key] or "").split(); arts = arts[5 * rnd:] + arts[:5 * rnd]
         assert st.get("photo") or (len(arts) == len(set(arts)) == len(plan)), (key, len(arts), [a for a in arts if arts.count(a) > 1])
         for i, (nm, ps, pics, t, b, al) in enumerate(plan):
             if nm == "Big circle" and plan is TALL: pics = [((.38, .36 - min(.43 * w, .36 * h - 4) / h * .84, .24, .16), A, 1)]      # inside the circle's top on any page
@@ -360,9 +382,11 @@ def build():
                     px = (box[0] * w, box[1] * h, box[2] * w, box[3] * h)
                     ops += [["f", *map(n1, px)]] if photo else draw(arts[i], px, behind, s)
             ops += words(st, t, b, al, w, h)
-            rows.append({"id": f"{key}-{i + 1:02d}", "set": key, "name": f"{nm}" if photo else f"{arts[i].capitalize()}, {nm.lower()}", "tags": f"{st['name']} {nm} {'photo' if photo else WORDS[arts[i]]}".lower(), "look": ["sky", "rose", "indigo", "saffron", "night"][(i + len(key)) % 5], "ops": ops})
+            rows.append({"id": f"{key}-{i + 1:02d}" if rnd == 0 else f"{key}-{rnd}{i + 1:02d}", "set": key, "name": f"{nm}" if photo else f"{arts[i].capitalize()}, {nm.lower()}", "tags": f"{st['name']} {nm} {'photo' if photo else WORDS[arts[i]]}".lower(), "look": ["sky", "rose", "indigo", "saffron", "night"][(i + len(key) + rnd * 2) % 5], "ops": ops})
+            if rnd: rows[-1]["tags"] += f" {LANG[lang]}"
+            if lang != "en": rows[-1].update(lang=lang, say={"title": SAY[key][lang == "ta"]})
     return {"v": 1, "sets": sets, "templates": rows}
 if __name__ == "__main__":
-    d = build(); p = pathlib.Path(__file__).parents[1] / "app" / "data" / "design_templates.json"
+    d = build_all(); p = pathlib.Path(__file__).parents[1] / "app" / "data" / "design_templates.json"
     p.write_text('{"v":1,"sets":' + json.dumps(d["sets"], ensure_ascii=False) + ',"templates":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in d["templates"]) + "\n]}\n")
     print(len(d["templates"]), "templates,", len({r["name"].split(",")[0] for r in d["templates"]}), "drawings/names,", p.stat().st_size // 1024, "KB")

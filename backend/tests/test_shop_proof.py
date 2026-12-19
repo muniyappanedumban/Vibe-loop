@@ -108,3 +108,26 @@ def test_door_photo_needed_before_the_code(shop, client, monkeypatch):      # no
     assert client.post(f"/shop-jobs/{jid}/photo", headers=h, json={"photo": photo(me)}).json()["step"] == "delivered"
     assert step(jid).status_code == 200
     with SessionLocal() as db: assert db.scalar(select(ShopJob.state).where(ShopJob.id == jid)) == "delivered"
+
+
+def test_open_box_needs_a_photo(shop, client, monkeypatch):      # noqa: F811
+    """shopOpenBox (OFF): the buyer's openBox wish makes the code wait for the door photo; off, the wish is refused."""
+    import json
+    from sqlalchemy import delete
+    from app import crypto_store as CS
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.models_shop_drivers import ShopJob
+    from tests.test_shop_drivers import KEYS
+    from tests.test_shop_orders import buy, ok, put
+    for k in (*KEYS, "orderProof"): monkeypatch.setitem(BASE["features"], k, True)
+    x = shop; h = login(client, "fan1@demo.vibeloop.app"); me = client.get("/me", headers=h).json()["id"]; bid = client.get("/me", headers=x.buyer).json()["id"]
+    ok(put(x, x.rice, 1)); part = buy(x)["parts"][0]["id"]
+    with SessionLocal() as db:
+        db.execute(delete(ShopJob).where(ShopJob.order_ref == part)); j = ShopJob(order_ref=part, work="stores", driver_id=me, buyer_id=bid, state="picked", from_name="S", to_area="A", code_enc=CS.encrypt("1234"), to_enc=CS.encrypt(json.dumps({"name": "B", "wishes": {}}))); db.add(j); db.commit(); jid = j.id
+    w = f"/shop-jobs/of/{part}/wishes"; cache.clear(); assert client.put(w, headers=x.buyer, json={"openBox": True}).status_code == 404
+    monkeypatch.setitem(BASE["features"], "shopOpenBox", True); cache.clear(); assert client.put(w, headers=x.buyer, json={"openBox": True}).json()["openBox"] is True
+    with SessionLocal() as db: db.get(ShopJob, jid).state = "at_door"; db.commit()
+    r = client.post(f"/shop-jobs/{jid}/step", headers=h, json={"to": "delivered", "code": "1234"}); assert r.status_code == 422 and "Open the box" in r.text
+    assert client.post(f"/shop-jobs/{jid}/photo", headers=h, json={"photo": photo(me)}).json()["step"] == "delivered"
+    assert client.post(f"/shop-jobs/{jid}/step", headers=h, json={"to": "delivered", "code": "1234"}).status_code == 200
