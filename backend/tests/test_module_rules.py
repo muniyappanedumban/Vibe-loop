@@ -24,3 +24,13 @@ def test_module_rules(shop, monkeypatch):
     c = ok(x.c.get("/app-config", headers=x.buyer)); assert c["sections"]["ShopHome"]["near"]["shown"] is False
     ok(x.c.put("/me/module-rules/Settings.privacy-data", headers=x.buyer, json={"off": True}))      # kept, but a safety section is never hidden
     assert (ok(x.c.get("/app-config", headers=x.buyer))["sections"].get("Settings") or {}).get("privacy-data", {}).get("shown") is not False
+
+
+def test_lift_fares_shown_read_only(shop, monkeypatch):
+    from app import models as M
+    from app.db import SessionLocal
+    x = shop; monkeypatch.setitem(BASE["features"], "moduleRules", True)
+    with SessionLocal() as db: db.merge(M.KV(ns="lift", key="prices", value={"IN": {"bike": {"start": 2000, "least": 500, "most": 1200}}})); db.commit()
+    ok(x.c.put("/admin/module-rules", headers=x.admin, json={"items": {"lift": {"rules": {"en": "Wear a helmet."}, "prices": ["lift:bike", "lift:car", "lift:boat"]}}, "was": {}, "reason": "fares"}))
+    p = ok(x.c.get("/app-config", headers=x.buyer))["moduleRules"]["items"]["lift"]["prices"]
+    assert p[0]["lines"] == ["Bike: start ₹20, then ₹5 to ₹12 a km"] and p[1]["lines"] == [] and p[2]["lines"] == []      # car not set, boat no kind
