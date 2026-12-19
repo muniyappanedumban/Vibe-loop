@@ -4,7 +4,7 @@
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, TextInput, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
@@ -32,20 +32,21 @@ export default function SkySignIn(p: P) {
     : hover === 'input' ? { borderColor: c.accent, borderWidth: 1 } : { borderColor: c.line, borderWidth: 1 };
   const hv = (k: string) => ({ onHoverIn: () => setHover(k), onHoverOut: () => setHover(h => (h === k ? null : h)) });
   return (
-    <View style={[st.fill, { backgroundColor: c.bg }]}>
+    <KeyboardAvoidingView behavior="padding" style={[st.fill, { backgroundColor: c.bg }]}>{/* redesign 19 Dec: Android draws edge to edge, so the window no longer shrinks for the keyboard; without this the number and code boxes sat under it */}
       {glass ? <SkyGlassGround glass={glass} base={c.bg} drift={floats} /> : null}
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
         {cine ? <CinemaHero colors={c.gradient as any} title={$t('app.screens.SkySignIn.welcome', 'Welcome back')} sub={$t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.')} tab="in" signupOpen onTab={m => { if (m === 'up') p.create(); }} /> : <>
-        <View style={st.orbit}>
-          <View style={[st.ring, { borderColor: c.line }]} />
-          {ORBIT.map((o, k) => <Fx key={o.icon} on={bg} kind={o.kind} style={[st.dot, o.at, { backgroundColor: c.surface, borderColor: c.line }]}><Icon name={o.icon} size={16} color={c.accent} /></Fx>)}
-          <Fx on={mark} kind="float"><View style={shadow.cta} accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={72} /></View></Fx>
-        </View>
+        {/* Round D design: a colour band with two drifting picture cards, the ring and the LOOPVIB word (owner 19 Dec) */}
+        <LinearGradient colors={p.step === 'id' ? ['#2F6BFF', '#1638B8'] : ['#6A4DFF', '#2F6BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.band, { borderRadius: radius.sheet }]}>
+          <Fx on={floats} kind="float" style={[st.card1]}><LinearGradient colors={['#FF6A4D', '#FFB21E']} style={st.cardFill} /></Fx>
+          <Fx on={floats} kind="sway" style={[st.card2]}><LinearGradient colors={['#6A4DFF', '#FF6A4D']} style={st.cardFill} /></Fx>
+          <Fx on={mark} kind="float"><View accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={56} /></View></Fx>
+          <Text style={st.word}>LOOPVIB</Text>
+          <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
+        </LinearGradient>
         <Fx on={title} kind="rise"><View>
-          <Text style={[type.display, { color: c.ink, fontSize: 32, lineHeight: 47, marginTop: space.md }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.welcome', 'Welcome back') : $t('app.screens.SkySignIn.check', 'Check your messages')}</Text>
-          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
-          {p.step === 'id' ? <Fx on={bg} kind="fan"><View style={st.chips}>{CHIPS.map(x => <View key={x.k} style={[st.chip, { backgroundColor: c.surface2, borderRadius: radius.pill }]}>
-            <Icon name={x.icon} size={14} color={c.accent} /><Text style={[type.small, { color: c.ink, fontWeight: '700' }]}>{$t(`app.screens.SkySignIn.chip_${x.k}`, x.label)}</Text></View>)}</View></Fx> : null}
+          <Text style={[type.display, { color: c.ink, fontSize: 30, lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
+          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
         </View></Fx>
         </>}
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
@@ -81,7 +82,7 @@ export default function SkySignIn(p: P) {
         {p.note ? <Fx on={shake} kind="wobble" trigger={p.note}><Text style={[type.small, { color: c.danger }]} accessibilityRole="alert">{p.note}</Text></Fx> : null}
       </View>
       {p.toast}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -97,6 +98,12 @@ const st = liveSheet(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
   fill: { flex: 1, overflow: 'hidden' },
+  band: { height: 190, padding: 20, justifyContent: 'flex-end', overflow: 'hidden' },
+  card1: { position: 'absolute', width: 96, height: 124, right: 64, top: -14, transform: [{ rotate: '-8deg' }] },
+  card2: { position: 'absolute', width: 86, height: 112, right: -12, top: 30, transform: [{ rotate: '9deg' }] },
+  cardFill: { flex: 1, borderRadius: 22, opacity: 0.95 },
+  word: { color: '#fff', fontSize: 34, fontWeight: '900', letterSpacing: -0.5, marginTop: 8 },
+  by: { color: '#fff', opacity: 0.8, fontSize: 10, letterSpacing: 1.5, marginTop: 2 },
   body: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },   // tablets, desktop and TV: one centred column, never a 1400-wide field
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   markT: { fontSize: 26, fontWeight: '800' },

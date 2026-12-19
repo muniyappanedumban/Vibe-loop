@@ -59,7 +59,7 @@ def account(db: Session, u: M.User) -> dict | None:
     if not j or j.get("state") != "wait": return None
     if j.get("need") == "birthDate": return _say("Your account waits for your date of birth. Open the joining page and add it.", "join_birth", "join")
     if j.get("need") == "idProof": return _say("Your account waits for a paper that shows who you are. Open the joining page to send it.", "join_paper", "join")
-    cost = f" The joining fee is {_rs(j['amount'])}, once." if j.get("amount") else ""
+    cost = f" The verification amount is {_rs(j['amount'])}, once." if j.get("amount") else ""
     if j.get("payment") == "checking": return _say("Your payment isn't confirmed yet. If you have paid, please don't pay again: your account opens by itself when the payment is confirmed. If you haven't finished, go on from the joining page.", "join_checking", "join")
     if j.get("payment") == "failed": return _say(f"Your last payment didn't go through, so your account isn't open yet.{cost} You can try again on the joining page, or open Help if money was taken.", "join_failed", "join")
     return _say(f"Your account is made, but it isn't open yet.{cost} Help, your data, deleting the account and emergency help work before you pay.", "join_fee", "join")
@@ -218,7 +218,7 @@ def note(db: Session, now: int | None = None) -> dict:
     papers = _n(db, TrustDoc.status.in_(("added", "in_review"))); wait = [{"what": "Payments without a clear answer", "n": unknown}, {"what": "Refunds not finished", "n": refunds}, {"what": "Papers to check", "n": papers}]
     out.append({"id": "waiting", "say": "Waiting for a person: " + ", ".join(f"{x['what'].lower()} {x['n']}" for x in wait if x["n"]) + "." if any(x["n"] for x in wait) else "Nothing waits for a person.", "from": wait, "page": "money"})
     if j := _joined(db, s, e):
-        names = {"join": "Joining fees", "second": "Another account", "creator": "Creator editions", "brand": "Brand editions"}; rows = [{"what": w, "n": j[k]["paid"], "paise": j[k]["amount"]} for k, w in names.items() if k in j]
+        names = {"join": "Verification amounts", "second": "Verification for another account", "creator": "Creator editions", "brand": "Brand editions"}; rows = [{"what": w, "n": j[k]["paid"], "paise": j[k]["amount"]} for k, w in names.items() if k in j]
         out.insert(1, {"id": "joining", "say": f"Joining and edition fees yesterday: {_many(sum(x['n'] for x in rows), 'payment')}, {_rs(sum(x['paise'] for x in rows))}. Accounts waiting for payment: {j.get('waiting', 0)}.", "from": [*rows, {"what": "Accounts waiting", "n": j.get("waiting", 0)}], "page": "finance"})
     odd, ex = [], F.exceptions(db, day(1)); mid = sorted(before)[3]
     if tried >= 10 and failed * 2 > tried: odd.append({"say": "More than half of yesterday's payments failed.", "from": [{"what": "Started", "n": tried}, {"what": "Failed or ran out", "n": failed}]})

@@ -48,7 +48,7 @@ export function MyReceipt({ route }: any) {
   const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !r ? <ActivityIndicator color={C.violet} /> : <>
-      <Card style={{ marginBottom: S.sm }}>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
+      <Card style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><Text style={T.h3}>LoopVib</Text><Chip label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} active /></View>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}

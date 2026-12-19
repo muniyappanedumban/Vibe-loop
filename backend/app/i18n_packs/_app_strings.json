@@ -2657,6 +2657,7 @@
   "app.screens.Business.diwali_sale_coimbatore": "Diwali sale · Coimbatore",
   "app.screens.Business.funds_can_be_added_once_your_business_is": "Funds can be added once your business is verified.",
   "app.screens.Business.goal": "GOAL",
+  "app.screens.Business.how_people_see_it": "HOW PEOPLE WILL SEE IT",
   "app.screens.Business.gst_details_spend_limit_auto_recharge_ta": "GST details, spend limit, auto-recharge, tax invoices",
   "app.screens.Business.gstin_for_a_tax_invoice": "GSTIN (for a tax invoice)",
   "app.screens.Business.gstin_tax_id_optional": "GSTIN / tax id (optional)",
@@ -17888,5 +17889,18 @@
   "app.ads.more.saved": "Saved audiences",
   "app.ads.more.save_people": "Save these people",
   "app.ads.more.audience_name": "Name of this audience",
-  "app.ads.more.more_sub_new": "Change it, copy it, see what changed"
+  "app.ads.more.more_sub_new": "Change it, copy it, see what changed",
+  "app.warm.back": "Back",
+  "app.warm.more_free": "{n} more for free delivery",
+  "app.warm.more_less": "{n} more for a cheaper delivery",
+  "app.warm.cart_n": "Cart · {n}",
+  "app.warm.cart": "Cart",
+  "app.warm.shop_title": "Everything you need, near you",
+  "app.warm.add": "Add {n} to the cart",
+  "app.warm.travel": "Travel · plan a trip",
+  "app.warm.worth": "Worth it · honest answers",
+  "app.warm.jobs": "Jobs · work near you",
+  "app.screens.Extras.other_settings": "Other settings pages",
+  "app.screens.System.hush_notifications": "Hush notifications",
+  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause"
 }

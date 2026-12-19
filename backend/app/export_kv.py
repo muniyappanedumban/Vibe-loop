@@ -148,6 +148,7 @@ LEFT = {
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
     "which quotations a brand got (the quotations are in the download)": "brandquote_in",
     "a code for each paper file they sent (the file can't be read out of it) and the name a staff member signs paper decisions with": "trust_file reviewer_name",
+    "a prepared UPI app link of an order (the order and its bill are in the download)": "upi_intent",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "how often a helper called off a visit, for the people who check (the visits themselves are in the bookings)": "homeoff",

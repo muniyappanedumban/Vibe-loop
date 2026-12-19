@@ -694,7 +694,7 @@ function Login() {
   const [paused, setPaused] = useState<number | null>(null); const [viaCode, setViaCode] = useState(false); const [otp, setOtp] = useState('');
   const mins = paused ? Math.ceil(paused / 60) : 0;
   return <div className="login">
-    <div className="login-art"><div className="brand"><Logo /><div><b>LoopVib</b><small>Admin</small></div></div>
+    <div className="login-art"><div className="brand"><Logo /><div><b>LOOPVIB</b><small>Admin · {MADE_BY.maker}</small></div></div>
       <div><span className="eyebrow">Admin Panel</span><h2>Manage LoopVib in one place.</h2><p>People, safety, payments and settings. Every change is written to Change history.</p></div><span /></div>
     <div className="login-form"><form onSubmit={async e => {
       e.preventDefault(); setBusy(true); setErr(null);
@@ -3351,7 +3351,7 @@ function Console() {
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
-        <div className="brand"><Logo /><div><b>LoopVib</b><small>Admin</small></div></div>
+        <div className="brand"><Logo /><div><b>LOOPVIB</b><small>Admin · {MADE_BY.maker}</small></div></div>
         <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} n14={n14} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>

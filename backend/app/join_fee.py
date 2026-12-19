@@ -24,12 +24,12 @@ from .pay_orders import PayError
 from .security import audit, current_user, current_user_any
 
 SWITCH = {"join": "joinFee", "second": "joinSecond", "creator": "joinEditions", "brand": "joinEditions"}
-NAME = {"join": "Joining fee", "second": "Another account", "creator": "Creator edition", "brand": "Brand edition"}
+NAME = {"join": "Verification amount", "second": "Verification for another account", "creator": "Creator edition", "brand": "Brand edition"}
 CODE = {"join": "join.joining_fee", "second": "join.another_account", "creator": "join.creator_edition", "brand": "join.brand_edition"}
 KINDS = {"join": "join_fee", "second": "join_second", "creator": "edition_fee", "brand": "edition_fee"}      # what the order is called in the books
 for _k in ("joinFee", "joinSecond", "joinEditions", "joinCoupons"): BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop5", "high", [])
 NS, TEXTS = "join", ("subscription-policy", "refund-policy")
-WAIT = "Pay the joining fee to open your account"
+WAIT = "Pay the verification amount to open your account"
 router = APIRouter(tags=["join"])
 
 class Say(PayError):
@@ -342,7 +342,7 @@ def on_paid(db: Session, o: M.Order) -> None:
         else: _money_back(db, o, "An edition was paid that nobody gives here")
         return
     r = kv_lock(db, NS, o.user_id); v = dict(r.value); now = M.now_ms()
-    if v.get("state") != "wait": _money_back(db, o, "The joining fee was paid, but this account was open already"); return
+    if v.get("state") != "wait": _money_back(db, o, "The verification amount was paid, but this account was open already"); return
     r.value = {**v, "state": "open", "why": "paid", "kind": "second" if o.kind == "join_second" else "join", "order": o.id, "amount": o.amount, "openAt": now}
     _tell(db, o.user_id, "join.paid", "Home")
     audit(db, "system", "join.open", f"{o.user_id} paid {o.id}")

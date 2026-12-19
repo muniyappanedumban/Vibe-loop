@@ -62,3 +62,10 @@ def test_a_number_gets_no_more_codes_through_several_sign_ups(client):
 def test_address_only_limits_count_ipv6_by_its_64():
     for b in ("recovery", "pow", "password"):
         assert [refused(lambda: RL.enforce(b, ip=f"2001:db8:1:2::{i + 1:x}")) for i in range(RL.NET_LIMITS[b] + 1)][-1]
+
+def test_sms_codes_are_counted_per_number_not_per_network(monkeypatch):
+    """Owner 19 Dec: thousands of people share one carrier address; each phone number has its own day's codes."""
+    monkeypatch.setitem(RL.DAILY, "otp_send_sms", 2); ip = "198.51.100.77"
+    for n in range(30): RL.enforce_daily("otp_send_sms", f"+9198765{n:05d}", ip=ip)      # 30 numbers behind one address: all sent
+    one = "+919000000001"; RL.enforce_daily("otp_send_sms", one, ip=ip); RL.enforce_daily("otp_send_sms", one, ip=ip)
+    assert refused(lambda: RL.enforce_daily("otp_send_sms", one, ip=ip)) and RL.NET_DAILY["otp_send_sms"] >= 10_000

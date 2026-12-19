@@ -222,14 +222,15 @@ export function Settings({ route, navigation }: any) {
             {trustOn ? <Row icon="shield" title="Trust & seals" sub="Optional. Your seals, checks and documents" onPress={() => navigation.navigate('MyTrust')} /> : null}
             <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
             {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
-            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            {sec ? <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} /> : null}{/* redesign 19 Dec: shown once in the full list (Account has it) */}
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} />
+            {sec ? <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} /> : null}
           </Card>
         </Grp> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <PushPrefsCard />
           <PushBundles />
+          <OtherNotifs navigation={navigation} />
         </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>
@@ -258,4 +259,11 @@ export function Settings({ route, navigation }: any) {
       {toast}
     </View>
   );
+}
+
+/** Redesign 19 Dec: notification settings in one place. Hush keeps its own page; here it is a link (shown only when the admin has it on). */
+function OtherNotifs({ navigation }: any) {
+  const hushOn = useConfig(c => (c.cfg.features as any).hushSettings !== false);
+  if (!hushOn) return null;
+  return <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.System.hush_notifications", "Hush notifications")} sub={$t("app.screens.System.hush_notifications_sub", "Previews, who wrote, quiet hours, pause")} onPress={() => navigation.navigate('HushNotifications')} /></Card>;
 }

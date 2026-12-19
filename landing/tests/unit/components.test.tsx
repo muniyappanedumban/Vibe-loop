@@ -22,7 +22,7 @@ describe('site', () => {
 
   it('home says where LoopVib is made and links to signup (R111: no parent-company line)', () => {
     at('/');
-    expect(screen.getAllByText(/Crafted in Dharmapuri, Tamil Nadu/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Crafted in Dharmapuri/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Join the loop' })[0]).toHaveAttribute('href', '/signup');
   });
 

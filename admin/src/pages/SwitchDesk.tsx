@@ -7,6 +7,7 @@
    - the history of every change (who, when, why, before, after), any of which can be put back.
    Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
 import { careful, noted } from '../noted';
+import { sure } from '../Ask';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
 import { ask } from '../Ask';
@@ -81,6 +82,7 @@ export function SwitchDesk() {
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const bulk = async (m: 'on' | 'off') => {
+    if (!await sure(`Turn ${m.toUpperCase()} ${many.length} feature${many.length === 1 ? '' : 's'} at once? Each change is kept in the history with your reason.`)) return;
     setBusy(true); setBulkMsg(null);
     try {
       const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys: many, mode: m, reason: why.trim() } });

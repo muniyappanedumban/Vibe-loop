@@ -36,10 +36,11 @@ function Kpi({ sky, label, value, sub }: { sky: Sky; label: string; value: strin
     <Text style={[sky.type.title, { color: sky.c.ink }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft }]} numberOfLines={2}>{sub}</Text> : null}</View>;
 }
+const C_HERO = ['#1a1470', '#2f6bff', '#ff6a4d'];      // the approved C look (owner 19 Dec): ink blue to a warm corner, same in light, dark and glass
 function Hero({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
-  return <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.card, padding: sky.space.l, gap: 2, marginBottom: sky.space.md }}>
+  return <LinearGradient colors={C_HERO as any} locations={[0, 0.55, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 28, padding: sky.space.l, paddingVertical: 22, gap: 2, marginBottom: sky.space.md }}>
     <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{label}</Text>
-    <Text style={[sky.type.title, { color: sky.c.onAccent, fontSize: 30 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <Text style={[sky.type.title, { color: '#fff', fontSize: 40, letterSpacing: -1 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     {sub ? <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{sub}</Text> : null}</LinearGradient>;
 }
 function SpendBar({ sky, spent, budget }: { sky: Sky; spent: number; budget: number }) {

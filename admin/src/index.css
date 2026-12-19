@@ -726,3 +726,10 @@ button.chip { border: 1px solid transparent; padding: 6px 12px; font: inherit; f
 .search > input, .search > input:focus { background: transparent !important; backdrop-filter: none !important; }   /* glass: one box, not a box in a box */
 /* A label above its box (company details, price parts) */
 label.col { display: inline-flex; flex-direction: column; gap: 4px; width: min(300px, 100%); margin: 0 14px 12px 0; vertical-align: top; font-size: 13px; } label.col > :is(input, select, textarea) { width: 100%; }
+
+/* Round E (owner 19 Dec, "DESIGN APPROVED"): LOOPVIB look, logo 3, no green. */
+:root { --bg: #f3f6ff; --card: #fff; --ink: #0e1838; --muted: #5b6690; --line: #e3e8f7; --accent: #2f6bff; --violet: #6a4dff; --coral: #ff6a4d; --sun: #ffb21e; }
+:root[data-theme="dark"], .dark { --bg: #0b1022; --card: #151c36; --ink: #eef2ff; --muted: #9aa6d1; --line: #232c50; --accent: #6f9bff; }
+h1, h2, .brand b { font-family: Fraunces, Georgia, "Times New Roman", serif; font-weight: 900; letter-spacing: -0.02em; }
+.card, .panel { border-radius: 22px; }
+nav a.on { background: var(--accent); color: #fff; }

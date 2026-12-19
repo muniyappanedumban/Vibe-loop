@@ -5,6 +5,7 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
+import { MADE_IN } from '../content/company';
 import { brandLine, pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
@@ -194,7 +195,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         {look?.note ? <p className="footer-more">{look.note}</p> : null}
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} LoopVib.{brandLine(look, 'brand.maker') ? ` ${brandLine(look, 'brand.maker')}.` : ''}</span>
-          <span>Crafted in Dharmapuri, Tamil Nadu</span>
+          <span>{MADE_IN}</span>
         </div>
       </div>
     </footer>

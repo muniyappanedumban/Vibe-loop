@@ -15,6 +15,7 @@ import { sendReport, type ReportState } from '../lib/report';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { sheetRows } from '../lib/flickSheet';
+import { date } from '../lib/locale';
 import { useSoundPick } from '../store/useSoundPick';
 import { SaveMedia } from './SaveMedia';     // R187 §20: Save in the Flicks sheet (bg vibeloop4)
 
@@ -29,7 +30,7 @@ const reasonWords = (): [string, string][] => [['spam', $t("app.components.Flick
 type P = { post: any; navigation: any; onHidden: (id: string) => void };
 export function FlickMore({ post: p, navigation, onHidden }: P) {
   const on = useSwitch('flicksMoreSheet'); const algoOn = useSwitch('myAlgorithm'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets'); const dlOn = useSwitch('mediaDownloads'); const flickDlOn = useSwitch('flicksDownloads'); const saveOn = dlOn && flickDlOn;   // R187 §20 (both hooks always run)
-  const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report' | 'save'>('menu');
+  const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report' | 'save' | 'info'>('menu'); const rajiOn = useSwitch('rji');
   const [why, setWhy] = useState<string[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [rep, setRep] = useState<ReportState>('idle');
   const rate = useFlickRate(x => x.rate);
   if (!on) return null;
@@ -48,11 +49,15 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       const slots = slotsOf(r?.cuts); close(); if (slots.length > 1) return navigation.navigate('JoinClips', { slots });
       navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
     algo: () => { close(); navigation.navigate('MyAlgorithm'); },
+    info: () => setView('info'),
+    raji: () => { close(); navigation.navigate('RjiAi', { ask: `${$t('app.components.FlickMore.raji_ask', 'Tell me about this video')}: ${String(p.text ?? '').slice(0, 200)}` }); },
+    audio: () => { const x = p.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); close(); navigation.navigate('NewPost', { mode: 'post', camera: true }); },
     speed: () => setView('speed'),
     save: () => setView('save'),
     report: () => setView('report'),
   };
   const LABEL: Record<string, [string, string]> = {
+    info: ['bulb', $t('app.components.FlickMore.info', 'About this video')], raji: ['spark', $t('app.components.FlickMore.raji', 'Ask RAJI')], audio: ['music', $t('app.components.FlickMore.audio', 'Use this sound')],
     why: ['bulb', $t("app.components.FlickMore.why", "Why am I seeing this")], interested: ['heart', $t("app.components.FlickMore.interested", "Interested")],
     not: ['close', $t("app.components.FlickMore.not_interested", "Not interested")], remix: ['play', $t("app.components.FlickMore.remix", "Twist")],
     template: ['film', $t("app.components.FlickMore.template", "Use as template")], save: ['download', $t("app.r187.flick_save", "Save")], speed: ['clock', $t("app.components.FlickMore.speed", "Playback speed")],
@@ -66,11 +71,16 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       {open ? <MoModal visible transparent animationType="slide" onRequestClose={close}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickMore.close", "Close")} />
         <View style={s.sheet}><ScrollView>
-          {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn }).map(k => (
+          {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn, rajiOn, hasSound: !!p.sound?.id }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
               {k === 'remix' ? <Ev motionKey="glow.remix_button" kind="fan"><Icon name={LABEL[k][0] as any} size={18} color={C.ink} /></Ev> : <Icon name={LABEL[k][0] as any} size={18} color={C.ink} />}<Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
             : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
+          {view === 'info' ? <View style={{ gap: S.xs }}><Text style={T.h3}>{LABEL.info[1]}</Text>
+            <Text style={T.body}>{p.authorName ?? p.by}{p.handle ? ` · @${p.handle}` : ''}</Text>
+            {p.createdAt ? <Text style={T.small}>{date(new Date(p.createdAt).getTime())}</Text> : null}
+            {p.sound?.title ? <Text style={T.small}>{$t('app.components.FlickMore.sound', 'Sound')}: {p.sound.title}{p.sound.artist ? ` · ${p.sound.artist}` : ''}</Text> : null}
+            {p.text ? <Text style={T.small} numberOfLines={6}>{p.text}</Text> : null}</View> : null}
           {view === 'speed' ? <View><Text style={T.h3}>{LABEL.speed[1]}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
             {SHEET_RATES.map(r => <Pressable key={r} onPress={() => { useFlickRate.getState().set(r); close(); }} accessibilityRole="button" accessibilityState={{ selected: r === rate }} style={[s.chip, r === rate && { backgroundColor: C.violet }]}>
               <Text style={{ color: r === rate ? '#fff' : C.ink, fontWeight: '700' }}>{r}×</Text></Pressable>)}</View></View> : null}

@@ -101,7 +101,7 @@ for _key, _name, _s, _area in (("fees", "Fees", "store", "shop_money"), ("driver
 
 
 # ---------------------------------------------------------------- plans, and the rules of plans and wallets
-KIND = {"needPlanStore": "switch", "needPlanDriver": "switch", "needWalletStore": "switch", "needWalletDriver": "switch", "liftKeepFee": "switch", "smallestStore": "paise", "smallestDriver": "paise", "settleFor": "text"}
+KIND = {"lostChargeback": "choice", "needPlanStore": "switch", "needPlanDriver": "switch", "needWalletStore": "switch", "needWalletDriver": "switch", "liftKeepFee": "switch", "smallestStore": "paise", "smallestDriver": "paise", "settleFor": "text"}
 PLAN_F = [("name", "Name", "text"), ("days", "Days", "number"), ("price", "Price with GST", "paise"), ("trialDays", "Free days to try, once", "number"), ("text", "What it gives, one thing in each line", "text"), ("level", "Store level (Silver, Gold). Empty: none", "text"), ("bannerDays", "Banner days each 30 days, no extra price", "number"), ("bannerVideo", "Video banners too", "switch"), ("bannerSlots", "Only these banner places (empty: all)", "text"), ("vehicles", "Drivers: only for these vehicles (bike, auto, car). Empty: all", "text"), ("pos", "Place in the list", "number")]
 
 @SA.desk("plans", "Plans", area="shop_money", group="Plans and fees", by_place=False)
@@ -109,13 +109,16 @@ def _plans(db, a, q):
     v = SP.settings(db); used = dict(db.execute(select(U.plan_id, func.count()).where(U.state.in_(SP.NOW)).group_by(U.plan_id)).all())
     rows = [{"id": x.id, "cells": [x.name, "Stores" if x.side == "store" else "Delivery people", x.days, money(x.price), x.trial_days, used.get(x.id, 0)], "on": x.active} for x in db.scalars(select(PL).order_by(PL.side.desc(), PL.pos, PL.id).limit(200))]
     return {"head": ["Plan", "For", "Days", "Price", "Free days", "In use"], "rows": [{"id": "new", "cells": ["Add a plan", "", "", "", "", ""], "on": True}, *rows], "next": None,
-            "settings": [{"key": k, "name": n, "note": "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
+            "settings": [{"key": k, "name": n, "note": "", "kind": KIND.get(k, "number"), "value": v[k], **({"choices": [["hand", "Finance decides by hand"], ["store", "The store"], ["loopvib", "LoopVib"]]} if k == "lostChargeback" else {})} for k, (_d, n) in SP.SET.items()]}
 
 @SA.save("plans")
 def _plan_rules(db, a, values):
     r = kv_lock(db, "shop", "money"); v = dict(r.value or {})
     for k, x in values.items():
-        if KIND.get(k) == "switch": v[k] = x is True
+        if k == "lostChargeback":
+            if x not in ("hand", "store", "loopvib"): raise HTTPException(422, "Choose who bears a lost chargeback")
+            v[k] = x
+        elif KIND.get(k) == "switch": v[k] = x is True
         elif KIND.get(k) == "text": v[k] = str(x or "").strip()[:2000]; SP.read_days(v[k])
         else:
             n = _int(x, SP.SET[k][1]); v[k] = None if n is None else MO.whole(n, SP.SET[k][1], 0, 10_000 if k.endswith("Bps") else 365 if k.endswith("Days") else 8760 if k.endswith("Hours") else MO.MOST)

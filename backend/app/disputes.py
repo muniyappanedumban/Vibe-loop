@@ -80,6 +80,10 @@ def open_for(db: Session, cid: str, but: str | None = None) -> dict | None:
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but]
     return min((d for d in rows if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
 
+def open_orders(db: Session) -> list[str]:
+    """Payments with a dispute still open: their shop money waits (shop_pay.ready_rows)."""
+    db.flush(); return [r.value["orderId"] for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value.get("orderId")]
+
 def _release(db: Session, d: dict):
     """Ends the hold a dispute put on, unless another dispute about the same creator is open (then it goes on under that one's name)."""
     from . import ledger as L
@@ -128,6 +132,8 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         from .routes_earn import on_membership_back; on_membership_back(db, o)
         if o.kind == "myday" and back + d["amount"] >= o.amount:
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)
+        if o.kind == "shop_order":
+            from .shop_pay import chargeback_lost; d["bornBy"] = chargeback_lost(db, o, d["amount"], d["id"])
         if o.kind in ("shop_fee", "lift_fee") and back + d["amount"] >= o.amount:
             from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind in ("join_fee", "join_second", "edition_fee") and back + d["amount"] >= o.amount:
