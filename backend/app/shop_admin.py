@@ -71,6 +71,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
     "shopSlots": ("Delivery slots", "Orders for later choose one of the slots set under All times (Grocery).", "Ways to buy"),
     "shopCartRemind": ("Cart reminder", "Once, for a cart left waiting, only to people who turned it on.", "Ways to buy"),
+    "shopDoorPhoto": ("Photo at the door", "Proof of delivery: when the admin rule says so, the delivery person must take the door photo before the code closes the order.", "Ways to buy"),
     "shopReturns": ("Returns without a fault", "Changed my mind or wrong size: within the product's return days, never for a product without return.", "Ways to buy"),
     "shopHubs": ("Quick-delivery hubs", "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs.", "Who sells"),
     "shopGifts": ("Gift cards", "Buy shop credit for yourself or send it to someone. It pays shop orders.", "Ways to buy"),
