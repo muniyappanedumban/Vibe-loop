@@ -307,3 +307,36 @@ def test_the_admins_own_switches_for_cash(client, me, home, monkeypatch):      #
     assert ask(client, me, at(9)).status_code == 409 and ask(client, me, at(9), minutes=90).status_code == 200      # 400 rupees, 300 rupees
     with SessionLocal() as db: db.merge(M.KV(ns="money", key="cash", value={"helper": 0})); db.commit()
     assert ok() == 404
+
+def test_now_and_within_the_hour(client, riya, me, home, monkeypatch):      # 10, 11, 12
+    monkeypatch.setattr(M, "now_ms", lambda: at(10)); l = client.get("/home/now?kind=cleaning&pin=636701", headers=me).json()["items"]; x = next(x for x in l if x["id"] == A)
+    assert at(10) < x["at"] <= at(11); v = ask(client, me, x["at"]).json(); assert v["state"] == "asked" and v["at"] == x["at"] and go(client, riya, v["id"], "yes").json()["state"] == "yes"
+    assert ask(client, me, at(9)).status_code in (409, 422) and ask(client, me, at(14, 5)).json()["at"] == at(14, 5)      # gone by; later
+
+def test_another_helper_is_refused_and_nobody_is_booked(client, riya, me, h3, home):      # 9
+    i = ask(client, me, at(9)).json()["id"]; go(client, riya, i, "yes"); go(client, riya, i, "cancel", note="I am ill"); say(client, h3, i, "yes"); m = go(client, me, i, "swapNo").json()
+    assert m["state"] == "search" and not m["search"].get("found") and client.get(f"/home/bookings/{i}", headers=h3).status_code == 404 and go(client, me, i, "swapYes").status_code == 409
+
+def test_a_customer_who_calls_off_again_and_again_is_seen_by_staff(client, riya, admin, me, home):      # 18
+    ShopCase = S.ShopCase
+    with SessionLocal() as db: db.execute(S.ShopBooking.__table__.delete().where(S.ShopBooking.user_id == "u1")); db.execute(ShopCase.__table__.delete().where(ShopCase.about == "buyer", ShopCase.about_id == "u1")); db.commit()
+    i = ask(client, me, at(9, 6)).json()["id"]; go(client, me, i, "cancel")      # before the helper's yes: not counted
+    notes = lambda: SessionLocal().query(ShopCase).filter(ShopCase.about == "buyer", ShopCase.about_id == "u1", ShopCase.state == "noted").count()      # noqa: E731
+    for k in range(3):
+        assert notes() == 0; i = ask(client, me, at(9 + 3 * k)).json()["id"]; go(client, riya, i, "yes"); assert go(client, me, i, "cancel", note="Guests came").status_code == 200
+    assert notes() == 1; r = client.get("/admin/shop/desks/home-offs?tab=customers", headers=admin).json(); x = next(x for x in r["rows"] if x["id"] == "c:u1"); assert x["cells"][1] == 3
+    t = client.get("/admin/shop/desks/home-offs/c:u1", headers=admin); assert t.status_code == 200 and len(t.json()["table"]["rows"]) == 3 and "Gandhi" not in t.text and client.get("/admin/shop/desks/home-offs/c:u1", headers=me).status_code == 403
+    assert ask(client, me, at(9)).status_code == 200      # counted, not stopped
+
+def test_paid_outside_stays_what_they_say(client, riya, me, home):      # 22, 23, 32, 67, 84
+    i = ask(client, me, at(9)).json()["id"]; till(client, riya, i, "start"); code = client.get(f"/home/bookings/{i}", headers=me).json()["code"]; go(client, riya, i, "finish", code=code)
+    r = client.get(f"/home/bookings/{i}/receipt", headers=me).json(); assert r["paid"] == {"customer": {}, "helper": {}} and "not a tax invoice" in r["note"]      # finished is not paid; without tax details no tax invoice is made
+    v = go(client, me, i, "paid", which="rest", how="upi").json(); assert v["pays"][0]["state"] == "customer" and v["pays"][0]["how"] == "upi" and not v["got"]; assert go(client, me, i, "problem", note="They asked for money outside the app").json()["ticket"]
+    with SessionLocal() as db: assert not db.query(M.Order).filter(M.Order.ref_id == i).count()      # LoopVib took nothing
+
+def test_the_way_back_and_a_receipt_that_does_not_fit_need_a_yes(client, riya, me, home, monkeypatch):      # 27, 28, 29, 59, 74
+    monkeypatch.setattr(B, "private_files", lambda db, u, urls, most, ref: urls); monkeypatch.setattr(B, "shown", lambda db, u, x: x); pic = ["https://x.test/media/r1.jpg"]
+    i = ask(client, me, at(9), errand={"items": ["5 kg rice"], "most": 50_000}).json()["id"]; go(client, riya, i, "yes"); go(client, riya, i, "way"); fee("home_back", amount=9_000)
+    assert client.get(f"/home/bookings/{i}", headers=me).json()["bill"]["total"] == 40_000      # a new fee never changes a booked visit
+    v = go(client, riya, i, "cost", what="travel", amount=9_000, note="The way back").json(); assert v["bill"]["total"] == 40_000 and go(client, me, i, "costNo", n=1).json()["bill"]["total"] == 40_000
+    go(client, riya, i, "cost", what="goods", amount=30_000, note="Rice", photos=pic); v = go(client, me, i, "costNo", n=2).json(); assert v["bill"]["total"] == 40_000 and v["budgetLeft"] == 50_000 and v["costs"][1]["photos"] == pic      # the customer sees the photo and says no: not added
