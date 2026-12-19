@@ -45,6 +45,7 @@ GIVEN = {
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
     "shoppaperask": (["{u}"], lambda v: {"asked": [{k: g.get(k) for k in ("name", "why", "until", "at")} for g in v.values()]}),      # papers the shop asked them for by name
     "shoppaper": (["{u}:*"], some("ok", "why", "at")),      # what RAJI said about a paper of their store
+    "shopgiftwrap": (["{u}:*"], some("wrap", "hidePrice", "at")),      # gift wrap asked on their own orders (the note stays sealed)
     "shopguide": (["{u}"], lambda v: {"seen": sorted(k for k in v if "@" not in k)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people

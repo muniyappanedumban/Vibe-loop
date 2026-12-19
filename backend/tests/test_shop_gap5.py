@@ -78,3 +78,12 @@ def test_xl_parcels_by_van_or_truck(x, monkeypatch):
     assert w(300_000) == "Nobody is free now" and w(1_500_000 // 3) == "Nobody is free now"      # a van, a truck: our two-wheeler can't carry it
     from app import shop_parcels as P2
     assert P2._vehicle(1000, "small", 10) is None
+
+def test_gift_wrap_and_note(shop, monkeypatch):
+    x = shop; ok(put(x, x.rice, 1)); o = buy(x); p = o["parts"][0]["id"]; g = f"/shop/orders/{o['id']}/gift"
+    assert x.c.put(g, headers=x.buyer, json={"wrap": True}).status_code == 404      # OFF
+    monkeypatch.setitem(BASE["features"], "shopGiftWrap", True)
+    assert ok(x.c.put(g, headers=x.buyer, json={"wrap": True, "note": "Happy birthday", "hidePrice": True}))["note"] == "Happy birthday"
+    assert x.c.get(g, headers=x.seller).status_code == 404
+    s = ok(x.c.get(f"/shop/stores/{x.sid}/parts/{p}/gift", headers=x.seller)); assert s["wrap"] and s["hidePrice"]
+    do(x, p, "accept"); do(x, p, "packed", media=[photo(x.c, x.seller)]); assert x.c.put(g, headers=x.buyer, json={"wrap": False}).status_code == 409
