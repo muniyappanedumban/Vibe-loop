@@ -94,7 +94,7 @@ export function LiftSplash({ onDone }: { onDone: () => void }) {
 }
 
 /** The sky header for a whole page (C/D redesign): back when there is a page to go back to. */
-export function SkyTop({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
+export function SkyTop({ title, sub, right, children, h = 150 }: { title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode; h?: number }) {
   const nav = useNavigation<any>(); const back = nav?.canGoBack?.() ? () => nav.goBack() : undefined;
-  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -8, marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={150} /></View>;
+  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -8, marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={h}>{children}</SkyHead></View>;
 }

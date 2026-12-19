@@ -56,10 +56,14 @@ export const quietWords = (q: { on: boolean; from: number; to: number } | null |
 function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   const [q, setQ] = useState<{ on: boolean; from: number; to: number } | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { if (online()) hushSettings<any>().then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
+  const sky = useSkyline('glow');
   if (!q) return null;
   const flip = (v: boolean) => { setBusy(true); patchHush<any>({ quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
-  return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)}
-    right={<Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>} /></Card>;
+  const sw = <Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>;
+  // redesign 19 Dec (page D-settings): a violet card that deepens to night when on; the plain row stays when the new look is off
+  if (sky) return <View style={{ marginBottom: S.md, borderRadius: 20, padding: vsp(16), flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: q.on ? '#3B2FB8' : '#6A4DFF' }}>
+    <Icon name="clock" color="#fff" /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(15) }}>{$t("app.screens.System.quiet_hours", "Quiet hours")}</Text><Text style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{quietWords(q)}</Text></View>{sw}</View>;
+  return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)} right={sw} /></Card>;
 }
 export function Notifications({ navigation }: any) {
   const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
@@ -230,6 +234,7 @@ export function Settings({ route, navigation }: any) {
           </Card>
         </Grp> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
+          <QuietHoursRow show={show} />
           <PushPrefsCard />
           <PushBundles />
           <OtherNotifs navigation={navigation} />
