@@ -305,7 +305,10 @@ def online(db: Session) -> bool:
 def on_paid(db: Session, o: M.Order) -> bool:
     """True: booked here, this money isn't ours (yet). Called once for each order, under its lock."""
     if o.kind == "shop_wallet":
-        side, key = (o.note or "store:").split(":", 1); post(db, "shop_wallet", [("gateway_clearing", None, o.amount), ("shop_wallet", o.user_id, -o.amount)], f"shopadd:{o.id}", o.id, "money added to a shop wallet", o.test_mode)
+        side, key = (o.note or "store:").split(":", 1)
+        if side == "gift":
+            from .shop_gift import on_paid as _gift; _gift(db, o, key); return True
+        post(db, "shop_wallet", [("gateway_clearing", None, o.amount), ("shop_wallet", o.user_id, -o.amount)], f"shopadd:{o.id}", o.id, "money added to a shop wallet", o.test_mode)
         try: put(db, o.user_id, side, "add", o.amount, f"order:{o.id}", "Test payment" if o.test_mode else "", ref=o.id)
         except HTTPException: start_refund(db, o.id, o.amount, "The wallet was closed before this payment came")
         return True
@@ -327,6 +330,8 @@ def on_paid(db: Session, o: M.Order) -> bool:
 
 def start_refund(db: Session, order_id: str | None, amount: int, why: str) -> str | None:
     """Asks for a refund on the refunds page; staff send it. Never more than is left of the order."""
+    if order_id and order_id.startswith("gift:"):      # paid with a gift card: back to the gift balance at once
+        from .shop_gift import back; return back(db, order_id, amount, why)
     from . import models_recon as RR
     from .pay_orders import locked
     from .routes_recon import LIVE, refunded_sum
