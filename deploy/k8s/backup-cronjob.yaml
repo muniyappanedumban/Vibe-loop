@@ -17,6 +17,8 @@ spec:
           restartPolicy: Never
           containers:
             - name: backup
+              # still root: it installs bash/aws-cli at start (apk). Non-root needs a ready-made image; until then no privilege escalation
+              securityContext: { allowPrivilegeEscalation: false, seccompProfile: { type: RuntimeDefault } }
               image: postgres:16-alpine
               command: ["sh", "-c", "apk add --no-cache bash coreutils aws-cli >/dev/null && DATABASE_URL=\"$MIGRATE_DATABASE_URL\" bash /ops/backup-db.sh"]
               env:
@@ -43,6 +45,8 @@ spec:
           restartPolicy: Never
           containers:
             - name: restore-test
+              # still root: it installs bash/aws-cli at start (apk). Non-root needs a ready-made image; until then no privilege escalation
+              securityContext: { allowPrivilegeEscalation: false, seccompProfile: { type: RuntimeDefault } }
               image: postgres:16-alpine
               command: ["sh", "-c", "apk add --no-cache bash coreutils >/dev/null && bash /ops/restore-test.sh"]
               env:
