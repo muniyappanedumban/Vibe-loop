@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../../theme/tokens';
+import { vfs, vsp, LOOK } from '../../theme/tokens';
 import { PlayOnce } from '../PaperAndMore';
 import { SeenList } from '../../screens/MoreParts';
 import { StoryComments } from '../../components/StoryMore';
@@ -104,7 +104,8 @@ function CallWaking({ navigation, route, hostedHere }: any) {
 const CAP: Record<string, () => string> = { mute: () => $t('app.chat.CallParts.c_mute', 'Mute'), speaker: () => $t('app.chat.CallParts.c_speaker', 'Speaker'), video: () => $t('app.chat.CallParts.c_video', 'Video'), eye: () => $t('app.chat.CallParts.c_video', 'Video'), pause: () => $t('app.chat.CallParts.c_hold', 'Hold'), play: () => $t('app.chat.CallParts.c_resume', 'Resume'),
   switch: () => $t('app.chat.CallParts.c_flip', 'Flip'), share: () => $t('app.chat.CallParts.c_share', 'Share'), more: () => $t('app.chat.CallParts.c_more', 'More'), tune: () => $t('app.chat.CallParts.c_sound', 'Sound'), spark: () => $t('app.chat.CallParts.c_look', 'Effects'), close: () => $t('app.chat.CallParts.close', 'Close'), plus: () => $t('app.chat.CallParts.c_add', 'Add') };
 const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); const words = useContext(CallNew);
-  const b = <CallPress accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></CallPress>;
+  const lc = useFeature('lookCompact');      // 19 Dec compact look: 56 px keys, 24 px line icons (lookCompact OFF = today)
+  const b = <CallPress accessibilityRole="button" onPress={onPress} style={[cs.btn, lc && { width: vsp(56), height: vsp(56), borderRadius: vsp(28) }, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={lc ? LOOK.icon : 28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></CallPress>;
   return words && CAP[icon] ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: vfs(13), fontWeight: '700' }}>{CAP[icon]()}</Text></View> : b;
 };
 /** A word under Answer, Decline and End, only in the new call page (the row stays level then). */
