@@ -3717,6 +3717,10 @@
     "name": "Delivery slots",
     "line": "Orders for later choose one of the slots set under All times (Grocery)."
   },
+  "shopCartRemind": {
+    "name": "Cart reminder",
+    "line": "Once, for a cart left waiting, only to people who turned it on."
+  },
   "shopGifts": {
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
