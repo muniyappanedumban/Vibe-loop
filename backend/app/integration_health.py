@@ -32,10 +32,11 @@ def _cfg(db: Session, u: M.User) -> dict:
 
 def note(db: Session, name: str, ok: bool) -> None:
     """Remember one outside call's result (times and a count only). The caller commits."""
-    r = db.get(M.KV, (NS, name)); v = dict(r.value) if r and isinstance(r.value, dict) else {}
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, name, {}); v = dict(r.value) if isinstance(r.value, dict) else {}
     now = M.now_ms()
     v = {**v, "lastOk": now, "failsInRow": 0} if ok else {**v, "lastFail": now, "failsInRow": int(v.get("failsInRow") or 0) + 1}
-    db.merge(M.KV(ns=NS, key=name, value=v))
+    r.value = v
 
 
 @router.get("/admin/integrations/health")
