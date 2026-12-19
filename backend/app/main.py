@@ -1751,6 +1751,7 @@ from . import live_location; app.include_router(live_location.router)  # live lo
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
 from . import biz_shop; app.include_router(biz_shop.router)  # LoopVib Business: own catalogue, orders list, enquiries, bookings (features.bizBooking OFF; vibeloop3)
+from . import biz_quotes; app.include_router(biz_quotes.router)  # quotations in a Hush business chat (features.bizQuotes OFF; vibeloop4)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
 from . import finance_close; app.include_router(finance_close.router)  # L1487 daily financial close (features.financeClose OFF; vibeloop3)
 from . import voice_bits; app.include_router(voice_bits.router)  # AI-area gaps L1272/L1166: voice intro on a profile, voice note on a photo post (features.voiceIntro, voiceCaption OFF; tab vibeloop4)

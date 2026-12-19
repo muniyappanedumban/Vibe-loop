@@ -13,6 +13,7 @@ import { askPlace } from '../../lib/placePerm';
 import { collect } from '../backup';
 import { pageSideOpen } from '../../lib/sides';
 import { confirm } from '../../lib/dialog';
+import { QuoteCard } from '../QuoteCard';
 import { toBox, fromBox } from '../../lib/mojiText';
 import { useShallow } from 'zustand/react/shallow';
 import { useChatModules } from '../../screens/LoopChat';
@@ -942,6 +943,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
           </Pressable>); })}
         <QuizSays poll={msg.poll} mine={me} ink={me ? '#fff' : CC.ink} />
       </View>)
+    : (msg.ref as any)?.quote?.id ? <QuoteCard id={(msg.ref as any).quote.id} me={me} text={msg.text} ink={me ? '#fff' : CC.ink} soft={me ? 'rgba(255,255,255,.8)' : CC.inkSoft} accent={me ? '#fff' : CC.aqua} />
     : payRef ? (
       <View style={{ gap: S.xs, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>₹{(payRef.amount / 100).toLocaleString('en-IN')}</Text>
         {payRef.status === 'paid' ? <Text style={{ color: me ? '#fff' : CC.aqua, fontWeight: '700' }}>{$t('app.chat.BizShop.paid', 'Paid')}</Text>
