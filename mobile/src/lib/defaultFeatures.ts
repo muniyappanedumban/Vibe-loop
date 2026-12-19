@@ -80,6 +80,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'hoodWatch',
   'hopBack',
   'hushCatchUp',
+  'hushNight',
   'hushSettings',
   'imageAlt',
   'insights',

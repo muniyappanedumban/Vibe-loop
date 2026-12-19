@@ -1,5 +1,5 @@
 // Hush "night letter" look (owner 19 Dec 2026: "DESIGN APPROVED — START DEVELOPMENT", designs C-hush and D-hush).
-// Behind features.hushNight (OFF): with it off nothing here is drawn and Hush looks exactly as before.
+// features.hushNight is ON by default (owner 19 Dec); admin turns it off to bring the old look back.
 // Only the look changes: the same chats, the same actions and the same server calls as the screens that use it.
 import React from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoModal } from '../../lib/motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Rect } from 'react-native-svg';
-import { useSwitch } from '../../lib/config';
+import { useConfig } from '../../lib/config';
 import { isDark } from '../../theme/appearance';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
 
@@ -18,9 +18,9 @@ export const NIGHT = {
 };
 export type NightPal = typeof NIGHT.light & { dark: boolean };
 
-/** The palette when the switch is on, else null (callers keep their old look). */
+/** The approved look is the default (owner 19 Dec: "the real app still looks old"); admin can turn hushNight off to get the old look back. */
 export function useNight(): NightPal | null {
-  const on = useSwitch('hushNight');
+  const on = useConfig(s => (s.cfg.features as any)?.hushNight !== false);
   if (!on) return null;
   const dark = isDark('chat');
   return { ...(dark ? NIGHT.dark : NIGHT.light), dark };
