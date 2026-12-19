@@ -12,6 +12,7 @@ import { PaySheet } from '../components/PaySheet';
 import { SkyStars } from '../components/SkyGlyph';
 import { Map } from '../chat/LiveLocation';
 import { FromTo } from '../lift/where';
+import { TrackLinks } from '../shop/TrackLinks';
 import { LiftProof } from '../lift/LiftProof';
 import { WaitCard } from '../lift/WaitCard';
 import { CodeTiles, Dock, SkyTop, TripBar } from '../lift/look';
@@ -112,6 +113,7 @@ const Bar = ({ o }: { o: Order }) => { const n = stepOf(o.state); if (n === null
 const Code = ({ code, note }: { code: string; note: string }) => <Card style={gap}><Text style={T.small}>{note}</Text><View accessibilityLabel={code.split('').join(' ')}><CodeTiles code={code} /></View></Card>;
 /** One order from asking to the stars. It is asked again by itself while the page is open; an old answer never replaces a newer one. */
 function LiftOrderBody({ route, navigation }: any) {
+  const shareRide = useSwitch('trackLinks'); const [sharing, setSharing] = useState(false);
   const offers = useSwitch('shopOffers'), feeOn = usePayShown('lift_fee'); const [code, setCode] = useState('');
   const id = String(route?.params?.id ?? ''); const cash = useCash('driver'); const { toast, show, busy, run } = useBusy(); const [d, setD] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [pay, setPay] = useState<Pay>(null); const [tall, setTall] = useState(false); const n = useRef(0); const tips = useSwitch('liftTips'), safe = useSwitch('safeArrival'), raji = useSwitch('liftRaji'); const { d: home } = useLoad(() => (raji ? api.home() : Promise.resolve(null)), [raji]);
   const put = (o: Order) => { n.current++; setD(o); setErr(null); };
@@ -135,6 +137,7 @@ function LiftOrderBody({ route, navigation }: any) {
     {d.code ? <Code code={d.code} note={d.service === 'parcel' ? $t('app.lift.code_parcel', 'Say this code when the driver takes the parcel.') : $t('app.lift.code', 'Say this code when you get in. First look at the number plate.')} /> : null}{d.endCode ? <Code code={d.endCode} note={d.service === 'parcel' ? $t('app.lift.code_end', 'For the one who receives it. They say it at the door, with the parcel in their hand.') : $t('app.lift.code_arrive', 'Say this code when you have arrived.')} /> : null}
     <LiftProof order={d} />
     {d.service !== 'parcel' && !over ? <SplitCard o={d} put={put} run={run} /> : null}<WaitCard w={(d as any).wait} />
+    {shareRide && !over ? <Chip icon="send" label={$t('app.lift.share_ride', 'Share ride')} active={sharing} onPress={() => setSharing(!sharing)} /> : null}{sharing && !over ? <TrackLinks ride ref_={d.id} show={show} /> : null}
     {!over && !['asking', 'paying'].includes(d.state) && safe ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="shield" title={$t('app.lift.safe', 'Share my way')} sub={$t('app.lift.safe_sub', 'People you trust see when you arrive')} onPress={() => navigation.navigate('SafeArrival')} /></Card> : null}
     {['booked', 'here', 'riding'].includes(d.state) ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="bell" title={$t('app.lift.112', 'Call 112')} sub={$t('app.lift.112_sub', 'Police, ambulance, fire. Your phone calls.')} onPress={() => { Linking.openURL('tel:112').catch(() => show($t('app.lift.no_call', 'This device can’t call. Use a phone and dial 112.'), 'err')); }} /></Card> : null}
     {d.state === 'done' && d.driver ? <Stars id={d.id} name={d.driver.name} say={show} /> : null}

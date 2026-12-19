@@ -3,6 +3,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.models_shop_drivers import ShopJob
 from tests.test_shop_drivers import people, driver, job      # noqa: F401  (fixture)
+from tests.test_lift import lift      # noqa: F401  (fixture)
 
 def test_off_is_404(client, riya, admin):
     assert not BASE["features"]["trackLinks"] and not BASE["features"]["dispatchPlus"]
@@ -40,3 +41,15 @@ def test_dispatch_desk(client, people, admin, monkeypatch):
     with SessionLocal() as db: assert db.get(ShopJob, j1).driver_id == u2
     assert client.post("/admin/shop/dispatch/batch", headers=admin, json={"jobIds": [j2, j3], "driverId": uid, "reason": "same way"}).status_code == 200
     with SessionLocal() as db: assert {db.get(ShopJob, x).driver_id for x in (j2, j3)} == {uid}
+
+def test_ride_link(lift, monkeypatch):      # noqa: F811
+    from app.cache import cache
+    from tests.test_lift import do, pick, want, yes
+    monkeypatch.setitem(BASE["features"], "trackLinks", True); cache.clear()
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o); do(x, o, "here")
+    c, h, other = x.c, x.u, x.u2
+    assert c.post(f"/lift/rides/{o['id']}/links", headers=other, json={}).status_code == 404
+    a = c.post(f"/lift/rides/{o['id']}/links", headers=h, json={"hours": 2}).json()
+    v = c.post(f"/t/{a['token']}", json={}); assert v.status_code == 200 and v.json()["ride"] and v.json()["shown"] == "The driver is here" and "plate" not in v.text
+    assert c.get(f"/lift/rides/{o['id']}/links", headers=h).json()["links"][0]["opens"] == 1
+    assert c.delete(f"/lift/rides/{o['id']}/links/{a['token']}", headers=h).status_code == 200 and c.post(f"/t/{a['token']}", json={}).status_code == 404
