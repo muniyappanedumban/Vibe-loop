@@ -23,6 +23,7 @@ TOOLS = {"product": ("products", "product"), "business": ("businesses", "busines
          "order": ("orders", "order"), "service": ("services", "business"), "offer": ("offers", "business")}
 WORDS = {"product": r"buy|product|price of|shop", "job": r"job|work|vacanc|hiring", "helper": r"helper|cook|maid|guide|home help",
          "order": r"my order|order\s*#?\w*\d", "business": r"business|store|shop near", "service": r"service|repair|plumber|electrician", "offer": r"offer|discount|deal"}
+KEY = {"product": "rajiShopping", "business": "rajiShopping", "service": "rajiShopping", "offer": "rajiShopping", "job": "rajiJobs", "order": "rajiOrders"}
 NOT_FOUND = "I found nothing for that in LoopVib. I won't guess: try other words or another kind."
 ASK = "What are you looking for: a product, a business, a job, a home helper, a service, an offer or one of your orders?"
 
@@ -41,6 +42,9 @@ def find(db: Session, u: M.User, q: str, kind: str) -> dict:
     from .routes_search2 import norm
     k = kind or guess(q)
     if k not in TOOLS: return {"cards": [], "found": False, "say": ASK, "ask": list(TOOLS)}
+    try: from .raji_commerce_switches import raji_need      # vibeloop9's per-kind switches (404 when off, held or limited); absent before the join
+    except ImportError: raji_need = None
+    if raji_need and KEY.get(k): raji_need(db, u, KEY[k])
     cat, card = TOOLS[k]; text = norm(q)[:60]
     rows = finders()[cat](db, u, text, 5) if text else []
     cards = [{"type": card, "kind": k, **r} for r in rows if not r.get("label")]      # a row with a label (Sponsored) never becomes a RAJI card
