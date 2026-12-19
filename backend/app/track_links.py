@@ -9,7 +9,7 @@ never a phone number, an address, the door code or a place on the map.
   POST/GET/DELETE /lift/rides/{rid}/links[/{token}]   the same for a Lift ride ("My ride home"): lift_more.share_view, rider only, the driver's place only while riding and fresh
   POST   /t/{token}                           {password?} -> the steps; 404 for every failure (unknown, ended, taken back, wrong password, switch off)
 """
-import hashlib, hmac, html, secrets
+import hashlib, hmac, secrets
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -136,7 +136,7 @@ main{max-width:440px;width:100%;background:var(--card);backdrop-filter:blur(18px
 h1{font-size:20px;margin:0 0 4px}p{color:var(--soft);margin:4px 0}ol{padding-left:20px}li{margin:6px 0}
 input,button{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid var(--soft);width:100%;box-sizing:border-box;margin-top:8px}
 button{background:var(--blue);color:#fff;border:0}</style></head><body><main id="m"><h1>Order tracking</h1><p>Loading…</p></main>
-<script>const T=__TOKEN__;const m=document.getElementById('m');const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+<script>const T=encodeURIComponent(decodeURIComponent(location.pathname.split('/').pop()||''));const m=document.getElementById('m');const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function go(pw){const r=await fetch('/t/'+T,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:pw||''})});
 if(!r.ok){m.innerHTML='<h1>Order tracking</h1><p>This link has ended, or the password is not right.</p><input id=p type=password placeholder="Password, if you were given one"><button id=b>Open</button>';document.getElementById('b').onclick=()=>go(document.getElementById('p').value);return}
 const d=await r.json();m.innerHTML='<h1>'+e(d.shown)+'</h1><p>'+(d.ride?'Ride'+(d.driver?' with '+e(d.driver):'')+(d.car?' · '+e(d.car):''):'From '+e(d.store)+(d.driver?' · brought by '+e(d.driver):''))+'</p>'+(d.place?'<p><a href="https://www.openstreetmap.org/?mlat='+d.place.lat+'&mlon='+d.place.lng+'#map=16/'+d.place.lat+'/'+d.place.lng+'" rel="noopener">Where the ride is now</a> · '+new Date(d.place.at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata'})+'</p>':'')+'<ol>'+d.steps.map(s=>'<li>'+e(s.shown)+' · '+new Date(s.at).toLocaleTimeString()+'</li>').join('')+'</ol>'}
@@ -145,5 +145,4 @@ go('')</script></body></html>"""
 @router.get("/t/{token}", response_class=HTMLResponse, dependencies=[Depends(ip_limit("track_link"))])
 def page(token: str, db: Session = Depends(get_db)):
     _find(db, token)      # no count here: the page asks POST, which counts once
-    import json
-    return HTMLResponse(PAGE.replace("__TOKEN__", html.escape(json.dumps(token), quote=False)), headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    return HTMLResponse(PAGE, headers={"X-Robots-Tag": "noindex", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
