@@ -4376,5 +4376,9 @@
   "travelTickets": {
     "name": "My tickets",
     "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
+  },
+  "lookCompact": {
+    "line": "The new compact look: smaller cards, pill tabs and one ask bar. Off keeps today's look.",
+    "name": "Look: Compact"
   }
 }
