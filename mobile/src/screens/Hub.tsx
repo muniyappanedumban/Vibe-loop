@@ -36,13 +36,14 @@ import { GrievanceOfficerCard } from './Dpdp';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
+import { HowItWorks, TOUR_MODULES } from '../components/Tour';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady, IconBtn, LoadState } from '../components/UI';
 import { ProfileHero } from '../components/ProfileHero';
 import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { VoiceAsk } from './Saathi';
 import { readNext } from '../lib/learnNext';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
@@ -94,6 +95,7 @@ export function ContentHub({ navigation, route }: any) {
     <Screen>
       <Header title={$t("app.screens.Hub.help_support", "Help & Support")} sub={$t("app.screens.Hub.help_hub_rules_privacy_guides_support_up", "Help Hub, rules, privacy, guides, support & updates")} />
       <HelpCentreTop module={module} navigation={navigation} />
+      <HowToVideos />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title={$t("app.screens.Hub.service_status", "Service status")} sub={$t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first")} /></Card>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
@@ -518,3 +520,6 @@ function TaggedShelf({ id, navigation }: { id: string; navigation: any }) {
     </CollapsibleSection>
   );
 }
+
+// How-to videos of every module that has one uploaded (features.appTour); nothing shows until the admin uploads a video.
+function HowToVideos() { return useFeature('appTour') ? <>{TOUR_MODULES.map(m => <HowItWorks key={m} module={m} />)}</> : null; }

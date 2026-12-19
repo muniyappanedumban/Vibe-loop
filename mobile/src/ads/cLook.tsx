@@ -10,6 +10,7 @@ import { C, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import { OwnBar } from '../navigation/SkylineTabBar';
+import { TourSpot } from '../components/Tour';
 
 export const WARM = ['#ff6a4d', '#ff8a4d', '#ffb21e'] as const;
 const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
@@ -63,7 +64,9 @@ export function BudgetDial({ rupees, max, step = 50, min = 0, onChange, under }:
 
 export type DockItem = { key: string; label: string; icon: string; route?: string; onPress?: () => void };
 /** The floating dock: two items, the warm "new" button, two items. Shown only where Ads Manager is open. */
-export function CDock({ items, on, onNew, newLabel = 'New ad' }: { items: DockItem[]; on: string; onNew: () => void; newLabel?: string }) {
+/** The dock with its new-ad button marked for the tour (TourSpot ads.new). */
+export function CDock(p: { items: DockItem[]; on: string; onNew: () => void; newLabel?: string }) { return <TourSpot id="ads.new"><CDockIn {...p} /></TourSpot>; }
+function CDockIn({ items, on, onNew, newLabel = 'New ad' }: { items: DockItem[]; on: string; onNew: () => void; newLabel?: string }) {
   const sky = useSkyline('glow');   // owner 19 Dec: icon-only OwnBar with the Ads icon set; the word stays the accessibility name
   if (sky) return <OwnBar sky={sky} make={{ label: newLabel, onPress: onNew, icon: 'plus' }} items={items.map(x => ({ key: `ads_${x.key}`, label: x.label, focused: x.key === on, onPress: x.onPress ?? (() => {}), icon: x.icon as any }))} />;
   const side = (xs: DockItem[]) => xs.map(x => <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: x.key === on }} onPress={x.onPress} style={{ alignItems: 'center', minWidth: 56, paddingVertical: vsp(6) }}>
