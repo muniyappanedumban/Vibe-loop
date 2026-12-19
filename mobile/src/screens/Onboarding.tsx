@@ -16,8 +16,9 @@ import { MadeBy, MADE_BY } from '../components/MadeBy';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C } from '../theme/tokens';
+import { C, S } from '../theme/tokens';
 import { Btn, Thumb } from '../components/UI';
+import { Tagline } from '../components/Tagline';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
 import { BrandMark } from '../components/BrandMark';
@@ -114,7 +115,7 @@ function OnboardingInner({ navigation }: any) {
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
             <Ev motionKey="both.intro_title_wipe" kind="pop" when={n === i}><Text style={[s.h, mid, sky && { fontSize: vfs(28), lineHeight: 41, letterSpacing: 0, fontWeight: '800', fontFamily: sky.font.heading, textAlign: 'left' }]}>{sl.title}{'\n'}<Text style={{ color: sky ? '#fff' : sl.key === 'hush' ? '#5EE2B8' : bright, opacity: sky ? 0.78 : 1 }}>{sl.accent}</Text></Text></Ev>
-            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body).replace(/\btints\b/, 'looks').replace(' — ', ', ') : sl.body}</Text></Ev>
+            <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body).replace(/\btints\b/, 'looks').replace(' — ', ', ') : sl.body}</Text></Ev><Tagline place={`welcome${n + 1}`} style={[{ marginTop: S.sm }, mid]} />
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
               <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><PointMove icon={ic} on={n === i}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></PointMove></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}

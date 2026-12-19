@@ -77,6 +77,7 @@ import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
+import { Tagline } from '../components/Tagline';
 import { AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
@@ -538,7 +539,7 @@ export function Home({ navigation }: any) {
   const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
   const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
-  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
+  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
   const showMosaic = own && feed === tabs[0] && !(isEleven(eleven) && !simple); const mosaic = homeMosaic(showMosaic ? list.filter(p => !(p as any).earlyAccess?.locked) : []);   // locked posts stay cards
   const rows = showMosaic && mosaic.big.length ? list.filter(p => !mosaic.big.some(b => b.id === p.id)) : list;
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;

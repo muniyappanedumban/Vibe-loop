@@ -9,6 +9,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Row, Field } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { Card } from '../components/CompactCard';
 import { build, search, searchShown, openEntry, searchKeys, type Side, type SettingEntry } from '../lib/settingsSearch';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
@@ -104,7 +105,7 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: vfs(20), color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: vsp(8) }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />
+      <TourSpot id="settings.find"><Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} /></TourSpot>
       {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}</Card>
         : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.SettingsFinder.favourites", "Favourites")}</Text>{fav.map(e => row(e))}</Card> : null}
     </View>

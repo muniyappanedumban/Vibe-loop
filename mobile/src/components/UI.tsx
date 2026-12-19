@@ -29,7 +29,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { StatusVeil } from './StatusVeil';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { useTagline, Tagline } from './Tagline';
+import { moduleOfRoute } from '../lib/tourRoutes';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
@@ -68,8 +70,10 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
-export function Header({ title, sub, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion();
+function useModuleLine(): string | null { let r: string | null = null; try { r = useRoute().name; } catch { /* outside a screen */ } return useTagline('m.' + (moduleOfRoute(r) ?? 'none')); }
+
+export function Header({ title, sub: given, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
+  const nav = useNavigation<any>(); const ml = useModuleLine(); const sub = given ?? ml ?? undefined; /* 19 Dec taglines: the part's own line when the page has none (features.taglines OFF) */ const shown = useLexTitle(title); const rise = usePageMotion();
   const showBack = !!onBack || (back && nav.canGoBack()); const goBack = onBack ?? (() => nav.goBack());
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
@@ -387,15 +391,18 @@ export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loa
         {mark ? <StateMark id={mark} /> : null}
         <View style={{ width: 56, height: 56, borderRadius: sky.radius.tile, backgroundColor: sky.c.surface2, alignItems: 'center', justifyContent: 'center', marginBottom: sky.space.m }}><Icon name="spark" size={24} color={sky.c.inkSoft} /></View>
         <Text style={[T.small, { textAlign: 'center' }]}>{empty}</Text>
+        <Tagline place="empty" style={{ textAlign: 'center', marginTop: sky.space.s }} />
       </View>
     : <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></>) : null;
-  if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
+  const emptyLine = empty && !sky ? <Tagline place="empty" /> : null;   // 19 Dec taglines (OFF)
+  if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /><Tagline place="loading" style={{ textAlign: 'center' }} /></View>;
   if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (!loading && !err && !offline && empty && moEmpty && emptyLine) return <Fx on kind="rise">{emptyBody}{emptyLine}</Fx>;
   if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise">{emptyBody}</Fx>;
   if (offline) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_STATE_NO_INTERNET_CONNECTION" /><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel={$t("app.components.UI.loading", "Loading")}><ActivityIndicator color={C.violet} /></View>;
   if (err) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
-  return emptyBody;
+  return emptyLine ? <>{emptyBody}{emptyLine}</> : emptyBody;
 }
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */

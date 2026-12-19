@@ -28,6 +28,8 @@ import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { useTaglines } from '../../components/Tagline';
+const AboutLines = () => { const l = useTaglines('about'); return l ? <>{l.map(x => <Text key={x} style={[ct.small, { marginTop: 6 }]}>{x}</Text>)}</> : null; };   // 19 Dec taglines (OFF)
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform } from 'react-native';
@@ -552,6 +554,7 @@ export function HushAbout({ navigation, route }: any) {
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        {glow ? <AboutLines /> : null}
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>
