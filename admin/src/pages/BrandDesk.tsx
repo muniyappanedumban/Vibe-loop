@@ -16,7 +16,8 @@ export function BrandDesk() {
     try { await api(`/admin/brand-desk/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { parts: edit.parts, reason: why.trim() } }); setEdit(null); setWhy(''); await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {d && !d.items.length ? <Card title="Brands"><p className="muted">No brand yet. Add one in the <a href="#/promocentre">Promotion centre</a>.</p></Card> : null}
+    {!d && !msg ? <p className="muted" role="status">Loading…</p> : null}
+    {d && !d.items.length ? <Card title="Brands"><p className="muted">No brand yet. Add one in the <a href="#/promocentre">Promotion centre</a>. Each brand then gets a section here with links to its pages (ads, shop, map, offers) and one number from each, and you can choose which parts it shows.</p></Card> : null}
     {d?.items.map(b => <Card key={b.id} title={b.name} extra={<Pill tone={b.ownership === 'own' ? 'violet' : 'gray'}>{WHOSE[b.ownership] ?? b.ownership}</Pill>}>
       {b.parts.length ? <div className="row" style={{ flexWrap: 'wrap' }}>{b.parts.map(p => <a key={p.key} className="btn sm ghost" href={`#/${p.page}?brand=${encodeURIComponent(b.id)}`}>{p.name}{p.number ? ` · ${p.number.name}: ${p.number.value}` : ''}</a>)}</div> : <p className="muted small">No part chosen yet.</p>}
       {d.canChange ? edit?.id === b.id ? <div className="mt"><div className="row small" style={{ flexWrap: 'wrap' }}>{d.all.map(p => <label key={p.key}><input type="checkbox" checked={edit.parts.includes(p.key)} onChange={e => setEdit({ ...edit, parts: e.target.checked ? [...edit.parts, p.key] : edit.parts.filter(x => x !== p.key) })} /> {p.name}</label>)}</div>
