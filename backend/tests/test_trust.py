@@ -74,6 +74,10 @@ def test_upload_strips_gps_encrypts_and_is_own_only(client, admin, riya):
     assert d["last4"] == "234F" and d["files"] == 1
     with SessionLocal() as db: assert db.get(TrustDoc, d["id"]).files_purge_at is not None   # MED-1: purged even if never used
 
+def accept(c, h, uid, *ids):
+    for d in c.get("/admin/trust/docs", headers=h, params={"user": uid}).json():
+        if d["id"] in ids: assert c.post(f"/admin/trust/docs/{d['id']}/decide", headers=h, json={"action": "accept", "seen": d["seen"]}).status_code == 200
+
 def test_check_consent_decide_seen_seal_and_no_staff_name(client, admin, riya, staff):
     on(client, admin, realmark=True)
     client.put("/admin/trust/rules", headers=staff, json={"seals": {"realmark": {"enabled": True}}})
@@ -93,6 +97,8 @@ def test_check_consent_decide_seen_seal_and_no_staff_name(client, admin, riya, s
     assert r.status_code == 200 and b"IMAGEDATA" in r.content and r.headers["x-content-type-options"] == "nosniff" and "attachment" in r.headers["content-disposition"] and r.headers["cache-control"] == "no-store"
     assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "refuse", "seen": seen}).status_code == 400
     assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "approve", "seen": seen + 1}).status_code == 409
+    assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "approve", "seen": seen}).status_code == 409      # its paper isn't accepted yet
+    accept(client, staff, "usr_riya", d["id"])
     assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "approve", "seen": seen}).json()["status"] == "approved"
     mine = client.get("/me/trust/checks", headers=riya).json()
     assert "u2" not in str(mine) and "@u2" not in str(client.get("/notices", headers=riya).json())
@@ -246,7 +252,7 @@ def test_a_seal_can_need_two_people(client, admin, riya, staff):
     """R132 screen 36: the first yes opens nothing, the same person can't give both, and a changed check starts again."""
     on(client, admin); _, d = _add_doc(client, riya)
     assert client.put("/admin/trust/rules", headers=staff, json={"seals": {"maker": {"enabled": True, "two": True}}}).status_code == 200
-    k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d], "consent": True, "noticeVersion": notice(client)}).json()["id"]
+    k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d], "consent": True, "noticeVersion": notice(client)}).json()["id"]; accept(client, staff, "usr_riya", d)
     with SessionLocal() as db: u = db.get(M.User, "u3"); keep = u.role; u.role = "owner"; db.commit()
     two = login(client, "u3@demo.vibeloop.app")
     row = lambda h: next(x for x in client.get("/admin/trust/queue", headers=h).json()["items"] if x["id"] == k)  # noqa: E731

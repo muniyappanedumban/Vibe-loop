@@ -147,6 +147,7 @@ LEFT = {
     "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
     "which quotations a brand got (the quotations are in the download)": "brandquote_in",
+    "a code for each paper file they sent (the file can't be read out of it) and the name a staff member signs paper decisions with": "trust_file reviewer_name",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "how often a helper called off a visit, for the people who check (the visits themselves are in the bookings)": "homeoff",

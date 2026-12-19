@@ -8,6 +8,7 @@ import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { deskOf } from '../exact';
 import LiftAsk from './LiftAsk';
+import { named, PaperHistory } from '../PaperHistory';
 import { whoLine, type Row } from '../newParts';
 import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 
@@ -42,11 +43,12 @@ function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean;
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
+const PAPERS = ['papers', 'sellers', 'drivers', 'lift-vehicles'];      // desks that decide about papers: the name is asked once, the decisions are shown below
 type One = { title: string; link?: { page: string; name: string }; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; seen?: string; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
-  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, reason => api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }), () => { setAsk(null); r.reload(); changed(); });
+  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, async reason => { if (PAPERS.includes(desk) && !await named()) throw new Error('write your name first'); return api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }); }, () => { setAsk(null); r.reload(); changed(); });
   const top = useRef<HTMLDivElement>(null); useEffect(() => { if (r.data) top.current?.scrollIntoView({ block: 'nearest' }); }, [!r.data]);
   return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
@@ -59,7 +61,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
     {now?.fields ? <div className="mt"><table className="tbl"><tbody>{now.fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })} off={s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
       {filled.problem && Object.keys(typed).length ? <p className="small" style={{ color: 'var(--danger)' }}>{filled.problem}</p> : null}<button className={now.danger ? 'btn danger' : 'btn'} disabled={s.busy || !!filled.problem} onClick={() => go(now, filled.values)}>{now.name}</button></div> : null}
-  </Card></div>; }}</Gate>;
+  </Card>{PAPERS.includes(desk) ? <PaperHistory of={id} /> : null}</div>; }}</Gate>;
 }
 
 function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: () => void }) {
