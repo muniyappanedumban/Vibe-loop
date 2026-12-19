@@ -1,4 +1,5 @@
 // Lifts, the person's pages (features.lift and one switch for each kind, all OFF; server lift.py, lift_stars.py, lift_tips by vibeloop5). The fare goes straight to the driver; LoopVib takes only its own fee.
+import { noGreen } from '../theme/skylineTheme';
 // Every answer comes from the server: what is off in this place, or by this person, is not drawn. Orders already made stay open when the part is switched off.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
@@ -35,7 +36,7 @@ const Line = ({ a, b, strong }: { a: string; b: string; strong?: boolean }) => <
 /** What is paid, to whom, before anybody presses yes. */
 const toDriver = (cash: boolean) => cash ? $t('app.lift.to_driver', 'To the driver, cash or UPI') : $t('app.lift.to_driver_upi', 'To the driver, by UPI');
 const Money = ({ price, fee }: { price: number; fee: number | null | undefined }) => { const cash = useCash('driver'); const all = together(price, fee); return <><Line a={toDriver(cash)} b={inr(price)} />{!fee ? null : <Line a={$t('app.lift.our_fee', 'LoopVib’s fee, now')} b={inr(fee)} />}{all === null || !fee ? null : <Line strong a={$t('app.lift.all', 'All together')} b={inr(all)} />}</>; };
-const FromToText = ({ o }: { o: Order }) => <>{([['#0B8A5A', o.from], ['#C2253C', o.to]] as const).map(([c, p], i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start', paddingVertical: 5 }}><View style={{ width: 12, height: 12, borderRadius: 6, marginTop: 5, backgroundColor: c }} /><View style={{ flex: 1 }}><Text style={bold()}>{p.name}</Text>{p.text ? <Text style={T.small}>{p.text}</Text> : null}</View></View>)}</>;
+const FromToText = ({ o }: { o: Order }) => <>{([[noGreen('#0B8A5A'), o.from], ['#C2253C', o.to]] as const).map(([c, p], i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start', paddingVertical: 5 }}><View style={{ width: 12, height: 12, borderRadius: 6, marginTop: 5, backgroundColor: c }} /><View style={{ flex: 1 }}><Text style={bold()}>{p.name}</Text>{p.text ? <Text style={T.small}>{p.text}</Text> : null}</View></View>)}</>;
 function useBusy() { const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } }; return { toast, show, busy, run }; }
 const Page = ({ title, sub, right, toast, onRefresh, children }: { title: string; sub?: string; right?: React.ReactNode; toast?: React.ReactNode; onRefresh?: () => void; children: React.ReactNode }) => <View style={{ flex: 1 }}><Screen onRefresh={onRefresh}><Header title={title} sub={sub} right={right} />{children}</Screen>{toast}</View>;
 const orderTitle = (o: Order) => `${serviceName(o.service, $t)}, ${o.to.name}`;
