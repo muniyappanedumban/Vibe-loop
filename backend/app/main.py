@@ -287,6 +287,7 @@ from . import employees as _employees; app.include_router(_employees.router)  # 
 from . import brand_campaigns as _campaigns; app.include_router(_campaigns.router)  # creator campaigns (brandCampaigns, OFF); before marketplace's /briefs/{bid}
 from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
+from . import integration_health as _intg_health; app.include_router(_intg_health.router)  # provider health + key-age reminders (integrationHealth, OFF)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import multi_identity as _multi_identity; app.include_router(_multi_identity.router)  # L1179 Multi Identity (multiIdentity OFF)
 from . import town_board as _town_board; app.include_router(_town_board.router)  # L1025 Tribe Board (townBoard OFF)

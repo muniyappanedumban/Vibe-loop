@@ -1,6 +1,7 @@
 {
   "chatLists": {"name": "Your own chat lists", "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."},
   "channelThreads": {"name": "Comments under channel posts", "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."},
+  "integrationHealth": {"name": "Provider health and key age", "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."},
   "channelStats": {"name": "Channel numbers", "line": "A channel owner sees subscribers, new joins, muted, posts and reactions. Counts only, no names."},
   "profileNotes": {"name": "Profile notes", "line": "A short line over your picture for 24 hours, for everyone or only your Inner Circle."},
   "newPostRecents": {"name": "New post: recent photos", "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."},
