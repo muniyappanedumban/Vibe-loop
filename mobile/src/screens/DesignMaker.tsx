@@ -26,7 +26,7 @@ export function DesignMaker({ route }: any) {
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
-  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(false);      // a ready-made design (designLibrary); null = the four plain kinds
+  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(!!route?.params?.find);      // a ready-made design (designLibrary); null = the four plain kinds
   const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
   const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
   const another = () => { counted.current = false; idem.current = newIdem(); setAsk(null); };
@@ -53,7 +53,7 @@ export function DesignMaker({ route }: any) {
   if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Design maker')} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><Text style={T.small}>{$t(K + 'off', "The design maker isn't available right now.")}</Text></Screen>;
   const shown = Math.min(width - S.lg * 2, 420); const may = counted.current || canMake(mine);
-  if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker onPick={pickTpl} /></Screen>;
+  if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker first={route?.params?.find} onPick={pickTpl} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Design maker')} sub={$t(K + 'sub', 'Your words, made into a design. Save it as a picture or a PDF.')} />
     {st?.library ? <View style={{ marginBottom: S.md }}>

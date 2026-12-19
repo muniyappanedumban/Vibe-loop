@@ -23,8 +23,8 @@ function Heart({ id, on }: { id: string; on: boolean }) {
     onPress={() => { const n = !v; setV(n); call('POST', `/maker/templates/${encodeURIComponent(id)}/save`, { on: n }).catch(() => setV(!n)); }}><Icon name="heart" size={20} color={v ? C.violet : C.inkSoft} /></Pressable>;
 }
 
-export function TemplatePicker({ onPick }: { onPick: (t: Template, set: LSet) => void }) {
-  const [kind, setKind] = useState(''); const [q, setQ] = useState(''); const [start, setStart] = useState(0); const [lang, setLang] = useState(''); const [tries, setTries] = useState(0); const [only, setOnly] = useState<'' | 'saved' | 'recent'>('');
+export function TemplatePicker({ onPick, first }: { onPick: (t: Template, set: LSet) => void; /** words to search first (RAJI's "make me a …") */ first?: string }) {
+  const [kind, setKind] = useState(''); const [q, setQ] = useState(first ?? ''); const [start, setStart] = useState(0); const [lang, setLang] = useState(''); const [tries, setTries] = useState(0); const [only, setOnly] = useState<'' | 'saved' | 'recent'>('');
   const [page, setPage] = useState<Page | null>(null); const [bad, setBad] = useState(''); const [busy, setBusy] = useState(true); const { width } = useWindowDimensions(); const nth = useRef(0);
   useEffect(() => { const me = ++nth.current; setBusy(true);      // a slow earlier answer never replaces a newer one
     const go = setTimeout(() => call<Page>('GET', pagePath(kind, q, start, lang, only)).then(p => { if (me === nth.current) { setPage(p); setBad(''); setBusy(false); } }).catch(e => { if (me === nth.current) { setBad(e?.message ?? 'Not loaded'); setBusy(false); } }), q ? 350 : 0);

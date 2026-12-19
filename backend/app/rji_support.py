@@ -60,6 +60,22 @@ def how_to_video(db: Session, u: M.User, module: str | None, q: str = "", lang: 
     v = s["video"].get(base(lang)) or s["video"].get("en") if s["on"] else None
     return {"module": m, "name": T.DEFAULT[m]["name"], "video": v} if v else None
 
+MAKE_WORDS = ("make me", "make a", "design", "create a", "invitation", "visiting card", "resume", "poster", "menu", "certificate")
+def design_ideas(db: Session, u: M.User, q: str) -> list[dict]:
+    """"Make me a wedding invite": up to three ready-made designs that fit, only when the Design maker and its library are on for this person
+    and only designs (and kinds) the admin shows. RAJI never passes a switch; the person opens one and fills in their own words."""
+    ql = q.lower()
+    if not any(w in ql for w in MAKE_WORDS): return []
+    from . import design_library as L, maker as K
+    from .realtime import feature
+    if not (K.tool_on(db, u, "design") and feature(db, u, "designLibrary")): return []
+    off, so = L.hidden(db), L.sets_off(db); shown = [t for t in L.ALL if t["id"] not in off and t["set"] not in so]
+    stop = set(MAKE_WORDS) | {"me", "a", "an", "the", "for", "my", "please", "make", "create", "one"}
+    words = [w for w in ql.replace(",", " ").split() if w not in stop and len(w) > 2][:6]
+    kind = next((k for k, st in L.SETS.items() if k in ql or st.get("name", "").lower() in ql), "")
+    best = sorted(shown, key=lambda t: (-(t["set"] == kind) * 3 - sum(w in f"{t['name'].lower()} {t['tags']}" for w in words)))
+    return [{"id": t["id"], "set": t["set"], "name": t["name"]} for t in best[:3] if (t["set"] == kind or any(w in f"{t['name'].lower()} {t['tags']}" for w in words))]
+
 def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
@@ -72,7 +88,8 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, re
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)
     out["sources"] = [{**x, "version": when[x["slug"]][0], "updatedAt": when[x["slug"]][1]} if x.get("slug") in when else x for x in out["sources"]]
-    if (hv := how_to_video(db, u, module, q, lang)): out["howTo"] = hv     # nothing when no video was uploaded
+    if (hv := how_to_video(db, u, module, q, lang)): out["howTo"] = hv
+    if (di := design_ideas(db, u, q)): out["designs"] = di      # "make me a …": the designs to start from     # nothing when no video was uploaded
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if rephrase and out.get("answer") and lang not in ("en",):
         from . import rji_models
