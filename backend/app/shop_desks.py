@@ -171,7 +171,7 @@ def orders(db: Session, a: M.User, q: SA.Ask) -> dict:
     w += {"open": [P.state.not_in(S.OVER), O.pay_state.not_in(("waiting", "failed"))], "problem": [select(S.ShopProblem.id).where(S.ShopProblem.part_id == P.id, S.ShopProblem.state == "staff").exists()], "over": [P.state.in_(S.OVER)]}.get(tab, [])
     if q.q: w.append(O.number.icontains(q.q, autoescape=True) | ST.name.icontains(q.q, autoescape=True))
     rows = db.execute(select(P, O, ST).join(O, O.id == P.order_id).join(ST, ST.id == P.store_id).where(*w).order_by(P.at.desc(), P.id).offset(off).limit(q.limit + 1)).all()
-    return {"tabs": [{"key": "open", "name": "Open"}, {"key": "problem", "name": "Asked us"}, {"key": "over", "name": "Finished"}], "head": ["Order", "Store", "State", "Comes by", "Sum", "When"], "rows": [{"id": p.id, "cells": [o.number, s.name, p.state, B.NAMES.get(p.service, p.service), _rs(p.total), {"at": p.at}], "on": p.state != "cancelled"} for p, o, s in rows[:q.limit]], "next": _page(rows, q, off)}
+    return {"tabs": [{"key": "open", "name": "Open"}, {"key": "problem", "name": "Asked us"}, {"key": "over", "name": "Finished"}], "head": ["Order", "Store", "State", "Comes by", "Sum", "When", "Buyer"], "rows": [{"id": p.id, "cells": [o.number, s.name, p.state, B.NAMES.get(p.service, p.service), _rs(p.total), {"at": p.at}, SA.person(db.get(M.User, o.buyer_id), "Left LoopVib")], "on": p.state != "cancelled"} for p, o, s in rows[:q.limit]], "next": _page(rows, q, off)}
 
 @SA.one("orders")
 def one_order(db: Session, a: M.User, rid: str) -> dict | None:

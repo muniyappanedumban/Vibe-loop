@@ -155,6 +155,11 @@ class Where:
         return or_(state_col.in_(whole), district_col.in_(self.districts))
 
 
+
+def person(u, fallback: str = "Not there") -> dict | str:
+    """A cell naming a person: the admin page links it to that person's one page (S20). CSV files get the name only."""
+    return {"person": u.id, "name": f"{u.name} {u.handle}"} if u else fallback
+
 def where_of(db: Session, a: M.User) -> Where:
     if a.role == "owner": return Where()
     from .staff_security import scope
@@ -295,6 +300,7 @@ def file(key: str, request: Request, q: str = Query("", max_length=80), state: s
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if state and not (w.covers(state) or any(x.startswith(state + ":") for x in w.districts)): raise HTTPException(403, "Your access doesn't cover this place")
     def word(c) -> str:
+        if isinstance(c, dict) and "person" in c: return str(c.get("name") or "")
         if isinstance(c, dict): c = f"{c['paise'] / 100:.2f}" if "paise" in c else f"{datetime.fromtimestamp(c['at'] / 1000, timezone(timedelta(hours=5, minutes=30))):%Y-%m-%d %H:%M}" if c.get("at") is not None else "Not set"
         return {True: "On", False: "Off", None: ""}[c] if c is None or isinstance(c, bool) else str(c)
     lines: list = []; after, n = "", 0
