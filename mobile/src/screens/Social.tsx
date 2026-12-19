@@ -349,6 +349,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
       <AnsweringTag post={p} /><PathChoices post={p} />
+      {inDetail && p.kind !== 'thought' && (p.mediaUrl || p.media?.length) && (p.text ?? '').trim() ? <Text numberOfLines={2} accessibilityRole="header" style={{ fontSize: vfs(22), lineHeight: vfs(28), fontWeight: '800', color: C.ink, marginHorizontal: S.md, marginBottom: S.sm }}>{(p.text ?? '').trim().split('\n')[0]}</Text> : null}{/* round D: the open post has a big title (first caption line) */}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : (p as any).canvas?.repostOf ? <RepostOf p={p} navigation={navigation} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><ThoughtText text={p.text ?? ''} style={[s.thoughtT, { color: readable(p.bg ?? C.violet) }]} /></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
