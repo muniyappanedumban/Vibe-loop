@@ -10,6 +10,7 @@ The choices of a cart are in the cart's row, so they go with the cart. In an ord
 import re
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -56,7 +57,8 @@ def wait(L, i: S.ShopItem, s: S.ShopStore) -> str | None:
 
 def seen(L, i: S.ShopItem, s: S.ShopStore) -> dict:
     m = L.more.get(i.product_id) or {}; menu, ed = L.on("shopMenu", s), L.on("shopEditions", s)
-    return {"choices": [{**c, "price": L.gross(i, c["price"])} for c in m.get("choices") or []] if menu else [], "hours": hours_text(m["hours"]) if menu and m.get("hours") else None, "pieces": m.get("pieces") if ed else None, "starts": m.get("from") if ed and (m.get("from") or 0) > L.now else None}
+    return {"choices": [{**c, "price": L.gross(i, c["price"])} for c in m.get("choices") or []] if menu else [], "hours": hours_text(m["hours"]) if menu and m.get("hours") else None,
+            "section": m.get("section") if menu else None, "veg": m.get("veg") if menu else None, "pieces": m.get("pieces") if ed else None, "starts": m.get("from") if ed and (m.get("from") or 0) > L.now else None}
 
 def picked(L, i: S.ShopItem, s: S.ShopStore, ids: list[str]) -> tuple[str, int, bool]:
     """(the words, the paise they add to one piece, whether all of them are still offered)"""
@@ -96,11 +98,12 @@ class Choice(BaseModel): id: str = Field("", max_length=12); name: str = Field(m
 class Hours(BaseModel): from_: str = Field(alias="from", pattern=TIME); to: str = Field(pattern=TIME)
 class MoreIn(BaseModel):
     choices: list[Choice] = Field(default_factory=list, max_length=20); hours: Hours | None = None
+    section: str | None = Field(None, max_length=30); veg: Literal["veg", "egg", "nonveg"] | None = None      # restaurant menu (owner 19 Dec): where the dish sits, and its food mark
     from_: int | None = Field(None, alias="from", ge=0, le=4_102_444_800_000); pieces: int | None = Field(None, ge=1, le=1_000_000); only: list[str] = Field(default_factory=list, max_length=10)
 
 def _json(db: Session, u: M.User, s: S.ShopStore, pid: str) -> dict:
     m = rows(db, [pid]).get(pid, {}); ours = s.id in own(db)
-    return {"choices": m.get("choices") or [], "hours": m.get("hours"), "from": m.get("from"), "pieces": m.get("pieces"), "only": m.get("only") or [], "menu": B.on(db, u, "shopMenu", s), "editions": B.on(db, u, "shopEditions", s), "ours": ours}
+    return {"choices": m.get("choices") or [], "hours": m.get("hours"), "from": m.get("from"), "pieces": m.get("pieces"), "only": m.get("only") or [], "section": m.get("section"), "veg": m.get("veg"), "menu": B.on(db, u, "shopMenu", s), "editions": B.on(db, u, "shopEditions", s), "ours": ours}
 
 @router.get("/shop/stores/{sid}/products/{pid}/more")
 def more(sid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -120,8 +123,8 @@ def set_more(sid: str, pid: str, b: MoreIn, u: M.User = Depends(WRITE), db: Sess
         ids = {c["id"]: c for c in had.get("choices") or []}; used: set[str] = set(); out = []
         for n, c in zip(names, b.choices):
             cid = c.id if c.id in ids and c.id not in used else M.nid("c")[-8:]; used.add(cid); out.append({"id": cid, "name": n, "price": c.price})
-        v |= {"choices": out, "hours": b.hours.model_dump(by_alias=True) if b.hours else None}
-    elif b.choices or b.hours: raise HTTPException(404, "Not available")
+        v |= {"choices": out, "hours": b.hours.model_dump(by_alias=True) if b.hours else None, "section": re.sub(r"\s+", " ", b.section or "").strip() or None, "veg": b.veg}
+    elif b.choices or b.hours or b.section or b.veg: raise HTTPException(404, "Not available")
     if B.on(db, u, "shopEditions", s):
         if b.only and s.id not in own(db): raise HTTPException(403, "Only a store of our own can sell to a group")
         if bad := next((g for g in b.only if not G.narrow(g)), None): raise HTTPException(422, f"Unknown group, or one that everybody is in: {bad}"[:120])

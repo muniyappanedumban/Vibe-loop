@@ -99,3 +99,9 @@ def test_store_stars_for_buyers(x, monkeypatch):      # vl6 19 Dec: seller ratin
     with SessionLocal() as db: i = db.get(S.ShopItem, x.dal); i.state = "live"; i.stars_sum, i.stars_n = 9, 2; db.get(M.Product, x.dal).active = True; db.commit()
     assert item(x)["store"]["stars"] == {"stars": 4.5, "count": 2}
     monkeypatch.setitem(BASE["features"], "shopReviews", False); assert item(x)["store"]["stars"] is None
+
+
+def test_menu_sections_and_food_mark(x):
+    assert more(x, section="  Main   course ", veg="veg").status_code == 200
+    it = item(x); assert it["section"] == "Main course" and it["veg"] == "veg"
+    assert more(x, veg="meat").status_code == 422

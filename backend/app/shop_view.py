@@ -146,7 +146,8 @@ class Look:
         quick = any(w["id"] == "quick" and w["open"] for w in ws) and left != 0 and "loopvib" in ow; way = "quick" if quick else "online" if ow == ["outside"] else "standard"
         return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "flash": self.flash(i, p), "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True, "ours": s.id in self.own, "stars": self.store_stars(s)}, "wait": self.wait(i, s), "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
                 "way": way, "reach": "Today" if quick else self.days(s) if way == "standard" else None, "stock": left, "stars": round(i.stars_sum / i.stars_n, 1) if i.stars_n and self.on("shopReviews") else None, "reviews": i.stars_n if self.on("shopReviews") else 0,
-                "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished}
+                "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished,
+                **({k: (self.more.get(p.id) or {}).get(k) for k in ("section", "veg")} if self.more and self.on("shopMenu", s) else {"section": None, "veg": None})}
     def full(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         from .shop_more import seen
         c = {**self.card(i, p, s), **seen(self, i, s)}; combo = []
