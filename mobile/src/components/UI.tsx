@@ -118,7 +118,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
   const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...(Platform.OS === 'web' ? ({ backdropFilter: `blur(${sky.glass.blur}px)`, WebkitBackdropFilter: `blur(${sky.glass.blur}px)` } as any) : null) } : null;   // R190 glass: a frosted card
   const shape = sky ? { ...(dark ? null : { backgroundColor: sky.c.surface, borderColor: sky.c.line }), borderRadius: sky.radius.card, padding: sky.space.l, ...(sky.mode === 'light' ? sky.shadow.card : { shadowOpacity: 0, elevation: 0 }) } : null;   // R190 full rebuild: the preview's card (solid modes; glass frosts over it)
   const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, shape, frost, style];   // R108: the design's card shape
-  return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
+  return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={oneTap(onPress)} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
 /** The design's own buttons and chips (the eleven); null = as before. */
@@ -340,7 +340,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);
     const box = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: sky.space.md, minHeight: 56, paddingVertical: sky.space.sm };
-    return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
+    return onPress ? <Pressable onPress={oneTap(onPress)} accessibilityRole="button" accessibilityLabel={sub ? `${skyTitle}, ${lexText(sub)}` : skyTitle} style={({ pressed }) => [box, pressed && { opacity: 0.7 }]}>{line}</Pressable> : <View style={box}>{line}</View>;
   }
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
@@ -484,3 +484,11 @@ export function FooterHost({ children }: { children: React.ReactNode }) {
   return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
 }
 const FooterHostCtx = React.createContext(false);
+
+/** Redesign 19 Dec (bug: double taps opened a page twice): a row or card that opens something ignores a second tap
+ *  within 600 ms. Buttons are left alone, as some of them count taps (plus/minus). */
+let lastTapAt = 0;   // one clock for all rows and cards: the handler is a new function each render, so it cannot be the key
+export function oneTap(fn?: () => void) {
+  if (!fn) return fn;
+  return () => { const now = Date.now(); if (now - lastTapAt < 600) return; lastTapAt = now; fn(); };
+}
