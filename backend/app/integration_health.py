@@ -41,7 +41,7 @@ def note(db: Session, name: str, ok: bool) -> None:
 @router.get("/admin/integrations/health")
 def health(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     from .realtime import feature
-    if not feature(db, "integrationHealth"): raise HTTPException(404, "Not found")
+    if not feature(db, a, "integrationHealth"): raise HTTPException(404, "Not found")
     from .routes_integrations import SPEC
     c, now, out = _cfg(db, a), M.now_ms(), []
     for name in SPEC:
