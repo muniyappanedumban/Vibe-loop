@@ -175,7 +175,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
     who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
-    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
+    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", *to, ip=ip)
     if channel == "sms": sms_total(db)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
@@ -455,7 +455,7 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     if not open_: return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
-    try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", ip=ip)
+    try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", phone, ip=ip)
     except HTTPException: RI.log_limited(db, phone, ip); raise
     if (wait := _pre_wait(db, phone)) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     sms_total(db)

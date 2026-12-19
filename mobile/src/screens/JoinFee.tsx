@@ -94,7 +94,7 @@ export function JoinFee({ navigation }: any) {
   const help = (subject: string) => navigation.navigate('ContactSupport', { subject });
 
   if (!j || !step || step === 'home' || step === 'stopped') return <Screen><Header title={$t(K + 'title', 'Join LoopVib')} back={false} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
-  const second = j.kind === 'second', name = second ? $t(K + 'fee_second', 'Another account') : $t(K + 'fee_join', 'Joining fee');
+  const second = j.kind === 'second', name = second ? $t(K + 'fee_second', 'Verification for another account') : $t(K + 'fee_join', 'Verification amount');
   const at = ['birth', 'id', 'parent', 'place', 'check'].includes(step) ? 1 : 2;
 
   if (step === 'done') { const who = useSession.getState().accounts.find(a => a.id === useSession.getState().activeId)?.name?.trim().split(/\s+/)[0];
@@ -102,8 +102,8 @@ export function JoinFee({ navigation }: any) {
       <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingTop: 44, gap: 8 }}>
         <Burst />
         <Stamp motionKey="both.payment_confirmed"><View style={{ width: 108, height: 108, borderRadius: 54, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={56} color={C.surface} /></View></Stamp>
-        <Text accessibilityRole="header" style={[T.h1, { textAlign: 'center', marginTop: S.md }]}>{$t(K + 'welcome', 'Welcome')}{who ? `, ${who}` : ''}</Text>
-        <Text style={[T.body, { textAlign: 'center' }]}>{second ? $t(K + 'open_second', 'Your second account is open.') : $t(K + 'open', 'Your account is open.')}</Text>
+        <Text accessibilityRole="header" style={[T.h1, { textAlign: 'center', marginTop: S.md }]}>{$t(K + 'open_title', 'Your account is open')}{who ? `, ${who}` : ''}</Text>
+        <Text style={[T.body, { textAlign: 'center' }]}>{second ? $t(K + 'open_second', 'Your second account is open.') : $t(K + 'open', 'The payment is confirmed. The bill is in your Hush chats.')}</Text>
       </View>
       <Card style={{ marginTop: S.lg }}><Line name={$t(K + 'paid', 'Paid')} value={inr(j.paid!.amount)} strong /><Line name={$t(K + 'number', 'Payment number')} value={j.paid!.orderId} /></Card>
       <Btn title={$t(K + 'home', 'Go to home')} onPress={() => { void leave(); }} style={{ marginTop: S.lg }} />
@@ -143,6 +143,12 @@ export function JoinFee({ navigation }: any) {
         {j.fee.gst != null && cut ? <Text style={T.small}>{$t(K + 'gst_inside', 'GST is inside this price.')}</Text> : null}
         {j.fee.place ? <Line name={$t(K + 'place', 'Place')} value={j.fee.place} /> : null}
       </Card>
+      <Card style={{ marginTop: S.md }}>
+        <Row icon="shield" title={$t(K + 'why_title', 'What it is for')} sub={$t(K + 'why', 'It confirms a real person opens this account, and keeps fake accounts out.')} />
+        <Row icon="lock" title={$t(K + 'not_title', 'What it is not')} sub={$t(K + 'not', 'Not a plan and not a price for any tool. Plans stay separate.')} />
+        <Row icon="cash" title={$t(K + 'wrong_title', 'If something goes wrong')} sub={$t(K + 'wrong', 'If the payment fails or your account was already open, the full amount goes back.')} />
+      </Card>
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'done_rule', 'You see “Done” only after the payment is confirmed. The bill comes to your Hush chats.')}</Text>
       {j.coupons ? <Card style={{ marginTop: S.md }}>{cut ? <><Text style={T.body}>{cut.code}: {$t(K + 'code_on', 'the code is used')}</Text><Btn small kind="ghost" title={$t(K + 'code_off', 'Take the code off')} onPress={() => { setCut(null); setCode(''); }} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></>
         : <><Field label={$t(K + 'code', 'Code, if you have one')} value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false} maxLength={40} /><Btn small kind="ghost" title={$t(K + 'code_use', 'Use the code')} disabled={busy || code.trim().length < 2} onPress={useCode} style={{ alignSelf: 'flex-start' }} /></>}</Card> : null}
       {j.refund ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'refund_title', 'If you want it back')}</Text><Text style={T.body}>{$t(K + 'refund_days', 'Days to ask for it')}: {j.refund.days}. {$t(K + 'refund_part', 'You get back')}: {j.refund.percent}%.{j.refund.reasons ? ` ${j.refund.reasons}` : ''}</Text></Card> : null}

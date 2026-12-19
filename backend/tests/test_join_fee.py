@@ -226,13 +226,13 @@ def test_the_fee_in_the_books_the_list_and_the_reports(client, admin, open_):
         with SessionLocal() as db: return {e.idem: (e.id, sorted((l.account, l.amount) for l in db.scalars(select(JR.JournalLine).where(JR.JournalLine.entry_id == e.id)))) for e in db.scalars(select(JR.JournalEntry).where(JR.JournalEntry.ref.in_([o, uid]) | (JR.JournalEntry.idem == f"sale:{o}")))}
     was = books(); assert was[f"sale:{o}"][1] == [("gateway_clearing", 50_000), ("revenue_commission", -50_000)]
     got = client.get("/admin/money/orders?kind=join_fee", headers=admin).json(); assert got["total"] == 1 and got["orders"][0]["id"] == o
-    assert client.get("/admin/money/orders-by?kind=join_fee", headers=admin).json()["kind"][0] | {"paidRate": 1} == {"key": "join_fee", "name": "Joining fee", "orders": 1, "paid": 1, "paidRate": 1, "value": 50_000}
+    assert client.get("/admin/money/orders-by?kind=join_fee", headers=admin).json()["kind"][0] | {"paidRate": 1} == {"key": "join_fee", "name": "Verification amount", "orders": 1, "paid": 1, "paidRate": 1, "value": 50_000}
     url = "/admin/finance/sales?months=1&includeTest=true&kind="; r = client.get(url + "join_fee", headers=admin).json()
-    assert [(x["name"], x["orders"], x["collected"]) for x in r["byKind"]] == [("Joining fee", 1, 50_000)] and [x["state"] for x in r["byState"]] == ["Other"]      # one buyer never shows a state
+    assert [(x["name"], x["orders"], x["collected"]) for x in r["byKind"]] == [("Verification amount", 1, 50_000)] and [x["state"] for x in r["byState"]] == ["Other"]      # one buyer never shows a state
     assert client.get(url + "membership", headers=admin).json()["byKind"] == []
     for f, start in (("csv", b"\xef\xbb\xbfPart"), ("xlsx", b"PK"), ("pdf", b"%PDF")):
         x = client.get(f"{url}join_fee&format={f}", headers=admin); assert x.status_code == 200 and x.content.startswith(start), f
-    assert "Joining fee" in client.get(url + "join_fee&format=csv", headers=admin).text
+    assert "Verification amount" in client.get(url + "join_fee&format=csv", headers=admin).text
     r = client.post("/admin/money/refunds", headers=admin, json={"orderId": o, "amount": 20_000, "reason": "asked for a part"}); assert r.status_code in (200, 202), r.text
     if r.status_code == 202: yes(client, r)
     now = books(); assert now[f"sale:{o}"] == was[f"sale:{o}"]      # money back is a new line; the first one stays as it was

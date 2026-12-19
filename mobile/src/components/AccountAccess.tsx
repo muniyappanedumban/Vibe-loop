@@ -21,7 +21,7 @@ export function AccountAccess() {
   return <Card style={{ marginBottom: S.md }}>
     <Text style={T.h3}>{$t(K + 'title', 'My account')}</Text>
     <Row icon="user" title={$t(K + 'account', 'Account')} sub={j.state === 'open' ? $t(K + 'active', 'Open') : j.state === 'stopped' ? $t(K + 'stopped', 'Stopped by our team') : $t(K + 'waiting', 'Waiting for the joining fee')} right={<></>} />
-    <Row icon="cash" title={j.kind === 'second' ? $t(K + 'second', 'Fee for another account') : $t(K + 'join', 'Joining fee')} sub={fee} right={<></>} />
+    <Row icon="cash" title={j.kind === 'second' ? $t(K + 'second', 'Verification for another account') : $t(K + 'join', 'Verification amount')} sub={fee} right={<></>} />
     <Row icon="shield" title={$t(K + 'badge', 'Badge')} sub={a.verified ? $t(K + 'verified', 'Verified') : $t(K + 'not_verified', 'Not verified')} right={<></>} />
     {a.plan ? <Row icon="star" title={$t(K + 'plan', 'Plan')} sub={[a.plan.name, until(a.plan.until)].filter(Boolean).join(', ')} right={<></>} /> : null}
     {a.editions.map((e, i) => <Row key={i} icon="star" title={e.name ?? e.kind ?? $t(K + 'edition', 'Edition')} sub={until(e.until)} right={<></>} />)}

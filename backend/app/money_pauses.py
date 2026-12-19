@@ -26,7 +26,7 @@ SAYS = {"purchases": "New purchases are paused right now. Nothing was charged. P
 # receipt / tax invoice and stays downloadable (a paid sale without its invoice would break GST rules).
 NAMES = {"subscription": "Plans", "membership": "Creator memberships", "product": "Creator shop items", "shop": "Orders in a business chat", "tip": "Props (tips)", "gift": "Gifts", "ad_topup": "Ads: money added", "coaching": "Coaching",
          "service": "LoopVib services and checks", "ticket": "Live tickets", "shop_order": "Shop orders", "shop_fee": "Shop fees", "shop_wallet": "Shop wallet", "shop_banner": "Shop banners", "lift_fee": "Lift fees", "booking": "Booked services",
-         "brief": "Brand work", "rji": "RAJI plans", "myday": "My Day", "early": "Early access", "apply_fee": "Application fees", "join_fee": "Joining fee", "join_second": "Another account", "edition_fee": "Creator and brand editions"}
+         "brief": "Brand work", "rji": "RAJI plans", "myday": "My Day", "early": "Early access", "apply_fee": "Application fees", "join_fee": "Verification amount", "join_second": "Verification for another account", "edition_fee": "Creator and brand editions"}
 KINDS = tuple(NAMES)
 for _k in KINDS: SAYS[f"buy.{_k}"] = "This kind of payment is paused right now. Nothing was charged. Please try again later."
 
