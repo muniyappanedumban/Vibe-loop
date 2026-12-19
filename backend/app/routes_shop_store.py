@@ -200,7 +200,9 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     d = b.model_dump(exclude_unset=True, by_alias=True); look = new; old = p.price
     if d.get("name") and d["name"].strip() != p.title: p.title = d["name"].strip(); look = True
     if d.get("about") is not None: p.desc = d["about"].strip()
-    if "price" in d: p.price = d["price"] or 0
+    if "price" in d:
+        p.price = d["price"] or 0
+        if not new: from .shop_prices import noted; noted(db, p, old)   # gap part 11: price history and alerts (OFF)
     if "kindId" in d and d["kindId"] != i.kind_id:
         if d["kindId"] and not ((k := db.get(S.ShopKind, d["kindId"])) and k.active): raise HTTPException(422, "Choose a kind from the list")
         i.kind_id = d["kindId"]; look = True
