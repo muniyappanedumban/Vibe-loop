@@ -33,6 +33,7 @@ import { chat, Conv, Msg, useChat } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
 import { NightTop, useNight } from '../night/NightKit';
+import { HushRaji } from '../night/HushRaji';
 import { ElderOffer } from '../ElderMode';
 
 const K = 'app.chat.screens.ChatListSimple.';
@@ -99,6 +100,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
               pinned={all.filter(c => c.pinned).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
               onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
+        {side === 'hush' && !back ? <HushRaji navigation={navigation} /> : null}
         {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
