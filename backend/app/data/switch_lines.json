@@ -4271,5 +4271,9 @@
   "rajiHush": {
     "line": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards. It says when nothing is found.",
     "name": "RAJI: Find inside Hush"
+  },
+  "clearChat": {
+    "name": "Clear chat",
+    "line": "Removes every message from your copy of a chat. Others keep theirs: deleting can't remove copies already received."
   }
 }
