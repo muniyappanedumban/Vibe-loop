@@ -102,7 +102,7 @@ export function CartButton({ navigation }: { navigation: any }) {
     style={{ minWidth: 44, height: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
-export const putLine = (productId: string, variantId: string | null, qty: number, picks?: string[]) => shop.line(productId, variantId, qty, picks).then(keepCart);
+export const putLine = (productId: string, variantId: string | null, qty: number, picks?: string[], cake?: { write: string; eggless: boolean }) => shop.line(productId, variantId, qty, picks, cake).then(keepCart);
 /** On the help page for somebody who ordered something: also the way in to My orders while the shop is off. */
 export function AboutAnOrder({ navigation }: { navigation: any }) {
   const [has, setHas] = useState(false); useEffect(() => { let on = true; if (online()) shop.orders('all', '').then(r => { if (on) setHas(r.items.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);

@@ -23,7 +23,8 @@ from .security import current_user
 
 NS, OWN = "shop_more", ("shop", "ownStores"); router = APIRouter(tags=["shop-more"]); WRITE = write_limit("shop"); TIME = r"^([01]\d|2[0-3]):[0-5]\d$"; NAMES = 70
 PARTS = {"shopMenu": ("Choices and hours of a dish", "A store offers choices like less spicy or extra cheese, and says when a dish is made.", "Who sells"),
-         "shopEditions": ("Special editions", "A product starts on a day and says how many were made.", "Who sells")}
+         "shopEditions": ("Special editions", "A product starts on a day and says how many were made.", "Who sells"),
+         "shopCake": ("Cakes your way", "At a bakery or café: a line written on the cake and eggless, chosen in the cart. The store sees it on the order.", "Who sells")}
 for _k, _v in PARTS.items(): SA.PARTS.setdefault(_k, _v); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "normal", [SA.MASTER]))
 
 
@@ -68,7 +69,20 @@ def keep(c: S.ShopCart, pid: str, variant: str, ids: list[str] | None) -> None:
     ways = {k: v for k, v in (c.ways or {}).items() if k != key(pid, variant)}
     if ids: ways[key(pid, variant)] = ",".join(ids)
     if ways != c.ways: c.ways = ways
-def empty(c: S.ShopCart) -> None: c.ways = {k: v for k, v in (c.ways or {}).items() if not k.startswith("+")}
+def empty(c: S.ShopCart) -> None: c.ways = {k: v for k, v in (c.ways or {}).items() if not k.startswith(("+", "~"))}
+# Café and bakery (vl6, 19 Dec): a cake's own words, kept with the cart like the choices of a dish; no new column.
+CAKE_WRITE = 40
+def cake_key(pid: str, variant: str) -> str: return f"~{pid}:{variant}"
+def cake_of(ways: dict | None, pid: str, variant: str) -> dict | None:
+    x = (ways or {}).get(cake_key(pid, variant)); return x if isinstance(x, dict) else None
+def keep_cake(c: S.ShopCart, pid: str, variant: str, cake: dict | None) -> None:
+    w = dict(c.ways or {}); k = cake_key(pid, variant)
+    if cake and (cake.get("write") or cake.get("eggless")): w[k] = {"write": str(cake.get("write") or "").strip()[:CAKE_WRITE], "eggless": bool(cake.get("eggless"))}
+    else: w.pop(k, None)
+    c.ways = w
+def cake_words(cake: dict | None) -> str:
+    if not cake: return ""
+    return ", ".join(x for x in ("eggless" if cake.get("eggless") else "", f"on the cake: {cake['write']}" if cake.get("write") else "") if x)
 def of_cart(ways: dict | None, pid: str, variant: str) -> list[str]: return [x for x in str((ways or {}).get(key(pid, variant)) or "").split(",") if x]
 
 def named(title: str, words: str) -> str: return title[:120] if not words else f"{title[:118 - len(words) - 1]} ({words})"[:120]

@@ -62,3 +62,17 @@ def test_off_means_not_there(shop):      # noqa: F811
     x = shop; r = ok(x.c.get(f"/shop/stores/{sid(x)}/products/{x.dal}/more", headers=x.seller)); assert not r["menu"] and not r["editions"] and item(x)["choices"] == []
     assert more(x, choices=[{"name": "Less spicy"}]).status_code == 404 and more(x, pieces=5).status_code == 404
     assert x.c.get(f"/shop/stores/{sid(x)}/products/{x.dal}/more", headers=x.buyer).status_code in (403, 404)
+
+def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: café and bakery
+    with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    ln = ok(add(x, 1, cake={"write": "Happy birthday Asha", "eggless": True}))["parts"][0]["lines"][0]
+    assert ln["name"].endswith("(eggless, on the cake: Happy birthday Asha)")
+    o = buy(x)
+    with SessionLocal() as db:
+        n = db.scalar(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == o["parts"][0]["id"])); assert "on the cake: Happy birthday Asha" in n.name
+        assert not [k for k in db.scalar(select(S.ShopCart).where(S.ShopCart.user_id == db.get(S.ShopOrder, o["id"]).buyer_id)).ways if k.startswith("~")]
+
+def test_cake_wishes_off_by_default(x, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "shopCake", False)
+    with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    assert add(x, 1, cake={"write": "Hi"}).status_code == 403 and MR.cake_words({"write": "x" * 99}) == "on the cake: " + "x" * 99

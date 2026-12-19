@@ -19,7 +19,7 @@ def cart_of(db: Session, u: M.User, lock: bool = False) -> S.ShopCart:
     q = select(S.ShopCart).where(S.ShopCart.user_id == u.id); return db.scalar(q.with_for_update().execution_options(populate_existing=True) if lock else q)
 def lines_of(db: Session, u: M.User) -> list[dict]:
     ways = db.scalar(select(S.ShopCart.ways).where(S.ShopCart.user_id == u.id))
-    return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))]
+    return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen, "picks": MR.of_cart(ways, l.product_id, l.variant_id), "cake": MR.cake_of(ways, l.product_id, l.variant_id)} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))]
 
 def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None) -> tuple[dict, dict | None, dict]:
     """(what the buyer sees, the full quote or None while something is wrong, what is needed to make the order: store id -> {store, lines})."""
@@ -32,7 +32,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             if not p: continue
             st = db.scalar(select(S.ShopStore).join(S.ShopItem, S.ShopItem.store_id == S.ShopStore.id).where(S.ShopItem.product_id == p.id)); price, left, why = None, None, "This isn't sold any more"; sid, sname = (st.id, st.name) if st and not B.seller_gone(db, u, st) else ("", "Not available")
         else:
-            i, p, s = r; price, left = L.price(i, p, v, x["qty"]), L.left(i, x["variantId"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); price = None if price is None else price + more; sid, sname = s.id, s.name
+            i, p, s = r; price, left = L.price(i, p, v, x["qty"]), L.left(i, x["variantId"]); words, more, there = MR.picked(L, i, s, x.get("picks") or []); words = ", ".join(w for w in (words, MR.cake_words(x.get("cake"))) if w); price = None if price is None else price + more; sid, sname = s.id, s.name
             why = ("Choose a size" if L.sizes(p.id) and not v else "The store hasn't set a price" if price is None else "Sold out" if left == 0 else f"Only {left} left" if left is not None and left < x["qty"]
                    else f"At most {i.most_per_order} in one order" if i.most_per_order and x["qty"] > i.most_per_order else "This store doesn't take orders here" if order_way not in L.order_ways(i, s)
                    else "The store has switched combos off" if i.combo and not L.on("shopCombos", s) else "A choice isn't offered any more. Choose again" if not there else L.wait(i, s))
@@ -90,11 +90,11 @@ def adults_only(db: Session, i: S.ShopItem) -> bool:
     """Also a set with one thing for adults inside, whenever that mark was set."""
     return i.age18 or bool(i.combo and db.scalar(select(S.ShopItem.product_id).where(S.ShopItem.product_id.in_([c["productId"] for c in i.combo]), S.ShopItem.age18.is_(True)).limit(1)))
 
-def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int, picks: list[str] | None = None) -> None:
-    """picks: the choices of a dish; None = as they are."""
+def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int, picks: list[str] | None = None, cake: dict | None = None) -> None:
+    """picks: the choices of a dish; None = as they are. cake: {write, eggless} at a store that has "Cakes your way" on; None = as it is."""
     c = cart_of(db, u, True); T = S.ShopCartLine; l = db.scalar(select(T).where(T.user_id == u.id, T.product_id == pid, T.variant_id == variant))
     if not qty:
-        MR.keep(c, pid, variant, None)
+        MR.keep(c, pid, variant, None); MR.keep_cake(c, pid, variant, None)
         if l: db.delete(l)
         db.flush(); return
     r = V.one(db, u, pid)
@@ -114,6 +114,9 @@ def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int, picks: li
         if not there: raise HTTPException(409, "A choice isn't offered any more. Choose again")
         if len(words) > MR.NAMES: raise HTTPException(409, "That is too much for one dish. Take fewer choices")
         MR.keep(c, pid, variant, ids)
+    if cake is not None:
+        if not B.on(db, u, "shopCake", s): raise HTTPException(403, "This store doesn't take cake wishes")
+        MR.keep_cake(c, pid, variant, cake)
     if l: l.qty, l.price_seen = qty, price
     else:
         if len(lines_of(db, u)) >= B.setting(db, "cartMost"): raise HTTPException(409, "Your cart is full")
