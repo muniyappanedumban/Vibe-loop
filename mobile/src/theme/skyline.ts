@@ -40,7 +40,7 @@ const DANGER_LIGHT = '#C80013', DANGER_DARK = '#FF6B7A';
 // Round C/D (owner approved 19 Dec, "DESIGN APPROVED"): blue #2F6BFF, coral #FF6A4D, violet #6A4DFF, sun #FFB21E, ink #0E1838,
 // light ground #F3F6FF, night #0B1022. Owner 19 Dec: blue-based, not the coral-to-violet look of another app; coral and sun are small accents only. Glow is blue to violet; Hush is violet to blue. Contrast kept at 4.5:1 for text.
 const GLOW: Record<'light' | 'dark', SkyColors> = {
-  light: { bg: '#F6F4FF', surface: '#FFFFFF', surface2: '#E6ECFF', ink: '#0E1838', inkSoft: '#4A557E', line: '#E3E8F7',
+  light: { bg: '#F3F6FF', surface: '#FFFFFF', surface2: '#E6ECFF', ink: '#0E1838', inkSoft: '#4A557E', line: '#E3E8F7',
     accent: '#2F6BFF', accent2: '#6A4DFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#6A4DFF'], danger: DANGER_LIGHT, warm: WARM },
   dark: { bg: '#0B1022', surface: '#151C36', surface2: '#1D2647', ink: '#EEF2FF', inkSoft: '#9AA6D1', line: '#232C50',
     accent: '#7FA2FF', accent2: '#A38FFF', onAccent: '#0B1022', gradient: ['#5A8BFF', '#8A72FF'], danger: DANGER_DARK, warm: WARM },
@@ -94,10 +94,10 @@ export const SKY_TYPE = {
 /** Spacing steps used by the preview. */
 export const SKY_SPACE = { xxs: 2, xs: 4, s: 6, sm: 8, m: 8, md: 10, l: 12, xl: 16, xxl: 20 } as const;   // round D: tighter (owner 19 Dec)
 /** Corner radii by role. */
-export const SKY_RADIUS = { chip: 10, input: 12, card: 18, sheet: 20, tile: 16, hero: 22, screen: 40, pill: 999 } as const;
+export const SKY_RADIUS = { chip: 10, input: 12, card: 14, sheet: 20, tile: 16, hero: 22, screen: 40, pill: 999 } as const;
 /** Shadows (light mode; dark and glass use none, the border carries the edge). */
 export const SKY_SHADOW = {
-  card: { shadowColor: '#14286E', shadowOpacity: 0.05, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
+  card: { shadowColor: '#14286E', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   cta: { shadowColor: '#2F6BFF', shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 6 },
 } as const;
 
