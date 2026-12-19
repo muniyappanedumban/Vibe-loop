@@ -26,6 +26,14 @@ export type MeSectionDef = { key: string; label: string; icon: IconName; module:
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'ads', label: 'Ads Manager', icon: 'chart', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // its own card, first in Library > Tools (owner: easy to find)
+  { key: 'go', label: 'Shop, travel and work', icon: 'compass', module: 'social', rows: [   // owner's Me order (redesign 19 Dec): after Ads Manager; Help and Settings stay last
+    { route: 'ShopStoreHome', label: 'Store', sub: 'Your own shop', icon: 'shop', needs: 'shop' },
+    { route: 'ShopHome', label: 'Shopping', sub: 'Products, food and shops near you', icon: 'shop', needs: 'shop' },
+    { route: 'TravelHome', label: 'Travel', sub: 'Places, trips and ways to go', icon: 'compass', needs: 'travelHome' },
+    { route: 'LiftGo', label: 'Lift', sub: 'Rides you share', icon: 'pin', needs: 'lift' },
+    { route: 'WorthIt', label: 'Worth it', sub: 'Ask before you buy', icon: 'bulb' },
+    { route: 'Jobs', label: 'Jobs', sub: 'Openings and your applications', icon: 'archive' },
+    { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' }] },
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
