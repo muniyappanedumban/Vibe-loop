@@ -23,11 +23,14 @@ def test_a_link_for_the_own_open_order_only_and_paid_only_by_the_gateway(client,
     assert client.get(f"/me/orders/{oid}/upi", headers=riya).json()["detail"]["code"] == "not_open"
     r = mk(uid); assert client.get(f"/me/orders/{r}/upi", headers=riya).json()["detail"]["code"] == "page_only"      # this gateway gives no app link yet
 
-def test_raji_can_only_prepare_it(client, riya, on):
+def test_raji_can_only_prepare_it(client, riya, on, monkeypatch):
     from app import raji_yes as RY
     assert "upiPay" in RY.KINDS and RY.KINDS["upiPay"].fid == "payments"
     uid = me(client, riya); oid = mk(uid)
     with SessionLocal() as db:
         db.get(M.Order, oid).provider = "sandbox"; db.commit(); u = db.get(M.User, uid)
-        k = RY.KINDS["upiPay"]; assert k.look(db, u, {"orderId": oid})["costPaise"] == 4900
+        k = RY.KINDS["upiPay"]
+        with pytest.raises(Exception): k.look(db, u, {"orderId": oid})   # rajiUpiOpen still OFF: both switches needed
+        monkeypatch.setitem(BASE["features"], "rajiUpiOpen", True); monkeypatch.setitem(BASE["features"], "rji", True)
+        assert k.look(db, u, {"orderId": oid})["costPaise"] == 4900
         assert "upi://pay?" in k.run(db, u, {"orderId": oid}) and db.get(M.Order, oid).status == "created"
