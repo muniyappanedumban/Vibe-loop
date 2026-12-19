@@ -4372,5 +4372,9 @@
   "dispatchPlus": {
     "line": "Shop team gives deliveries to the nearest free driver, moves a job before pickup and sends one store's orders together.",
     "name": "Shop: Dispatch desk"
+  },
+  "travelTickets": {
+    "name": "My tickets",
+    "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
   }
 }
