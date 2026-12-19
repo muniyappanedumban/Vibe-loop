@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, ToggleRow, useToast } from '../components/UI';
 import { call } from '../lib/api';
-import { t as $t, useSwitch } from '../lib/config';
+import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { firstTime, starsLine, wayLine, type Found, type Going, type Home, type Kind, type Place } from '../lib/lift';
 import { clockTime, date, inr } from '../lib/locale';
 import { Book, When } from '../screens/Lift';
@@ -13,13 +13,14 @@ import { S, T } from '../theme/tokens';
 import { parcelPhoto } from './LiftProof';
 import { EMPTY, kgOf, missing, parcelOf, type Form, type Missing, type ParcelRules } from './parcelRules';
 import { FromTo } from './where';
+import { ParcelHead } from './compact';
 
 const K = 'app.lift.parcel.';
 const SAY = (m: Missing, most?: number) => ({ size: $t(K + 'm_size', 'Choose a size.'), kg: $t(K + 'm_kg', 'Write about how heavy it is.'), heavy: $t(K + 'm_heavy', 'This size goes up to {n} kg.').replace('{n}', String(most ?? '')), what: $t(K + 'm_what', 'Write what it is.'),
   to: $t(K + 'm_to', 'Write who gets it.'), photo: $t(K + 'm_photo', 'Add a photo.'), allowed: $t(K + 'm_allowed', 'Say that nothing forbidden is inside.') })[m];
 
 export function LiftParcel({ route, navigation }: any) {
-  const lift = useSwitch('lift'), part = useSwitch('liftParcels'), on = lift && part; const { toast, show } = useToast(); const say = (m: string) => show(m, 'err');
+  const compact = useFeature('lookCompact'), lift = useSwitch('lift'), part = useSwitch('liftParcels'), on = lift && part; const { toast, show } = useToast(); const say = (m: string) => show(m, 'err');
   const [from, setFrom] = useState<Place | null>(route?.params?.from ?? null), [to, setTo] = useState<Place | null>(route?.params?.to ?? null), [f, setF] = useState<Form>(EMPTY), [pic, setPic] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<'now' | 'later'>('now'), [at, setAt] = useState(() => firstTime(Date.now())), [found, setFound] = useState<Found | null>(null), [yes, setYes] = useState<{ k?: Kind; g?: Going } | null>(null);
   const { d, state } = useLoad(async () => on ? { rules: await call<ParcelRules>('GET', '/lift/parcels/rules'), home: await call<Home>('GET', from ? `/lift?lat=${from.lat}&lng=${from.lng}` : '/lift') } : null, [on, from?.lat, from?.lng]);
@@ -33,7 +34,7 @@ export function LiftParcel({ route, navigation }: any) {
   if (yes && from && to) return <Book {...yes} body={body} offer={!!found?.offer} at={planned ? at : null} onBack={() => setYes(null)} onDone={(o: { id: string }) => { fresh(); navigation.replace('LiftOrder', { id: o.id }); }} />;
   const closed = !!d && (!d.rules.ready || (!!from && !d.home.services.some(s => s.key === 'parcel')));
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Somebody on the way brings it')} />
-    <FromTo from={from} to={to} say={say} door set={b => { if ('from' in b) setFrom(b.from ?? null); if ('to' in b) setTo(b.to ?? null); fresh(); }} />
+    {compact ? <ParcelHead /> : null}<FromTo from={from} to={to} say={say} door set={b => { if ('from' in b) setFrom(b.from ?? null); if ('to' in b) setTo(b.to ?? null); fresh(); }} />
     {!d ? <View style={gap}>{state}</View> : closed ? <Card style={gap}><Text style={T.body}>{$t(K + 'not_here', 'Nobody brings parcels from this place yet.')}</Text></Card> : <>
       {can ? <Segmented style={gap} options={[{ key: 'now', label: $t('app.lift.now', 'Now') }, { key: 'later', label: $t('app.lift.plan', 'Plan a time') }]} value={plan} onChange={(k: 'now' | 'later') => { setPlan(k); fresh(); }} /> : null}{planned ? <When at={at} set={(x: number) => { setAt(x); fresh(); }} /> : null}
       <Card style={gap}><Text style={bold()}>{$t(K + 'size', 'How big is it?')}</Text><View style={[wrap, gap]}>{d.rules.sizes.map(s => <Chip key={s.key} label={$t(`${K}s_${s.key}`, s.name)} active={f.size === s.key} onPress={() => set({ size: s.key })} />)}</View>
