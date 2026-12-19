@@ -679,6 +679,7 @@
   "Try again"
  ],
  "*:BizShopKeep": [
+  "Add a line",
   "Add a picture",
   "Add an item",
   "Ask for payment",
@@ -695,6 +696,8 @@
   "Photos",
   "Quiet for a month",
   "Save",
+  "Send a quotation",
+  "Send quotation",
   "Send request",
   "Shop",
   "Show again",
@@ -894,7 +897,6 @@
   "Look around",
   "One less",
   "One more",
-  "Pay now",
   "Place the order",
   "Remove",
   "Save",
@@ -1022,6 +1024,7 @@
   "Chat",
   "Choose a video",
   "Close",
+  "Double tap the video to pause it for everyone",
   "Double tap the video to react",
   "End",
   "Forward 10 seconds",
@@ -1038,6 +1041,11 @@
  "*:ChangePassword": [
   "Change password",
   "Sign in again"
+ ],
+ "*:ChannelThread": [
+  "Comments",
+  "Remove",
+  "Reply"
  ],
  "*:ChatBackup": [
   "Back to chats in this backup",
@@ -1102,6 +1110,7 @@
   "Cancel",
   "Chain photo",
   "Chat settings",
+  "Clear chat",
   "Close",
   "Copy",
   "Couldn’t load. Tap to try again",
@@ -1431,6 +1440,10 @@
   "Save",
   "Send",
   "Yes, delete the series"
+ ],
+ "*:CreatorRewards": [
+  "Join",
+  "Leave"
  ],
  "*:CreatorSales": [
   "Accept",
@@ -1904,6 +1917,9 @@
   "Close",
   "Offer to everyone (reviewed first)"
  ],
+ "*:Gifts": [
+  "Pay"
+ ],
  "*:GilliDanda": [
   "Play again",
   "Pop the gilli",
@@ -2221,6 +2237,23 @@
   "Close video",
   "Try again"
  ],
+ "*:IncomeSources": [
+  "After",
+  "Before",
+  "Day",
+  "Download this list",
+  "Month",
+  "Open the post",
+  "Show more",
+  "The rules",
+  "This isn’t right",
+  "Week",
+  "What could I earn?",
+  "Where the money is now",
+  "Which views counted",
+  "Work it out",
+  "Year"
+ ],
  "*:Insights": [
   "Close",
   "Next Blink"
@@ -2350,7 +2383,10 @@
   "See",
   "Send",
   "Send a parcel",
+  "Share live location",
   "Share my way",
+  "Share ride",
+  "Share the fare",
   "Show more",
   "Show who goes my way",
   "Smaller map",
@@ -2718,6 +2754,12 @@
   "Use this time",
   "Yes, cancel the meeting"
  ],
+ "*:MemberExtras": [
+  "Back",
+  "Give it to somebody",
+  "Prices for longer",
+  "Save"
+ ],
  "*:Memberships": [
   "Back",
   "Cancel",
@@ -2754,6 +2796,7 @@
   "Add to cart",
   "Banners in the shop",
   "Brands",
+  "Get code",
   "Go on",
   "Not now",
   "Open",
@@ -2762,6 +2805,15 @@
   "Stop it",
   "Take off",
   "Use"
+ ],
+ "*:Missing": [
+  "No, money back",
+  "Not there",
+  "Nothing similar",
+  "OK, swap"
+ ],
+ "*:ModuleSheet": [
+  "Close"
  ],
  "*:MojiKeyboard": [
   "Close emoji keyboard",
@@ -3130,6 +3182,7 @@
  "*:MyReceipts": [
   "All",
   "Download PDF",
+  "Money back",
   "Older receipts",
   "Paid",
   "Refund PDF",
@@ -3206,6 +3259,10 @@
   "Send code",
   "Use a different number or email",
   "Verify"
+ ],
+ "*:NightKit": [
+  "Back",
+  "Close"
  ],
  "*:NotifTools": [
   "Set notifications back to the start"
@@ -3291,19 +3348,25 @@
   "Add a photo or video",
   "Ask LoopVib staff",
   "Ask the shop",
+  "Ask the store",
   "Bill",
   "Cancel",
   "Every day or week",
   "Get help from LoopVib",
+  "Make it a gift",
+  "No",
   "Open their page",
   "Order again",
   "Pay now",
   "Play while you wait",
   "See it on the map",
   "Send",
+  "Share tracking",
   "Something wrong?",
+  "Take one out",
   "Where is it?",
-  "Write a review"
+  "Write a review",
+  "Yes"
  ],
  "*:OrgInvites": [
   "Accept",
@@ -3560,7 +3623,6 @@
   "Yes, remove"
  ],
  "*:PhoneFirst": [
-  "6-digit code",
   "Add an email now, so you can get back in if you lose your number",
   "Back",
   "Send a new code",
@@ -3652,6 +3714,15 @@
  ],
  "*:PostArchive": [
   "Show on profile again"
+ ],
+ "*:PostCard": [
+  "Add an earlier post of mine",
+  "Close friends",
+  "Everyone",
+  "Make a card without it",
+  "Post to my story",
+  "Save the picture",
+  "Share to story"
  ],
  "*:PostKinds": [
   "Answer this question"
@@ -3787,11 +3858,25 @@
   "See the video",
   "Send",
   "Send my review",
+  "Set alert",
   "Show less",
   "Show more",
   "Take out",
   "Video, take out",
   "Write a review"
+ ],
+ "*:ProductMore": [
+  "Add a choice",
+  "Out",
+  "Save choices and edition"
+ ],
+ "*:ProfileNote": [
+  "Add a note",
+  "Cancel",
+  "Everyone",
+  "Inner Circle",
+  "Remove",
+  "Share"
  ],
  "*:ProfileParts": [
   "Arrange my posts",
@@ -3860,6 +3945,10 @@
   "As usual",
   "No quiet hours",
   "Own times"
+ ],
+ "*:QuoteCard": [
+  "Accept",
+  "Decline"
  ],
  "*:RadiusMap": [
   "Smaller circle",
@@ -4030,6 +4119,9 @@
  "*:Recall": [
   "Clear Recall"
  ],
+ "*:RecentShots": [
+  "Show my recent photos"
+ ],
  "*:RecipeSave": [
   "Add your photo",
   "Remove photo",
@@ -4043,6 +4135,10 @@
  ],
  "*:ReportFlag": [
   "Report"
+ ],
+ "*:RidesCard": [
+  "Add a stop",
+  "Book for them"
  ],
  "*:Ring": [
   "Fill the screen when it rings",
@@ -4273,6 +4369,11 @@
   "Save and choose where",
   "Use these settings"
  ],
+ "*:SettingsSimple": [
+  "Show the tours again",
+  "Turn tours off",
+  "Turn tours on"
+ ],
  "*:ShareProfileCard": [
   "Copy link",
   "Forward in Hush",
@@ -4328,12 +4429,15 @@
   "Chosen",
   "I bring it there",
   "It arrived",
+  "It arrived broken",
+  "It is lost",
   "Save",
   "See the ways",
   "See where it is",
   "Send a parcel",
   "Send again",
   "The number is wrong",
+  "Tomorrow",
   "Where it is, and the code"
  ],
  "*:ShopPrint": [
@@ -4436,7 +4540,6 @@
   "Need help? Help centre",
   "No SMS or email? Use my other device",
   "One more step",
-  "One-time code",
   "Resend",
   "Resend code",
   "Send a new request",
@@ -4471,7 +4574,6 @@
   "Streamdial"
  ],
  "*:SkySignIn": [
-  "6-digit code",
   "New to LoopVib?",
   "Send code",
   "Use",
@@ -4522,6 +4624,7 @@
   "Reply in Chat",
   "Save (long-press for Save Stack)",
   "Secret code",
+  "See the post",
   "Send a link to who comments a word",
   "Send to chat (long-press: Hop Share to your latest chat)",
   "Share",
@@ -4752,6 +4855,8 @@
   "Reviews of my products"
  ],
  "*:StorePage": [
+  "Book a table",
+  "Book a visit",
   "Copy the link",
   "Posts and videos",
   "Show more",
@@ -4841,6 +4946,7 @@
   "No sound",
   "Not now",
   "Play the quiz",
+  "Post card",
   "Save all as PDF",
   "Save as a video",
   "Save this picture",
@@ -4937,6 +5043,7 @@
   "Send to support"
  ],
  "*:System": [
+  "Hush notifications",
   "Try again",
   "View my public page"
  ],
@@ -4961,7 +5068,11 @@
  "*:TemplatePicker": [
   "All",
   "Back",
+  "Every language",
   "More designs",
+  "Recent",
+  "Save for later",
+  "Saved",
   "Try again"
  ],
  "*:TextStylePanel": [
@@ -5007,6 +5118,14 @@
   "Smaller",
   "Turn"
  ],
+ "*:Tour": [
+  "Close",
+  "Don’t show again",
+  "Done",
+  "How it works",
+  "Next",
+  "Skip"
+ ],
  "*:TownBoard": [
   "Cancel",
   "Edit",
@@ -5048,6 +5167,14 @@
   "Owner and admins",
   "Remove",
   "Start poll"
+ ],
+ "*:TrackLinks": [
+  "Copy",
+  "Hide QR",
+  "Make a share link",
+  "QR",
+  "Send in a chat app",
+  "Stop"
  ],
  "*:Trails": [
   "All",
@@ -5161,6 +5288,9 @@
   "Try again",
   "Who can see my Moods"
  ],
+ "*:VerifyCard": [
+  "See the receipt"
+ ],
  "*:VibeHubs": [
   "Collab requests",
   "Friends on the map",
@@ -5242,6 +5372,10 @@
   "Use a short video of mine",
   "Use my own photo"
  ],
+ "*:WarmLook": [
+  "Back",
+  "Cart"
+ ],
  "*:WaysToGo": [
   "Directions in your map app",
   "Swap"
@@ -5313,7 +5447,18 @@
   "Share",
   "Show all my ads again",
   "Start the test",
-  "Stop the test"
+  "Stop the test",
+  "Use my latest Studio picture"
+ ],
+ "*:campaignMore": [
+  "Cancel",
+  "Change it",
+  "Make a copy",
+  "More about this campaign",
+  "Save",
+  "Save the report",
+  "Save these people",
+  "Send appeal"
  ],
  "*:cat10kCards": [
   "Clear",
@@ -5322,6 +5467,9 @@
   "Off",
   "Save words",
   "Unmute"
+ ],
+ "*:compact": [
+  "Chat"
  ],
  "*:leadChat": [
   "Chat in Hush",
@@ -5337,6 +5485,9 @@
   "Same place as the campaign",
   "Save",
   "the place you chose"
+ ],
+ "*:look": [
+  "Back"
  ],
  "*:makerSave": [
   "Not now"
@@ -5379,6 +5530,19 @@
   "Raise budget",
   "Show more",
   "Yes, change it"
+ ],
+ "*:samePages": [
+  "Add",
+  "Bring back",
+  "Check now",
+  "Delete",
+  "End test",
+  "I have done it",
+  "Make the draft",
+  "Share the code",
+  "Share this",
+  "Start test",
+  "Take away"
  ],
  "*:shopAd": [
   "Add money",
@@ -5484,6 +5648,7 @@
   "Change the time",
   "Chat with this lead",
   "Check again",
+  "Check my ad",
   "Check now",
   "Check the parts",
   "Choose hours",
@@ -5553,16 +5718,19 @@
   "Make a Hush group for this form",
   "Make a key",
   "Make a new key",
+  "Make a QR code",
   "Make an ad",
   "Make an offer",
   "Make my ad",
   "Make these posts",
+  "Mark as read for everybody",
   "Menu",
   "New campaign",
   "New form",
   "New key",
   "Next",
   "Next month",
+  "Next week",
   "No free seats",
   "No name yet",
   "Not a real enquiry?",
@@ -5691,6 +5859,7 @@
   "Undo last step",
   "Undo touch-up",
   "Update",
+  "Upload scrambled list",
   "Use",
   "Use a code or password instead",
   "Use a password instead",
@@ -5701,6 +5870,7 @@
   "Use this area",
   "Use this package",
   "Verify",
+  "Week before",
   "Wider circle",
   "Write it by hand",
   "Yes, replace the key",
@@ -5754,7 +5924,6 @@
   "Billing & invoices",
   "Create business",
   "Leads",
-  "New campaign",
   "Pay",
   "RAJI suggests an audience, budget and ad text"
  ],
@@ -5841,6 +6010,7 @@
   "Find",
   "Flat map",
   "Go to my place",
+  "Guides here",
   "Map data credit",
   "Open in Google Maps",
   "Open now",
@@ -6159,6 +6329,7 @@
   "It is here",
   "It is paid",
   "Join",
+  "Latest first",
   "Leave this book",
   "Limits and settings",
   "Load older posts",
@@ -6428,11 +6599,16 @@
  "MakeCamera": [
   "Allow camera",
   "Close camera",
+  "Hold to see without the look",
+  "Open on front camera",
   "Photo",
   "Record video",
+  "Settings",
   "Stop recording",
   "Switch camera",
   "Take photo",
+  "Tools on the left",
+  "Tools on the right",
   "Video",
   "Zoom"
  ],
@@ -6453,10 +6629,8 @@
   "Keep them"
  ],
  "Motion": [
-  "Flicks",
   "Make it small",
-  "RAJI help",
-  "Videos"
+  "RAJI help"
  ],
  "MyData": [
   "Download my data",
@@ -6519,6 +6693,7 @@
   "Open the timeline",
   "Pick",
   "Post",
+  "Post card",
   "Preview",
   "Public",
   "Publish",
@@ -6624,6 +6799,7 @@
   "Check again",
   "Help with this payment",
   "Open as PDF",
+  "Open my UPI app",
   "Open payment again",
   "Proforma invoice (PDF)",
   "See your order",
@@ -6676,19 +6852,13 @@
   "Clear my profession"
  ],
  "Profile": [
-  "Ads Manager",
   "Edit profile",
-  "Learn Route",
   "My Stash",
   "New post",
   "Open Hush",
-  "Personas",
-  "Promote my profile",
   "Search",
   "Settings",
-  "Share profile",
-  "Tools",
-  "Yearbook"
+  "Share profile"
  ],
  "Props": [
   "Share in another app"
@@ -6920,6 +7090,7 @@
  ],
  "Trip": [
   "Ask a friend",
+  "Find a local guide",
   "Leave this trip",
   "Take out",
   "Trip sheet (PDF)"
@@ -6927,6 +7098,7 @@
  "Trips": [
   "Create trip",
   "Join",
+  "My tickets",
   "No thanks"
  ],
  "Trust": [

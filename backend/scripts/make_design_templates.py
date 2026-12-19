@@ -355,6 +355,8 @@ def words(st, t, b, al, w, h):
 
 # Each round puts every drawing with a different arrangement (turned on by 5), with another colour and the sample words in one language.
 ROUNDS = ("en", "hi", "ta", "en")
+# Creative Studio (owner 19 Dec): the first round keeps its colours; the later rounds spread over all twelve looks of mobile/src/lib/designKinds.ts
+LOOKS12 = ("sky", "indigo", "rose", "saffron", "night", "marigold", "temple", "royal", "coral", "ocean", "gold", "plum")
 SAY = {"invite": ("शुभ विवाह", "திருமண அழைப்பிதழ்"), "visiting": ("शर्मा टेलर्स", "முருகன் டெய்லர்ஸ்"), "photo": ("यादें", "நினைவுகள்"),
  "festival": ("दीपावली की शुभकामनाएँ", "இனிய பொங்கல் நல்வாழ்த்துகள்"), "offer": ("20% छूट", "20% தள்ளுபடி"), "certificate": ("प्रशस्ति पत्र", "பாராட்டுச் சான்றிதழ்"),
  "menu": ("चाय की दुकान", "தேநீர் கடை"), "quote": ("मेहनत ही सफलता की कुंजी है", "முயற்சி திருவினையாக்கும்"), "status": ("आज का दिन", "இன்றைய நாள்"),
@@ -382,7 +384,7 @@ def build(rnd=0):
                     px = (box[0] * w, box[1] * h, box[2] * w, box[3] * h)
                     ops += [["f", *map(n1, px)]] if photo else draw(arts[i], px, behind, s)
             ops += words(st, t, b, al, w, h)
-            rows.append({"id": f"{key}-{i + 1:02d}" if rnd == 0 else f"{key}-{rnd}{i + 1:02d}", "set": key, "name": f"{nm}" if photo else f"{arts[i].capitalize()}, {nm.lower()}", "tags": f"{st['name']} {nm} {'photo' if photo else WORDS[arts[i]]}".lower(), "look": ["sky", "rose", "indigo", "saffron", "night"][(i + len(key) + rnd * 2) % 5], "ops": ops})
+            rows.append({"id": f"{key}-{i + 1:02d}" if rnd == 0 else f"{key}-{rnd}{i + 1:02d}", "set": key, "name": f"{nm}" if photo else f"{arts[i].capitalize()}, {nm.lower()}", "tags": f"{st['name']} {nm} {'photo' if photo else WORDS[arts[i]]}".lower(), "look": ["sky", "rose", "indigo", "saffron", "night"][(i + len(key) + rnd * 2) % 5] if rnd == 0 else LOOKS12[(i * 5 + len(key) + rnd * 3) % 12], "ops": ops})
             if rnd: rows[-1]["tags"] += f" {LANG[lang]}"
             if lang != "en": rows[-1].update(lang=lang, say={"title": SAY[key][lang == "ta"]})
     return {"v": 1, "sets": sets, "templates": rows}
