@@ -17949,5 +17949,6 @@
   "app.shop.alert_at": "Alert at {p}",
   "app.shop.alert_remove": "Tap to remove",
   "app.shop.alert_below": "Tell me when it costs (₹)",
-  "app.shop.alert_set": "Set alert"
+  "app.shop.alert_set": "Set alert",
+  "app.shop.store.p_table": "Book a table"
 }

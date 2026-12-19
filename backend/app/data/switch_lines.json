@@ -3870,6 +3870,10 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "dineIn": {
+    "name": "Table booking",
+    "line": "A store that serves food shows Book a table for its bookings: a time, how many people and a note; the store says yes or no."
+  },
   "priceHistory": {
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
