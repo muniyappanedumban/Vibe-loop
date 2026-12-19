@@ -3739,6 +3739,14 @@
     "name": "Quick-delivery hubs",
     "line": "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs."
   },
+  "shopSuppliers": {
+    "name": "Suppliers and stock orders",
+    "line": "A store keeps its suppliers, orders stock from them and counts what came in."
+  },
+  "shopReturnPickup": {
+    "name": "Return pickup and restock",
+    "line": "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine."
+  },
   "shopGifts": {
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."

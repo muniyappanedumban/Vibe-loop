@@ -228,7 +228,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
-        "spark_boost.py:buy /boosts",
+        "shop_supply.py:cancel /shop/stores/{sid}/supply-orders/{poid}/cancel", "shop_supply.py:order /shop/stores/{sid}/supply-orders", "shop_supply.py:pickup /shop/stores/{sid}/orders/{pid}/problem/{rid}/pickup", "shop_supply.py:receive /shop/stores/{sid}/supply-orders/{poid}/receive", "shop_supply.py:received /shop/stores/{sid}/orders/{pid}/problem/{rid}/received", "shop_supply.py:set_suppliers /shop/stores/{sid}/suppliers", "shop_supply.py:supply /shop/stores/{sid}/supply", "spark_boost.py:buy /boosts",
         "spark_boost.py:mine /boosts",
         "spark_boost.py:one /boosts/{bid}",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
