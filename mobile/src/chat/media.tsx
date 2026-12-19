@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { vfs, vsp } from '../theme/tokens';
 import { MovingOver } from '../components/MovingPhoto';
 import { useStyles } from '../theme/useStyles';
 import { picture } from '../lib/picture';
@@ -55,8 +56,8 @@ export function RoundVideo({ att, onBroken }: { att: { url: string | null; durat
   return <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={bad ? $t('app.chat.media.round_again', 'Couldn’t load. Tap to try again') : on ? $t('app.chat.media.round_stop', 'Stop the video message') : $t('app.chat.media.round_play', 'Play the video message')}
     style={{ width: D, height: D, borderRadius: D / 2, overflow: 'hidden', borderWidth: 3, borderColor: CC.teal, backgroundColor: '#14161c', alignItems: 'center', justifyContent: 'center' }}>
     {uri && !bad ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /></View> : null}
-    {bad ? <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 }}>{$t('app.chat.media.round_again', 'Couldn’t load. Tap to try again')}</Text> : on ? null : <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View>}
-    {att.durationSec && !on ? <Text style={{ position: 'absolute', bottom: 14, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 8, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 2 }}>{fmtDur(att.durationSec)}</Text> : null}
+    {bad ? <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center', paddingHorizontal: vsp(20) }}>{$t('app.chat.media.round_again', 'Couldn’t load. Tap to try again')}</Text> : on ? null : <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View>}
+    {att.durationSec && !on ? <Text style={{ position: 'absolute', bottom: 14, color: '#fff', fontSize: vfs(13), fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 8, overflow: 'hidden', paddingHorizontal: vsp(7), paddingVertical: vsp(2) }}>{fmtDur(att.durationSec)}</Text> : null}
   </Pressable>;
 }
 
@@ -71,7 +72,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
         <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
-        {att.size ? <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} {$t("app.chat.media.mb", "MB")}</Text> : null}
+        {att.size ? <Text style={{ fontSize: vfs(11), color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} {$t("app.chat.media.mb", "MB")}</Text> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
     </View>
@@ -79,7 +80,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   return (
     <View style={{ width: round ? 112 : 230 }}>
       <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? 'Play video' : 'Open photo'} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
-        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : (att.poster ? <Image source={{ uri: absUrl(att.poster)! }} style={{ width: '100%', height: h }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <InlineVideo uri={uri} h={h} onError={broke} />)}
+        {!uri ? null : bad ? <View style={[st.center, { padding: vsp(14) }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : (att.poster ? <Image source={{ uri: absUrl(att.poster)! }} style={{ width: '100%', height: h }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <InlineVideo uri={uri} h={h} onError={broke} />)}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'image' && !pending && !bad ? <MovingOver uri={uri} h={h} /> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
@@ -157,7 +158,7 @@ export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMed
       <SwipeDown onClose={onClose}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} cap={!!media.caption} hush={theme === 'hush'} onClose={onClose} />) : null}
         {media && untouched(media.photoEdit, media.edit) ? <Look360 uri={absUrl(media.uri)} kind={media.kind} side={theme} style={{ bottom: media.caption ? 110 : 40 }} /> : null}
-        {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
+        {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </SwipeDown>
     </MoModal>
@@ -186,8 +187,8 @@ const make_st = () => StyleSheet.create({
   frame: { width: '100%', height: 220, borderRadius: 16, overflow: 'hidden', backgroundColor: '#0B1F24' },
   center: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
   play: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }, badgeT: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  pendT: { color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center', paddingHorizontal: 10 },
+  badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2) }, badgeT: { color: '#fff', fontSize: vfs(11), fontWeight: '700' },
+  pendT: { color: '#fff', fontWeight: '700', fontSize: vfs(12), textAlign: 'center', paddingHorizontal: vsp(10) },
   close: { position: 'absolute', top: 44, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' },
-  cap: { position: 'absolute', left: 16, right: 16, bottom: 40, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: 12 },
+  cap: { position: 'absolute', left: 16, right: 16, bottom: 40, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: vsp(12) },
 });

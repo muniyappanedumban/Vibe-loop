@@ -1,5 +1,6 @@
 // Help in danger (server help_now.py; switch helpNow, OFF; each person can hide it). Hold the button for 3 seconds: trusted people who said yes, delivery people nearby who said yes, and our team.
 // 112 is always the person's own press and the phone's own call. The place goes out only while it runs, and only while LoopVib is open; a bar says so.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -88,5 +89,5 @@ export function HelpHost({ navRef }: { navRef: any }) {
   useEffect(() => { if (!id) return; let busy = false; const send = async () => { if (busy || AppState.currentState !== 'active') return; busy = true; try { const at = await here(); if (at) { const r = await call<{ live: boolean }>('PUT', '/me/help-now/place', at).catch(() => null); if (r && !r.live) await load().catch(() => {}); } } finally { busy = false; } };
     send(); const t = setInterval(send, 15_000); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { clearInterval(t); a.remove(); }; }, [id]);
   if (!on || !id || page === 'HelpNow') return null;      // that page shows it itself
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}><Pressable accessibilityRole="button" onPress={() => { if (navRef?.isReady?.()) navRef.navigate('HelpNow'); }} style={{ backgroundColor: '#B3122A', borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{$t(K + 'bar', 'You asked for help. Tap to see or stop')}</Text></Pressable></View>;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}><Pressable accessibilityRole="button" onPress={() => { if (navRef?.isReady?.()) navRef.navigate('HelpNow'); }} style={{ backgroundColor: '#B3122A', borderRadius: 22, minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(16), maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{$t(K + 'bar', 'You asked for help. Tap to see or stop')}</Text></Pressable></View>;
 }

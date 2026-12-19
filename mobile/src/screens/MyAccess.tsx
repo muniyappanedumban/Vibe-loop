@@ -1,6 +1,7 @@
 // R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
 // My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: LoopVib credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
+import { vfs } from '../theme/tokens';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
@@ -56,7 +57,7 @@ function WalletBody() {
   return <Screen><MoneyHead />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
       <Card style={{ marginBottom: S.sm }}>
-        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} credits</Text></Fx>
+        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: vfs(28), fontWeight: '700', color: C.ink }}>{w.available} credits</Text></Fx>
         {w.expired ? <Text style={T.small}>{w.expired} expired</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
         {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}

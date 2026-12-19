@@ -1,5 +1,6 @@
 // A board the people of a chat draw on together (owner 16 Dec 2026; features.sharedBoard, OFF): in a Hush chat or group, in a call, in a Loop Live class.
 // The drawing is closed on the phone (boardCore.ts); its key goes to each person through their own device keys (e2ee.ts). The server never sees a line of it.
+import { vfs } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, PanResponder, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -67,7 +68,7 @@ function useBoard(cid: string, show: (m: string, err?: boolean) => void) {
     close: () => run(async () => { if (!(await confirm({ title: $t(K + 'close_q', 'Close the board for everybody?'), message: $t(K + 'close_w', 'The drawing is deleted. Save it as a picture first if you want to keep it.'), ok: $t(K + 'close', 'Close the board'), destructive: true }))) return; await call('DELETE', `${at}?id=${d!.id}`); await load(); }) };
 }
 
-const ink = () => [ct.small, { fontSize: 15, lineHeight: 22, color: CC.ink }];
+const ink = () => [ct.small, { fontSize: vfs(15), lineHeight: 22, color: CC.ink }];
 const row = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, alignItems: 'center', marginTop: S.sm } as const;
 const Drawn = React.memo(function Drawn({ m, w, h }: { m: Mark; w: number; h: number }) {
   return m.s ? <SvgText x={m.p[0][0] * w} y={m.p[0][1] * h} fill={m.c} fontSize={Math.max(0.035, m.w * 4) * w} fontWeight="600">{m.s}</SvgText>

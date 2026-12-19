@@ -1,4 +1,5 @@
 // What's In — the feature catalog (PRD 200 · Glow×Hush 150 · Gen-Z Drops). Admin can switch this screen off.
+import { vfs, vsp } from '../theme/tokens';
 import { PAID_ROUTES } from '../lib/sectionSwitches';
 import { payRouteShown } from '../lib/payKinds';
 import { noGreen } from '../theme/skylineTheme';
@@ -49,9 +50,9 @@ export function Features({ navigation, route }: any) {
         <Chip label={$t("app.screens.Catalog.glow_and_hush", "Glow and Hush")} active={tab === 'social'} onPress={() => { setTab('social'); setOpen('home'); }} />
         <Chip label={$t("app.screens.Catalog.small_extras", "Small extras")} active={tab === 'genz'} onPress={() => { setTab('genz'); setOpen('Glow'); }} />
       </View>
-      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} accessibilityLabel={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
+      <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Catalog.find_a_feature", "Find a feature")} accessibilityLabel={$t("app.screens.Catalog.find_a_feature", "Find a feature")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: vfs(15), color: C.ink }} /></View>
       {groups.map(g => { const isOpen = open === g.key || !!q.trim(); return (
-        <Card key={g.key} style={{ marginBottom: 10, padding: 12 }}>
+        <Card key={g.key} style={{ marginBottom: 10, padding: vsp(12) }}>
           <Pressable onPress={() => setOpen(isOpen ? null : g.key)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[s.secIcon, { backgroundColor: g.color === '#14B88D' ? noGreen(g.color) : g.color }]}><Icon name={g.icon ?? 'star'} color="#fff" /></View>
             <Text style={[T.h3, { flex: 1 }]}>{g.title}</Text><Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
@@ -69,7 +70,7 @@ export function Features({ navigation, route }: any) {
 
 
 const s = liveSheet(() => StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), marginBottom: 12 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
+  feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(10), borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
 }));

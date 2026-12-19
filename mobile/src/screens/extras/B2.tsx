@@ -1,3 +1,4 @@
+import { vfs } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -73,7 +74,7 @@ export function StreakGarden() {
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
       <CollapsibleSection screen="StreakGarden" id="last-days" index={0} title={$t("app.screens.extras.B2.last_14_days", "Last 14 days")}><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>{x.state === 'watered' ? <Icon name="check" size={18} color={C.violet} /> : x.state === 'frozen' ? <Icon name="pause" size={18} color={C.inkSoft} /> : <Text style={{ fontSize: 18, color: C.ink }}>·</Text>}<Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
+        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>{x.state === 'watered' ? <Icon name="check" size={18} color={C.violet} /> : x.state === 'frozen' ? <Icon name="pause" size={18} color={C.inkSoft} /> : <Text style={{ fontSize: vfs(18), color: C.ink }}>·</Text>}<Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
       </View></Card></CollapsibleSection>
       <CollapsibleSection screen="StreakGarden" id="freeze-tokens" index={1} title={$t("app.screens.extras.B2.freeze_tokens", "Freeze tokens")}><Card>
         <Row icon="shield" title={`${d.freezesLeft} left this month`} sub={$t("app.screens.extras.B2.missed_yesterday_a_freeze_keeps_your_str", "Missed yesterday? A freeze keeps your flame alive.")} />

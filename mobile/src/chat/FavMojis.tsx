@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -27,6 +28,6 @@ export function FavStar({ id }: { id: number }) {
   const on = useMojiFavsOn(); const mine = useMyMojis(); const kept = mine.includes(id); const full = !kept && mine.length >= MAX_FAVS;
   if (!on) return null;
   return <Pressable onPress={() => useMojiFavs.getState().toggle(id)} disabled={full} accessibilityRole="button" accessibilityState={{ selected: kept, disabled: full }} accessibilityLabel={kept ? $t("app.chat.FavMojis.remove", "Remove from favourites") : $t("app.chat.FavMojis.add", "Add to favourites")}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 10, borderRadius: 14, backgroundColor: kept ? CC.bg : 'transparent' }}>
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: vsp(10), borderRadius: 14, backgroundColor: kept ? CC.bg : 'transparent' }}>
     <ChatIcon name="star" /><Text style={ct.small}>{kept ? $t("app.chat.FavMojis.kept", "Kept") : full ? $t("app.chat.FavMojis.full", "List full") : $t("app.chat.FavMojis.keep", "Keep")}</Text></Pressable>;
 }

@@ -1,4 +1,5 @@
 // Party (owner approved, 15 Dec): the people, invites and host tools, how you join with your voice, words beside the video, and RAJI. Backend party_plus.py, all OFF.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -56,7 +57,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
     {join && host ? <Card style={{ marginBottom: S.md }}>
       {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
         <View style={{ backgroundColor: '#fff', padding: S.sm, borderRadius: R.sm }}><QRCode value={linkOf(code)} size={92} /></View>
-        <View style={{ flex: 1, gap: S.xs }}><Text style={T.small}>{$t('app.screens.Chains.party_code', 'Party code')}</Text><Text selectable style={[T.h3, { letterSpacing: 3, fontSize: 22 }]}>{code}</Text>
+        <View style={{ flex: 1, gap: S.xs }}><Text style={T.small}>{$t('app.screens.Chains.party_code', 'Party code')}</Text><Text selectable style={[T.h3, { letterSpacing: 3, fontSize: vfs(22) }]}>{code}</Text>
           <Btn small kind="ghost" icon="send" title={$t('app.screens.Chains.share_party', 'Share')} onPress={() => { Share.share({ message: $t('app.screens.Chains.share_text', 'Watch with me on LoopVib. Party code: {code}').replace('{code}', code) + '\n' + linkOf(code) }).catch(() => {}); }} /></View></View> : null}
       {wait.map(w => <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.body, { flex: 1 }]}>{w.name}</Text>
         <Btn small title={$t('app.screens.Chains.let_in', 'Let in')} onPress={() => send('admit', { userId: w.id, yes: true }).then(load)} /><Btn small kind="ghost" title={$t('app.screens.Chains.no', 'No')} onPress={() => send('admit', { userId: w.id, yes: false }).then(load)} /></View>)}</Card> : null}

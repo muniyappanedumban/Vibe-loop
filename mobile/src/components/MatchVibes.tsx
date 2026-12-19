@@ -1,6 +1,7 @@
 // L998 Match Vibes (features.matchVibes, OFF): fan rooms on Explore (Drift). A room opens an hour before the match and closes 6 hours after.
 // Pick a side (your supporter badge), react, and chat. The room always says "No betting": there are no odds, stakes, money predictions or
 // fantasy points anywhere. Nothing at all while OFF.
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput, AppState } from 'react-native';
@@ -36,11 +37,11 @@ export function MatchVibes() {
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.components.MatchVibes.title", "MATCH VIBES")}</Text>
       {list.map(m => (
         <View key={m.id} style={{ borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, marginBottom: S.sm }}>
-          <Pressable accessibilityRole="button" onPress={() => setOpen(open === m.id ? null : m.id)} style={{ padding: 12 }}>
+          <Pressable accessibilityRole="button" onPress={() => setOpen(open === m.id ? null : m.id)} style={{ padding: vsp(12) }}>
             <Text style={[T.small, { fontWeight: '700' }]}>{`${m.home} vs ${m.away}`}</Text>
             <Text style={T.tiny}>{m.state === 'open' ? $t("app.components.MatchVibes.live", "Fan room open") : $t("app.components.MatchVibes.opens_in", "Room opens in {n} min").replace('{n}', String(minutesTo(m.opensAt, Date.now())))}{m.venue ? ` · ${m.venue}` : ''}</Text>
           </Pressable>
-          {open === m.id ? <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+          {open === m.id ? <View style={{ paddingHorizontal: vsp(12), paddingBottom: vsp(12) }}>
             <Text style={[T.tiny, { color: C.pink, fontWeight: '700', marginBottom: 6 }]} accessibilityRole="text">{room?.match.noBetting ?? NO_BETTING}</Text>
             {err ? <Text style={[T.small, { color: C.inkSoft }]}>{err}</Text> : null}
             {room ? <>
@@ -57,8 +58,8 @@ export function MatchVibes() {
                   {sideTeam(m, x.side) ? <Text style={{ color: C.violet }}>{` [${sideTeam(m, x.side)}]`}</Text> : null}{`  ${x.text}`}
                 </Text>))}
               {room.canWrite ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                <TextInput value={txt} onChangeText={setTxt} maxLength={300} placeholder={$t("app.components.MatchVibes.say", "Say something to the fans")} onSubmitEditing={send} style={{ flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, color: C.ink }} />
-                <Pressable accessibilityRole="button" onPress={send} style={{ justifyContent: 'center', paddingHorizontal: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.MatchVibes.send", "Send")}</Text></Pressable>
+                <TextInput value={txt} onChangeText={setTxt} maxLength={300} placeholder={$t("app.components.MatchVibes.say", "Say something to the fans")} onSubmitEditing={send} style={{ flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), color: C.ink }} />
+                <Pressable accessibilityRole="button" onPress={send} style={{ justifyContent: 'center', paddingHorizontal: vsp(12) }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.MatchVibes.send", "Send")}</Text></Pressable>
               </View> : null}
             </> : null}
           </View> : null}

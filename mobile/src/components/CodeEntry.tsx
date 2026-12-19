@@ -1,5 +1,6 @@
 // The 6-digit code: one real input lies over the drawn boxes, so a touch lands on it and Android opens the keyboard itself.
 // (A 1-dot input kept the focus without a keyboard after the page before it closed, and a touch on the boxes then did nothing.)
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useRef } from 'react';
 import { Keyboard, Platform, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { keysStep } from '../lib/codeKeys';
@@ -25,4 +26,4 @@ export function CodeEntry({ children, boxes, ...input }: { children: React.React
     </View>);
 }
 // tiny clear letters: a touch anywhere puts the cursor after the last digit
-const over = { opacity: 0.02, color: 'transparent', backgroundColor: 'transparent', fontSize: 1, padding: 0, borderWidth: 0 } as const;
+const over = { opacity: 0.02, color: 'transparent', backgroundColor: 'transparent', fontSize: vfs(1), padding: 0, borderWidth: 0 } as const;

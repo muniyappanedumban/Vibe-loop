@@ -1,4 +1,5 @@
 // Teacher check (features.teacherCheck, OFF): the words people see beside a checked tutor, and the tutor's own door to ask. Server: teacher_check.py; papers and asking: Trust & seals.
+import { vsp } from '../theme/tokens';
 import React, { useCallback, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -20,5 +21,5 @@ export function TeacherDoor({ navigation }: { navigation: any }) {
   useFocusEffect(useCallback(() => { if (!on) return; let live = true; call<State>('GET', '/me/teacher-check').then(r => { if (live) setD(r); }).catch(() => { if (live) setD(null); }); return () => { live = false; }; }, [on]));
   if (!on || !d) return null; const ask = d.state === 'none' || d.state === 'refused';
   const sub = d.state === 'in_review' ? $t('app.teacher.waiting', 'A person on our team is looking at it') : d.state === 'checked' ? $t('app.teacher.done', 'People see “Checked by us” where you teach') : d.state === 'refused' ? (d.reason || $t('app.teacher.again', 'Not approved. You can ask again.')) : $t('app.teacher.ask_sub', 'For tutors. A person looks at your papers. It costs nothing.');
-  return <Card style={{ marginTop: S.md, paddingVertical: 4 }}><Row icon="shield" title={d.state === 'checked' ? $t('app.teacher.checked', 'Checked by us') : $t('app.teacher.ask', 'Ask to be checked')} sub={sub} onPress={() => (ask ? navigation.navigate('MyTrustAsk', { kind: 'teacher' }) : navigation.navigate('MyTrust'))} /></Card>;
+  return <Card style={{ marginTop: S.md, paddingVertical: vsp(4) }}><Row icon="shield" title={d.state === 'checked' ? $t('app.teacher.checked', 'Checked by us') : $t('app.teacher.ask', 'Ask to be checked')} sub={sub} onPress={() => (ask ? navigation.navigate('MyTrustAsk', { kind: 'teacher' }) : navigation.navigate('MyTrust'))} /></Card>;
 }

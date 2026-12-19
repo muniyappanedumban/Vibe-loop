@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
 import { AllFilesRow, MessageKeyCard } from '../MoreChat';
 import { LineCard, Pick, useParts, whoWords } from '../../screens/ProfileParts';
@@ -202,8 +203,8 @@ export function HushPrivacy({ navigation }: any) {
       <PrivacyExceptionsCard />
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
-        {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-          <Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
+        {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(6) }}>
+          <Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? 'Not changed. Please try again.', true))} /></View>)}
       </CCard> : null}
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -350,12 +351,12 @@ export function HushChats({ navigation }: any) {
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 12 }]}>{$t("app.chat.screens.HushSettings.text_size", "Text size")}</Text>
         <Chips opts={[['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]} value={s.fontSize} onPick={v => patch({ fontSize: v })} />
         {smartAdmin ? <CRow icon="folder" title={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} sub={$t("app.chat.screens.HushSettings.smart_folders_sub", "Unread, Muted, Family and Work folders fill themselves, on this phone")} right={<CToggle value={smartUser !== false} onChange={v => useChatPrefs.getState().setSmartFolders(v)} label={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} />} /> : null}
-        {scriptAdmin ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.typing_help", "Typing help")}</Text>
+        {scriptAdmin ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.typing_help", "Typing help")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.typing_help_sub", "Type in English letters and tap the word in your script. Made on this phone; nothing is sent.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
-        {marksOk.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
+        {marksOk.length ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
         <CRow icon="send" title={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} sub={$t("app.chat.screens.HushSettings.return_key_sends_instead_of_new_line", "Return key sends instead of new line")} right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} />} />
@@ -536,7 +537,7 @@ export function E2eeFacts() {
   return (
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3}>{$t("app.chat.screens.HushSettings.how_hush_protects_messages", "How Hush protects messages")}</Text>
-      {rows.map(([t, d]) => <View key={t} style={{ marginTop: 10 }}><Text style={[ct.h3, { fontSize: 15 }]}>{t}</Text><Text style={[ct.small, { marginTop: 2 }]}>{d}</Text></View>)}
+      {rows.map(([t, d]) => <View key={t} style={{ marginTop: 10 }}><Text style={[ct.h3, { fontSize: vfs(15) }]}>{t}</Text><Text style={[ct.small, { marginTop: 2 }]}>{d}</Text></View>)}
     </CCard>
   );
 }

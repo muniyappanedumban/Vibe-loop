@@ -3,6 +3,7 @@
 // Tapping an app opens it when it is on the phone (Android by its name, or an app link myapp:// or intent://; lib/ownApps.ts); if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
 // The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
+import { vsp } from '../theme/tokens';
 import { useBtnSize } from '../lib/topFit';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
@@ -59,16 +60,16 @@ function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () 
     return <View style={{ alignItems: 'center' }}><Rise motionKey="both.moment_onetap_01" index={i}><Ev motionKey="both.moment_onetap_02" kind="pop" when={!!here} trigger={here?.n}><Logo it={it} size={size} /></Ev></Rise>{k ? <MomentArt motionKey={k} trigger={here?.n} size={28} /> : null}</View>; };
   const label = (it: Item) => d.openLabel || CTA[it.link.kind] || 'Open';
   if (d.style === 'icons') return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: vsp(8) }}>
       {d.items.map((it, i) => <Pressable key={it.id} onPress={() => go(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`} style={{ width: 72, alignItems: 'center' }}>
         {Tile(it, i, 56)}<Text style={[T.small, { marginTop: 4, textAlign: 'center' }]} numberOfLines={1}>{it.name}</Text></Pressable>)}
     </View>);
   const Wrap: any = inSheet ? View : ScrollView;
   return (
-    <Wrap {...(inSheet ? { style: { gap: 10, paddingVertical: 8 } } : { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 10, paddingVertical: 8 } })}>
+    <Wrap {...(inSheet ? { style: { gap: 10, paddingVertical: vsp(8) } } : { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 10, paddingVertical: vsp(8) } })}>
       {d.items.map((it, i) => (
         <Pressable key={it.id} onPress={() => go(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`}
-          style={{ width: inSheet ? undefined : 210, padding: 12, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
+          style={{ width: inSheet ? undefined : 210, padding: vsp(12), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {Tile(it, i, 44)}
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
@@ -121,7 +122,7 @@ export function OurAppsTopButton({ size: size0 = 40 }: { size?: number }) {
     </Pressable>
     <MoModal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel={$t("app.components.OurApps.close", "Close")} />
-      <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
+      <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: vsp(20), paddingBottom: vsp(36) }}>
         <Text style={T.h2 ?? T.h3}>{d.title}</Text>
         {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
         <Apps d={d} inSheet close={() => setOpen(false)} />

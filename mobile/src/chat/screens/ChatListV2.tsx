@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { lastLine } from '../lastLine';
 import { CANT_OPEN } from '../../lib/encryptionWords';
 import { useConfig } from '../../lib/config';
@@ -80,14 +81,14 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
 const st_ = liveSheet(() => StyleSheet.create({
   flame: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: S.xs },
   flameT: { ...T.small, color: C.ink, fontWeight: '700' } as any,
-  search: { marginHorizontal: S.md, marginTop: S.sm, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, backgroundColor: C.surface, color: C.ink, paddingHorizontal: S.md, paddingVertical: 10, fontSize: 15 },
+  search: { marginHorizontal: S.md, marginTop: S.sm, borderWidth: 1, borderColor: C.line, borderRadius: R.pill, backgroundColor: C.surface, color: C.ink, paddingHorizontal: S.md, paddingVertical: vsp(10), fontSize: vfs(15) },
   row: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.md, paddingVertical: S.md, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.line, minHeight: 64 },
   line: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   title: { ...T.body, color: C.ink, fontWeight: '700', flex: 1 } as any,
   time: { ...T.small, color: C.inkSoft } as any,
   preview: { ...T.small, color: C.inkSoft, marginTop: 2 } as any,
-  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  badgeT: { color: C.white, fontSize: 12, fontWeight: '800' },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(6) },
+  badgeT: { color: C.white, fontSize: vfs(12), fontWeight: '800' },
   empty: { ...T.body, color: C.inkSoft, textAlign: 'center', marginTop: S.xl } as any,
   classic: { alignItems: 'center', padding: S.md, marginTop: S.md },
   classicT: { color: C.violet, fontWeight: '700' },

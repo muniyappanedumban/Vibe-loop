@@ -1,3 +1,4 @@
+import { vfs } from '../theme/tokens';
 import { skylineOn } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -37,8 +38,8 @@ export function CreateHub({ navigation }: any) {
             <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={skyHero(x.c)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && !skylineOn() && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
-              <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: S.xs }}>{x.d}</Text>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(17), letterSpacing: -0.4 }}>{x.t}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: vfs(12), marginTop: S.xs }}>{x.d}</Text>
             </LinearGradient></Mo>
           </Pressable>
         ))}
@@ -48,7 +49,7 @@ export function CreateHub({ navigation }: any) {
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm, padding: S.sm }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{loopScore(l) ?? '—'}</Text>
+            <Text style={{ fontWeight: '700', fontSize: vfs(16), color: C.ink }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
       </Section> : null}
@@ -172,13 +173,13 @@ export function Editor({ navigation }: any) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ width: total * PX + 40 }}>
             <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 44, flexDirection: 'row' }} accessibilityRole="adjustable" accessibilityLabel={`Playhead ${t.toFixed(1)} seconds. Tap the ruler to move it`}>
-              {Array.from({ length: Math.ceil(total / 5) + 1 }).map((_, i) => <Text key={i} style={{ position: 'absolute', left: i * 5 * PX, fontSize: 10, fontWeight: '700', color: C.inkSoft }}>{i * 5}s</Text>)}
+              {Array.from({ length: Math.ceil(total / 5) + 1 }).map((_, i) => <Text key={i} style={{ position: 'absolute', left: i * 5 * PX, fontSize: vfs(10), fontWeight: '700', color: C.inkSoft }}>{i * 5}s</Text>)}
             </Pressable>
             {tracks.map(tr => (
               <View key={tr} style={{ height: 44, marginBottom: S.xs }}>
                 {st.clips.filter(c => c.track === tr).map(c => (
                   <Pressable key={c.id} {...(dragOn && sel === c.id ? mover.panHandlers : {})} onPress={() => setSel(c.id)} accessibilityRole="button" accessibilityLabel={`Select clip ${c.label}`} accessibilityState={{ selected: sel === c.id }} style={[s.clip, { left: c.start * PX + (drag?.id === c.id ? drag.dx : 0), width: Math.max(44, (c.len / c.speed) * PX - 2), backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
-                    <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
+                    <Text numberOfLines={1} style={{ fontSize: vfs(11), fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -215,10 +216,10 @@ const s = liveSheet(() => StyleSheet.create({
   botAv: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   overlay: { position: 'absolute', top: '30%', alignSelf: 'center', backgroundColor: C.surface, color: C.ink, fontWeight: '700', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8, overflow: 'hidden' },
   safe: { position: 'absolute', top: '10%', bottom: '18%', left: '7%', right: '14%', borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.lime, borderRadius: 10 },
-  safeT: { color: C.lime, fontSize: 9, fontWeight: '700', margin: S.xs },
+  safeT: { color: C.lime, fontSize: vfs(9), fontWeight: '700', margin: S.xs },
   play: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' },
   clip: { position: 'absolute', top: 0, height: 44, borderRadius: 12, paddingHorizontal: S.sm, justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(0,0,0,0.06)' },
   head: { position: 'absolute', top: 18, bottom: 0, width: 2, backgroundColor: C.pink },
   dpill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: S.sm, paddingVertical: S.xs },
-  dot: { width: 8, height: 8, borderRadius: 4 }, dpillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  dot: { width: 8, height: 8, borderRadius: 4 }, dpillT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
 }));

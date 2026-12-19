@@ -1,5 +1,6 @@
 // Magic filters for Drops (#329): pick a look for a photo in the tray; the server bakes it into a new unpublished photo (open by its exact URL until used)
 // (original untouched) and the tray item becomes that photo. Hidden unless the server offers magic filters.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -39,7 +40,7 @@ export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m
       <Text style={[T.small, { marginBottom: 4 }]}>Magic filters — applied to your first photo</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {list.map(m => <Pressable key={m.id} disabled={!!busy || tray.locked} onPress={() => apply(m.id)} accessibilityRole="button" accessibilityLabel={`Magic filter ${m.label}`}
-          style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: C.violetSoft }}><Text style={{ color: C.ink, fontWeight: '600' }}>{busy === m.id ? '…' : m.label}</Text></Pressable>)}
+          style={{ paddingHorizontal: vsp(12), paddingVertical: vsp(7), borderRadius: 999, backgroundColor: C.violetSoft }}><Text style={{ color: C.ink, fontWeight: '600' }}>{busy === m.id ? '…' : m.label}</Text></Pressable>)}
       </ScrollView>
     </View>
   );

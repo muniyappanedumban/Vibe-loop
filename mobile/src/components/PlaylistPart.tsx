@@ -1,5 +1,6 @@
 // The videos of a saved collection as a playlist (owner 16 Dec, M7; features.videoPlaylists, OFF), inside its card on Save Stack: no second collection page.
 // They play one after the other; whoever may change the collection may change the order. Server: glow_library.py.
+import { vfs } from '../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -22,7 +23,7 @@ export function PlaylistPart({ id, navigation }: { id: string; navigation: any }
   const list = (d?.items ?? []).filter(p => !isGone(blocked, p));
   const move = async (pid: string, by: 1 | -1) => { if (!d) return; const was = d; const ids = moved(list.map(p => p.id), pid, by); const of = new Map(d.items.map(p => [p.id, p] as const)); setBusy(true); setBad(''); setD({ ...d, items: ids.map(i => of.get(i)!) });
     try { await call('PUT', url, { order: ids }); } catch (e: any) { setD(was); setBad(e?.message ?? $t(K + 'not_saved', 'Not saved. Try again.')); } finally { setBusy(false); } };
-  const arrow = (p: Post, by: 1 | -1, off: boolean) => <Pressable disabled={off || busy} accessibilityRole="button" accessibilityState={{ disabled: off || busy }} accessibilityLabel={`${by < 0 ? $t(K + 'up', 'Move up') : $t(K + 'down', 'Move down')}: ${creator(p.by, p.authors).name}`} onPress={() => move(p.id, by)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}><Text style={{ color: C.ink, fontSize: 18 }}>{by < 0 ? '↑' : '↓'}</Text></Pressable>;
+  const arrow = (p: Post, by: 1 | -1, off: boolean) => <Pressable disabled={off || busy} accessibilityRole="button" accessibilityState={{ disabled: off || busy }} accessibilityLabel={`${by < 0 ? $t(K + 'up', 'Move up') : $t(K + 'down', 'Move down')}: ${creator(p.by, p.authors).name}`} onPress={() => move(p.id, by)} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.3 : 1 }}><Text style={{ color: C.ink, fontSize: vfs(18) }}>{by < 0 ? '↑' : '↓'}</Text></Pressable>;
   return <View style={{ marginTop: S.sm }}>
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !list.length ? $t(K + 'none', 'No videos in this collection yet. Save a video to it first.') : null} />
     {bad ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{bad}</Text> : null}

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import Svg, { Circle } from 'react-native-svg';
@@ -88,7 +89,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
     <View style={{ marginTop: S.md }}>
       <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(38), letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
@@ -144,7 +145,7 @@ function Activity() {
   useEffect(() => { load(); }, [kind]);
   return (
     <View style={{ marginTop: S.md }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: vsp(8) }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
       {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
@@ -179,7 +180,7 @@ function StatementView() {
     <View style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{month}</Text>
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{month}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}

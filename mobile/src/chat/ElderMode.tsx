@@ -1,5 +1,6 @@
 // Elder Mode (owner 16 Dec, yes to the preview page; switch elderMode, OFF): four big buttons, RAJI and the emergency number. The person's own
 // choice. It opens the pages that are already there (chat list, calls, RAJI, Help); nothing is removed, and the full app is one tap away.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
@@ -26,9 +27,9 @@ const ring = (n: string) => Linking.openURL(`tel:${n}`).catch(() => {});
 const useBack = () => { useEffect(() => { if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); const t = setInterval(() => chat.refreshConvs().catch(() => {}), 20000); return () => clearInterval(t); }, []); };
 
 function Big({ icon, word, sub, onPress }: { icon?: ChatIconName; word: string; sub?: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${word}. ${sub}` : word} onPress={onPress} style={({ pressed }) => ({ width: '48%', minHeight: 132, borderRadius: 26, padding: 14, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${word}. ${sub}` : word} onPress={onPress} style={({ pressed }) => ({ width: '48%', minHeight: 132, borderRadius: 26, padding: vsp(14), alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
     {icon ? <ChatIcon name={icon} size={38} color={CC.teal} /> : null}
-    <Text style={{ fontSize: 22, fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={2}>{word}</Text>{sub ? <Text style={{ fontSize: 15, color: CC.inkSoft, textAlign: 'center' }} numberOfLines={1}>{sub}</Text> : null}</Pressable>;
+    <Text style={{ fontSize: vfs(22), fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={2}>{word}</Text>{sub ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft, textAlign: 'center' }} numberOfLines={1}>{sub}</Text> : null}</Pressable>;
 }
 const Grid = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginBottom: 14 }}>{children}</View>;
 
@@ -39,7 +40,7 @@ export function ElderHome({ navigation }: any) {
   const n = hushUnreadChats(convs, vaultIds); const part = partOfDay(new Date().getHours());
   const hi = part === 'morning' ? $t('app.chat.ElderMode.morning', 'Good morning') : part === 'afternoon' ? $t('app.chat.ElderMode.afternoon', 'Good afternoon') : $t('app.chat.ElderMode.evening', 'Good evening');
   const go = (page: string) => navigation.navigate('ElderMode', { page });
-  return <CScreen bottom={40}><View style={{ paddingVertical: 10 }}><Text accessibilityRole="header" style={{ fontSize: 28, fontWeight: '800', color: CC.ink }}>{hi}{name ? `, ${name.split(' ')[0]}` : ''}</Text><Text style={{ fontSize: 16, color: CC.inkSoft, marginTop: 4 }}>{day()}</Text></View>
+  return <CScreen bottom={40}><View style={{ paddingVertical: vsp(10) }}><Text accessibilityRole="header" style={{ fontSize: vfs(28), fontWeight: '800', color: CC.ink }}>{hi}{name ? `, ${name.split(' ')[0]}` : ''}</Text><Text style={{ fontSize: vfs(16), color: CC.inkSoft, marginTop: 4 }}>{day()}</Text></View>
     <Grid>{callsOn ? <Big icon="phone" word={$t('app.chat.ElderMode.call', 'Call')} onPress={() => go('call')} /> : null}
       <Big icon="chats" word={$t('app.chat.ElderMode.messages', 'Messages')} sub={n ? `${n} ${$t('app.chat.ElderMode.new', 'new')}` : undefined} onPress={() => go('messages')} />
       <Big icon="camera" word={$t('app.chat.ElderMode.photos', 'Photos')} onPress={() => go('photos')} /><Big icon="shield" word={$t('app.chat.ElderMode.help', 'Help')} onPress={() => go('help')} /></Grid>
@@ -59,9 +60,9 @@ function Call({ navigation }: any) {
   const d = useElder(s => s.d), convs = useChat(s => s.convs), shown = useShown(); const people = (d?.people ?? []).filter(p => shown(p.convId)); const no = d?.emergency ?? '112';
   const peer = (p: Elder['people'][number]) => convs.find(c => c.id === p.convId)?.members?.[0] ?? p;
   return <CScreen bottom={40}><CHeader title={$t('app.chat.ElderMode.who', 'Who do you want to call?')} />
-    {people.length ? <Grid>{people.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.ElderMode.call', 'Call')} ${p.name}${p.label ? `, ${p.label}` : ''}`} onPress={() => navigation.navigate('Call', { peer: peer(p), media: 'audio' })} style={({ pressed }) => ({ width: '48%', minHeight: 150, borderRadius: 26, padding: 12, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
-      <CAvatar name={p.name} h={p.hue} size={60} uri={(peer(p) as any).avatar} /><Text style={{ fontSize: 20, fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={1}>{p.name}</Text>{p.label ? <Text style={{ fontSize: 15, color: CC.inkSoft }} numberOfLines={1}>{p.label}</Text> : null}</Pressable>)}</Grid>
-      : <CCard style={{ marginBottom: 14, gap: 10 }}><Text style={[ct.small, { fontSize: 18, color: CC.ink }]}>{$t('app.chat.ElderMode.none_yet', 'Choose up to four people. Then one tap calls them.')}</Text><CBtn title={$t('app.chat.ElderMode.choose', 'Choose people')} onPress={() => navigation.navigate('ElderMode', { page: 'settings' })} /></CCard>}
+    {people.length ? <Grid>{people.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.ElderMode.call', 'Call')} ${p.name}${p.label ? `, ${p.label}` : ''}`} onPress={() => navigation.navigate('Call', { peer: peer(p), media: 'audio' })} style={({ pressed }) => ({ width: '48%', minHeight: 150, borderRadius: 26, padding: vsp(12), alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
+      <CAvatar name={p.name} h={p.hue} size={60} uri={(peer(p) as any).avatar} /><Text style={{ fontSize: vfs(20), fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={1}>{p.name}</Text>{p.label ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft }} numberOfLines={1}>{p.label}</Text> : null}</Pressable>)}</Grid>
+      : <CCard style={{ marginBottom: 14, gap: 10 }}><Text style={[ct.small, { fontSize: vfs(18), color: CC.ink }]}>{$t('app.chat.ElderMode.none_yet', 'Choose up to four people. Then one tap calls them.')}</Text><CBtn title={$t('app.chat.ElderMode.choose', 'Choose people')} onPress={() => navigation.navigate('ElderMode', { page: 'settings' })} /></CCard>}
     <View style={{ gap: 12 }}><CBtn kind="coral" icon="phone" title={`${$t('app.chat.ElderMode.emergency', 'Emergency')}: ${no}`} onPress={() => ring(no)} /><CBtn kind="ghost" title={$t('app.chat.ElderMode.go_back', 'Go back')} onPress={() => navigation.goBack()} /></View></CScreen>;
 }
 
@@ -70,9 +71,9 @@ function Photos({ navigation }: any) {
   const shown = useShown(); const [items, setItems] = useState<Pic[] | null>(null); const [err, setErr] = useState<string | null>(null); const load = () => { setErr(null); return call<{ items: Pic[] }>('GET', '/me/elder/photos').then(r => setItems(r.items)).catch(e => setErr(e.message)); };
   useEffect(() => { void load(); }, []); const list = items ?? [];
   return <CScreen onRefresh={load} bottom={40}><CHeader title={$t('app.chat.ElderMode.photos', 'Photos')} sub={$t('app.chat.ElderMode.photos_sub', 'From your chats')} />
-    {err ? <><Text style={[ct.small, { fontSize: 17, color: CC.ink }]} accessibilityLiveRegion="polite">{err}</Text><CBtn kind="ghost" title={$t('app.chat.ElderMode.again', 'Try again')} onPress={load} /></> : !items ? <Text style={[ct.small, { fontSize: 17, color: CC.ink }]}>{$t('app.chat.ElderMode.loading', 'Loading…')}</Text> : !list.some(p => shown(p.convId)) ? <Text style={[ct.small, { fontSize: 18, color: CC.ink }]}>{$t('app.chat.ElderMode.no_photos', 'Photos people send you appear here.')}</Text> : null}
+    {err ? <><Text style={[ct.small, { fontSize: vfs(17), color: CC.ink }]} accessibilityLiveRegion="polite">{err}</Text><CBtn kind="ghost" title={$t('app.chat.ElderMode.again', 'Try again')} onPress={load} /></> : !items ? <Text style={[ct.small, { fontSize: vfs(17), color: CC.ink }]}>{$t('app.chat.ElderMode.loading', 'Loading…')}</Text> : !list.some(p => shown(p.convId)) ? <Text style={[ct.small, { fontSize: vfs(18), color: CC.ink }]}>{$t('app.chat.ElderMode.no_photos', 'Photos people send you appear here.')}</Text> : null}
     <Grid>{list.filter(p => shown(p.convId)).map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.ElderMode.photo', 'Photo')}. ${p.from || $t('app.chat.ElderMode.you', 'You')}. ${when(p.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: p.convId })} style={{ width: '48%' }}>
-      <Image source={{ uri: showUrl(p.url) ?? undefined }} style={{ width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: CC.tealSoft }} /><Text style={{ fontSize: 16, fontWeight: '700', color: CC.ink, marginTop: 6 }} numberOfLines={1}>{p.from || $t('app.chat.ElderMode.you', 'You')}</Text><Text style={ct.small}>{when(p.at)}</Text></Pressable>)}</Grid></CScreen>;
+      <Image source={{ uri: showUrl(p.url) ?? undefined }} style={{ width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: CC.tealSoft }} /><Text style={{ fontSize: vfs(16), fontWeight: '700', color: CC.ink, marginTop: 6 }} numberOfLines={1}>{p.from || $t('app.chat.ElderMode.you', 'You')}</Text><Text style={ct.small}>{when(p.at)}</Text></Pressable>)}</Grid></CScreen>;
 }
 
 function Help({ navigation }: any) {

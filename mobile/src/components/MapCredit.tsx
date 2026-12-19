@@ -1,5 +1,6 @@
 // People see VibeMap only (owner, 15 Dec 2026). The free map data still needs its credit by its licence (ODbL): one tap on the "i", and only where
 // something from that data is really on the page. Never put the credit on an empty page.
+import { vfs } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -14,7 +15,7 @@ export function MapCredit({ show }: { show: boolean }) {
   return <View style={{ marginTop: S.lg }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Text style={[T.small, { fontWeight: '700' }]}>VibeMap</Text>
       <Pressable onPress={() => setOpen(x => !x)} hitSlop={12} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={$t("app.components.MapCredit.about", "About the map data")}
-        style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }}><Text style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>i</Text></Pressable></View>
+        style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable></View>
     {open ? <Text onPress={licence} {...linkKey(licence)} accessibilityRole="link" style={[T.small, { marginTop: 4, color: C.inkSoft }]}>{'Map data \u00a9 OpenStreetMap contributors'}</Text> : null}
   </View>;
 }

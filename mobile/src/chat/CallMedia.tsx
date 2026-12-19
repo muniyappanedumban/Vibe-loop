@@ -1,4 +1,5 @@
 // The picture and the sound of a call. The phone app plays the sound by itself; a browser plays only what is put in an element.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -30,5 +31,5 @@ export function CallVideo({ stream, style, fit = 'cover', mirror }: { stream: an
 export function CallSound({ stream }: { stream: any }) {
   const [wait, setWait] = useState(false); if (!web || !stream) return null;
   return <><Element tag="audio" stream={stream} onWait={setWait} />{wait ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 2, alignItems: 'center' }}>
-    <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' }}>{$t("app.chat.CallMedia.tap_to_hear", "Tap anywhere to hear the call")}</Text></View> : null}</>;
+    <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 10, paddingHorizontal: vsp(10), paddingVertical: vsp(6), overflow: 'hidden' }}>{$t("app.chat.CallMedia.tap_to_hear", "Tap anywhere to hear the call")}</Text></View> : null}</>;
 }

@@ -1,5 +1,6 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
 import { Seals } from './Seals';
 import { liveSheet } from '../theme/liveSheet';
@@ -60,14 +61,14 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
         {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
         {look?.nameOnCover ? <><LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={st.veil} pointerEvents="none" />
-          <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }, font]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>{line ? <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600', marginTop: 4 }} numberOfLines={2}>{line}</Text> : null}</View></> : null}
+          <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }, font]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>{line ? <Text style={{ color: '#fff', fontSize: vfs(14), fontWeight: '600', marginTop: 4 }} numberOfLines={2}>{line}</Text> : null}</View></> : null}
       </View>
-      <View style={[{ paddingHorizontal: 20, marginTop: -48 }, look?.sheet, c && { paddingHorizontal: 18, marginTop: -40 }]}>
+      <View style={[{ paddingHorizontal: vsp(20), marginTop: -48 }, look?.sheet, c && { paddingHorizontal: vsp(18), marginTop: -40 }]}>
         <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { borderRadius: frameRadius(user.theme, 104) ?? avatarLook(design(), 104)?.radius ?? 60 }, look?.center && { alignSelf: 'center', marginTop: 14 }, paint && { borderColor: paint[0] }, { alignItems: 'center', justifyContent: 'center' }, c && { borderRadius: (frameRadius(user.theme, 76) ?? 24) + 4, borderWidth: 4, borderColor: 'white', backgroundColor: 'white' }, user.thanksFrame === true && { borderColor: c?.accent ?? C.violet }]}>{c ? <Avatar name={user.name} hue={user.hue ?? 260} size={76} radius={frameRadius(user.theme, 76) ?? 24} uri={abs(user.avatar) ?? undefined} /> : <Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} radius={frameRadius(user.theme, 96) ?? undefined} />}</RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: look?.center ? 'center' : 'flex-start' }}>
-          {look?.nameOnCover ? null : <Text style={[T.h1, mid, sky && { fontFamily: sky.font.heading, fontSize: 21, lineHeight: 31, fontWeight: '800', color: sky.c.ink }]} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
+          {look?.nameOnCover ? null : <Text style={[T.h1, mid, sky && { fontFamily: sky.font.heading, fontSize: vfs(21), lineHeight: 31, fontWeight: '800', color: sky.c.ink }]} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
-        {look?.nameOnCover ? null : <Text style={[T.small, mid, sky && { fontSize: 13, color: sky.c.inkSoft }]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
+        {look?.nameOnCover ? null : <Text style={[T.small, mid, sky && { fontSize: vfs(13), color: sky.c.inkSoft }]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
         {user.aiPerson ? <View style={{ alignSelf: 'flex-start', marginTop: 8 }}><Tag label={$t('app.components.ProfileHero.ai_person', 'AI-made person')} /></View> : null}
         <ProfileSong song={user.song} />
         {mutualLine || user.mutualFriends ? (
@@ -78,7 +79,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
         <View style={{ marginTop: S.md }}>
           {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>{m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
           <Mo motionKey="glow.r72_profile_creator_follower_count_roll">{look?.statTiles ? <View style={{ flexDirection: 'row', gap: 8 }}>{stats.map(x => <View key={x.label} style={st.statTile} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text><Text style={T.small} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
-            : sky ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: sky.c.surface, borderRadius: 20, padding: 12 }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: sky.c.line }]}>{stats.map(x => <View key={x.label} style={{ alignItems: 'center' }} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={{ fontFamily: sky.font.heading, fontSize: 17, fontWeight: '800', color: sky.c.ink }} numberOfLines={1}>{x.value}</Text><Text style={{ fontSize: 11, color: sky.c.inkSoft }} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
+            : sky ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: sky.c.surface, borderRadius: 20, padding: vsp(12) }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: sky.c.line }]}>{stats.map(x => <View key={x.label} style={{ alignItems: 'center' }} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={{ fontFamily: sky.font.heading, fontSize: vfs(17), fontWeight: '800', color: sky.c.ink }} numberOfLines={1}>{x.value}</Text><Text style={{ fontSize: vfs(11), color: sky.c.inkSoft }} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
             : <StatStrip motionKey="glow.stats" items={stats} />}</Mo>
           {onStat && user.numbers !== false ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
@@ -93,10 +94,10 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
 
 const st = liveSheet(() => StyleSheet.create({
   veil: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }, onCover: { position: 'absolute', left: 136, right: 16, bottom: 12 },   // beside the avatar, which overlaps the cover's lower left
-  statTile: { flex: 1, backgroundColor: C.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
+  statTile: { flex: 1, backgroundColor: C.surface, borderRadius: 20, paddingVertical: vsp(14), paddingHorizontal: vsp(10), alignItems: 'center' },
   cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
-  topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 48, paddingHorizontal: 16 },
-  vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },
-  vBadgeT: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: vsp(48), paddingHorizontal: vsp(16) },
+  vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: vsp(10), paddingVertical: vsp(4) },
+  vBadgeT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
   avatarWrap: { alignSelf: 'flex-start', borderRadius: 60, borderWidth: 4, borderColor: C.bg, backgroundColor: C.bg },
 }));

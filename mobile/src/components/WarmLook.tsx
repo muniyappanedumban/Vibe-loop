@@ -2,6 +2,7 @@
 // "buy a little more for a cheaper delivery". Drawn on every page (owner 19 Dec: the real app must look new); glass needs features.skyline.
 // Colours are the shared round C/D palette (theme/tokens.ts, skyline.ts): blue, coral, violet, sun; no green.
 // Light, dark and glass: the colours come from the person's mode; nothing here hides a switch or a part.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
@@ -33,14 +34,14 @@ export function SunRing({ size = 18 }: { size?: number }) {
 /** The header of a part: its own colours, a sun in a ring, the line with the logo, a big title, and room for the search box. */
 export function WarmHeader({ kind, label, title, sub, right, children }: { kind: WarmKind; label: string; title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode }) {
   const w = useWarm(); const [a, b, c] = WARM_SKY[kind]; const nav = useNavigation<any>(); const back = nav?.canGoBack?.(); const op = w?.mode === 'glass' ? 0.82 : 1;
-  return <View style={{ marginHorizontal: -16, marginTop: -8, marginBottom: 12, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, overflow: 'hidden', borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
+  return <View style={{ marginHorizontal: -16, marginTop: -8, marginBottom: 12, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), overflow: 'hidden', borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
     <Svg style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 390 240" accessibilityElementsHidden importantForAccessibility="no">
       <Defs><LinearGradient id={`wh-${kind}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={a} stopOpacity={op} /><Stop offset="0.65" stopColor={b} stopOpacity={op} /><Stop offset="1" stopColor={c} stopOpacity={op} /></LinearGradient></Defs>
       <Rect width="390" height="240" fill={`url(#wh-${kind})`} /><Circle cx="330" cy="64" r="44" fill="#FFD36B" opacity={0.9} /><Circle cx="330" cy="64" r="62" fill="none" stroke="#FFD36B" strokeWidth="3" strokeDasharray="4 10" opacity={0.7} />
       <Path d="M0 206q60-26 120 0t130 0 140 0v40H0z" fill="#FFFFFF" opacity={0.14} /></Svg>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} hitSlop={10} style={{ marginRight: 4 }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1}>{label.toUpperCase()}</Text>{right}</View>
-    <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 28, lineHeight: 32, fontWeight: '800', marginTop: 8 }}>{title}</Text>
-    {sub ? <Text style={{ color: '#fff', opacity: 0.92, fontSize: 13, marginTop: 2 }}>{sub}</Text> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} hitSlop={10} style={{ marginRight: 4 }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1}>{label.toUpperCase()}</Text>{right}</View>
+    <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), lineHeight: 32, fontWeight: '800', marginTop: 8 }}>{title}</Text>
+    {sub ? <Text style={{ color: '#fff', opacity: 0.92, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text> : null}
     {children ? <View style={{ marginTop: 12 }}>{children}</View> : null}
   </View>;
 }
@@ -49,8 +50,8 @@ export function WarmHeader({ kind, label, title, sub, right, children }: { kind:
 export function WarmTiles({ items }: { items: { key: string; name: string; icon: IconName; onPress: () => void }[] }) {
   const w = useWarm(); if (!w) return null;
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 6 }}>{items.map(x => <Pressable key={x.key} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.name}
-    style={({ pressed }) => ({ width: '31.5%', height: 108, borderRadius: 20, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, padding: 9, overflow: 'hidden', transform: [{ translateY: pressed ? 2 : 0 }] })}>
-    <Text numberOfLines={2} style={{ color: w.ink, fontSize: 12, fontWeight: '800' }}>{x.name}</Text>
+    style={({ pressed }) => ({ width: '31.5%', height: 108, borderRadius: 20, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, padding: vsp(9), overflow: 'hidden', transform: [{ translateY: pressed ? 2 : 0 }] })}>
+    <Text numberOfLines={2} style={{ color: w.ink, fontSize: vfs(12), fontWeight: '800' }}>{x.name}</Text>
     <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', width: 52, height: 52, borderRadius: 18, backgroundColor: w.tile, alignItems: 'center', justifyContent: 'center' }}><Icon name={x.icon} size={26} color={w.accent} /></View></Pressable>)}</View>;
 }
 
@@ -58,16 +59,16 @@ export function WarmTiles({ items }: { items: { key: string; name: string; icon:
 export function PlusButton({ onPress, label, busy }: { onPress: () => void; label: string; busy?: boolean }) {
   return <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}
     style={({ pressed }) => ({ position: 'absolute', right: 7, bottom: 7, width: 32, height: 32, borderRadius: 11, backgroundColor: CORAL, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
-    <Text style={{ color: '#fff', fontWeight: '800', fontSize: 21, lineHeight: 23 }}>+</Text></Pressable>;
+    <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(21), lineHeight: 23 }}>+</Text></Pressable>;
 }
 
 /** "Buy ₹X more and the delivery costs less": only from what the server said (cart parts' next), never guessed. */
 export function MoreForLess({ more, have, free, onCart, count }: { more: number; /** what is in the cart now, for the bar */ have: number; free: boolean; onCart?: () => void; count?: number }) {
   const w = useWarm(); if (!w || more <= 0) return null;
   const rupees = `₹${Math.ceil(more / 100).toLocaleString('en-IN')}`;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, borderRadius: 18, padding: 12, marginVertical: 8 }}>
-    <View style={{ flex: 1 }}><Text style={{ color: w.ink, fontWeight: '700', fontSize: 13 }}>{(free ? $t('app.warm.more_free', '{n} more for free delivery') : $t('app.warm.more_less', '{n} more for a cheaper delivery')).replace('{n}', rupees)}</Text>
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, borderRadius: 18, padding: vsp(12), marginVertical: 8 }}>
+    <View style={{ flex: 1 }}><Text style={{ color: w.ink, fontWeight: '700', fontSize: vfs(13) }}>{(free ? $t('app.warm.more_free', '{n} more for free delivery') : $t('app.warm.more_less', '{n} more for a cheaper delivery')).replace('{n}', rupees)}</Text>
       <View style={{ height: 6, borderRadius: 6, backgroundColor: w.line, marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${Math.round(100 * have / Math.max(1, have + more))}%`, height: 6, backgroundColor: CORAL }} /></View></View>
-    {onCart ? <Pressable onPress={onCart} accessibilityRole="button" style={{ backgroundColor: CORAL, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 11 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 12.5 }}>{count ? $t('app.warm.cart_n', 'Cart · {n}').replace('{n}', String(count)) : $t('app.warm.cart', 'Cart')}</Text></Pressable> : null}
+    {onCart ? <Pressable onPress={onCart} accessibilityRole="button" style={{ backgroundColor: CORAL, borderRadius: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(11) }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(12.5) }}>{count ? $t('app.warm.cart_n', 'Cart · {n}').replace('{n}', String(count)) : $t('app.warm.cart', 'Cart')}</Text></Pressable> : null}
   </View>;
 }

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
@@ -48,7 +49,7 @@ function Item({ side, onEnd, onClose, list, it, v, turn, W, H, top, bottom, onFa
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
     {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} resumeId={it.resumeId} resumeNow={it.resumeNow} onEnd={onEnd} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit={fill ? 'cover' : 'contain'} sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} player={{ title: it.caption, hush: side === 'hush', post: it.resumeId, before: onClose, list: side === 'hush' ? undefined : list.filter(x => x.kind === 'video' && untouched(x.edit, x.lens)).map(x => outside(x.uri, x.caption, false, x.resumeId)) }} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
-    {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
+    {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: vsp(18) }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;
 }
 
@@ -58,7 +59,7 @@ export function MediaViewer({ source, onClose }: { source: ViewerSource | null; 
 }
 // Outside Shell on purpose: a component made during render is a new one each time, so every button would be rebuilt on each drag step.
 function B({ label, t, on, off, hush, wide }: { label: string; t: string; on: () => void; off?: boolean; hush?: boolean; wide?: boolean }) {
-  return <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, wide && { paddingHorizontal: 18 }, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }]}><Text style={x.bt}>{t}</Text></Pressable>;
+  return <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, wide && { paddingHorizontal: vsp(18) }, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }]}><Text style={x.bt}>{t}</Text></Pressable>;
 }
 
 function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: () => void; back: React.MutableRefObject<() => void> }) {
@@ -131,13 +132,13 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
         {what === 'media' && it && !note ? <Item onClose={close} onEnd={s.onEnd} list={s.items} side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} fill={vz && fill} /> : null}
-        {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
+        {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: vsp(30), gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label={$t("app.components.MediaViewer.try_sending_again", "Try sending again")} t="Retry" on={() => s.retry!(it.key)} /> : null}
           {(what === 'failed' || what === 'pending') && it && s.discard ? <B wide hush={hush} label={$t("app.components.MediaViewer.discard", "Discard")} t="Discard" on={() => s.discard!(it.key)} /> : null}
           {bad && bad === it?.key ? <B hush={hush} label={$t("app.components.MediaViewer.try_again", "Try again")} t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
       </View>
-      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? LY.bar + LY.barHeight : LY.buttons) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
+      {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? LY.bar + LY.barHeight : LY.buttons) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }} numberOfLines={4}>{it.caption}</Text></View> : null}
       {s.who ? <View pointerEvents="none" style={[x.who, { top: ins.top + LY.header }]}><Text style={x.count} numberOfLines={1}>{s.who.name}</Text>{s.who.tag ? <Text style={x.tag}>{s.who.tag}</Text> : null}</View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
         <B hush={hush} label={$t("app.components.MediaViewer.close_viewer", "Close viewer")} t="✕" on={close} />
@@ -164,9 +165,9 @@ export function useViewer() {
 }
 const x = liveSheet(() => StyleSheet.create({
   row: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center' },
-  b: { minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: 8, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' },
-  bt: { color: '#fff', fontSize: 18, fontWeight: '800' }, count: { color: '#fff', fontWeight: '800', fontSize: 15 }, note: { color: '#fff', fontWeight: '700', textAlign: 'center' },
-  who: { position: 'absolute', left: 16, maxWidth: '60%', gap: 4, alignItems: 'flex-start' }, tag: { color: '#fff', fontWeight: '800', fontSize: 12, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
-  over: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
-  cap: { position: 'absolute', left: 16, right: 16, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: 12 },
+  b: { minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: vsp(8), backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' },
+  bt: { color: '#fff', fontSize: vfs(18), fontWeight: '800' }, count: { color: '#fff', fontWeight: '800', fontSize: vfs(15) }, note: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+  who: { position: 'absolute', left: 16, maxWidth: '60%', gap: 4, alignItems: 'flex-start' }, tag: { color: '#fff', fontWeight: '800', fontSize: vfs(12), backgroundColor: 'rgba(0,0,0,.6)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(3), overflow: 'hidden' },
+  over: { fontSize: vfs(30), fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
+  cap: { position: 'absolute', left: 16, right: 16, backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 12, padding: vsp(12) },
 }));

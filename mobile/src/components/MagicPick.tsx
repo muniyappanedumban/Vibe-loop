@@ -1,4 +1,5 @@
 // Magic looks (R150): one tap puts a ready look on the photo; another tap on it takes it off. Admin's smart filter templates (R50) sit in the same row.
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig, useLooksOn, useShownLang } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -35,7 +36,7 @@ export function MagicPick({ mode, list, onChange, before, max, teenPublic, place
   return <View style={{ marginTop: 12, marginBottom: 10 }}>
     <Text style={[T.tiny, { marginBottom: 6 }, dark && { color: '#FFFFFF' }]}>{$t("app.components.MagicPick.title", "MAGIC LOOKS")}</Text>
     {own ? <>{dark ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{groups}</ScrollView> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{groups}</View>}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: vsp(8) }}>
         {MAGIC.filter(x => x.group === group).map(x => <Chip key={x.key} label={w[x.key]} active={still && on === x.key} onPress={() => put(x.key, magicLayers(x, w[x.key], teenPublic ? null : place), x.lens)} />)}
       </ScrollView></> : null}
     {admin && sf?.templates?.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>

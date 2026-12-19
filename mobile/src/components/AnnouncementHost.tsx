@@ -3,6 +3,7 @@
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -53,17 +54,17 @@ export function AnnouncementHost() {
   const media = a.media ? (a.media.startsWith('/') ? useSession.getState().apiUrl + a.media : a.media) : null;
   if (a.display === 'banner' && !a.requireAck) return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: 56 }}>
-      <View accessibilityRole="alert" style={{ backgroundColor: t.bg, borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10 }}>
-        <View style={{ flex: 1 }}><Text style={{ fontSize: 10, fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text><Text style={[T.h3, { color: '#111' }]}>{a.title}</Text><Text style={{ color: '#333', marginTop: 2 }} numberOfLines={3}>{a.body}</Text>
+      <View accessibilityRole="alert" style={{ backgroundColor: t.bg, borderRadius: 16, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10 }}>
+        <View style={{ flex: 1 }}><Text style={{ fontSize: vfs(10), fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text><Text style={[T.h3, { color: '#111' }]}>{a.title}</Text><Text style={{ color: '#333', marginTop: 2 }} numberOfLines={3}>{a.body}</Text>
           {a.cta ? <Pressable onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{a.cta.label} →</Text></Pressable> : null}</View>
         <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.AnnouncementHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color="#333" /></Pressable>
       </View>
     </View>);
   return (
     <MoModal visible transparent animationType="fade" onRequestClose={() => { if (!a.requireAck) send('dismiss'); }}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
-        <View accessibilityViewIsModal style={{ backgroundColor: C.surface ?? '#fff', borderRadius: 24, padding: 20, maxHeight: '85%' }}>
-          <View style={{ alignSelf: 'flex-start', backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontSize: 10, fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text></View>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: vsp(20) }}>
+        <View accessibilityViewIsModal style={{ backgroundColor: C.surface ?? '#fff', borderRadius: 24, padding: vsp(20), maxHeight: '85%' }}>
+          <View style={{ alignSelf: 'flex-start', backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(4) }}><Text style={{ fontSize: vfs(10), fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text></View>
           <ScrollView style={{ marginTop: 10 }}>
             <Text style={T.h2}>{a.title}</Text>
             {media ? <Image source={{ uri: media }} style={{ height: 160, borderRadius: 14, marginTop: 10 }} resizeMode="cover" /> : null}

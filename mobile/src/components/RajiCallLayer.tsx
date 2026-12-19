@@ -1,5 +1,6 @@
 // RAJI on a call (owner 15 Dec): ask, the other person's yes or no, the sign both see, translated captions, the summary, Stop.
 // Shown only with raji01 + rji + rjiOnCall on, or with callCaptions on (captions without RAJI, the same yes of both). Each phone turns only its own person's speech into words, on the phone; no sound is sent.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t, useShownLang, useSwitch } from '../lib/config';
@@ -78,9 +79,9 @@ export function useHearMe(go: boolean, lang: string, send: (t: string) => void, 
 
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 12, right: 12, alignItems: 'center', gap: 6 },
-  sign: { backgroundColor: 'rgba(20,16,40,0.86)', borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12, maxWidth: 520 },
-  signText: { color: '#fff', fontSize: 13, fontWeight: '600' }, note: { color: '#FFE3B0', fontSize: 13, marginTop: 4 },
-  stop: { marginTop: 6, alignSelf: 'flex-start' }, stopText: { color: '#FFB4B4', fontSize: 13, fontWeight: '700' },
-  caps: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, padding: 8, maxWidth: 520 }, cap: { color: '#fff', fontSize: 15 },
-  chip: { backgroundColor: 'rgba(124,92,255,0.92)', borderRadius: 18, paddingVertical: 7, paddingHorizontal: 14 }, chipText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  sign: { backgroundColor: 'rgba(20,16,40,0.86)', borderRadius: 14, paddingVertical: vsp(8), paddingHorizontal: vsp(12), maxWidth: 520 },
+  signText: { color: '#fff', fontSize: vfs(13), fontWeight: '600' }, note: { color: '#FFE3B0', fontSize: vfs(13), marginTop: 4 },
+  stop: { marginTop: 6, alignSelf: 'flex-start' }, stopText: { color: '#FFB4B4', fontSize: vfs(13), fontWeight: '700' },
+  caps: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12, padding: vsp(8), maxWidth: 520 }, cap: { color: '#fff', fontSize: vfs(15) },
+  chip: { backgroundColor: 'rgba(124,92,255,0.92)', borderRadius: 18, paddingVertical: vsp(7), paddingHorizontal: vsp(14) }, chipText: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
 }));

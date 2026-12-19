@@ -1,6 +1,7 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { vfs, vsp } from '../theme/tokens';
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -45,7 +46,7 @@ export default function SkySignIn(p: P) {
           <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
         </LinearGradient>
         <Fx on={title} kind="rise"><View>
-          <Text style={[type.display, { color: c.ink, fontSize: 30, lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
+          <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
           <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
         </View></Fx>
         </>}
@@ -92,26 +93,26 @@ const ORBIT: { icon: IconName; kind: 'float' | 'sway' | 'nudge'; at: object }[] 
 const CHIPS: { k: string; icon: IconName; label: string }[] = [{ k: 'glow', icon: 'spark', label: 'Glow: share out loud' }, { k: 'hush', icon: 'lock', label: 'Hush: private chats' }];
 
 const st = liveSheet(() => StyleSheet.create({
-  orbit: { width: 132, height: 112, justifyContent: 'center', paddingLeft: 22 },
+  orbit: { width: 132, height: 112, justifyContent: 'center', paddingLeft: vsp(22) },
   ring: { position: 'absolute', left: 6, top: 6, width: 104, height: 104, borderRadius: 52, borderWidth: 1, borderStyle: 'dashed' },
   dot: { position: 'absolute', width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(12), paddingVertical: vsp(6) },
   fill: { flex: 1, overflow: 'hidden' },
-  band: { height: 190, padding: 20, justifyContent: 'flex-end', overflow: 'hidden' },
+  band: { height: 190, padding: vsp(20), justifyContent: 'flex-end', overflow: 'hidden' },
   card1: { position: 'absolute', width: 96, height: 124, right: 64, top: -14, transform: [{ rotate: '-8deg' }] },
   card2: { position: 'absolute', width: 86, height: 112, right: -12, top: 30, transform: [{ rotate: '9deg' }] },
   cardFill: { flex: 1, borderRadius: 22, opacity: 0.95 },
-  word: { color: '#fff', fontSize: 34, fontWeight: '900', letterSpacing: -0.5, marginTop: 8 },
-  by: { color: '#fff', opacity: 0.8, fontSize: 10, letterSpacing: 1.5, marginTop: 2 },
+  word: { color: '#fff', fontSize: vfs(34), fontWeight: '900', letterSpacing: -0.5, marginTop: 8 },
+  by: { color: '#fff', opacity: 0.8, fontSize: vfs(10), letterSpacing: 1.5, marginTop: 2 },
   body: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },   // tablets, desktop and TV: one centred column, never a 1400-wide field
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
-  markT: { fontSize: 26, fontWeight: '800' },
-  input: { minHeight: 52, paddingHorizontal: 14, fontSize: 16 },
+  markT: { fontSize: vfs(26), fontWeight: '800' },
+  input: { minHeight: 52, paddingHorizontal: vsp(14), fontSize: vfs(16) },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   box: { flex: 1, maxWidth: 52, height: 58, alignItems: 'center', justifyContent: 'center' },
-  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  use: { paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderWidth: 1 },
+  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12) },
+  use: { paddingHorizontal: vsp(16), minHeight: 36, justifyContent: 'center', borderWidth: 1 },
   cta: { height: 54, alignItems: 'center', justifyContent: 'center' },
-  link: { alignItems: 'center', paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
+  link: { alignItems: 'center', paddingVertical: vsp(8), minHeight: 44, justifyContent: 'center' },
 }));

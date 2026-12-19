@@ -1,4 +1,5 @@
 // The Ads Manager's pages that only the website had (features.adsSamePages, OFF), opened from its More list: saved audiences, packages, A/B tests, app installs, website tracking, check my website, what to fix, archived campaigns. Each keeps the website's own switch and role.
+import { vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -63,7 +64,7 @@ type Funnel = { impressions: number | null; storeVisits: number | null; installs
 function InstallRow({ c }: { c: Campaign }) {
   const q = useGet<{ spent: number; appInstalls?: Funnel }>(`/business/campaigns/${encodeURIComponent(c.id)}/report`), f = q.d?.appInstalls, n = (x?: number | null) => x == null ? '—' : x.toLocaleString('en-IN');
   return <Card style={gap}><Text style={T.h3}>{c.name}</Text>{!q.d ? <LoadState loading={!q.err} err={q.err} onRetry={q.load} /> : [[$t(K + 'seen', 'Shown'), n(f?.impressions)], [$t(K + 'store', 'Store visits'), n(f?.storeVisits)], [$t(K + 'installs_n', 'Installs'), n(f?.installs)], [$t(K + 'opens', 'First opens'), n(f?.firstOpens)], [$t(K + 'spent', 'Spent'), rupees(q.d.spent)]]
-    .map(([a, b]) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}><Text style={T.small}>{a}</Text><Text style={T.body}>{b}</Text></View>)}</Card>;
+    .map(([a, b]) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(3) }}><Text style={T.small}>{a}</Text><Text style={T.body}>{b}</Text></View>)}</Card>;
 }
 function Installs() {
   const q = useGet<Campaign[]>('/business/campaigns'), apps = (q.d ?? []).filter(c => c.objective === 'app_installs');

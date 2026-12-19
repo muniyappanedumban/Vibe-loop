@@ -1,5 +1,6 @@
 // Creator Studio 1.0: ready-made films (features.studioTemplates, OFF; server studio_templates.py). Choose one, put in clips and words, and it opens
 // in the ordinary editor, where every part can still be changed. Nothing is made, posted or sent here. Only the ones staff approved are listed.
+import { vfs } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -23,7 +24,7 @@ function Look({ x, words, h = 150, widest = 320 }: { x: Tpl; words?: Record<stri
   const [a, b] = x.shape.split(':').map(Number), w = Math.min(widest, (h * a) / b); h = Math.min(h, (w * b) / a);
   return <View accessible accessibilityLabel={`${x.name}, ${x.shape}`} style={{ width: w, height: h, borderRadius: 12, overflow: 'hidden', backgroundColor: '#22345F', alignItems: 'center' }}>
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45, backgroundColor: '#3B2F6B' }} /><View style={{ position: 'absolute', top: h * 0.68 - 13 }}><Icon name="film" size={26} color="rgba(255,255,255,0.35)" /></View>
-    {places(x).map(p => <Text key={p.key + p.when} numberOfLines={1} maxFontSizeMultiplier={1} style={{ position: 'absolute', top: p.y * h - 8, maxWidth: w - 8, fontSize: 9 + p.scale * 4, fontWeight: '800', color: p.color }}>{words?.[p.key]?.trim() || p.label}</Text>)}</View>;
+    {places(x).map(p => <Text key={p.key + p.when} numberOfLines={1} maxFontSizeMultiplier={1} style={{ position: 'absolute', top: p.y * h - 8, maxWidth: w - 8, fontSize: vfs(9) + p.scale * 4, fontWeight: '800', color: p.color }}>{words?.[p.key]?.trim() || p.label}</Text>)}</View>;
 }
 
 export function StudioTemplates({ navigation }: any) {

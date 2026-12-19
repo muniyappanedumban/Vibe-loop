@@ -1,5 +1,6 @@
 // Settings search + favourites (curated #027): find any setting by what it does, and pin the ones you use most.
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -99,7 +100,7 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
   if (!searchShown(features, mine)) return null;
   const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features, sections }).some(h => h.e.id === e.id));
   const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
-    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: vfs(20), color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: vsp(8) }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
       <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />

@@ -1,5 +1,6 @@
 // R72 (vibeloop4): swipe the pill right to answer (features.callSwipeAnswer, OFF). Built-in PanResponder, no package. Released early, it
 // snaps back. Screen readers get one button that answers (no drag needed), and so does a plain tap on the pill.
+import { vsp } from '../theme/tokens';
 import React, { useRef } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { useMotion } from '../lib/motion';
@@ -19,7 +20,7 @@ export function SwipeToAnswer({ label, onAnswer, look }: { label: string; onAnsw
     onPanResponderTerminate: back,
   })).current;
   return <View accessible accessibilityRole="button" accessibilityLabel={label} onAccessibilityTap={go} accessibilityActions={[{ name: 'activate', label }]} onAccessibilityAction={go}
-    style={{ width: TRACK_W, height: KNOB + 8, borderRadius: (KNOB + 8) / 2, backgroundColor: look?.track ?? 'rgba(255,255,255,.18)', justifyContent: 'center', padding: 4 }}>
+    style={{ width: TRACK_W, height: KNOB + 8, borderRadius: (KNOB + 8) / 2, backgroundColor: look?.track ?? 'rgba(255,255,255,.18)', justifyContent: 'center', padding: vsp(4) }}>
     <Text style={{ position: 'absolute', alignSelf: 'center', color: look?.ink ?? '#fff', fontWeight: '700' }} importantForAccessibility="no">{label} ›</Text>
     <Animated.View {...pan.panHandlers} style={{ width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: look?.knob ?? '#1F5CFF', transform: [{ translateX: x }] }} />
   </View>;

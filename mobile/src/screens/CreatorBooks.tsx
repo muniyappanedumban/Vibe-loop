@@ -1,4 +1,5 @@
 // Earn → Costs and profit: what came in, what it cost, who supports me, and an estimate. Every number is the server's. OFF: features.creatorBooks.
+import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -41,7 +42,7 @@ function MonthView({ show }: { show: any }) {
   };
   const add = () => { const r = costReady(m, amount, note); r.ok ? send('POST', '/me/earn/costs', r.body, $t("app.screens.CreatorBooks.cost_added", "Cost added"), () => { setAmount(''); setNote(''); }) : show(r.say, 'err'); };
   const sky = useSwitch('skyline');   // R190: under Skyline money is blue, so a positive total also says '+'
-  const sum = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={{ fontWeight: '700', color: strong ? (n < 0 ? C.danger : C.money) : C.ink }}>{n < 0 ? '−' : sky && strong && n > 0 ? '+' : ''}{rupees(Math.abs(n))}</Text></View>;
+  const sum = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={{ fontWeight: '700', color: strong ? (n < 0 ? C.danger : C.money) : C.ink }}>{n < 0 ? '−' : sky && strong && n > 0 ? '+' : ''}{rupees(Math.abs(n))}</Text></View>;
   return <>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.md }}>
       <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.earlier", "Earlier")} onPress={() => { setAsk(null); setM(monthBy(m, -1)); }} />
@@ -93,7 +94,7 @@ function Next() {
       <Text style={T.small}>{monthName(a!.next.month)}</Text><Text style={[T.h2, { marginTop: 4 }]}>{$t("app.screens.CreatorBooks.about", "About")} {rupees(a!.next.estimate)}</Text>
       <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorBooks.basis", "An estimate, not a promise: the average of your last 3 full months, before the fee. They ranged from")} {rupees(a!.next.low)} {$t("app.screens.CreatorBooks.to", "to")} {rupees(a!.next.high)}.</Text>
     </Card>
-    <Section title={$t("app.screens.CreatorBooks.last_six", "The last 6 months")}><Card>{a!.history.map(h => <View key={h.month} style={{ paddingVertical: 6 }}>
+    <Section title={$t("app.screens.CreatorBooks.last_six", "The last 6 months")}><Card>{a!.history.map(h => <View key={h.month} style={{ paddingVertical: vsp(6) }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{monthName(h.month)}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{rupees(h.amount)}</Text></View>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 4 }}><View style={{ width: `${Math.round(h.amount * 100 / top)}%`, height: 6, borderRadius: 3, backgroundColor: C.violet }} /></View></View>)}</Card></Section>
   </>;

@@ -1,4 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
+import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';   // R190: no green under Skyline
@@ -34,7 +35,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={{ opacity: disabled && !skyOn ? 0.4 : 1 }}>
       <LinearGradient colors={off ? [C.violetSoft, C.violetSoft] : holding ? ([C.money, C.money]) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={ink} size={22} />
-        <Text style={{ color: ink, fontWeight: '700', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
+        <Text style={{ color: ink, fontWeight: '700', fontSize: vfs(15) }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
     </Pressable>
   );
@@ -68,9 +69,9 @@ export function ReleaseGate({ navigation, route }: any) {
         <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.night }}>
           <ScoreRing score={sc} dark size={104} target={l.minScore} />
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={2}>{l.title}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} numberOfLines={2}>{l.title}</Text>
             <View style={{ marginTop: 8 }}>{passes ? <Tag label={`PASSES ${l.minScore}`} color={C.ink} bg={C.lime} /> : <Tag label={`NEEDS ${l.minScore}`} color="#fff" bg={C.danger} />}</View>
-            <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8, fontSize: 12, fontWeight: '600' }}>{l.status === 'released' ? 'Already released' : 'Score from real reactions only'}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8, fontSize: vfs(12), fontWeight: '600' }}>{l.status === 'released' ? 'Already released' : 'Score from real reactions only'}</Text>
           </View>
         </Card>
         <Section title={$t("app.screens.Payouts.visibility", "Visibility")}>
@@ -113,12 +114,12 @@ export function Earnings({ navigation }: any) {
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>{$t("app.screens.Payouts.available_balance", "Available balance")}</Text>
         {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>Props just arrived</Text></Drop> : null}
-        <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
+        <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(40), letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{$t("app.screens.Payouts.gross", "Gross")} {money(gross)} · platform fee {money(fees)}</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
           {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? C.money : 'rgba(255,255,255,0.35)'} />)}
         </Svg>
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700' }}>{$t("app.screens.Payouts.last_7_days_actual_transactions_only_no_", "Last 7 days · actual transactions only (no estimates)")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: vfs(11), fontWeight: '700' }}>{$t("app.screens.Payouts.last_7_days_actual_transactions_only_no_", "Last 7 days · actual transactions only (no estimates)")}</Text>
       </LinearGradient>
       <Btn title={$t("app.screens.Payouts.request_payout", "Request payout")} icon="cash" kind="ink" style={{ marginTop: S.lg }} onPress={() => navigation.navigate('Payout')} />
       <Section title={$t("app.screens.Payouts.by_stream", "By stream")}>
@@ -155,9 +156,9 @@ export function Payout({ navigation }: any) {
       <Screen>
         <Header title={$t("app.screens.Payouts.cashout", "Cashout")} sub={$t("app.screens.Payouts.requires_your_signed_approval", "Requires your signed approval")} />
         <KycStatusCard navigation={navigation} />
-        <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
+        <Card style={{ alignItems: 'center', paddingVertical: vsp(26) }}>
           <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
-          <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
+          <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: vfs(48), fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
           {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: sky ? sky.c.danger : C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
@@ -184,12 +185,12 @@ export function Payout({ navigation }: any) {
 
 const s = liveSheet(() => StyleSheet.create({
   sign: { height: 60, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  prof: { borderRadius: 32, padding: 18, overflow: 'hidden' },
+  prof: { borderRadius: 32, padding: vsp(18), overflow: 'hidden' },
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: C.pink, opacity: 0.22, left: -80, bottom: -120 },
-  cover: { height: 170, paddingTop: 50, paddingHorizontal: 20 },
-  mood: { position: 'absolute', right: -6, bottom: -4, backgroundColor: C.bg, borderRadius: 20, padding: 2 },
+  cover: { height: 170, paddingTop: vsp(50), paddingHorizontal: vsp(20) },
+  mood: { position: 'absolute', right: -6, bottom: -4, backgroundColor: C.bg, borderRadius: 20, padding: vsp(2) },
   hl: { width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
-  gridT: { height: 150, borderRadius: 14, padding: 10, justifyContent: 'center' },
+  gridT: { height: 150, borderRadius: 14, padding: vsp(10), justifyContent: 'center' },
   go: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-  bal: { borderRadius: 30, padding: 20 },
+  bal: { borderRadius: 30, padding: vsp(20) },
 }));

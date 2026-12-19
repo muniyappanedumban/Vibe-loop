@@ -1,5 +1,6 @@
 // Creator Studio 1.0: the film as it stands now, played clip by clip from the files themselves (nothing is made for this). Cuts, speed, turns, zoom,
 // words and texts show at their times; joins, colour, cleaned sound and music are heard and seen in the quick look the server makes ("See it whole").
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -53,7 +54,7 @@ export function StudioPlayer({ p, t, playing, height, onTime, onEnd, words = tru
     {words ? items(p, 'overlay').filter(i => (i.layer?.kind === 'name' || i.layer?.kind === 'point') && t >= i.at && t < i.until).map(i => <BarOrArrow key={i.id} i={i} t={t} w={wide || w} h={height} over={k.place === 'bottom' && items(p, 'captions').some(c => c.at < i.until && c.until > i.at)} />) : null}
     {words && p.progress ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, ...(p.progress.place === 'top' ? { top: 0 } : { bottom: 0 }), height: Math.max(3, height * 0.008), width: `${Math.min(100, t / Math.max(0.1, all) * 100)}%`, backgroundColor: p.progress.colour }} /> : null}
     {cap ? <View pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, alignItems: 'center', ...(k.place === 'top' ? { top: height * 0.08 } : k.place === 'middle' ? { top: height * 0.45 } : { bottom: height * 0.08 }) }}>
-      <View style={{ maxWidth: '96%', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: k.box ? 'rgba(0,0,0,0.65)' : 'transparent', opacity: come!.see, transform: [{ translateY: come!.low * px }, { scale: come!.big }] }}>
+      <View style={{ maxWidth: '96%', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(4), backgroundColor: k.box ? 'rgba(0,0,0,0.65)' : 'transparent', opacity: come!.see, transform: [{ translateY: come!.low * px }, { scale: come!.big }] }}>
         <Text style={{ color: k.colour, fontWeight: '800', fontSize: Math.max(11, size), textAlign: 'center', textShadowColor: '#000', textShadowRadius: k.box ? 0 : 5 }}>{String(cap.text).trim().split(/\s+/).map((x, i) => (k.move === 'word' && i !== come!.from ? null : <Text key={i} style={i >= come!.to ? { color: 'transparent', textShadowColor: 'transparent' } : i === said && k.move !== 'word' ? { color: k.mark! } : undefined}>{i && k.move !== 'word' ? ' ' : ''}{x}</Text>))}</Text>
         {cap.alt ? <Text style={{ color: k.colour, fontWeight: '600', fontSize: Math.max(10, size * 0.8), textAlign: 'center' }}>{cap.alt}</Text> : null}</View></View> : null}
     {onTap ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.components.StudioPlayer.tap', 'Tap what the film should follow')} onPress={e => { const n = e.nativeEvent as any; onTap({ x: Math.max(0, Math.min(1, (n.offsetX ?? n.locationX) / (wide || w))), y: Math.max(0, Math.min(1, (n.offsetY ?? n.locationY) / height)), ar: (wide || w) / height, all: p.fit !== 'fill' }); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 3, borderColor: '#FFC23D', borderRadius: 16 }} /> : null}

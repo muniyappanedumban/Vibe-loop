@@ -1,5 +1,6 @@
 // LoopVib names and places (owner 16 Dec; features.ownNames, OFF): the parts our own layout adds to Home, Find, Talks and one talk,
 // and the person's card for it. Everything opens a page that was already there. The rules are in lib/ownLook.ts.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,8 +26,8 @@ export function WordTile({ title, sub, uri, hue, lens, h = 76, label, icon, onPr
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label ?? [title, sub].filter(Boolean).join(', ')} style={[{ flex: 1, height: h, borderRadius: 18, overflow: 'hidden' }, style]}>
     <Media uri={uri} hue={hue} lens={lens} h={h} /><LinearGradient pointerEvents="none" colors={SHADE as any} style={StyleSheet.absoluteFill} />
     {icon ? <View pointerEvents="none" style={{ position: 'absolute', top: 10, right: 10 }}><Icon name={icon} size={18} color="#fff" /></View> : null}
-    {title ? <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 10, bottom: 9 }}><Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{title}</Text>
-      {sub ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{sub}</Text> : null}</View> : null}
+    {title ? <View pointerEvents="none" style={{ position: 'absolute', left: 12, right: 10, bottom: 9 }}><Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: '#fff', fontWeight: '800', fontSize: vfs(14) }}>{title}</Text>
+      {sub ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: '#fff', fontSize: vfs(12), fontWeight: '600' }}>{sub}</Text> : null}</View> : null}
   </Pressable>;
 }
 
@@ -40,7 +41,7 @@ export function OwnHello({ hello, name }: { hello: string; name: string }) {
 export function StoryTiles({ navigation, show }: { navigation: any; show: (u?: string | null) => any }) {
   const sp = useSocial(s => s.sparks), seen = useSocial(s => s.seenSparks); const word = useOwnWord(); const my = word('my24', $t('app.screens.Social.your_story', 'Your story'));
   const { ScrollView } = require('react-native') as typeof import('react-native');
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
+  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: vsp(20) }} style={{ marginHorizontal: -20 }}>
     <WordTile style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 148 }} title={my} sub={$t(K + 'add_yours', 'Add yours')} hue={24} icon="plus" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} />
     {circles(sp, seen).map(({ x, at, fresh }) => { const c = creator(x.by, (x as any).authors); const n = freshBy(sp, seen, x.by);
       return <WordTile key={x.id} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: 148, opacity: fresh ? 1 : 0.72 }} title={c.name.split(' ')[0]} sub={(x as any).suggested ? $t('app.screens.Social.suggested', 'Suggested') : n ? $t(K + 'n_new', '{n} new').replace('{n}', String(n)) : $t(K + 'seen', 'Seen')} uri={show(x.mediaUrl)} lens={x.lens} hue={x.hue ?? c.hue} onPress={() => navigation.navigate('Sparks', { start: at })} />; })}

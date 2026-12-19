@@ -2,6 +2,7 @@
 // The server decides everything: lib/api opens this page at a 403 join_fee, and it leaves only when GET /me/join says the account is open.
 // Coming back from the payment page proves nothing, so the page asks the server again. Help, my data, deleting the account and leaving work
 // before paying too; the server keeps the list of what stays free.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Linking, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -35,10 +36,10 @@ function Burst() {
   </View>;
 }
 function Line({ name, value, strong }: { name: string; value: string; strong?: boolean }) {
-  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}><Text style={[T.body, { flexShrink: 1 }]}>{name}</Text><Text style={[T.body, { fontWeight: strong ? '800' : '600', textAlign: 'right', flexShrink: 1 }]}>{value}</Text></View>;
+  return <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(6) }}><Text style={[T.body, { flexShrink: 1 }]}>{name}</Text><Text style={[T.body, { fontWeight: strong ? '800' : '600', textAlign: 'right', flexShrink: 1 }]}>{value}</Text></View>;
 }
 function Point({ words }: { words: string }) {
-  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 5 }}><Icon name="check" size={18} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
+  return <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: vsp(5) }}><Icon name="check" size={18} color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{words}</Text></View>;
 }
 
 export function JoinFee({ navigation }: any) {
@@ -99,7 +100,7 @@ export function JoinFee({ navigation }: any) {
 
   if (step === 'done') { const who = useSession.getState().accounts.find(a => a.id === useSession.getState().activeId)?.name?.trim().split(/\s+/)[0];
     return <Screen>
-      <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingTop: 44, gap: 8 }}>
+      <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingTop: vsp(44), gap: 8 }}>
         <Burst />
         <Stamp motionKey="both.payment_confirmed"><View style={{ width: 108, height: 108, borderRadius: 54, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={56} color={C.surface} /></View></Stamp>
         <Text accessibilityRole="header" style={[T.h1, { textAlign: 'center', marginTop: S.md }]}>{$t(K + 'open_title', 'Your account is open')}{who ? `, ${who}` : ''}</Text>
@@ -136,7 +137,7 @@ export function JoinFee({ navigation }: any) {
       {second ? <Text style={[T.body, { marginBottom: S.md }]}>{$t(K + 'second_note', 'Your first account stays as it is. This one is extra, and you change between them without signing in again.')}</Text> : null}
       <Card>
         <Text style={T.h3}>{name}</Text>
-        <Text style={{ fontSize: 40, lineHeight: 48, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'] }}>{inr(amount)}</Text>
+        <Text style={{ fontSize: vfs(40), lineHeight: 48, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'] }}>{inr(amount)}</Text>
         <Text style={[T.body, { marginBottom: S.sm }]}>{$t(K + 'once', 'One time for this account. Never again for it.')}</Text>
         {cut ? <Line name={$t(K + 'before', 'Before the code')} value={inr(cut.was)} /> : null}
         {j.fee.gst != null && !cut ? <><Line name={$t(K + 'price', 'Price')} value={inr(j.fee.amount - j.fee.gst)} /><Line name={`GST ${j.fee.gstPercent ?? ''}%`} value={inr(j.fee.gst)} /></> : null}
@@ -162,7 +163,7 @@ export function JoinFee({ navigation }: any) {
       {!textsDone(j.texts, ticked) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'tick_first', 'Tick the texts above first.')}</Text> : null}
     </> : null}
 
-    {step === 'waiting' ? <><Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
+    {step === 'waiting' ? <><Card style={{ alignItems: 'center', gap: 10, paddingVertical: vsp(24) }}>
         <RupeeSpinner motionKey="both.paying" />
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}><Text style={[T.h2, { textAlign: 'center' }]}>{$t(K + 'waiting', 'Waiting for the bank')}</Text>
           <Text style={[T.body, { textAlign: 'center' }]}>{$t(K + 'waiting_sub', 'We open your account only when the payment company has told our server.')}</Text></View>

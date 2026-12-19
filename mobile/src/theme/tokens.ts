@@ -50,3 +50,9 @@ export const T = {
 
 /** Text that sits on a surface that stays light in every theme (white sticker cards, light chips, lime): fixed dark ink, never themed. */
 export const INK_ON_LIGHT = '#0E1838';
+
+/** Redesign 19 Dec: one size dial for text and spacing that screens set by hand. vibeloop2 owns the number;
+ *  1 means no change. scripts/sizeSweep.py points hard-coded fontSize/padding at vfs()/vsp(). */
+export const SIZE_SCALE = { text: 1, space: 1 };
+export const vfs = (n: number) => Math.round(n * SIZE_SCALE.text * 2) / 2;
+export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);

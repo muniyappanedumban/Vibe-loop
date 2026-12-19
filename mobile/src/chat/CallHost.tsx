@@ -1,5 +1,6 @@
 // Where a 1:1 call lives when it can be made small or a second person can be answered (callMini, callWaiting; both OFF): above all pages, so going to a chat,
 // changing tabs or pressing Back never ends it. With both switches off nothing is here and calls are the ordinary page they were.
+import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect } from 'react';
 import { BackHandler, StyleSheet, Text, View, Pressable } from 'react-native';
@@ -43,7 +44,7 @@ function Second({ ev, running, more, group }: { ev: any; running?: string; more:
   const b = (title: string, onPress: () => void, kind: 'main' | 'soft' | 'red' = 'soft') => <Pressable accessibilityRole="button" onPress={onPress} style={[st.b, { backgroundColor: kind === 'main' ? '#fff' : kind === 'red' ? '#D91F3A' : 'rgba(255,255,255,.2)' }]}><Text style={{ color: kind === 'main' ? '#122A83' : '#fff', fontWeight: '800', textAlign: 'center' }}>{title}</Text></Pressable>;
   return <View accessibilityLiveRegion="assertive" style={st.card}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CAvatar name={name} h={ev.from?.hue ?? 190} size={42} />
-      <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>{`${name} ${$t('app.chat.CallHost.is_calling', 'is calling')}`}</Text><Text style={{ color: 'rgba(255,255,255,.85)' }}>{ev.media === 'video' ? $t('app.chat.CallHost.video', 'Video call') : $t('app.chat.CallHost.voice', 'Voice call')}</Text></View></View>
+      <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{`${name} ${$t('app.chat.CallHost.is_calling', 'is calling')}`}</Text><Text style={{ color: 'rgba(255,255,255,.85)' }}>{ev.media === 'video' ? $t('app.chat.CallHost.video', 'Video call') : $t('app.chat.CallHost.voice', 'Voice call')}</Text></View></View>
     {say ? <QuickWords who={ev.from} words={[$t('app.chat.CallHost.q_back', 'I am on a call, I will call you back'), $t('app.chat.CallHost.q_text', 'I am on a call, please send a message')]} onDone={no} />
       : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {running && !more ? <>{group ? null : b($t('app.chat.CallHost.hold', 'Hold and answer'), () => setLines(secondIn), 'main')}{b($t('app.chat.CallHost.end', 'End and answer'), swap)}</> : null}
@@ -51,6 +52,6 @@ function Second({ ev, running, more, group }: { ev: any; running?: string; more:
   </View>;
 }
 const st = liveSheet(() => StyleSheet.create({
-  card: { position: 'absolute', top: 56, left: 12, right: 12, zIndex: 9, gap: 12, padding: 14, borderRadius: 24, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, elevation: 14 },
-  b: { flexGrow: 1, flexBasis: '46%', minHeight: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  card: { position: 'absolute', top: 56, left: 12, right: 12, zIndex: 9, gap: 12, padding: vsp(14), borderRadius: 24, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 18, elevation: 14 },
+  b: { flexGrow: 1, flexBasis: '46%', minHeight: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) },
 }));

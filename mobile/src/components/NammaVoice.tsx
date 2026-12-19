@@ -2,6 +2,7 @@
 // Pick a language: public audio Drops tagged with it (GET /namma-voice), played with the audio Drop player. Record a short voice
 // (the voice-note recorder, up to limits.nammaVoiceMaxSec), post it as an audio Drop (POST /posts kind "audio") and tag it (POST /namma-voice/tag).
 // Nothing at all while OFF.
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig, useLimit } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
@@ -50,15 +51,15 @@ export function NammaVoice() {
         {nammaLangs(st.langs).map(l => <Chip key={l.code} label={l.name} active={lang === l.code} onPress={() => pick(l.code)} />)}
       </ScrollView>
       {lang ? (
-        <View style={{ marginTop: S.sm, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingBottom: 8 }}>
-          <Pressable accessibilityRole="button" disabled={busy} onPress={() => (rec.on ? rec.stop(true) : rec.start())} style={{ margin: 12, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, alignSelf: 'flex-start', backgroundColor: rec.on ? C.pinkSoft : C.violetSoft }}>
+        <View style={{ marginTop: S.sm, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingBottom: vsp(8) }}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => (rec.on ? rec.stop(true) : rec.start())} style={{ margin: 12, paddingVertical: vsp(8), paddingHorizontal: vsp(14), borderRadius: 18, alignSelf: 'flex-start', backgroundColor: rec.on ? C.pinkSoft : C.violetSoft }}>
             <Text style={{ color: rec.on ? C.pink : C.violet, fontWeight: '700' }}>{busy ? $t("app.components.NammaVoice.posting", "Posting…") : rec.on ? $t("app.components.NammaVoice.stop", "Stop and post") : $t("app.components.NammaVoice.record", "Record your voice (up to {n}s)").replace('{n}', String(maxSec))}</Text>
           </Pressable>
           {st.items.map(p => p.mediaUrl ? <AudioPost key={p.id} url={p.mediaUrl} text={p.text} durationSec={p.durationSec} /> : null)}
-          {!st.loading && !st.err && !st.items.length ? <Text style={[T.small, { padding: 12 }]}>{$t("app.components.NammaVoice.empty", "No voices in this language yet. Be the first.")}</Text> : null}
-          {st.err ? <Text style={[T.small, { padding: 12, color: C.inkSoft }]}>{st.err}</Text> : null}
-          {st.loading ? <Text style={[T.small, { padding: 12 }]}>{$t("app.components.NammaVoice.loading", "Loading…")}</Text> : null}
-          {st.next && !st.loading ? <Pressable accessibilityRole="button" onPress={() => load(lang, st.next)} style={{ padding: 12, alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.NammaVoice.more", "More")}</Text></Pressable> : null}
+          {!st.loading && !st.err && !st.items.length ? <Text style={[T.small, { padding: vsp(12) }]}>{$t("app.components.NammaVoice.empty", "No voices in this language yet. Be the first.")}</Text> : null}
+          {st.err ? <Text style={[T.small, { padding: vsp(12), color: C.inkSoft }]}>{st.err}</Text> : null}
+          {st.loading ? <Text style={[T.small, { padding: vsp(12) }]}>{$t("app.components.NammaVoice.loading", "Loading…")}</Text> : null}
+          {st.next && !st.loading ? <Pressable accessibilityRole="button" onPress={() => load(lang, st.next)} style={{ padding: vsp(12), alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.NammaVoice.more", "More")}</Text></Pressable> : null}
         </View>) : null}
     </View>
   );

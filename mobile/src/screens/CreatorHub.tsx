@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
 import { Ev } from '../lib/motionEvent';
 import { EmptyArt } from '../components/EmptyArt';
@@ -66,7 +67,7 @@ export default function CreatorHub({ navigation }: any) {
         <Avatar name={st.user.name} hue={280} size={46} ring />
         <View style={{ flex: 1 }}>
           <Text style={T.small}>{tr(greetKey, greet)},</Text>
-          <Text style={[T.h3, { fontSize: 19 }]}>{st.user.name.split(' ')[0]} </Text>
+          <Text style={[T.h3, { fontSize: vfs(19) }]}>{st.user.name.split(' ')[0]} </Text>
         </View>
         <IconBtn name="search" label={$t("app.screens.CreatorHub.search", "Search")} onPress={() => navigation.navigate('Search')} />
         <IconBtn name="bell" label={$t("app.screens.CreatorHub.notifications", "Notifications")} badge={unread} onPress={() => navigation.navigate('Notifications')} />
@@ -77,16 +78,16 @@ export default function CreatorHub({ navigation }: any) {
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={s.liveDot} /><Text style={{ color: sky ? sky.c.onAccent : C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
+              <View style={s.liveDot} /><Text style={{ color: sky ? sky.c.onAccent : C.lime, fontWeight: '700', fontSize: vfs(12), letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>
               <View style={{ flex: 1 }} />{hero.demo ? <DemoTag /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 16 }}>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.6 }} numberOfLines={2}>{hero.title}</Text>
+                <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '700', letterSpacing: -0.6 }} numberOfLines={2}>{hero.title}</Text>
                 <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 6, fontWeight: '600' }}>{hero.members.length} {$t("app.screens.CreatorHub.members_opened", "members · opened")} {ago(hero.openedAt)}</Text>
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
                   {(['share', 'forme', 'work', 'skip'] as const).map(k => (
-                    <View key={k} style={s.vibeCount}><Vibe kind={k} size={22} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b?.[k] ?? 0}</Text></View>
+                    <View key={k} style={s.vibeCount}><Vibe kind={k} size={22} /><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{b?.[k] ?? 0}</Text></View>
                   ))}
                 </View>
               </View>
@@ -94,7 +95,7 @@ export default function CreatorHub({ navigation }: any) {
             </View>
             <View style={{ marginTop: 16 }}>
               <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.12)" />
-              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: vfs(12), fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
             </View>
           </LinearGradient>
         </Pressable>
@@ -106,7 +107,7 @@ export default function CreatorHub({ navigation }: any) {
         {quick.filter(q => on(q.route)).map(q => (
           <Pressable key={q.label} onPress={() => navigation.navigate(q.route)} style={{ flex: 1, alignItems: 'center' }} accessibilityRole="button" accessibilityLabel={q.label}>
             <LinearGradient colors={q.colors} style={s.quick}><Icon name={q.icon} size={24} color="#fff" /></LinearGradient>
-            <Text style={{ fontWeight: '700', fontSize: 12, marginTop: 6, color: C.ink }}><Lx s={q.label} /></Text>
+            <Text style={{ fontWeight: '700', fontSize: vfs(12), marginTop: 6, color: C.ink }}><Lx s={q.label} /></Text>
           </Pressable>
         ))}
       </View>
@@ -114,7 +115,7 @@ export default function CreatorHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.lg }}>
         {more.filter(m => on(m.route) && (!m.route.startsWith('__') || hushShown())).map(m => (
           <Pressable key={m.label} onPress={() => (m.route === '__chat' ? switchModule(navigation, 'chat') : m.route === '__hoods' ? switchModule(navigation, 'chat', { screen: 'ChatMain' }) : navigation.navigate(m.route))} style={s.more} accessibilityRole="button" accessibilityLabel={m.label}>
-            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: 11, color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
+            <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: vfs(11), color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
       </View>
 
@@ -143,8 +144,8 @@ export default function CreatorHub({ navigation }: any) {
             return (
               <Pressable accessibilityRole="button" key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
                 <Thumb hue={d.hue} w={132} h={196} label={d.title}>
-                  <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{d.version}</Text></View>
-                  <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: onSpark(C.ink) }}>{v ?? '—'}</Text></View>
+                  <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(11) }}>{d.version}</Text></View>
+                  <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: vfs(12), color: onSpark(C.ink) }}>{v ?? '—'}</Text></View>
                 </Thumb>
               </Pressable>
             );
@@ -172,14 +173,14 @@ export default function CreatorHub({ navigation }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  hero: { borderRadius: 30, padding: 20, overflow: 'hidden' },
+  hero: { borderRadius: 30, padding: vsp(20), overflow: 'hidden' },
   heroGlow: { position: 'absolute', right: -60, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: C.pink, opacity: 0.25 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: sparkOnHero(C.lime) },
-  vibeCount: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingRight: 9, paddingLeft: 3, paddingVertical: 3 },
+  vibeCount: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingRight: vsp(9), paddingLeft: vsp(3), paddingVertical: vsp(3) },
   quick: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pendIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  thumbTop: { position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(18,15,36,0.5)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
-  thumbScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.lime, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  more: { width: '23%', alignItems: 'center', paddingVertical: 10, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  thumbTop: { position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(18,15,36,0.5)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(3) },
+  thumbScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.lime, borderRadius: 10, paddingHorizontal: vsp(8), paddingVertical: vsp(3) },
+  more: { width: '23%', alignItems: 'center', paddingVertical: vsp(10), borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   ai: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 }));

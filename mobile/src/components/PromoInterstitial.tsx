@@ -2,6 +2,7 @@
 // after Home is on screen. Skippable after skipAfterSec with a visible countdown; non-skippable only if the server
 // enables it (owner: ≤6 s, ≤2/day — server-enforced) and the app still caps it at 6 s. Never: in Hush, for teens,
 // over calls/sign-in/payments/security screens, or when the kill switch is on. Always labelled.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -57,7 +58,7 @@ export function PromoInterstitial() {
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (it.media!.kind === 'video' ? <VideoClip uri={media} h={9999} sound active /> : <Image source={{ uri: media }} style={{ flex: 1 }} resizeMode="cover" />) : null}
         <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontSize: 11, fontWeight: '800', color: '#111' }}>{label.toUpperCase()}{it.brand?.name && !label.toLowerCase().includes(it.brand.name.toLowerCase()) ? ` · ${it.brand.name}` : ''}</Text></View>
+          <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(4) }}><Text style={{ fontSize: vfs(11), fontWeight: '800', color: '#111' }}>{label.toUpperCase()}{it.brand?.name && !label.toLowerCase().includes(it.brand.name.toLowerCase()) ? ` · ${it.brand.name}` : ''}</Text></View>
           <View style={{ flex: 1 }} />
           {it.skippable ? (left > 0
             ? <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>{$t("app.components.PromoInterstitial.skip_in", "Skip in")} {left}</Text></View>
@@ -65,14 +66,14 @@ export function PromoInterstitial() {
             : <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>{$t("app.components.PromoInterstitial.ad", "Ad ·")} {left}s</Text></View>}
         </View>
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: 48 }}>
-          {it.title ? <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{it.title}</Text> : null}
-          {it.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 6, fontSize: 15 }}>{it.text}</Text> : null}
+          {it.title ? <Text style={{ color: '#fff', fontSize: vfs(24), fontWeight: '800' }}>{it.title}</Text> : null}
+          {it.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', marginTop: 6, fontSize: vfs(15) }}>{it.text}</Text> : null}
           {it.cta ? <Btn title={it.cta.label} style={{ marginTop: 14 }} onPress={() => close('click')} /> : null}
         </View>
       </View>
     </MoModal>
   );
 }
-const pill = { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 } as const;
+const pill = { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) } as const;
 const pillT = { color: '#fff', fontWeight: '700' } as const;
 function useTeen() { const { useChat } = require('../chat/useChat'); return useChat((s: any) => !!s.profile?.teen); }

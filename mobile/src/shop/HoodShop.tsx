@@ -1,4 +1,5 @@
 // Products on a Hood's board (server: shop_hoods.py; shop + shopHoods + townBoard, OFF). The Hood's admins say who may show products; a store takes its own away.
+import { vsp } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
 import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -24,7 +25,7 @@ export function HoodProductCard({ p, onTake }: { p: HoodProduct; onTake?: () => 
     {src ? <Image source={{ uri: src }} style={{ width: 56, height: 56, borderRadius: 10 }} accessible={false} /> : null}
     <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }} numberOfLines={2}>{p.title}</Text><Text style={ct.small} numberOfLines={1}>{[p.price.display, p.store?.name].filter(Boolean).join(', ')}</Text></View>
     <Text style={{ color: CC.ink, fontWeight: '800' }}>{$t(K + 'see', 'See it')}</Text></Pressable>
-    {p.mine && onTake ? <Pressable accessibilityRole="button" hitSlop={10} onPress={onTake} style={{ paddingVertical: 6 }}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t(K + 'take', 'Take my product away')}</Text></Pressable> : null}</View>;
+    {p.mine && onTake ? <Pressable accessibilityRole="button" hitSlop={10} onPress={onTake} style={{ paddingVertical: vsp(6) }}><Text style={{ color: CC.inkSoft, fontWeight: '700' }}>{$t(K + 'take', 'Take my product away')}</Text></Pressable> : null}</View>;
 }
 
 /** Under the board: "Show a product" for a store, and the two choices of the Hood's admins. */

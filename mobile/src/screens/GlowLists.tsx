@@ -1,5 +1,6 @@
 // Glow gaps batch 1 (tab vibeloop7; server backend/app/glow_lists.py). Festival Flow, Foodie Streets, Most Saved / Discussed and
 // look search. Each reads its own switch with === true; the state is the one the person picks here, never their position.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
@@ -71,7 +72,7 @@ function ComingUp({ st }: { st: string }) {
   if (!rows) return null;
   return <View style={{ marginTop: S.lg }}>
     <Text accessibilityRole="header" style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.GlowLists.coming_up", "Coming up")}</Text>
-    {rows.length ? rows.map(r => <View key={r.key} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}>
+    {rows.length ? rows.map(r => <View key={r.key} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(8) }}>
       <Text style={T.body}>{r.name}</Text>
       <Text style={T.small}>{r.now ? $t("app.screens.GlowLists.on_now", "On now") : `${day(r.startAt)} – ${day(r.endAt)}`}</Text></View>)
       : <Text style={T.small}>{$t("app.screens.GlowLists.no_festivals_coming", "No festivals in the next 90 days.")}</Text>}

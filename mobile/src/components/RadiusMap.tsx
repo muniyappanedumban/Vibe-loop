@@ -1,5 +1,6 @@
 // Ads: the chosen place and its circle on the admin's map background (the same one the Ads website and VibeMap use).
 // No background chosen by the admin: nothing is drawn, the place and km stay as words. Nothing here asks for the person's location.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Image, PanResponder, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function RadiusMap({ at, km, bg, onPull, limits }: { at: { lat: number; l
       {w ? <View pointerEvents="none" style={{ position: 'absolute', left: w / 2 - f.r, top: H / 2 - f.r, width: f.r * 2, height: f.r * 2, borderRadius: f.r, borderWidth: 2, borderColor: C.violet, backgroundColor: C.violet + '26' }} /> : null}
       {w ? <View pointerEvents="none" style={{ position: 'absolute', left: w / 2 - 5, top: H / 2 - 5, width: 10, height: 10, borderRadius: 5, backgroundColor: C.violet, borderWidth: 2, borderColor: C.surface }} /> : null}
       {w && onPull && f.r < w / 2 ? <View pointerEvents="none" style={{ position: 'absolute', left: w / 2 + f.r - 11, top: H / 2 - 11, width: 22, height: 22, borderRadius: 11, backgroundColor: C.surface, borderWidth: 3, borderColor: C.violet }} /> : null}
-      {bg.credit ? <Text pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: C.ink, backgroundColor: C.surface + 'CC', paddingHorizontal: 4, borderRadius: 4 }}>{bg.credit}</Text> : null}
+      {bg.credit ? <Text pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'CC', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
     </View>
   );
 }

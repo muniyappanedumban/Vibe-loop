@@ -1,6 +1,7 @@
 // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up open on the mobile number. One question a step:
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
+import { vfs } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -166,20 +167,20 @@ const st = liveSheet(() => StyleSheet.create({
   backB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dots: { flex: 1, flexDirection: 'row', gap: 5 },
   dot: { height: 4, borderRadius: 4 },
-  h1: { fontSize: 28, lineHeight: 36, fontWeight: '800' },
-  sub: { fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 13, lineHeight: 18 },
-  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, fontSize: 18, fontWeight: '600' },
-  inputT: { fontSize: 18, fontWeight: '700' },
+  h1: { fontSize: vfs(28), lineHeight: 36, fontWeight: '800' },
+  sub: { fontSize: vfs(15), lineHeight: 22 },
+  small: { fontSize: vfs(13), lineHeight: 18 },
+  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, fontSize: vfs(18), fontWeight: '600' },
+  inputT: { fontSize: vfs(18), fontWeight: '700' },
   phoneRow: { flexDirection: 'row', gap: S.sm },
   cc: { minHeight: 52, paddingHorizontal: S.md, borderRadius: R.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   boxes: { flexDirection: 'row', gap: S.sm },
   box: { flex: 1, height: 56, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
-  boxT: { fontSize: 22, fontWeight: '800' },
+  boxT: { fontSize: vfs(22), fontWeight: '800' },
   demo: { flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md, borderRadius: R.md, borderWidth: 1 },
   use: { borderWidth: 1, borderRadius: 999, paddingHorizontal: S.md, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   link: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   cta: { minHeight: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  ctaT: { fontSize: 16, fontWeight: '800' },
+  ctaT: { fontSize: vfs(16), fontWeight: '800' },
   tick: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
 }));

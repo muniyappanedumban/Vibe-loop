@@ -1,3 +1,4 @@
+import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
 import { useSwitch } from '../lib/config';
 import { t as $t } from '../lib/config';
@@ -60,7 +61,7 @@ function BlinkChainScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {i + 1} {$t("app.screens.Chains.of", "of")} {chain.frames.length} · {ago(f.at)}</Text></View>
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {i + 1} {$t("app.screens.Chains.of", "of")} {chain.frames.length} · {ago(f.at)}</Text></View>
           <IconBtn dark name="close" label={$t("app.screens.Chains.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
@@ -175,7 +176,7 @@ export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial,
   return (
     <View>
       <Pressable onPress={touch} accessibilityLabel={own.tapPause && steer ? $t('app.screens.Chains.double_tap_pause', 'Double tap the video to pause it for everyone') : $t('app.screens.Chains.double_tap', 'Double tap the video to react')} style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} pointerEvents="none" style={{ width: '100%', height: compact ? 300 : 400 }} contentFit="contain" nativeControls={false} />
-        {shown ? <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View> : null}</Pressable>
+        {shown ? <View pointerEvents="none" style={{ position: 'absolute', left: S.sm, top: S.sm, backgroundColor: 'rgba(0,0,0,.6)', borderRadius: R.sm, paddingHorizontal: S.sm, paddingVertical: S.xs }}><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{`${look.ok ? $t('app.screens.Chains.in_step', 'In step') : $t('app.screens.Chains.catching_up', 'Catching up')} · ${clock(look.pos)}`}</Text></View> : null}</Pressable>
       {steer ? hides && !shown ? null : <View style={hides ? { position: 'absolute', left: 0, right: 0, bottom: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18 } : { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }} pointerEvents="box-none">
         <IconBtn dark={hides} name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => { setBars(true); jump(-10); }} />
         <IconBtn dark={hides} name={look.playing ? 'pause' : 'play'} label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
@@ -215,6 +216,6 @@ export function Personas({ navigation }: any) {
 
 const st = liveSheet(() => StyleSheet.create({
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
-  center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
+  center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: vfs(28), fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   bottom: { position: 'absolute', left: 20, right: 20 },
 }));

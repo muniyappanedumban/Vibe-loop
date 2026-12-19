@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { LAYOUT_MS } from '../theme/motionTokens';
 // One shared section format for long screens in Glow, Hush and chats (owner 30 Nov). Grown from Blueprint's ExpandB.
 // Header row (whole row tappable, 44 pt): title left, count/value right, chevron down when closed and up when open.
@@ -34,11 +35,11 @@ export function CollapsibleSection({ screen, id, index, title: given, own, summa
   const ink = hush ? CC.ink : C.ink; const soft = hush ? CC.inkSoft : C.inkSoft;
   return (
     <View ref={box} collapsable={false} style={{ marginBottom: 12 }}>
-      {forced ? <View accessibilityRole="header" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 8 }}>
+      {forced ? <View accessibilityRole="header" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(4), paddingVertical: vsp(10), gap: 8 }}>
         <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={2}>{title}</Text>
         {summary != null ? <Text style={[T.small, { color: soft }]} numberOfLines={1}>{summary}</Text> : null}
       </View> : <Pressable onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}${summary != null ? `, ${summary}` : ''}`}
-        hitSlop={4} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingVertical: 10, gap: 8 }}>
+        hitSlop={4} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(4), paddingVertical: vsp(10), gap: 8 }}>
         <Text style={[T.h3, { flex: 1, color: ink }]} numberOfLines={2}>{title}</Text>
         {summary != null ? <Text style={[T.small, { color: soft }]} numberOfLines={1}>{summary}</Text> : null}
         <View style={{ transform: [{ rotate: chevronTurn(open) }] }}><Icon name="chevron" size={18} color={soft} /></View>
@@ -54,7 +55,7 @@ export function SectionsToolbar({ screen, hush }: { screen: string; hush?: boole
   if (ids.length < 3) return null;
   const allOpen = ids.every(id => openState(m, account, screen, id, seen![id].index, cfg));
   return <Pressable onPress={() => { if (!rm) LayoutAnimation.configureNext(LayoutAnimation.create(LAYOUT_MS, 'easeInEaseOut', 'opacity')); setAll(screen, !allOpen); }} accessibilityRole="button"
-    style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
+    style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(4) }}>
     <Text style={{ color: hush ? CC.teal : C.violet, fontWeight: '700' }}>{allOpen ? 'Collapse all' : 'Expand all'}</Text>
   </Pressable>;
 }

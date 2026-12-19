@@ -1,5 +1,6 @@
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
 // Papers go through the trust vault (MyTrustDoc). Nothing here takes money. 112 is the phone's own call.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -272,5 +273,5 @@ export function DriverPlaceHost() {
       try { const at: At | null = await here(); if (!at || !live) { if (live) setSends(false); return; } let any = false; for (const id of ids.split(',')) { const r = await call<{ live: boolean }>('PUT', id, at).catch(() => null); if (r?.live) any = true; } if (live) setSends(any); } finally { busy = false; } };
     send(); const t = setInterval(send, 20_000); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { live = false; clearInterval(t); a.remove(); }; }, [on, ids]);
   if (!on || !ids || !sends) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: vsp(14), paddingVertical: vsp(6), maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
 }

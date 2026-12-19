@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 import type { Place } from '../lib/nearScreen';
 import { liveSheet } from '../theme/liveSheet';
@@ -172,8 +173,8 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
       {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} chipStyle={sideTop != null ? { right: 'auto', left: 14, top: ctlTop, height: 36, borderRadius: 18, minWidth: 44 } : undefined} onTap={flick.onTap} plain={flick.plain} clean={flick.clean} /> : null}
       {once || flick?.clean || !active || !untouched(edit, lens) ? null : <Look360 uri={uri} kind="video" side={side} player={player} style={seek ? { bottom: (seekBottom ?? 60) + 60 } : sound ? { bottom: undefined, top: 150 } : null} />}
       {sound && !flick?.clean && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
-        accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }, ctlLeft != null && { left: ctlLeft, right: undefined }, sideTop != null && { top: ctlTop, left: 14 + 52 + 56 }]}>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
+        accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: vsp(10) }, ctlLeft != null && { left: ctlLeft, right: undefined }, sideTop != null && { top: ctlTop, left: 14 + 52 + 56 }]}>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
       {sideTop != null ? flick?.clean ? null : <SideVolume player={player} muted={muted} onMute={toggle} most={Math.min(1, vol / 100)} bar={barOn} style={{ left: 14, top: sideTop }} /> : (sound || localSound) && !flick?.clean ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }, ctlLeft != null && { left: ctlLeft, right: undefined }]}>
         <Ev motionKey="glow.mute_toggle" kind="pop" when={sound && !once && !seek} trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Ev></Pressable> : null}
     </View>
@@ -181,10 +182,10 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
 }
 const s = liveSheet(() => StyleSheet.create({
   fill: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },
-  fitBtn: { position: 'absolute', left: 14, bottom: 150, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }, fitTxt: { color: '#fff', fontWeight: '700', fontSize: 13 },   // a browser's <video> keeps its own size unless it is given one
+  fitBtn: { position: 'absolute', left: 14, bottom: 150, paddingHorizontal: vsp(12), paddingVertical: vsp(6), borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }, fitTxt: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },   // a browser's <video> keeps its own size unless it is given one
   snd: { position: 'absolute', right: 14, top: 64, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 }, resume: { position: 'absolute', top: 16, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18 }, resumeT: { color: '#fff', fontWeight: '700', fontSize: 14 }, altT: { color: 'rgba(255,255,255,0.8)', fontWeight: '500', fontSize: 13, marginTop: 2 },
-  pop: { backgroundColor: '#2FB67C', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: 20 },
-  clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  neon: { paddingHorizontal: 8 }, neonT: { color: '#fff', fontWeight: '700', fontSize: 22, textShadowColor: '#FF3D9A', textShadowRadius: 12 },
+  capWrap: { position: 'absolute', left: 16, right: 16, bottom: 70 }, resume: { position: 'absolute', top: 16, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 18 }, resumeT: { color: '#fff', fontWeight: '700', fontSize: vfs(14) }, altT: { color: 'rgba(255,255,255,0.8)', fontWeight: '500', fontSize: vfs(13), marginTop: 2 },
+  pop: { backgroundColor: '#2FB67C', paddingHorizontal: vsp(12), paddingVertical: vsp(6), borderRadius: 10, transform: [{ rotate: '-2deg' }] }, popT: { color: '#0E1838', fontWeight: '700', fontSize: vfs(20) },
+  clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(12), paddingVertical: vsp(6), borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: vfs(17) },
+  neon: { paddingHorizontal: vsp(8) }, neonT: { color: '#fff', fontWeight: '700', fontSize: vfs(22), textShadowColor: '#FF3D9A', textShadowRadius: 12 },
 }));

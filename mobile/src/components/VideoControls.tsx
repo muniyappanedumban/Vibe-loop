@@ -1,5 +1,6 @@
 // LoopVib's own buttons on a full-screen video (owner, 15 Dec: Android's own bar looked like an outside player). One set for every page that plays one video:
 // play, 10 seconds back and forward, the bar, mute, speed. Slide up or down on the left for a darker or brighter picture, on the right for the volume.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -81,8 +82,8 @@ function Fade({ children }: { children: React.ReactNode }) {
   return <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: v }]}>{children}</Animated.View>;
 }
 const st = liveSheet(() => StyleSheet.create({
-  say: { position: 'absolute', top: '24%', alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(10,18,48,0.75)' },
+  say: { position: 'absolute', top: '24%', alignSelf: 'center', paddingHorizontal: vsp(16), paddingVertical: vsp(10), borderRadius: 14, backgroundColor: 'rgba(10,18,48,0.75)' },
   mid: { position: 'absolute', left: 0, right: 0, top: '42%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22 },
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingTop: 6, gap: 8, backgroundColor: 'rgba(10,18,48,0.6)' },
-  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: vsp(12), paddingTop: vsp(6), gap: 8, backgroundColor: 'rgba(10,18,48,0.6)' },
+  pill: { minHeight: 44, paddingHorizontal: vsp(16), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
 }));

@@ -1,5 +1,6 @@
 // Local guide (owner yes 14 Dec 2026; off): food to try, tickets, timings, gates, permits, safety and where to book, for any state or district of India.
 // Only lines our staff checked, each with its source and the day. The person's place is asked for only on their tap, used for this answer, and not kept.
+import { vsp } from '../theme/tokens';
 import { t as $t, useFeature } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useState } from 'react';
@@ -16,7 +17,7 @@ const K = 'app.screens.LocalGuide.';
 const day = (n: number) => new Date(n).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 function Line({ f, at, first, onMap }: { f: Fact; at: number; first: boolean; onMap?: () => void }) {
   const g = f.gate && f.opens && f.closes ? gateNow(f.opens, f.closes, at) : null; const price = priceLine(f), months = monthLine(f.months);
-  return <View style={{ paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
+  return <View style={{ paddingVertical: vsp(12), borderTopWidth: first ? 0 : 1, borderTopColor: C.line }}>
     <View style={{ flexDirection: 'row', gap: 10 }}><Text style={[T.h3, { flex: 1 }]}>{f.title}</Text>{price ? <Text style={[T.h3, { maxWidth: '45%', textAlign: 'right' }]}>{price}</Text> : null}</View>
     {f.text ? <Text style={[T.body, { marginTop: 2 }]}>{f.text}</Text> : null}
     {f.opens && f.closes ? <Text style={[T.body, { marginTop: 2 }]}>{`${clock(f.opens)} ${$t(K + 'to', "to")} ${clock(f.closes)}`}</Text> : null}
@@ -49,7 +50,7 @@ export function LocalGuide({ route, navigation }: any) {
       {any ? <Chip icon="globe" label={$t(K + 'all_india', "All India")} onPress={() => go({})} /> : null}{d ? <Chip icon="layers" label={$t(K + 'district', "Choose a district")} active={pick} onPress={() => setPick(!pick)} /> : null}</View>
     <LoadState loading={(any ? !d : !all) && !err} err={err} onRetry={load} />
     {!any && all && !all.states.length ? <Card><Text style={T.body}>{$t(K + 'no_places', "The list of states isn't loaded yet. Please try again later.")}</Text></Card> : null}
-    {!any && all?.states.length ? <Card style={{ paddingVertical: 4 }}>{all.states.map(s => <Row key={s.code} icon="globe" title={s.name} sub={s.lines ? `${s.lines} ${s.lines === 1 ? $t(K + 'line', "checked line") : $t(K + 'lines', "checked lines")}` : undefined} onPress={() => go({ state: s.code })} />)}</Card> : null}
+    {!any && all?.states.length ? <Card style={{ paddingVertical: vsp(4) }}>{all.states.map(s => <Row key={s.code} icon="globe" title={s.name} sub={s.lines ? `${s.lines} ${s.lines === 1 ? $t(K + 'line', "checked line") : $t(K + 'lines', "checked lines")}` : undefined} onPress={() => go({ state: s.code })} />)}</Card> : null}
     {any && d ? <>
       {styleOn ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Btn small kind="ghost" icon="user" title={$t(K + 'wear', "What to wear here")} onPress={() => navigation.navigate('MyStyle', { state: d.state.code })} /></View> : null}
       {pick ? <Card style={{ marginBottom: S.md }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{d.district ? <Chip label={`${$t(K + 'whole', "All of")} ${d.state.name}`} onPress={() => go({ state: d.state.code })} /> : null}{d.districts.map(x => <Chip key={x.id} label={x.name} active={x.id === d.district?.id} onPress={() => go({ district: x.id })} />)}</View></Card> : null}

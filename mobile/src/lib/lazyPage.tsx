@@ -2,6 +2,7 @@
 // While it comes: a calm empty page in the colours of the look, a small wheel only when it takes longer. If it can't come (no internet, or
 // the site was renewed meanwhile) it says so and offers "Try again". Once fetched it is drawn at once, like any page.
 // On a good connection the other pages are fetched quietly afterwards, so they still open when the internet goes away.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { C } from '../theme/tokens';
@@ -34,9 +35,9 @@ export function lazyPage(load: Loader, name: string, inline = false): React.Comp
     if (Page) return <Page {...p} />;
     if (inline) return null;      // a part of a page that is already there: it appears when it has come
     const again = () => { if (tries > 1 && Platform.OS === 'web' && (globalThis as any).navigator?.onLine !== false) (globalThis as any).location?.reload(); else setN(x => x + 1); };      // twice in vain while online: the site is newer than this page
-    const b = (label: string, go: () => void) => <Pressable onPress={go} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: 18, borderRadius: 22, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.ink, fontWeight: '700', fontSize: 15 }}>{label}</Text></Pressable>;
-    return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
-      {bad ? <><Text accessibilityLiveRegion="polite" style={{ color: C.ink, fontSize: 16, textAlign: 'center' }}>{$t('app.lib.lazyPage.failed', 'This page didn’t load. Check your internet connection and try again.')}</Text>
+    const b = (label: string, go: () => void) => <Pressable onPress={go} accessibilityRole="button" style={{ minHeight: 44, paddingHorizontal: vsp(18), borderRadius: 22, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.ink, fontWeight: '700', fontSize: vfs(15) }}>{label}</Text></Pressable>;
+    return <View style={{ flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', padding: vsp(24), gap: 12 }}>
+      {bad ? <><Text accessibilityLiveRegion="polite" style={{ color: C.ink, fontSize: vfs(16), textAlign: 'center' }}>{$t('app.lib.lazyPage.failed', 'This page didn’t load. Check your internet connection and try again.')}</Text>
         <View style={{ flexDirection: 'row', gap: 10 }}>{b($t('app.lib.lazyPage.again', 'Try again'), again)}{p.navigation?.canGoBack?.() ? b($t('app.lib.lazyPage.back', 'Back'), () => p.navigation.goBack()) : null}</View></>
         : slow ? <ActivityIndicator color={C.inkSoft} accessibilityLabel={$t('app.lib.lazyPage.loading', 'Loading')} /> : null}
     </View>;

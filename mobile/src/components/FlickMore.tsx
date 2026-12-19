@@ -1,6 +1,7 @@
 // R171 (vibeloop7, features.flicksMoreSheet, OFF): the "..." on a full-screen Flick opens one sheet with
 // Why am I seeing this, Interested, Not interested, Remix, Use as template, Playback speed and Report.
 // Every row uses a route that already exists; Use as template needs features.flicksTemplate (GET /posts/{id}/template).
+import { vsp } from '../theme/tokens';
 import { slotsOf } from '../lib/socialMore';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -98,7 +99,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
 const s = liveSheet(() => StyleSheet.create({
   btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
   sheet: { maxHeight: '70%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12), borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
   rowT: { color: C.ink, fontWeight: '600', flex: 1 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: C.line },
+  chip: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 16, borderWidth: 1, borderColor: C.line },
 }));

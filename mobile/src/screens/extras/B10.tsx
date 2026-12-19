@@ -1,3 +1,4 @@
+import { vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
@@ -226,7 +227,7 @@ export function CreatorPollsOf({ route }: any) {
 // ---------------- Compliment Cards ----------------
 type CardT = { id: string; template: string; templateLabel: string; message: string; status: 'pending' | 'shown' | 'hidden'; at: number; from: U; to: U; incoming: boolean; outgoing: boolean };
 const CARD_HUE: Record<string, string> = { sunbeam: '#FFF4D6', northstar: '#E6ECFF', wildflower: '#FDE8F1', anchor: '#E3F4EE', firefly: '#F3F9D2', compass: '#EFEAFE' };
-const CardFace = ({ c }: { c: CardT }) => <View style={{ backgroundColor: CARD_HUE[c.template] ?? C.violetSoft, borderRadius: 14, padding: 12, marginTop: 8 }}>
+const CardFace = ({ c }: { c: CardT }) => <View style={{ backgroundColor: CARD_HUE[c.template] ?? C.violetSoft, borderRadius: 14, padding: vsp(12), marginTop: 8 }}>
   <Text style={T.tiny}>{c.templateLabel.toUpperCase()}</Text><Text style={[T.body, { marginTop: 4 }]}>{c.message}</Text>
   <Text style={[T.small, { marginTop: 4 }]}>{c.incoming ? `from ${nm(c.from)}` : `to ${nm(c.to)}`} · {ago(c.at)}</Text></View>;
 export function ComplimentCards({ navigation }: any) {

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 // LoopVib's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
@@ -55,8 +56,8 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
   const hide = () => end.leave('promo', () => { if (p.version != null) track(p.id, p.version, 'hide'); setHidden(true); });
   const hideT = never ? $t('app.components.PromoSlot.not_interested', 'Not interested') : $t("app.components.PromoSlot.hide", "Hide");
   if (STRIPS.includes(placement)) return <View style={[s.strip, placement !== 'bottombar' && { marginBottom: 10 }]}>
-    <Pressable onPress={tap} disabled={!link} accessibilityRole={link ? 'link' : undefined} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={s.badgeT}>{badgeText(p.label, p.brand)}</Text><Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>{p.title}</Text></Pressable>
-    <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} style={[s.hide, { marginVertical: 0 }]}><Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>{hideT}</Text></Pressable></View>;
+    <Pressable onPress={tap} disabled={!link} accessibilityRole={link ? 'link' : undefined} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={s.badgeT}>{badgeText(p.label, p.brand)}</Text><Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: vfs(14) }}>{p.title}</Text></Pressable>
+    <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} style={[s.hide, { marginVertical: 0 }]}><Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: vfs(12) }}>{hideT}</Text></Pressable></View>;
   const media = L.look === 'card' && p.mediaUrl ? (p.mediaUrl.startsWith('/') ? useSession.getState().apiUrl + p.mediaUrl : p.mediaUrl) : null;
   return (
     <Leaving going={end.going.has('promo')}><Ev motionKey="glow.promo_banner" kind="slide"><View style={s.wrap}>
@@ -67,16 +68,16 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
         {link ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{link.label || 'Open'}</Text></Pressable> : null}
-        {p.note ? <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, marginTop: 8 }}>{p.note}</Text> : null}
+        {p.note ? <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: vfs(12), marginTop: 8 }}>{p.note}</Text> : null}
       </LinearGradient>
     </View></Ev></Leaving>
   );
 }
 const s = liveSheet(() => StyleSheet.create({
   hide: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -12 },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#22389F', borderRadius: 14, paddingLeft: 14, paddingRight: 8, paddingVertical: 4 },
-  wrap: { marginBottom: 14 }, card: { borderRadius: 20, padding: 16 },
-  badge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }, badgeT: { fontSize: 10, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.8 },
-  title: { color: '#fff', fontWeight: '700', fontSize: 18, marginTop: 10, letterSpacing: -0.3 }, body: { color: 'rgba(255,255,255,.75)', fontWeight: '600', marginTop: 4, lineHeight: 19 },
-  cta: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 18, paddingVertical: 10, marginTop: 12 },
+  strip: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#22389F', borderRadius: 14, paddingLeft: vsp(14), paddingRight: vsp(8), paddingVertical: vsp(4) },
+  wrap: { marginBottom: 14 }, card: { borderRadius: 20, padding: vsp(16) },
+  badge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(4) }, badgeT: { fontSize: vfs(10), fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.8 },
+  title: { color: '#fff', fontWeight: '700', fontSize: vfs(18), marginTop: 10, letterSpacing: -0.3 }, body: { color: 'rgba(255,255,255,.75)', fontWeight: '600', marginTop: 4, lineHeight: 19 },
+  cta: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: vsp(18), paddingVertical: vsp(10), marginTop: 12 },
 }));

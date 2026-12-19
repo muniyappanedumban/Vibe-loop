@@ -1,4 +1,5 @@
 // The plan of a store or a driver, its level, and the wallet for LoopVib's own fees (server: shop_pay.py, shop_banner_money.py). Prices come from the admin; nothing is paid before the whole sum was shown.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Screen, Header, Section, Tag, useToast } from '../components/UI';
@@ -32,7 +33,7 @@ export function ShopPlans({ route }: any) {
 
 const Cost = ({ c }: { c: PlanCost }) => <View style={{ marginTop: S.sm }}>{c.lines.filter(x => x.gross > 0).map(x => <Pair key={x.kind} name={FEE(x.kind)} n={x.gross} />)}
   <Pair strong name={$t(K + 'p_total', 'You pay')} n={c.total} />{c.tax ? <Text style={T.small}>{$t(K + 'p_gst', 'GST of {n} is inside.').replace('{n}', inr(c.tax))}</Text> : null}{c.backIfNo ? <Text style={T.small}>{$t(K + 'p_back', 'If we say no, {n} comes back to you.').replace('{n}', inr(c.backIfNo))}</Text> : null}</View>;
-const Pair = ({ name, n, strong }: { name: string; n: number; strong?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: 3 }}><Text style={[strong ? T.h3 : T.small, { flex: 1 }]}>{name}</Text><Text style={[strong ? T.h3 : T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{inr(n)}</Text></View>;
+const Pair = ({ name, n, strong }: { name: string; n: number; strong?: boolean }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={[strong ? T.h3 : T.small, { flex: 1 }]}>{name}</Text><Text style={[strong ? T.h3 : T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{inr(n)}</Text></View>;
 
 /** Started without paying: free days, or a whole sum of nothing. */
 const free = (o: PlanOffer): boolean => !!o.trialDays || (!o.cost.notSet.includes('plan') && o.cost.total === 0);

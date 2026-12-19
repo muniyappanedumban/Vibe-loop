@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
 import { Mo } from '../lib/motionKit';
 import { liveSheet } from '../theme/liveSheet';
@@ -51,15 +52,15 @@ export function LoopsScreen({ navigation }: any) {
         {list.map(l => {
           const sc = loopScore(l); const b = breakdown(l); const m = STATUS[l.status];
           return (
-            <Card key={l.id} onPress={() => navigation.navigate(l.status === 'archived' ? 'Archive' : 'LoopDetail', { id: l.id })} style={{ flexDirection: 'row', gap: 14, padding: 12 }}>
+            <Card key={l.id} onPress={() => navigation.navigate(l.status === 'archived' ? 'Archive' : 'LoopDetail', { id: l.id })} style={{ flexDirection: 'row', gap: 14, padding: vsp(12) }}>
               <Thumb hue={l.drafts[0].hue} w={narrow ? 64 : 86} h={narrow ? 96 : 118} radius={16} />
-              <View style={{ flex: 1, paddingVertical: 4 }}>
+              <View style={{ flex: 1, paddingVertical: vsp(4) }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
                   <View style={{ flex: 1 }}><Ev motionKey="glow.loop_progress" kind="slide"><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></Ev></View>
-                  <Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
+                  <Text style={{ fontWeight: '700', fontSize: vfs(12), color: C.ink }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
                 </View>
               </View>
               <ScoreRing score={sc} size={narrow ? 50 : 62} stroke={narrow ? 6 : 7} label="" />
@@ -93,7 +94,7 @@ export function NewLoop({ navigation, route }: any) {
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
       <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.decrease", "Decrease")}><Text style={s.stepTxt}>–</Text></Pressable>
-      <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center', color: C.ink }}>{v}</Text>
+      <Text style={{ fontWeight: '700', fontSize: vfs(22), minWidth: 44, textAlign: 'center', color: C.ink }}>{v}</Text>
       <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.increase", "Increase")}><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
@@ -189,8 +190,8 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: noGreen('#0D795C') }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
-              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: vfs(20), color: noGreen('#0D795C') }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: vfs(20), color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
         </Section>
@@ -265,11 +266,11 @@ export function FanReact({ navigation, route }: any) {
       <Screen style={{ backgroundColor: C.night }} background={<View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.night }]} />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <IconBtn name="back" dark label={$t("app.screens.Loops.back", "Back")} onPress={() => navigation.goBack()} />
-          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Loops.private_draft_fan_view", "Private draft · fan view")}</Text></View>
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: vfs(12) }}>{$t("app.screens.Loops.private_draft_fan_view", "Private draft · fan view")}</Text></View>
         </View>
         <Thumb hue={d.hue} w="100%" h={380} radius={30}>
           <View style={{ position: 'absolute', left: 16, right: 16, bottom: 18 }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, letterSpacing: -0.5 }}>{d.hook}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22), letterSpacing: -0.5 }}>{d.hook}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.75)', marginTop: 6, fontWeight: '600' }}>{d.caption || d.title} · {d.durationSec}s</Text>
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
@@ -282,18 +283,18 @@ export function FanReact({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
             <Pressable accessibilityRole="button" key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
-              <Vibe kind={k} size={40} /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center' }}>{VIBE_META[k].label}</Text>
+              <Vibe kind={k} size={40} /><Text style={{ color: '#fff', fontSize: vfs(11), fontWeight: '700', textAlign: 'center' }}>{VIBE_META[k].label}</Text>
             </Pressable>
           ))}
         </View>
-        {tallyOn && mine && (l.reactions ?? []).some((r: any) => r.version === d.version && (r.mine === true || r.memberId === mine)) ? <Mo motionKey="glow.r72_loops_lifereel_fan_vote_tally" trigger={(l.reactions ?? []).length} style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => <Text key={k} style={{ flex: 1, color: '#fff', fontSize: 12, textAlign: 'center' }}>{(l.reactions ?? []).filter((r: any) => r.version === d.version && r.kind === k).length}</Text>)}</Mo> : null}
+        {tallyOn && mine && (l.reactions ?? []).some((r: any) => r.version === d.version && (r.mine === true || r.memberId === mine)) ? <Mo motionKey="glow.r72_loops_lifereel_fan_vote_tally" trigger={(l.reactions ?? []).length} style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => <Text key={k} style={{ flex: 1, color: '#fff', fontSize: vfs(12), textAlign: 'center' }}>{(l.reactions ?? []).filter((r: any) => r.version === d.version && r.kind === k).length}</Text>)}</Mo> : null}
         <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline placeholderTextColor="rgba(255,255,255,0.7)" style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>
         </View>
         {extras && mine ? <Btn small kind="ghost" title={$t("app.screens.Loops.member_tools", "My note, questions, leave")} style={{ marginBottom: 14 }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
         {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.this_is_what_your_members_see_they_react", "This is what your members see. They react in their own app: nobody can react for them.")}</Text> : may !== 'yes' ? <Text style={{ color: '#fff', fontWeight: '700' }}>{may === 'done' ? 'You already reacted to this version.' : 'This Loop is locked: reactions are closed.'}</Text> : <Btn title={busy ? 'Sending…' : 'Send reaction'} icon="send" kind="lime" disabled={busy} onPress={submit} />}
-        {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.anonymous_your_name_and_picture_aren_t_s", "Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.")}</Text> : null}
+        {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: vfs(11), marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.anonymous_your_name_and_picture_aren_t_s", "Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.")}</Text> : null}
       </Screen>
       {toast}
     </View>
@@ -342,19 +343,19 @@ export function Archive({ navigation }: any) {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginBottom: S.lg },
+  tip: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: vsp(14), borderRadius: R.md, marginBottom: S.lg },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   stepBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
-  stepTxt: { fontSize: 20, fontWeight: '700', color: skylineOn() ? C.ink : C.violet },
-  dark: { borderRadius: 30, padding: 18 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  pillT: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  vScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.surface, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
+  stepTxt: { fontSize: vfs(20), fontWeight: '700', color: skylineOn() ? C.ink : C.violet },
+  dark: { borderRadius: 30, padding: vsp(18) },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(7) },
+  pillT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
+  vScore: { position: 'absolute', top: 10, right: 10, backgroundColor: C.surface, borderRadius: 10, paddingHorizontal: vsp(9), paddingVertical: vsp(4) },
   sel: { ...StyleSheet.absoluteFill as object, borderWidth: 3, borderColor: C.lime, borderRadius: R.md },
-  sent: { flex: 1, borderRadius: 18, padding: 12 },
-  react: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 20, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: C.line },
+  sent: { flex: 1, borderRadius: 18, padding: vsp(12) },
+  react: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.surface, borderRadius: 20, padding: vsp(12), marginBottom: 8, borderWidth: 1, borderColor: C.line },
   playBtn: { position: 'absolute', top: '42%', alignSelf: 'center', width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  abSwitch: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, padding: 4, gap: 4 },
+  abSwitch: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, padding: vsp(4), gap: 4 },
   abBtn: { width: 34, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  vibeBtn: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 12, borderRadius: 20, borderWidth: 1.5, borderColor: '#2E2752', backgroundColor: '#1A1533' },
+  vibeBtn: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: vsp(12), borderRadius: 20, borderWidth: 1.5, borderColor: '#2E2752', backgroundColor: '#1A1533' },
 }));

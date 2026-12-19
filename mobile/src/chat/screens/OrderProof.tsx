@@ -1,5 +1,6 @@
 // Packing photos of a chat order (server: backend/app/shop_proof.py; switch orderProof, OFF). The shop checks, photographs and tells the buyer in one tap;
 // the buyer says if it is right, in the chat or here. Both see every step with its time.
+import { vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -25,7 +26,7 @@ function Photos({ urls, word, size = 84 }: { urls: (string | null)[]; word: stri
   const { open, viewer } = useMediaViewer('hush'); const box = { width: size, height: size, borderRadius: 12 };
   return <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{urls.map((u, i) => u
     ? <Pressable key={i} accessibilityRole="imagebutton" accessibilityLabel={$t('app.chat.Proof.photo', '{step}, photo {n}').replace('{step}', word).replace('{n}', String(i + 1))} onPress={() => open({ uri: mediaUri(u) ?? u, kind: 'image' } as any)}><Image source={{ uri: mediaUri(u) ?? u }} style={box} /></Pressable>
-    : <View key={i} style={[box, { backgroundColor: CC.line, alignItems: 'center', justifyContent: 'center', padding: 6 }]}><Text style={[ct.small, { textAlign: 'center' }]}>{$t('app.chat.Proof.checking', 'Being checked')}</Text></View>)}</View>{viewer}</>;
+    : <View key={i} style={[box, { backgroundColor: CC.line, alignItems: 'center', justifyContent: 'center', padding: vsp(6) }]}><Text style={[ct.small, { textAlign: 'center' }]}>{$t('app.chat.Proof.checking', 'Being checked')}</Text></View>)}</View>{viewer}</>;
 }
 
 /** The buyer's answer: right, or not right and why. */

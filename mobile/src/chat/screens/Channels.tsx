@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -130,14 +131,14 @@ export function Channel({ navigation, route }: any) {
         {!c.public && !c.subscribed && !c.mine ? <Text style={ct.small}>{$t("app.chat.screens.Channels.subscribe_to_read_this_private_channel", "Subscribe to read this private channel.")}</Text> : null}
         {posts.map(p => (
           <CCard key={p.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 22 }}>{p.text}</Text>
+            <Text style={{ color: CC.ink, fontSize: vfs(15), lineHeight: 22 }}>{p.text}</Text>
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} tint={CC.tealSoft} edge={CC.teal} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
                 {p.reactions[k] ? <Text style={ct.small}>{p.reactions[k]}</Text> : null}</View>)
               : EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
-              {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: 6 }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
+              {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: vsp(6) }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
             </View>
           </CCard>
         ))}

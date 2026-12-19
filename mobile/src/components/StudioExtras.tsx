@@ -1,5 +1,6 @@
 // Creator Studio: name bars, arrows and the progress bar, how captions come, following a face or thing, and the film's cover, pictures a second, sound and
 // file kind (features.studioProjects and its parts, OFF). All of it is saved in the project; the server makes it (backend/app/studio_render.py).
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -30,7 +31,7 @@ export function StudioBars({ p, t, all, edit, open }: { p: E.Project; t: number;
     {open ? <><Field label={w('name', 'Name')} value={name} onChangeText={setName} maxLength={60} /><Field label={w('line', 'Small line under it (optional)')} value={line} onChangeText={setLine} maxLength={80} />
       <View style={wrap}><Btn small icon="user" title={w('put_name', 'Put the name on')} disabled={!name.trim() || end} onPress={() => { put({ kind: 'name', value: name.trim(), line: line.trim(), x: 0.5, y: 0.72, side: 'left', color: BARS[0], scale: 1 }); setName(''); setLine(''); }} />
         <Btn small kind="ghost" icon="plus" title={w('put_arrow', 'Put an arrow on')} disabled={end} onPress={() => put({ kind: 'point', value: '', x: 0.5, y: 0.45, from: 'bottom', color: '#FFD500', scale: 1 })} /></View></> : null}
-    {xs.map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: 8 }}><Text style={T.body}>{x.layer.kind === 'name' ? x.layer.value : w('arrow', 'Arrow')}  <Text style={T.small}>{E.clock(x.at)}</Text></Text>
+    {xs.map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: vsp(8) }}><Text style={T.body}>{x.layer.kind === 'name' ? x.layer.value : w('arrow', 'Arrow')}  <Text style={T.small}>{E.clock(x.at)}</Text></Text>
       {x.layer.kind === 'point' ? <><Field label={w('word', 'Word at the arrow (optional)')} value={x.layer.value ?? ''} maxLength={60} onChangeText={v => set(x, { value: v }, 'v')} />
         <Choices options={[{ key: 'bottom', label: w('up', 'Points up') }, { key: 'top', label: w('down', 'Points down') }, { key: 'left', label: w('right', 'Points right') }, { key: 'right', label: w('left', 'Points left') }]} value={x.layer.from ?? 'bottom'} onChange={v => set(x, { from: v })} />
         <LevelBar label={w('across', 'Left to right')} value={Math.round((x.layer.x ?? 0.5) * 100)} onChange={v => set(x, { x: v / 100 }, 'x')} /></>
@@ -38,7 +39,7 @@ export function StudioBars({ p, t, all, edit, open }: { p: E.Project; t: number;
       <LevelBar label={w('height', 'Top to bottom')} value={Math.round((x.layer.y ?? 0.5) * 100)} onChange={v => set(x, { y: v / 100 }, 'y')} /><LevelBar label={w('size', 'Size')} min={20} value={Math.round((x.layer.scale ?? 1) * 50)} onChange={v => set(x, { scale: v / 50 }, 's')} />
       <Colours label={w('colour', 'Colour')} all={BARS} value={x.layer.color} onChange={v => set(x, { color: v })} />
       <View style={[wrap, { marginTop: 8 }]}><Btn small kind="ghost" title={w('start', 'Start here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { at: t }))} /><Btn small kind="ghost" title={w('end', 'End here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { until: t }))} /><Btn small kind="ghost" icon="trash" title={w('out', 'Take out')} onPress={() => edit(q => E.dropItem(q, 'overlay', x.id))} /></View></View>)}
-    {open || p.progress ? <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: 4 }}><ToggleRow label={w('progress', 'A bar that shows how far the film is')} value={!!p.progress} onChange={v => edit(q => ({ ...q, progress: v ? { colour: '#FFD500', place: 'bottom' } : null }))} />
+    {open || p.progress ? <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: vsp(4) }}><ToggleRow label={w('progress', 'A bar that shows how far the film is')} value={!!p.progress} onChange={v => edit(q => ({ ...q, progress: v ? { colour: '#FFD500', place: 'bottom' } : null }))} />
       {p.progress ? <><Choices options={[{ key: 'top', label: w('top', 'Top') }, { key: 'bottom', label: w('bottom', 'Bottom') }]} value={p.progress.place} onChange={v => edit(q => ({ ...q, progress: { ...q.progress!, place: v as any } }))} /><Colours label={w('colour', 'Colour')} value={p.progress.colour} onChange={v => edit(q => ({ ...q, progress: { ...q.progress!, colour: v } }))} /></> : null}</View> : null}</Card>;
 }
 
@@ -49,7 +50,7 @@ export function StudioMoves({ p, edit, open }: { p: E.Project; edit: Edit; open:
 
 export function StudioFollow({ c, open, tapping, onTapping, set }: { c: E.Clip; open: boolean; tapping: boolean; onTapping: (v: boolean) => void; set: (v: Partial<E.Clip>) => void }) {
   if (c.kind !== 'video' || (!open && !c.follow)) return null; const can = E.canFollow(c);
-  return <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 14, paddingTop: 10 }}><Text style={[T.h3, { marginBottom: 6 }]}>{w('follow', 'Follow a face or thing')}</Text>
+  return <View style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 14, paddingTop: vsp(10) }}><Text style={[T.h3, { marginBottom: 6 }]}>{w('follow', 'Follow a face or thing')}</Text>
     <Text style={T.small}>{!can ? w('follow_not', 'This works on clips of up to 5 minutes that are not turned on their side.') : tapping ? w('follow_tap', 'Now tap the face or thing on the picture above.') : c.follow ? w('follow_on', 'The film stays with what you tapped. You see it in “See it whole” on the next page.') : w('follow_sub', 'Tap it once, and the picture stays with it when it moves. Nobody is recognised.')}</Text>
     {can ? <View style={[wrap, { marginTop: 8 }]}>{open ? <Btn small kind="ghost" icon="eye" title={tapping ? w('no', 'Not now') : c.follow ? w('follow_again', 'Tap another one') : w('follow_go', 'Choose what to follow')} onPress={() => onTapping(!tapping)} /> : null}{c.follow ? <Btn small kind="ghost" icon="trash" title={w('follow_off', 'Don’t follow')} onPress={() => { onTapping(false); set({ follow: null }); }} /> : null}</View> : null}</View>;
 }
