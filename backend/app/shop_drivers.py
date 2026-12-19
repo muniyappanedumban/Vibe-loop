@@ -333,6 +333,11 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
         if j.tries >= 5 and not yes: raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff.")
         if not yes and (not b.code or not secrets.compare_digest(b.code, C.decrypt(j.code_enc) or "")):
             j.tries += 1; db.commit(); raise HTTPException(400, "That is not the code")
+        from . import models_shop as S, shop_base as B
+        part = db.get(S.ShopOrderPart, j.order_ref)      # proof of delivery (owner 19 Dec): the admin may need the door photo (shop_proof) besides the code
+        if part is not None and B.rule(db, "doorPhoto", st := db.get(S.ShopStore, part.store_id)) == 1 and B.on(db, u, "shopDoorPhoto", st) \
+                and not db.scalar(select(S.ShopProof.id).where(S.ShopProof.part_id == part.id, S.ShopProof.step == "delivered", S.ShopProof.by_id == u.id).limit(1)):
+            raise HTTPException(422, "Take a photo of the hand-over first")
     if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
     _step(db, j, b.to, "driver")
     say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]

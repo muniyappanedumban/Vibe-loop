@@ -3721,6 +3721,10 @@
     "name": "Cart reminder",
     "line": "Once, for a cart left waiting, only to people who turned it on."
   },
+  "shopDoorPhoto": {
+    "name": "Photo at the door",
+    "line": "Proof of delivery: when the admin rule says so, the delivery person must take the door photo before the code closes the order."
+  },
   "shopReturns": {
     "name": "Returns without a fault",
     "line": "Changed my mind or wrong size: within the product's return days, never for a product without return."
