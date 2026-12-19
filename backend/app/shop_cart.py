@@ -23,6 +23,8 @@ def lines_of(db: Session, u: M.User) -> list[dict]:
 
 def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None) -> tuple[dict, dict | None, dict]:
     """(what the buyer sees, the full quote or None while something is wrong, what is needed to make the order: store id -> {store, lines})."""
+    from .shop_hubs import route
+    lines = route(db, u, lines, addr)      # shopHubs: the nearest hub with the stock, else the main store
     L = V.Look(db, u, point(addr), when); got = V.many(db, u, list({x["productId"] for x in lines})); L.load(got); found = {r[0].product_id: r for r in got}; parts: dict[str, dict] = {}; bad = False
     gone = {p.id: p for p in db.scalars(select(M.Product).where(M.Product.id.in_([x["productId"] for x in lines if x["productId"] not in found])))} if len(found) < len({x["productId"] for x in lines}) else {}
     for x in lines:

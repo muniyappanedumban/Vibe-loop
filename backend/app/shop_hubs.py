@@ -52,3 +52,30 @@ def hubs(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)
                                           func.count().filter(S.ShopStock.low_at.is_not(None) & (S.ShopStock.on_hand - S.ShopStock.held <= S.ShopStock.low_at))).where(S.ShopStock.store_id == s.id)).one()
         out.append({"id": s.id, "name": s.name, "main": s.parent_id, "town": s.district, "products": n, "units": int(units), "low": low, "open": s.state == "open"})
     return {"items": out}
+
+
+def route(db: Session, u: M.User, lines: list[dict], addr) -> list[dict]:
+    """shopHubs: a line of a main store goes to its nearest open hub that has enough of the same SKU at the same price and reaches the buyer
+    for quick delivery; otherwise it stays with the main store. Only plain products (no size). Nothing is kept: the cart keeps the main store's product."""
+    if not addr or addr.lat is None or not lines: return lines
+    ids = [x["productId"] for x in lines if not x.get("variantId") and not x.get("picks")]
+    if not ids: return lines
+    mains = {it.product_id: (it, st, pr) for it, st, pr in db.execute(select(I, ST, M.Product.price).join(ST, ST.id == I.store_id).join(M.Product, M.Product.id == I.product_id).where(I.product_id.in_(ids), ST.parent_id.is_(None), I.sku != ""))}
+    if not mains: return lines
+    hubs = [h for h in db.scalars(select(ST).where(ST.parent_id.in_({st.id for _, st, _ in mains.values()}), ST.state == "open")) if is_hub(h) and h.lat is not None and B.on(db, u, "shopHubs", h)]
+    if not hubs: return lines
+    near = sorted(((B.km(addr.lat, addr.lng, h.lat, h.lng) or 1e9, h) for h in hubs), key=lambda t: t[0])
+    out = []
+    for x in lines:
+        m = mains.get(x["productId"]) if not x.get("variantId") and not x.get("picks") else None
+        to = None
+        if m:
+            it, st, pr = m
+            for d, h in near:
+                if h.parent_id != st.id or d > (h.quick_km or 0): continue
+                y = db.scalar(select(I).join(M.Product, M.Product.id == I.product_id).where(I.store_id == h.id, I.sku == it.sku, M.Product.price == pr, M.Product.active.is_(True), I.state == "live"))
+                if not y: continue
+                r = db.scalar(select(S.ShopStock).where(S.ShopStock.store_id == h.id, S.ShopStock.product_id == y.product_id, S.ShopStock.variant_id == ""))
+                if r and r.on_hand - r.held >= x["qty"]: to = y.product_id; break
+        out.append({**x, "productId": to, "hubOf": x["productId"]} if to else x)
+    return out
