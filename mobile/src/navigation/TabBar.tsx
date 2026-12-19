@@ -63,7 +63,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={21} state={focused ? 'active' : undefined}><Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} /></MarkOr>
-              {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
+              {null}
             </Pressable>
           );
         })}
