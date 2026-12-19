@@ -76,6 +76,17 @@ def design_ideas(db: Session, u: M.User, q: str) -> list[dict]:
     best = sorted(shown, key=lambda t: (-(t["set"] == kind) * 3 - sum(w in f"{t['name'].lower()} {t['tags']}" for w in words)))
     return [{"id": t["id"], "set": t["set"], "name": t["name"]} for t in best[:3] if (t["set"] == kind or any(w in f"{t['name'].lower()} {t['tags']}" for w in words))]
 
+def spelled(db: Session, u: M.User, q: str, pages: list[dict]) -> str | None:
+    """The question with misspelt words swapped for the closest word the help pages use (features.helpSpelling, OFF); None when nothing changes."""
+    from difflib import get_close_matches
+    from .public_help_ask import words
+    from .realtime import feature
+    if not feature(db, u, "helpSpelling"): return None
+    known = set(words(" ".join(f"{p.get('title','')} {p.get('body','') or p.get('text','')}" for p in pages)))
+    fixed = [w if w in known or len(w) < 3 else (get_close_matches(w, known, 1, 0.75) or [w])[0] for w in words(q)]
+    return " ".join(fixed) if fixed != words(q) else None
+
+
 def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
@@ -84,6 +95,7 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, re
     from .rji_languages import answers_in
     lang = answers_in(db, lang); pages = _articles(db, ctx); out = answer(q, pages)
     if not out.get("answer") and (pp := part_pages(db, u)): out = answer(q, pp)     # 24/7 help on every part: its own plain line, when no help page fits
+    if not out.get("answer") and (fix := spelled(db, u, q, pages)): out = {**answer(fix, pages), "didYouMean": fix}     # "hw to chnage pasword" → "how to change password"
     out["lang"] = lang; out["label"] = label(lang)
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)

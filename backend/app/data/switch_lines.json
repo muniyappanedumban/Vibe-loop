@@ -4427,5 +4427,6 @@
   "faceLens_laceMask": {"name": "Face: Lace mask", "line": "A gold lace eye mask that follows the face in the front camera."},
   "faceLens_sugarSkull": {"name": "Face: Painted face", "line": "Painted-face lines that follow the face in the front camera."},
   "faceLens_roseCrown": {"name": "Face: Gold roses", "line": "A crown of gold roses that follows the head in the front camera."},
-  "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."}
+  "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."},
+  "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."}
 }
