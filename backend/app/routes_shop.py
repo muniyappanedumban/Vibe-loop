@@ -130,7 +130,7 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 def cart(way: Literal["loopvib", "store"] = "loopvib", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); out = C.view(db, u, order_way=way)[0]; db.commit(); return out
 
-class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20); cake: dict[str, str | bool] | None = Field(None, max_length=2)
+class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20); cake: dict[str, str | bool] | None = Field(None, max_length=3)
 @router.put("/shop/cart/lines")
 def cart_line(b: LineIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty, b.picks, b.cake); out = C.view(db, u)[0]; db.commit(); return out

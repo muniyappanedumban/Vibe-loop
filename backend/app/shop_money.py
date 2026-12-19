@@ -19,7 +19,7 @@ EXTRA = ("night", "festival", "weather", "demand"); LIMITS = ("leastOrder", "mos
 BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier", *EXTRA), ("first", "checking", "opening", "plan", "self_delivery")
 KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner", "lift_person", "lift_driver", "lift_open", "driver_pay", "quick_cost", "extra_most", "limits")      # driver_pay: the one amount here that goes to somebody, see shop_pay.driver_pay
 LIFT = ("lift_person", "lift_driver", "lift_open")      # lift_money.py
-WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5, "level": 96, "slot": 40, "size": 0.25, "media": 0.125, "unit": 0.0625, "area": 4}
+WEIGHT = {"person": 512, "store": 256, "product": 192, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5, "level": 96, "slot": 40, "size": 0.25, "media": 0.125, "unit": 0.0625, "area": 4}
 SERVICES = ("standard", "quick", "courier", "collect", "bike", "auto", "car", "way", "parcel")      # the last five: Lift
 WAYS = ("loopvib", "outside", "store")      # paid in LoopVib; on the store's own website or app; straight to the store
 OURS = ("sale_fee", "buyer_fee")      # no payment through us: none of these, unless a rule names that way

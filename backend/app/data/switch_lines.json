@@ -3743,6 +3743,22 @@
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
   },
+  "shopWeighed": {
+    "name": "Sold by weight",
+    "line": "A loose product is weighed before packing; less than ordered goes back to the buyer, more is never charged."
+  },
+  "shopBestBefore": {
+    "name": "Best-before dates",
+    "line": "A store adds the best-before date; buyers see it and a short-date sign."
+  },
+  "shopCakeDays": {
+    "name": "Cake days",
+    "line": "A cake is ordered for a day; the store's daily limit and how far ahead are checked."
+  },
+  "shopRuleDesk": {
+    "name": "Fee rule desk",
+    "line": "Clashing fee rules, try a fee, a store's money check and delivery earnings."
+  },
   "parcelProof": {
     "name": "Parcel proof",
     "line": "A pick-up code, photos at pick-up and at the door, and who took it."

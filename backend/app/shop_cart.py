@@ -55,7 +55,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
                "items": [{"id": l["key"], "name": l["name"], "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
         for w in ws:
             kind = "courier" if w["id"] == "courier" else "delivery"
-            fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
+            fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "product": [l["item"].product_id for l in pt["lines"]], "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
             w["fee"] = 0 if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
         if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen}; pt["way"] = chosen
@@ -118,7 +118,8 @@ def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int, picks: li
         MR.keep(c, pid, variant, ids)
     if cake is not None:
         if not B.on(db, u, "shopCake", s): raise HTTPException(403, "This store doesn't take cake wishes")
-        MR.keep_cake(c, pid, variant, cake)
+        from .shop_gap20 import cake_day
+        MR.keep_cake(c, pid, variant, cake_day(db, u, s, cake, qty))
     if l: l.qty, l.price_seen = qty, price
     else:
         if len(lines_of(db, u)) >= B.setting(db, "cartMost"): raise HTTPException(409, "Your cart is full")
