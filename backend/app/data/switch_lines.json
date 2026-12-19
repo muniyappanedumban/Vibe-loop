@@ -81,6 +81,10 @@
     "line": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.",
     "name": "RAJI: Tasks in own words"
   },
+  "rajiAhead": {
+    "line": "The RAJI desk shows staff what is coming: plans that end, days that were unusual, and States where more people join.",
+    "name": "RAJI: Looks ahead for staff"
+  },
   "rajiParts": {
     "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
     "name": "RAJI: Help with the new parts"
@@ -3406,8 +3410,8 @@
     "line": "People who both allow it can find each other by phone number. Nobody sees a number."
   },
   "waImport": {
-    "name": "Bring WhatsApp chats",
-    "line": "People can open an exported WhatsApp chat on their phone and keep it there, read only. Nothing is sent to us or to the other person."
+    "name": "Bring old chats from another app",
+    "line": "People can open a chat exported from another app on their phone and keep it there, read only. Nothing is sent to us or to the other person."
   },
   "inviteRewards": {
     "name": "Invite rewards",

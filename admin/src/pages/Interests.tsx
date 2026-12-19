@@ -23,9 +23,9 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
       {msg && <Card><p className="small" role="status">{msg}</p></Card>}
       <Card title="Limits">
         <div className="row"><label>Minimum to pick in onboarding <input type="number" min={0} max={30} defaultValue={d.settings.minOnboarding}
-          onBlur={e => +e.target.value !== d.settings.minOnboarding && go(() => api('/admin/interests/settings', { method: 'PUT', body: { minOnboarding: +e.target.value } }), 'Saved')} /></label>
+          onBlur={e => +e.target.value !== d.settings.minOnboarding && go(() => api('/admin/interests/settings', { method: 'PUT', body: { minOnboarding: +e.target.value } }), 'Saved successfully.')} /></label>
         <label>Maximum per person <input type="number" min={0} max={30} defaultValue={d.settings.maxPerUser}
-          onBlur={e => +e.target.value !== d.settings.maxPerUser && go(() => api('/admin/interests/settings', { method: 'PUT', body: { maxPerUser: +e.target.value } }), 'Saved')} /></label></div>
+          onBlur={e => +e.target.value !== d.settings.maxPerUser && go(() => api('/admin/interests/settings', { method: 'PUT', body: { maxPerUser: +e.target.value } }), 'Saved successfully.')} /></label></div>
       </Card>
       <Card title="New interest">
         <div className="row wrap">
@@ -51,7 +51,7 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
               <div className="muted small">{Object.entries(x.names).filter(([k]) => k !== 'en').map(([k, v]) => `${k}: ${v}`).join(' · ') || x.id}</div></td>
             <td>{x.module === 'both' ? 'Glow + Hush' : x.module}{x.states.length ? ` · ${x.states.join(', ')}` : ''}</td>
             <td>{x.users}</td>
-            <td><Toggle on={x.active} label={`${x.names.en} on`} onClick={() => go(() => api(`/admin/interests/${x.id}`, { method: 'PUT', body: body(x, { active: !x.active }) }), 'Saved')} /></td>
+            <td><Toggle on={x.active} label={`${x.names.en} on`} onClick={() => go(() => api(`/admin/interests/${x.id}`, { method: 'PUT', body: body(x, { active: !x.active }) }), 'Saved successfully.')} /></td>
             <td><select value="" onChange={async e => { const into = e.target.value; if (into && await sure(`Merge “${x.names.en}” into “${into}”? People who picked it move over.`))
               go(() => api(`/admin/interests/${x.id}/merge`, { method: 'POST', body: { into } }), 'Merged'); }}>
               <option value="">Merge into…</option>{live.filter(o => o.id !== x.id && o.active).map(o => <option key={o.id} value={o.id}>{o.names.en}</option>)}</select></td>

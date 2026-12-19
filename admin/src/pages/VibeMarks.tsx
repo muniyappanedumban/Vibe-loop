@@ -17,7 +17,7 @@ export function VibeMarks() {
   const rows = useMemo(() => (lib.data?.marks ?? []).filter(r => (cat === 'all' || r.category === cat) && (!q || (r.id + r.name).toLowerCase().includes(q.toLowerCase()))), [lib.data, cat, q]);
   if (lib.error) return <ApiErr msg={lib.error} retry={lib.reload} />;
   if (!lib.data) return <p>Loading…</p>;
-  const act = (path: string, body?: unknown, method = 'POST') => { setMsg(null); api(path, { method, body }).then(() => { setMsg('Saved'); lib.reload(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved')); };
+  const act = (path: string, body?: unknown, method = 'POST') => { setMsg(null); api(path, { method, body }).then(() => { setMsg('Saved successfully.'); lib.reload(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved')); };
   const counts = { live: lib.data.marks.filter(r => r.live).length, draft: lib.data.marks.filter(r => r.draft).length, text: lib.data.marks.filter(r => !r.icon).length };
   return <>
     <Card title={`VibeMarks · ${lib.data.marks.length} marks`}>

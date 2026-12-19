@@ -80,12 +80,12 @@ export function FeedSearch() {
         <Card title="Synonyms and spellings">
           <p className="muted small">One group per line, words separated by commas. Searching any word also searches the others (labelled “synonym”, ranked after exact matches).</p>
           <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={synText} onChange={e => setSynText(e.target.value)} />
-          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/synonyms?module=${module}`, { method: 'PUT', body: { groups: synText.split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(g => g.length) } }), 'Synonyms saved', syn.reload)}>Save synonyms</button></div>
+          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/synonyms?module=${module}`, { method: 'PUT', body: { groups: synText.split('\n').map(l => l.split(',').map(x => x.trim()).filter(Boolean)).filter(g => g.length) } }), 'Saved successfully.', syn.reload)}>Save synonyms</button></div>
         </Card>
         <Card title="Restricted words">
           <p className="muted small">One per line. A search containing one returns nothing.</p>
           <textarea rows={6} style={{ width: '100%', fontFamily: 'monospace' }} value={resText} onChange={e => setResText(e.target.value)} />
-          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/restricted?module=${module}`, { method: 'PUT', body: { words: resText.split('\n').map(x => x.trim()).filter(Boolean) } }), 'Restricted words saved', res.reload)}>Save</button></div>
+          <div className="row mt"><button className="btn sm prism" onClick={() => go(() => api(`/admin/search/restricted?module=${module}`, { method: 'PUT', body: { words: resText.split('\n').map(x => x.trim()).filter(Boolean) } }), 'Saved successfully.', res.reload)}>Save</button></div>
         </Card>
       </>}
       {tab === 'ranking' && module === 'glow' ? <PulseCard /> : null}

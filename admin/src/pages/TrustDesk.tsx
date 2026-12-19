@@ -4,7 +4,7 @@
    Retention changes wait for a second person (202). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, ApiError, postDownload } from '../api';
+import { api, ApiError, postDownload, useApi } from '../api';
 import { TrustRules } from './TrustRules';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
 
@@ -19,6 +19,20 @@ function TakeSeal() {
     <select aria-label="Seal" value={v.seal} onChange={e => setV({ ...v, seal: e.target.value })}>{SEALS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
     <input aria-label="Why the seal is taken away" placeholder="Why (the person sees this)" maxLength={300} value={v.why} onChange={e => setV({ ...v, why: e.target.value })} /><button className="btn sm danger" disabled={busy || !v.id.trim() || v.why.trim().length < 10} onClick={take}>Take away</button></div>
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+
+type Mark = { userId: string; handle: string; type: string; state: 'on' | 'soon' | 'ended' | 'taken'; from: number; until: number | null; paid: boolean; reason: string | null };
+const MARK = { on: ['On', 'mint'], soon: ['Ends soon', 'amber'], ended: ['Ended', 'gray'], taken: ['Taken away', 'coral'] } as const;
+const dayYear = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+function Marks() {
+  const { Card, Pill } = KIT; const [show, setShow] = useState('all'), [after, setAfter] = useState('');
+  const r = useApi<{ items: Mark[]; next: string | null }>(`/admin/trust/seals?show=${show}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
+  return <Card title="Marks people have" extra={<select aria-label="Which marks" value={show} onChange={e => { setAfter(''); setShow(e.target.value); }}><option value="all">All</option><option value="on">On</option><option value="soon">Ends in 30 days</option><option value="ended">Ended, can be renewed</option><option value="taken">Taken away</option></select>}>
+    <p className="muted small">A payment is for the check and for more time. It never gives a mark by itself.</p>
+    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
+      {r.data.items.map(x => <tr key={`${x.userId}:${x.type}`}><td data-l="Person"><b>{x.handle}</b><div className="small muted mono">{x.userId}</div></td><td data-l="Mark">{SEALS.find(([k]) => k === x.type)?.[1] ?? x.type}</td><td data-l="Now"><Pill tone={MARK[x.state][1]}>{MARK[x.state][0]}</Pill>{x.reason ? <div className="small muted">{x.reason}</div> : null}</td>
+        <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}</td></tr>)}</tbody></table>}
+    {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card>;
 }
 
 type Waiting = { docId: string; userId: string; handle: string; kind: string; at: number; checks: { check: string; ok: boolean }[] };
@@ -74,6 +88,7 @@ export function TrustDesk() {
         {!ups.items.length ? <tr><td colSpan={5} className="muted small">Nobody is waiting.</td></tr> : null}
       </tbody></table>{ups.next ? <p className="muted small">More are waiting. They appear here as you decide these.</p> : null}
     </Card> : null}
+    <Marks />
     <TakeSeal />
     <Card title="Document centre">
       <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is kept in the history and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
@@ -90,7 +105,7 @@ export function TrustDesk() {
         {!docs.length ? <tr><td colSpan={4} className="muted small">No documents.</td></tr> : null}
       </tbody></table> : null}
     </Card>
-    {rules ? <TrustRules cfg={rules} busy={busy} save={f => run(async () => api('/admin/trust/rules', { method: 'PUT', body: await f() }), 'Saved', load)} /> : null}
+    {rules ? <TrustRules cfg={rules} busy={busy} save={f => run(async () => api('/admin/trust/rules', { method: 'PUT', body: await f() }), 'Saved successfully.', load)} /> : null}
     <Card title="Retention">
       {rules ? <>
         <p className="small">ID pictures kept <b>{String(rules.docFileKeepDays ?? '-')}</b> days after a decision · consent proof kept <b>{String(rules.consentKeepDays ?? '-')}</b> days · alarm after <b>{String(rules.viewAlarmPerDay ?? '-')}</b> picture views a day per staff member.</p>

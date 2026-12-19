@@ -14,7 +14,7 @@ export function LegalDesk() {
   const { Card, ApiErr } = KIT; const name = useApi<{ businessName: string }>('/admin/legal'); const docs = useApi<Stats>('/admin/privacy/consents/stats'); const me = useApi<{ perms: string[] }>('/admin/me/permissions');
   const [nm, setNm] = useState<string | null>(null); const [ver, setVer] = useState<Record<string, string>>({}); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ at: 'name' | 'docs'; text: string } | null>(null);
   const can = (p: string) => !!me.data?.perms.includes(p);
-  const run = async (at: 'name' | 'docs', f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); setMsg({ at, text: 'Saved' }); setNm(null); setVer({}); } catch (e) { setMsg({ at, text: say(e) }); } finally { setBusy(false); setSure(false); name.reload(); docs.reload(); } };
+  const run = async (at: 'name' | 'docs', f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); setMsg({ at, text: 'Saved successfully.' }); setNm(null); setVer({}); } catch (e) { setMsg({ at, text: say(e) }); } finally { setBusy(false); setSure(false); name.reload(); docs.reload(); } };
   const v = nm ?? name.data?.businessName ?? ''; const changed = Object.fromEntries(Object.entries(ver).filter(([k, x]) => x.trim() && x.trim() !== docs.data?.versions[k]).map(([k, x]) => [k, x.trim()]));
   return <div className="grid">
     <Card title="Business name"><p className="note">Shown on the legal, contact and complaint pages. A second finance person approves a change.</p>
@@ -60,7 +60,7 @@ const paise = (s: string) => /^\d{1,8}(\.\d{1,2})?$/.test(s.trim()) ? Math.round
 function ReuseLimits({ write }: { write: boolean }) {
   const { Card, ApiErr } = KIT; const d = useApi<Limits>('/admin/licence-price'); const [f, setF] = useState<{ least?: string; most?: string; reason: string }>({ reason: '' }); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const least = f.least ?? String((d.data?.leastPaise ?? 0) / 100), most = f.most ?? String((d.data?.mostPaise ?? 0) / 100); const a = paise(least), b = paise(most); const bad = a === null || b === null ? 'Write amounts in rupees, like 500 or 499.50' : b && a > b ? 'The least is above the most' : '';
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/licence-price', { method: 'PUT', body: { leastPaise: a, mostPaise: b, reason: f.reason.trim() } }); setMsg('Saved'); setF({ reason: '' }); d.reload(); } catch (e) { setMsg(say(e)); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/licence-price', { method: 'PUT', body: { leastPaise: a, mostPaise: b, reason: f.reason.trim() } }); setMsg('Saved successfully.'); setF({ reason: '' }); d.reload(); } catch (e) { setMsg(say(e)); } finally { setBusy(false); } };
   return <Card title="Price for using a post"><p className="note">What an author may ask for the permission to use a post. With 0 as the most, only free permissions are possible. {d.data?.money}</p>
     {d.error ? <ApiErr msg={d.error} retry={d.reload} /> : !d.data ? <p className="muted" role="status">Loading…</p> : <><div className="row" style={{ flexWrap: 'wrap' }}>
       <label>Least (₹) <input inputMode="decimal" disabled={!write} value={least} onChange={e => setF({ ...f, least: e.target.value })} /></label><label>Most (₹) <input inputMode="decimal" disabled={!write} value={most} onChange={e => setF({ ...f, most: e.target.value })} /></label>

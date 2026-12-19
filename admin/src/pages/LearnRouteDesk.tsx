@@ -1,5 +1,6 @@
 /* R186 Learn Route (backend/app/routes_learn_route.py; features.learnRoute and its surface switches, all OFF). Categories and listings:
    nothing shows to people until a listing is verified here, and every change asks for a reason (kept in the history). A dropped category is archived. */
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -23,7 +24,7 @@ function Certificates() {
   const { Card, CaseFile } = KIT; const [status, setStatus] = useState<Cert['status']>('waiting'); const r = useApi<{ items: Cert[] }>(`/admin/learn-route/certificates?status=${status}`);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const act = async (c: Cert, decision: 'yes' | 'no' | 'back') => { const reason = await ask(decision === 'yes' ? 'What did you see on the proof? (kept in the audit log)' : 'Why? The person reads this.'); if (!reason || reason.trim().length < 3) return;
-    setBusy(true); try { await api(`/admin/learn-route/certificates/${encodeURIComponent(c.userId)}/${encodeURIComponent(c.id)}`, { method: 'POST', body: { decision, reason: reason.trim().slice(0, 300) } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    setBusy(true); try { await api(`/admin/learn-route/certificates/${encodeURIComponent(c.userId)}/${encodeURIComponent(c.id)}`, { method: 'POST', body: { decision, reason: reason.trim().slice(0, 300) } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Course certificates" extra={<select aria-label="Which certificates" value={status} onChange={e => setStatus(e.target.value as Cert['status'])}><option value="waiting">Waiting for a check</option><option value="yes">Given</option><option value="no">Not accepted</option><option value="back">Taken back</option></select>}>
     <p className="small muted">The certificate says that LoopVib saw a proof, not that LoopVib gave the course. Say yes only when the proof shows the person's name and the course.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -50,8 +51,8 @@ export function LearnRouteDesk() {
   const why = async (what: string) => { const r = await ask(`Why: ${what}? (kept in the audit log)`); return r && r.trim().length >= 3 ? r.trim().slice(0, 300) : null; };
   const edit = (i: number, p: Partial<Cat>) => setDraft(rows.map((c, k) => (k === i ? { ...c, ...p } : c)));
   const move = (i: number, d: number) => { const n = [...rows]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setDraft(n); };
-  const saveCats = async () => { const reason = await why('save the categories'); if (!reason) return;
-    run(() => api('/admin/learn-route/categories', { method: 'PUT', body: { reason, items: rows.map(c => ({ ...(c.id ? { id: c.id } : {}), name: c.name, published: c.published, enabled: c.enabled })) } }).then(() => setDraft(null)), 'Categories saved'); };
+  const saveCats = async () => { const reason = await noted('save the categories');
+    run(() => api('/admin/learn-route/categories', { method: 'PUT', body: { reason, items: rows.map(c => ({ ...(c.id ? { id: c.id } : {}), name: c.name, published: c.published, enabled: c.enabled })) } }).then(() => setDraft(null)), 'Saved successfully.'); };
   const decide = async (l: Listing, to: 'verify' | 'reject' | 'archive' | 'restore') => { const reason = await why(`${to} “${l.name}”`); if (!reason) return;
     run(() => api(`/admin/learn-route/listings/${l.id}/${to}`, { method: 'POST', body: { reason } }), `${l.name}: done`); };
   const setBusiness = async (l: Listing) => { const id = await ask(`Which business runs “${l.name}”? Its owner's @ID. Only that business may advertise it. Leave empty for none.`); if (id == null) return;

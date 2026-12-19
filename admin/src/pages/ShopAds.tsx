@@ -1,5 +1,6 @@
 // Small-shop ads in Ads Desk (owner 14 Dec; contract v1, section 6): the ten switches (all OFF), where shops may make ads, the limits,
 // and the price of each time slot. Everything is kept by the server (/admin/ads/policy, keys shop and slots); a slot price change waits for a second person.
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
@@ -15,8 +16,8 @@ export function ShopAds() {
   const on = (k: string) => center.data?.items.find(i => i.id === k)?.switchOn === true; const known = (k: string) => !!center.data?.items.some(i => i.id === k);
   const run = async (f: () => Promise<unknown>, done: string, after?: () => void) => { setBusy(true); setMsg(null);
     try { await f(); setMsg(done); after?.(); } catch (e) { setMsg(e instanceof ApprovalPending ? e.message : `Not saved: ${(e as Error).message}`); if (e instanceof ApprovalPending) after?.(); } finally { setBusy(false); } };
-  const flip = async (k: string, name: string) => { const to = !on(k); const reason = await reasonFor(`Turn "${name}" ${to ? 'on' : 'off'}?`); if (!reason) { setMsg('Nothing changed: a reason of 5 letters or more is needed.'); return; }
-    void run(() => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: to, reason } }), 'Saved.', center.reload); };
+  const flip = async (k: string, name: string) => { const to = !on(k); const reason = await noted(`Turn "${name}" ${to ? 'on' : 'off'}?`); if (!reason) { setMsg('Nothing changed: a reason of 5 letters or more is needed.'); return; }
+    void run(() => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: to, reason } }), 'Saved successfully.', center.reload); };
   const shop = pol.data?.shop; const slots = rows ?? pol.data?.slots ?? [];
   const patch: Record<string, number> = {}; let limBad: string | null = null;
   if (shop) for (const [k, label, lo, hi] of LIMITS) { const raw = lim[k]; if (raw === undefined || raw.trim() === '' || Number(raw) === shop[k]) continue; const n = Number(raw);
@@ -24,7 +25,7 @@ export function ShopAds() {
   const upd = (i: number, p: Partial<Slot>) => setRows(slots.map((s, j) => j === i ? { ...s, ...p } : s));
   const bad = slotsProblem(slots, shop?.minSlotMinutes ?? 30) ?? (Object.values(pct).some(v => bpsOf(v) === null) ? 'A price is a number from 10 to 1000 (100 = the normal price).' : Object.values(dayTxt).some(v => daysOf(v) === null) ? 'Other price on some days: write it as “sat 150, sun 150”, with mon tue wed thu fri sat sun and a number from 10 to 1000.' : null);
   const saveSlots = async () => { const reason = await reasonFor('Save the time slots and their prices? A second person must approve it. An ad already approved keeps the price it was approved at.'); if (!reason) { setMsg('Nothing changed: a reason of 5 letters or more is needed.'); return; }
-    void run(() => api('/admin/ads/policy', { method: 'PUT', body: { slots, reason } }), 'Saved.', () => { setRows(null); setPct({}); setDayTxt({}); pol.reload(); }); };
+    void run(() => api('/admin/ads/policy', { method: 'PUT', body: { slots, reason } }), 'Saved successfully.', () => { setRows(null); setPct({}); setDayTxt({}); pol.reload(); }); };
   return <Card title="Small-shop ads" extra={<Pill tone={SWITCHES.some(([k]) => on(k)) ? 'mint' : 'gray'}>{SWITCHES.filter(([k]) => on(k)).length} of {SWITCHES.length} on</Pill>}>
     <p className="muted">Easy ads for a small shop: near the shop, at the times it chooses, with a hold button. Every part starts switched off. Switching a part off never widens an ad that is already approved.</p>
     {msg ? <p className="note" role="status"><b>{msg}</b></p> : null}
@@ -35,12 +36,12 @@ export function ShopAds() {
     {pol.error ? <p className="muted">The ad settings could not be read: {pol.error}</p> : !pol.data ? <p className="muted">Loading…</p> : !shop ? <p className="note">The limits and time slots appear here when the server part of small-shop ads is in this build.</p> : <>
       <h4>Where shops can make these ads</h4>
       {([['app', 'In the app'], ['web', 'On the Ads Manager website']] as const).map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b></div>
-        <Toggle disabled={busy} label={label} on={shop[k]} onClick={async () => { const reason = await reasonFor(`Turn small-shop ads ${shop[k] ? 'off' : 'on'}: ${label.toLowerCase()}?`); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: { [k]: !shop[k] }, reason } }), 'Saved.', pol.reload); }} /></div>)}
+        <Toggle disabled={busy} label={label} on={shop[k]} onClick={async () => { const reason = await noted(`Turn small-shop ads ${shop[k] ? 'off' : 'on'}: ${label.toLowerCase()}?`); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: { [k]: !shop[k] }, reason } }), 'Saved successfully.', pol.reload); }} /></div>)}
       <h4>Limits</h4>
       {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>From {lo.toLocaleString('en-IN')} to {hi.toLocaleString('en-IN')}. Now {shop[k]?.toLocaleString('en-IN') ?? 'not set'}.</small></div>
         <input aria-label={label} inputMode="numeric" maxLength={6} style={{ width: 110 }} value={lim[k] ?? String(shop[k])} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}
       {limBad ? <p className="errbox" role="alert">{limBad}</p> : null}
-      <div className="row mt"><button className="btn sm" disabled={busy || !!limBad || !Object.keys(patch).length} onClick={async () => { const reason = await reasonFor('Save the limits?'); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: patch, reason } }), 'Saved.', () => { setLim({}); pol.reload(); }); }}>Review and save</button></div>
+      <div className="row mt"><button className="btn sm" disabled={busy || !!limBad || !Object.keys(patch).length} onClick={async () => { const reason = await noted('Save the limits'); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: patch, reason } }), 'Saved successfully.', () => { setLim({}); pol.reload(); }); }}>Review and save</button></div>
       <h4>Time slots and prices</h4>
       <p className="muted small">Times are India time. A slot that ends before it starts runs past midnight. Price: 100 is the normal price, 120 is 20 % more, 80 is 20 % less. Place and spot prices multiply with it.{on('adsSlotPrices') ? '' : ' Shops pay the same price all day until “Price by time slot” is on.'}</p>
       {slots.length ? <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Name</th><th>Short name</th><th>From</th><th>To</th><th>Price, % of normal</th><th>Other price on some days</th><th>Shown to shops</th><th /></tr></thead><tbody>{slots.map((s, i) => <tr key={i}>

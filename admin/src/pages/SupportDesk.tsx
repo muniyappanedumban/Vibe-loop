@@ -69,7 +69,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
   const after = () => { full.reload(); reload(); };
   const reply = () => go(() => api(`/admin/support/tickets/${id}/reply`, { method: 'POST', body: cid ? { cannedId: cid, lang, internal, waitForUser: wait } : { text, internal, waitForUser: wait } }),
     internal ? 'Note added' : 'Reply sent', () => { setText(''); setCid(''); after(); });
-  const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved', after);
+  const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved successfully.', after);
   return <Gate rs={[full]}>{() => { const x = full.data!; return <Card title={`${x.ticket} · ${x.subject ?? ''}`}>
     <p>{x.details}</p>
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
@@ -119,10 +119,10 @@ function Setup({ go }: { go: Go }) {
   return <Gate rs={[d, r]}>{() => <>
     <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
       <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Departments saved', () => { setD(null); d.reload(); })}>Save</button></Card>
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Saved successfully.', () => { setD(null); d.reload(); })}>Save</button></Card>
     <Card title="Routing rules"><p className="note">One per line: <code>department, category?, module?, keyword?, priority?, tags?</code>. The first match picks the department. Leave a part empty to match anything. Priority can only be <code>high</code>; separate tags with spaces. A # in front switches a rule off. Priority and tags work only while the switch “supportRules” is on. Then tickets that sound like danger skip all rules and come first, for a person.</p>
       <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Saved successfully.', () => { setR(null); r.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
 
@@ -150,7 +150,7 @@ function AgeRules({ go }: { go: Go }) {
     {bad ? <p className="muted" role="alert">{bad}</p> : null}
     <div className="row wrap mt">
       <button className="btn sm" disabled={rs.length >= 10} onClick={add}>Add a rule</button>
-      <button className="btn sm prism" disabled={!dirty || !!bad} onClick={() => go(() => api('/admin/support/age-rules', { method: 'PUT', body: rs }), 'Rules saved', q.reload)}>Save rules</button>
+      <button className="btn sm prism" disabled={!dirty || !!bad} onClick={() => go(() => api('/admin/support/age-rules', { method: 'PUT', body: rs }), 'Saved successfully.', q.reload)}>Save rules</button>
       <button className="btn sm ghost" disabled={dirty} onClick={() => go(async () => { const d = await api<Record<string, number>>('/admin/support/age-rules/run', { method: 'POST' }); setRan(`Applied now: ${d.raised} raised, ${d.escalated} escalated, ${d.closed} closed.`); }, 'Rules applied')}>Apply now</button>
     </div>
     {ran ? <p className="muted" role="status">{ran}</p> : null}

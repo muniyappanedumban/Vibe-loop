@@ -14,7 +14,7 @@ function Prices() {
   const [edit, setEdit] = useState<{ id: string; low: string; high: string } | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const want = edit && paise(edit.low, edit.high);
   const save = async () => { if (!edit || !want) return; setBusy(true); setMsg('');
-    try { await api(`/admin/prices/ranges/member.${edit.id}`, { method: 'PUT', body: { min: want.tierMin, max: want.tierMax, note: 'Membership price by profession' } }); setMsg('Saved'); setEdit(null); ranges.reload(); }
+    try { await api(`/admin/prices/ranges/member.${edit.id}`, { method: 'PUT', body: { min: want.tierMin, max: want.tierMax, note: 'Membership price by profession' } }); setMsg('Saved successfully.'); setEdit(null); ranges.reload(); }
     catch (e) { if (e instanceof ApprovalPending) { setEdit(null); setMsg(`${e.message} Nothing has changed yet.`); } else setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   return <Card title="Membership prices by profession"><p className="note">Without limits of its own, a profession has the limits for everybody.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[prof, ranges]}>{() => { const list = Object.entries(prof.data!.professions ?? {}); return !list.length ? <p className="empty">No professions yet. Add them under Trust.</p> : <table><thead><tr><th>Profession</th><th className="num">Lowest</th><th className="num">Highest</th><th /></tr></thead><tbody>

@@ -63,3 +63,8 @@ def test_a_parents_no_for_the_account_ends_studies_too(t, monkeypatch):
 def test_erasing_the_one_who_asked_keeps_the_place(t):
     x = t; i = opened(x)
     with SessionLocal() as db: X.erase(db, x.ids[0]); db.commit(); v = db.get(M.KV, (X.NS, i)).value; assert v["state"] == "yes" and v["asker"] is None and v["admins"] == []
+
+def test_the_search_bar_opens_a_college_by_its_number(t, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "adminFindById", True); from app.cache import cache; cache.clear()
+    i = post(t, "/institutions", t.u, **NEW)["id"]; r = ok(t.c.get("/admin/exact", params={"q": i}, headers=t.a))["items"]
+    assert [(x["id"], x["desk"], x["title"]) for x in r] == [(i, "campus", "Goa College of Arts, Panaji")]

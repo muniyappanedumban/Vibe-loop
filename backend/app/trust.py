@@ -23,7 +23,7 @@ import hashlib, hmac, os, re, secrets, struct, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -670,6 +670,25 @@ def reverify(cid: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = De
     if not k or k.status != "approved": raise HTTPException(404, "Only an approved check can be checked again")
     _not_own(a, k.user_id); k.status, k.version = "in_review", k.version + 1   # the seal stays until the new decision
     audit(db, a.handle, "trust.check.reverify", f"{cid} {b.reason.strip()[:120]}"); db.commit(); return {**check_json(k), "seen": k.version}
+
+SEAL_SOON = 30      # days before the end that count as "ends soon"
+
+@router.get("/admin/trust/seals")
+def staff_seals(show: Literal["all", "on", "soon", "ended", "taken"] = "all", after: str | None = Query(None, max_length=80), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Every mark in one list: on, ends soon, ended, taken away, and whether its time was paid. Paying adds time to a mark; it never makes one."""
+    now, grace = M.now_ms(), int(cfg(db)["sealGraceDays"]) * DAY; end, soon = now - grace, now + SEAL_SOON * DAY; S = TrustSeal
+    live = (S.status == "active") & (S.until.is_(None) | (S.until > end))
+    q = select(S, M.User.handle).join(M.User, M.User.id == S.user_id)
+    if show == "on": q = q.where(live)
+    if show == "soon": q = q.where(live, S.until < soon)
+    if show == "ended": q = q.where(or_(S.status == "lapsed", (S.status == "active") & (S.until <= end)))
+    if show == "taken": q = q.where(S.status == "revoked")
+    if after: u, _, t = after.rpartition(":"); q = q.where(or_(S.user_id > u, (S.user_id == u) & (S.type > t)))
+    xs = db.execute(q.order_by(S.user_id, S.type).limit(51)).all(); more, xs = len(xs) > 50, xs[:50]
+    paid = {(o.user_id, o.type) for o in db.scalars(select(TrustSealOrder).where(TrustSealOrder.user_id.in_([s.user_id for s, _ in xs]), TrustSealOrder.refunded == False))} if xs else set()  # noqa: E712
+    state = lambda s: "taken" if s.status == "revoked" else "ended" if not _live(s, now, grace) else "soon" if s.until and s.until < soon else "on"
+    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None} for s, h in xs],
+            "next": f"{xs[-1][0].user_id}:{xs[-1][0].type}" if more else None}
 
 @router.post("/admin/trust/seals/{uid}/{t}/revoke")
 def revoke(uid: str, t: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

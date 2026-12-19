@@ -14,7 +14,7 @@ export function TravelGo() {
   const d = r.data, f = d.fares[by], x: Edit = e ?? { low: f ? String(f.low) : '', high: f ? String(f.high) : '', sites: d.sites[by] ?? [] }; const stay = by === 'stay';
   const fare = x.low.trim() || x.high.trim() ? { low: Number(x.low), high: Number(x.high) } : null; const bad = (fare && !(fare.low > 0 && fare.high >= fare.low)) || x.sites.some(s => s.name.trim().length < 2 || !s.url.startsWith('https://'));
   const site = (i: number, v: Partial<Site>) => setE({ ...x, sites: x.sites.map((s, n) => (n === i ? { ...s, ...v } : s)) });
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/travel/go', { method: 'PUT', body: { by, fare: stay ? null : fare, sites: x.sites } }); setE(null); setMsg('Saved'); r.reload(); } catch (err) { setMsg(err instanceof Error ? err.message : 'That did not work'); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/travel/go', { method: 'PUT', body: { by, fare: stay ? null : fare, sites: x.sites } }); setE(null); setMsg('Saved successfully.'); r.reload(); } catch (err) { setMsg(err instanceof Error ? err.message : 'That did not work'); } finally { setBusy(false); } };
   return <Card title="Ways to go" extra={<Pill tone="gray">no key needed</Pill>}>
     <p className="note">People see about how long each way takes and the nearest station. A fare is shown only if you type one, with the day you saved it. Trains, buses and flights are for looking only: their official sites below stay hidden until the switch “Official booking sites” above is on.</p>
     {msg ? <p className="note" role="status">{msg}</p> : null}

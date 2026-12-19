@@ -126,6 +126,7 @@ PERMISSION_GROUPS = {              # named bundles the owner composes custom rol
     "configuration": _rw("config"), "operations": _rw("ops"), "privacy_desk": _rw("privacy") + ["users.read"],
     "rights_review": _rw("rights"), "shop_manager": _rw("shop_stores", "shop_drivers", "shop_help"), "shop_finance": _rw("shop_money"), "shop_support": _rw("shop_help") + ["shop_stores.read"],
     "shop_papers": _rw("shop_stores", "shop_drivers"), "read_only_audit": [p for p in PERMISSIONS if p.endswith(".read")],
+    "hr": _rw("staff_people") + ["users.read"], "department_manager": _rw("staff_people") + ["staff_people.limited", "staff_people.approve"],      # pay stays with finance (employees.py)
 }
 
 def custom_perms(db: Session, uid: str) -> set[str]:

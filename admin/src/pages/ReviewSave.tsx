@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { diff, plainPath } from '../settingsDiff';
 
-/** The bar under a settings form. Given the saved copy and the edited copy it asks for a review first:
- *  every change is listed (now, after saving) and nothing is sent until "Confirm and save". */
-export function ReviewSave({ dirty, busy, msg, onDiscard, onSave, label, was, now, block }: {
-  dirty: boolean; busy: boolean; msg: string; onDiscard: () => void; onSave: () => void; label: string; was?: unknown; now?: unknown; block?: boolean }) {
+/** The bar under a settings form: one Save, nothing more (owner, 17 Dec).
+ *  `careful` is for money: there every change is listed (now, after saving) and nothing is sent until "Confirm and save". */
+export function ReviewSave({ dirty, busy, msg, onDiscard, onSave, label, was, now, block, careful }: {
+  dirty: boolean; busy: boolean; msg: string; onDiscard: () => void; onSave: () => void; label: string; was?: unknown; now?: unknown; block?: boolean; careful?: boolean }) {
   const [open, setOpen] = useState(false);
-  const review = was !== undefined && now !== undefined, show = review && open && dirty;
+  const review = !!careful && was !== undefined && now !== undefined, show = review && open && dirty;
   const changes = show ? diff(was, now) : [];
   return <>
     <div className={'savebar' + (dirty ? ' dirty' : '')}><span>{dirty ? 'Unsaved changes.' : msg}</span>
       <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => { setOpen(false); onDiscard(); }}>Discard</button>
-        <button className="btn sm prism" disabled={!dirty || busy || block} onClick={review ? () => setOpen(true) : onSave}>{review ? 'Review and save' : label}</button></div></div>
+        <button className="btn sm prism" aria-label={review ? undefined : label} disabled={!dirty || busy || block} onClick={review ? () => setOpen(true) : onSave}>{review ? 'Review and save' : 'Save'}</button></div></div>
     {show ? <div className="reviewbox" role="region" aria-label="Review your changes">
       <b>Review: {changes.length} {changes.length === 1 ? 'change' : 'changes'}</b>
       <table><thead><tr><th>Setting</th><th>Now</th><th>After saving</th></tr></thead>

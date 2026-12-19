@@ -6,7 +6,7 @@ import { api } from '../api';
 function useDesk<D>(path: string) {
   const [d, setD] = useState<D | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { api<D>(path).then(setD).catch(e => setMsg((e as Error).message)); }, [path]);
-  const send = async (p: string, method: 'PUT' | 'POST', body: object) => { setBusy(true); setMsg(''); try { setD(await api<D>(p, { method, body })); setMsg('Saved.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const send = async (p: string, method: 'PUT' | 'POST', body: object) => { setBusy(true); setMsg(''); try { setD(await api<D>(p, { method, body })); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return { d, msg, busy, send };
 }
 

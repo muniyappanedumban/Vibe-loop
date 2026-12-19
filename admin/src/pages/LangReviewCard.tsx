@@ -14,7 +14,7 @@ export default function LangReviewCard({ lang }: { lang: string }) {
   useEffect(() => { setEdit({}); setMsg(''); load(); }, [load]);
   if (!q || lang === 'en') return null;
   const approve = async (it: Item) => { try { await api(`/admin/i18n/${lang}/review`, { method: 'POST', body: { key: it.key, text: (edit[it.key] ?? it.draft).trim() } }); setMsg(`Approved ${it.key}`); await load(); } catch (e) { setMsg((e as Error).message); } };
-  const assign = async (userId: string | null) => { try { await api(`/admin/i18n/${lang}/reviewer`, { method: 'PUT', body: { userId } }); setWho(''); setMsg('Reviewer saved'); await load(); } catch (e) { setMsg((e as Error).message); } };
+  const assign = async (userId: string | null) => { try { await api(`/admin/i18n/${lang}/reviewer`, { method: 'PUT', body: { userId } }); setWho(''); setMsg('Saved successfully.'); await load(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title={`Native review · ${lang}`} extra={<Pill tone="gray">switch: langReview</Pill>}>
     <p className="small">{q.total - q.left} of {q.total} machine drafts approved. Reviewer: {q.reviewer ? <b>{q.reviewer.handle}</b> : 'nobody yet'}.{' '}
       <input placeholder="staff user id" value={who} onChange={e => setWho(e.target.value)} style={{ width: 160 }} aria-label="Reviewer user id" />{' '}

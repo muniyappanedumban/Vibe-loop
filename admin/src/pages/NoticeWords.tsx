@@ -25,7 +25,7 @@ export function NoticeWords() {
           <label className="small">Text <textarea value={body} maxLength={400} rows={3} onChange={e => setBody(e.target.value)} /></label>
           {r.values.length ? <span className="muted small">Keep: {r.values.map(v => `{${v}}`).join(' ')}</span> : null}
           <label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
-          <span className="row"><button className="btn sm" disabled={busy || title.trim().length < 3 || reason.trim().length < 3} onClick={() => run(() => api(`${PATH}/${r.key}`, { method: 'PUT', body: { title: title.trim(), body: body.trim(), reason: reason.trim() } }), 'Saved.')}>Save</button>
+          <span className="row"><button className="btn sm" disabled={busy || title.trim().length < 3 || reason.trim().length < 3} onClick={() => run(() => api(`${PATH}/${r.key}`, { method: 'PUT', body: { title: title.trim(), body: body.trim(), reason: reason.trim() } }), 'Saved successfully.')}>Save</button>
             {r.changed ? <button className="btn sm ghost" disabled={busy || reason.trim().length < 3} onClick={() => run(() => api(`${PATH}/${r.key}?reason=${encodeURIComponent(reason.trim())}`, { method: 'DELETE' }), 'The original wording is back.')}>Use the original</button> : null}
             <button className="btn sm ghost" disabled={busy} onClick={() => setOpen(null)}>Cancel</button></span>
         </div> : <><b>{r.title}</b><br /><span className="small">{r.body}</span></>}</td>
@@ -39,7 +39,7 @@ type Way = { key: string; when: string; push: boolean; mail: boolean; mayMail: b
 function NoticeWays() {
   const { Card } = KIT; const [d, setD] = useState<{ items: Way[]; mailReady: boolean } | null>(null); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; api<{ items: Way[]; mailReady: boolean }>('/admin/notice-ways').then(x => live && setD(x)).catch(e => live && setMsg((e as Error).message)); return () => { live = false; }; }, []);
-  const set = async (w: Way, x: Partial<Way>) => { setBusy(true); setMsg(''); try { const n = { ...w, ...x }; setD(await api('/admin/notice-ways', { method: 'PUT', body: { key: n.key, push: n.push, mail: n.mail, reason: why.trim() } })); setMsg('Saved.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const set = async (w: Way, x: Partial<Way>) => { setBusy(true); setMsg(''); try { const n = { ...w, ...x }; setD(await api('/admin/notice-ways', { method: 'PUT', body: { key: n.key, push: n.push, mail: n.mail, reason: why.trim() } })); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const no = busy || why.trim().length < 3;
   return <Card title="Account notices: which way"><p className="muted small">Always in the app. On the phone each person's quiet hours and choices still count. {d && !d.mailReady ? 'No mail service is set up in Plugs, so no e-mail goes out.' : ''}</p>
     {!d ? <p className="muted" role="status">{msg || 'Loading…'}</p> : <><label className="small">Reason <input value={why} maxLength={300} onChange={e => setWhy(e.target.value)} placeholder="Write it first, then tick" /></label>

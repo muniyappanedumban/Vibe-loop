@@ -1,4 +1,4 @@
-// Where a chat brought from WhatsApp lives (features.waImport): files on this phone (the browser's own private store on the web), one folder for each account. Never sent to the server.
+// Where a chat brought from another chat app lives (features.waImport): files on this phone (the browser's own private store on the web), one folder for each account. Never sent to the server.
 // Signing out takes them away: a shared phone must not keep them for the next person.
 import { Platform } from 'react-native';
 import { create } from 'zustand';

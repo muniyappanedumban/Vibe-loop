@@ -1,4 +1,4 @@
-"""RAJI Studio (owner 12 Dec: "HeyGen-like avatar video, ElevenLabs-like voice, photo and character based, for Indian users"). features.rjiStudio OFF.
+"""RAJI Studio (owner 12 Dec: "avatar video, natural voice, photo and character based, for Indian users"). features.rjiStudio OFF.
 
 Zero-cost and honest. What is built:
   * AVATAR CLIP: the person's OWN photo (their MediaFile, and they say it is them or a character they drew) + a script spoken by our Piper voice

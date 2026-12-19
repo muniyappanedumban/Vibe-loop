@@ -511,7 +511,7 @@ def close_media(db: Session, url: str | None, u: M.User):
     from .routes_chat import vault_media
     mf = media_for(db, url)
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.view_once: raise HTTPException(400, "A picture meant to be seen once can't be reused")
     if mf.public: raise HTTPException(400, "That file is already public. Upload it fresh for a close friends Blink")
     vault_media(db, mf, u)
 

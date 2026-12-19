@@ -16,7 +16,7 @@ const SUMS: [string, string][] = [['adjustmentAbove', 'Ledger corrections above'
 export function ApprovalRules() {
   const { Card, Toggle } = KIT; const r = useApi<Rules>('/admin/approvals/settings'); const me = useApi<{ perms: string[] }>('/admin/me/permissions'); const can = !!me.data?.perms.includes('finance.write');
   const [f, setF] = useState<Record<string, string>>({}); const { busy, run, said } = useRun(() => { setF({}); r.reload(); });
-  const put = (body: Rules) => run(async () => { await api('/admin/approvals/settings', { method: 'PUT', body }); return 'Saved'; });
+  const put = (body: Rules) => run(async () => { await api('/admin/approvals/settings', { method: 'PUT', body }); return 'Saved successfully.'; });
   const main = async (on: boolean) => { if (await sure(on ? 'Turn approvals on? You need a second person with the Finance permission: nobody can approve their own request, the owner too.' : 'Turn approvals off? A second person has to agree.')) void put({ enabled: on }); };
   const row = (k: string, title: string, note: string, d: Rules, tap: () => void) => <div key={k} className="frow"><span className="grow"><b>{title}</b><span className="small muted" style={{ display: 'block' }}>{note}</span></span><Toggle label={title} on={!!d[k]} disabled={busy || !can} onClick={tap} /></div>;
   const bad = Object.values(f).some(v => v.trim() === '' || !(Number(v) >= 0));

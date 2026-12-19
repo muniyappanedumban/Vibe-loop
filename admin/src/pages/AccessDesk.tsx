@@ -27,7 +27,7 @@ export function AccessDesk() {
   useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
-    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); setStarts(''); await load(); setMsg('Saved'); }); };
+    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); setStarts(''); await load(); setMsg('Saved successfully.'); }); };
   const end = async (g: Grant) => { const why = (await question('Why does this end? (5 characters or more)') ?? '').trim(); if (why.length < 5) return;
     run(async () => { await api(`/admin/access/grants/${encodeURIComponent(g.id)}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }); await load(); setMsg('Ended'); }); };
   const explain = () => run(async () => { setSaid(null); const r = await api<{ allowed: boolean; why: string }>(`/admin/access/explain?user=${encodeURIComponent(ask.user.trim())}&feature=${encodeURIComponent(ask.feature.trim())}&mode=${ask.mode}`);

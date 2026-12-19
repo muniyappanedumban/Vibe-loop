@@ -366,7 +366,7 @@ import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
 Object.assign(ADDON_SCREENS, { MyPlans });
 import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
 Object.assign(ADDON_SCREENS, { HeldComments });
-import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // WhatsApp chat import: strict OFF
+import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // Old chat import: strict OFF
 Object.assign(ADDON_SCREENS, { HushOldChat, HushOldImport });
 import { DuoFeed, LockPost } from '../SocialMore';   // videos for two, posts behind a code: strict OFF
 Object.assign(ADDON_SCREENS, { DuoFeed, LockPost });

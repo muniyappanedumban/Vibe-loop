@@ -35,7 +35,7 @@ export function StaffGoogleCard({ say }: { say: (m: string) => void }) {
   const d = q.data; const shown = text ?? d.allowed.join('\n'); const list = addressesOf(shown); const bad = badAddress(list); const dirty = text !== null && list.join('\n') !== d.allowed.join('\n');
   const save = async () => { const reason = await ask(`Allow ${list.length} address${list.length === 1 ? '' : 'es'} to sign in with Google?\nWhy? (kept in the history)`); if (reason === null) return;
     if (reason.trim().length < 5) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
-    setBusy(true); try { await api('/admin/staff-google', { method: 'PUT', body: { allowed: list, reason: reason.trim() } }); say('Saved.'); setText(null); q.reload(); } catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
+    setBusy(true); try { await api('/admin/staff-google', { method: 'PUT', body: { allowed: list, reason: reason.trim() } }); say('Saved successfully.'); setText(null); q.reload(); } catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
   return <Card title="Staff sign-in with Google" extra={<Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'On' : 'Off'}</Pill>}>
     <p className="muted">Staff on this list can sign in to the admin panel with their Google account. The second step is still asked every time, and an account without one is refused. No account is ever made this way.</p>
     {!d.on ? <p className="note">It is switched off. Turn on “Staff sign-in with Google” in Switch desk to use it. The list can be kept ready now.</p> : null}

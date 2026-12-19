@@ -49,7 +49,7 @@ const USED = ['sms', 'email', 'payments'];      // what the server asks a choice
 export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(reload); const off = !!o.global.emergencyOff; const caps = USED.map((c): [string, string[]] => [c, o.capabilities[c] ?? []]).filter(([, p]) => p.length);
   const stop = () => run(async () => { const reason = await why(off ? 'Why may outside services be used again?' : 'Why stop all outside services? Nobody gets a sign-in code and nobody can pay until it’s on again.', 5); if (!reason) return; await api('/admin/connect/emergency', { method: 'POST', body: { on: !off, reason } }); return off ? 'Running again' : 'Stopped'; });
-  const put = (cap: string, primary: string, fallback: string | null) => run(async () => { const reason = await why('Why this change?'); if (!reason) return; await api('/admin/connect/routes', { method: 'PUT', body: { routes: { [cap]: { primary, fallback } }, reason } }); return 'Saved'; });
+  const put = (cap: string, primary: string, fallback: string | null) => run(async () => { const reason = await why('Why this change?'); if (!reason) return; await api('/admin/connect/routes', { method: 'PUT', body: { routes: { [cap]: { primary, fallback } }, reason } }); return 'Saved successfully.'; });
   return <Card title="Which service is used" extra={<button className={'btn sm ' + (off ? '' : 'danger')} disabled={busy} onClick={stop}>{off ? 'Use outside services again' : 'Stop all outside services'}</button>}>
     {said}{off ? <p className="small error" role="status">All outside services are stopped. {o.global.reason}</p> : null}
     <table className="stack"><thead><tr><th>For</th><th>First</th><th>If that fails</th></tr></thead><tbody>{caps.map(([c, ps]) => { const r = o.routes[c] ?? {}; return <tr key={c}><td>{words(c)}</td>
@@ -85,7 +85,7 @@ function WhyCard() {
 /* ---- Smart Filters page ---- */
 export function PhotoLooks() {
   const { Card, Toggle } = KIT; const r = useApi<{ id: string; label: string; on: boolean }[]>('/admin/magic/filters'); const { busy, run, said } = useRun(r.reload);
-  return <Card title="Photo looks">{said}<Got r={r}>{d => <>{d.map(x => <div key={x.id} className="frow"><span className="grow">{x.label}</span><Toggle label={x.label} on={x.on} disabled={busy} onClick={() => run(async () => { const now = await api<typeof d>('/admin/magic/filters'); await api('/admin/magic/filters', { method: 'PUT', body: { off: now.filter(y => y.id === x.id ? x.on : !y.on).map(y => y.id) } }); return 'Saved'; })} /></div>)}</>}</Got></Card>;
+  return <Card title="Photo looks">{said}<Got r={r}>{d => <>{d.map(x => <div key={x.id} className="frow"><span className="grow">{x.label}</span><Toggle label={x.label} on={x.on} disabled={busy} onClick={() => run(async () => { const now = await api<typeof d>('/admin/magic/filters'); await api('/admin/magic/filters', { method: 'PUT', body: { off: now.filter(y => y.id === x.id ? x.on : !y.on).map(y => y.id) } }); return 'Saved successfully.'; })} /></div>)}</>}</Got></Card>;
 }
 export function FilterPerson() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState('');

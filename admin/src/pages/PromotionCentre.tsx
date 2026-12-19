@@ -83,7 +83,7 @@ type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promis
 function SettingsTab({ go }: { go: Go }) {
   const { Card, Gate, Toggle, Pill } = KIT;
   const s = useApi<Settings>('/admin/promotions/settings');
-  const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved', s.reload);
+  const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved successfully.', s.reload);
   return <Gate rs={[s]}>{() => { const d = s.data!; return <>
     <Card title="Emergency stop" extra={d.killedAt ? <Pill tone="red">Stopped {when(d.killedAt)}</Pill> : <Pill tone="mint">Running</Pill>}>
       <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
