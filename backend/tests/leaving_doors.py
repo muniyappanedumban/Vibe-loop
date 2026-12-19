@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "RAJI in Hush (raji_hush.py, vibeloop10): cards come only from search_all finders, each with away_sql and its own visibility rule": ["POST /rji/hush/find"],
     "a post card for a story (reposts.py, vibeloop2): the author is named only through card_post, which refuses a removed, private, blocked, 18+ or early post and one whose author turned reposts off": ["GET /sparks/cards/{pid}"],
     "a business's own website page (biz_webpage.py, vibeloop9): the name is a campaign's, its own ad, not a person's; only the business signed in reads it": [
         "DELETE /org/web-page/send", "GET /org/web-page", "POST /org/web-page/again/{n}", "POST /org/web-page/send", "PUT /org/web-page"],
