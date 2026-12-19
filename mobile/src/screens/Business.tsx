@@ -38,6 +38,7 @@ import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
 import { reachBody } from '../lib/adTools';
 import { BizToolsCard, ReachCard, VersionsCard } from '../ads/bizTools';
+import { BudgetDial, CDock, CHero, StepRail } from '../ads/cLook';
 import { statusOf } from '../ads/model';
 import { AdRun, AdStateTag, AdWho, EasyAd, useAdOptions, whoLine } from '../ads/shopAd';
 import { anyWho, NO_WHO, whoBody, whoProblem, type AdOptions } from '../lib/shopAd';
@@ -101,7 +102,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
-        <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
+        <View style={{ marginTop: S.md }} /><CHero label={$t('app.screens.Business.money_for_ads', 'Money for ads')} value={inr(a.wallet)} kpis={[{ label: $t('app.screens.Business.campaigns', 'Campaigns'), value: String(cs.length) }, { label: $t('app.screens.Business.live', 'Live'), value: String(cs.filter(c => c.status === 'active').length) }, { label: $t('app.screens.Business.spent', 'Spent'), value: inr(cs.reduce((n, c) => n + (c.spent ?? 0), 0)) }]} />
         <View style={{ marginTop: S.md }} />
         <CollapsibleSection screen="Business" id="campaigns" index={0} title={$t("app.screens.Business.campaigns", "Campaigns")} summary={cs.length}>
           {cs.length ? cs.map((c, i) => (
@@ -129,7 +130,9 @@ export function Business({ navigation }: any) {
         </Card>
         </CollapsibleSection>
       </>)}
-    </Screen>{a ? <FixedFooter><Btn title={$t("app.screens.Business.new_campaign", "New campaign")} icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} /></FixedFooter> : null}{toast}<PaySheet order={pay} title={$t("app.screens.Business.add_funds_to_your_ad_wallet", "Add funds to your ad wallet")} onClose={() => { const id = pay?.orderId; setPay(null); if (id) openPaymentResult(id); }} /></FooterHost>
+    </Screen>{a ? <FixedFooter><CDock on="home" newLabel={$t("app.screens.Business.new_campaign", "New campaign")} onNew={() => navigation.navigate('BusinessCampaignNew')} items={[
+      { key: 'home', label: $t('app.screens.Business.dock_home', 'Home'), icon: 'home' }, { key: 'leads', label: $t('app.screens.Business.dock_leads', 'Leads'), icon: 'users', onPress: () => navigation.navigate('BusinessLeads') },
+      { key: 'wallet', label: $t('app.screens.Business.dock_wallet', 'Wallet'), icon: 'wallet', onPress: () => navigation.navigate('BusinessBilling') }, { key: 'me', label: $t('app.screens.Business.dock_business', 'Business'), icon: 'shop', onPress: () => navigation.navigate('AccountMode') }]} /></FixedFooter> : null}{toast}<PaySheet order={pay} title={$t("app.screens.Business.add_funds_to_your_ad_wallet", "Add funds to your ad wallet")} onClose={() => { const id = pay?.orderId; setPay(null); if (id) openPaymentResult(id); }} /></FooterHost>
   );
 }
 
@@ -201,7 +204,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.new_campaign", "New campaign")} sub={`Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      <View style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{STEPS.map((_, k) => <View key={k} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k <= step ? C.violet : C.line }} />)}</View>
+      <StepRail steps={STEPS} step={step} />
       {step === 0 ? (<>
         <Field label={$t("app.screens.Business.campaign_name", "Campaign name")} value={name} onChangeText={setName} maxLength={120} placeholder={$t("app.screens.Business.diwali_sale_coimbatore", "Diwali sale · Coimbatore")} />
         {myBrands.length ? (<>
@@ -249,6 +252,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           : <Card key={k} style={{ marginBottom: 8, opacity: 0.5 }}><Row icon="lock" title={t} sub={k.startsWith('hush_') ? 'Turned off by LoopVib' : 'Not open to advertisers yet'} /></Card>)}
         <Text style={T.small}>{$t("app.screens.Business.ads_never_appear_inside_hush_chats_calls", "Ads never appear inside Hush chats, calls, locked chats, payments, security or support screens.")}</Text>
       </>) : step === 3 ? (<>
+        <BudgetDial rupees={Number(budget) || 0} max={Math.max(minBudget * 10, Number(budget) || 0)} min={minBudget} onChange={n => setBudget(String(n))} under={$t('app.adBundles.days', '{n} days').replace('{n}', String(days))} />
         <Field label={`Total budget (₹, minimum ₹${minBudget.toLocaleString('en-IN')})`} value={budget} onChangeText={v => setBudget(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Field label={$t("app.screens.Business.daily_cap_optional", "Daily cap (₹, optional)")} value={daily} onChangeText={v => setDaily(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.run_for", "RUN FOR")}</Text>
@@ -395,7 +399,7 @@ export function BusinessBilling({ navigation }: any) {
       <Header title={$t("app.screens.Business.billing_invoices", "Billing & invoices")} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <LoadError msg={b.err.status === 404 ? 'Billing settings aren’t available right now.' : b.err.msg} onRetry={b.reload} /> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
-        <StatStrip items={[{ label: 'Wallet', value: inr(b.d.wallet), money: true }, { label: 'Spendable', value: inr(b.d.spendable), money: true }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
+        <CHero label={$t('app.screens.Business.money_for_ads', 'Money for ads')} value={inr(b.d.wallet)} kpis={[{ label: 'Spendable', value: inr(b.d.spendable) }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
         {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.tax_details", "Tax details")}</Text>
