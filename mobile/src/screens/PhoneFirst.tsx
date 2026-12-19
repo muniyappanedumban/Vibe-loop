@@ -17,6 +17,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI';
 import { t as $t, useConfig } from '../lib/config';
 import { birthProblem, maskBirth, toIsoBirth, tooYoung } from '../lib/birthDate';
+import { call } from '../lib/api';
 import { phoneFirstStart, phoneFirstVerify, registerPhoneFirst, verifySignup, resendSignupCode } from '../lib/sync';
 import { goHomeAfterLogin } from '../lib/afterLogin';
 import { HandlePicker, HandleState, bareHandle, handleFormOk } from '../components/HandlePicker';
@@ -45,6 +46,8 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
   useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
   const inFlight = useRef(false); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
+  const [shutLine, setShutLine] = useState('');      // 20 Dec: the same line for every number when sign-ups are shut (switch smsTrack; off = 404 = nothing shown)
+  useEffect(() => { call<{ open: boolean }>('GET', '/auth/signups').then(r => setShutLine(r.open ? '' : $t('app.screens.PhoneFirst.signups_shut', 'New sign-ups are closed right now. Only existing accounts get a code.'))).catch(() => {}); }, []);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
@@ -151,6 +154,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}
+        {step === 'phone' && shutLine ? <Text style={[st.small, { color: c.inkSoft }]} accessibilityLiveRegion="polite">{shutLine}</Text> : null}
         {step === 'phone' ? <Pressable onPress={() => navigation.replace('SignIn', { other: true })} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.other', 'Use email, @ID or a passkey instead')}</Text></Pressable> : null}
         {step === 'phone' ? <SignInPromo /> : null}
         </View>

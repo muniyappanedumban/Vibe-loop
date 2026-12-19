@@ -23,6 +23,7 @@ PARTS = {"liftSurge": ("Busy hours", "In busy hours set by LoopVib a driver may 
          "liftStops": ("Extra stops", "Add a stop or two on the way."),
          "liftForOther": ("Book for someone", "Book a lift for a friend or family member; you pass the code on.")}
 for _k, (_n, _l) in PARTS.items(): F.PARTS.setdefault(_k, (_n, _l)); BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop6", "normal", [F.MASTER]))
+B.NUMBERS.update({"liftPrioStarM": (0, 0, 2000, "Lift: one star above 3 counts as so many metres nearer when drivers are asked (0 = nearest first only)"), "liftPrioLeast": (5, 1, 100, "Lift: stars count only for a driver with at least so many")})
 B.NUMBERS.update({"liftSurgeMost": (30, 0, 100, "Lift: the most extra percent in busy hours"), "liftStopsMost": (2, 1, 3, "Lift: extra stops on one lift")})
 
 def conf(db: Session) -> dict: r = db.get(M.KV, (NS, CONF)); return dict(r.value or {}) if r else {}
@@ -93,3 +94,22 @@ def get_conf(a: M.User = Depends(perm("config.read")), db: Session = Depends(get
 def put_conf(b: ConfIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     r = kv_lock(db, NS, CONF, {}); r.value = {"busy": [{"from": x.from_, "to": x.to, "pct": x.pct} for x in b.busy], "packages": [x.model_dump() for x in b.packages]}
     audit(db, a.handle, "lift.rides.config", f"{len(b.busy)}/{len(b.packages)}"); db.commit(); return conf(db)
+
+
+# ---- liftPriority (20 Dec, AUDIT20 D-02): the admin's weight for stars. Distance stays first; a driver with good stars moves up by the admin's metres. ----
+F.PARTS.setdefault("liftPriority", ("Driver order", "Drivers with good stars are asked a little sooner; the admin sets how much."))
+BASE["features"].setdefault("liftPriority", False); META.setdefault("liftPriority", ("core", "vibeloop6", "normal", [F.MASTER]))
+def priority(db: Session, rows: list) -> list:
+    """Admin level only (a person's own switch can't move other drivers). Each row's reason is kept as metres."""
+    from sqlalchemy import func, select
+    from .realtime import feature
+    from .models_lift import LiftStar as S
+    w = B.setting(db, "liftPrioStarM")
+    if not rows or not w or feature(db, None, "liftPriority") is not True: return rows
+    ids = [d.user_id for _, d, _ in rows]; least = B.setting(db, "liftPrioLeast")
+    avg = {u: (float(a), n) for u, a, n in db.execute(select(S.about_id, func.avg(S.stars), func.count()).where(S.about_id.in_(ids)).group_by(S.about_id))}
+    def score(r):
+        a, n = avg.get(r[1].user_id, (3.0, 0))
+        return r[0] - (w * (a - 3) if n >= least else 0)
+    return sorted(rows, key=score)
+F.ORDER.append(priority)

@@ -2005,7 +2005,7 @@ type SmsSpan = { sent: number; delivered: number; failed: number; pending: numbe
 /** 20 Dec (vibeloop6): delivery status of each sign-in SMS from MSG91's report (switch smsTrack). Hidden while the switch is off (the server answers 404). Never a code. */
 function SmsStatus() {
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [tok, setTok] = useState('');
-  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean }>('/admin/otp/sms/rates');
+  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean; signupsOpen: boolean; notSentToday: { signupsShut: number; held: number } }>('/admin/otp/sms/rates');
   const ls = useApi<SmsRow[]>(rt.data ? `/admin/otp/sms?q=${encodeURIComponent(q)}&status=${st}` : null);
   if (!rt.data) return null;
   const h = rt.data.hour, d = rt.data.day; const tone = (s: string) => s === 'delivered' ? 'mint' : s === 'failed' ? 'red' : 'gray';
@@ -2015,6 +2015,7 @@ function SmsStatus() {
     <div className="kpis">
       <Kpi label="Sent, last hour" value={String(h.sent)} sub={h.deliveredPct == null ? 'none yet' : `${h.deliveredPct}% delivered`} tone={h.failed ? 'bad' : 'good'} />
       <Kpi label="Sent, last 24 h" value={String(d.sent)} sub={`${d.delivered} delivered, ${d.failed} failed, ${d.pending + d.unknown} no report`} />
+      <Kpi label="Codes not sent today" value={String(rt.data.notSentToday.signupsShut + rt.data.notSentToday.held)} sub={`${rt.data.notSentToday.signupsShut} sign-ups shut, ${rt.data.notSentToday.held} number held by a sign-up${rt.data.signupsOpen ? '' : '. Sign-ups are shut now'}`} tone={rt.data.notSentToday.signupsShut ? 'bad' : 'good'} />
       <Kpi label="Top failure" value={d.topReasons[0]?.[0] ?? 'none'} sub={d.topReasons[0] ? `${d.topReasons[0][1]} times` : ''} />
     </div>
     {!rt.data.reportSet && <div className="row"><p className="note">Delivery reports are off until a token is set. Give MSG91 the report address /hooks/msg91/dlr?token=… with the same token.</p>
