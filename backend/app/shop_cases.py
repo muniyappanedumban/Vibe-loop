@@ -53,7 +53,7 @@ def who_of(db: Session, about: str, rid: str) -> tuple[str, str, dict] | None:
     """(the person asked, name, place) of a buyer, a store, a delivery person, a product or a link. A buyer has no place here: staff for all of India look at those."""
     from .models_shop_drivers import ShopDriver
     if about == "buyer":
-        w = db.get(M.User, rid) if db.scalar(select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == rid).limit(1)) else None
+        w = db.get(M.User, rid) if db.scalar(select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == rid).limit(1)) or db.scalar(select(S.ShopBooking.id).where(S.ShopBooking.user_id == rid).limit(1)) else None
         return (rid, f"@{w.handle.lstrip('@')}", {"state": None, "district": None}) if w else None
     if about == "driver":
         d = db.get(ShopDriver, rid); w = db.get(M.User, rid) if d else None
