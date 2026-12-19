@@ -21,6 +21,14 @@ export const LOOKS: Look[] = [      // no green anywhere (owner's rule)
   { key: 'rose', name: 'Rose', bg: '#FFF8FA', ink: '#3B0A1E', soft: '#7A5361', accent: '#BE123C', onAccent: '#FFFFFF' },
   { key: 'saffron', name: 'Saffron', bg: '#FFFBF2', ink: '#3A2200', soft: '#7A6240', accent: '#C2410C', onAccent: '#FFFFFF' },
   { key: 'night', name: 'Night', bg: '#0E1838', ink: '#FFFFFF', soft: '#C9CEE0', accent: '#60A5FA', onAccent: '#0E1838' },
+  // Creative Studio (owner 19 Dec): seven more, so designs stop looking alike. Still no green.
+  { key: 'marigold', name: 'Marigold', bg: '#FFF7E6', ink: '#3D1F00', soft: '#7C5A2E', accent: '#D97706', onAccent: '#FFFFFF' },
+  { key: 'temple', name: 'Temple', bg: '#FFF4EC', ink: '#4A0D0D', soft: '#7D4A3A', accent: '#9F1239', onAccent: '#FDE68A' },
+  { key: 'royal', name: 'Royal', bg: '#FAF5FF', ink: '#2E1065', soft: '#6B5B8C', accent: '#7E22CE', onAccent: '#FFFFFF' },
+  { key: 'coral', name: 'Coral', bg: '#FFF5F2', ink: '#431407', soft: '#8A5A4C', accent: '#EA580C', onAccent: '#FFFFFF' },
+  { key: 'ocean', name: 'Ocean', bg: '#F0F9FF', ink: '#082F49', soft: '#4B6A80', accent: '#0369A1', onAccent: '#FFFFFF' },
+  { key: 'gold', name: 'Gold night', bg: '#1C1917', ink: '#FEF3C7', soft: '#D6C9A8', accent: '#F59E0B', onAccent: '#1C1917' },
+  { key: 'plum', name: 'Plum night', bg: '#2A0F2E', ink: '#FFFFFF', soft: '#E0C8E4', accent: '#F472B6', onAccent: '#2A0F2E' },
 ];
 export const lookOf = (key?: string): Look => LOOKS.find(l => l.key === key) ?? LOOKS[0];
 
