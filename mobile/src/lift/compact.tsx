@@ -24,8 +24,8 @@ export function DriverBar({ o, onChat, share }: { o: Order; onChat?: () => void;
   return <View style={{ backgroundColor: C.surface, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, padding: LOOK.cardPad, gap: LOOK.rowGap, marginTop: LOOK.rowGap }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: LOOK.listRow }}>
       <Avatar name={d.name} uri={d.avatar} size={44} />
-      <View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={1}>{d.name}{d.stars != null ? <Text style={[T.small, { color: C.amber }]}>{`  ★ ${d.stars.toFixed(1)}`}</Text> : null}</Text>
-        <Text style={[T.small, { color: C.inkSoft }]} numberOfLines={1}>{[v?.plate, [v?.colour, v?.name].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</Text></View>
+      <View style={{ flex: 1, minWidth: 0 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={[T.body, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1}>{d.name}</Text>{d.stars != null ? <><Icon name="star" size={14} color={C.amber} /><Text style={[T.small, { color: C.amber }]} accessibilityLabel={`${d.stars.toFixed(1)} stars`}>{d.stars.toFixed(1)}</Text></> : null}</View>
+        <Text style={[T.small, { color: C.inkSoft }]} numberOfLines={1}>{[v?.plate, [v?.colour, v?.name].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</Text></View>
       {onChat ? <Pressable onPress={onChat} accessibilityRole="button" accessibilityLabel={$t('app.lift.chat', 'Chat')} hitSlop={6} style={{ width: LOOK.actionRow, height: LOOK.actionRow, borderRadius: LOOK.actionRow / 2, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="chat" size={LOOK.icon - 4} color={C.white} /></Pressable> : null}
     </View>{share}</View>;
 }
