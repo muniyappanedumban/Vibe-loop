@@ -28,7 +28,8 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"rajiAhead",
+NOBODY = {"rajiAhead", "taglines",   # taglines: the public website lines (vibeloop7)
+         
           "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
           "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)

@@ -4417,5 +4417,9 @@
   "shopDriverTips": {
     "name": "Shop: Thank-you to the delivery person",
     "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
+  },
+  "taglines": {
+    "name": "Taglines",
+    "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
   }
 }

@@ -34,6 +34,7 @@ PUBLIC = {
     "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /public/taglines",      # owner 19 Dec: website/store taglines only, read-only, nothing about the visitor; {"on": false} while features.taglines is off (app_taglines)
     "POST /public/site/visit",      # website page opens: site name and path only, nothing about the visitor; counted only while features.siteVisits is on; per-IP limit (routes_site_visits)
     "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
     "GET /public/ads/library",      # gap L1552: ads shown in the last 90 days, ranges only, adults-only and restricted ones left out; 404 while off; per-IP limit (routes_ad_measure)

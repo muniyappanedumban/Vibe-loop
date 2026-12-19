@@ -26,6 +26,7 @@ import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
@@ -217,7 +218,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="close" tint={C.danger} title={$t("app.screens.System.delete_account", "Delete account")} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
         </Grp> : null}
-        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
+        {show_('privacy') ? <TourSpot id="settings.privacy"><Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
           <LocationChoiceCard />
           {ai.ai.state !== 'none' ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title="AI features" sub={aiSays} right={ai.ai.state === 'on' || ai.ai.state === 'off' ? <Toggle value={ai.ai.state === 'on'} onChange={setAi} label="AI features" /> : ai.ai.state === 'unknown' ? <View style={{ gap: 6 }}><Btn small kind="ghost" title="Read again" onPress={ai.load} /><Btn small kind="ghost" title="Switch off" disabled={ai.busy} onPress={() => setAi(false)} /></View> : undefined} /></Card> : null}
@@ -235,7 +236,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
             {sec ? <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} /> : null}
           </Card>
-        </Grp> : null}
+        </Grp></TourSpot> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <QuietHoursRow show={show} />
           <PushPrefsCard />

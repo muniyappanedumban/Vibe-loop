@@ -4,6 +4,9 @@
 // between Android's white start window and a light home was a flash at every start (APK 219).
 import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
+import { useTaglines } from './Tagline';
+/** 19 Dec taglines (OFF): the two splash lines under the name */
+function SplashLines() { const l = useTaglines('splash'); return l ? <>{l.map(x => <Text key={x} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(13), marginTop: 4 }}>{x}</Text>)}</> : null; }
 import { View, Text, Image, Pressable } from 'react-native';
 import { C } from '../theme/tokens';
 import { TOKENS } from '../theme/applyTheme';
@@ -27,6 +30,7 @@ export function ModuleSplash({ module }: { module: string }) {
     <BrandRing size={86} />
     <Text style={{ color: '#fff', fontSize: vfs(44), fontWeight: '900', marginTop: 10, fontStyle: l.italic ? 'italic' : 'normal', letterSpacing: -1 }}>{$t(l.name[0], l.name[1])}</Text>
     <Text style={{ color: '#fff', opacity: 0.9, fontSize: vfs(14), marginTop: 4 }}>{$t(l.line[0], l.line[1])}</Text>
+    <SplashLines />
     <Text style={{ position: 'absolute', bottom: 28, color: '#fff', opacity: 0.8, fontSize: vfs(11), letterSpacing: 1.5 }}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
   </LinearGradient>;
 }
