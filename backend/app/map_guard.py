@@ -25,9 +25,16 @@ def km(a: float, b: float, c: float, d: float) -> float:
     p = math.radians; x = math.sin(p(c - a) / 2) ** 2 + math.cos(p(a)) * math.cos(p(c)) * math.sin(p(d - b) / 2) ** 2
     return 12_742 * math.asin(math.sqrt(x))
 def areas(db: Session) -> list[dict]: r = db.get(M.KV, (NS, KEY)); return list((r.value or {}).get("areas") or []) if r else []
+def use_zones(db: Session) -> bool: r = db.get(M.KV, (NS, KEY)); return bool((r.value or {}).get("useZones")) if r else False
 def inside(db: Session, lat: float, lng: float) -> bool:
-    a = [x for x in areas(db) if x.get("on", True)]
-    return not a or any(km(lat, lng, x["lat"], x["lng"]) <= x["km"] for x in a)
+    """Inside a circle, or (20 Dec, AUDIT20 Z-05) inside one of the admin's drawn zones when "use the zones" is chosen. Neither set: no limit."""
+    a = [x for x in areas(db) if x.get("on", True)]; z = use_zones(db)
+    if not a and not z: return True
+    if any(km(lat, lng, x["lat"], x["lng"]) <= x["km"] for x in a): return True
+    if z:
+        from .zone_heat import zone_of
+        return zone_of(db, lat, lng) is not None
+    return False
 
 def ask_guard(db: Session, u: M.User, lat: float, lng: float) -> None:
     if F.on(db, u, "mapGuard") and not inside(db, lat, lng): raise HTTPException(404, "Lifts are not available here yet")
@@ -38,9 +45,9 @@ def place_guard(db: Session, u: M.User, mock: bool, fix_at: int | None) -> None:
 F.ASK_GUARD.append(ask_guard); F.PLACE_GUARD.append(place_guard)
 
 class Area(BaseModel): name: str = Field(min_length=1, max_length=80); lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98); km: float = Field(gt=0, le=500); on: bool = True
-class AreasIn(BaseModel): areas: list[Area] = Field(max_length=200)
+class AreasIn(BaseModel): areas: list[Area] = Field(max_length=200); useZones: bool = False
 @router.get("/admin/map-guard/areas")
-def get_areas(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"areas": areas(db)}
+def get_areas(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"areas": areas(db), "useZones": use_zones(db)}
 @router.put("/admin/map-guard/areas")
 def put_areas(b: AreasIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
-    r = kv_lock(db, NS, KEY, {}); r.value = {"areas": [x.model_dump() for x in b.areas]}; audit(db, a.handle, "map_guard.areas", str(len(b.areas))); db.commit(); return {"areas": areas(db)}
+    r = kv_lock(db, NS, KEY, {}); r.value = {"areas": [x.model_dump() for x in b.areas], "useZones": b.useZones}; audit(db, a.handle, "map_guard.areas", f"{len(b.areas)}{' +zones' if b.useZones else ''}"); db.commit(); return {"areas": areas(db), "useZones": use_zones(db)}

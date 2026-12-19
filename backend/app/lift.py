@@ -201,6 +201,7 @@ def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int
     c = cfg(db); box = c["maxKm"] / 90; kinds = L.VEHICLES if service == "parcel" else (service,)
     rows = db.execute(select(ShopDriver, V).join(V, V.user_id == ShopDriver.user_id).where(ShopDriver.state == "open", ShopDriver.on_since.isnot(None), ShopDriver.store_id.is_(None), V.state == "open", V.kind.in_(kinds), ShopDriver.lat.between(a.lat - box, a.lat + box), ShopDriver.lng.between(a.lng - box, a.lng + box)).order_by(func.power(ShopDriver.lat - a.lat, 2) + func.power((ShopDriver.lng - a.lng) * math.cos(math.radians(a.lat)), 2), V.id).limit(500)).all()
     rows = sorted(((m2(d.lat, d.lng, a.lat, a.lng), d, v) for d, v in rows), key=lambda x: x[0]); out, had = [], set()
+    for f in ORDER: rows = f(db, rows)      # vibeloop6 (lift_rides, liftPriority): the admin's weight for stars, only the order changes
     for far, d, v in rows:
         if len(out) >= most: break
         if d.user_id in had or far > d.km * 1000: continue
@@ -455,6 +456,7 @@ def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depe
     a.state, a.price, a.answered_at = "yes", price, M.now_ms(); o.until_at = min(o.begin_at, max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)) if o.later_at else max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)
     ring.stop(db, o.id, u.id); tell(db, o.person_id, f"{_first(u)} can take you" if o.service != "parcel" else f"{_first(u)} can bring it", f"{o.number}: choose and it is yours", o.id); db.commit(); return {"ok": True, "price": price}
 class StepIn(BaseModel): to: Literal["here", "riding", "done"]; code: str = Field("", max_length=6); photo: str | None = Field(None, max_length=400)
+ORDER: list = []      # vibeloop6 (lift_rides): f(db, [(metres, driver, vehicle)]) -> the same rows in the admin's order
 ASK_GUARD: list = []      # vibeloop6 (map_guard): f(db, u, lat, lng) -> 404 outside the service areas
 PLACE_GUARD: list = []      # vibeloop6 (map_guard): f(db, driver, mock, fix_at) -> 422/409 for a fake or old place
 BEFORE_YES: list = []      # f(db, order, driver) -> 409 to stop a yes
