@@ -29,7 +29,7 @@ export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; o
   return (
     <View style={{ marginTop: vsp(8), gap: vsp(6) }}>
       {(d?.items ?? []).map(c => <View key={c.id} style={{ paddingLeft: c.replyTo ? vsp(14) : 0 }}>
-        <Text style={{ color: CC.ink, fontSize: vfs(13) }}><Text style={{ fontWeight: '700' }}>{c.by?.name ?? $t(K + 'someone', 'Someone')}{c.byOwner ? ' ✓' : ''}: </Text>{c.text}</Text>
+        <Text style={{ color: CC.ink, fontSize: vfs(13) }}><Text style={{ fontWeight: '700', color: CC.ink }}>{c.by?.name ?? $t(K + 'someone', 'Someone')}{c.byOwner ? ' ✓' : ''}: </Text>{c.text}</Text>
         <View style={{ flexDirection: 'row', gap: vsp(12) }}>
           <Text style={ct.tiny}>{when(c.at)}</Text>
           <Pressable accessibilityRole="button" onPress={() => setReply(c)}><Text style={[ct.tiny, { color: CC.teal }]}>{$t(K + 'reply', 'Reply')}</Text></Pressable>
