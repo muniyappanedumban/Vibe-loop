@@ -82,3 +82,29 @@ def test_the_delivery_persons_photos(shop, client, monkeypatch):      # noqa: F8
     assert [p["step"] for p in ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["photos"]] == ["picked_up", "delivered"]
     with SessionLocal() as db: db.scalar(select(ShopJob).where(ShopJob.id == jid)).state = "delivered"; db.commit()
     assert send(h, photo(me)).status_code == 409
+
+
+def test_door_photo_needed_before_the_code(shop, client, monkeypatch):      # noqa: F811
+    """shopDoorPhoto + rule doorPhoto: the code is refused until the driver sent the door photo. Off: the code alone, as before."""
+    from sqlalchemy import delete, select
+    from app import crypto_store as CS
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.kvutil import kv_put
+    from app.models_shop_drivers import ShopJob
+    from tests.test_shop_drivers import KEYS
+    from tests.test_shop_orders import buy, ok, put
+    for k in (*KEYS, "orderProof"): monkeypatch.setitem(BASE["features"], k, True)
+    x = shop; h = login(client, "fan1@demo.vibeloop.app"); me = client.get("/me", headers=h).json()["id"]
+    def job_for():
+        ok(put(x, x.rice, 1)); part = buy(x)["parts"][0]["id"]
+        with SessionLocal() as db:
+            db.execute(delete(ShopJob).where(ShopJob.order_ref == part)); j = ShopJob(order_ref=part, work="stores", driver_id=me, state="at_door", from_name="S", to_area="A", code_enc=CS.encrypt("1234")); db.add(j); db.commit(); return j.id
+    step = lambda jid: client.post(f"/shop-jobs/{jid}/step", headers=h, json={"to": "delivered", "code": "1234"})      # noqa: E731
+    cache.clear(); assert step(job_for()).status_code == 200      # switch OFF: the code alone
+    monkeypatch.setitem(BASE["features"], "shopDoorPhoto", True)
+    with SessionLocal() as db: kv_put(db, "shop", "times", {"IN": {"doorPhoto": 1}}); db.commit()
+    cache.clear(); jid = job_for(); r = step(jid); assert r.status_code == 422 and "photo" in r.text
+    assert client.post(f"/shop-jobs/{jid}/photo", headers=h, json={"photo": photo(me)}).json()["step"] == "delivered"
+    assert step(jid).status_code == 200
+    with SessionLocal() as db: assert db.scalar(select(ShopJob.state).where(ShopJob.id == jid)) == "delivered"
