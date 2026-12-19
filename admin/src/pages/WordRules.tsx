@@ -12,7 +12,7 @@ function useSaved<T>(path: string, body: (v: T) => unknown) {
   const drop = () => { setV(null); setMsg(''); r.reload(); };
   const save = async () => { if (v === null) return; setBusy(true); setMsg('');
     try { if (JSON.stringify(await api<T>(path)) !== from) { setMsg('Somebody else changed this. Copy your changes, then discard and reload.'); return; }
-      await api(path, { method: 'PUT', body: body(v) }); setV(null); setMsg('Saved'); r.reload(); }
+      await api(path, { method: 'PUT', body: body(v) }); setV(null); setMsg('Saved successfully.'); r.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return { data: v ?? r.data ?? null, changed: v !== null, set, drop, save, busy, msg, error: r.error };
 }

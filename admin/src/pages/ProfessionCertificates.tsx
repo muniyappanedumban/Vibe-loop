@@ -19,7 +19,7 @@ export function ProfessionCertificates() {
     try { const m = mergeEdit(await read(), all ?? {}, id, edit[id]);
       if (!m.professions) { drop(id); await load(); setMsg('Someone else changed this profession meanwhile. It is reloaded: make your change again.'); return; }
       let waits = false; try { await api('/admin/trust/rules', { method: 'PUT', body: { professions: m.professions } }); } catch (e) { if (!(e instanceof ApprovalPending)) throw e; waits = true; }
-      drop(id); await load(); setMsg(waits ? 'Saved. What is now Needed waits for a second person on Approvals.' : 'Saved');
+      drop(id); await load(); setMsg(waits ? 'Saved. What is now Needed waits for a second person on Approvals.' : 'Saved successfully.');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const id = professionId(name); if (!id) { setMsg('Use a name that starts with a letter and has at least 2 characters'); return; }
     if (all?.[id] || edit[id]) { setMsg('That profession is already in the list'); return; }

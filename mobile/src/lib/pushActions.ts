@@ -1,4 +1,4 @@
-/** Owner GO 15 Dec (features.notifyLook, OFF): Reply and Mark read from a chat notification, like WhatsApp. The server adds categoryId 'vl_chat'
+/** Owner GO 15 Dec (features.notifyLook, OFF): Reply and Mark read from a chat notification, as people know it. The server adds categoryId 'vl_chat'
  *  only when the admin allows the part and the person turned it on (backend/app/notify_look.py). Sealed chats refuse plain text on the server. */
 export const CHAT_CATEGORY = 'vl_chat';
 export const REPLY = 'vl_reply', READ = 'vl_read';

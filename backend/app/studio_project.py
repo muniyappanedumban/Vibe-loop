@@ -275,6 +275,8 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": False, "watermark": mark,
            "params": {**want, "title": d.title or None, "sec": sec}}
+    from .access_uses import for_film
+    if g := for_film(db, u, None if b.test else q, mark.get("why") == "your plan includes no watermark"): job["uses"] = g
     db.add(M.KV(ns=SJ.NS, key=jid, value=job)); db.add(M.KV(ns=DOC, key=jid, value={"owner": u.id, "doc": p.model_dump(mode="json"), "lib": sorted(lib)}))      # apart: the list of jobs stays small
     keep(db, d, always=True); audit(db, u.handle, "studio.job", f"{jid} project"); db.commit()
     return SJ._out(job)
@@ -304,6 +306,7 @@ def cancel(jid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
     if r.value.get("type") != "project": raise HTTPException(400, "This one can't be stopped")
     if r.value.get("status") in ("queued", "running"): r.value = {**r.value, "status": "cancelled", "doneAt": M.now_ms(), "progress": None}      # the worker looks every few seconds and stops
+    from .access_uses import settle; settle(db, r)
     db.commit(); return SJ._out(r.value)
 
 

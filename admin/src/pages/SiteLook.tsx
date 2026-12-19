@@ -10,6 +10,7 @@ const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products'
 type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; stores?: { play: string; appStore: string }; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[]; stepFeatures?: string[] };
 const PATH = '/admin/site-look';
 /** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
+const BRAND: [string, string, string][] = [['brand.maker', 'Beside the logo', 'A Product of Dendo'], ['brand.tagline', 'Tagline (footer)', 'Post loud. Talk quiet. Stay in the loop.']];
 const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Features: screens title'],
   ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Videos title'],
   ['home.loopsLead', 'Home: Videos text'], ['home.hoodsTitle', 'Home: Local groups title'], ['home.hoodsLead', 'Home: Local groups text'], ['home.rajiTitle', 'Home: RAJI title'], ['home.rajiLead', 'Home: RAJI text'], ['home.myDayTitle', 'Home: My Day title'], ['home.myDayLead', 'Home: My Day text'], ['home.whoTitle', 'Home: makers and business title'],
@@ -48,6 +49,8 @@ export function SiteLook() {
         <input aria-label="Banner words" placeholder="Words" value={v.banner.text} maxLength={160} style={{ width: 320 }} onChange={e => up({ banner: { ...v.banner, text: e.target.value } })} />
         <input aria-label="Banner link" placeholder="Link (optional)" value={v.banner.link} maxLength={300} onChange={e => up({ banner: { ...v.banner, link: e.target.value } })} />
         <label className="small">Last day <input type="date" value={day(v.banner.until)} onChange={e => up({ banner: { ...v.banner, until: e.target.value ? new Date(`${e.target.value}T00:00:00+05:30`).getTime() + 86_400_000 : null } })} /></label></span></div>
+      {site === 'landing' || site === 'adsPortal' ? <div><b>Our brand</b> <span className="muted small">Empty keeps the grey words (the Ads Manager website has no tagline of its own). Write - to show nothing.</span><span className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+        {BRAND.map(([k, name, built]) => <label key={k} className="small">{name} <input placeholder={site === 'adsPortal' && k === 'brand.tagline' ? '' : built} value={v.texts?.[k] ?? ''} maxLength={80} style={{ width: 260 }} onChange={e => up({ texts: { ...(v.texts ?? {}), [k]: e.target.value } })} /></label>)}</span></div> : null}
       <Links name="Extra menu links" rows={v.header} max={4} set={header => up({ header })} />
       <Links name="Extra footer links" rows={v.footer} max={8} set={footer => up({ footer })} />
       <label className="small">Footer note <input value={v.note} maxLength={200} style={{ width: 320 }} onChange={e => up({ note: e.target.value })} /></label>
@@ -103,7 +106,7 @@ function EnquiryBands() {
   useEffect(() => { api<S>('/admin/brand-enquiries/settings').then(take).catch(e => setMsg((e as Error).message)); }, []);
   if (!s) return <Card title="Brand enquiry budgets"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
   const save = async () => { setMsg(null);
-    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved.'); }
+    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Brand enquiry budgets">
     <p className="muted small">The budget choices in creators' brand-enquiry forms. Empty keeps the built-in words.</p>
@@ -124,7 +127,7 @@ function CreatorDeals() {
   if (!d) return <Card title="Quotations and creator groups"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
   const ok = reason.trim().length >= 5 && +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
   const save = async () => { setMsg(null); const r = reason.trim();
-    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved.'); }
+    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } };
   return <Card title="Quotations and creator groups">
     <p className="muted small">A creator and a brand agree in plain words; the brand pays the creator directly. Ask a lawyer to read your own line before you add it.</p>

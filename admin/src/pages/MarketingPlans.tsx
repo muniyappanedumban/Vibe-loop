@@ -29,8 +29,8 @@ export function MarketingPlansPage() {
   if (!plans || !caps) return <Card title="Marketing plans"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
   const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await fn(); await load(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const budget = paise(f.budget), spend = paise(sp.amount), daily = paise(lim.daily), monthly = paise(lim.monthly);
-  const save = () => run(async () => { await api(`${PATH}/plans${f.id ? `/${encodeURIComponent(f.id)}` : ''}`, { method: f.id ? 'PUT' : 'POST', body: { title: f.title.trim(), date: f.date, channel: f.channel, zone: f.zone.trim(), budgetCap: budget } }); setF(EMPTY); }, 'Saved');
-  const move = async (p: Plan, action: string, label: string) => { const reason = (await ask(`${label}: why?`) ?? '').trim(); if (reason.length >= 3) run(() => api(`${PATH}/plans/${encodeURIComponent(p.id)}/${action}`, { method: 'POST', body: { reason } }), 'Saved'); };
+  const save = () => run(async () => { await api(`${PATH}/plans${f.id ? `/${encodeURIComponent(f.id)}` : ''}`, { method: f.id ? 'PUT' : 'POST', body: { title: f.title.trim(), date: f.date, channel: f.channel, zone: f.zone.trim(), budgetCap: budget } }); setF(EMPTY); }, 'Saved successfully.');
+  const move = async (p: Plan, action: string, label: string) => { const reason = (await ask(`${label}: why?`) ?? '').trim(); if (reason.length >= 3) run(() => api(`${PATH}/plans/${encodeURIComponent(p.id)}/${action}`, { method: 'POST', body: { reason } }), 'Saved successfully.'); };
   // One key per exact spend: pressing again after a lost answer never counts it twice.
   const edit = (x: Partial<typeof sp>) => setSp({ ...sp, ...x, key: crypto.randomUUID() });
   const add = () => run(async () => { await api(`${PATH}/plans/${encodeURIComponent(sp.plan)}/spend`, { method: 'POST', body: { amount: spend, note: sp.note.trim(), key: sp.key } }); edit({ amount: '', note: '' }); }, 'Recorded');
@@ -54,6 +54,6 @@ export function MarketingPlansPage() {
     <Card title="Spending limits"><p className="muted small">Today {rs(caps.spentToday)} of {rs(caps.daily)}, this month {rs(caps.spentThisMonth)} of {rs(caps.monthly)}. Only the owner or the platform admin can change these.</p>{top ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">A day, ₹ <input inputMode="decimal" value={lim.daily} onChange={e => setLim({ ...lim, daily: e.target.value })} /></label><label className="small">A month, ₹ <input inputMode="decimal" value={lim.monthly} onChange={e => setLim({ ...lim, monthly: e.target.value })} /></label>
       <input aria-label="Reason for the limits" placeholder="Why" maxLength={300} value={lim.reason} onChange={e => setLim({ ...lim, reason: e.target.value })} />
-      <button className="btn sm" disabled={busy || daily === null || monthly === null || lim.reason.trim().length < 5} onClick={() => run(() => api(`${PATH}/caps`, { method: 'PUT', body: { daily, monthly, reason: lim.reason.trim() } }), 'Saved')}>Save limits</button></div> : null}</Card>
+      <button className="btn sm" disabled={busy || daily === null || monthly === null || lim.reason.trim().length < 5} onClick={() => run(() => api(`${PATH}/caps`, { method: 'PUT', body: { daily, monthly, reason: lim.reason.trim() } }), 'Saved successfully.')}>Save limits</button></div> : null}</Card>
   </div>;
 }

@@ -3,7 +3,7 @@ import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
 import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
-import { PhotoTags, Reposts } from '../components/PostR72';
+import { PhotoTags, Reposts } from '../components/PostR72'; import { ShareToStory } from '../components/PostCard';
 import { FriendPhotos } from './MoreParts'; import { PostSelfie } from '../components/PostSelfie';
 import { VoiceWait } from '../components/VoiceFx';
 import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
@@ -145,6 +145,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
           <Reposts p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <ShareToStory p={p} navigation={navigation} />}
           {p.scheduled ? null : <FriendPhotos postId={p.id} show={show} />}
           <PostSelfie postId={p.id} mine={!!p.mine} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}

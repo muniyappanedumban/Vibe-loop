@@ -30,7 +30,7 @@ export function PhonesTriedPage() {
       <label>Result<select value={f.result} onChange={e => put({ result: e.target.value as Row['result'] })}><option value="">Choose</option>{Object.entries(SAYS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
       <label>Day<input type="date" value={f.day} onChange={e => put({ day: e.target.value })} /></label>
       {box('note', f.result && f.result !== 'works' ? 'What went wrong' : 'Note (if needed)', '', 1000)}
-      <button className="btn ink" disabled={busy || !full} onClick={() => run(() => api('/admin/phones-tried', { method: 'POST', body: f }).then(() => setF(EMPTY)), 'Saved')}>Save</button>
+      <button className="btn ink" disabled={busy || !full} onClick={() => run(() => api('/admin/phones-tried', { method: 'POST', body: f }).then(() => setF(EMPTY)), 'Saved successfully.')}>Save</button>
       {msg ? <p className="note">{msg}</p> : null}
     </Card>
   </>;

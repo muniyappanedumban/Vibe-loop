@@ -5,8 +5,17 @@ import { ScrollView, Pressable, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { showUrl } from '../lib/showUrl';
-import { useSwitch } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { Chip } from './UI';
 import { uploadMedia } from '../lib/uploads';
+
+/** One choice for all the pictures of a page that puts it on itself (a post card): the same names, and "None". */
+export function FilterChoice({ value, busy, onPick }: { value: string | null; busy: boolean; onPick: (id: string | null) => void }) {
+  const [list, setList] = useState<{ id: string; label: string }[]>([]); useEffect(() => { if (online()) call<any[]>('GET', '/media/magic/filters').then(setList).catch(() => setList([])); }, []);
+  if (!list.length) return null; const none = $t('app.components.MagicFilters.none', 'None');
+  return <View style={{ marginVertical: 8 }}><Text style={[T.small, { marginBottom: 6 }]}>{$t('app.components.MagicFilters.pictures', 'Filter for the pictures')}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{[{ id: null as string | null, label: none }, ...list].map(m => <Chip key={m.id ?? 'none'} label={busy && m.id === value ? '…' : m.label} active={m.id === value} onPress={() => { if (!busy) onPick(m.id); }} />)}</ScrollView></View>;
+}
 
 export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m: string) => void; onSwap?: (was: string, now: string) => void }) {
   const [list, setList] = useState<{ id: string; label: string }[]>([]); const [busy, setBusy] = useState<string | null>(null); const inMagic = useSwitch('magicEdit');   // Magic Edit has the filters in its own screen

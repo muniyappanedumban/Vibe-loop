@@ -432,9 +432,10 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
-          {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
-            ? (motionKey ? <CountText fit motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
-              : <CountUp fit value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
+          {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); const webFit = Platform.OS === 'web' && it.value.length > 5 ? { fontSize: it.value.length > 9 || items.length > 3 ? 13 : 15 } : null;      // the browser doesn't shrink a number to fit: "₹45,0…"
+            return mm
+            ? (motionKey ? <CountText fit motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }, webFit]} />
+              : <CountUp fit value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }, webFit]} />)
             : <Text style={[seg.statV, it.money && { color: C.money }, Platform.OS === 'web' && it.value.length > 7 ? { fontSize: 15 } : null]} numberOfLines={Platform.OS === 'web' ? 2 : 1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>

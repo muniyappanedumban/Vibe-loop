@@ -23,7 +23,7 @@ type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boole
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
   ownDirect?: boolean; notInterested?: boolean; appCheck?: boolean; tapResults?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; allPlaces?: string[]; productList?: { id: string; name: string }[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
-type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
+type Promo = PromoFull & { linkProblem?: string; id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
 type Version = { version: number; action: string; by: string; note: string; at: number };
 type Reach = { people?: { offered: number; drawn: number; seen: number }; byType: Record<string, { events: number; accounts: number; devices: number }> };
@@ -83,7 +83,7 @@ type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promis
 function SettingsTab({ go }: { go: Go }) {
   const { Card, Gate, Toggle, Pill } = KIT;
   const s = useApi<Settings>('/admin/promotions/settings');
-  const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved', s.reload);
+  const put = (b: Partial<Settings>) => go(() => api('/admin/promotions/settings', { method: 'PUT', body: b }), 'Saved successfully.', s.reload);
   return <Gate rs={[s]}>{() => { const d = s.data!; return <>
     <Card title="Emergency stop" extra={d.killedAt ? <Pill tone="red">Stopped {when(d.killedAt)}</Pill> : <Pill tone="mint">Running</Pill>}>
       <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
@@ -178,7 +178,7 @@ function PromotionsTab({ go }: { go: Go }) {
         <table className="tbl"><thead><tr><th>Title</th><th>Label</th><th>Status</th><th>Last change</th><th>Actions</th></tr></thead><tbody>
           {p.data!.map(x => <Fragment key={x.id}><tr>
             <td><a href="#" onClick={e => { e.preventDefault(); setOpen(open === x.id ? null : x.id); }}>{x.title}</a><div className="muted small">{x.channel} · {x.format} · v{x.version}</div></td>
-            <td>{x.label}</td><td><Pill tone={TONE[x.status] ?? 'gray'}>{x.status.replace('_', ' ')}</Pill>{x.reason && <div className="muted small">{x.reason}</div>}</td>
+            <td>{x.label}</td><td><Pill tone={TONE[x.status] ?? 'gray'}>{x.status.replace('_', ' ')}</Pill>{x.reason && <div className="muted small">{x.reason}</div>}{x.linkProblem ? <div><Pill tone="red">Link does not open</Pill><div className="muted small">{x.linkProblem}. The banner can’t be tapped.</div></div> : null}</td>
             <td>{x.editedBy}<div className="muted small">{when(x.updatedAt)}</div></td>
             <td className="row wrap">{x.label === 'From LoopVib' && ['draft', 'changes_requested', 'approved', 'paused'].includes(x.status) ? <button className="btn sm ghost" title="Needs “Publish our own at once” in Settings" onClick={async () => await sure(`Publish “${x.title}” now?`) && go(() => api(`/admin/promotions/${x.id}/publish-own`, { method: 'POST' }), 'Published', p.reload)}>publish now</button> : null}{(ACTIONS[x.status] ?? []).map(a => <button key={a} className={'btn sm ' + (a === 'stop' ? 'danger' : 'ghost')}
               disabled={REVIEW.includes(a) && x.mine} title={REVIEW.includes(a) && x.mine ? 'You last changed it — someone else must review' : ''} onClick={() => act(x, a)}>{a.replace('_', ' ')}</button>)}</td>

@@ -27,7 +27,7 @@ export function BoostsDesk() {
             {num('cpm', 'Price per 1,000 boosted views (₹)', 100)}{num('minBudget', 'Minimum budget (₹)', 100)}{num('maxDays', 'Longest boost (days)')}
             {num('maxMultiplier', 'Max extra reach (×)')}{num('maxPerPage', 'Boosted items per feed page')}{num('maxAwardImpressions', 'Max awarded views')}
           </div>
-          <button className="btn prism mt" disabled={busy} onClick={() => run(() => api('/admin/boosts/settings', { method: 'PUT', body: s }), 'Settings saved')}>Save settings</button>
+          <button className="btn prism mt" disabled={busy} onClick={() => run(() => api('/admin/boosts/settings', { method: 'PUT', body: s }), 'Saved successfully.')}>Save settings</button>
           <p className="muted small">Every boosted item is labelled “Boosted” in the app, and members can hide boosts in their Feed Dial.</p>
         </>)}
       </Card>

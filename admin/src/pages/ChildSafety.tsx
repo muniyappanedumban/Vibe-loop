@@ -42,7 +42,7 @@ export function ChildSafety() {
       <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Who files reports" placeholder="Who files reports (name or role)" maxLength={120} value={pol.contact} onChange={e => setEdit({ ...edit, contact: e.target.value })} />
         <label className="small"><input type="checkbox" checked={pol.agencyRegistered} onChange={e => setEdit({ ...edit, agencyRegistered: e.target.checked })} /> Our account with the authority is registered</label>
         <input aria-label="Reason for the change" placeholder="Reason (needed)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
-        <button className="btn sm" disabled={busy || !rd.data || !long(why)} onClick={() => run(async () => { await api('/admin/child-safety/policy', { method: 'PUT', body: { ...pol, reason: why.trim() } }); setEdit({}); setWhy(''); return 'Saved'; })}>Save</button></div>
+        <button className="btn sm" disabled={busy || !rd.data || !long(why)} onClick={() => run(async () => { await api('/admin/child-safety/policy', { method: 'PUT', body: { ...pol, reason: why.trim() } }); setEdit({}); setWhy(''); return 'Saved successfully.'; })}>Save</button></div>
       <div className="row mt"><input aria-label="Reason for the drill" placeholder="What was tried in the drill" maxLength={300} value={drill} onChange={e => setDrill(e.target.value)} />
         <button className="btn sm ghost" disabled={busy || !long(drill)} onClick={async () => { if (await act('/admin/child-safety/drill', { reason: drill.trim() }, 'The drill is recorded')) setDrill(''); }}>The drill was done</button></div>
     </Card>

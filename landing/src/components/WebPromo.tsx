@@ -1,10 +1,14 @@
 // Campaign Mirror (41 decisions #32, features.campaignMirror, OFF): one campaign staff placed on the web, always labelled. The server
 // decides; an OFF switch, an older server or no campaign draws nothing. No cookie and no visitor id; a tap is added to one plain number while staff have that switch on.
-import { useEffect, useState } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { config } from '../config';
 
 export type Promo = { id: string; label: string; title: string; text: string; note: string; pictures: Picture[]; cta: { label: string; url: string } | null };
-export const cleanPromo = (d: unknown): Promo | null => { const i = (d as { item?: unknown } | null)?.item as Record<string, unknown> | null | undefined;
+export const cleanPromo = (d: unknown): Promo | null => one((d as { item?: unknown } | null)?.item);
+/** Every banner that is on, in the order staff gave. An older server sends one. */
+export const cleanPromos = (d: unknown): Promo[] => { const xs = (d as { items?: unknown } | null)?.items; const all = (Array.isArray(xs) ? xs : [(d as { item?: unknown } | null)?.item]).map(one).filter((x): x is Promo => !!x); return all.filter((x, n) => all.findIndex(y => y.id === x.id) === n); };
+const one = (v: unknown): Promo | null => { const i = v as Record<string, unknown> | null | undefined;
   if (!i || typeof i.title !== 'string' || !i.title.trim() || typeof i.label !== 'string' || !i.label.trim()) return null;
   const c = i.cta as Record<string, unknown> | null; const good = !!c && typeof c.label === 'string' && typeof c.url === 'string' && /^https:\/\//.test(c.url);
   return { id: String(i.id ?? ''), label: i.label, title: i.title, text: typeof i.text === 'string' ? i.text : '', note: typeof i.note === 'string' ? i.note : '', pictures: ownPictures(i), cta: good ? { label: c!.label as string, url: c!.url as string } : null }; };
@@ -18,21 +22,44 @@ export const ownPictures = (i: Record<string, unknown>): Picture[] => {
 
 /** Two plain numbers for one promotion: taps, and accounts made in this tab afterwards. The server counts only while staff have that switch on. */
 const KEY = 'loopvib.promo';
-const count = (id: string, what: 'tap' | 'signup') => { if (config.apiBaseUrl) fetch(`${config.apiBaseUrl}/public/promos/count`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, what }), credentials: 'omit', keepalive: true }).catch(() => undefined); };
+const count = (id: string, what: 'tap' | 'signup' | 'view') => { if (config.apiBaseUrl) fetch(`${config.apiBaseUrl}/public/promos/count`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, what }), credentials: 'omit', keepalive: true }).catch(() => undefined); };
 export const promoTap = (id: string) => { try { sessionStorage.setItem(KEY, id); } catch { /* private window */ } count(id, 'tap'); };
 export const promoSignup = () => { try { const id = sessionStorage.getItem(KEY); if (id) { sessionStorage.removeItem(KEY); count(id, 'signup'); } } catch { /* private window */ } };
 export const PROMO_PAGES: readonly string[] = ['hush', 'glow', 'raji'];
 /** page: which page asks. A product page shows only what staff put on it: no older "web" campaign is borrowed there. */
 export function WebPromo({ page = 'home' }: { page?: string }) {
-  const [p, setP] = useState<Promo | null>(null);
+  const [ps, setPs] = useState<Promo[]>([]);
   useEffect(() => { if (!config.apiBaseUrl) return; const ctrl = new AbortController();
     const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}${page === 'home' ? '' : `&page=${page}`}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
-      .then(r => r.ok ? r.json() : null).then(cleanPromo);
-    ask('landing').then(x => x ?? (page === 'home' ? ask('web') : null)).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
+      .then(r => r.ok ? r.json() : null).then(cleanPromos);
+    ask('landing').then(x => x.length || page !== 'home' ? x : ask('web')).then(setPs).catch(() => undefined);      // this page's own place first, then the older "web" one, never both
     return () => ctrl.abort(); }, [page]);
-  if (!p) return null;
-  return <section className="section" aria-labelledby="webpromo-title"><div className="container">
-    {p.pictures.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-4)', marginBottom: 'var(--s-5)' }}>{p.pictures.map(f => <figure key={f.url} style={{ flex: '1 1 16rem', maxWidth: p.pictures.length > 1 ? '22rem' : '44rem', margin: 0 }}><img src={config.apiBaseUrl + f.url} alt={f.alt} loading="lazy" decoding="async" style={{ width: '100%', maxHeight: '24rem', objectFit: 'contain', objectPosition: 'left', borderRadius: 20 }} />{f.title ? <figcaption>{f.title}</figcaption> : null}</figure>)}</div> : null}
+  if (ps.length < 2) return ps[0] ? <One p={ps[0]} /> : null;
+  return <section className="section" aria-label="From our brands and partners"><div className="container"><ul className="banners">{ps.map(p => <Banner key={p.id} p={p} />)}</ul></div></section>;
+}
+
+/** One plain number when half of it has been on the screen; the server adds it only while staff count what happens on the website. */
+function useSeen(id: string) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => { const el = ref.current; if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); count(id, 'view'); } }, { threshold: 0.5 });
+    io.observe(el); return () => io.disconnect(); }, [id]);
+  return ref;
+}
+/** The picture opens the brand's own page. Without a working address it is only a picture. */
+function Opens({ p, children }: { p: Promo; children: React.ReactNode }) {
+  return p.cta ? <a href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => promoTap(p.id)} aria-label={`${p.title}: ${p.cta.label} (opens a new tab)`}>{children}</a> : <>{children}</>;
+}
+function Banner({ p }: { p: Promo }) {
+  const f = p.pictures[0]; const ref = useSeen(p.id);
+  return <li className="card banners__one" ref={ref as React.RefObject<HTMLLIElement>}>{f ? <Opens p={p}><img src={config.apiBaseUrl + f.url} alt={f.alt} loading="lazy" decoding="async" /></Opens> : null}
+    <span className="eyebrow">{p.label}</span><h3>{p.title}</h3>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
+    {p.cta ? <p><a className="btn btn--ghost" href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => promoTap(p.id)}>{p.cta.label}<span className="visually-hidden"> (opens a new tab)</span></a></p> : null}</li>;
+}
+function One({ p }: { p: Promo }) {
+  const ref = useSeen(p.id);
+  return <section className="section" aria-labelledby="webpromo-title" ref={ref}><div className="container">
+    {p.pictures.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--s-4)', marginBottom: 'var(--s-5)' }}>{p.pictures.map(f => <figure key={f.url} style={{ flex: '1 1 16rem', maxWidth: p.pictures.length > 1 ? '22rem' : '44rem', margin: 0 }}><Opens p={p}><img src={config.apiBaseUrl + f.url} alt={f.alt} loading="lazy" decoding="async" style={{ width: '100%', maxHeight: '24rem', objectFit: 'contain', objectPosition: 'left', borderRadius: 20 }} /></Opens>{f.title ? <figcaption>{f.title}</figcaption> : null}</figure>)}</div> : null}
     <div className="section-head"><span className="eyebrow">{p.label}</span><h2 id="webpromo-title">{p.title}</h2>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
       {p.cta ? <p><a className="btn btn--ghost" href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => promoTap(p.id)}>{p.cta.label}</a></p> : null}</div>
   </div></section>;

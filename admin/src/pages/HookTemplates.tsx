@@ -17,7 +17,7 @@ export function HookTemplatesPage() {
     catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   const save = () => { if (!edit) return; const body = { title: edit.title.trim(), pattern: edit.pattern.trim(), style: edit.style, active: edit.active };
-    return edit.id ? send(`/admin/hooks/${edit.id}`, 'PUT', body, 'Saved') : send('/admin/hooks', 'POST', body, 'Added'); };
+    return edit.id ? send(`/admin/hooks/${edit.id}`, 'PUT', body, 'Saved successfully.') : send('/admin/hooks', 'POST', body, 'Added'); };
   const ok = !!edit && edit.title.trim().length > 0 && edit.title.length <= 40 && edit.pattern.trim().length > 0 && edit.pattern.length <= 120;
   return <Card title="Hook templates" extra={<span className="muted small">Shown on the first 3 seconds of a Flick. Write {'{topic}'} where the creator's topic goes.</span>}>
     {msg ? <p className="small" role="status">{msg}</p> : null}

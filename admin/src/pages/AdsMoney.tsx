@@ -31,7 +31,7 @@ function JumpsCard({ write }: { write: boolean }) {
   const { Card } = KIT; const q = useApi<Jumps>('/admin/ads/spend-jumps'); const [f, setF] = useState<{ times?: string; min?: string }>({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
   if (q.error || !q.data) return null;
   const times = f.times ?? String(q.data.rule.times), min = f.min ?? String(q.data.rule.minPaise / 100); const ok = whole(times, 2, 50) && whole(min, 0, 1_000_000);
-  const save = async () => { setBusy(true); try { await api('/admin/ads/spend-jumps', { method: 'PUT', body: { times: +times, minPaise: +min * 100 } }); setMsg('Saved.'); setF({}); q.reload(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); try { await api('/admin/ads/spend-jumps', { method: 'PUT', body: { times: +times, minPaise: +min * 100 } }); setMsg('Saved successfully.'); setF({}); q.reload(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   return <Card title="Spending that jumped">
     <p className="muted small">A business gets one notice a day when today's ad spending passes this many times its usual day (the seven days before).</p>
     <div className="row wrap"><label className="small">Times the usual day <input inputMode="numeric" style={{ width: 70 }} value={times} disabled={!write} onChange={e => setF({ ...f, times: e.target.value })} /></label>

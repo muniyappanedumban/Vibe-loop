@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
@@ -26,13 +26,15 @@ const MENU_EXTRA = [
   { to: '/privacy', label: 'Privacy' },
 ];
 
-export function Brand(_props: { compact?: boolean }) {   // compact used to hide the old parent-company line (R111: removed)
+export function Brand() {
+  const maker = brandLine(useSiteLook(), 'brand.maker');
   return (
     <Link to="/" className="brand">
       <img src="/loopvib-mark.svg" alt="" width={34} height={34} />
       <span>
         <span className="brand__name">Loop<b>Vib</b></span>
         <span className="visually-hidden"> home</span>
+        {maker ? <span className="brand__maker">{maker}</span> : null}
       </span>
     </Link>
   );
@@ -150,7 +152,7 @@ function Header({ look }: { look: SiteLook | null }) {
 }
 
 const FOOT = [
-  { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories'], ['/features/raji', 'RAJI'], ['/features/my-day', 'My Day']] },
+  { h: 'Product', links: [['/download', 'Download the app'], ['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Videos'], ['/features/hoods', 'Local groups'], ['/features/blinks', 'Stories'], ['/features/raji', 'RAJI'], ['/features/my-day', 'My Day']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Our other apps', links: [['/products/nxa-ride', 'NXA Ride'], ['/products/nxa-ride-partner', 'NXA Ride Partner'], ['/products', 'All our apps']] },
   { h: 'Company', links: [['/about', 'About LoopVib'], ['/help', 'Help'], ['/contact', 'Contact']] },
@@ -177,7 +179,8 @@ function Footer({ look }: { look: SiteLook | null }) {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Brand compact />
+            <Brand />
+            {brandLine(look, 'brand.tagline') ? <p><strong>{brandLine(look, 'brand.tagline')}</strong></p> : null}
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
           {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
@@ -190,7 +193,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         {look?.footer.length ? <nav className="footer-more" aria-label="More links">{look.footer.map(l => <a key={l.link + l.text} href={l.link}>{l.text}</a>)}</nav> : null}
         {look?.note ? <p className="footer-more">{look.note}</p> : null}
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} LoopVib.</span>
+          <span>© {new Date().getFullYear()} LoopVib.{brandLine(look, 'brand.maker') ? ` ${brandLine(look, 'brand.maker')}.` : ''}</span>
           <span>Crafted in Dharmapuri, Tamil Nadu</span>
         </div>
       </div>

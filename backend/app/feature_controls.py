@@ -28,7 +28,8 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
+NOBODY = {"rajiAhead",      # staff: what RAJI sees coming, from totals (raji_ahead.py)
+          "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
@@ -71,7 +72,7 @@ NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_ac
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
     "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms",
     # R192 vibeloop10: RAJI desk/studio and the lawful-request desk are admin- or platform-scoped; the matched-audience serve hook is asked with no person
-    "lawfulRequestDesk", "rjiAdmin", "rjiMatchedAudience", "rjiStudio", "rjiVision"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
+    "lawfulRequestDesk", "rajiAhead", "rjiAdmin", "rjiMatchedAudience", "rjiStudio", "rjiVision"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]

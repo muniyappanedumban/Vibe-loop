@@ -3,6 +3,7 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { config } from '../config';
+import { MAKER, TAGLINE } from '../content/company';
 import { appSwitches } from './assistant';
 
 /** R160: pages staff may hide (admin Websites). Legal, safety, help, contact and sign-in pages always stay. */
@@ -93,6 +94,8 @@ export function useSiteLook(): SiteLook | null {
 
 /** B30: the landing's own words from admin (site look), else the text as built. Plain text only; the server checks the keys. */
 export const say = (look: SiteLook | null, key: string, built: string): string => look?.texts?.[key] || built;
+/** A line of our brand: staff's words, "-" = not shown, empty = as built. */
+export const brandLine = (look: SiteLook | null, key: 'brand.maker' | 'brand.tagline'): string => { const v = say(look, key, key === 'brand.maker' ? MAKER : TAGLINE); return v === '-' ? '' : v; };
 /** Is this part still "being switched on step by step"? Only the server's yes makes it a part that works today: no answer, or a switch that is off, never does. */
 export const stepNow = (look: SiteLook | null, f: { slug: string; needs?: string }): boolean => !!f.needs && (!!look?.stepFeatures?.includes(f.slug) || !f.needs.split('|').some(k => look?.live?.[k] === true));
 /** A feature with staff's tagline/summary where set, and `soon` from its switch; hidden features are left out of lists. */

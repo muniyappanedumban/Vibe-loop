@@ -24,7 +24,7 @@ export function SupportProblems() {
       else { const s = slug(); await api('/admin/pages', { method: 'POST', body: { ...text, slug: s, module: x.g.module ?? 'both', kind: 'guide', published: false } }); draft.current = s; }
     }
     await api('/admin/support/problems', { method: 'POST', body: { title: x.title.trim(), tickets: x.g.tickets.map(t => t.id), assignee: x.who.trim() || null, article: draft.current } });
-  }, x.article ? 'Draft saved. Publish it in Page Studio.' : 'Task saved');
+  }, x.article ? 'Draft saved. Publish it in Page Studio.' : 'Saved successfully.');
   return <Gate rs={[r]}>{() => !r.data!.on ? <Card title="Repeated problems"><p className="muted">This is off. Switch on “supportProblems” in All switches.</p></Card> : <>
     <Card title="Repeated problems" extra={<select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -41,6 +41,6 @@ export function SupportProblems() {
         <div className="row"><button className="btn sm" disabled={busy || f.title.trim().length < 4 || (f.article && !f.body.trim())} onClick={() => save(f)}>{f.article ? 'Save draft' : 'Save task'}</button><button className="btn sm ghost" onClick={() => setF(null)}>Cancel</button></div></div> : null}
     </Card>
     <Card title="Tasks">{r.data!.tasks.length ? <table><tbody>{r.data!.tasks.map(t => <tr key={t.id} className={t.done ? 'dim' : ''}><td><b>{t.title}</b><br /><small className="muted">{t.assignee ?? 'Nobody yet'} · {t.tickets.length === 1 ? '1 ticket' : `${t.tickets.length} tickets`}{t.article ? ` · article ${t.article}` : ''}</small></td>
-      <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/support/problems/${encodeURIComponent(t.id)}`, { method: 'POST', body: { done: !t.done } }), 'Saved')}>{t.done ? 'Open again' : 'Done'}</button></td></tr>)}</tbody></table> : <p className="muted">No tasks.</p>}</Card>
+      <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => go(() => api(`/admin/support/problems/${encodeURIComponent(t.id)}`, { method: 'POST', body: { done: !t.done } }), 'Saved successfully.')}>{t.done ? 'Open again' : 'Done'}</button></td></tr>)}</tbody></table> : <p className="muted">No tasks.</p>}</Card>
   </>}</Gate>;
 }

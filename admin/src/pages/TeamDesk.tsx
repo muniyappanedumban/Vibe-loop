@@ -33,11 +33,12 @@ export function TeamDesk() {
 
 function useRun(after: () => void): [Run, boolean, string] {
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
-  return [async (fn, done = 'Saved') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); after(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } }, busy, msg];
+  return [async (fn, done = 'Saved successfully.') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); after(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } }, busy, msg];
 }
 
 function People({ write }: { write: boolean }) {
-  const { Card, Gate } = KIT; const [brand, setBrand] = useState(''), [state, setState] = useState(''), [find, setFind] = useState(''), [q, setQ] = useState(''), [after, setAfter] = useState(0);
+  const { Card, Gate } = KIT; const asked = new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      /* one person, from the search bar */
+  const [brand, setBrand] = useState(''), [state, setState] = useState(''), [find, setFind] = useState(asked), [q, setQ] = useState(asked), [after, setAfter] = useState(0);
   const r = useApi<Team>(`/admin/team?after=${after}${brand ? `&brand=${brand}` : ''}${state ? `&state=${state}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`); const a = useApi<{ items: (Rec & { person: Person; mine: boolean })[] }>('/admin/team-asks');
   const [run, busy, msg] = useRun(() => { r.reload(); a.reload(); }); const [f, setF] = useState({ handle: '', brand: 'loopvib', job: '' });
   const decide = async (id: string, yes: boolean, money: boolean) => { const reason = yes ? '' : await why('Why not? The person reads this.'); if (reason !== null) await run(() => api(`/admin/team/records/${id}/decide`, { method: 'POST', body: { yes, reason } }), !yes ? 'Answered' : money ? 'Agreed. No money was sent.' : 'Agreed'); };

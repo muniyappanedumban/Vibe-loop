@@ -21,7 +21,7 @@ export function Catalog10k() {
   const [sec, setSec] = useState<{ key: string; items: Item[] } | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const loadSec = async (key: string) => setSec({ key, items: (await api<{ items: Item[] }>(`/admin/catalog10k/section/${key}`)).items });
   const put = async (changes: { key: string; app: string; on: boolean | null }[], confirm?: string) => {
-    try { await api('/admin/catalog10k/switch', { method: 'PUT', body: { changes, confirm } }); setMsg(`Saved ${changes.length} change(s)`); sum.reload(); if (sec) loadSec(sec.key); }
+    try { await api('/admin/catalog10k/switch', { method: 'PUT', body: { changes, confirm } }); setMsg('Saved successfully.'); sum.reload(); if (sec) loadSec(sec.key); }
     catch (e) { setMsg((e as Error).message); }
   };
   const toggles = (key: string, s: Sw) => (

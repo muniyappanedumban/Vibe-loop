@@ -9,7 +9,7 @@ export default function RjiLeadsCard() {
   const load = useCallback(async () => { try { const r = await api<{ settings: { perDay: number }; on: boolean; people: number }>('/admin/rji/leads'); setD(r); setN(String(r.settings.perDay)); } catch { setD(null); } }, []);
   useEffect(() => { load(); }, [load]);
   if (!d) return null;
-  const save = async () => { try { await api('/admin/rji/leads', { method: 'PUT', body: { perDay: Number(n) } }); setMsg('Saved'); await load(); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { try { await api('/admin/rji/leads', { method: 'PUT', body: { perDay: Number(n) } }); setMsg('Saved successfully.'); await load(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Lead replies">
     <p className="muted">RAJI drafts a form owner's first message to a new lead. The owner sends it from their RAJI inbox; nothing goes out by itself. <Pill tone="gray">{d.on ? 'Switch on' : 'Switch off'}</Pill> <Pill tone="gray">{d.people} people use it</Pill></p>
     <label>Drafts a person gets in a day <input type="number" min={1} max={500} value={n} onChange={e => setN(e.target.value)} /></label>

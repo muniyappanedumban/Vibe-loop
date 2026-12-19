@@ -9,7 +9,7 @@ export function PhotoThemes() {
   if (!r.data) return null; const v = e ?? { themes: r.data.themes, quotes: r.data.quotes.join('\n') };
   const edit = (i: number, x: Partial<Theme>) => setE({ ...v, themes: v.themes.map((t, n) => (n === i ? { ...t, ...x } : t)) });
   const move = (i: number, d: number) => { const a = [...v.themes]; [a[i], a[i + d]] = [a[i + d], a[i]]; setE({ ...v, themes: a }); };
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/maker/photo', { method: 'PUT', body: { themes: v.themes, quotes: v.quotes.split('\n').map(q => q.trim()).filter(Boolean) } }); setMsg('Saved'); setE(null); r.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'That did not work'); } setBusy(false); };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/maker/photo', { method: 'PUT', body: { themes: v.themes, quotes: v.quotes.split('\n').map(q => q.trim()).filter(Boolean) } }); setMsg('Saved successfully.'); setE(null); r.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'That did not work'); } setBusy(false); };
   return <Card title="Photo Maker: themes and quotes">
     {msg && <p className="note" role="status">{msg}</p>}
     <p className="note">The phone makes the picture; no photo comes to the server. Hide, rename or move a theme here. Quotes must be your own words or free to use, one on each line, up to 90 letters.</p>

@@ -24,7 +24,7 @@ export function FinanceStatements() {
   const p = useApi<Statements['pnl']>(`/admin/journal/profit-and-loss?from=${from}&to=${to}${t}`);
   const b = useApi<Statements['bs']>(`/admin/journal/balance-sheet?asOf=${asOf}${t}`);
   if (p.error?.includes('Not found') || b.error?.includes('Not found')) return <Card title="Profit and loss, and balance sheet"><p className="muted small">Off. Turn on “Profit and loss, and balance sheet” in Switches.</p></Card>;
-  const csv = async (path: string, name: string) => { setMsg(null); try { await downloadCsv(`${path}&format=${name.endsWith('.xlsx') ? 'xlsx' : 'csv'}${t}`, name); } catch (e) { setMsg((e as Error).message); } };
+  const csv = async (path: string, name: string) => { setMsg(null); try { await downloadCsv(`${path}&format=${name.split('.').pop()}${t}`, name); } catch (e) { setMsg((e as Error).message); } };
   const rows = (xs: { label: string; amount: number }[]) => xs.map(x => <tr key={x.label}><td>{x.label}</td><td className="r num">{rupees(x.amount)}</td></tr>);
   return <Card title="Profit and loss, and balance sheet (from the books)">
     <p className="muted small">Read from the same journal as the trial balance. Test-mode money is left out unless you tick the box. Each download is recorded.</p>
@@ -34,7 +34,8 @@ export function FinanceStatements() {
     <div className="row"><label className="small">From <input type="date" max={to} value={from} onChange={e => e.target.value && setFrom(e.target.value)} /></label>
       <label className="small">To <input type="date" min={from} max={today} value={to} onChange={e => e.target.value && setTo(e.target.value)} /></label>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.csv`)}>Download CSV</button>
-      <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.xlsx`)}>Excel</button></div>
+      <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.xlsx`)}>Excel</button>
+      <button className="btn sm" onClick={() => void csv(`/admin/journal/profit-and-loss?from=${from}&to=${to}`, `profit-and-loss-${from}-to-${to}.pdf`)}>PDF</button></div>
     {p.error ? <p className="note">{p.error}</p> : !p.data ? <p className="loading">Loading…</p> : <table><tbody>
       <tr><th colSpan={2}>Income</th></tr>{rows(p.data.income)}<tr><td><b>Total income</b></td><td className="r num"><b>{rupees(p.data.totalIncome)}</b></td></tr>
       <tr><th colSpan={2}>Costs</th></tr>{rows(p.data.costs)}<tr><td><b>Total costs</b></td><td className="r num"><b>{rupees(p.data.totalCosts)}</b></td></tr>
@@ -42,7 +43,8 @@ export function FinanceStatements() {
     <h4>Balance sheet</h4>
     <div className="row"><label className="small">On <input type="date" max={today} value={asOf} onChange={e => e.target.value && setAsOf(e.target.value)} /></label>
       <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.csv`)}>Download CSV</button>
-      <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.xlsx`)}>Excel</button></div>
+      <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.xlsx`)}>Excel</button>
+      <button className="btn sm" onClick={() => void csv(`/admin/journal/balance-sheet?asOf=${asOf}`, `balance-sheet-${asOf}.pdf`)}>PDF</button></div>
     {b.error ? <p className="note">{b.error}</p> : !b.data ? <p className="loading">Loading…</p> : <table><tbody>
       <tr><th colSpan={2}>What we have</th></tr>{rows(b.data.assets)}<tr><td><b>Total</b></td><td className="r num"><b>{rupees(b.data.totalAssets)}</b></td></tr>
       <tr><th colSpan={2}>What we owe</th></tr>{rows(b.data.liabilities)}<tr><td><b>Total</b></td><td className="r num"><b>{rupees(b.data.totalLiabilities)}</b></td></tr>

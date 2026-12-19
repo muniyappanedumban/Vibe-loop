@@ -15,7 +15,7 @@ export function ParentSwitch() {
     setBusy(true); setMsg(null);
     try { const now = (await api<{ layers: Record<string, SafeLayer> }>('/admin/config/layers')).layers[key], next = withPick(now, c);      // read again: another admin's change stays
       const r = next || key === 'base' ? await api<{ message?: string }>(`/admin/config/${encodeURIComponent(key)}`, { method: 'PUT', body: next ?? {} }) : now ? await api<{ message?: string }>(`/admin/config/${encodeURIComponent(key)}` + was(now), { method: 'DELETE' }) : null;
-      setMsg(r?.message ?? 'Saved'); setCity(''); } catch (e) { setMsg((e as Error).message); } finally { await load(); setBusy(false); } };
+      setMsg(r?.message ?? 'Saved successfully.'); setCity(''); } catch (e) { setMsg((e as Error).message); } finally { await load(); setBusy(false); } };
   const Row = ({ k, label, first }: { k: string; label: string; first?: boolean }) => <tr><td>{label}</td><td className="r"><select aria-label={`A parent approves first: ${label}`} disabled={busy} value={first && pickOf(ls![k]) === 'same' ? 'off' : pickOf(ls![k])} onChange={e => set(k, label, e.target.value as Pick3)}>{first ? null : <option value="same">Same as everyone</option>}<option value="on">On</option><option value="off">Off</option></select></td></tr>;
   const ck = cityKey(city);
   return <Card title="A parent approves first · under 18"><p className="note">On: someone under 18 can read, but can't post, write or upload until a parent or guardian approves. Reporting harm always works. A city's rule wins over its region's, and a region's over everyone's.</p>

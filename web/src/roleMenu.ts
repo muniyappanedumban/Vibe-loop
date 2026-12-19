@@ -3,7 +3,7 @@
 const NEED: Record<string, string[]> = {   // any one of them is enough
   campaigns: ['campaigns.read'], create: ['campaigns.write'], library: ['creatives.read'], audiences: ['campaigns.read'], planner: ['campaigns.read'], leads: ['leads.read'],
   analytics: ['reports.read'], installs: ['reports.read'], measure: ['reports.read'], 'ab-tests': ['reports.read'],
-  billing: ['billing.read'], invoices: ['billing.read'], policy: ['creatives.read'],
+  notifications: ['campaigns.read'], billing: ['billing.read'], invoices: ['billing.read'], policy: ['creatives.read'],
 };
 const WRITE = /^\/(easy|offer|festivals|ad-pictures|campaigns\/(new|[^/]+\/(edit|duplicate)))$/;
 export const mayOpen = (can: readonly string[] | undefined, path: string): boolean => {

@@ -35,3 +35,9 @@ def test_csv_is_audited(client, admin):
 def test_people_cannot_open_them(client, admin, riya):
     set_features(client, admin, financeStatements=True)
     assert client.get("/admin/journal/balance-sheet?asOf=2026-12-01", headers=riya).status_code in (401, 403)
+
+def test_statements_as_pdf(client, admin, monkeypatch):
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "financeStatements", True); monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
+    for u in ("profit-and-loss?from=2026-12-01&to=2026-12-02", "balance-sheet?asOf=2026-12-02"):
+        r = client.get(f"/admin/journal/{u}&format=pdf", headers=admin); assert r.status_code == 200 and r.content.startswith(b"%PDF")
