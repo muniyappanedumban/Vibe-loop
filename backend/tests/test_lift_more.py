@@ -38,3 +38,11 @@ def test_map_guard_areas_and_fake_place(lift):      # noqa: F811
     w = ok(x.c.get(f"/lift/orders/{o['id']}", headers=x.u))["wait"]      # liftNoShow: the timer at the pick up
     assert w["freeUntil"] - w["since"] == 3 * 60_000 and w["leaveAt"] > w["since"] and w["perMin"] == 0 and w["owed"] == 0
     assert x.c.get("/admin/map-guard/areas", headers=x.u).status_code in (401, 403)
+
+def test_share_view_rider_only(lift):      # noqa: F811
+    from tests.test_lift import do, pick
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o); do(x, o, "here")
+    with SessionLocal() as db:
+        r = LM.share_view(db, o["id"], db.get(LM.L.LiftOrder, o["id"]).person_id)
+        assert r and r["state"] == "here" and r["place"] is None and "plate" not in str(r) and r["driverFirstName"]
+        assert LM.share_view(db, o["id"], "someone-else") is None
