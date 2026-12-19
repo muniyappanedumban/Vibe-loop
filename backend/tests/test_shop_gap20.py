@@ -46,3 +46,22 @@ def test_cake_day_limit_and_rule_desk(shop, monkeypatch):
     t = ok(x.c.post("/admin/shop/fee-rules/try", headers=x.admin, json={"kind": "delivery", "where": {"store": x.sid}, "base": 10000, "metres": 2000}))
     assert "line" in t
     assert "drivers" in ok(x.c.get("/admin/shop/driver-earnings", headers=x.admin))
+
+
+def test_one_engine_gives_the_same_numbers_everywhere(shop, monkeypatch):
+    """S20 one pricing engine: the admin's try, the driver's pay on a job, the order's totals, the weighed refund and the store's money check agree."""
+    from app import shop_pay as SP
+    monkeypatch.setitem(BASE["features"], "shopWeighed", True); x = shop; where = {"state": "KA", "category": "grocery", "service": "quick"}
+    with SessionLocal() as db:
+        db.add(S.ShopFeeRule(kind="driver_pay", rule={"on": True, "scope": {}, "amount": 3000, "perKm": 1000}, from_at=1, by_id="t")); db.commit()
+        pay = SP.driver_pay(db, where=where, km=2.5)
+    t = ok(x.c.post("/admin/shop/fee-rules/try", headers=x.admin, json={"kind": "driver_pay", "where": {**where, "side": "driver"}, "metres": 2500}))
+    assert t["rule"] and pay is not None and (t["line"] or {}).get("gross", pay) == pay
+    with SessionLocal() as db: db.get(S.ShopItem, x.rice).grams = 1000; db.commit()
+    ok(put(x, x.rice, 2)); o = buy(x); pid = o["parts"][0]["id"]
+    with SessionLocal() as db:
+        p = db.get(S.ShopOrderPart, pid); lines = db.scalars(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == pid)).all()
+        assert p.total == sum(ln.price * ln.qty for ln in lines) + sum(e.get("gross", 0) for e in (p.quote or {}).get("extra", [])); before, lid = p.total, lines[0].id
+    back = ok(x.c.post(f"/shop/stores/{x.sid}/parts/{pid}/lines/{lid}/weighed", headers=x.seller, json={"grams": 1800}))["back"]; assert back > 0
+    with SessionLocal() as db: assert db.get(S.ShopOrderPart, pid).total + back == before
+    assert ok(x.c.get(f"/admin/shop/stores/{x.sid}/reconcile", headers=x.admin))["rows"][0]["cutBack"] == back
