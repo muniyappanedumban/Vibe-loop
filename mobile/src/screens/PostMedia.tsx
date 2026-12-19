@@ -185,7 +185,7 @@ function CaptionsCard({ postId }: { postId: string }) {
         <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
           <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (sec)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
-          <Btn small kind="ghost" title="✕" onPress={() => edit(x => x.filter((_, j) => j !== i))} />
+          <Btn small kind="ghost" iconOnly icon="close" title={$t('app.common.remove', 'Remove')} onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </View>))}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
@@ -212,7 +212,7 @@ function CaptionTracksCard({ postId }: { postId: string }) {
     <Card style={{ marginTop: 4 }}>
       <Text style={T.h3}>{$t('app.screens.PostMedia.tracks_title', 'Captions in other languages')}</Text>
       <Text style={T.small}>{$t('app.screens.PostMedia.tracks_sub', 'People whose app is in that language see your line with the original under it. Check every line, then save.')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{TRACK_LANGS.map(([k, n]) => <Chip key={k} label={tracks[k] ? `${n} ✓` : n} active={lang === k} onPress={() => setLang(k)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{TRACK_LANGS.map(([k, n]) => <Chip key={k} label={n} icon={tracks[k] ? 'check' : undefined} active={lang === k} onPress={() => setLang(k)} />)}</View>
       {t?.machine ? <Text style={[T.small, { marginTop: 8 }]}>{$t('app.screens.PostMedia.tracks_machine', 'Made by a machine. Not shown to anyone until you save it.')}</Text> : null}
       {rows.map((r, i) => <View key={i} style={{ marginTop: 8 }}><Field label={`${r.at}s`} value={r.text} maxLength={80} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} /></View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>

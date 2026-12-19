@@ -205,7 +205,7 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
       {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.removed", "Removed")}</Text> : null}
       {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.let_back_in", "Let back in")} onPress={() => act('unremove', { handle: r }, 'Let back in')} />} />)}
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.blocked_words_in_comments", "Blocked words in comments")}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={`${x} ✕`} onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={x} icon="close" onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder={$t("app.screens.LiveRoom.add_a_word", "Add a word")} maxLength={30} /></View>
         <Btn small title={$t("app.screens.LiveRoom.add", "Add")} disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></View>
     </Card>
