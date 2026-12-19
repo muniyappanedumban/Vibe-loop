@@ -73,6 +73,10 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     if (own := own_names(db, cfg.get("features") or {})): cfg = {**cfg, "ownNames": own}
     from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
+    from . import module_rules as MRx      # rules, names, icons and hours of modules and sections (moduleRules, OFF); a person's own off sections
+    if (mr := MRx.public(db, u, cfg.get("features") or {})):
+        cfg = {**cfg, "moduleRules": mr}
+        if mr["off"]: cfg = {**cfg, "sections": MRx.sections_off(cfg.get("sections"), mr["off"])}
     from . import money_pauses as MPs      # Z2: which payments this person sees, and nothing else
     cfg = {**cfg, "pay": MPs.public(db, u)}
     if u and (cfg.get("features") or {}).get("myButtons") is True:      # the person's own hidden buttons on top of the admin's (button_rules)

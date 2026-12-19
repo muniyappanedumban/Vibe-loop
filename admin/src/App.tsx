@@ -197,6 +197,7 @@ import { MainSwitches } from './pages/MainSwitches';
 import { SettingsTools } from './pages/SettingsTools';
 import { Enterprise } from './pages/Enterprise';
 import { SimplePlaces } from './pages/SimplePlaces';
+import { ModuleRules } from './pages/ModuleRules';
 import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
@@ -3270,7 +3271,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
   enterprise: Enterprise,
-  simpleplaces: () => <><SimplePlaces /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,
+  simpleplaces: () => <><SimplePlaces /><ModuleRules /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,
   myday: MyDayPage,
   dailychecks: DailyChecksPage,
   gamerewards: GameRewards,

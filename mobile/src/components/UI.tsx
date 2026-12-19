@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
@@ -89,7 +90,7 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
         <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: vfs(19), lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
         {sub && !right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyText(sub)).text}</Text> : null}
       </Fx>
-      {right}
+      <PageRules />{right}
     </View>
       {/* with buttons on the right the note gets its own full line, so they never squeeze it into a column */}
       {sub && right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left', marginTop: sky.space.xs }]}>{skyWords(skyText(sub)).text}</Text> : null}
@@ -103,7 +104,7 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
         {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
       </Fx>
-      {right}
+      <PageRules />{right}
     </View>
   );
 }

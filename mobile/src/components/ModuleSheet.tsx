@@ -5,7 +5,8 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BrandRing } from './BrandMark';
-import { useConfig, t as $t } from '../lib/config';
+import { useConfig, useShownLang, t as $t } from '../lib/config';
+import { inLang, openNow, type RulesCfg } from '../lib/moduleRules';
 import { Fx, useMotion, MoModal } from '../lib/motion';
 import { liveSheet } from '../theme/liveSheet';
 import { C } from '../theme/tokens';
@@ -19,15 +20,15 @@ export const SIDES: Side[] = [
   { key: 'ads', name: 'Ads Manager', line: 'Reach people near you', c: ['#FFB21E', '#0E1838'], route: 'Business' },
 ];
 /** The sides a person can open now: a side whose switch is off is left out. */
-export const sidesOpen = (feats: Record<string, unknown>) => SIDES.filter(s => !s.needs || feats[s.needs] === true);
+export const sidesOpen = (feats: Record<string, unknown>, rules?: RulesCfg, lang = 'en') => SIDES.filter(s => (!s.needs || feats[s.needs] === true) && openNow(rules?.items?.[s.key]?.hours)).map(s => { const n = inLang(rules?.items?.[s.key]?.name, lang); return n ? { ...s, name: n } : s; });      // moduleRules: the admin's name and open hours
 
 export function ModuleSheet({ open, here, onClose, onPick }: { open: boolean; here: string; onClose: () => void; onPick: (s: Side) => void }) {
-  const feats = useConfig(x => (x.cfg.features ?? {}) as Record<string, unknown>); const mo = useMotion('both.glow_hush_switch');
+  const feats = useConfig(x => (x.cfg.features ?? {}) as Record<string, unknown>); const rules = useConfig(x => (x.cfg as any).moduleRules as RulesCfg | undefined); const lang = useShownLang(); const mo = useMotion('both.glow_hush_switch');
   return <MoModal visible={open} transparent animationType={mo ? 'slide' : 'none'} onRequestClose={onClose}>
     <Pressable style={st.dim} onPress={onClose} accessibilityLabel={$t('app.components.ModuleSheet.close', 'Close')} />
     <View style={st.sheet} accessibilityRole="menu">
       <Text style={st.title}>{$t('app.components.ModuleSheet.title', 'Switch to')}</Text>
-      {sidesOpen(feats).map(s => <Fx key={s.key} on={mo} kind="rise"><Pressable onPress={() => onPick(s)} accessibilityRole="menuitem" accessibilityState={{ selected: s.key === here }} style={st.row}>
+      {sidesOpen(feats, rules, lang).map(s => <Fx key={s.key} on={mo} kind="rise"><Pressable onPress={() => onPick(s)} accessibilityRole="menuitem" accessibilityState={{ selected: s.key === here }} style={st.row}>
         <LinearGradient colors={s.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.tile}><BrandRing size={26} /></LinearGradient>
         <View style={{ flex: 1 }}><Text style={st.name}>{$t(`app.splash.${s.key === 'social' ? 'glow' : s.key === 'chat' ? 'hush' : s.key}`, s.name)}</Text><Text style={st.line}>{$t(`app.splash.${s.key === 'social' ? 'glow' : s.key === 'chat' ? 'hush' : s.key}_line`, s.line)}</Text></View>
         {s.key === here ? <View style={st.here}><Text style={st.hereT}>{$t('app.components.ModuleSheet.here', 'Here')}</Text></View> : null}

@@ -48,7 +48,11 @@ def part_pages(db: Session, u: M.User) -> list[dict]:
     import json, pathlib
     from .feature_center import _own_switches
     lines = json.loads((pathlib.Path(__file__).parent / "data" / "switch_lines.json").read_text("utf-8")); on = _own_switches(db, u)[0]
-    return [{"slug": f"part:{k}", "title": v["name"].split(": ", 1)[-1], "summary": v["line"], "kind": "part"} for k, v in lines.items() if isinstance(v, dict) and v.get("line") and on.get(k) is True]
+    out = [{"slug": f"part:{k}", "title": v["name"].split(": ", 1)[-1], "summary": v["line"], "kind": "part"} for k, v in lines.items() if isinstance(v, dict) and v.get("line") and on.get(k) is True]
+    if on.get("moduleRules") is True:      # the admin's rules of each module and section (module_rules), so RAJI can quote them
+        from .module_rules import items
+        out += [{"slug": f"rules:{k}", "title": (v.get("name") or {}).get("en") or k, "summary": (v.get("rules") or {}).get("en", ""), "kind": "rules"} for k, v in items(db).items() if (v.get("rules") or {}).get("en")]
+    return out
 
 def how_to_video(db: Session, u: M.User, module: str | None, q: str = "", lang: str = "en") -> dict | None:
     """The uploaded how-to video for the part asked about (Tours page, vibeloop4): the module in context, else one named in the question.

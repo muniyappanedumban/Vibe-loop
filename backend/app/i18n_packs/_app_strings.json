@@ -18002,5 +18002,12 @@
   "app.shop.supply.back_bad": "The product is back. It was not put on the shelf.",
   "app.shop.supply.how": "How does the product come back?",
   "app.shop.supply.came_fine": "It came back, fine",
-  "app.shop.supply.came_bad": "It came back damaged"
+  "app.shop.supply.came_bad": "It came back damaged",
+  "app.rules.title": "Rules",
+  "app.rules.open": "Rules of {n}",
+  "app.rules.hours": "Open {h} (India time)",
+  "app.rules.read": "I have read it",
+  "app.rules.close": "Close",
+  "app.rules.hide": "Hide this part for me",
+  "app.rules.show": "Show {n} again"
 }
