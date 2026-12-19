@@ -2,7 +2,7 @@ export const C = {
   // Round C/D palette (owner approved 19 Dec): blue, coral, violet, sun on #F3F6FF; no green (money and positive use deep blue).
   // was "Harbor v6" (server preset studio, MASTER_v6 §3): deep navy brand on a cool-grey canvas, white cards,
   // one vivid pink-violet accent (lime slot) for creator energy; money/positive values always use `money`.
-  bg: '#F3F6FF',
+  bg: '#F6F4FF',   // owner 19 Dec night: soft lavender page tint
   surface: '#FFFFFF',
   ink: '#0E1838',
   ink2: '#1A2550',
@@ -61,3 +61,7 @@ export const INK_ON_LIGHT = '#0E1838';
 export const SIZE_SCALE = { text: 0.9, space: 0.85 };
 export const vfs = (n: number) => Math.round(n * SIZE_SCALE.text * 2) / 2;
 export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);
+
+/** Owner 19 Dec night, the compact look (.coord/REDESIGN_19DEC.md last section): one place for card padding, row gaps, list rows,
+ *  the post/video action row, line icons and the small counts beside them. Every screen reads these; nobody writes its own. */
+export const LOOK = { cardPad: 12, rowGap: 8, listRow: 56, actionRow: 38, icon: 24, count: 12, cardRadius: 18, border: 1 } as const;
