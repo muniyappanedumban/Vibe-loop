@@ -1,5 +1,6 @@
 // Travel home (owner 14 Dec 2026; off). Big buttons for what the admin opened, a search by city, town, village or PIN code,
 // and All India > state > district > town. It never asks for the person's place: every way in works without location.
+import { WarmHeader, useWarm } from '../components/WarmLook';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -16,6 +17,7 @@ import { Crumb, HOME_ICON, HomeInfo, VILLAGE_ZOOM, Village, browseUrl, crumbLine
 const K = 'app.screens.TravelHome.';
 type Browse = { level: 'states' | 'districts' | 'towns'; items: any[] };
 export function TravelHome({ route, navigation }: any) {
+  const warm = useWarm();
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelHome', side);
   const [info, setInfo] = useState<HomeInfo | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
@@ -32,7 +34,7 @@ export function TravelHome({ route, navigation }: any) {
   const find = () => { if (!findable(q) || finding || !info?.search) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(q.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />
+    {warm ? <WarmHeader kind="travel" label={$t('app.warm.travel', 'Travel · plan a trip')} title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} /> : <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />}
     <LoadState loading={!info && !err} err={err} onRetry={load} />
     {info ? <>
       {mapOn && info.streets ? <PlaceFind side={side} at={null} ask={!!info.ask} onPick={(f: Found) => navigation.navigate('CityMap', { side, lat: f.lat, lng: f.lng, zoom: VILLAGE_ZOOM, place: f })} onErr={m => show(m, 'err')} />
