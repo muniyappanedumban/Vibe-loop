@@ -35,3 +35,20 @@ def upi(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         if not (x := _link(o)): raise HTTPException(409, {"code": "page_only", "message": "Pay on the payment page; this way of paying isn't offered for it"})
         v = {"intent": x, "at": M.now_ms()}; r.value = v; db.commit()
     return {"intent": v["intent"], "qr": v["intent"], "amount": o.amount, "testMode": bool(o.test_mode or o.provider == "sandbox"), "until": o.expires_at if hasattr(o, "expires_at") else None, "chooser": True}
+
+
+# ---------------------------------------------------------------- RAJI (vibeloop10, Hush x RAJI): RAJI prepares the card, the person's yes opens their UPI app
+def _look(db: Session, u: M.User, p: dict) -> dict:
+    from .routes_my_orders import own
+    o = own(db, u, str(p.get("orderId") or ""))
+    if o.status != "created": raise HTTPException(409, "This payment can't be paid now")
+    return {"words": f"Open your UPI app to pay ₹{o.amount / 100:,.2f}. You approve it there with your own PIN.", "where": "Your UPI app", "costPaise": o.amount}
+
+def _run(db: Session, u: M.User, p: dict) -> str:
+    """Only prepares the link; the app opens it. Paid comes from the gateway's check, never from here."""
+    x = upi(str(p.get("orderId") or ""), u, db); return f"Your UPI app link is ready: {x['intent']}"
+
+try:
+    from .raji_yes import register as _reg
+    _reg("upiPay", "payments", "Pay with my UPI app", _look, _run)
+except (ImportError, ValueError): pass
