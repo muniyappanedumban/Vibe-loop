@@ -5040,5 +5040,6 @@
     "category": "utility",
     "place": "Look",
     "status": "development"
-  }
+  },
+  "designSizes": {"name": "Design sizes", "purpose": "One design as post, story, square or cover", "category": "utility", "place": "Design", "status": "development"}
 }

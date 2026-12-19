@@ -4,3 +4,6 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 BASE["features"].setdefault("lookCompact", False); META["lookCompact"] = ("core", "vibeloop10", "low", [])
+
+# Creative Studio (owner 19 Dec): one design editor for every size (Post, Story and Blink, Square, Cover). OFF; needs the Design maker.
+BASE["features"].setdefault("designSizes", False); META["designSizes"] = ("core", "vibeloop10", "low", ["designMaker"])

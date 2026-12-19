@@ -4417,5 +4417,6 @@
   "shopDriverTips": {
     "name": "Shop: Thank-you to the delivery person",
     "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
-  }
+  },
+  "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."}
 }
