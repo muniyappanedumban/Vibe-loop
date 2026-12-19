@@ -1,4 +1,5 @@
 import { useSimple } from '../lib/simple';
+import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { pageSideOpen } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
@@ -88,7 +89,7 @@ export function Notifications({ navigation }: any) {
   const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
+      <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
@@ -187,7 +188,7 @@ export function Settings({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
+        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><SkyTop title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
