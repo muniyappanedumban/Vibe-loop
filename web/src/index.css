@@ -109,7 +109,7 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 .textad b{font-size:18px}.textad p{margin:0}
 .textad--bold{background:#111;color:#fff}.textad--spotlight{background:linear-gradient(135deg,#6d28d9,#db2777);color:#fff}
 .textad--minimal{border-style:dashed}.textad--announcement{border-left:6px solid #2563eb}.textad--offer{background:#fef3c7;border-color:#f59e0b}
-.textad--hiring{border-left:6px solid #059669}.textad--event{background:#eef2ff;border-color:#6366f1}
+.textad--hiring{border-left:6px solid #1638B8}.textad--event{background:#eef2ff;border-color:#6366f1}
 /* location panel (owner 28 Nov) */
 .loc__search{width:100%;font-size:16px;padding:12px 14px;border-radius:12px}
 .loc__hits{list-style:none;margin:6px 0 0;padding:4px;border:1px solid var(--line,#3334);border-radius:12px;display:grid;gap:2px;animation:locIn .16s ease-out}

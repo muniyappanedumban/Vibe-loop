@@ -101,7 +101,7 @@ export const STUDIO_TOOLS = [['Short video ad', '9:16 · 6–30 s'], ['Feed vide
 // ---------- Trusted Business seal ----------
 /** Shown only when the switch is on AND the server says this advertiser passed Trustcheck. */
 export const showSeal = (f: Features, trusted: unknown) => trustedSealOn(f) && trusted === true;
-export const SEAL_GREEN = '#1d8a4f';
+export const SEAL_GREEN = '#1638B8';      // name kept for imports; deep blue (no green, palette 19 Dec)
 
 // ---------- mapping the server contract (R123 design §12, backend/app/trust.py) ----------
 export const TRUSTCHECK_KIND = 'trusted_business';
