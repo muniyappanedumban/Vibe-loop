@@ -64,11 +64,16 @@ def slot_ok(db: Session, store, at: int) -> None:
     t = datetime.fromtimestamp(at / 1000, B.IST); m = t.hour * 60 + t.minute
     if t.second or not (f <= m <= l) or (m - f) % n: raise HTTPException(422, "Choose one of the delivery slots")
 
-def slots(db: Session, s: S.ShopStore, days: int = 2) -> list[dict]:
+MISS_RULE = {"similar": "missSimilar", "call": "missCall", "remove": "missRemove"}
+def miss_ok(db: Session, u: M.User, s: S.ShopStore, k: str) -> bool:
+    return B.on(db, u, "shopIfMissing", s) and B.rule(db, MISS_RULE[k], s) == 1
+
+def slots(db: Session, s: S.ShopStore, days: int | None = None) -> list[dict]:
     """The next slots of a store, from one hour from now, for the buyer to choose."""
     from datetime import datetime, timedelta
     n, f, l = (B.rule(db, k, s) for k in ("slotMin", "slotFirst", "slotLast"))
     if None in (n, f, l): return []
+    days = B.rule(db, "slotDays", s) or 0 if days is None else days
     now = M.now_ms(); d0 = datetime.now(B.IST).replace(hour=0, minute=0, second=0, microsecond=0); out = []
     for d in range(days + 1):
         for m in range(f, l + 1, n):
@@ -94,12 +99,12 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if any(C.adults_only(db, l["item"]) for p in parts.values() for l in p["lines"]):
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Only for people aged 18 or over")
-    if if_missing is not None and (if_missing not in IF_MISSING or not B.on(db, u, "shopIfMissing")): if_missing = None   # OFF: not kept
+    if if_missing is not None and (if_missing not in IF_MISSING or not all(miss_ok(db, u, p["store"], if_missing) for p in parts.values())): if_missing = None   # OFF or not allowed there: not kept
     if later_at is not None:
         if not B.on(db, u, "shopLater"): raise HTTPException(404, "Not available")
         if not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
-        if B.on(db, u, "shopSlots"):      # owner 19 Dec, grocery: only a slot start the admin set (closest store rule wins)
-            for p in parts.values(): slot_ok(db, p["store"], later_at)
+        for p in parts.values():          # owner 19 Dec, grocery: only a slot start the admin set, where shopSlots is open for that store
+            if B.on(db, u, "shopSlots", p["store"]): slot_ok(db, p["store"], later_at)
         if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
     if order_way == "store": pay_way = "store"      # agreed with the store itself
     elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})

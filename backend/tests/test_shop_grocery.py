@@ -10,7 +10,7 @@ def test_slot_rules_exist_with_safe_bounds():
 
 
 def test_slot_ok(monkeypatch):
-    vals = {"slotMin": 60, "slotFirst": 8 * 60, "slotLast": 21 * 60}
+    vals = {"slotMin": 60, "slotFirst": 8 * 60, "slotLast": 21 * 60, "slotDays": 2}
     monkeypatch.setattr(B, "rule", lambda db, k, s=None, place=None: vals[k])
     class St: pass
     monkeypatch.setattr(OR.S, "ShopStore", St)
@@ -25,5 +25,10 @@ def test_slot_ok(monkeypatch):
     assert OR.slots(None, St()) == []
 
 
-def test_if_missing_choices():
+def test_if_missing_choices(monkeypatch):
     assert OR.IF_MISSING == ("similar", "call", "remove")
+    monkeypatch.setattr(B, "on", lambda db, u, part="shop", store=None: True)
+    monkeypatch.setattr(B, "rule", lambda db, k, s=None, place=None: 0 if k == "missCall" else 1)
+    assert [k for k in OR.IF_MISSING if OR.miss_ok(None, None, None, k)] == ["similar", "remove"]
+    monkeypatch.setattr(B, "on", lambda db, u, part="shop", store=None: False)
+    assert not OR.miss_ok(None, None, None, "similar")
