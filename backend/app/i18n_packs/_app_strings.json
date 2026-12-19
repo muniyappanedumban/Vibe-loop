@@ -17919,5 +17919,13 @@
   "app.shop.cake_write": "Written on the cake",
   "app.shop.cake_eggless": "Eggless",
   "app.shop.flash_ends": "Sale ends in {t} · {n} left",
-  "app.shop.flash_over": "Sale over"
+  "app.shop.flash_over": "Sale over",
+  "app.lift.split": "Split the fare",
+  "app.lift.split_each": "Your part: {a}. Shared with {n}.",
+  "app.lift.split_who": "@IDs of up to three friends",
+  "app.lift.split_go": "Share the fare",
+  "app.lift.split_note": "Each pays the driver their own part.",
+  "app.lift.target": "Your target",
+  "app.lift.target_done": "Reached! LoopVib adds ₹{r}.",
+  "app.lift.target_left": "{d} of {n} trips in {days} days. Reach it for ₹{r}."
 }
