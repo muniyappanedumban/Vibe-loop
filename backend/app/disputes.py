@@ -80,6 +80,10 @@ def open_for(db: Session, cid: str, but: str | None = None) -> dict | None:
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but]
     return min((d for d in rows if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
 
+def open_orders(db: Session) -> list[str]:
+    """Payments with a dispute still open: their shop money waits (shop_pay.ready_rows)."""
+    db.flush(); return [r.value["orderId"] for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value.get("orderId")]
+
 def _release(db: Session, d: dict):
     """Ends the hold a dispute put on, unless another dispute about the same creator is open (then it goes on under that one's name)."""
     from . import ledger as L
