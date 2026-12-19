@@ -1,0 +1,66 @@
+# VibeLoop's own Semgrep rules (owner 19 Dec security command, section 8). Report-only in CI until a first run is reviewed;
+# then findings join baseline.json and new ones block like the community rules.
+rules:
+  - id: vl-sql-text-fstring
+    languages: [python]
+    severity: ERROR
+    message: SQL built from an f-string or concatenation inside text(). Use bound parameters (:name).
+    metadata: { cwe: "CWE-89" }
+    pattern-either:
+      - pattern: sqlalchemy.text(f"...")
+      - pattern: text(f"...")
+      - pattern: text("..." + $X)
+      - pattern: text("...".format(...))
+  - id: vl-weak-random-for-secrets
+    languages: [python]
+    severity: ERROR
+    message: random.* is predictable, codes, tokens and OTPs come from the secrets module.
+    metadata: { cwe: "CWE-330" }
+    patterns:
+      - pattern-either:
+          - pattern: $V = random.$F(...)
+          - pattern: $V = "...".join(random.$F(...) for ... in ...)
+      - metavariable-regex: { metavariable: $V, regex: "(?i).*(otp|token|code|secret|nonce|pin|key).*" }
+  - id: vl-log-private-message-text
+    languages: [python]
+    severity: WARNING
+    message: A log line carries message text or a body. Hush content never goes to logs.
+    pattern-either:
+      - pattern: $LOG.$M(..., $MSG.text, ...)
+      - pattern: $LOG.$M(..., $MSG.body, ...)
+      - pattern: print(..., $MSG.text, ...)
+  - id: vl-ads-reads-hush
+    languages: [python]
+    severity: ERROR
+    message: Ads code must not read Hush messages (owner rule, no private data to advertisers).
+    paths: { include: ["**/ads*.py", "**/*_ads*.py", "**/routes_ads*.py", "**/reach*.py"] }
+    pattern-either:
+      - pattern: M.Message
+      - pattern: models.Message
+      - pattern: import e2ee_store
+  - id: vl-http-no-timeout
+    languages: [python]
+    severity: WARNING
+    message: Outgoing HTTP without a timeout can hang a worker.
+    patterns:
+      - pattern-either:
+          - pattern: requests.$M(...)
+          - pattern: httpx.$M(...)
+      - metavariable-regex: { metavariable: $M, regex: "^(get|post|put|patch|delete|request)$" }
+      - pattern-not: $C.$M(..., timeout=$T, ...)
+  - id: vl-token-in-asyncstorage
+    languages: [typescript, tsx]
+    severity: ERROR
+    message: Tokens and keys go to SecureStore, not AsyncStorage.
+    metadata: { cwe: "CWE-312" }
+    patterns:
+      - pattern: AsyncStorage.setItem($K, ...)
+      - metavariable-regex: { metavariable: $K, regex: "(?i).*(token|secret|password|privkey|private_key).*" }
+  - id: vl-open-redirect-param
+    languages: [python]
+    severity: WARNING
+    message: Redirect to a URL taken from the request; check it against our own hosts first.
+    metadata: { cwe: "CWE-601" }
+    pattern-either:
+      - pattern: RedirectResponse($REQ.query_params[...])
+      - pattern: RedirectResponse(url=$REQ.query_params.get(...))

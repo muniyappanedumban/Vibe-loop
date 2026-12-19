@@ -37,6 +37,10 @@ jobs:
             --json --quiet --exclude node_modules --exclude '*.lock' \
             backend/app admin/src web/src mobile/src landing/src > semgrep.json || true
           test -s semgrep.json
+      - name: VibeLoop's own rules (report only until the first run is reviewed)
+        run: |
+          semgrep scan --metrics=off --config .github/semgrep/vibeloop.yml --quiet --exclude node_modules \
+            backend/app admin/src web/src mobile/src || true
       - name: The gate itself works (self-test)
         run: python .github/semgrep/test_new_only.py
       - name: Only new findings fail
