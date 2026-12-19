@@ -13,7 +13,7 @@ SHOWS = {("get", "/admin/me/permissions"), ("get", "/admin/overview"), ("get", "
 # INSIDE refuse a real record by the right for it (report_desk.may_decide, makerchecker._may_decide, shop_admin._staff); this test names records that don't exist.
 INSIDE = {("get", "/admin/academy/lessons/lid"), ("post", "/admin/academy/lessons/lid/check"), ("post", "/admin/announcements/gated"), ("patch", "/admin/speakup/tid"), ("get", "/admin/brand-desk"),
           ("post", "/admin/approvals/requests/rid/approve"), ("post", "/admin/approvals/requests/rid/reject"), ("post", "/admin/approvals/requests/rid/cancel"), ("post", "/admin/break-glass"), ("put", "/admin/announcements/aid/rules"),
-          ("get", "/admin/shop/desks/key"), ("get", "/admin/shop/desks/key/rid"), ("post", "/admin/shop/desks/key/rid"), ("put", "/admin/shop/desks/key"), ("get", "/admin/shop/files/key.csv"), ("get", "/admin/exact")}
+          ("get", "/admin/shop/desks/key"), ("get", "/admin/shop/desks/key/rid"), ("post", "/admin/shop/desks/key/rid"), ("put", "/admin/shop/desks/key"), ("get", "/admin/shop/files/key.csv"), ("get", "/admin/exact"), ("post", "/admin/reach/stop"), ("post", "/admin/reach/resume")}      # reach: promo_settings._kill_perm after the body is read
 # The auditor may also try a word, ask the Lift helper and fix the audit log's own seal: none of them changes anything about a person.
 AUDITOR = {("post", "/admin/safety/words/test"), ("post", "/admin/audit/chain/anchor"), ("post", "/admin/lift/raji")}
 
