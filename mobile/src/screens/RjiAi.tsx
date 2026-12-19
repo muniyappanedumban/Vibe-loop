@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { RajiHero } from '../components/RajiHero';
 import { openPaymentResult } from '../lib/payResult';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { FamilyControls } from '../components/ScamShield';
@@ -158,6 +159,7 @@ export function RjiAi({ navigation, route }: any) {
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
+    {!lines.length && !st?.stopped ? <RajiHero title={$t('app.raji.c.hi', "Hi, I'm RAJI")} sub={$t('app.raji.c.sub', 'Ask me anything, or let me do it for you.')} onAsk={q => send(q)} /> : null}
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
         <Text style={{ color: l.from === 'user' ? inkOn(k.accent) : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
