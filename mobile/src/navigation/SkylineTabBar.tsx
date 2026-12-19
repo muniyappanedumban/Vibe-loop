@@ -89,3 +89,6 @@ const st = liveSheet(() => StyleSheet.create({
   badgeT: { fontSize: vfs(10), fontWeight: '800' },
   centre: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
 }));
+
+/** Room under a page for the floating bar (phone round 1, 19 Dec): the bar's height, its lift off the edge and a little air, so the last card is never under it. */
+export function useBarSpace(): number { const ins = useSafeAreaInsets(); return 58 + Math.max(ins.bottom, 14) + 16; }
