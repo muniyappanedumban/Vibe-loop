@@ -16,8 +16,10 @@ def test_off_then_ask_not_found_and_own_orders(client, riya, admin):
     set_features(client, admin, rji=True, rajiHush=True, searchMore=True, unifiedSearch=True)
     try:
         r = find(client, riya, "zzqq"); assert r.status_code == 200, r.text; assert r.json()["cards"] == [] and "?" in r.json()["say"]
+        assert find(client, riya, "zzqqxx", "product").status_code == 404      # its own switch (rajiShopping) still OFF
+        set_features(client, admin, rajiShopping=True, rajiOrders=True)
         r = find(client, riya, "zzqqxx", "product").json(); assert r["found"] is False and "nothing" in r["say"]
         r = find(client, riya, "rhq55", "order").json(); assert [c["number"] for c in r["cards"]] == ["RHQ5501"] and r["cards"][0]["type"] == "order"
     finally:
-        set_features(client, admin, rji=False, rajiHush=False, searchMore=False, unifiedSearch=False)
+        set_features(client, admin, rji=False, rajiHush=False, searchMore=False, unifiedSearch=False, rajiShopping=False, rajiOrders=False)
         with SessionLocal() as db: db.query(ShopOrder).filter(ShopOrder.number.in_(["RHQ5501", "RHQ5502"])).delete(); db.commit()
