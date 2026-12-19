@@ -74,7 +74,10 @@ def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends
 
 def vf(name: str, strength: float) -> str:
     s = max(0.2, min(1.0, strength))
-    return FILTERS[name][1].format(s=round(0.35 * s, 3), c=round(1 + 0.3 * s, 3), sat=round(1 + 0.8 * s, 3))
+    f = FILTERS[name][1]
+    if "{" not in f and "[" not in f and s < 1:      # a fixed look: mixed with the original by the strength, so Light/Medium are real for every filter
+        return f"format=gbrp,split[a][b];[b]{f},format=gbrp[f];[a][f]blend=all_mode=normal:all_opacity={round(s, 3)}"
+    return f.format(s=round(0.35 * s, 3), c=round(1 + 0.3 * s, 3), sat=round(1 + 0.8 * s, 3))
 
 class MagicIn(BaseModel):
     url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); filter: str = Field(max_length=20); strength: float = Field(default=0.7, ge=0.2, le=1.0)
