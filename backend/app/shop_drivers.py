@@ -38,7 +38,7 @@ for _k, _p in (("shop", []), ("shopDrivers", ["shop", "trustVault"]), ("shopLive
     BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop6" if _k != "shop" else "vibeloop4", "normal", _p))
 router = APIRouter(tags=["shop-drivers"])
 MIN, DAY, IST = 60_000, 86_400_000, timezone(timedelta(hours=5, minutes=30))
-SPEED = {"two": 22, "three": 18, "four": 20}      # km an hour in a town, for "about": always said as an estimate
+SPEED = {"two": 22, "three": 18, "four": 20, "truck": 16}      # km an hour in a town, for "about": always said as an estimate
 IDS = ("aadhaar", "pan", "voter_id", "passport")
 OK = ("accepted", "renewing")
 NAMES = {"driving_licence": "Driving licence", "vehicle_papers": "Vehicle papers", "vehicle_insurance": "Insurance", "vehicle_photos": "Vehicle photos", "identity": "Proof of who they are", "bank": "Bank account or UPI"}
@@ -69,7 +69,7 @@ def _need(db: Session, u: M.User, join: bool = False):
 def _lifts(db: Session, u: M.User) -> bool:
     from .lift import on as lifts
     return lifts(db, u)
-def carries(have: str, want: str | None) -> bool: return not want or have == want or have == "four" and want == "three"      # what fits an auto fits a car or van
+def carries(have: str, want: str | None) -> bool: return not want or have == want or have in ("four", "truck") and want == "three" or have == "truck" and want == "four"      # what fits an auto fits a car or van
 
 def _places(db: Session, u: M.User) -> bool:
     from .location_gate import allowed
@@ -336,9 +336,11 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
             j.tries += 1; db.commit(); raise HTTPException(400, "That is not the code")
         from . import models_shop as S, shop_base as B
         part = db.get(S.ShopOrderPart, j.order_ref)      # proof of delivery (owner 19 Dec): the admin may need the door photo (shop_proof) besides the code
-        if part is not None and B.rule(db, "doorPhoto", st := db.get(S.ShopStore, part.store_id)) == 1 and B.on(db, u, "shopDoorPhoto", st) \
+        st = db.get(S.ShopStore, part.store_id) if part is not None else None
+        opened = part is not None and bool(j.to_enc) and (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}).get("openBox") is True and B.on(db, db.get(M.User, j.buyer_id), "shopOpenBox", st)      # open-box delivery: opened and shown at the door, on a photo
+        if part is not None and (B.rule(db, "doorPhoto", st) == 1 and B.on(db, u, "shopDoorPhoto", st) or opened) \
                 and not db.scalar(select(S.ShopProof.id).where(S.ShopProof.part_id == part.id, S.ShopProof.step == "delivered", S.ShopProof.by_id == u.id).limit(1)):
-            raise HTTPException(422, "Take a photo of the hand-over first")
+            raise HTTPException(422, "Open the box with the buyer and take a photo first" if opened else "Take a photo of the hand-over first")
         for f in BEFORE_DROP: f(db, j, u)
     if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
     _step(db, j, b.to, "driver")
@@ -460,7 +462,7 @@ def _of(db: Session, ref: str, u: M.User, lock: bool = False) -> ShopJob:
     if not j: raise HTTPException(404, "Not found")
     return j
 
-class Wishes(BaseModel): leave: bool = False; noBell: bool = False; call: bool = False; noBag: bool = False; landmark: str = Field(default="", max_length=120)
+class Wishes(BaseModel): leave: bool = False; noBell: bool = False; call: bool = False; noBag: bool = False; openBox: bool = False; landmark: str = Field(default="", max_length=120)
 
 @router.get("/shop-jobs/of/{ref}")
 def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -476,6 +478,10 @@ def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get
 @router.put("/shop-jobs/of/{ref}/wishes")
 def wishes(ref: str, b: Wishes, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
     j = _of(db, ref, u, True)
+    if b.openBox:
+        from . import models_shop as S, shop_base as B
+        p = db.get(S.ShopOrderPart, j.order_ref)
+        if not p or not B.on(db, u, "shopOpenBox", db.get(S.ShopStore, p.store_id)): raise HTTPException(404, "Open-box delivery is not available")
     if j.state not in ("open", "taken", "picked") or not j.to_enc: raise HTTPException(409, "It is too late to change this")
     j.to_enc = C.encrypt(json.dumps({**json.loads(C.decrypt(j.to_enc)), "wishes": b.model_dump()})); db.commit(); return b.model_dump()
 

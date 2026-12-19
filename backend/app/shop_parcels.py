@@ -25,7 +25,7 @@ from .security import current_user
 
 router = APIRouter(tags=["shop-parcels"]); NS = "shopparcel"; WRITE = write_limit("shop")
 B.NUMBERS.update({"parcelTwoKg": (10, 1, 50, "Parcels: most kilograms on a two-wheeler"), "parcelThreeKg": (50, 1, 500, "Parcels: most kilograms on a three-wheeler"), "parcelPostKg": (30, 1, 100, "Parcels: most kilograms by courier or post"), "parcelKm": (15, 1, 100, "Parcels: how far a LoopVib driver brings one, in km"),
-                  "parcelOpen": (5, 1, 50, "Parcels: how many one person has on the way at once")})
+                  "parcelFourKg": (750, 50, 2000, "Parcels XL: most kilograms in a small goods van"), "parcelTruckKg": (2000, 100, 10000, "Parcels XL: most kilograms in a mini truck"), "parcelOpen": (5, 1, 50, "Parcels: how many one person has on the way at once")})
 SIZES = ("letter", "small", "medium", "large"); END = ("got", "back", "cancelled")
 EXTRA: list = []      # f(db, u, g, size) -> paise added to a driver's price (shop_parcel_more: the admin's price per size)
 CHECK: list = []      # f(db, u, g, book) before a parcel is booked: raises (shop_parcel_more: forbidden things, declared value)
@@ -35,7 +35,7 @@ BOOKED: list = []     # f(db, u, g, book, value) -> dict merged into the parcel 
 
 class Place(BaseModel): name: str = Field("", max_length=60); phone: str = Field("", pattern=r"^(\+?[0-9 ]{10,15})?$"); address: str = Field("", max_length=240); pin: str = Field(pattern=r"^[1-9]\d{5}$")
 class Ask(BaseModel):
-    frm: Place = Field(alias="from"); to: Place; size: Literal["letter", "small", "medium", "large"]; grams: int = Field(ge=1, le=500_000); fragile: bool = False; what: str = Field("", max_length=80); storeId: str | None = Field(None, max_length=40)
+    frm: Place = Field(alias="from"); to: Place; size: Literal["letter", "small", "medium", "large"]; grams: int = Field(ge=1, le=10_000_000); fragile: bool = False; what: str = Field("", max_length=80); storeId: str | None = Field(None, max_length=40)
 class Book(Ask):
     key: str = Field(pattern=r"^[a-z0-9]{12,32}$"); way: str = Field(min_length=1, max_length=60); pricePaise: int | None = Field(None, ge=0); valuePaise: int | None = Field(None, ge=0, le=10_000_000); pickUp: bool = False; counter: str = Field("", max_length=160); counterPin: str = Field("", pattern=r"^([1-9]\d{5})?$"); allowed: bool = False
 
@@ -56,9 +56,12 @@ def _price(db: Session, u: M.User, g: GeoPin, metres: int, grams: int, size: str
 def _vehicle(grams: int, size: str, two: int) -> str | None: return "three" if size == "large" or grams > two * 1000 else None
 def _by_driver(db: Session, u: M.User, a: GeoPin, b: GeoPin, q: Ask, kind: str = "driver") -> dict:
     """One LoopVib driver (or a store's own person) from a to b. why = what stops it now."""
-    km = B.km(a.lat, a.lng, b.lat, b.lng); own = kind == "own"; v = _vehicle(q.grams, q.size, _n(db, "parcelTwoKg", a)); most = _n(db, "parcelKm", a); price, tax = (0, 0) if own else _price(db, u, a, round((km or 0) * 1000), q.grams, q.size)
+    km = B.km(a.lat, a.lng, b.lat, b.lng); own = kind == "own"; v = _vehicle(q.grams, q.size, _n(db, "parcelTwoKg", a)); heavy = _n(db, "parcelThreeKg", a)
+    if q.grams > heavy * 1000 and _open(db, u, "parcelXL", a):      # micro to XL (owner 19 Dec): a van, then a mini truck, each up to the admin's kilograms
+        v, heavy = ("four", _n(db, "parcelFourKg", a)) if q.grams <= _n(db, "parcelFourKg", a) * 1000 else ("truck", _n(db, "parcelTruckKg", a))
+    most = _n(db, "parcelKm", a); price, tax = (0, 0) if own else _price(db, u, a, round((km or 0) * 1000), q.grams, q.size)
     free = D.free_drivers(db, a.lat, a.lng, a.pin, "parcels", q.storeId, own, v) if km is not None and km <= most and _open(db, u, "shopDrivers", a) else []; free = [x for x in free if x != u.id]
-    why = "We can't measure the way" if km is None else "Too far for a driver" if km > most else f"Up to {_n(db, 'parcelThreeKg', a)} kg" if q.grams > _n(db, "parcelThreeKg", a) * 1000 else "No price yet" if price is None else "Nobody is free now" if not free else None
+    why = "We can't measure the way" if km is None else "Too far for a driver" if km > most else f"Up to {heavy} kg" if q.grams > heavy * 1000 else "No price yet" if price is None else "Nobody is free now" if not free else None
     return {"id": kind, "name": "Own person" if own else "LoopVib driver", "free": len(free), "km": km, "days": None, "pricePaise": price, "page": None, "ready": why is None, "why": why, "vehicle": v, "tax": tax}
 
 def ways(db: Session, u: M.User, q: Ask) -> list[dict]:
