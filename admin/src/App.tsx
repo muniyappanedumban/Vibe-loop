@@ -914,7 +914,7 @@ function Payouts() {
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
         <table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th /></tr></thead><tbody>
-          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b>{p.creator}</b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
+          {pend.map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><b><Who id={p.creatorId}>{p.creator}</Who></b>{p.hold ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td>
             <td className="r">{pending?.id === p.id ? <div className="confirm"><span>Approval token <code>{pending.tokenId}</code> · expires {when(pending.expiresAt)}</span>
               <button disabled={busy} className={'btn sm ' + (pending.decision === 'approved' ? 'prism' : 'danger')} onClick={confirm}>Confirm {pending.decision === 'approved' ? 'approve' : 'reject'}</button>
               <button className="btn sm ghost" onClick={() => setPending(null)}>Cancel</button></div>
@@ -923,7 +923,7 @@ function Payouts() {
         </tbody></table>
       </Card>
       <Card title="History"><table><thead><tr><th>ID</th><th>Creator</th><th>Amount</th><th>Requested</th><th>Reviewed by</th><th>Status</th></tr></thead><tbody>
-        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td>{p.creator}{p.hold && p.status === 'approved' ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /> <button className="btn sm ghost" aria-label={`Details of payout ${p.id}`} onClick={() => setSending(p.id)}>{p.status === 'approved' ? 'Send…' : 'Details'}</button></td></tr>)}
+        {r.data!.filter(p => p.status !== 'pending_review').map(p => <tr key={p.id}><td className="mono">{p.id}</td><td><Who id={p.creatorId}>{p.creator}</Who>{p.hold && p.status === 'approved' ? <><br /><small role="note"><b>Payouts on hold</b>: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</small></> : null}</td><td className="num">{inr(p.amount)}</td><td className="muted">{when(p.at)}</td><td>{p.reviewedBy ?? '—'}</td><td><St v={p.status} /> <button className="btn sm ghost" aria-label={`Details of payout ${p.id}`} onClick={() => setSending(p.id)}>{p.status === 'approved' ? 'Send…' : 'Details'}</button></td></tr>)}
         {!r.data!.some(p => p.status !== 'pending_review') && <tr><td colSpan={6} className="empty">No decided payouts yet.</td></tr>}
       </tbody></table></Card>
     </>;
@@ -1021,7 +1021,7 @@ function GuardianConsentCard() {
     <p className="note">With <b>Under-18s need parent/guardian consent</b> switched on (the card before this one), teens can read but cannot post, message or upload until a guardian confirms the emailed code, or you record offline verification here. Reporting harm is never blocked.</p>
     <div className="row"><select aria-label="consent status filter" value={f} onChange={e => setF(e.target.value)}><option value="">All</option>{['none', 'requested', 'granted', 'revoked'].map(x => <option key={x} value={x}>{cap(x)}{r.data ? ` (${r.data.counts[x] ?? 0})` : ''}</option>)}</select></div>
     <Gate rs={[r]}>{() => <table><thead><tr><th>User</th><th>Status</th><th>Guardian</th><th>Since</th><th /></tr></thead><tbody>
-      {r.data!.items.map(x => <tr key={x.id}><td>{x.handle} <small className="muted">{x.name}</small></td>
+      {r.data!.items.map(x => <tr key={x.id}><td><Who id={x.id}>{x.handle}</Who> <small className="muted">{x.name}</small></td>
         <td><Pill tone={x.status === 'granted' ? 'mint' : x.status === 'requested' ? 'amber' : x.status === 'revoked' ? 'red' : 'gray'}>{x.status}</Pill>{x.required && x.status !== 'granted' && <small className="muted"> writes paused</small>}</td>
         <td>{x.guardianName ? <>{x.guardianName} <small className="muted">{x.relationship} · {x.guardianEmail}</small></> : <span className="muted">—</span>}</td>
         <td className="muted">{x.grantedAt ? when(x.grantedAt) : x.requestedAt ? when(x.requestedAt) : '—'}{x.method && <small> · {x.method === 'staff' ? 'staff' : 'email code'}</small>}</td>
@@ -1046,7 +1046,7 @@ function Abuse() {
       <Card title="Spam flags" extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.flags.map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
-            <div className="grow"><b>{f.user.handle}</b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>
+            <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>
               <div className="row mt">{f.user.suspended ? <Pill tone="red">suspended</Pill> : f.user.restrictedUntil ? <Pill tone="amber">restricted</Pill> : null}<St v={f.status} /></div></div>
             {f.status === 'open' && <div className="row"><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'clear')}>Clear</button><button className="btn sm ghost" disabled={busy} onClick={() => act(f, 'restrict')}>Restrict 7d</button><button className="btn sm danger" disabled={busy} onClick={() => act(f, 'suspend')}>Suspend</button></div>}
           </div>)}
@@ -1071,7 +1071,7 @@ function Appeals() {
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
-        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
+        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· <Who id={a.user.id}>{a.user.handle}</Who> · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
           <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
           {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {a.content.kind} · {a.content.note}</small> : null}
@@ -2616,6 +2616,7 @@ function Member360({ id }: { id: string }) {
     {r.data![k].hidden ? <p className="note">Your role does not show this part.</p> : <div className="kv">{Object.entries(r.data![k]).flatMap(([f, v]) => [<span key={f + ":k"}>{f}</span>, <b key={f + ":v"}>{show(v)}</b>])}</div>}</div>)}</>;
 }
 /** Link to the one page of a person from any admin place: it opens over the current page. */
+export const Who = ({ id, children }: { id?: string | null; children: import('react').ReactNode }) => id ? <a className="who-link" href={personHref(id)}>{children}</a> : <>{children}</>;
 export const personHref = (id: string) => { const [p, qs = ''] = location.hash.split('?'); const u = new URLSearchParams(qs); u.set('person', id); return `${p || '#/dashboard'}?${u}`; };
 
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
@@ -2941,7 +2942,7 @@ function FinancePage() {
       <Card title="Creator liabilities" extra={<a className="btn sm ghost" href="#/payouts">Payouts →</a>}>
         {d.liabilities.overpaidCreators > 0 && <div className="banner bad">{d.liabilities.overpaidCreators} creator(s) have been paid more than they earned from live orders — review before approving more payouts.</div>}
         {d.liabilities.top.length ? <table><thead><tr><th>Creator</th><th className="num">Earned</th><th className="num">Paid out</th><th className="num">In review</th><th className="num">Owed</th></tr></thead><tbody>
-          {d.liabilities.top.map(c => <tr key={c.creatorId}><td><b>{c.name || c.handle}</b><br /><small className="muted">{c.handle}</small></td><td className="num">{paise(c.earned)}</td><td className="num">{paise(c.paidOut)}</td><td className="num">{paise(c.pendingPayout)}</td>
+          {d.liabilities.top.map(c => <tr key={c.creatorId}><td><b><Who id={c.creatorId}>{c.name || c.handle}</Who></b><br /><small className="muted">{c.handle}</small></td><td className="num">{paise(c.earned)}</td><td className="num">{paise(c.paidOut)}</td><td className="num">{paise(c.pendingPayout)}</td>
             <td className="num">{c.overpaid ? <Pill tone="bad">{spaise(c.owed)}</Pill> : <b>{spaise(c.owed)}</b>}</td></tr>)}
         </tbody></table> : <p className="empty">No creator earnings yet.</p>}
       </Card>
@@ -3706,7 +3707,7 @@ function SpeakUpPage() {
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
         <div className="mlist">{q.data!.items.map(t => <button key={t.id} className={'sures' + (openId === t.id ? ' on' : '') + ' p-' + t.priority} onClick={() => setHp('open', t.id)}>
           <span className="row"><Pill tone={PRI_TONE[t.priority]}>{t.priority}</Pill><b className="mono">{t.ticket}</b><span className="tag">{nice(t.category)}</span>{slaLate(t) && <Pill tone="red">overdue</Pill>}<span className="grow" /><Pill tone={SU_STATUS_TONE[t.status]}>{t.status}</Pill></span>
-          <small>{t.details}</small><small className="muted">{t.reporter?.handle} · {when(t.at)}</small></button>)}
+          <small>{t.details}</small><small className="muted"><Who id={t.reporter?.id}>{t.reporter?.handle}</Who> · {when(t.at)}</small></button>)}
           {!q.data!.items.length && <p className="empty">No tickets match.</p>}</div>
       </Card>
       {openId ? <TicketDetail id={openId} reload={q.reload} /> : <Card><p className="empty">Pick a ticket from the queue.</p></Card>}
@@ -3751,7 +3752,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
     const flags = x.target ? Object.entries(x.target).filter(([k, v]) => !['label', 'userId'].includes(k) && v === true).map(([k]) => k) : [];
     return <Card title={`Ticket ${x.ticket}`} className="sudetail" extra={<div className="row"><Pill tone={PRI_TONE[x.priority]}>{x.priority}</Pill><Pill tone={SU_STATUS_TONE[x.status]}>{x.status}</Pill></div>}>
       {x.priority === 'urgent' && <div className="banner bad"><b>Urgent.</b> The reporter was shown SOS Lane (call 112 if in danger · 1930 cyber crime · 181 women helpline). Reply within the hour; if someone is at immediate risk, follow the escalation runbook.</div>}
-      <div className="kv"><span>Category</span><b>{nice(x.category)}</b><span>Reporter</span><b className="mono">{x.reporter?.handle} <small className="muted">{x.reporter?.name}</small></b>
+      <div className="kv"><span>Category</span><b>{nice(x.category)}</b><span>Reporter</span><b className="mono"><Who id={x.reporter?.id}>{x.reporter?.handle}</Who> <small className="muted">{x.reporter?.name}</small></b>
         <span>Target</span><b>{x.targetType === 'none' ? <span className="muted">none (support ticket)</span> : <>{x.targetType} · <span className="mono">{x.targetId}</span>{x.target && <small className="muted">{x.target.label}</small>}{flags.map(fl => <Pill key={fl} tone="red">{fl}</Pill>)}</>}</b>
         <span>Filed</span><b>{when(x.at)}</b>
         {x.sla && <><span>Acknowledge by</span><b>{when(x.sla.ackDueAt)} {x.sla.ackAt ? <Pill tone={x.sla.ackOverdue ? 'amber' : 'mint'}>{x.sla.ackOverdue ? 'acknowledged late' : 'acknowledged'}</Pill> : x.sla.ackOverdue && <Pill tone="red">overdue</Pill>}</b>
