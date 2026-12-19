@@ -30,7 +30,7 @@ import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { SettingsFinder, SettingsSearchCard } from './SettingsFinder';
+import { SettingsFinder, SettingsSearchCard, OtherSettings } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { signedInLabel } from '../lib/signedInLabel';
@@ -371,6 +371,7 @@ function SettingsHubFull({ navigation }: any) {
       {settingsTiles(design()) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{SET_SECTIONS.map(x => <Card key={x.key} onPress={() => navigation.navigate('Settings', { section: x.key })} style={{ width: '47%', flexGrow: 1, minHeight: 118 }}><Icon name={x.icon as any} size={24} color={C.violet} /><Text style={[T.h3, { marginTop: 10 }]}>{x.t}</Text><Text style={T.small}>{x.d}</Text></Card>)}</View>
       : <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>}
       </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="other-settings" index={6} title={$t("app.screens.Extras.other_settings", "Other settings pages")}><OtherSettings navigation={navigation} /></CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
       <LowBatteryCard />

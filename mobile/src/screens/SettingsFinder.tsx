@@ -122,3 +122,16 @@ export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
   return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} />;
 }
+
+/** Redesign 19 Dec (one settings place): the other settings pages, shown as links here so no panel is a dead end.
+ *  Nothing moves: each page stays where it was, this only links to it. Admin switches and sections still decide what shows. */
+export const OTHER_PANELS = ['hush', 'hnotif', 'notifs', 'player', 'sound', 'algo', 'travel', 'handoff'];
+export function otherPanels(features: any, sections: any): Entry[] {
+  return OTHER_PANELS.map(id => SETTINGS_INDEX.find(e => e.id === id)!).filter(e => e && search(INDEX, e.t, { side: e.side, features, sections }).some(h => h.e.id === e.id));
+}
+export function OtherSettings({ navigation }: { navigation: any }) {
+  const features = useConfig(x => x.cfg.features); const sections = useConfig(x => (x.cfg as any).sections);
+  const list = useMemo(() => otherPanels(features, sections), [features, sections]);
+  if (!list.length) return null;
+  return <Card>{list.map(e => <Row key={e.id} icon={e.side === 'hush' ? 'chat' : 'gear'} title={e.t} sub={e.d} onPress={() => openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias)} />)}</Card>;
+}

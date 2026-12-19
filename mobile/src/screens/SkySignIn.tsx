@@ -4,7 +4,7 @@
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, TextInput, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
@@ -32,7 +32,7 @@ export default function SkySignIn(p: P) {
     : hover === 'input' ? { borderColor: c.accent, borderWidth: 1 } : { borderColor: c.line, borderWidth: 1 };
   const hv = (k: string) => ({ onHoverIn: () => setHover(k), onHoverOut: () => setHover(h => (h === k ? null : h)) });
   return (
-    <View style={[st.fill, { backgroundColor: c.bg }]}>
+    <KeyboardAvoidingView behavior="padding" style={[st.fill, { backgroundColor: c.bg }]}>{/* redesign 19 Dec: Android draws edge to edge, so the window no longer shrinks for the keyboard; without this the number and code boxes sat under it */}
       {glass ? <SkyGlassGround glass={glass} base={c.bg} drift={floats} /> : null}
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
         {cine ? <CinemaHero colors={c.gradient as any} title={$t('app.screens.SkySignIn.welcome', 'Welcome back')} sub={$t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.')} tab="in" signupOpen onTab={m => { if (m === 'up') p.create(); }} /> : <>
@@ -82,7 +82,7 @@ export default function SkySignIn(p: P) {
         {p.note ? <Fx on={shake} kind="wobble" trigger={p.note}><Text style={[type.small, { color: c.danger }]} accessibilityRole="alert">{p.note}</Text></Fx> : null}
       </View>
       {p.toast}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
