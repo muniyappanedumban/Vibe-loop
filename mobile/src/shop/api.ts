@@ -24,7 +24,7 @@ export const shop = {
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
   cart: () => call<Cart>('GET', '/shop/cart'),
-  line: (productId: string, variantId: string | null, qty: number, picks?: string[]) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}) }),
+  line: (productId: string, variantId: string | null, qty: number, picks?: string[], cake?: { write: string; eggless: boolean }) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}), ...(cake ? { cake } : {}) }),
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),

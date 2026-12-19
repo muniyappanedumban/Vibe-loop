@@ -17914,5 +17914,8 @@
   "app.chat.screens.Chats.clear_chat_ask": "Clear every message in your copy?",
   "app.chat.screens.Chats.clear": "Clear",
   "app.chat.screens.Chats.cleared": "Cleared for you",
-  "app.chat.screens.Chats.copies_note": "Deleting can’t remove copies already received."
+  "app.chat.screens.Chats.copies_note": "Deleting can’t remove copies already received.",
+  "app.shop.cake": "Your cake",
+  "app.shop.cake_write": "Written on the cake",
+  "app.shop.cake_eggless": "Eggless"
 }
