@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "RAJI in Hush (raji_hush.py, vibeloop10): cards come only from search_all finders, each with away_sql and its own visibility rule": ["POST /rji/hush/find"],
     "a post card for a story (reposts.py, vibeloop2): the author is named only through card_post, which refuses a removed, private, blocked, 18+ or early post and one whose author turned reposts off": ["GET /sparks/cards/{pid}"],
     "a business's own website page (biz_webpage.py, vibeloop9): the name is a campaign's, its own ad, not a person's; only the business signed in reads it": [

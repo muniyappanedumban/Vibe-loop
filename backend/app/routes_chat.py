@@ -465,6 +465,7 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
+    from .secret_chat import delivered; delivered(db, c, u, msgs, peek)      # secret chat: handed to the phone, gone from the server
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
