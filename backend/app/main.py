@@ -1832,6 +1832,7 @@ from . import launch_control as _launch; app.include_router(_launch.router)  # L
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import place_launch as _place_launch; app.include_router(_place_launch.router)  # city and state launch checklist (owner audit 20 Dec), features.placeLaunch OFF
+from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
