@@ -4,7 +4,7 @@
   "upiIntent": {"name": "Pay with own UPI app", "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."},
   "hushNight": {"name": "Hush new look", "line": "The approved Hush look: soft sky at the top, round faces, a sheet for the chat menu. On by default; off brings the old look back."},
   "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},
-  "shopCake": {"name": "Cakes your way", "line": "At a bakery or café, people write a line for the cake and can ask for eggless in the cart. The store sees it on the order."}, "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
+  "shopFlash": {"name": "Flash sales", "line": "A store sells a product for less for a short time and a set number of pieces. People see a countdown and how many are left."}, "shopCake": {"name": "Cakes your way", "line": "At a bakery or café, people write a line for the cake and can ask for eggless in the cart. The store sees it on the order."}, "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
   "ownRaji": {
     "name": "RAJI for our other apps",
     "line": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app."
