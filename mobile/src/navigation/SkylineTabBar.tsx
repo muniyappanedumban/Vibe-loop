@@ -24,7 +24,7 @@ export type SkyTab = { key: string; name: string; label: string; icon: IconName;
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
 /** LoopVib places (features.ownNames, OFF): words only in a floating pill, and one button of its own beside it, right or left as the person chose. */
-export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: string; label: string; focused: boolean; badge?: number; onPress: () => void }[]; make: { label: string; onPress: () => void }; left?: boolean }) {
+export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: string; label: string; focused: boolean; badge?: number; onPress: () => void; icon?: IconName }[]; make: { label: string; onPress: () => void; icon?: IconName }; left?: boolean }) {
   const ins = useSafeAreaInsets(); const { c, glass, radius, shadow, font } = sky; const band = ins.bottom > 20 ? ins.bottom : 0;
   const panel = glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
   return (<>
@@ -33,12 +33,12 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
       {/* Round D (owner 19 Dec): a slim pill with an icon and a small word per place, the chosen one in a blue circle; Make is a blue round button with the Sun ring */}
       <View style={[st.own, { borderRadius: 30 }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {items.map(t => { const tint = t.focused ? c.onAccent : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
-          <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}><Icon name={ownIcon(t.key)} size={20} color={tint} /></View>
+          <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}><Icon name={t.icon ?? ownIcon(t.key)} size={20} color={tint} /></View>
           {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name */}
           {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
       <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
-        <BrandRing size={30} /></LinearGradient></Pressable>
+        {make.icon ? <Icon name={make.icon} size={26} color={c.onAccent} /> : <BrandRing size={30} />}</LinearGradient></Pressable>
     </View>
   </>);
 }

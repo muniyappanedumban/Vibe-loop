@@ -132,7 +132,7 @@ export function Business({ navigation }: any) {
         </CollapsibleSection>
       </>)}
     </Screen>{a ? <FixedFooter><CDock on="home" newLabel={$t("app.screens.Business.new_campaign", "New campaign")} onNew={() => navigation.navigate('BusinessCampaignNew')} items={[
-      { key: 'home', label: $t('app.screens.Business.dock_home', 'Home'), icon: 'home' }, { key: 'leads', label: $t('app.screens.Business.dock_leads', 'Leads'), icon: 'users', onPress: () => navigation.navigate('BusinessLeads') },
+      { key: 'home', label: $t('app.screens.Business.dock_home', 'Home'), icon: 'chart' }, { key: 'leads', label: $t('app.screens.Business.dock_leads', 'Leads'), icon: 'users', onPress: () => navigation.navigate('BusinessLeads') },
       { key: 'wallet', label: $t('app.screens.Business.dock_wallet', 'Wallet'), icon: 'wallet', onPress: () => navigation.navigate('BusinessBilling') }, { key: 'me', label: $t('app.screens.Business.dock_business', 'Business'), icon: 'shop', onPress: () => navigation.navigate('AccountMode') }]} /></FixedFooter> : null}{toast}<PaySheet order={pay} title={$t("app.screens.Business.add_funds_to_your_ad_wallet", "Add funds to your ad wallet")} onClose={() => { const id = pay?.orderId; setPay(null); if (id) openPaymentResult(id); }} /></FooterHost>
   );
 }

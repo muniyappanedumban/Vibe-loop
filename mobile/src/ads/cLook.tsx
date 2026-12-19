@@ -7,6 +7,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop } from 'react-native-svg';
 import { C, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
+import { useSkyline } from '../theme/skylineHooks';
+import { OwnBar } from '../navigation/SkylineTabBar';
 
 export const WARM = ['#ff6a4d', '#ff8a4d', '#ffb21e'] as const;
 const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
@@ -53,6 +55,8 @@ export function BudgetDial({ rupees, max, step = 50, min = 0, onChange, under }:
 export type DockItem = { key: string; label: string; icon: string; route?: string; onPress?: () => void };
 /** The floating dock: two items, the warm "new" button, two items. Shown only where Ads Manager is open. */
 export function CDock({ items, on, onNew, newLabel = 'New ad' }: { items: DockItem[]; on: string; onNew: () => void; newLabel?: string }) {
+  const sky = useSkyline('glow');   // owner 19 Dec: icon-only OwnBar with the Ads icon set; the word stays the accessibility name
+  if (sky) return <OwnBar sky={sky} make={{ label: newLabel, onPress: onNew, icon: 'plus' }} items={items.map(x => ({ key: `ads_${x.key}`, label: x.label, focused: x.key === on, onPress: x.onPress ?? (() => {}), icon: x.icon as any }))} />;
   const side = (xs: DockItem[]) => xs.map(x => <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: x.key === on }} onPress={x.onPress} style={{ alignItems: 'center', minWidth: 56, paddingVertical: vsp(6) }}>
     <Icon name={x.icon as any} size={22} color={x.key === on ? C.ink : C.inkSoft} /><Text style={[T.tiny, { color: x.key === on ? C.ink : C.inkSoft, fontWeight: x.key === on ? '800' : '500' }]}>{x.label}</Text></Pressable>);
   return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: C.surface, borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(6), height: 56, flex: 1,
