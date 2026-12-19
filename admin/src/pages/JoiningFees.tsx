@@ -28,6 +28,7 @@ export function JoiningFees() {
     {more ? <>
     {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
     {money ? <><MoneyPauses more /><Bills write={perms.includes('finance') || perms.includes('finance.write')} /></> : null}
+    <VerifyWords write={joining} />
     <Card title="What each kind of account gets"><p className="muted small">One person can be several of these at once. The wider right wins, and a stop by staff always wins over everything.</p>
       {kinds.error ? <p className="muted">{kinds.error}</p> : !kinds.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Account</th><th>How it starts</th><th>What it opens</th><th>When it ends</th><th /></tr></thead>
         <tbody>{kinds.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.on ? null : <div className="small muted">off now</div>}</td><td className="small">{x.starts}</td><td className="small">{x.opens.join(' · ')}</td><td className="small">{x.ends}</td><td><a className="btn sm ghost" href={`#/${x.page}`}>Open</a></td></tr>)}</tbody></table>}</Card></> : null}
@@ -134,4 +135,19 @@ function People({ counts, write, changed }: { counts: Join['counts']; write: boo
         <td><Pill tone={x.state === 'open' ? 'mint' : x.state === 'wait' ? 'amber' : 'red'}>{x.state === 'open' ? 'open' : x.state === 'wait' ? 'waits' : 'stopped'}</Pill> <span className="small muted">{x.why ? WHY[x.why] ?? x.why : ''}</span></td><td className="small">{when(x.at)}{x.openAt ? <div className="muted">Opened {when(x.openAt)}</div> : null}</td>
         <td>{write && show === 'place' ? <div className="row"><button className="btn sm prism" disabled={busy} onClick={() => void place(x, true)}>The place is right</button><button className="btn sm ghost" disabled={busy} onClick={() => void place(x, false)}>Not right</button></div> : write && x.state === 'wait' ? <button className="btn sm ghost" disabled={busy} onClick={() => void move(x, 'open')}>Open without payment</button> : write && show === 'refunded' && x.state === 'open' ? <button className="btn sm ghost" disabled={busy} onClick={() => void move(x, 'wait')}>Ask to pay again</button> : null}</td></tr>)}</tbody></table>}
       {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card></>;
+}
+
+type VW = { kind: string; name: string; for: string; included: string[] };
+/** The words of each verification / opening amount, shown to people on one highlighted card (owner 19 Dec). Amounts stay where they are set. */
+function VerifyWords({ write }: { write: boolean }) {
+  const { Card } = KIT; const r = useApi<{ items: VW[] }>('/admin/verify-text'); const [edit, setEdit] = useState<Record<string, VW>>({}); const [msg, setMsg] = useState('');
+  const save = async (k: string) => { const x = edit[k]; setMsg(''); try { await api('/admin/verify-text', { method: 'PUT', body: { kind: k, name: x.name, for: x.for, included: x.included } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Verification and opening amounts: the words people see"><p className="muted small">For each kind: the name, what it is for and what is included. People see them on one highlighted card next to the amount, and after paying with the date and receipt. Shown only where that payment is switched on.</p>
+    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Kind</th><th>What it is for</th><th>What is included (one per line)</th><th /></tr></thead><tbody>
+      {r.data.items.map(x => { const e = edit[x.kind] ?? x; const set = (y: Partial<VW>) => setEdit(m => ({ ...m, [x.kind]: { ...e, ...y } }));
+        return <tr key={x.kind}><td><input aria-label={`Name for ${x.kind}`} value={e.name} maxLength={60} disabled={!write} onChange={v => set({ name: v.target.value })} /></td>
+          <td><textarea aria-label={`What ${e.name} is for`} value={e.for} maxLength={400} rows={3} disabled={!write} onChange={v => set({ for: v.target.value })} /></td>
+          <td><textarea aria-label={`What ${e.name} includes`} value={e.included.join('\n')} rows={3} disabled={!write} onChange={v => set({ included: v.target.value.split('\n').slice(0, 10) })} /></td>
+          <td>{write ? <button className="btn sm" disabled={!edit[x.kind]} onClick={() => void save(x.kind)}>Save</button> : null}</td></tr>; })}</tbody></table>}
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }

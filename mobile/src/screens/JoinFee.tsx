@@ -9,6 +9,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { VerifyCard } from '../components/VerifyCard';
 import { BirthDateCard } from '../components/BirthDateCard';
 import { StateDropdown } from '../components/StateDropdown';
 import { RupeeSpinner, Shake, Stamp } from '../lib/motionKit';
@@ -106,7 +107,8 @@ export function JoinFee({ navigation }: any) {
         <Text accessibilityRole="header" style={[T.h1, { textAlign: 'center', marginTop: S.md }]}>{$t(K + 'open_title', 'Your account is open')}{who ? `, ${who}` : ''}</Text>
         <Text style={[T.body, { textAlign: 'center' }]}>{second ? $t(K + 'open_second', 'Your second account is open.') : $t(K + 'open', 'The payment is confirmed. The bill is in your Hush chats.')}</Text>
       </View>
-      <Card style={{ marginTop: S.lg }}><Line name={$t(K + 'paid', 'Paid')} value={inr(j.paid!.amount)} strong /><Line name={$t(K + 'number', 'Payment number')} value={j.paid!.orderId} /></Card>
+      <View style={{ marginTop: S.lg }}><VerifyCard kind={second ? 'second' : 'join'} amount={j.paid!.amount} paid={{ amount: j.paid!.amount, at: j.paid!.at }} onReceipt={() => navigation.navigate('MyReceipts')} /></View>
+      <Card style={{ marginTop: S.sm }}><Line name={$t(K + 'number', 'Payment number')} value={j.paid!.orderId} /></Card>
       <Btn title={$t(K + 'home', 'Go to home')} onPress={() => { void leave(); }} style={{ marginTop: S.lg }} />
       <Btn kind="ghost" title={$t(K + 'bill', 'See the bill')} onPress={() => navigation.navigate('MyReceipts')} style={{ marginTop: S.sm }} />
     </Screen>; }
@@ -135,9 +137,8 @@ export function JoinFee({ navigation }: any) {
     {step === 'pay' && !j.fee ? <LoadState err={$t(K + 'no_price', 'The price could not be read. Try again.')} onRetry={load} /> : null}
     {step === 'pay' && j.fee ? <>
       {second ? <Text style={[T.body, { marginBottom: S.md }]}>{$t(K + 'second_note', 'Your first account stays as it is. This one is extra, and you change between them without signing in again.')}</Text> : null}
-      <Card>
-        <Text style={T.h3}>{name}</Text>
-        <Text style={{ fontSize: vfs(40), lineHeight: 48, fontWeight: '800', color: C.ink, fontVariant: ['tabular-nums'] }}>{inr(amount)}</Text>
+      <VerifyCard kind={second ? 'second' : 'join'} amount={amount} />
+      <Card style={{ marginTop: S.md }}>
         <Text style={[T.body, { marginBottom: S.sm }]}>{$t(K + 'once', 'One time for this account. Never again for it.')}</Text>
         {cut ? <Line name={$t(K + 'before', 'Before the code')} value={inr(cut.was)} /> : null}
         {j.fee.gst != null && !cut ? <><Line name={$t(K + 'price', 'Price')} value={inr(j.fee.amount - j.fee.gst)} /><Line name={`GST ${j.fee.gstPercent ?? ''}%`} value={inr(j.fee.gst)} /></> : null}
