@@ -9,6 +9,7 @@ import { DUR } from '../theme/motionTokens';
 import { Icon, type IconName } from '../components/Icon';
 import { BrandMark } from '../components/BrandMark';
 import { useReduceMotion } from '../lib/motion';
+import { useNavigation } from '@react-navigation/native';
 import { t as $t } from '../lib/config';
 
 export const SKY = { night: '#2A1F5C', plum: '#6A3C8F', dusk: '#FF8A5B', sun: '#FFB21E', coral: '#FF6A4D', violet: '#6A4DFF', blue: '#2F6BFF', driver: ['#1D1446', '#3B2A7A', '#6A4DFF'] } as const;
@@ -89,4 +90,10 @@ export function LiftSplash({ onDone }: { onDone: () => void }) {
   useEffect(() => { if (still) { const t = setTimeout(onDone, 250); return () => clearTimeout(t); } Animated.parallel([Animated.timing(y, { toValue: 0, duration: DUR.emphasis, useNativeDriver: true }), Animated.timing(o, { toValue: 1, duration: DUR.emphasis, useNativeDriver: true })]).start(); const t = setTimeout(onDone, 1100); return () => clearTimeout(t); }, []);
   return <Sky h={0} round={false} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, height: undefined, zIndex: 9 }}>
     <Animated.View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: o, transform: [{ translateY: y }] }}><BrandMark size={88} /><Text style={[serif(38, '#fff'), { marginTop: 20 }]}>{$t('app.lift.lift_name', 'Lift')}</Text><Text style={{ color: '#fff', opacity: 0.9, marginTop: 6 }}>{$t('app.lift.splash_line', 'With somebody going your way')}</Text></Animated.View></Sky>;
+}
+
+/** The sky header for a whole page (C/D redesign): back when there is a page to go back to. */
+export function SkyTop({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
+  const nav = useNavigation<any>(); const back = nav?.canGoBack?.() ? () => nav.goBack() : undefined;
+  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -8, marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={150} /></View>;
 }
