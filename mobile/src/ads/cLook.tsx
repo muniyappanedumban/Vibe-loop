@@ -1,0 +1,64 @@
+// The approved C look of Ads Manager (owner 19 Dec, "DESIGN APPROVED"): a gradient money header, a warm step rail,
+// a budget dial and a floating dock. Only looks: every number comes from the server and every button opens a page that was already there.
+import React from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Defs, LinearGradient as SG, Stop } from 'react-native-svg';
+import { C, T } from '../theme/tokens';
+import { Icon } from '../components/Icon';
+
+export const WARM = ['#ff6a4d', '#ff8a4d', '#ffb21e'] as const;
+const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
+
+/** The gradient header: a big number and up to three small cards under it. */
+export function CHero({ label, value, sub, kpis = [] }: { label: string; value: string; sub?: string; kpis?: { label: string; value: string }[] }) {
+  return <View style={{ marginBottom: kpis.length ? 8 : 16 }}>
+    <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: 20, paddingBottom: kpis.length ? 40 : 22 }}>
+      <Text style={[T.small, { color: '#fff', opacity: 0.85 }]}>{label}</Text>
+      <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+      {sub ? <View style={{ alignSelf: 'flex-start', backgroundColor: '#ffb21e', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginTop: 6 }}><Text style={{ color: '#2a1600', fontWeight: '800', fontSize: 12 }}>{sub}</Text></View> : null}
+    </LinearGradient>
+    {kpis.length ? <View style={{ flexDirection: 'row', gap: 10, marginTop: -24, paddingHorizontal: 12 }}>{kpis.slice(0, 3).map(k =>
+      <View key={k.label} style={{ flex: 1, backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 10 }}>
+        <Text style={[T.tiny, { color: C.inkSoft }]} numberOfLines={1}>{k.label}</Text><Text style={{ color: C.ink, fontSize: 18, fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text></View>)}</View> : null}
+  </View>;
+}
+
+/** The step rail: named steps, the done ones in the warm gradient. */
+export function StepRail({ steps, step }: { steps: string[]; step: number }) {
+  return <View style={{ flexDirection: 'row', gap: 6, marginBottom: 14 }} accessibilityLabel={`Step ${step + 1} of ${steps.length}`}>{steps.map((s, k) =>
+    <View key={s} style={{ flex: 1 }}>{k <= step ? <LinearGradient colors={WARM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3 }} /> : <View style={{ height: 5, borderRadius: 3, backgroundColor: C.line }} />}
+      <Text style={[T.tiny, { marginTop: 5, textAlign: 'center', color: k <= step ? C.ink : C.inkSoft, fontWeight: '700' }]} numberOfLines={1}>{s}</Text></View>)}</View>;
+}
+
+/** The budget dial: the ring shows the amount against `max`; − and + move it by `step` rupees. The typed field stays under it. */
+export function BudgetDial({ rupees, max, step = 50, min = 0, onChange, under }: { rupees: number; max: number; step?: number; min?: number; onChange: (n: number) => void; under?: string }) {
+  const part = Math.max(0, Math.min(1, max > 0 ? rupees / max : 0)); const R = 100, L = 2 * Math.PI * R;
+  const btn = (d: number, icon: 'minus' | 'plus', label: string) => <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => onChange(Math.max(min, rupees + d))}
+    style={{ width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon as any} size={20} color={C.ink} /></Pressable>;
+  return <View style={{ alignItems: 'center', marginBottom: 12 }}>
+    <View style={{ width: 220, height: 220 }}>
+      <Svg width={220} height={220} viewBox="0 0 250 250"><Defs><SG id="dial" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#6a4dff" /><Stop offset="0.6" stopColor="#ff6a4d" /><Stop offset="1" stopColor="#ffb21e" /></SG></Defs>
+        <Circle cx={125} cy={125} r={R} fill="none" stroke={C.line} strokeWidth={22} />
+        <Circle cx={125} cy={125} r={R} fill="none" stroke="url(#dial)" strokeWidth={22} strokeLinecap="round" strokeDasharray={`${L * part} ${L}`} transform="rotate(-90 125 125)" /></Svg>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }} accessibilityLiveRegion="polite">
+        <Text style={{ color: C.ink, fontSize: 40, fontWeight: '800', letterSpacing: -1 }}>₹{rupees.toLocaleString('en-IN')}</Text>
+        {under ? <Text style={[T.small, { color: C.inkSoft }]}>{under}</Text> : null}</View>
+    </View>
+    <View style={{ flexDirection: 'row', gap: 12 }}>{btn(-step, 'minus', `Less, by ₹${step}`)}{btn(step, 'plus', `More, by ₹${step}`)}</View>
+  </View>;
+}
+
+export type DockItem = { key: string; label: string; icon: string; route?: string; onPress?: () => void };
+/** The floating dock: two items, the warm "new" button, two items. Shown only where Ads Manager is open. */
+export function CDock({ items, on, onNew, newLabel = 'New ad' }: { items: DockItem[]; on: string; onNew: () => void; newLabel?: string }) {
+  const side = (xs: DockItem[]) => xs.map(x => <Pressable key={x.key} accessibilityRole="tab" accessibilityState={{ selected: x.key === on }} onPress={x.onPress} style={{ alignItems: 'center', minWidth: 56, paddingVertical: 6 }}>
+    <Icon name={x.icon as any} size={22} color={x.key === on ? C.ink : C.inkSoft} /><Text style={[T.tiny, { color: x.key === on ? C.ink : C.inkSoft, fontWeight: x.key === on ? '800' : '500' }]}>{x.label}</Text></Pressable>);
+  return <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: C.surface, borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingHorizontal: 6, height: 66, flex: 1,
+    shadowColor: '#0e1838', shadowOpacity: 0.15, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}>
+    {side(items.slice(0, 2))}
+    <Pressable accessibilityRole="button" accessibilityLabel={newLabel} onPress={onNew} style={{ marginTop: -30 }}>
+      <LinearGradient colors={WARM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={28} color="#fff" /></LinearGradient></Pressable>
+    {side(items.slice(2, 4))}
+  </View>;
+}
