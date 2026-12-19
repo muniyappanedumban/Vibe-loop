@@ -4254,5 +4254,10 @@
   "postCards": {
     "name": "Post cards",
     "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
-  }
+  },
+  "rajiShopping": {"name": "RAJI shopping in Hush", "line": "RAJI finds products from real shops in a chat and shows them as cards. The person chooses and confirms every order."},
+  "rajiJobs": {"name": "RAJI jobs in Hush", "line": "RAJI finds real job posts in a chat and helps a person apply. Nothing is sent without the person's tap."},
+  "rajiSales": {"name": "RAJI sales help for businesses", "line": "RAJI helps a business answer buyers in Hush with its own catalogue and prices. The business approves what is sent."},
+  "rajiUpiOpen": {"name": "RAJI opens UPI to pay", "line": "RAJI prepares a payment and opens the person's UPI app. The person pays there; RAJI never sees the PIN."},
+  "rajiOrders": {"name": "RAJI order updates", "line": "RAJI keeps a person's orders moving: status, reminders and the next step, each one confirmed by the person or the shop."}
 }
