@@ -16,6 +16,7 @@ export function MainSwitches() {
   if (!q.data) return null;
   const flip = async (s: MainSwitch) => {
     const on = !(s.on || s.heldOff);
+    if (on && !await sure(`Turn on ${s.label}? It reaches everyone it applies to within about a minute.`)) return;
     if (!on && !await sure(`Turn off ${s.label}? ${s.offMeans} It stays off for everyone until it is turned on here again.`)) return;
     const r = await noted(`Reason for turning ${s.label} ${on ? 'on' : 'off'} (kept in the audit log)`); const reason = (r ?? '').trim();
     if (reason.length < 5) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }

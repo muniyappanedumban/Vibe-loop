@@ -1368,6 +1368,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
     z = staff_zones(db, a); near = M.User.state.in_(z) if z else M.User.id.is_not(None)      # staff with a state limit: people of those states and what they made, and no audit rows or uploads
     theirs = lambda col: col.in_(select(M.User.id).where(near)) if z else col.is_not(None)      # noqa: E731
     from .staff_security import hide_email
+    audit(db, a.handle, "admin.search", q[:100]); db.commit()  # 19 Dec spec: every staff search is kept in the audit log
     return {"users": hide_email(db, a, [user_admin_json(u) for u in db.scalars(select(M.User).where(near, __import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, like)).limit(20))]),
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), theirs(M.Post.author_id), *([] if "moderation.read" in mine else [M.Post.hidden.is_(False)])).limit(20))] if "content.read" in mine else [],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like), theirs(M.Loop.owner_id)).limit(20))] if "content.read" in mine else [],

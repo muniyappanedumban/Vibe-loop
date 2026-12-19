@@ -39,3 +39,11 @@ def test_some_role_is_denied_each_section_or_this_proves_nothing():
 def test_owner_sees_all(client, admin, seeded):
     d = client.get("/admin/search?q=zqprobe", headers=admin).json()
     assert d["audit"] and d["promos"] and d["uploads"]
+
+
+
+def test_admin_search_is_audited(client, admin):
+    """19 Dec spec: every staff search leaves an audit row with the words searched."""
+    assert client.get("/admin/search?q=zzauditprobe", headers=admin).status_code == 200
+    rows = client.get("/admin/search?q=zzauditprobe", headers=admin).json()["audit"]
+    assert any(r["action"] == "admin.search" and r["detail"] == "zzauditprobe" for r in rows)
