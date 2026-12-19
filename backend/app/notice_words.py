@@ -38,6 +38,7 @@ WORDS = {
     "ads.budget": ("A campaign used 80% of its budget (features.moneyReminders)", "Most of your ad budget is used", "“{campaign}” has spent {spent} of {budget}."),
     "quote.ending": ("A price quote is about to end (features.moneyReminders)", "Your price is about to end", "The price of {amount} is held for {minutes} more minutes."),
     # account_notices.py (features.accountNotices)
+    "account.state": ("Staff changed an account's state", "Your account: {state}", "Why: {reason}. Open the app to read more or to ask us to look again."),
     "account.stopped": ("An account was stopped by staff", "Your LoopVib account is stopped", "Open the app to read why and to ask us to look again. {until}"),
     "account.back": ("A stopped account was opened again", "Your account is open again", "You can use LoopVib as before."),
     "benefit.on": ("A special account or benefit started", "{name} is on for your account", "{until}"),

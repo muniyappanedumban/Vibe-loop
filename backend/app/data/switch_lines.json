@@ -4401,5 +4401,9 @@
   "shopDriverTips": {
     "name": "Shop: Thank-you to the delivery person",
     "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
+  },
+  "accountLife": {
+    "name": "Account states",
+    "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."
   }
 }
