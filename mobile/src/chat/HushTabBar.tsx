@@ -53,6 +53,11 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
         </Pressable>); })}
       <RajiRailItem navigation={navigation} />
     </View>);
+  // owner 19 Dec: Hush's nav is the icon-only OwnBar with Hush's own icons; New chat is the round button.
+  if (sky) return <OwnBar sky={sky} make={{ label: strings['app.components.OwnLook.new'] ?? 'New', onPress: () => navigation.navigate('NewChat') }}
+    items={HUSH_TABS.map(t => ({ key: t.key, focused: t.key === current.key, badge: t.key === 'chats' ? unread : 0, onPress: () => go(t),
+      label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label,
+      iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} /> }))} />;
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
   return (
