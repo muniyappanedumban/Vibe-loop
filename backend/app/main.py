@@ -1411,6 +1411,7 @@ from . import sales_report as _sales; app.include_router(_sales.router)  # audit
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
 from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
+from . import config_propagation; app.include_router(config_propagation.router)  # owner 20 Dec: propagation board (configPropagation, OFF)
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # LoopVib Earn: monetization approval, gifts, memberships, history
 from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)

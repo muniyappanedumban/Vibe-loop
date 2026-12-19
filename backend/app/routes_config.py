@@ -364,7 +364,9 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
     ul = R.user_layer(db, u.id)
     ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
-    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver), f"user:{u.id}"]
+    spec = (R._expand(ls.get("base") or {}).get("features") or {}).get("rulePrecedence", R.BASE["features"].get("rulePrecedence")) is True
+    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver,
+                                  state=(getattr(u, "state", "") or "").strip().lower().replace(" ", "-")[:40], spec=spec), f"user:{u.id}"]
     decided = "default"
     for k in keys:
         if k not in ls: continue
