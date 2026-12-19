@@ -17899,5 +17899,8 @@
   "app.warm.add": "Add {n} to the cart",
   "app.warm.travel": "Travel · plan a trip",
   "app.warm.worth": "Worth it · honest answers",
-  "app.warm.jobs": "Jobs · work near you"
+  "app.warm.jobs": "Jobs · work near you",
+  "app.screens.Extras.other_settings": "Other settings pages",
+  "app.screens.System.hush_notifications": "Hush notifications",
+  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause"
 }
