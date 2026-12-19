@@ -85,6 +85,7 @@ KEPT = {
     "Clear chat (chat_story_extras.py, vibeloop4, clearChat OFF): only marks the caller's own copy as cleared after get_conv checks membership; it returns no person and sends no message": ["POST /conv/{cid}/clear"],
     "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
+    "tracking link (track_links.py, vibeloop10, trackLinks OFF): only the driver's first name while bringing it, on a link the buyer made; ends with the buyer's account or the switch": ["POST /t/{token}"],
     "RAJI in Hush (raji_hush.py, vibeloop10): cards come only from search_all finders, each with away_sql and its own visibility rule": ["POST /rji/hush/find"],
     "a post card for a story (reposts.py, vibeloop2): the author is named only through card_post, which refuses a removed, private, blocked, 18+ or early post and one whose author turned reposts off": ["GET /sparks/cards/{pid}"],
     "a business's own website page (biz_webpage.py, vibeloop9): the name is a campaign's, its own ad, not a person's; only the business signed in reads it": [

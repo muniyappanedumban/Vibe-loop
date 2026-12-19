@@ -17,6 +17,7 @@ PUBLIC = {
     "POST /business-api/messages", "GET /business-api/messages/{mid}", "GET /business-api/templates", "GET /business-api/webhook",      # Business API (bizApi, OFF): a hashed key we issued, checked on every call
     "POST /auth/qr-pair/code",      # owner 15 Dec: the 6 numbers after the QR scan; otp_verify limit, secret compared, five wrong tries end it
     "GET /_site/apps.json",      # store links + sister apps for the marketing footer; public data staff set in App Family
+    "GET /t/{token}", "POST /t/{token}",      # an order's tracking link (track_links.py, trackLinks OFF): a random token the buyer made, ends by itself, can be taken back, optional password (pbkdf2, compared), IP limit, 404 for every failure; no phone, address, code or place
     "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
     "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
     "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
