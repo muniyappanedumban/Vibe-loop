@@ -62,6 +62,14 @@ def _on(db: Session, u: M.User) -> bool:
     from .realtime import feature
     return feature(db, u, "appTour")
 
+_MAIN = {"glow": ("modules", "social"), "hush": ("modules", "chat"), "ads": ("features", "adsManagerApp"), "raji": ("features", "rji")}
+
+def _closed(db: Session, u: M.User, m: str) -> bool:
+    """The module's main switch (main_switches.py) is off for this person: its tour and how-to video are gone too."""
+    if m not in _MAIN: return False
+    from .config_resolver import resolve
+    store, key = _MAIN[m]; return resolve(db, u)[store].get(key) is not True
+
 def _module(m: str) -> str:
     if m not in MODULES: raise HTTPException(404, "No such part")
     return m
@@ -70,7 +78,7 @@ def _module(m: str) -> str:
 @router.get("/tours/{module}")
 def tour(module: str, lang: str = Query("en", max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m = _module(module)
-    if not _on(db, u): return {"show": False, "video": None}
+    if not _on(db, u) or _closed(db, u, m): return {"show": False, "video": None}
     s = settings(db)[m]; me = mine(db, u.id); lang = lang if lang in LANGS else "en"
     video = s["video"].get(lang) or s["video"].get("en") or None      # hidden until one is uploaded
     steps = s["steps"].get(lang) or s["steps"].get("en") or []
