@@ -1566,6 +1566,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import channel_threads as _chan_threads; app.include_router(_chan_threads.router)  # comments under channel posts (channelThreads, OFF)
+from . import channel_stats as _chan_stats; app.include_router(_chan_stats.router)  # channel numbers for the owner (channelStats, OFF)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
 from . import account_notices, family_people, group_kinds; app.include_router(account_notices.router); app.include_router(family_people.router)  # noqa: F401 (group_kinds puts its switch in the list)  # what people are told about their account (accountNotices, OFF); a family of people (familyPeople, OFF)
 from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
