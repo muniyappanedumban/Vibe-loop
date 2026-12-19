@@ -53,7 +53,7 @@ export function Features({ navigation, route }: any) {
       {groups.map(g => { const isOpen = open === g.key || !!q.trim(); return (
         <Card key={g.key} style={{ marginBottom: 10, padding: 12 }}>
           <Pressable onPress={() => setOpen(isOpen ? null : g.key)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[s.secIcon, { backgroundColor: g.color }]}><Icon name={g.icon ?? 'star'} color="#fff" /></View>
+            <View style={[s.secIcon, { backgroundColor: g.color === '#14B88D' ? noGreen(g.color) : g.color }]}><Icon name={g.icon ?? 'star'} color="#fff" /></View>
             <Text style={[T.h3, { flex: 1 }]}>{g.title}</Text><Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
           {isOpen ? <Mo motionKey="both.r72_shared_feature_card_peek" now>{g.lines.map(l => (
