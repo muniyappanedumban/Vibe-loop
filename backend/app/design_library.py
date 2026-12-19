@@ -20,7 +20,7 @@ DATA = json.loads((pathlib.Path(__file__).parent / "data" / "design_templates.js
 SETS: dict = DATA["sets"]; ALL: list[dict] = DATA["templates"]; IDS = {t["id"] for t in ALL}
 K.PAGES_MM.update({k: tuple(s["mm"]) for k, s in SETS.items() if k not in K.PAGES_MM})      # the PDF page of each kind; "photo" is the same square as before
 PAGE = 12
-IDEAS = ("wedding", "birthday", "diwali", "pongal", "onam", "eid", "christmas", "temple", "food", "shopping", "travel", "school", "sport", "music", "flower")
+IDEAS = ("wedding", "birthday", "diwali", "deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan", "onam", "eid", "christmas", "temple", "food", "shopping", "travel", "school", "sport", "music", "flower")
 
 
 def hidden(db: Session) -> set[str]:
