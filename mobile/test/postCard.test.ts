@@ -39,5 +39,5 @@ test('wired: behind its switch, the real data from the server, the story keeps t
 test('words on the photo: each word style draws them whole; the suggested one is one we have; the filter never touches words, name or photo of the person', () => {
   for (const style of WORD_STYLES) { const o: any[] = cardOps('words', { ...make(1, false), style }); assert.ok(texts(o).includes('see it!'), style); assert.ok(o.findIndex(x => x.t === 'photo' && x.n === 1) < o.findIndex(x => x.t === 'text')); }
   for (const f of [null, 'noir', 'golden', 'neon', 'comic', 'a new one']) assert.ok(WORD_STYLES.includes(styleFor(f))); const kinds = new Set(['noir', 'golden', 'neon', 'comic'].map(styleFor)); assert.equal(kinds.size, 4);
-  const c = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8'); assert.equal(c.split('shownAs(u)').length - 1, 2); assert.match(c, /person\(post, post\.face\)/);
+  const c = readFileSync(new URL('../src/components/PostCard.tsx', import.meta.url), 'utf8'); assert.equal(c.split('shownAs(u)').length - 1, 2); assert.match(c, /person\(post, post\.face\)/); assert.match(c, /here\(r\.view\?\.\[r\.url\] \?\? r\.url\)/);
 });
