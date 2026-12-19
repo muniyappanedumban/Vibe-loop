@@ -22,12 +22,13 @@ function useInlines(list?: (string | null)[]): (string | null)[] {
 /** The phone's own letters: nothing is loaded. */
 const faceOf = (f: string) => (Platform.OS === 'ios' ? (f === 'serif' ? 'Georgia' : 'Snell Roundhand') : Platform.OS === 'web' ? (f === 'serif' ? 'Georgia, "Times New Roman", serif' : '"Snell Roundhand", "Segoe Script", cursive') : f);
 export type SheetRef = { png: (width: number, height: number) => Promise<string> };
-export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: number; shown: number; photoUri?: string | null; photo2Uri?: string | null; /** more than two pictures: addresses on this device, op n picks one */ photos?: (string | null)[] }>(({ ops, w, h, shown, photoUri: first, photo2Uri: second, photos }, ref) => {
+export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: number; shown: number; photoUri?: string | null; photo2Uri?: string | null; /** more than two pictures: addresses on this device, op n picks one */ photos?: (string | null)[]; /** Creative Studio: the shape of the finished picture (Post, Story, Cover…); the design sits in the middle on its own colour */ frame?: { w: number; h: number; bg: string } }>(({ frame, ops, w, h, shown, photoUri: first, photo2Uri: second, photos }, ref) => {
   const photoUri = useInline(first), photo2Uri = useInline(second); const svg = useRef<any>(null); const many = useInlines(photos); const at = (n?: number) => (photos ? many[n ?? 0] : n ? photo2Uri : photoUri);
   useImperativeHandle(ref, () => ({ png: (width, height) => new Promise<string>((ok, no) => {
     const t = setTimeout(() => no(new Error('The picture could not be made. Please try again.')), 10_000);      // no answer: say so instead of waiting for ever
     try { svg.current?.toDataURL((x: string) => { clearTimeout(t); x ? ok(x) : no(new Error('The picture could not be made. Please try again.')); }, { width, height }); } catch (e) { clearTimeout(t); no(e as Error); } }) }), []);
-  return <Svg ref={svg} width={shown} height={shown * h / w} viewBox={`0 0 ${w} ${h}`}><G fontFamily={Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined}>
+  const A = frame ? frame.w / frame.h : w / h; const fw = frame && A > w / h ? h * A : w, fh = frame && A <= w / h ? w / A : h; const ox = (fw - w) / 2, oy = (fh - h) / 2;
+  return <Svg ref={svg} width={shown} height={shown * fh / fw} viewBox={`${-ox} ${-oy} ${fw} ${fh}`}>{frame ? <Rect x={-ox} y={-oy} width={fw} height={fh} fill={frame.bg} /> : null}<G fontFamily={Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined}>
     {ops.map((o, i) => o.t === 'rect' ? <Rect key={i} x={o.x} y={o.y} width={o.w} height={o.h} rx={o.r} fill={o.fill} opacity={o.opacity} />
       : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'} opacity={o.opacity} stroke={o.stroke} strokeWidth={o.stroke ? o.sw : undefined} strokeLinejoin="round" {...(o.face ? { fontFamily: faceOf(o.face) } : {})}>{o.text}</SvgText>
       : o.t === 'circle' ? <Circle key={i} cx={o.x} cy={o.y} r={o.r} fill={o.fill} />

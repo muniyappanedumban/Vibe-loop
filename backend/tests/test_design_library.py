@@ -75,3 +75,9 @@ def test_kind_off_saved_recent(client, riya, admin, on):
     assert [x["id"] for x in client.get("/maker/templates?only=saved", headers=riya).json()["items"]] == ["resume-02"]
     client.post("/maker/templates/menu-01/used", headers=riya); client.post("/maker/templates/invite-03/used", headers=riya)
     assert [x["id"] for x in client.get("/maker/templates?only=recent", headers=riya).json()["items"]] == ["invite-03", "menu-01"]
+
+def test_tamil_nadu_festival_collections(client, riya, on):
+    """Creative Studio (owner 19 Dec): festival chips each open real designs (Deepavali, Pongal, Puthandu, Karthigai, Navaratri, Vinayagar, Ramzan)."""
+    r = client.get("/maker/templates", headers=riya).json()
+    for w in ("deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan"):
+        assert w in r["ideas"], w; assert client.get(f"/maker/templates?q={w}", headers=riya).json()["total"] >= 8, w
