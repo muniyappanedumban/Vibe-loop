@@ -82,7 +82,7 @@ export function SwitchDesk() {
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const bulk = async (m: 'on' | 'off') => {
-    if (!await sure(`Turn ${m.toUpperCase()} ${many.length} feature${many.length === 1 ? '' : 's'} at once? Each change is kept in the history with your reason.`)) return;
+    if (!await sure(`Turn ${m.toUpperCase()} ${many?.length ?? 0} feature${many?.length === 1 ? '' : 's'} at once? Each change is kept in the history with your reason.`)) return;
     setBusy(true); setBulkMsg(null);
     try {
       const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys: many, mode: m, reason: why.trim() } });
