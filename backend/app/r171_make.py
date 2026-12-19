@@ -16,3 +16,4 @@ for _k in ("makeOneTap", "makeCamera", "makeCuts", "videoTools", "delight", "pai
 
 from . import feature_center as _FC  # noqa: E402
 BASE["features"].setdefault("cameraScript", False); META["cameraScript"] = ("glow", "vibeloop7", "normal", ["makeCamera"]); _FC.USER_OFF |= {"cameraScript"}
+BASE["features"].setdefault("cameraModes", False); META["cameraModes"] = ("glow", "vibeloop2", "normal", ["makeCamera"]); _FC.USER_OFF |= {"cameraModes"}   # round D camera: post/story/clip/live + camera settings
