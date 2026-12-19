@@ -42,3 +42,16 @@ def test_the_payment_leads_to_the_same_order(client, riya):
         assert client.get("/me/orders/" + _order(me, "shop_order", "so1", "created"), headers=h).json()["open"]["waits"] is None      # nobody is waited for before it is paid
     finally: OO.SEE["shop_order"] = was
     assert client.get("/me/orders/" + _order(me, "service", "q1"), headers=h).json()["open"] is None
+
+
+def test_a_paid_shop_order_waits_for_the_store_until_it_says_yes(client, riya):
+    """A real shop order: paid, then accepted, are two states."""
+    from app import models_shop as S, shop_pay      # noqa: F401  it adds its reader when it loads
+    me = client.get("/me", headers=riya).json()["id"]; n = M.nid("w")[-8:]
+    with SessionLocal() as db:
+        s = S.ShopStore(owner_id="u2", name="Waits", kind="grocery", state="open"); o = S.ShopOrder(number=f"LV-{n}", buyer_id=me, key=M.nid("k"), way="loopvib", total=5000, pay_state="paid"); db.add_all([s, o]); db.flush()
+        p = S.ShopOrderPart(order_id=o.id, store_id=s.id, seller_id="u2", state="placed", service="quick", total=5000, state_at=1); db.add(p); db.commit(); pid, oid = p.id, o.id
+    see = lambda: client.get("/me/orders/" + _order(me, "shop_order", oid), headers=riya).json()      # noqa: E731
+    r = see(); assert r["status"] == "paid" and r["open"] == {"route": "ShopOrder", "params": {"id": oid}, "waits": "store"}
+    with SessionLocal() as db: db.get(S.ShopOrderPart, pid).state = "accepted"; db.commit()
+    assert see()["open"]["waits"] is None

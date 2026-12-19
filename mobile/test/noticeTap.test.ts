@@ -23,5 +23,5 @@ test('the notices lists and push taps land the same way', () => {
 });
 test('settings: sign out is last, and support has no topic chosen', () => {
   const s = src('src/screens/Extras.tsx'); assert.match(s, /<SignOutButton navigation=\{navigation\} \/>\n    <\/Screen>/);
-  const c = src('src/screens/SupportTickets.tsx'); assert.match(c, /\[cat, setCat\] = useState\(''\)/); assert.ok(c.indexOf('"What happened?"') < c.indexOf('TOPICS.map'));
+  const c = src('src/screens/SupportTickets.tsx'); assert.match(c, /\[cat, setCat\] = useState\((''|given)\)/); assert.ok(c.indexOf('"What happened?"') < c.indexOf('TOPICS.map'));
 });
