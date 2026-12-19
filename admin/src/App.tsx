@@ -153,6 +153,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { matches } from './adminFind';
 import { STARTER, countOpen, keyWords, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
@@ -1526,7 +1527,7 @@ function GlobalSearch() {
   const r = useApi<SearchResult>(t ? '/admin/search?q=' + encodeURIComponent(rq.trim()) : null);
   const found = useApi<{ items: ExactItem[] }>(t.length > 1 ? '/admin/exact?q=' + encodeURIComponent(rq.trim()) : null); const one = found.data?.items ?? [];
   useEffect(() => { if (one.length === 1) location.replace(exactHref(one[0])); }, [found.data]);      // the ID of one account or order: straight to its page
-  const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   const d = r.data;
   const groups: [string, string, { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string }[]][] = !t || !d ? [] : [
     ['Users', 'users', d.users.map(u => ({ k: u.id, title: u.name, sub: `${u.handle} · ${u.email} · ${cap(u.role)}`, tag: u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>, href: '#/users?open=' + u.id }))],
@@ -2349,7 +2350,7 @@ function useMoneySearch(t: string) {
   const ads = useApi<AdRow[]>(on ? '/admin/ads' : null);
   const ig = useApi<Record<string, Plug>>(on ? '/admin/integrations' : null);
   if (!on) return [];
-  const has = (...xs: (string | number | undefined)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number | undefined)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
     ['Backstage Pass plans', 'plans', (pl.data ?? []).filter(p => has(p.name, p.id, p.perks.join(' '), 'plan backstage subscription')).map(p => ({ k: p.id ?? p.name, title: p.name, sub: `${p.id} · ${Object.entries(p.prices).map(([c, a]) => `${c} ${a / 100}`).join(', ')}`, tag: p.active ? <Pill tone="mint">active</Pill> : <Pill tone="gray">inactive</Pill>, href: '#/plans' }))],
@@ -3089,7 +3090,7 @@ function useCfgSearch(t: string) {
   const fc = useApi<{ items: About[] }>(on && mine.includes('config.read') ? '/admin/features/center' : null); const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
   const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
-  const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
+  const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
@@ -3350,6 +3351,7 @@ function Console() {
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   const n14 = layers.data?.layers.base?.features?.adminMenu14 === true;
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
@@ -3713,7 +3715,7 @@ function useContentSearch(t: string) {
   const pg = useApi<PageRow[]>(on ? '/admin/pages' : null);
   const rv = useApi<ReviewRow[]>(on ? '/admin/reviews' : null);
   const su = useApi<TicketList>(on ? '/admin/speakup' : null);
-  const has = (...xs: (string | number | null | undefined)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number | null | undefined)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   if (!on) return [];
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
