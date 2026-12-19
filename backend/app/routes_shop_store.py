@@ -349,7 +349,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     b = db.get(M.User, o.buyer_id); ls = list(db.scalars(select(LN).where(LN.part_id == p.id).order_by(LN.id))); off = p.state in S.OVER; a = B.unseal(o.address) if not off and full else {}
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
-           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
+           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "missing": dict((p.quote or {}).get("missing") or {}), "ifMissing": (p.quote or {}).get("ifMissing"), "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
     if full:
         from .shop_order_times import for_store
         out |= for_store(db, me, o, p, s)
@@ -386,6 +386,9 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     if p.state == to: return part_json(db, o, p, s, u, True)      # the same tap again
     if to not in next_of(o, p, s) and to != "cancelled": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
     if to == "packed" and not b.media: raise HTTPException(422, "Add a photo of the packed order")
+    if to == "packed":
+        from .shop_quick import waiting
+        if waiting(p): raise HTTPException(409, "Wait for the buyer's answer about the swap")
     if to == "delivered":
         from .shop_order_times import needs
         sealed = p.collect_code if p.service == "collect" else p.door_code; n = needs(p)

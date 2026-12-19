@@ -84,6 +84,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
     "shopPriceDrop": ("Price drop messages", "A message when something on a person's wish list gets cheaper.", "Ways to buy"),
     "dineIn": ("Table booking", "A store that serves food shows \"Book a table\" for its bookings (shopBookings): time, people and a note; the store says yes or no.", "Ways to buy"),
+    "quickStore": ("Missing items and swaps", "A store marks a line it can't find; by the buyer's choice it offers something similar for the price paid, or the line goes to money back.", "Ways to buy"),
     "priceHistory": ("Price history and alerts", "A product's real price over 90 days, and a message once when it reaches the price a person chose.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),

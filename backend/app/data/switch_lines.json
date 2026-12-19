@@ -3843,6 +3843,10 @@
     "name": "Table booking",
     "line": "A store that serves food shows Book a table for its bookings: a time, how many people and a note; the store says yes or no."
   },
+  "quickStore": {
+    "name": "Missing items and swaps",
+    "line": "A store marks a line it can't find; as the buyer chose, it offers something similar for the price paid, or the line goes to money back."
+  },
   "priceHistory": {
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
