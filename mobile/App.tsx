@@ -2,7 +2,7 @@ import { DialogHost } from './src/components/Dialog';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { useSkyline } from './src/theme/skylineHooks';
-import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
+import { LaunchSplash, splashFor, ModuleSplash } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import { rootKey, useThemeVersion } from './src/theme/themeVersion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
-import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
+import { Platform, View, AppState, Text, Pressable, Image, Linking, Animated } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { HomeWidgetHost } from './src/components/HomeWidget';
 import { RajiSide } from './src/components/RajiSide';
@@ -241,13 +241,12 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushCatchUp: needs('hushCatchUp', HushCatchUp), ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView: needs('statuses', StatusView), MoodSettings: needs('statuses', MoodSettings), CreateTown: needs('towns', CreateTown), TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion: bySide(LanguageRegion), BubbleMojiGallery: needs('bubbleMojiGallery', BubbleMojiGallery), Accounts: bySide(Accounts), Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, YourActivity: needs('yourActivity', YourActivity), ElderMode: needs('elderMode', ElderMode), SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
-function LaunchLogo() {
-  const mo = useMotion('both.launch_logo'); const [show, setShow] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setShow(false), 1100); return () => clearTimeout(t); }, []);
-  if (!mo || !show) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
-    <Fx on kind="pop"><Image source={require('./assets/icon.png')} style={{ width: 120, height: 120, borderRadius: 28 }} accessibilityLabel="LoopVib" /></Fx>
-  </View>;
+function LaunchLogo({ module }: { module: string }) {
+  // Same picture as the start splash, then a soft fade: no second logo popping in after the app mounts (round D fix).
+  const mo = useMotion('both.launch_logo'); const [show, setShow] = useState(true); const fade = useRef(new Animated.Value(1)).current;
+  useEffect(() => { const t = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: mo ? 320 : 0, useNativeDriver: Platform.OS !== 'web' }).start(() => setShow(false)), 500); return () => clearTimeout(t); }, []);
+  if (!show) return null;
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: fade }}><ModuleSplash module={module} /></Animated.View>;
 }
 function GateOverlay() {
   const gs = useSkyline('glow');   // conform check 13 Dec: this page kept the old lime look under Skyline
@@ -435,7 +434,7 @@ export default function App() {
       <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />
-      {splashFor(module) ? null : <LaunchLogo />}
+      {splashFor(module) ? null : <LaunchLogo module={module} />}
       <PrivacyCover />
       <QuickHideCover /><AppLockOverlay />
       </QuickHide>

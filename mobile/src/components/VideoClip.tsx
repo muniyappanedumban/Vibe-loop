@@ -129,7 +129,10 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
     try { player.muted = muted; } catch {}
     if (!muted) ensurePlaybackMode();
     if (!playing) { try { player.pause(); } catch {} return; }
-    const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h);
+    // Play only once the clip is ready: play() before that showed a frozen first frame or nothing (round D fix).
+    let sub: any; const go = () => { try { player.muted = muted; player.play(); } catch {} };
+    const h = setTimeout(() => { try { if (player.status === 'readyToPlay' || player.status == null) go(); else sub = player.addListener('statusChange', (ev: any) => { if ((ev?.status ?? ev) === 'readyToPlay') { sub?.remove(); sub = null; go(); } }); } catch { go(); } }, 50);
+    return () => { clearTimeout(h); try { sub?.remove(); } catch {} };
   }, [player, playing, muted, late]);
   useEffect(() => { if (edit?.volume == null) return; try { player.volume = Math.min(1, vol / 100); } catch {} }, [player, vol]);   // until the file itself carries it; louder than filmed is heard once it is posted
   useEffect(() => () => { try { player.pause(); } catch {} }, [player]);

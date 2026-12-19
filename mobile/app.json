@@ -22,7 +22,7 @@
       "blockedPermissions": ["android.permission.WRITE_CONTACTS"],
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#1B2A7A",
+        "backgroundColor": "#2F6BFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -138,7 +138,7 @@
             "ios": "./assets/icon-pongal.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#2E7D32"
+              "backgroundColor": "#FF6A4D"
             }
           },
           {
@@ -154,7 +154,7 @@
             "ios": "./assets/icon-eid.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#00695C"
+              "backgroundColor": "#1638B8"
             }
           },
           {
@@ -186,7 +186,7 @@
             "ios": "./assets/icon-monsoon.png",
             "android": {
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
-              "backgroundColor": "#0B5F64"
+              "backgroundColor": "#2F6BFF"
             }
           }
         ]
