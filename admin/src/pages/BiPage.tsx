@@ -10,6 +10,7 @@ type Bi = { days: number; from: string; to: string; notes: string[];
   acquisition: { newUsers: number; totalUsers: number; perDay: Day[]; byCountry: { country: string; users: number }[] };
   engagement: { dau: number; wau: number; mau: number; stickiness: number };
   creators: { total: number; active: number; posts: number; postsPerDay: Day[]; top: { id: string; handle: string; name: string; posts: number }[] };
+  shop?: { orders: number; buyers: number; paidOrders: number; paidTotalPaise: number };
   monetisation: { payingUsers: number; gross: number; arppu: number; conversion: number; byProduct: Record<string, { orders: number; gross: number; payers: number }> };
   funnel: { step: string; users: number; pct: number }[] };
 
@@ -55,6 +56,7 @@ export function BiPage() {
             {sig.data.top.slice(0, 8).map(t => <tr key={t.postId}><td>{(t.text ?? t.postId).slice(0, 60)}</td><td className="num">{n0(t.views)}</td><td className="num">{dur(t.avgWatchMs)}</td><td className="num">{Math.round(t.completionRate * 100)}%</td></tr>)}</tbody></table> : null}
         </Card> : sig.error ? <p className="note">Views & watch time: {sig.error}</p> : null}
         <div className="grid g2">
+          {d.shop ? <Card title="Shop orders"><div className="grid g4"><Kpi label="Orders" value={n0(d.shop.orders)} /><Kpi label="Buyers" value={n0(d.shop.buyers)} /><Kpi label="Paid orders" value={n0(d.shop.paidOrders)} /><Kpi label="Paid total" value={inr(d.shop.paidTotalPaise)} /></div><p className="note">Shop orders placed in these days, staff accounts left out.</p></Card> : null}
           <Card title="Revenue by product">{Object.keys(d.monetisation.byProduct).length ? <table><thead><tr><th>Product</th><th className="num">Orders</th><th className="num">Payers</th><th className="num">Gross</th></tr></thead><tbody>
             {Object.entries(d.monetisation.byProduct).map(([k, v]) => <tr key={k}><td>{PRODUCT[k] ?? k}</td><td className="num">{n0(v.orders)}</td><td className="num">{n0(v.payers)}</td><td className="num">{inr(v.gross)}</td></tr>)}</tbody></table> : <p className="empty">No live payments in this window.</p>}</Card>
           <Card title="Most active creators">{d.creators.top.length ? d.creators.top.map(c => <div key={c.id} className="frow"><span className="grow"><b>{c.name}</b> <small className="muted">{c.handle}</small></span><b>{n0(c.posts)}</b><small className="muted"> Drops</small></div>) : <p className="empty">No Drops in this window.</p>}</Card>
