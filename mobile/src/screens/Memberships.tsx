@@ -1,4 +1,5 @@
 // Memberships: what I joined, and (for a creator) my tiers and members. Seeing and cancelling what one has is never behind the money switch; everything that costs is.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle } from '../lib/payShown';
 import { EmptyArt } from '../components/EmptyArt';
 import { t as $t, useConfig } from '../lib/config';
@@ -31,7 +32,7 @@ function useList<X>(path: string) {
   usePulled(load);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, [path]); return { xs, err, load, alive };
 }
-const Wait = () => <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />;
+const Wait = () => <ListLoading style={{ marginTop: 24 }} />;
 function Joined({ show, on }: { show: any; on: boolean }) {
   const { xs, err, load, alive } = useList<Mine>('/me/memberships'); const [ask, setAsk] = useState<string | null>(null); const [busy, setBusy] = useState(false); const now = Date.now();
   const cancel = async (m: Mine) => { if (busy) return; setBusy(true); try { await call('POST', `/me/memberships/${m.id}/cancel`); show(`Cancelled. You keep it until ${day(m.renewsAt)}.`); } catch (e: any) { show(e.message, 'err'); } finally { if (alive.current) { setBusy(false); setAsk(null); load(); } } };

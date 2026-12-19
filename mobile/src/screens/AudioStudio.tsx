@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { Mo } from '../lib/motionKit';
 // Audio Studio (Soundboard): record with the mic or browse the sound library.
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
@@ -99,7 +100,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
         {near.map(s => renderSound(s, `${s.usesInWindow ?? 0} posts this week`, 'near-'))}
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
-      {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
+      {busy && !items.length ? <ListLoading /> : null}
       {!busy && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
       {items.map(s => renderSound(s))}
       <SoundRights />

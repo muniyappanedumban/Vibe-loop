@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import Svg, { Circle } from 'react-native-svg';
@@ -61,7 +62,7 @@ function Dashboard({ navigation }: any) {
         {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
           : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
-        {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
+        {!bal && busy ? <ListLoading style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}
         {tab === 'statement' ? <StatementView /> : null}
@@ -184,7 +185,7 @@ function StatementView() {
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
-      {busy && !s ? <ActivityIndicator color={C.violet} style={{ marginTop: 20 }} /> : null}
+      {busy && !s ? <ListLoading style={{ marginTop: 20 }} /> : null}
       {s ? (<>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
           { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
@@ -207,7 +208,7 @@ function FeesCard({ navigation }: any) {
   return (
     <Section title={$t("app.screens.Earn.fees_and_this_month", "Fees and this month")}>
       <Card>
-        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ActivityIndicator color={C.violet} /> : <>
+        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ListLoading /> : <>
           <Row icon="cash" title={$t("app.screens.Earn.earned_this_month", "Earned this month")} sub={`${$t("app.screens.Earn.sales", "Sales")}: ${f.month.sales} · ${$t("app.screens.Earn.refunds", "Refunds")}: ${f.month.refunds} · ${$t("app.screens.Earn.platform_fee", "Platform fee")}: ${paise(f.month.fee)}`} right={<Text style={{ fontWeight: '700', color: f.month.earned < 0 ? C.danger : C.money }}>{paise(f.month.earned)}</Text>} />
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>

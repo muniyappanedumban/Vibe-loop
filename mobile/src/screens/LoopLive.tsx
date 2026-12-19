@@ -1,4 +1,5 @@
 // R155: QueueLive (loop_queue.py) and SafeCircle (loop_help.py). Both OFF until an admin switches them on.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
@@ -21,7 +22,7 @@ function useLive<X>(path: string) {
   const load = useCallback(() => { const n = ++turn.current; setErr(''); call<X>('GET', path).then(x => { if (n === turn.current) setD(x); }).catch(e => { if (n === turn.current) { setD(null); setErr(e.message); } }); }, [path]);
   useFocusEffect(load);
   const run = async (f: () => Promise<unknown>, said?: string) => { if (busy) return; setBusy(true); try { await f(); if (said) show(said); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const wait = err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  const wait = err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : <ListLoading style={{ marginTop: 30 }} />;
   return { d, setD, load, run, busy, toast, show, wait, turn };
 }
 

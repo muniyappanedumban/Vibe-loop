@@ -1,5 +1,6 @@
 // R153: the accounts that use one mobile number (server phone_accounts.py, switch phoneAccounts). The number's first account says
 // yes or no to each request; everybody can leave. Reached from Login & security and from the notice about a request.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t, useSwitch } from '../lib/config';
 import { SecondFeeNote } from '../components/AccountAccess';
 import { usePayShown } from '../lib/payShown';
@@ -29,7 +30,7 @@ export function PhoneAccounts({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.PhoneAccounts.title", "Accounts on your number")} sub={d?.phone ?? undefined} />
-      {!d ? (err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={load} /></Card> : <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} />)
+      {!d ? (err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.PhoneAccounts.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={load} /></Card> : <ListLoading style={{ marginTop: 30 }} />)
         : !d.on ? <Card><Text style={T.body}>{$t("app.screens.PhoneAccounts.off", "Sharing a mobile number isn't available right now.")}</Text>{ending('me', $t("app.screens.PhoneAccounts.leave_shared", "Leave a shared number"))}</Card> : (<>
         {d.asks.length ? <Section title={$t("app.screens.PhoneAccounts.requests", "Requests")}><Card>
           <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.PhoneAccounts.only_yes", "They entered an SMS code sent to your number. Say yes only if you know who it is.")}</Text>

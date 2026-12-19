@@ -1,6 +1,7 @@
 // CAT10K personal tools: Focus modes (M025), Tasks (M036) and Notes (M037).
 // Server: /me/focus*, /me/planner/tasks*, /me/notes*. Each is switched by the admin catalogue (catalog.off in /app-config);
 // the server refuses switched-off actions (403), so the screens only show what is on.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -39,7 +40,7 @@ export function FocusModes() {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Focus modes" sub="Hold back notifications while you work, study or sleep" />
-        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ActivityIndicator color={C.violet} />) : (<>
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : (<>
           <Card>
             <Text style={T.h3}>{d.current ? `${MODES.find(m => m[0] === d.current)?.[1]} is on` : 'No focus mode on'}</Text>
             {d.until ? <Text style={T.small}>Until {new Date(d.until).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text> : null}
@@ -85,7 +86,7 @@ export function Tasks() {
           <Btn title="Add" disabled={!title.trim()} onPress={add} />
         </Card>
         {searchOn ? <Field label="Search" value={q} onChangeText={setQ} placeholder="Search tasks" /> : null}
-        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ActivityIndicator color={C.violet} />) : !d.items.length ? <Text style={[T.small, { marginTop: 12 }]}>No tasks yet.</Text> : (
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="No tasks yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(t => (
             <Row key={t.id} icon={t.done ? 'check' : 'clock'} title={t.title} tint={t.priority === 'high' ? C.danger : C.violet}
               sub={[t.due ? `Due ${new Date(t.due).toLocaleDateString('en-IN')}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
@@ -117,7 +118,7 @@ export function Notes() {
           <Btn title="Save" disabled={!body.trim()} onPress={add} />
         </Card>
         {searchOn ? <Field label="Search" value={q} onChangeText={setQ} placeholder="Search notes" /> : null}
-        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ActivityIndicator color={C.violet} />) : !d.items.length ? <Text style={[T.small, { marginTop: 12 }]}>No notes yet.</Text> : (
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="No notes yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(n => (
             <Row key={n.id} icon={n.url ? 'globe' : n.private ? 'lock' : 'text'} title={n.title || (n.body || n.url || '').slice(0, 60)}
               sub={[n.pinned ? 'Pinned' : null, n.tags.length ? n.tags.map(t => `#${t}`).join(' ') : null, n.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
@@ -156,7 +157,7 @@ export function Calendar() {
           <Btn title="Add" disabled={!title.trim() || !date} onPress={add} />
           {alertOn && kind === 'event' ? <Text style={[T.small, { marginTop: 6 }]}>You'll get a reminder 30 minutes before.</Text> : null}
         </Card>
-        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ActivityIndicator color={C.violet} />) : !d.items.length ? <Text style={[T.small, { marginTop: 12 }]}>Nothing planned yet.</Text> : (
+        {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="Nothing planned yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(e => (
             <View key={e.id}>
               <Row icon={e.kind === 'event' ? 'clock' : 'spark'} title={e.title}

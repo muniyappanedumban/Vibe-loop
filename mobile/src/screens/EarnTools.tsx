@@ -1,4 +1,5 @@
 // Earn: tip jar, pausing tips, my refund policy, gifts. What was received or sent can always be read; paying is behind the money switch.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -19,7 +20,7 @@ function Mine({ tab, show }: { tab: 'jar' | 'rules'; show: any }) {
   const load = async () => { setErr(null); try { const r = await call<JarAnswer>('GET', `/creators/${me}/tip-jar`); if (!alive.current) return; setA(r); if (r.jar) { setTitle(r.jar.title); setGoal(String(r.jar.goal / 100)); } if (r.refundPolicy) { setDays(String(r.refundPolicy.days)); setText(r.refundPolicy.text); } } catch (e: any) { if (alive.current) setErr(e.message); } };
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
   const send = async (m: 'PUT' | 'DELETE', path: string, body: any, done: string) => { if (busy) return; setBusy(true); try { await call(m, path, body); show(done); if (alive.current) setAsk(null); await load(); } catch (e: any) { show(e.message, 'err'); } finally { if (alive.current) setBusy(false); } };
-  if (err) return <LoadError msg={err} onRetry={load} />; if (!a) return <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />;
+  if (err) return <LoadError msg={err} onRetry={load} />; if (!a) return <ListLoading style={{ marginTop: 24 }} />;
   const saveJar = () => { const r = jarReady(title, goal); r.ok ? send('PUT', '/me/tip-jar', r.body, a.jar ? 'Saved' : 'Your tip jar is open') : show(r.say, 'err'); };
   const saveRules = () => { const r = policyReady(days, text); r.ok ? send('PUT', '/me/refund-policy', r.body, 'Saved. It is shown before anybody pays you.') : show(r.say, 'err'); };
   const yes = (kind: 'close' | 'pause', words: string, title: string, go: () => void) => (ask === kind ? <Card style={{ marginTop: 8 }}><Text style={T.body}>{words}</Text><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}><Btn small kind="danger" title={busy ? 'Saving…' : title} disabled={busy} onPress={go} /><Btn small kind="ghost" title={$t("app.screens.EarnTools.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null);
@@ -38,7 +39,7 @@ function Gifts() {
   useEffect(() => { let live = true; setXs(null); setErr(null); Promise.all([call<GiftRow[]>('GET', `/me/gifts?direction=${d}`), call<TipRow[]>('GET', `/me/tips?direction=${d}`)]).then(([gifts, tips]) => live && setXs({ gifts, tips })).catch(e => live && setErr(e.message)); return () => { live = false; }; }, [d, n]);
   const row = (id: string, line: string, note: string | null) => <Card key={id} style={{ marginBottom: 8 }}><Text style={T.body}>{line}</Text>{note ? <Text style={T.small}>{note}</Text> : null}</Card>;
   return <><Segmented value={d} onChange={setD as any} options={[{ key: 'received', label: 'Received' }, { key: 'sent', label: 'Sent' }] as any} />
-    {err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : !xs ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : <>
+    {err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : !xs ? <ListLoading style={{ marginTop: 24 }} /> : <>
       <Section title={$t("app.screens.EarnTools.gifts", "Gifts")}>{xs.gifts.length ? xs.gifts.map(g => row(g.id, giftLine(g), g.message)) : <Text style={T.small}>{$t("app.screens.EarnTools.none_yet", "None yet.")}</Text>}</Section>
       <Section title={$t("app.screens.EarnTools.tips", "Tips")}>{xs.tips.length ? xs.tips.map(t => row(t.orderId, tipLine(t), t.note)) : <Text style={T.small}>{$t("app.screens.EarnTools.none_yet", "None yet.")}</Text>}</Section></>}</>;
 }
