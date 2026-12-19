@@ -14,13 +14,13 @@ export type IconName =
   | 'compass' | 'motion' | 'heart' | 'bookmark' | 'comment' | 'flame' | 'pin' | 'live' | 'users' | 'shop' | 'chart' | 'trophy' | 'smile' | 'book' | 'image' | 'music' | 'camera' | 'palette' | 'hash' | 'gift' | 'bolt' | 'more';
 
 const P: Record<IconName, (c: string) => React.ReactNode> = {
-  home: c => <><Path d="M4 11.5 12 4l8 7.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z" stroke={c} /></>,
+  home: c => <><Path d="M4.5 10.8 12 4.5l7.5 6.3v7.7a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z" stroke={c} /><Circle cx="12" cy="14.6" r="2.4" stroke={c} /></>,   // round D: a house with the LoopVib sun
   loops: c => <><Circle cx="9" cy="12" r="5" stroke={c} /><Circle cx="15" cy="12" r="5" stroke={c} /></>,
   plus: c => <Path d="M12 5v14M5 12h14" stroke={c} />,
   library: c => <><Rect x="4" y="4" width="7" height="7" rx="2.5" stroke={c} /><Rect x="13" y="4" width="7" height="7" rx="3.5" stroke={c} /><Rect x="4" y="13" width="7" height="7" rx="3.5" stroke={c} /><Rect x="13" y="13" width="7" height="7" rx="2.5" stroke={c} /></>,
-  user: c => <><Circle cx="12" cy="8.5" r="3.8" stroke={c} /><Path d="M4.5 20c1.2-3.6 4-5.3 7.5-5.3s6.3 1.7 7.5 5.3" stroke={c} /></>,
+  user: c => <><Rect x="8" y="4.5" width="8" height="8" rx="4" stroke={c} /><Path d="M5 20.2c.9-3.4 3.7-5.2 7-5.2s6.1 1.8 7 5.2" stroke={c} /></>,
   bell: c => <><Path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" stroke={c} /><Path d="M10 20.5h4" stroke={c} /></>,
-  search: c => <><Circle cx="11" cy="11" r="6.5" stroke={c} /><Path d="m16 16 4 4" stroke={c} /></>,
+  search: c => <><Circle cx="10.8" cy="10.8" r="6.3" stroke={c} /><Path d="m15.6 15.6 4.4 4.4M8.3 9.2a2.8 2.8 0 0 1 2.5-1.6" stroke={c} /></>,
   back: c => <Path d="M14.5 5.5 8 12l6.5 6.5" stroke={c} />,
   chevron: c => <Path d="M9.5 5.5 16 12l-6.5 6.5" stroke={c} />,
   spark: c => <Path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 16.5c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2z" stroke={c} />,
@@ -86,14 +86,14 @@ const P: Record<IconName, (c: string) => React.ReactNode> = {
 const LINE_ONLY = new Set<IconName>(['check', 'back', 'chevron', 'undo', 'redo', 'link', 'fingerprint', 'trash', 'download', 'live', 'plus', 'close', 'pause', 'hash', 'chart', 'wave', 'wand', 'text', 'scissors', 'more', 'graph']);
 const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
-export function Icon({ name, size = ICON.size, color = C.ink, stroke = 2, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
+export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const fill = duo && !LINE_ONLY.has(name);
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
   const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" style={DIRECTIONAL.has(name) && isRtl() ? { transform: [{ scaleX: -1 }] } : undefined}>
-      {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.34} /><Stop offset="1" stopColor={b} stopOpacity={0.12} /></LinearGradient></Defs> : null}
+      {fill ? <Defs><LinearGradient id={gid} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={a} stopOpacity={0.26} /><Stop offset="1" stopColor={b} stopOpacity={0.06} /></LinearGradient></Defs> : null}
       <G fill={fill ? `url(#${gid})` : 'none'}>{(P[name] ?? P.spark)(color)}</G>
     </Svg>
   );

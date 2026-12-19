@@ -17,7 +17,7 @@ test('Skyline sets the preview text scale on T.* at start-up', async () => {
   const { skylineType, SKY_TYPE } = await import('../src/theme/skyline.ts');
   const T: any = { h1: { fontSize: 28, color: 'x' }, h2: { fontSize: 21 }, h3: { fontSize: 16 }, body: { fontSize: 15 }, small: { fontSize: 13 }, tiny: { fontSize: 11, letterSpacing: 0.4 } };
   skylineType(T, SKY_TYPE as any);
-  assert.equal(T.h2.fontSize, 22); assert.equal(T.h2.lineHeight, 32); assert.equal(T.h1.color, 'x'); assert.equal(T.small.fontSize, 13); assert.equal(T.small.fontWeight, '500'); assert.equal(T.tiny.letterSpacing, 0);
+  assert.equal(T.h2.fontSize, 20); assert.equal(T.h2.lineHeight, 28); assert.equal(T.h1.color, 'x'); assert.equal(T.small.fontSize, 12.5);   // round D: tighter scale (owner 19 Dec) assert.equal(T.small.fontWeight, '500'); assert.equal(T.tiny.letterSpacing, 0);
   assert.match(readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), /skylineType\(T, SKY_TYPE as any\); \}/);
 });
 test('glass ground on the web: gradients only in background-image, the base as background-color', () => {

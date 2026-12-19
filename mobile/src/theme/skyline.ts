@@ -38,12 +38,12 @@ const WARM = ['#FFB21E', '#FF6A4D', '#6A4DFF'] as const;   // round C/D: sun, co
 const DANGER_LIGHT = '#C80013', DANGER_DARK = '#FF6B7A';
 
 // Round C/D (owner approved 19 Dec, "DESIGN APPROVED"): blue #2F6BFF, coral #FF6A4D, violet #6A4DFF, sun #FFB21E, ink #0E1838,
-// light ground #F3F6FF, night #0B1022. Glow leads with coral to violet; Hush is violet to blue. Contrast kept at 4.5:1 for text.
+// light ground #F3F6FF, night #0B1022. Owner 19 Dec: blue-based, not the coral-to-violet look of another app; coral and sun are small accents only. Glow is blue to violet; Hush is violet to blue. Contrast kept at 4.5:1 for text.
 const GLOW: Record<'light' | 'dark', SkyColors> = {
   light: { bg: '#F3F6FF', surface: '#FFFFFF', surface2: '#E6ECFF', ink: '#0E1838', inkSoft: '#4A557E', line: '#E3E8F7',
-    accent: '#2F6BFF', accent2: '#6A4DFF', onAccent: '#FFFFFF', gradient: ['#D24426', '#6A4DFF'], danger: DANGER_LIGHT, warm: WARM },
+    accent: '#2F6BFF', accent2: '#6A4DFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#6A4DFF'], danger: DANGER_LIGHT, warm: WARM },
   dark: { bg: '#0B1022', surface: '#151C36', surface2: '#1D2647', ink: '#EEF2FF', inkSoft: '#9AA6D1', line: '#232C50',
-    accent: '#7FA2FF', accent2: '#A38FFF', onAccent: '#0B1022', gradient: ['#FF7A5F', '#8A72FF'], danger: DANGER_DARK, warm: WARM },
+    accent: '#7FA2FF', accent2: '#A38FFF', onAccent: '#0B1022', gradient: ['#5A8BFF', '#8A72FF'], danger: DANGER_DARK, warm: WARM },
 };
 
 const HUSH: Record<'light' | 'dark', SkyColors> = {
@@ -80,21 +80,21 @@ export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: bool
 }
 // Line height is at least 1.45x the size so Devanagari/Tamil marks are not clipped on Android (vibeloop9 audit 12 Dec).
 export const SKY_TYPE = {
-  display: { fontSize: 28, lineHeight: 41, fontWeight: '800' as const },
-  title: { fontSize: 22, lineHeight: 32, fontWeight: '800' as const },
-  h3: { fontSize: 18, lineHeight: 27, fontWeight: '700' as const },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '500' as const },
-  bodySm: { fontSize: 14, lineHeight: 21, fontWeight: '500' as const },
-  label: { fontSize: 13, lineHeight: 19, fontWeight: '600' as const },
-  small: { fontSize: 12, lineHeight: 18, fontWeight: '500' as const },
-  tiny: { fontSize: 11, lineHeight: 16, fontWeight: '600' as const },
+  display: { fontSize: 24, lineHeight: 33, fontWeight: '800' as const },
+  title: { fontSize: 20, lineHeight: 28, fontWeight: '800' as const },
+  h3: { fontSize: 16, lineHeight: 23, fontWeight: '700' as const },
+  body: { fontSize: 14, lineHeight: 20, fontWeight: '500' as const },
+  bodySm: { fontSize: 13, lineHeight: 19, fontWeight: '500' as const },
+  label: { fontSize: 12.5, lineHeight: 18, fontWeight: '600' as const },
+  small: { fontSize: 11.5, lineHeight: 17, fontWeight: '500' as const },
+  tiny: { fontSize: 10.5, lineHeight: 15, fontWeight: '600' as const },
   micro: { fontSize: 10, lineHeight: 15, fontWeight: '600' as const },
 } as const;
 
 /** Spacing steps used by the preview. */
-export const SKY_SPACE = { xxs: 3, xs: 4, s: 6, sm: 8, m: 10, md: 12, l: 16, xl: 20, xxl: 24 } as const;
+export const SKY_SPACE = { xxs: 2, xs: 4, s: 6, sm: 8, m: 8, md: 10, l: 12, xl: 16, xxl: 20 } as const;   // round D: tighter (owner 19 Dec)
 /** Corner radii by role. */
-export const SKY_RADIUS = { chip: 11, input: 14, card: 16, sheet: 22, tile: 18, hero: 26, screen: 40, pill: 999 } as const;
+export const SKY_RADIUS = { chip: 10, input: 12, card: 14, sheet: 20, tile: 16, hero: 22, screen: 40, pill: 999 } as const;
 /** Shadows (light mode; dark and glass use none, the border carries the edge). */
 export const SKY_SHADOW = {
   card: { shadowColor: '#14286E', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },

@@ -13,6 +13,10 @@ import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../components/Icon';
+import { BrandRing } from '../components/BrandMark';
+/** Round D nav icons by place (route key): one icon family, nothing borrowed from another app. */
+const OWN_ICON: Record<string, IconName> = { home: 'home', watch: 'play', me: 'user', talks: 'chat', moods: 'wave', calls: 'mic', Home: 'home', Feed: 'home', Motion: 'play', Watch: 'play', Flicks: 'play', Profile: 'user', Me: 'user', Talks: 'chat', Chats: 'chat', Chat: 'chat', Moods: 'spark', Calls: 'mic', Circle: 'users', Explore: 'compass', Search: 'search', Shop: 'shop', Notifications: 'bell' };
+const ownIcon = (k: string): IconName => OWN_ICON[k] ?? OWN_ICON[k.replace(/Tab$/, '')] ?? 'spark';
 import type { useSkyline } from '../theme/skylineHooks';
 
 export type SkyTab = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void; centre?: boolean;
@@ -26,14 +30,15 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
   return (<>
     {band ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: c.bg }} /> : null}
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14), flexDirection: left ? 'row-reverse' : 'row', justifyContent: 'center', gap: 10 }]}>
-      <View style={[st.own, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
-        {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
-        {items.map(t => <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={[st.ownItem, { borderRadius: radius.hero - 6 }, t.focused ? { backgroundColor: c.accent } : null]}>
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(14), fontWeight: '800', fontFamily: font.body, color: t.focused ? c.onAccent : c.ink }}>{t.label}</Text>
-          {t.badge ? <View style={[st.badge, { top: 2, right: 2, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>)}
+      {/* Round D (owner 19 Dec): a slim pill with an icon and a small word per place, the chosen one in a blue circle; Make is a blue round button with the Sun ring */}
+      <View style={[st.own, { borderRadius: 30 }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
+        {items.map(t => { const tint = t.focused ? c.onAccent : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
+          <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}><Icon name={ownIcon(t.key)} size={20} color={tint} /></View>
+          {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name */}
+          {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
-      <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, { borderRadius: radius.hero - 4 }, sky.mode === 'light' ? shadow.cta : null]}>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontSize: vfs(14), fontWeight: '800', fontFamily: font.body, color: c.onAccent }}>{make.label}</Text></LinearGradient></Pressable>
+      <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
+        <BrandRing size={30} /></LinearGradient></Pressable>
     </View>
   </>);
 }
@@ -75,7 +80,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
   bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: vsp(10), paddingHorizontal: vsp(6), width: '100%', maxWidth: 692, alignSelf: 'center' },
-  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: vsp(5) }, ownItem: { flex: 1, minHeight: 46, paddingHorizontal: vsp(6), alignItems: 'center', justifyContent: 'center' }, ownMake: { minWidth: 84, maxWidth: 130, height: 56, paddingHorizontal: vsp(18), alignItems: 'center', justifyContent: 'center' },
+  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 48, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, ownMark: { width: 14, height: 3, borderRadius: 2, marginTop: 3 }, ownDot: { width: 40, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, ownMake: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', minWidth: 56, maxWidth: 56 },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
   lbl: { fontSize: vfs(10), fontWeight: '600' }, lblOn: { fontWeight: '800' },
   pill: { paddingHorizontal: vsp(14), paddingVertical: vsp(4), borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },

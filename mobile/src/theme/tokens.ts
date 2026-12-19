@@ -31,21 +31,26 @@ export const C = {
 };
 export const PRISM = ['#2F6BFF', '#6A4DFF', '#1638B8'] as const;
 /** Glow's vivid creator accent (v7): story rings, the Make button, the Glow side of the switch and the active dock tab. */
-export const VIVID = ['#D24426', '#6A4DFF'] as const;
+export const VIVID = ['#2A62F0', '#6A4DFF'] as const;
 /** Neutral dark surface for hero cards (replaces the old purple gradient). */
 export const NIGHT_CARD = ['#1638B8', '#0B1022'] as const;
 export const NIGHT = ['#1638B8', '#0B1022'] as const;
-export const R = { sm: 10, md: 16, lg: 22, pill: 999 };
-export const S = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+/** Round D density (owner 19 Dec: "text, padding and spacing too big"): ONE scale for the whole app. fs(n) for a font size, sp(n) for
+ *  padding/margin/gap. Change the two numbers here and every screen moves with them (vibeloop6's script moves fixed sizes onto fs/sp). */
+export const SCALE = { text: 0.9, space: 0.8 };
+export const fs = (n: number) => Math.round(n * SCALE.text * 2) / 2;
+export const sp = (n: number) => Math.round(n * SCALE.space);
+export const R = { sm: 10, md: 14, lg: 18, pill: 999 };
+export const S = { xs: sp(5), sm: sp(10), md: sp(15), lg: sp(20), xl: sp(30), xxl: sp(40) };   // 4, 8, 12, 16, 24, 32
 /** Default icon size; EM-04 sizes.icon token can change it (applied before modules load). */
 export const ICON = { size: 22 };
 export const T = {
-  h1: { fontSize: 30, fontWeight: '800' as const, letterSpacing: -0.6, color: C.ink },
-  h2: { fontSize: 22, fontWeight: '800' as const, letterSpacing: -0.3, color: C.ink },
-  h3: { fontSize: 16, fontWeight: '600' as const, letterSpacing: -0.1, color: C.ink },
-  body: { fontSize: 15, fontWeight: '400' as const, color: C.ink },
-  small: { fontSize: 13, fontWeight: '400' as const, color: C.inkSoft },
-  tiny: { fontSize: 11, fontWeight: '600' as const, color: C.inkSoft, letterSpacing: 0.4 },
+  h1: { fontSize: fs(25), fontWeight: '800' as const, letterSpacing: -0.5, color: C.ink },   // 22.5
+  h2: { fontSize: fs(22), fontWeight: '800' as const, letterSpacing: -0.3, color: C.ink },   // 20
+  h3: { fontSize: fs(17), fontWeight: '700' as const, letterSpacing: -0.1, color: C.ink },   // 15.5
+  body: { fontSize: fs(15.5), fontWeight: '400' as const, color: C.ink },                     // 14
+  small: { fontSize: fs(14), fontWeight: '400' as const, color: C.inkSoft },                  // 12.5
+  tiny: { fontSize: fs(12), fontWeight: '600' as const, color: C.inkSoft, letterSpacing: 0.3 },   // 11
 };
 
 /** Text that sits on a surface that stays light in every theme (white sticker cards, light chips, lime): fixed dark ink, never themed. */
@@ -53,6 +58,6 @@ export const INK_ON_LIGHT = '#0E1838';
 
 /** Redesign 19 Dec: one size dial for text and spacing that screens set by hand. vibeloop2 owns the number;
  *  1 means no change. scripts/sizeSweep.py points hard-coded fontSize/padding at vfs()/vsp(). */
-export const SIZE_SCALE = { text: 1, space: 1 };
+export const SIZE_SCALE = { text: 0.9, space: 0.85 };
 export const vfs = (n: number) => Math.round(n * SIZE_SCALE.text * 2) / 2;
 export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);
