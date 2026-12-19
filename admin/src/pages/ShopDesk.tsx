@@ -178,6 +178,7 @@ export function ShopDesk() {
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
       {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
       {t.key === 'today' ? <Hubs /> : null}
+      {t.key === 'today' ? <ParcelRules /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
 }
@@ -189,4 +190,17 @@ function Hubs() {
   if (!xs.length) return null;
   return <KIT.Card title="Quick-delivery hubs"><table className="tbl stack"><thead><tr><th>Hub</th><th>Town</th><th>Products counted</th><th>Units ready</th><th>Running low</th></tr></thead>
     <tbody>{xs.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.open ? null : <div className="small muted">not open</div>}</td><td>{x.town ?? ''}</td><td>{x.products}</td><td>{x.units}</td><td>{x.low ? <b>{x.low}</b> : 0}</td></tr>)}</tbody></table></KIT.Card>;
+}
+
+type PRules = { forbidden: string[]; sizePaise: Record<string, number> };
+const PSIZES = ['letter', 'small', 'medium', 'large'];
+/** Parcel size and value (parcelSize, OFF): things that can't be sent, and the admin's extra price per size. Empty: no extra price. */
+function ParcelRules() {
+  const r = useApi<PRules>('/admin/shop/parcel-rules'); const [words, setWords] = useState<string | null>(null); const [p, setP] = useState<Record<string, string> | null>(null); const [msg, setMsg] = useState('');
+  if (!r.data) return null;
+  const w = words ?? r.data.forbidden.join(', '), pr = p ?? Object.fromEntries(PSIZES.map(k => [k, r.data!.sizePaise[k] != null ? String(r.data!.sizePaise[k] / 100) : '']));
+  const save = async () => { try { await api('/admin/shop/parcel-rules', { method: 'PUT', body: { forbidden: w.split(',').map(x => x.trim()).filter(Boolean), sizePaise: Object.fromEntries(Object.entries(pr).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, Math.round(+v * 100)])) } }); setWords(null); setP(null); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Could not save'); } };
+  return <KIT.Card title="Parcels: forbidden things and price per size"><label className="small">Things that can't be sent, with commas<input className="input" value={w} onChange={e => setWords(e.target.value)} /></label>
+    <div className="row mt">{PSIZES.map(k => <label key={k} className="small">{k} (₹ more)<input className="input" inputMode="decimal" value={pr[k]} onChange={e => setP({ ...pr, [k]: e.target.value.replace(/[^0-9.]/g, '') })} /></label>)}</div>
+    <div className="row mt"><button className="btn" onClick={save}>Save</button>{msg ? <span className="small muted" aria-live="polite">{msg}</span> : null}</div></KIT.Card>;
 }

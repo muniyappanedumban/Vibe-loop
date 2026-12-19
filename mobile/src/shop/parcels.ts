@@ -5,7 +5,8 @@ export type Ask = { from: Spot; to: Spot; size: Size; grams: number; fragile: bo
 export type Way = { id: string; name: string; free: number | null; km: number | null; days: [number, number] | null; pricePaise: number | null; ready: boolean; why: string | null };
 export type Carry = { ready: boolean; why: string | null; pricePaise: number | null };
 export type Parcel = { id: string; at: number; state: string; way: string; name: string; courier: boolean; size: Size; grams: number; fragile: boolean; what: string; from: Spot | null; to: Spot | null; counter: string | null; pricePaise: number | null; number: string | null; page: string | null;
-  sentAt: number | null; days: [number, number] | null; steps: { to: string; at: number }[]; job: { state: string } | null; canCancel: boolean; canSend: boolean; canGot: boolean; canAgain: boolean };
+  sentAt: number | null; days: [number, number] | null; steps: { to: string; at: number }[]; job: { state: string } | null; canCancel: boolean; canSend: boolean; canGot: boolean; canAgain: boolean;
+  valuePaise?: number | null; pickCode?: string | null; proof?: { stage: 'pick' | 'drop'; at: number; takenBy: string | null }[]; tries?: number; canAgain2?: boolean; claim?: { what: string; state: string; paise?: number | null; answer?: string } | null };
 export const SIZES: [Size, string][] = [['letter', 'Letter'], ['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
 export const STATE: Record<string, string> = { booked: 'Booked', way: 'On the way', counter: 'At their counter', sent: 'Sent', got: 'It arrived', back: 'It came back to you', cancelled: 'Cancelled' };
 export const isCourier = (id: string) => id !== 'own' && id !== 'driver';
