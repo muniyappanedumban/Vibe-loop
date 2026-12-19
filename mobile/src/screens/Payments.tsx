@@ -5,6 +5,7 @@ import { PAY_KINDS } from '../lib/payKinds';
 import { noGreen } from '../theme/skylineTheme';
 import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { useMoneyLook } from '../lib/moneyLook';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
@@ -32,7 +33,7 @@ export { openPaymentResult } from '../lib/payResult';
 
 export const Payments = moneyPage('payments', PaymentsBody);
 function PaymentsBody({ navigation }: any) {
-  const { go } = useMoneyTab(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
+  const { go } = useMoneyTab(); const ml = useMoneyLook(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
   const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr('You’re offline. Connect and try again.'); return; }
     call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
@@ -46,10 +47,10 @@ function PaymentsBody({ navigation }: any) {
         : !rows ? <ListSkeleton rows={3} label={$t("app.screens.Payments.loading_payments", "Loading payments")} />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: vsp(28) }}><Text style={T.h3}>{$t("app.screens.Payments.no_payments_yet", "No payments yet")}</Text>{anyKind ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.when_you_buy_tip_or_subscribe_it_shows_u", "When you buy, tip or subscribe, it shows up here with a receipt.")}</Text> : null}
             <Btn title={plans ? $t("app.screens.Payments.see_the_plans", "See the plans") : $t("app.screens.Payments.see_my_plan", "See my plan")} style={{ marginTop: 14 }} onPress={() => (plans ? navigation.navigate('BackstagePass') : go('plan'))} /></Card>
-        : <Card>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
+        : <Card style={ml?.card}>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
             sub={`${o.status === 'pending' && !o.canRetry && Date.now() - o.at > 86_400_000 ? 'Not confirmed' : WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
       {!sells && rows?.some(o => o.kind === 'product') ? <Btn small kind="ghost" icon="download" title={$t("app.screens.Money2.my_purchases", "My purchases")} onPress={() => navigation.navigate('Purchases')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
-      {rows?.length ? <Card style={{ marginTop: 8 }}><Text style={T.small}>{$t("app.screens.Payments.latest", "Latest:")} {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
+      {rows?.length ? <Card style={{ marginTop: 8, ...(ml?.card ?? {}) }}><Text style={T.small}>{$t("app.screens.Payments.latest", "Latest:")} {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
     </Screen>
   );
 }
