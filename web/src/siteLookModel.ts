@@ -7,7 +7,8 @@ export const here = (link: string) => (link.startsWith('/') ? `#${link}` : link)
 export type LookLink = { text: string; link: string };
 export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; maker: string | null; tagline: string | null };
 /** Owner, 17 Dec: beside the logo. Admin > Websites can change it; "-" = not shown. */
-export const MAKER = 'A Product of Dendo';
+export const MAKER = 'A product of DENDO';
+export const MADE_IN = 'Made in India · Crafted in Dharmapuri';
 export const brandLine = (staff: string | null | undefined, built: string): string => (staff === '-' ? '' : staff || built);
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');

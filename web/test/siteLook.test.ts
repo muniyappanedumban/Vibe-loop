@@ -10,6 +10,6 @@ test('the look staff set is read; a banner ends on time; only safe links stay', 
   for (const bad of ['//evil.in', '/\\evil.in', 'http://x.in', 'data:x', 'https://u:p@x.in', 'https://x.in:8', ' /a', 5, null]) EQ(safeLink(bad), '');
   for (const none of [null, {}, [], [{ key: 'adsPortal' }], 'x', D.map(x => ({ ...x, key: 'other' }))]) EQ(readLook(none, 'adsPortal', 1), null);
   EQ(readLook([{ key: 'adsPortal', look: {} }], 'adsPortal', 1), { banner: null, header: [], footer: [], note: '', title: '', description: '', hideFromSearch: false, maker: null, tagline: null });
-  EQ(brandLine(null, MAKER), 'A Product of Dendo'); EQ(brandLine('-', MAKER), ''); EQ(readLook([{ key: 'adsPortal', look: { texts: { 'brand.maker': ' Made by us ' } } }], 'adsPortal', 1)!.maker, 'Made by us');
+  EQ(brandLine(null, MAKER), 'A product of DENDO'); EQ(brandLine('-', MAKER), ''); EQ(readLook([{ key: 'adsPortal', look: { texts: { 'brand.maker': ' Made by us ' } } }], 'adsPortal', 1)!.maker, 'Made by us');
 });
 test('a page of the Ads Manager is a hash address', () => { EQ(here('/support'), '#/support'); EQ(here('https://example.in/a'), 'https://example.in/a'); });

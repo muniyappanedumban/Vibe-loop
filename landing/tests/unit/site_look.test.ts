@@ -52,6 +52,6 @@ test('a link to another website shows only while the server lists that website a
 
 test('the line beside the logo and the tagline: as built, staff words, or not shown', async () => {
   const { brandLine } = await import('../../src/lib/siteLook'); const l = (v: string) => readLook([{ key: 'landing', look: { texts: { 'brand.maker': v } } }], 'landing', 1);
-  EQ(brandLine(null, 'brand.maker'), 'A Product of Dendo'); EQ(brandLine(l(''), 'brand.maker'), 'A Product of Dendo'); EQ(brandLine(l('Made by us'), 'brand.maker'), 'Made by us'); EQ(brandLine(l('-'), 'brand.maker'), '');
+  EQ(brandLine(null, 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l(''), 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l('Made by us'), 'brand.maker'), 'Made by us'); EQ(brandLine(l('-'), 'brand.maker'), '');
   EQ(brandLine(null, 'brand.tagline').length > 0, true);
 });
