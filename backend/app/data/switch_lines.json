@@ -4405,5 +4405,9 @@
   "accountLife": {
     "name": "Account states",
     "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."
+  },
+  "opsDesk": {
+    "name": "Ops desk: shifts and time limits",
+    "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."
   }
 }
