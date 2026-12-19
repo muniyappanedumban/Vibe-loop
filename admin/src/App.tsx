@@ -153,7 +153,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
-import { matches } from './adminFind';
+import { matches, searches, noteSearch, saveSearch, clearSearches } from './adminFind';
 import { STARTER, countOpen, keyWords, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
@@ -1538,6 +1538,7 @@ function GlobalSearch() {
     ['Audit entries', 'audit', d.audit.slice(0, 8).map(a => ({ k: 'a' + a.id, title: <code>{a.action}</code>, sub: `#${a.id} · ${a.detail}`, href: '#/audit' }))],
     ['VibeMoji', 'emoji', VIBEMOJI.filter(e => has(e.name, e.category, '#' + e.id)).slice(0, 12).map(e => ({ k: 'e' + e.id, title: <span className="row"><Moji id={e.id} size={24} uid="sr" />{e.name}</span>, sub: `#${e.id} · ${e.category}`, href: '#/emoji?open=' + e.id }))],
   ];
+  useEffect(() => { if (t) noteSearch(localStorage, rq); }, [rq]); const [mine, setMine] = useState(() => searches(localStorage));
   const extra = useCfgSearch(t);
   const mextra = useMoneySearch(t);
   const cextra = useContentSearch(t);
@@ -1546,6 +1547,8 @@ function GlobalSearch() {
   return <>
     <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
       <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
+    {!t && (mine.recent.length || mine.saved.length) ? <Card title="Your searches" extra={<button className="btn sm ghost" onClick={() => { clearSearches(localStorage); setMine(searches(localStorage)); }}>Clear</button>}><div className="row wrap">{[...mine.saved.map(x => ['Saved', x]), ...mine.recent.map(x => ['Recent', x])].map(([k, x]) => <a key={k + x} className="pill" href={'#/search?q=' + encodeURIComponent(x)} title={k}>{k === 'Saved' ? <Icon name="star" size={12} filled /> : null}{x}</a>)}</div><p className="note">Kept only in this browser: the words, never the results.</p></Card> : null}
+    {t ? <button className="btn sm ghost" onClick={() => { saveSearch(localStorage, rq); setMine(searches(localStorage)); }}><Icon name="star" size={14} /> Save this search</button> : null}
     {one.length > 1 ? <Card title="This order has more than one store"><div className="mlist">{one.map(x => <a key={x.id} href={exactHref(x)} className="sres"><Icon name="search" size={16} /><div className="grow"><b>{x.title}</b><small>{x.sub}</small></div></a>)}</div></Card> : null}
     <div className="grid g2">{groups.filter(g => g[2].length).map(([label, icon, rows]) => <Card key={label} title={label} extra={<Pill tone="violet">{rows.length}</Pill>}>
       <div className="mlist">{rows.map(r => <a key={r.k} href={r.href} className="sres"><Icon name={icon} size={16} /><div className="grow"><b>{r.title}</b><small>{r.sub}</small></div>{r.tag}</a>)}</div></Card>)}</div>
