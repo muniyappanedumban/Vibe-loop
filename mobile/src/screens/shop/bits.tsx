@@ -1,3 +1,5 @@
+import { Header as PlainHeader } from '../../components/UI';
+import { WarmHeader } from '../../components/WarmLook';
 import { ShopBar } from './ShopBar';
 // The shop, the buyer's side: the pieces its pages share. Skyline in light, dark and glass; wide screens show more products in a row.
 import { vfs, vsp } from '../../theme/tokens';
@@ -116,3 +118,9 @@ export const STORE = 'ShopStorePage';
 export const toStore = (navigation: any, id: string): (() => void) | undefined => (id && navigation.getState?.()?.routeNames?.includes(STORE) ? () => navigation.navigate(STORE, { id }) : undefined);
 /** Opens the chat with the shop, about a product or an order. */
 export const askShop = (navigation: any, store: string, about?: string) => shop.chat(store, about).then(r => navigation.navigate('ChatRoom', { id: r.convId }));
+
+/** Every Shop page's top in the approved warm look (round C); a page with its own back step keeps the plain header. */
+export function ShopHeader(p: React.ComponentProps<typeof PlainHeader>) {
+  if ((p as any).onBack || typeof p.title !== 'string') return <PlainHeader {...p} />;
+  return <WarmHeader kind="shop" label={$t('app.shop.bar_home', 'Shop')} title={p.title} sub={typeof p.sub === 'string' ? p.sub : undefined} right={(p as any).right} />;
+}

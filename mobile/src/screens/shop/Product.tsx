@@ -1,9 +1,10 @@
+import { ShopHeader as Header } from './bits';
 // The shop: one product, its reviews, writing one, and two to four products next to each other (features.shop, OFF).
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, Tag, ToggleRow, useToast } from '../../components/UI';
+import { Btn, Card, Chip, Choices, Field, LoadState, Row, Tag, ToggleRow, useToast } from '../../components/UI';
 import { MediaViewer, type ViewerSource } from '../../components/MediaViewer';
 import { SkyStars } from '../../components/SkyGlyph';
 import { mediaUri } from '../../lib/mediaUri';

@@ -1,9 +1,10 @@
+import { ShopHeader as Header } from './bits';
 // The shop: cart, where and when, how to pay, and the order placed (features.shop, OFF). One payment for many shops; every charge is shown before it.
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Btn, Card, Chip, Field, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { Icon } from '../../components/Icon';
 import { inDigits, inr, validINPhone } from '../../lib/locale';
 import { t as $t, useSwitch } from '../../lib/config';

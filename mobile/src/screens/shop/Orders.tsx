@@ -1,3 +1,4 @@
+import { ShopHeader as Header } from './bits';
 // The shop, after buying: my orders, one order with its steps, collecting with a code, something wrong, and the bill (features.shop, OFF).
 import { vfs, vsp } from '../../theme/tokens';
 import { OrderNumber, OrderTimes } from '../../components/OrderTimes';
@@ -7,7 +8,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, useToast } from '../../components/UI';
+import { Btn, Card, Chip, Choices, Field, LoadState, Row, useToast } from '../../components/UI';
 import { Icon } from '../../components/Icon';
 import { confirm } from '../../lib/dialog';
 import { PaperFiles, billOf } from '../../shop/PaperFiles';
