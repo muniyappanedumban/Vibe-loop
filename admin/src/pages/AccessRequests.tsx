@@ -18,7 +18,7 @@ function Rules({ p, saved }: { p: Policy; saved: (p: Policy) => void }) {
   const tick = (label: string, on: boolean, set: (x: boolean) => void) => <label className="small"><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /> {label}</label>;
   const save = async () => { setBusy(true); setMsg(null);
     try { const { verification, mobile, documents, admin_approval, valid_days, renew } = v;
-      saved(await api<Policy>(`/admin/access/policies/${encodeURIComponent(p.feature)}`, { method: 'PUT', body: { verification, mobile, documents, admin_approval, valid_days, renew, reason: reason.trim() } })); setReason(''); setMsg('Saved'); }
+      saved(await api<Policy>(`/admin/access/policies/${encodeURIComponent(p.feature)}`, { method: 'PUT', body: { verification, mobile, documents, admin_approval, valid_days, renew, reason: reason.trim() } })); setReason(''); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid" style={{ gap: 8 }}>
     <p className="muted small">A person always decides each request{p.adults_only ? ', and only adults can ask for this one' : ''}.</p>

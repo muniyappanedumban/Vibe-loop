@@ -28,7 +28,7 @@ function Decide({ idea, others, done }: { idea: Idea; others: Idea[]; done: (t: 
   return <div className="grid mt" style={{ gap: 8 }}>{err ? <p className="small error" role="alert">{err}</p> : null}
     <div className="row" style={{ flexWrap: 'wrap' }}><select aria-label="State" value={status} onChange={e => setStatus(e.target.value)}>{IDEA_STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <input className="grow" aria-label="Note the person reads" placeholder="Note the person reads (may be empty)" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
-      <button className="btn sm" disabled={busy || (status === idea.status && note.trim() === idea.note)} onClick={() => go('status', { status, note: note.trim() }, 'Saved')}>Save</button></div>
+      <button className="btn sm" disabled={busy || (status === idea.status && note.trim() === idea.note)} onClick={() => go('status', { status, note: note.trim() }, 'Saved successfully.')}>Save</button></div>
     {others.length ? <div className="row" style={{ flexWrap: 'wrap' }}><select aria-label="Same idea as" value={into} onChange={e => setInto(e.target.value)}><option value="">The same idea as…</option>{others.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}</select>
       {into ? <button className="btn sm danger" disabled={busy} onClick={() => go('merge', { into }, 'Combined. Its votes were moved.')}>Combine: this one goes, its votes move</button> : null}</div> : null}</div>;
 }

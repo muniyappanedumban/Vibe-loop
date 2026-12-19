@@ -17,7 +17,7 @@ export default function PulseCard() {
   useEffect(() => { load(); }, [load]);
   if (!c) return null;
   const run = async (f: () => Promise<void>) => { setMsg(''); try { await f(); } catch (e) { setMsg((e as Error).message); } };
-  const save = () => run(async () => { const { weights, halfLifeHours, stages, newAccountDays, newAccountMaxStage, reportPoints, reportCap, freezeRisk } = c; setC(await api<Cfg>('/admin/pulse/config', { method: 'PUT', body: { weights, halfLifeHours, stages, newAccountDays, newAccountMaxStage, reportPoints, reportCap, freezeRisk } })); setMsg('Saved'); });
+  const save = () => run(async () => { const { weights, halfLifeHours, stages, newAccountDays, newAccountMaxStage, reportPoints, reportCap, freezeRisk } = c; setC(await api<Cfg>('/admin/pulse/config', { method: 'PUT', body: { weights, halfLifeHours, stages, newAccountDays, newAccountMaxStage, reportPoints, reportCap, freezeRisk } })); setMsg('Saved successfully.'); });
   const num = (label: string, v: number, on: (n: number) => void, w = 70) => <label>{label} <input type="number" value={v} onChange={e => on(Number(e.target.value))} style={{ width: w }} /></label>;
   return <Card title="Pulse Score and Trust Horizon" extra={<Pill tone="gray">switches: pulseScore, trustHorizon</Pill>}>
     <p className="small muted">A post gets 0–100 from engagement quality, watch-to-the-end and freshness. Its stage multiplies its ranking in For You and Trending. Nothing changes while the pulseScore switch is off.</p>

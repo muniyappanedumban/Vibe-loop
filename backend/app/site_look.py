@@ -37,6 +37,7 @@ class Banner(BaseModel):
 COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle", "home.glowTitle", "home.glowLead", "home.hushTitle", "home.hushLead",
              "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
              "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle")
+BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line beside the logo and the tagline; also on the Ads Manager website. "-" = not shown
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 def _plain(v: str, n: int) -> str:
     v = " ".join(str(v).split())
@@ -69,16 +70,16 @@ class Look(BaseModel):
     hideFromSearch: bool = False
     stores: Stores = Stores()      # landing only
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
-    texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS))      # B30: landing only; key → plain text (empty key = as built)
+    texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS) + 2)      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
-        bad = [k for k in v if k not in COPY_KEYS]
+        bad = [k for k in v if k not in COPY_KEYS + BRAND_KEYS]
         if bad: raise ValueError(f"Unknown text: {bad[0]}")
-        return {k: _plain(t, 600) for k, t in v.items() if str(t).strip()}
+        return {k: _plain(t, 80 if k in BRAND_KEYS else 600) for k, t in v.items() if str(t).strip()}
     @field_validator("features")
     @classmethod
     def check_features(cls, v):
@@ -112,7 +113,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     if site not in SITES: raise HTTPException(404, "Unknown website")
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
     if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
-    if (b.texts or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if ((b.texts and not (site == "adsPortal" and set(b.texts) <= set(BRAND_KEYS))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]

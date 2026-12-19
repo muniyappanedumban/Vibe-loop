@@ -77,7 +77,7 @@ function SlotRow({ s, done }: { s: Slot; done: () => void }) {
   const [from, setFrom] = useState(s.asset?.startAt ? new Date(s.asset.startAt).toISOString().slice(0, 10) : ''); const [to, setTo] = useState(s.asset?.endAt ? new Date(s.asset.endAt).toISOString().slice(0, 10) : '');
   const [msg, setMsg] = useState<string | null>(null);
   const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
-  const put = async (mediaUrl: string | null) => { setMsg(null); try { await api(`/admin/motion/assets/${s.key}`, { method: 'PUT', body: { mediaUrl, alt, startAt: ist(from), endAt: ist(to) } }); setMsg(mediaUrl ? 'Saved' : 'Removed'); done(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const put = async (mediaUrl: string | null) => { setMsg(null); try { await api(`/admin/motion/assets/${s.key}`, { method: 'PUT', body: { mediaUrl, alt, startAt: ist(from), endAt: ist(to) } }); setMsg(mediaUrl ? 'Saved successfully.' : 'Removed'); done(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
   return (
     <div className="row small" style={{ flexWrap: 'wrap', gap: 8, borderTop: '1px solid var(--line, #e2e6f0)', paddingTop: 8 }}>
       <b style={{ minWidth: 170 }}>{label(s.key)}</b>

@@ -22,7 +22,7 @@ export function Retention() {
     try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
       setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${plain(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
   };
-  const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } };
   const exportUser = async () => {
     try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();

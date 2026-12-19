@@ -18,7 +18,7 @@ export function ReplyTemplates() {
   useEffect(() => { if (r.data && !dirty) setItems(r.data.current); }, [r.data]);      // what is being written stays when the list loads again
   const change = (v: T[]) => { setItems(v); setDirty(true); setMsg(''); };
   const set = (i: number, p: Partial<T>) => change(items.map((t, k) => (k === i ? { ...t, ...p } : t)));
-  const save = async () => { setBusy(true); try { await api(`/admin/speakup/canned?was=${r.data!.version}`, { method: 'PUT', body: items }); setDirty(false); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); try { await api(`/admin/speakup/canned?was=${r.data!.version}`, { method: 'PUT', body: items }); setDirty(false); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const bad = problem(items);
   return <Card title="Reply templates"><Gate rs={[r]}>{() => <>
     <p className="small muted">{'You can write {name}, {ticket}, {agent} and {status}; they are filled in when the reply is sent.'}</p>

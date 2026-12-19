@@ -138,6 +138,8 @@ function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void })
           {w.next && <button type="button" className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api('/org/web-page/send', { method: 'DELETE' }); done(); })}>Don’t publish it</button>}</>}
         {(on || w.live) && <button type="button" className="btn" disabled={a.busy} onClick={show}>{on ? 'Hide the page' : 'Show the page'}</button>}
         {on && w.live && <><a className="btn" href={link} target="_blank" rel="noopener noreferrer">Open the page</a><CopyButton text={link} label="Copy link" /></>}</div>
+      {on && !!w.ads?.length && <details><summary>Pages of your running ads: {w.ads.length}</summary><p className="muted small">Marked as an ad. Each page goes away when the campaign stops.</p>
+        {w.ads.map(x => <div className="row" key={x.path}><a href={pageLink(API_URL, x.path)} target="_blank" rel="noopener noreferrer">{x.name}</a><CopyButton text={pageLink(API_URL, x.path)} label="Copy link" /></div>)}</details>}
       {w.live && <details><summary>Visits: {total} in 28 days</summary><p className="muted small">A number for each day. We don’t know who came.</p>
         <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Visits</th></tr></thead><tbody>{w.visits.filter(d => d.n).reverse().map(d => <tr key={d.day}><td className="nowrap">{d.day}</td><td><span style={{ display: 'inline-block', height: 8, width: `${Math.round(d.n / most * 120)}px`, background: 'var(--brand)', borderRadius: 4, marginRight: 8 }} />{d.n}</td></tr>)}
           {!total && <tr><td colSpan={2}>No visits yet.</td></tr>}</tbody></table></div></details>}

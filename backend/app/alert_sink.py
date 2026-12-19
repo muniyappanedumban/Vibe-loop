@@ -96,6 +96,7 @@ def evaluate_and_send(db: Session, post=None) -> list[dict]:
     from .kvutil import kv_put
     from .watch import guard, tell_staff
     guard(db, "telling staff", lambda: tell_staff(db, s, now) or [])
+    from .staff_news import tell as tell_news; guard(db, "telling staff the news", lambda: tell_news(db, s) or [])
     from .report_desk import tell_staff as tell_about_reports; guard(db, "telling about reports", lambda: tell_about_reports(db, now) or [])
     gone = {k for k, v in state.items() if v and k.startswith("check_")} - {a["key"] for a in now}      # a check that works again has no row of its own. Any other missing alert wasn't measured: it stays as it was
     db.commit()      # no transaction stays open while the webhook is asked
@@ -141,7 +142,7 @@ def alert_loop(stop, every_sec: int = 60):
 
 @router.get("/admin/ops/alert-sink")
 def get_sink(a: M.User = Depends(OPS), db: Session = Depends(get_db)):
-    s = sink(db); return {**s, "webhookUrl": (s["webhookUrl"][:24] + "…") if s["webhookUrl"] else ""}  # don't echo the full secret URL
+    from .staff_news import chosen; s = sink(db); return {**s, "news": chosen(s), "webhookUrl": (s["webhookUrl"][:24] + "…") if s["webhookUrl"] else ""}  # don't echo the full secret URL
 
 @router.put("/admin/ops/alert-sink")
 def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
@@ -149,6 +150,8 @@ def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
     for k, v in b.items():
         if k in ("enabled", "tellStaff", "emailOwner"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+        elif k == "news":
+            from .staff_news import merged; v = merged(s, v)
         elif k == "webhookUrl":
             if not isinstance(v, str) or (v and (not v.startswith("https://") or len(v) > 500)): raise HTTPException(400, "webhookUrl must be an https URL")
             from .safe_links import outbound_problem
@@ -157,7 +160,7 @@ def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
             if v not in SEV: raise HTTPException(400, "minSeverity is low, medium or high")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
-    db.merge(M.KV(ns="ops", key="alertsink", value=s)); audit(db, a.handle, "ops.alertsink", f"enabled={s['enabled']} min={s['minSeverity']} url={'set' if s['webhookUrl'] else 'none'} staff={s['tellStaff']} email={s['emailOwner']}"); db.commit()
+    db.merge(M.KV(ns="ops", key="alertsink", value=s)); audit(db, a.handle, "ops.alertsink", f"enabled={s['enabled']} min={s['minSeverity']} url={'set' if s['webhookUrl'] else 'none'} staff={s['tellStaff']} email={s['emailOwner']} news={','.join(f'{k}.{w}' for k, x in (s.get('news') or {}).items() for w, on in x.items() if on) or 'none'}"); db.commit()
     return get_sink(a, db)
 
 @router.post("/admin/ops/alert-sink/test")

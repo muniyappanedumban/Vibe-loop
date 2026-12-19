@@ -18,7 +18,7 @@ export default function AffiliateCard() {
   const save = async () => {
     try {
       const r = await api<{ approvalRequired?: boolean }>('/admin/affiliate/settings', { method: 'PUT', body: { percent: Number(cfg.percent), windowDays: Number(cfg.windowDays), linksPerDay: Number(cfg.linksPerDay) } });
-      setMsg(r.approvalRequired ? 'Sent for approval: a different finance person must approve it.' : 'Saved'); await load();
+      setMsg(r.approvalRequired ? 'Sent for approval: a different finance person must approve it.' : 'Saved successfully.'); await load();
     } catch (e) { setMsg((e as Error).message); }
   };
   const pause = async (l: Link) => {

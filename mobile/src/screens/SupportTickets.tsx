@@ -26,7 +26,8 @@ const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', revi
 export function ContactSupport({ navigation, route }: any) {
   const { toast, show } = useToast(); const [module, setModule] = useState<'glow' | 'hush'>(route?.params?.module === 'hush' ? 'hush' : 'glow');
   const autoOn = useConfig(x => x.cfg.features.ticketAutoCategory === true);   // R71 #47 (OFF)
-  const [cat, setCat] = useState(''); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(String(route?.params?.subject ?? route?.params?.about ?? '').slice(0, 120)); const [details, setDetails] = useState(String(route?.params?.details ?? '').slice(0, 1500)); const [busy, setBusy] = useState(false);
+  const given = TOPICS.some(([k]) => k === route?.params?.category) ? String(route.params.category) : '';      // a page that knows the topic picks it
+  const [cat, setCat] = useState(given); const [picked, setPicked] = useState(!!given); const [subject, setSubject] = useState(String(route?.params?.subject ?? route?.params?.about ?? '').slice(0, 120)); const [details, setDetails] = useState(String(route?.params?.details ?? '').slice(0, 1500)); const [busy, setBusy] = useState(false);
   const guess = autoOn && !picked ? suggestCategory(`${subject} ${details}`) : null;
   useEffect(() => { if (guess) setCat(guess); }, [guess]);
   const send = async () => {

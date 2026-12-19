@@ -1,9 +1,9 @@
-// An exported WhatsApp chat, read on this phone (features.waImport, OFF). Pure: text in, messages out. The file is somebody's, so nothing in it is trusted:
+// An exported chat, read on this phone (features.waImport, OFF). Pure: text in, messages out. The file is somebody's, so nothing in it is trusted:
 // lines we don't know are kept as words, never run, opened or looked up.
 export type OldMsg = { at: number; by: string; text: string; file?: string };
 export type OldChat = { msgs: OldMsg[]; people: string[]; first: number; last: number; cut: boolean };
 export const MOST_MSGS = 200_000, MOST_TEXT = 60_000_000;
-const HIDDEN = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;      // marks WhatsApp puts in, and ones that could turn a name round
+const HIDDEN = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;      // marks the other app puts in, and ones that could turn a name round
 // "04/03/21, 9:41 am - Amma: text"  ·  "[04/03/21, 9:41:22 AM] Amma: text"
 const LINE = /^\[?(\d{1,4})[/.-](\d{1,2})[/.-](\d{2,4}),? (\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?: ?([ap])\.? ?m\.?)?(?:\] ?| [-\u2013] )([\s\S]*)$/i;
 const FILED = /^(.+?\.[a-z0-9]{2,5}) \([^()]{3,40}\)$/i, ATTACHED = /^<[^:<>]{3,30}: ?([^<>]+?\.[a-z0-9]{2,5})>$/i;
@@ -25,7 +25,7 @@ export function parseChat(text: string): OldChat {
     const at = when(r, dayFirst); if (at === null) { if (cur) cur.text += '\n' + lines[i]; continue; }
     if (msgs.length >= MOST_MSGS) { cut = true; break; }
     const k = r.rest.indexOf(': '), alone = r.rest.endsWith(':') && k < 0 ? r.rest.length - 1 : k; const by = alone > 0 && alone <= 80 ? r.rest.slice(0, alone).trim() : '';
-    cur = { at, by, text: by ? r.rest.slice(alone + 1).trim() : r.rest.trim() }; msgs.push(cur); if (by) people.add(by);      // no name: a line of WhatsApp's own ("Messages are end-to-end encrypted")
+    cur = { at, by, text: by ? r.rest.slice(alone + 1).trim() : r.rest.trim() }; msgs.push(cur); if (by) people.add(by);      // no name: a line of that app's own ("Messages are end-to-end encrypted")
   }
   for (const m of msgs) {
     m.text = m.text.replace(/\s+$/, ''); const nl = m.text.indexOf('\n'), top = nl < 0 ? m.text : m.text.slice(0, nl), f = ATTACHED.exec(top) ?? FILED.exec(top);

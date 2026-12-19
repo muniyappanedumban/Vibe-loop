@@ -94,7 +94,7 @@ export function GstSeriesCard() {
   if (!s) return <Card title="GST invoice numbers"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const put = async (enabled: boolean) => {
     setBusy(true); setMsg(null);
-    try { setS(await api<Series>('/admin/finance/gst-series', { method: 'PUT', body: { ...f, enabled } })); setMsg(enabled ? 'Numbering is on' : 'Saved'); }
+    try { setS(await api<Series>('/admin/finance/gst-series', { method: 'PUT', body: { ...f, enabled } })); setMsg(enabled ? 'Numbering is on' : 'Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const ok = f.reason.trim().length >= 5;

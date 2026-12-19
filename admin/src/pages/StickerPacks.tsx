@@ -16,7 +16,7 @@ export function StickerPacks() {
   const [msg, setMsg] = useState<string | null>(null);
   if (lib.error) return <ApiErr msg={lib.error} retry={lib.reload} />;
   if (!lib.data) return <p>Loading…</p>;
-  const act = (path: string, body?: unknown, method = 'POST') => { setMsg(null); api(path, { method, body }).then(() => { setMsg('Saved'); lib.reload(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved')); };
+  const act = (path: string, body?: unknown, method = 'POST') => { setMsg(null); api(path, { method, body }).then(() => { setMsg('Saved successfully.'); lib.reload(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved')); };
   const edit = (r: Row) => { const p = r.draft ?? r.live; setId(r.id); setTitle(p?.title ?? ''); setArt((p?.art ?? []).join('\n')); setCode(p?.priceCode ?? 'stickers.'); };
   const save = () => act(`/admin/sticker-packs/${encodeURIComponent(id.trim())}`, { title: title.trim(), art: art.split('\n').map(s => s.trim()).filter(Boolean), priceCode: code.trim() }, 'PUT');
   return <>

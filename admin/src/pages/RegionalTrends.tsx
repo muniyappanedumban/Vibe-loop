@@ -51,7 +51,7 @@ export function RegionalTrends() {
           <button className="btn sm" onClick={() => put(addBlock(draft, blk), () => setBlk(''))}>Block</button>
         </div>
         <div className="row mt"><button className="btn sm prism" disabled={!dirty} onClick={async () => {
-          try { await api('/admin/trends/curation', { method: 'PUT', body: draft }); setMsg('Saved'); cur.reload(); r.reload(); } catch (e) { setMsg((e as Error).message); } }}>Save</button>
+          try { await api('/admin/trends/curation', { method: 'PUT', body: draft }); setMsg('Saved successfully.'); cur.reload(); r.reload(); } catch (e) { setMsg((e as Error).message); } }}>Save</button>
           {dirty ? <small className="muted">Not saved yet.</small> : null}</div>
       </Card> : null}
     </div>

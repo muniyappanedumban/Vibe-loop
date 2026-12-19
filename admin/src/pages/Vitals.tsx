@@ -34,21 +34,26 @@ const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review',
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
 
-type Sink = { enabled: boolean; webhookUrl: string; minSeverity: 'low' | 'medium' | 'high'; tellStaff: boolean; emailOwner: boolean };
+type Sink = { enabled: boolean; webhookUrl: string; minSeverity: 'low' | 'medium' | 'high'; tellStaff: boolean; emailOwner: boolean; news?: Record<string, News> };
+type News = { app: boolean; mail: boolean };
+const NEWS: [string, string][] = [['accounts', 'New accounts'], ['papers', 'Papers are waiting'], ['ending', 'Papers end within 30 days'], ['signins', 'Failed sign-ins'], ['errors', 'Server errors']];
 function WhoIsTold() {
   const { Card, Gate, Toggle } = KIT;
   const r = useApi<Sink>('/admin/ops/alert-sink'); const [url, setUrl] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<string>) => { if (busy) return; setBusy(true); setMsg(''); try { setMsg(await f()); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'That did not work'); } finally { setBusy(false); } };
-  const put = (body: Partial<Sink>) => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body }); return 'Saved'; });
+  const put = (body: Partial<Omit<Sink, 'news'>> & { news?: Record<string, Partial<News>> }) => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body }); return 'Saved successfully.'; });
   return <Card title="Who is told about alerts"><Gate rs={[r]}>{() => { const s = r.data!; return <>
     <p><Toggle label="Notice for staff" disabled={busy} on={s.tellStaff} onClick={() => put({ tellStaff: !s.tellStaff })} /> A notice in the app for the owner and staff who may see Vitals, once a day for each alert</p>
     <p><Toggle label="Email to the owner" disabled={busy} on={s.emailOwner} onClick={() => put({ emailOwner: !s.emailOwner })} /> An email to the owner, through your own mail server (Plugs)</p>
     <p><Toggle label="Webhook" disabled={busy || !s.webhookUrl} on={s.enabled} onClick={() => put({ enabled: !s.enabled })} /> A message to your own web address: {s.webhookUrl || 'none set'}. Only this one works while the database is down.</p>
     <div className="row"><input type="password" autoComplete="off" maxLength={500} aria-label="Webhook address" placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} />
-      <button className="btn sm" disabled={busy || !url.startsWith('https://')} onClick={() => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body: { webhookUrl: url.trim() } }); setUrl(''); return 'Saved'; })}>Save address</button>
+      <button className="btn sm" disabled={busy || !url.startsWith('https://')} onClick={() => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body: { webhookUrl: url.trim() } }); setUrl(''); return 'Saved successfully.'; })}>Save address</button>
       <button className="btn sm ghost" disabled={busy || !s.webhookUrl} onClick={() => run(async () => (await api<{ ok: boolean }>('/admin/ops/alert-sink/test', { method: 'POST' })).ok ? 'The test message arrived' : 'The test message did not arrive')}>Send a test</button>
       {s.webhookUrl ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await sure('Remove the address? No more messages are sent there.')) put({ webhookUrl: '', enabled: false }); }}>Remove</button> : null}
       <select aria-label="From which severity" value={s.minSeverity} disabled={busy} onChange={e => put({ minSeverity: e.target.value as Sink['minSeverity'] })}><option value="low">All alerts</option><option value="medium">Medium and high</option><option value="high">High only</option></select></div>
+    {s.news ? <><h6 className="dsec">News for staff</h6><p className="note">Once a day for each line, only when there is something. Numbers only, no names. An email goes to the owner and needs your own mail server (Plugs).</p>
+      <table><thead><tr><th>What</th><th>Notice in the app</th><th>Email to the owner</th></tr></thead><tbody>{NEWS.map(([k, name]) => { const v = s.news![k] ?? { app: false, mail: false }; return <tr key={k}><td>{name}</td>
+        <td><Toggle label={`${name}: notice in the app`} disabled={busy} on={v.app} onClick={() => put({ news: { [k]: { app: !v.app } } })} /></td><td><Toggle label={`${name}: email to the owner`} disabled={busy} on={v.mail} onClick={() => put({ news: { [k]: { mail: !v.mail } } })} /></td></tr>; })}</tbody></table></> : null}
     {msg && <p className="note" role="status">{msg}</p>}
   </>; }}</Gate></Card>;
 }
@@ -120,7 +125,7 @@ function SecondCopy() {
   const [x, setX] = useState<Partial<Record<'place' | 'region' | 'mostGb' | 'price', string>>>({}); const [days, setDays] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const d = r.data;
   if (!d) return r.error ? <Card title="Backups in a second place"><p className="note">{r.error}</p></Card> : null;
   const n = Number(days || d.days); const ok = !busy && why.trim().length >= 5 && n >= 7 && n <= 45; const when = (t: number) => new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim(), ...(x.place != null ? { place: x.place } : {}), ...(x.region != null ? { region: x.region } : {}), ...(x.mostGb != null ? { mostGb: Number(x.mostGb) || 0 } : {}), ...(x.price ? { price: Number(x.price) } : {}) } }); setX({}); setWhy(''); setDays(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim(), ...(x.place != null ? { place: x.place } : {}), ...(x.region != null ? { region: x.region } : {}), ...(x.mostGb != null ? { mostGb: Number(x.mostGb) || 0 } : {}), ...(x.price ? { price: Number(x.price) } : {}) } }); setX({}); setWhy(''); setDays(''); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Backups in a second place" extra={<Pill tone={!d.on ? 'gray' : d.problem ? 'red' : 'mint'}>{!d.on ? 'Off' : d.problem ? 'Look at this' : 'On'}</Pill>}>
     <p className="small">A locked copy of every backup of the database, kept away from the first one. Photos and videos are not in it.</p>
     {d.problem ? <p className="note" role="alert">{d.problem}</p> : null}

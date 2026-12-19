@@ -11,7 +11,7 @@ export function CompanySignIn({ say }: { say: (s: string | null) => void }) {
   const { Card, Pill } = KIT; const q = useApi<{ returnUrl: string; items: Row[] }>('/admin/ent/sso'); const [url, setUrl] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (question: string, f: (reason: string) => Promise<unknown>) => {
     const reason = (await ask(question))?.trim(); if (reason == null) return; if (reason.length < 10) { say('Write a reason of at least 10 letters.'); return; }
-    setBusy(true); say(null); try { await f(reason); setUrl(null); say('Saved.'); q.reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } };
+    setBusy(true); say(null); try { await f(reason); setUrl(null); say('Saved successfully.'); q.reload(); } catch (e) { say((e as Error).message); } finally { setBusy(false); } };
   if (q.error) return <Card title="Company sign-in"><p className="muted">Company sign-in is switched off. Turn on the "entSso" switch to use this page.</p></Card>;
   const d = q.data; if (!d) return <Card title="Company sign-in"><p className="muted">Loading…</p></Card>;
   const site = url ?? d.returnUrl;

@@ -8,7 +8,7 @@ type C = { labelHush: string; labelGlow: string; maxShowSec: number; defaultShow
 export function MomentsSettingsPage() {
   const { Gate, Card } = KIT; const r = useApi<C>('/admin/moments'); const [c, setC] = useState<C | null>(null); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (r.data) setC(r.data); }, [r.data]);
-  const save = async () => { setMsg(null); try { setC(await api('/admin/moments', { method: 'PUT', body: c })); setMsg('Saved'); } catch (e: any) { setMsg(e?.message ?? 'Save failed'); } };
+  const save = async () => { setMsg(null); try { setC(await api('/admin/moments', { method: 'PUT', body: c })); setMsg('Saved successfully.'); } catch (e: any) { setMsg(e?.message ?? 'Save failed'); } };
   const tog = (k: string) => c && setC({ ...c, replays: c.replays.includes(k) ? c.replays.filter(x => x !== k) : [...c.replays, k] });
   return <Card title="Zaps / Sparks"><Gate rs={[r]}>{() => !c ? null : <div className="stack" style={{ gap: 10 }}>
     <label>Name in Hush <input value={c.labelHush} maxLength={24} onChange={e => setC({ ...c, labelHush: e.target.value })} /></label>

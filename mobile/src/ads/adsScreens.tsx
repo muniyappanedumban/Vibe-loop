@@ -9,7 +9,9 @@ import { T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { Btn, Card, Header, Screen } from '../components/UI';
 import { useEffect, useState } from 'react';
-import { pageOn, shownPages } from './gates';
+import { mayOpen, pageOn, shownPages } from './gates';
+import { samePages } from '../lib/adSame';
+import { SAME_VIEWS } from './samePages';
 import { loadAccount } from './api';
 import { loadFeatures } from './readApi';
 import { AdLibraryView, AiView, CreateAccount, CreativesView, noAccount, LearnView, MoreScreen, NoticesView, ReportsView } from './readScreens';
@@ -28,7 +30,7 @@ const why2 = (w: Exclude<Shut, 'account'>): [string, string] => ({
 function Gated({ page, navigation, children }: { page: string; navigation: NavProps['navigation']; children: React.ReactNode }) {
   const [ok, setOk] = useState<boolean | null>(null); const [why, setWhy] = useState<Shut>('failed'); const [n, setN] = useState(0);
   useEffect(() => { let live = true;
-    Promise.all([loadFeatures(), loadAccount()]).then(([f, a]) => { if (!live) return; setWhy(pageOn(f, page) ? 'role' : 'off'); setOk(shownPages(f, a.can).some(p => p.page === page)); })
+    Promise.all([loadFeatures(), loadAccount()]).then(([f, a]) => { if (!live) return; const same = page in SAME_VIEWS && !(page in ADS_PAGES); setWhy((same ? samePages(f, () => true).includes(page) : pageOn(f, page)) ? 'role' : 'off'); setOk(same ? samePages(f, x => mayOpen(a.can, x)).includes(page) : shownPages(f, a.can).some(p => p.page === page)); })
       .catch(e => { if (live) { setWhy(noAccount(e?.message) ? 'account' : 'failed'); setOk(false); } });
     return () => { live = false; }; }, [page, n]);
   if (ok === null) return <Screen>{null}</Screen>;
@@ -40,11 +42,13 @@ const wrap = (page: keyof typeof ADS_PAGES, View: (p: { onBack: () => void }) =>
   ({ navigation }: NavProps) => <Gated page={page} navigation={navigation}><View onBack={() => navigation.goBack()} /></Gated>;
 
 export const adsScreens = {
-  AdsMore: ({ navigation }: NavProps) => <MoreScreen only={Object.keys(ADS_PAGES)} open={page => navigation.navigate(page === 'business' ? 'Business' : ADS_PAGES[page as keyof typeof ADS_PAGES])} />,
+  AdsMore: ({ navigation }: NavProps) => <MoreScreen only={Object.keys(ADS_PAGES)} open={page => navigation.navigate(page === 'business' ? 'Business' : ADS_PAGES[page as keyof typeof ADS_PAGES])} openSame={page => navigation.navigate('AdsSame', { page })} />,
   AdsCreatives: wrap('library', CreativesView),
   AdsReports: wrap('analytics', ReportsView),
   AdsLibrary: wrap('ad-library', AdLibraryView),
   AdsAi: wrap('ai', AiView),
   AdsLearn: wrap('learn', LearnView),
   AdsNotifications: wrap('notifications', NoticesView),
+  /** One screen for the pages the website had alone (features.adsSamePages, OFF); params.page says which. */
+  AdsSame: ({ navigation, route }: NavProps) => { const page = String((route?.params as any)?.page ?? ''), View = Object.hasOwn(SAME_VIEWS, page) ? SAME_VIEWS[page] : null; return <Gated page={page} navigation={navigation}>{View ? <View navigation={navigation} /> : <Screen>{null}</Screen>}</Gated>; },
 };

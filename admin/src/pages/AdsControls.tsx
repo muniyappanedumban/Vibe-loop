@@ -2,6 +2,7 @@
    Reads and writes /admin/ads/policy (routes_advertisers.put_policy, kept in the history, finance permission). Hush has a master
    switch plus one per place, all off by default; the server never serves an ad inside a chat, call, Vault, payment,
    security, support or sign-in screen whatever is set here, and only to known adults in Hush. */
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -50,7 +51,7 @@ export function AdsControls() {
         }} /></div>
       {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}{!p.hushAds ? ' · inactive while the master switch is off' : ''}</small></div>
         <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={async () => {
-          const reason = await askReason(`Hush ${label}`); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
+          const reason = await noted(`Hush ${label}`);
           save({ hushPlacements: { [k]: !hushOn(k) }, reason }, `Hush ${label}`);
         }} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>

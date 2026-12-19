@@ -2,7 +2,8 @@
 // file names). Allowed only: the staging domains (dendoadd.in) and the support address (dendo.store), until the owner moves them.
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-const ALLOW = /dendoadd\.in|dendo\.store/gi, BAD = /dendo/i;
+// Owner, 17 Dec 2026: the website's line "A Product of Dendo" is named on the Websites page. Exactly these words.
+const ALLOW = /A Product of Dendo|dendoadd\.in|dendo\.store/gi, BAD = /dendo/i;
 const walk = d => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 if (!existsSync('dist')) { console.error('check-brand: no dist/ (run vite build first)'); process.exit(1); }
 const hits = [];

@@ -31,7 +31,7 @@ function AddPrice({ companies, charges, say, done }: { companies: EntCompany[]; 
     if (reason === null) { say('Cancelled: nothing was sent.'); return; }
     if (!reasonOk(reason)) { say('Not sent: write a reason of 3 characters or more.'); return; }
     setBusy(true);
-    try { const r = await api<Sent>('/admin/ent/prices', { method: 'POST', body: { companyId: company || null, brandId, module, zone: zone.trim(), charge, model: m.model, on, startAt, endAt, reason: reason.trim() } }); say(r?.approvalRequired ? WAITS : 'Saved.'); done(); }
+    try { const r = await api<Sent>('/admin/ent/prices', { method: 'POST', body: { companyId: company || null, brandId, module, zone: zone.trim(), charge, model: m.model, on, startAt, endAt, reason: reason.trim() } }); say(r?.approvalRequired ? WAITS : 'Saved successfully.'); done(); }
     catch (e) { if (e instanceof ApprovalPending) { say(WAITS); done(); } else say(`Not sent: ${(e as Error).message}`); }
     finally { setBusy(false); }
   };
@@ -96,7 +96,7 @@ export function Prices({ say }: { say: Say }) {
     try {
       const r = what === 'remove' ? await api<Sent>(`/admin/ent/prices/${encodeURIComponent(p.id)}?reason=${encodeURIComponent(reason.trim())}`, { method: 'DELETE' })
         : await api<Sent>(`/admin/ent/prices/${encodeURIComponent(p.id)}`, { method: 'PUT', body: bodyOf(p, { on: what === 'on' }, reason.trim()) });
-      say(r?.approvalRequired ? WAITS : 'Saved.'); q.reload();
+      say(r?.approvalRequired ? WAITS : 'Saved successfully.'); q.reload();
     } catch (e) { if (e instanceof ApprovalPending) { say(WAITS); q.reload(); } else say(`Not sent: ${(e as Error).message}`); }
     finally { setBusy(null); }
   };

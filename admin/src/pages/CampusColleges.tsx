@@ -21,7 +21,7 @@ export function CampusCollegesPage() {
     const body = items.map(({ doms, town: _t, ...c }) => ({ ...c, domains: doms.split(/[\s,]+/).map(d => d.trim().replace(/^@/, '')).filter(Boolean) }));
     if (body.some(c => c.name.trim().length < 2 || !c.domains.length)) return setMsg('Each college needs a name and at least one e-mail domain');
     setBusy(true); setMsg(null);
-    try { await api('/admin/campus/colleges', { method: 'PUT', body: { items: body } }); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
+    try { await api('/admin/campus/colleges', { method: 'PUT', body: { items: body } }); setMsg('Saved successfully.'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
   const openTown = async (id: string) => {      // the official Town: owned by you (the acting staff member); name moderators through the Town's roles
     setBusy(true); setMsg(null);

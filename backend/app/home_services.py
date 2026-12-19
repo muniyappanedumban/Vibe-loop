@@ -462,7 +462,8 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         ring.stop(db, f"home-{head.id}")
         for x in (g if step == "no" or b.all else [r]):
             if x.state not in K.LIVE or h_of(x).get("step") == "started" or (x is not r and x.from_at <= now): continue
-            put(x, was=x.state); x.state, x.state_at, x.why, x.code = to, now, note or None, None; after(db, x, to, store)
+            put(x, was=x.state, off="helper" if store else "customer"); x.state, x.state_at, x.why, x.code = to, now, note or None, None; after(db, x, to, store)
+        if not store and step == "cancel": db.flush(); HX.noted_customer(db, s, r)
         other({"no": f"{s.name} can't come", "cancelled": f"{s.name} called off the visit" if store else "A visit was called off", "missed": f"{s.name} noted that nobody was at home"}[to], note)
         if to == "missed" or to == "cancelled": _fees(db, r, s)
     elif step in ("way", "here", "start"):

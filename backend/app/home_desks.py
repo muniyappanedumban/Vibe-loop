@@ -174,17 +174,25 @@ def swap_act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict
     for i in B.people_of(db, s, "orders"): B.tell(db, i, "A visit is waiting", f"{r.what}, {K.when(r.from_at)}. Can you come?", "HomeRequests", s.id)
     return {"said": "Asked. The visit is theirs when they say yes"}
 
-@SA.desk("home-offs", "Helpers who call off", area="shop_help", group=GROUP)
+@SA.desk("home-offs", "Who calls off visits", area="shop_help", group=GROUP)
 def offs(db: Session, a: M.User, q: SA.Ask) -> dict:
     """Counted, never punished by a machine. A warning or a stop is written in "Cases", with an answer and an appeal."""
-    since = M.now_ms() - H.rule(db, "homeWarnDays") * B.DAY; ids = list(db.execute(select(ST.id, ST.name, ST.town, ST.owner_id).where(*_home(q)))); own = {i: (n, t, o) for i, n, t, o in ids}; out = []
+    since = M.now_ms() - H.rule(db, "homeWarnDays") * B.DAY; tabs = [["helpers", "Helpers"], ["customers", "Customers"]]; off = int(q.after) if q.after.isdigit() else 0
+    if q.tab == "customers":
+        l = sorted(H.HX.called_off(db, since, None, *_home(q)).items(), key=lambda x: (-len(x[1]), x[0])); who = {i: h for i, h in db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_([i for i, _ in l[off:off + q.limit]])))}
+        return {"tabs": tabs, "head": ["Customer", "Called off", "Shortest notice, minutes", "Last"], "rows": [{"id": f"c:{i}", "cells": ["@" + who.get(i, "").lstrip("@"), len(v), min((r.from_at - r.state_at) // B.MIN for r in v.values()), {"at": max(r.state_at for r in v.values())}]} for i, v in l[off:off + q.limit]], "next": str(off + q.limit) if len(l) > off + q.limit else None}
+    ids = list(db.execute(select(ST.id, ST.name, ST.town, ST.owner_id).where(*_home(q)))); own = {i: (n, t, o) for i, n, t, o in ids}; out = []
     for k in db.scalars(select(M.KV).where(M.KV.ns == H.HX.OFFS)):
         for sid in {x["store"] for x in k.value.get("l", []) if x["at"] > since} & set(own):
             l = [x for x in k.value["l"] if x["store"] == sid and x["at"] > since]; out.append({"id": sid, "cells": [own[sid][0], own[sid][1], len(l), sum(x["emergency"] for x in l), min(x["before"] for x in l), {"at": l[-1]["at"]}]})
-    out.sort(key=lambda x: -x["cells"][2]); off = int(q.after) if q.after.isdigit() else 0; return {"head": ["Helper", "Town", "Called off", "Emergencies", "Shortest notice, minutes", "Last"], "rows": out[off:off + q.limit], "next": str(off + q.limit) if len(out) > off + q.limit else None}
+    out.sort(key=lambda x: -x["cells"][2]); return {"tabs": tabs, "head": ["Helper", "Town", "Called off", "Emergencies", "Shortest notice, minutes", "Last"], "rows": out[off:off + q.limit], "next": str(off + q.limit) if len(out) > off + q.limit else None}
 
 @SA.one("home-offs")
 def off_one(db: Session, a: M.User, rid: str) -> dict | None:
+    if rid.startswith("c:"):
+        w = db.get(M.User, rid[2:]); l = [*(H.HX.called_off(db, M.now_ms() - 365 * B.DAY, rid[2:], *_home(None)).get(rid[2:]) or {}).values()][-50:]
+        return {"title": f"@{w.handle.lstrip('@')}", "tags": ["Customer"], "place": {"state": None, "district": None}, "facts": [["Called off", "In one year", len(l)], ["What to do", "", "Read the reasons. A warning is written in Cases, and the customer can answer"]],
+                "table": {"head": ["When", "Minutes before", "Why"], "rows": [[{"at": r.state_at}, (r.from_at - r.state_at) // B.MIN, r.why or ""] for r in reversed(l)]}, "actions": []} if w and l else None
     s = db.get(ST, rid)
     if not H.is_home(s): return None
     k = db.get(M.KV, (H.HX.OFFS, s.owner_id)); l = [x for x in (k.value if k else {}).get("l", []) if x["store"] == s.id][-50:]

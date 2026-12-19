@@ -59,7 +59,7 @@ def _open(db, p, q, body): return None
 def _brand(db, p, q, body): return {p.get("bid")}
 @brand_page("/admin/(promotions|promo-links)")
 def _made(db, p, q, body): return {body["brandId"]} if body.get("brandId") else None
-@brand_page("/admin/promotions/[^/]+(/(versions|reach|rollback|submit|approve|publish|pause|resume|archive|stop|hold|release|seen|seen.csv|publish-own))?")
+@brand_page("/admin/promotions/[^/]+(/(versions|reach|rollback|submit|approve|publish|pause|resume|archive|stop|hold|release|seen|seen.csv|publish-own|check-link))?")
 def _one_promotion(db, p, q, body): P = _promotion(); return {db.scalar(select(P.brand_id).where(P.id == str(p.get("pid"))))} | ({body["brandId"]} if body.get("brandId") else set())
 @brand_page("/admin/promo-links/[^/]+/[^/]+")
 def _one_link(db, p, q, body): L = _link(); return {db.scalar(select(L.brand_id).where(L.id == str(p.get("lid"))))}
