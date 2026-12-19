@@ -81,7 +81,7 @@ export function ShopCheckout({ navigation }: any) {
   // Paying online holds the products first (a few minutes) and uses the key the server gave; cash uses our own.
   const place = async () => { if (busy || !d || !chosen || stop || bad || !marked) return; setBusy(true);
     let mark = d.mark;
-    try { if (chosen.id !== 'cash' && held.current !== chosen.id) { const h = await shop.checkout(chosen.id); if (h.cart.mark !== d.mark) { put(keepCart(h.cart)); show(changed(), 'err'); return; } key.current = h.key; held.current = chosen.id; mark = h.cart.mark; }
+    try { if (chosen.id !== 'cash' && chosen.id !== 'gift' && held.current !== chosen.id) { const h = await shop.checkout(chosen.id); if (h.cart.mark !== d.mark) { put(keepCart(h.cart)); show(changed(), 'err'); return; } key.current = h.key; held.current = chosen.id; mark = h.cart.mark; }
       const o = await shop.place({ payWay: chosen.id, key: key.current, mark, noReturnOk: ok, ...(canLater && later ? { laterAt: later } : null), ...(missOn && miss ? { ifMissing: miss } : null) }); key.current = newKey(); useShop.setState({ cart: 0 }); setDone(o); }
     catch (e: any) { show(failed(e), 'err'); if (e?.status === 409) { key.current = newKey(); held.current = null; const c = e?.body?.detail?.cart as Cart | undefined; if (c) put(keepCart(c)); else await load(); } } finally { setBusy(false); } };
   if (done) return <Placed o={done} navigation={navigation} />;
