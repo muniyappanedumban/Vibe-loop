@@ -1826,7 +1826,7 @@ from . import ads_money as _ads_money; app.include_router(_ads_money.router)  # 
 from . import ad_view_rules as _ad_view_rules; app.include_router(_ad_view_rules.router)  # how often a person sees an ad + staff counts (adViewRules, OFF)
 from . import chat_story_extras as _chat_story; app.include_router(_chat_story.router)  # groupHistory, voiceOnce, replyPrivately, storyComments, photoComment, yourActivity (all OFF)
 from . import photo_paper_extras as _photo_paper; app.include_router(_photo_paper.router)  # paperScan, movingPhotos, storyMentionShare, storyAddYours (all OFF)
-from . import hush_night as _hush_night  # hushNight look switch (OFF)
+from . import hush_night as _hush_night  # noqa: F401 -- imported for its side effect: registers the hushNight switch (default ON) in BASE and META
 from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder Mode: four big buttons, my own choice (elderMode, OFF)
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
