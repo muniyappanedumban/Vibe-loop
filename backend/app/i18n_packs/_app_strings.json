@@ -17947,5 +17947,9 @@
   "app.shop.miss.you_gone": "The store didn’t have it; the money for it comes back",
   "app.shop.miss.offer": "Not there. The store offers {n} for the price you paid.",
   "app.shop.miss.ok": "OK, swap",
-  "app.shop.miss.no": "No, money back"
+  "app.shop.miss.no": "No, money back",
+  "app.screens.Trips.guide": "Find a local guide",
+  "app.screens.CityMap.guide": "Guides here",
+  "app.home.i_show": "Places I show",
+  "app.home.places_l": "Places, with commas (fort, falls, old town)"
 }
