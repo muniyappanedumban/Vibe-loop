@@ -2,7 +2,7 @@
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
 import { careful, noted } from '../noted';
 import { useEffect, useRef, useState } from 'react';
-import { KIT } from '../App';
+import { KIT, Who } from '../App';
 import { api, API_URL, ApprovalPending, downloadCsv, postDownload, uploadFile, useApi } from '../api';
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
@@ -27,7 +27,7 @@ function useSave() {
   return { busy, msg, setMsg, save };
 }
 const Said = ({ msg }: { msg: string | null }) => msg ? <p role="status" className="small">{msg}</p> : null;
-const Show = ({ c }: { c: Cell | undefined }) => typeof c === 'boolean' ? <KIT.Pill tone={c ? 'mint' : 'gray'}>{c ? 'On' : 'Off'}</KIT.Pill> : c && typeof c === 'object' && 'unset' in c ? <span className="muted">{NOT_SET}</span> : <>{cellText(c)}</>;
+const Show = ({ c }: { c: Cell | undefined }) => c && typeof c === 'object' && 'person' in c ? <Who id={c.person}>{c.name}</Who> : typeof c === 'boolean' ? <KIT.Pill tone={c ? 'mint' : 'gray'}>{c ? 'On' : 'Off'}</KIT.Pill> : c && typeof c === 'object' && 'unset' in c ? <span className="muted">{NOT_SET}</span> : <>{cellText(c)}</>;
 const Switch = ({ on, label, busy, go }: { on: boolean; label: string; busy: boolean; go: () => void }) => <button className={on ? 'btn sm' : 'btn sm ghost'} role="switch" aria-checked={on} aria-label={label} disabled={busy} onClick={go}>{on ? 'On' : 'Off'}</button>;
 
 function Paper({ id, v, off, put }: { id: string; v: string | boolean; off: boolean; put: (x: string) => void }) {

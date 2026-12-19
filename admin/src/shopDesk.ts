@@ -1,5 +1,5 @@
 // The Shop page of the admin (owner, 16 Dec). Pure; test/shopDesk.test.ts. The server decides what is shown and checks every change (backend/app/shop_admin.py).
-export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true };
+export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true } | { person: string; name: string };
 export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'time' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
 export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
@@ -11,6 +11,7 @@ export const NOT_SET = 'Not set';
 const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 export function cellText(c: Cell | undefined): string {
   if (c === null || c === undefined || c === '') return '';
+  if (typeof c === 'object' && 'person' in c) return c.name;
   if (typeof c === 'object') return 'paise' in c ? rupees(c.paise) : 'at' in c ? new Date(c.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : NOT_SET;
   return c === true ? 'On' : c === false ? 'Off' : typeof c === 'number' ? c.toLocaleString('en-IN') : c;
 }
