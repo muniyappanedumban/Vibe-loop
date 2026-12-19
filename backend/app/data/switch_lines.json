@@ -4255,5 +4255,9 @@
   "postCards": {
     "name": "Post cards",
     "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
+  },
+  "searchMore": {
+    "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
+    "name": "Search: helpers and my orders"
   }
 }
