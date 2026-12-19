@@ -5,7 +5,6 @@ features.searchMore OFF (admin + each person). Extends search_all's finders; not
 from sqlalchemy import func, or_, select
 from .config_resolver import BASE
 from .feature_registry import META
-from . import models as M
 
 BASE["features"].setdefault("searchMore", False); META["searchMore"] = ("search", "vibeloop10", "low", ["unifiedSearch"])
 
