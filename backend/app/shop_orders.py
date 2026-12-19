@@ -365,6 +365,8 @@ def loop(stop) -> None:
             with SessionLocal() as db: travel_sweep(db)
             from .shop_ask import sweep as ask_sweep
             with SessionLocal() as db: ask_sweep(db)
+            from .shop_cart_remind import sweep as cart_sweep
+            with SessionLocal() as db: cart_sweep(db)
             from .lift import sweep as lift_sweep
             with SessionLocal() as db: lift_sweep(db)
             from .lift_chat import alerts as lift_alerts
