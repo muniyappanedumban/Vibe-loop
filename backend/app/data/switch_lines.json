@@ -4392,5 +4392,9 @@
   "lookCompact": {
     "line": "The new compact look: smaller cards, pill tabs and one ask bar. Off keeps today's look.",
     "name": "Look: Compact"
+  },
+  "appTour": {
+    "line": "Short guided tours on a first visit to each part, and how-to videos once the admin uploads them.",
+    "name": "Tours and how-to videos"
   }
 }
