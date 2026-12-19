@@ -121,12 +121,13 @@ def end(vid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
 
 # ---------------------------------------------------------------- the live place
 def off_way(line: list, lat: float, lng: float, near: int) -> bool: return len(line or []) > 2 and F.along(line, lat, lng, near) is None      # two points are only a straight guess, never a way somebody was shown
-class At(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: float = Field(ge=68, le=98, allow_inf_nan=False)
+class At(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: float = Field(ge=68, le=98, allow_inf_nan=False); mock: bool = False; fixAt: int | None = Field(None, ge=0)      # the phone says: a fake place app, and when the fix was taken
 @router.put("/lift/orders/{oid}/place")
 def place(oid: str, b: At, after: BackgroundTasks, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     """The driver's phone, from an hour before the beginning until the end. The old point is overwritten; the end of the order takes the last one away (lift.move)."""
     from .lift_times import first_point
     o = F._of(db, u, oid, "driver"); now = M.now_ms()
+    for f in F.PLACE_GUARD: f(db, u, b.mock, b.fixAt)      # vibeloop6 (map_guard)
     if o.state not in ("booked", "here", "riding") or o.begin_at > now + F.HOUR or not D._places(db, u): o.live = None; db.commit(); return {"live": False}
     was = o.live or {}; far = 0; told = was.get("turned")
     if o.state == "riding" and o.trip_id and (t := db.get(T, o.trip_id)):
