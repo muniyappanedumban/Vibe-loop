@@ -34,7 +34,7 @@ DEFAULT: dict[str, dict] = {
     "business": {"name": "Business", "steps": [S("biz.home", "Your business", "Orders, messages and numbers for your shop."), S("biz.new", "Add", "Add a product, an offer or an ad.")]},
     "studio": {"name": "Studio", "steps": [S("studio.add", "Add a clip", "Pick videos and photos to edit."), S("studio.tools", "Tools", "Trim, music, text and effects are along the bottom.")]},
     "lift": {"name": "Lift", "steps": [S("lift.find", "Find a ride", "Add where from and where to, then see who goes your way."), S("", "Safe rides", "Both of you see the route, the code and the time. Share your trip with family.")]},
-    "parcel": {"name": "Parcel", "steps": [S("", "Send a parcel", "Add the pickup and drop places and what you are sending."), S("", "Track it", "See where it is and the code to hand it over.")]},
+    "parcel": {"name": "Parcel", "steps": [S("parcel.find", "Send a parcel", "Add the pickup and drop places and what you are sending."), S("", "Track it", "See where it is and the code to hand it over.")]},
     "food": {"name": "Food", "steps": [S("", "Order food", "Find places near you and order from their menu."), S("", "Your orders", "See the time it will reach you and the code for the delivery.")]},
     "quickstore": {"name": "Quick store", "steps": [S("", "Daily things, fast", "Groceries and daily things from stores near you."), S("", "Your cart", "Check your cart and pay when ready.")]},
     "homeservices": {"name": "Home services", "steps": [S("", "Book help at home", "Helpers, cooks and guides, with their ratings."), S("homeservices.mine", "Your visits", "Times, codes and messages for each booking.")]},
