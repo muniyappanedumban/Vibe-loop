@@ -62,7 +62,7 @@ test('glass: the chosen tab, the other side of the switch and the Home header st
   assert.match(bar, /st\.pill, t\.focused \? \{ backgroundColor: glass \? c\.accent/); assert.match(bar, /glass \? c\.onAccent/);
   assert.doesNotMatch(bar.split("t.centre ? (")[1].split(") : (")[0], /<Text/);   // no word under +
   const sw = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
-  assert.match(sw, /s\.offT[^\n]*\(skG \?\? skH\)!\.c\.inkSoft/);
+  assert.match(sw, /skG\?\.glass \? skG\.c\.ink : \(skG \?\? skH\)!\.c\.inkSoft/);   // owner 19 Dec: icons only, the off side stays readable
   const home = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
   assert.match(home, /skyHome\?\.glass \? \{ backgroundColor: skyHome\.glass\.fill/);
   assert.match(home, /paddingTop: S\.sm, paddingBottom: vsp\(2\) \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);

@@ -69,7 +69,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
               {t.iconEl ? t.iconEl(tint, 22) : <Icon name={t.icon} size={22} color={tint} stroke={2} />}
               {t.badge ? <View style={[st.badge, { backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}
             </View>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }, t.focused ? st.lblOn : null]}>{say(t.label)}</Text>
+            {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}
           </Pressable>
         ); })}
       </View>

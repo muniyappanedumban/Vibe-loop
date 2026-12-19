@@ -35,7 +35,7 @@ export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigat
       {SIMPLE_GLOW.filter(t => state?.routes?.some((r: any) => r.name === t.route)).map(t => { const on = t.key === cur.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
           <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />
-          <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{t.label}</Text></Pressable>); })}
+</Pressable>); })}
       <RajiRailItem navigation={navigation} />
     </View>);
   if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} />;
@@ -43,7 +43,7 @@ export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigat
     <View style={st.bar} accessibilityRole="tablist">
       {SIMPLE_GLOW.map(t => { const on = t.key === cur.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={st.item}>
-          <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text></Pressable>); })}
+          <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ width: 14, height: 3, borderRadius: 2, marginTop: 3, backgroundColor: C.violet }} /> : null}</Pressable>); })}
     </View>
   );
 }
@@ -64,7 +64,7 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
         return (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
             onPress={() => open(t)} style={st.item}>
-            <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text>
+            <Icon name={SKY_ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />{on ? <View style={{ width: 14, height: 3, borderRadius: 2, marginTop: 3, backgroundColor: C.violet }} /> : null}
           </Pressable>
         );
       })}

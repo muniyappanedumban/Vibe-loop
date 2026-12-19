@@ -84,10 +84,9 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
     return (
       <Pressable onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
         {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
-          {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
-          <Text style={s.onT} numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></LinearGradient></Fx>
-          : <View style={s.off}><Text numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#6A4DFF' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
+          {m === 'social' ? <Icon name="spark" size={18} color="#fff" /> : <ChatIcon name="chats" size={18} color="#fff" fill="rgba(255,255,255,.3)" />}{/* owner 19 Dec: icons only; the word is the accessibility name */}</LinearGradient></Fx>
+          : <View style={s.off}>{(() => { const col = (skG ?? skH) ? (skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft) : dark ? 'rgba(255,255,255,.7)' : '#5B6690'; return m === 'social' ? <Icon name="spark" size={18} color={col} /> : <ChatIcon name="chats" size={18} color={col} />; })()}</View>}
+        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#2F6BFF' : '#6A4DFF' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };
