@@ -11,7 +11,7 @@ import { C } from '../theme/tokens';
 
 export type Side = { key: string; name: string; line: string; c: [string, string]; route?: string; needs?: string };
 export const SIDES: Side[] = [
-  { key: 'social', name: 'Glow', line: 'Posts, reels, stories', c: ['#FF6A4D', '#6A4DFF'] },
+  { key: 'social', name: 'Glow', line: 'Posts, clips, stories', c: ['#FF6A4D', '#6A4DFF'] },
   { key: 'chat', name: 'Hush', line: 'Quiet chats and calls', c: ['#6A4DFF', '#22145E'] },
   { key: 'shop', name: 'Shop', line: 'Order from shops near you', c: ['#FFB21E', '#FF6A4D'], route: 'ShopHome', needs: 'shop' },
   { key: 'lift', name: 'Lift', line: 'Rides you share', c: ['#0E1838', '#1638B8'], route: 'LiftGo', needs: 'lift' },

@@ -14,7 +14,7 @@ import { BrandRing } from './BrandMark';
 /** Round C/D design: every side opens on its own colour with the Sun ring and its name. Used while the app starts and,
  *  unchanged, by the logo cover after it mounts, so the two never blink (owner 19 Dec). Admin splashes still win. */
 const LOOKS: Record<string, { c: [string, string, ...string[]]; name: [string, string]; line: [string, string]; italic?: boolean }> = {
-  social: { c: ['#FF6A4D', '#6A4DFF', '#1638B8'], name: ['app.splash.glow', 'Glow'], line: ['app.splash.glow_line', 'Posts, reels, stories'] },
+  social: { c: ['#FF6A4D', '#6A4DFF', '#1638B8'], name: ['app.splash.glow', 'Glow'], line: ['app.splash.glow_line', 'Posts, clips, stories'] },
   chat: { c: ['#6A4DFF', '#22145E', '#0B0820'], name: ['app.splash.hush', 'Hush'], line: ['app.splash.hush_line', 'Quiet chats and calls'], italic: true },
   shop: { c: ['#FFB21E', '#FF6A4D'], name: ['app.splash.shop', 'Shop'], line: ['app.splash.shop_line', 'Order from shops near you'] },
   lift: { c: ['#0E1838', '#1638B8'], name: ['app.splash.lift', 'Lift'], line: ['app.splash.lift_line', 'Rides you share'] },
