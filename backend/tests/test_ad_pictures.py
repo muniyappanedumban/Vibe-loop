@@ -127,3 +127,19 @@ def test_the_mark_is_on_until_it_is_taken_off(client, riya, admin, on, monkeypat
     assert client.put("/admin/clean-saves/person/usr_riya", json={"rule": "free"}, headers=admin).status_code == 200
     assert client.post("/ads/pictures/unmark", json={"idem": "ad-id-0001"}, headers=riya).status_code == 200 and corner("ad-id-0001") == 1 and corner("ad-id-0002") > 1
     a = client.get(u + "?own=Selvi Foods", headers=riya).json()["mark"]["png"]; assert a == client.get(u, headers=riya).json()["mark"]["png"]      # own words only when the admin allows them
+
+
+@pytest.mark.skipif(not render.FFMPEG, reason="no ffmpeg here")
+def test_ad_video_keeps_a_library_sound(client, riya, on, monkeypatch, tmp_path):
+    """Creative Studio (owner 19 Dec): the sound chosen for an ad video is in the file."""
+    from app.models_sounds import Sound
+    from app.config_resolver import BASE
+    wav = tmp_path / "tone.wav"; subprocess.run([render.FFMPEG, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(wav)], check=True, capture_output=True, timeout=60)
+    monkeypatch.setattr("app.render.path_of", lambda url: str(wav) if url.endswith("tone.wav") else None)
+    monkeypatch.setattr("app.rights.usable_ids", lambda db, kind: {"snd_lib_ad"}); monkeypatch.setitem(BASE["features"], "sounds", True)
+    with SessionLocal() as db: db.merge(Sound(id="snd_lib_ad", title="Morning", artist="LoopVib", url="/media/tone.wav", duration_sec=1, source="library", status="active", created_by="usr_riya")); db.commit()
+    r = client.post("/ads/pictures/video", json={"layers": LAYERS, "size": "square", "sec": 5, "sound": "snd_lib_ad"}, headers=riya); assert r.status_code == 200, r.text
+    assert r.json()["sound"] is True
+    p = tmp_path / "a.mp4"; p.write_bytes(base64.b64decode(r.json()["mp4"]))
+    got = subprocess.run([os.path.join(os.path.dirname(render.FFMPEG), "ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout
+    assert "audio" in got, "the ad video lost its sound"

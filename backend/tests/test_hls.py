@@ -1,3 +1,4 @@
+import os
 # HLS renditions (EM-18-020 / EM-13-054): owner-only request, no upscaling, master written last, served only while public.
 import shutil, subprocess, pytest
 from tests.test_v4 import upload
@@ -39,6 +40,8 @@ def test_hls_build_and_serve(client, riya, admin, tmp_path, monkeypatch):
     m = client.get(s["master"]); assert m.status_code == 200 and "RESOLUTION=640x360" in m.text and "240.m3u8" in m.text
     pl = client.get(s["playlists"]["240p"]).text; seg = [x for x in pl.splitlines() if x.endswith(".ts")][0]
     assert client.get(f"/hls/{s['id']}/{seg}").headers["content-type"] == "video/mp2t"
+    a = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", os.path.join(hls.hls_dir(s["id"]), seg)], capture_output=True, text=True).stdout
+    assert "audio" in a, "published video lost its sound"      # Creative Studio (owner 19 Dec): sound kept on the publish path
     assert client.get(f"/hls/{s['id']}/..%2Fsecret.ts").status_code == 404
     db = SessionLocal(); db.get(M.MediaFile, s["id"]).public = False; db.commit(); db.close()      # made private again → gone
     assert client.get(s["master"]).status_code == 404
