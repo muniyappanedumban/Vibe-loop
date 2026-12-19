@@ -17972,5 +17972,7 @@
   "app.screens.Trips.guide": "Find a local guide",
   "app.screens.CityMap.guide": "Guides here",
   "app.home.i_show": "Places I show",
-  "app.home.places_l": "Places, with commas (fort, falls, old town)"
+  "app.home.places_l": "Places, with commas (fort, falls, old town)",
+  "app.shop.quick_t": "Quick store",
+  "app.shop.quick_s": "Daily things and groceries from stores near you"
 }
