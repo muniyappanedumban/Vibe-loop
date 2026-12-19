@@ -27,6 +27,7 @@ import { AQUA } from '../chat/theme';
 import { useT } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { SWITCH_FONT_MAX } from '../lib/topFit';
+import { ModuleSheet } from './ModuleSheet';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
@@ -75,22 +76,24 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8,
     onPanResponderRelease: (_, g) => { if (g.dx > 24) goRef.current('chat'); else if (g.dx < -24) goRef.current('social'); },
   })).current;
+  const [sheet, setSheet] = useState(false);   // round D: hold the switch for every side
   const [wide, setWide] = useState(true);   // in a narrow bar (more buttons beside it) the words stay and the small icon goes; the switch never lies over its neighbours
   const Side = ({ m, label, badge }: { m: 'social' | 'chat'; label: string; badge: number }) => {
     const on = module === m;
     return (
-      <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
+      <Pressable onPress={() => go(m)} onLongPress={() => setSheet(true)} delayLongPress={400} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
         {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT} numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></LinearGradient></Fx>
           : <View style={s.off}><Text numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: skG?.glass ? skG.c.ink : (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#00806F' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
+        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#6A4DFF' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };
   return (
     <View {...pan.panHandlers} onLayout={e => setWide(e.nativeEvent.layout.width >= 160)} style={[s.track, skG && { borderColor: skG.c.line }, skG?.glass && { backgroundColor: skG.glass.fill }, dark && { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'transparent' }]} accessibilityRole="tablist" accessibilityHint={$t("app.components.ModuleSwitch.tap_or_swipe_to_switch_between_social_an", "Tap or swipe to switch between Social and Chat")}>
       <Side m="social" label={tr('module.social', 'Glow')} badge={p.social} /><Side m="chat" label={tr('module.chat', 'Hush')} badge={p.chat} />
+      <ModuleSheet open={sheet} here={module} onClose={() => setSheet(false)} onPick={x => { setSheet(false); if (x.key === 'social' || x.key === 'chat') go(x.key); else if (x.route) nav.navigate(x.route); }} />
     </View>
   );
 }
