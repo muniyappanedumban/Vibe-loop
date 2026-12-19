@@ -39,7 +39,7 @@ import { gamesOn } from '../../lib/games';
 import { downloadPdf } from '../../lib/downloadPdf';
 import { keyChangedWarning } from '../keyPins';
 import { Rise, Mo } from '../../lib/motionKit';
-import { R, S } from '../../theme/tokens';
+import { R, S, LOOK } from '../../theme/tokens';
 import { ListSkeleton, PressScale } from '../../lib/motion';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
@@ -314,7 +314,8 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
   useEffect(() => { let live = true; setDraft(false); if (draftOn) hasComposerDraft(c.id).then(d => { if (live) setDraft(d); }); return () => { live = false; }; }, [c.id, draftOn, c.last?.at]);
   const here = useChat(x => x.msgs[c.id]?.[x.msgs[c.id].length - 1]);
   const sky = useSkyline('hush');   // R190 full rebuild: under Skyline the rows sit in one rounded card, split by hairlines
-  const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
+  const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const lc = useFeature('lookCompact');      // 19 Dec compact look: 60 px rows, 44 px faces (lookCompact OFF = today)
+  const av = lc ? 44 : look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   const body = (<>
       {picked !== undefined ? <Mo motionKey="hush.r72_hush_chats_multi_select_check_in" trigger={picked}><View accessible accessibilityLabel={picked ? 'Selected' : 'Not selected'} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: picked ? CC.teal : CC.line, backgroundColor: picked ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{picked ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View></Mo> : null}
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
@@ -333,7 +334,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
     </>);
   return (
     <Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}>{sky ? <PressScale accessibilityRole="button" accessibilityLabel={c.title} onPress={onPress} onLongPress={onLong} delayLongPress={450} dim={moDim} scaleTo={0.99} accessibilityHint={picked !== undefined ? (picked ? 'Selected. Tap to unselect' : 'Tap to select') : onLong ? 'Hold for more choices' : undefined}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: sky.c.line }}>{body}</PressScale> : <CCard onPress={onPress} onLongPress={onLong} dim={moDim} hint={picked !== undefined ? (picked ? 'Selected. Tap to unselect' : 'Tap to select') : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>{body}</CCard>}</Ev>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap + 4 : sky.space.md, minHeight: lc ? LOOK.listRow + 4 : 64, paddingVertical: lc ? vsp(LOOK.rowGap) : sky.space.md, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth, borderTopColor: sky.c.line }}>{body}</PressScale> : <CCard onPress={onPress} onLongPress={onLong} dim={moDim} hint={picked !== undefined ? (picked ? 'Selected. Tap to unselect' : 'Tap to select') : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>{body}</CCard>}</Ev>
   );
 }
 
