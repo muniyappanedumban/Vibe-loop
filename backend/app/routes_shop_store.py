@@ -351,7 +351,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     if full:
         from .shop_order_times import for_store
         out |= for_store(db, me, o, p, s)
-        out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
+        out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "ifMissing": (p.quote or {}).get("ifMissing"), "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
                 "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
     return out

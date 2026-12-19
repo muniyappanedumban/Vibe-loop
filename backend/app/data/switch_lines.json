@@ -3713,6 +3713,14 @@
     "name": "Order for later",
     "line": "Choose a day for the order."
   },
+  "shopSlots": {
+    "name": "Delivery slots",
+    "line": "Orders for later choose one of the slots set under All times (Grocery)."
+  },
+  "shopIfMissing": {
+    "name": "If something is missing",
+    "line": "The buyer says what the store does: a similar product, call me, or leave it out."
+  },
   "shopCombos": {
     "name": "Combos",
     "line": "Several products at one price."

@@ -69,6 +69,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopHomePause": ("Pause the work", "The helper can note a break during the visit.", "Home services"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
+    "shopSlots": ("Delivery slots", "Orders for later choose one of the slots set under All times (Grocery).", "Ways to buy"),
+    "shopIfMissing": ("If something is missing", "The buyer says what the store does: a similar product, call me, or leave it out.", "Ways to buy"),
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),

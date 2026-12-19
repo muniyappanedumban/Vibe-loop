@@ -174,15 +174,22 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     key = "pay-" + secrets.token_hex(12); want = [x for p in parts.values() for l in p["lines"] for x in V.Look(db, u).parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]
     until = K.hold(db, u, K.key_of(u.id, key), want, B.setting(db, "holdMin")); db.commit(); return {"key": key, "until": until, "cart": js}
 
+@router.get("/shop/stores/{sid}/slots")
+def store_slots(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """The next delivery slots of a store (shopSlots, OFF)."""
+    s = db.get(S.ShopStore, sid)
+    if not s or not B.on(db, u, "shopSlots", s): raise HTTPException(404, "Not available")
+    return {"slots": OR.slots(db, s)}
+
 class OrderIn(BaseModel):
-    key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"
+    key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None
 @router.post("/shop/orders")
 def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .routes_trust import assert_not_restricted
     c = C.cart_of(db, u, True)      # one order at a time for one person: the same tap twice gives one order
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == b.key)): return OR.order_json(db, o, u)
     B.need(db, u); assert_not_restricted(u); lines = C.lines_of(db, u)
-    o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival)
+    o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival, if_missing=b.ifMissing)
     from sqlalchemy import delete
     db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
