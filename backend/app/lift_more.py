@@ -79,3 +79,16 @@ def incentive(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     O = L.LiftOrder; since = _day_start(M.now_ms()) - (days - 1) * F.DAY
     done = db.scalar(select(func.count()).select_from(O).where(O.driver_id == u.id, O.state == "done", O.begin_at >= since)) or 0
     return {"on": True, "trips": trips, "done": min(done, trips), "days": days, "since": since, "rupees": B.setting(db, "liftTargetRupees"), "reached": done >= trips}
+
+def share_view(db: Session, ride_id: str, uid: str) -> dict | None:
+    """For "My ride home" links (vibeloop10, trackLinks): only the rider gets it. No phone, plate or door. The driver's place
+    only while the ride runs and only when fresh (map_guard stops fake or old places before they are kept)."""
+    o = db.get(L.LiftOrder, ride_id)
+    if not o or o.person_id != uid: return None
+    v = db.get(L.LiftVehicle, o.vehicle_id) if o.vehicle_id else None; now = M.now_ms(); p = o.live or {}
+    from .map_guard import B as _B      # mapGuardStaleSec lives in B.NUMBERS
+    fresh = p.get("at") and now - p["at"] <= _B.setting(db, "mapGuardStaleSec") * 1000
+    return {"state": o.state, "steps": [{"to": s["to"], "at": s["at"]} for s in o.steps or []],
+            "driverFirstName": F._first(db.get(M.User, o.driver_id)) if o.driver_id else None,
+            "vehicle": {"kind": v.kind, "name": v.name, "colour": v.colour} if v else None,
+            "place": {"lat": p["lat"], "lng": p["lng"], "at": p["at"]} if o.state in ("here", "riding") and fresh else None}
