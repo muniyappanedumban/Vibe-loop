@@ -54,7 +54,29 @@ def _room(db: Session, pt: dict, js: dict) -> None:
     n = db.scalar(select(func.count()).select_from(P).where(P.store_id == sid, P.at > M.now_ms() - B.HOUR, P.state.notin_(("cancelled", "refused")))) or 0
     if n >= most: raise _reply("full", f"{pt['store'].name} has all the orders it can make this hour. Please try again a little later", js)
 
-def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None) -> O:
+IF_MISSING = ("similar", "call", "remove")
+def slot_ok(db: Session, store, at: int) -> None:
+    """A later order must start at one of the admin's slots: slotFirst..slotLast, every slotMin minutes, Indian time."""
+    from datetime import datetime
+    s = store if isinstance(store, S.ShopStore) else db.get(S.ShopStore, store)
+    n, f, l = (B.rule(db, k, s) for k in ("slotMin", "slotFirst", "slotLast"))
+    if None in (n, f, l): raise HTTPException(409, "Delivery slots are not set yet")
+    t = datetime.fromtimestamp(at / 1000, B.IST); m = t.hour * 60 + t.minute
+    if t.second or not (f <= m <= l) or (m - f) % n: raise HTTPException(422, "Choose one of the delivery slots")
+
+def slots(db: Session, s: S.ShopStore, days: int = 2) -> list[dict]:
+    """The next slots of a store, from one hour from now, for the buyer to choose."""
+    from datetime import datetime, timedelta
+    n, f, l = (B.rule(db, k, s) for k in ("slotMin", "slotFirst", "slotLast"))
+    if None in (n, f, l): return []
+    now = M.now_ms(); d0 = datetime.now(B.IST).replace(hour=0, minute=0, second=0, microsecond=0); out = []
+    for d in range(days + 1):
+        for m in range(f, l + 1, n):
+            a = int((d0 + timedelta(days=d, minutes=m)).timestamp() * 1000)
+            if a >= now + B.HOUR: out.append({"from": a, "to": a + n * 60_000})
+    return out
+
+def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None, if_missing: str | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
     from .code_desk import given
@@ -72,9 +94,12 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if any(C.adults_only(db, l["item"]) for p in parts.values() for l in p["lines"]):
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Only for people aged 18 or over")
+    if if_missing is not None and (if_missing not in IF_MISSING or not B.on(db, u, "shopIfMissing")): if_missing = None   # OFF: not kept
     if later_at is not None:
         if not B.on(db, u, "shopLater"): raise HTTPException(404, "Not available")
         if not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
+        if B.on(db, u, "shopSlots"):      # owner 19 Dec, grocery: only a slot start the admin set (closest store rule wins)
+            for p in parts.values(): slot_ok(db, p["store"], later_at)
         if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
     if order_way == "store": pay_way = "store"      # agreed with the store itself
     elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
@@ -87,7 +112,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if (rl := rules_for(db, u, s, way))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
-        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, **({"ifMissing": if_missing} if if_missing else {}), "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["name"], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))

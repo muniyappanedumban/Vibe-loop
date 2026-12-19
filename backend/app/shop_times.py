@@ -17,6 +17,7 @@ NS, KEY, ALL = "shop", "times", "IN"
 TIMES: dict[str, tuple] = {
     "answerQuickMin": (5, 1, 120, "min", "Store answers a Quick order", "Orders"), "answerStandardH": (24, 1, 168, "hours", "Store answers other orders", "Orders"), "holdMin": (10, 1, 60, "min", "Product is held on the pay page", "Orders"),
     "reportDays": (7, 1, 90, "days", "Buyer reports a problem within", "Orders"), "problemAnswerH": (24, 1, 168, "hours", "Store answers a problem", "Orders"), "backInStockDays": (60, 1, 365, "days", "“Tell me when it is back” ends after", "Orders"),
+    "slotMin": (60, 15, 240, "min", "Length of one delivery slot", "Grocery"), "slotFirst": (8 * 60, 0, 1439, "clock", "First delivery slot starts", "Grocery"), "slotLast": (21 * 60, 0, 1439, "clock", "Last delivery slot starts", "Grocery"),
     "cartMost": (50, 5, 200, "count", "Different products in one cart", "Orders"), "codeTries": (5, 3, 10, "count", "Wrong codes before staff must help", "Orders"), "checkProducts": (1, 0, 1, "yes", "Staff check every new product first", "Orders"),
     "jobAnswerSec": (30, 10, 300, "sec", "Delivery person answers a job", "Delivery"), "doorWaitMin": (5, 1, 60, "min", "Delivery person waits at the door", "Delivery"),
     "sendWithinH": (2, 1, 168, "hours", "Parcel is sent within", "Courier and post"), "sendLast": (18 * 60, 0, 1439, "clock", "Last sending time of the day", "Courier and post"), "sendNext": (11 * 60, 0, 1439, "clock", "After that, next working day by", "Courier and post"),
