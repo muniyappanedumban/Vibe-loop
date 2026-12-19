@@ -1,5 +1,5 @@
 """Pay an order with the person's own UPI app (owner 19 Dec, Hush x RAJI commerce). features.upiIntent, OFF.
-Extends the one payment core (routes_money.create_order, pay_orders, the gateway's signed webhook): this only PREPARES. It gives the phone a upi:// link
+Extends the one payment core (routes_money.create_order, pay_orders, the gateway's signed webhook): this only PREPARES. It gives the phone the gateway's own UPI app link
 and the same text for a QR code; the phone opens the system chooser (no app named, no brand), and the person approves in their own app with their own PIN.
 LoopVib never sees or asks for a PIN, never says "paid" from here, and never moves the order: only the gateway's checked answer does (mark_paid).
 The same order gives the same link (one order = one payment, so a second tap can't charge twice). A gateway gives its link through its adapter
@@ -7,7 +7,6 @@ The same order gives the same link (one order = one payment, so a second tap can
   GET /me/orders/{oid}/upi -> {intent, qr, amount, testMode, until}"""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from urllib.parse import urlencode
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
@@ -19,7 +18,6 @@ router = APIRouter(tags=["money"]); NS = "upi_intent"
 BASE["features"].setdefault("upiIntent", False); META.setdefault("upiIntent", ("money", "vibeloop5", "money", []))
 
 def _link(o: M.Order) -> str | None:
-    if o.provider == "sandbox": return "upi://pay?" + urlencode({"pa": "test@loopvib-sandbox", "pn": "LoopVib test", "tr": o.id, "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": "Test payment, no money moves"})
     from .providers.adapters import ADAPTERS
     f = getattr(ADAPTERS.get(o.provider or ""), "upi_intent", None); return f(o) if f else None
 
