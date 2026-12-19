@@ -8,7 +8,7 @@ import { StatusVeil } from '../components/StatusVeil';
 import { useSkyline } from '../theme/skylineHooks';
 import { glassCard } from '../theme/skylineGlass';
 import { SkyGlassGround } from '../components/SkyGlassGround';
-import { skyHue } from '../theme/skylineTheme';
+import { skyHue, noGreen } from '../theme/skylineTheme';
 import { GlassBlur } from '../theme/GlassBlur';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
@@ -122,13 +122,13 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const skyDot = useSkyline('hush')?.c.accent;   // no green under Skyline (vibeloop6 sweep): the online dot takes the Hush accent
   const r = faceR(size);
-  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <Ev motionKey="hush.online_dot" kind="pop" style={[s.dot, skyDot ? { backgroundColor: skyDot } : null] as any}><View /></Ev> : null}</View>;
+  if (uri) return <View style={{ width: size, height: size }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: r, borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }} accessibilityLabel={`${name} photo`} />{on ? <Ev motionKey="hush.online_dot" kind="pop" style={[s.dot, { backgroundColor: skyDot ?? noGreen('#2BD9A8') }] as any}><View /></Ev> : null}</View>;
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient colors={[hue(skyHue(h), 40, 58), hue(skyHue(h + 30), 36, 42)]} style={{ flex: 1, borderRadius: r, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2.5 : 0, borderColor: CC.teal }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.4 }}>{(name || '?').replace('@', '').slice(0, 1).toUpperCase()}</Text>
       </LinearGradient>
-      {on ? <Ev motionKey="hush.online_dot" kind="pop" style={[s.dot, skyDot ? { backgroundColor: skyDot } : null] as any}><View /></Ev> : null}
+      {on ? <Ev motionKey="hush.online_dot" kind="pop" style={[s.dot, { backgroundColor: skyDot ?? noGreen('#2BD9A8') }] as any}><View /></Ev> : null}
     </View>
   );
 }

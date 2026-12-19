@@ -1,4 +1,5 @@
 import { adButtonArt } from '../lib/adButton';
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { Seals } from './Seals';
@@ -253,7 +254,7 @@ function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; heig
 /** Text-ad templates (server TEXT_STYLES; same names as the Ads Manager website). */
 export const TEXT_LOOK: Record<string, { bg: string; fg: string; bar?: string }> = {
   classic: { bg: C.bg, fg: C.ink }, bold: { bg: '#111111', fg: '#ffffff' }, spotlight: { bg: '#6D28D9', fg: '#ffffff' }, minimal: { bg: 'transparent', fg: C.ink },
-  announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, bar: '#059669' }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
+  announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, get bar() { return noGreen('#059669'); } }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
 };
 const st = liveSheet(() => StyleSheet.create({
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, backgroundColor: 'rgba(0,0,0,.62)' },   // the label is readable on any picture
