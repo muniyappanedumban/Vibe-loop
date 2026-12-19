@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from app import main  # noqa: F401  loads every module
 from app.config_resolver import BASE
 from app.feature_registry import META
-from app.raji_commerce_switches import KEYS
+from app.raji_commerce_switches import KEYS, raji_need
 from app import feature_center as FC
 from app.db import SessionLocal
 from app import models as M
@@ -21,5 +21,5 @@ def test_off_refuses_on_server(client, admin):
         u = db.query(M.User).filter(M.User.role != "owner").first()
         if u is None: pytest.skip("no ordinary person in this database")
         for k in KEYS:
-            with pytest.raises(HTTPException) as e: FC.need(db, u, k)
-            assert e.value.status_code == 403
+            with pytest.raises(HTTPException) as e: raji_need(db, u, k)
+            assert e.value.status_code == 404

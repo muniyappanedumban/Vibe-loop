@@ -8,6 +8,14 @@ so OFF also refuses the request on the server.
 from .config_resolver import BASE
 from .feature_registry import META
 
+from fastapi import HTTPException
+
 KEYS = {"rajiShopping": "normal", "rajiJobs": "normal", "rajiSales": "normal", "rajiUpiOpen": "money", "rajiOrders": "normal"}
 for _k, _s in KEYS.items():
-    BASE["features"].setdefault(_k, False); META.setdefault(_k, ("rji", "vibeloop10", _s, ["rji"]))
+    BASE["features"].setdefault(_k, False); META.setdefault(_k, ("rji", "vibeloop10", _s, ["rji", "rajiHush"] if _k in ("rajiShopping", "rajiJobs", "rajiOrders") else ["rji"]))
+
+
+def raji_need(db, u, key: str) -> None:
+    """Like feature_center.need, but answers 404 like every other RAJI route when the part is off (vl10, 19 Dec)."""
+    from .feature_center import may
+    if not may(db, u, key): raise HTTPException(404, "Not available")
