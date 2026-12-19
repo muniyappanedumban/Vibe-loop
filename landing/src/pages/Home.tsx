@@ -49,7 +49,7 @@ export default function Home() {
         <svg className="orbit" viewBox="0 0 520 520" aria-hidden="true">
           <circle cx="200" cy="260" r="150" stroke="rgb(124 108 255 / 0.5)" />
           <circle cx="320" cy="260" r="150" stroke="rgb(43 217 168 / 0.35)" />
-          <circle cx="410" cy="150" r="10" fill="#d4ff3f" stroke="none" />
+          <circle cx="410" cy="150" r="10" fill="#ffb21e" stroke="none" />
         </svg>
         <div className="container hero__inner">
           <div>

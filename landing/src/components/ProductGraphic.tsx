@@ -19,20 +19,20 @@ export function ProductGraphic({ kind, label }: { kind: Graphic; label: string }
     <div className="pg" role="img" aria-label={label}>
       <svg viewBox="0 0 360 260" aria-hidden="true">
         <defs>
-          <linearGradient id="pg-line" x1="0" x2="1"><stop offset="0" stopColor="#5b4cf5" /><stop offset="1" stopColor="#2bd9a8" /></linearGradient>
+          <linearGradient id="pg-line" x1="0" x2="1"><stop offset="0" stopColor="#5b4cf5" /><stop offset="1" stopColor="#ff6a4d" /></linearGradient>
         </defs>
         {kind === 'people' && <>
           <path d="M60 130 C 120 40, 180 40, 180 130 S 240 220, 300 130" className="pg-path" />
           <Node x={60} y={130} icon="user" label="Friends" tone="#5b4cf5" />
-          <Node x={180} y={130} icon="user" label="You" tone="#0f5f6e" />
-          <Node x={300} y={130} icon="user" label="Everyone" tone="#2bd9a8" />
-          <circle r="7" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M60 130 C 120 40, 180 40, 180 130 S 240 220, 300 130')`, animationDuration: '4s' }} />
+          <Node x={180} y={130} icon="user" label="You" tone="#6a4dff" />
+          <Node x={300} y={130} icon="user" label="Everyone" tone="#ff6a4d" />
+          <circle r="7" fill="#ffb21e" className="pg-runner" style={{ offsetPath: `path('M60 130 C 120 40, 180 40, 180 130 S 240 220, 300 130')`, animationDuration: '4s' }} />
         </>}
         {kind === 'route' && <>
           <path d="M40 210 L110 210 L110 120 L220 120 L220 50 L320 50" className="pg-path" />
           <Node x={40} y={190} icon="user" label="Pickup" tone="#5b4cf5" />
-          <Node x={320} y={70} icon="pin" label="Post" tone="#2bd9a8" />
-          <circle r="8" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M40 210 L110 210 L110 120 L220 120 L220 50 L320 50')`, animationDuration: '5s' }} />
+          <Node x={320} y={70} icon="pin" label="Post" tone="#ff6a4d" />
+          <circle r="8" fill="#ffb21e" className="pg-runner" style={{ offsetPath: `path('M40 210 L110 210 L110 120 L220 120 L220 50 L320 50')`, animationDuration: '5s' }} />
           <g transform="translate(150 175)"><rect x="-58" y="-18" width="116" height="36" rx="18" className="pg-chip" /><text textAnchor="middle" y="5" className="pg-chip-t">Upfront fare</text></g>
         </>}
         {kind === 'kitchen' && <>
@@ -48,8 +48,8 @@ export function ProductGraphic({ kind, label }: { kind: Graphic; label: string }
         {kind === 'rider' && <>
           <path d="M50 200 C 110 200, 110 70, 180 70 S 250 200, 310 200" className="pg-path" />
           <Node x={50} y={185} icon="store" label="Pickup" tone="#5b4cf5" />
-          <Node x={310} y={185} icon="user" label="Post" tone="#2bd9a8" />
-          <circle r="8" fill="#d4ff3f" className="pg-runner" style={{ offsetPath: `path('M50 200 C 110 200, 110 70, 180 70 S 250 200, 310 200')`, animationDuration: '4.5s' }} />
+          <Node x={310} y={185} icon="user" label="Post" tone="#ff6a4d" />
+          <circle r="8" fill="#ffb21e" className="pg-runner" style={{ offsetPath: `path('M50 200 C 110 200, 110 70, 180 70 S 250 200, 310 200')`, animationDuration: '4.5s' }} />
           <g transform="translate(180 30)"><rect x="-70" y="-18" width="140" height="36" rx="18" className="pg-chip" /><text textAnchor="middle" y="5" className="pg-chip-t">Paid twice a week</text></g>
         </>}
         {kind === 'driver' && <>

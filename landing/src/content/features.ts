@@ -26,7 +26,7 @@ const S = (file: string, alt: string): Visual => ({ src: `/screens/${file}.jpg`,
 
 export const FEATURES: Feature[] = [
   {
-    slug: 'glow', name: 'Glow', icon: 'glow', tile: '#2bd9a8;--tile-ink:#0a0a0f',
+    slug: 'glow', name: 'Glow', icon: 'glow', tile: '#ff6a4d;--tile-ink:#0a0a0f',
     tagline: 'Be seen — on your terms.',
     summary: 'Glow is the public side of LoopVib. Share posts — photos, short videos, thoughts and polls — give cheers to what you love, become a follower of the people you like, and browse Find to discover new creators, #tags and local groups.',
     whoFor: 'Anyone who wants to share with friends, followers or the wider community.',
@@ -38,7 +38,7 @@ export const FEATURES: Feature[] = [
     faq: [{ q: 'Can I keep my Glow profile private?', a: 'Yes. With a private profile, only followers you approve can see your posts.' }],
   },
   {
-    slug: 'hush', name: 'Hush', icon: 'hush', tile: '#0f5f6e',
+    slug: 'hush', name: 'Hush', icon: 'hush', tile: '#6a4dff',
     tagline: 'The quiet side, for the people who matter.',
     summary: 'Hush is the private side of LoopVib: one-to-one and group chats, message requests, voice notes, photos, videos, files and one-to-one voice and video calls. It has its own space and its own tab bar, so private conversations stay apart from Glow.',
     whoFor: 'Friends, family and small groups who want to talk privately.',
@@ -103,7 +103,7 @@ export const FEATURES: Feature[] = [
     ],
   },
   {
-    slug: 'travel', name: 'Travel guide', icon: 'pin', tile: '#2bd9a8;--tile-ink:#0a0a0f', needs: 'travel',
+    slug: 'travel', name: 'Travel guide', icon: 'pin', tile: '#ff6a4d;--tile-ink:#0a0a0f', needs: 'travel',
     tagline: 'Plan the trip where your people already are.',
     summary: 'The Travel guide helps you plan a trip inside LoopVib. Pick a place in India and see an area guide, real places, official links for tickets and permits, and a day plan ordered by distance.',
     whoFor: 'Friends planning a weekend, families visiting a new town, and anyone who wants the practical facts before they set out.',
@@ -130,7 +130,7 @@ export const FEATURES: Feature[] = [
     related: ['hush', 'glow', 'moods'],
   },
   {
-    slug: 'moods', name: 'Moods', icon: 'moods', tile: '#d4ff3f;--tile-ink:#0a0a0f',
+    slug: 'moods', name: 'Moods', icon: 'moods', tile: '#ffb21e;--tile-ink:#0a0a0f',
     tagline: 'Let your group know what you\'re up to.',
     summary: 'Moods are quick status updates — a photo, a video, a line of text or just a feeling — for the people in your group. They disappear after 24 hours.',
     whoFor: 'Close friends who want an easy way to stay in touch.',
@@ -141,7 +141,7 @@ export const FEATURES: Feature[] = [
     related: ['hush', 'blinks'],
   },
   {
-    slug: 'vibe-studio', name: 'Create', icon: 'studio', tile: '#17171f;--tile-ink:#d4ff3f',
+    slug: 'vibe-studio', name: 'Create', icon: 'studio', tile: '#17171f;--tile-ink:#ffb21e',
     tagline: 'Where posts, stories and videos get made.',
     summary: 'Create is LoopVib\'s creation studio: shoot or pick media, add a Vibe Lens, give a video a one-tap Cinema Look, write a caption with #tags and @mentions, design festival posters in Festcraft, and save drafts to finish later.',
     whoFor: 'Everyone who posts, from first-timers to full-time creators.',
@@ -196,7 +196,7 @@ export const FEATURES: Feature[] = [
     related: ['glow', 'wellbeing'],
   },
   {
-    slug: 'personas', name: 'Facets', icon: 'persona', tile: '#ddf8ef;--tile-ink:#0f5f6e',
+    slug: 'personas', name: 'Facets', icon: 'persona', tile: '#fff1dc;--tile-ink:#6a4dff',
     tagline: 'One account, the right face for each audience.',
     summary: 'Facets let you show different profile details to different people: a public face for everyone, an inner-circle face for close friends, and a work face for people on your work list.',
     whoFor: 'People who want to keep friends, followers and work contacts apart without juggling accounts.',
@@ -238,7 +238,7 @@ export const FEATURES: Feature[] = [
     visuals: [], related: ['shop', 'lift', 'hush'],
   },
   {
-    slug: 'lift', name: 'Lift', icon: 'pin', tile: '#d4ff3f;--tile-ink:#0a0a0f', needs: 'lift',
+    slug: 'lift', name: 'Lift', icon: 'pin', tile: '#ffb21e;--tile-ink:#0a0a0f', needs: 'lift',
     tagline: 'Somebody is going your way.',
     summary: 'Lift brings together people who drive somewhere and people who need to get there: on a bike, in an auto or in a car. A person on the way can also bring a parcel.',
     whoFor: 'People who travel in the same direction, in town and between towns.',
@@ -248,7 +248,7 @@ export const FEATURES: Feature[] = [
     visuals: [], related: ['vibe-map', 'home-services', 'scam-shield'],
   },
   {
-    slug: 'vibe-map', name: 'VibeMap', icon: 'globe', tile: '#0f5f6e', needs: 'travelMap',
+    slug: 'vibe-map', name: 'VibeMap', icon: 'globe', tile: '#6a4dff', needs: 'travelMap',
     tagline: 'One map of India, inside LoopVib.',
     summary: 'VibeMap shows public places on a map without leaving the app. A place written on a post, an event or a shop can open on it, and a city can be kept on your phone for when there is no internet.',
     whoFor: 'Anyone who wants to find a place, at home or on a trip.',
@@ -298,7 +298,7 @@ export const FEATURES: Feature[] = [
     visuals: [], related: ['shared-board', 'hoods', 'hush'],
   },
   {
-    slug: 'pets', name: 'Pet Corner', icon: 'spark', tile: '#2bd9a8;--tile-ink:#0a0a0f', needs: 'petRoutine',
+    slug: 'pets', name: 'Pet Corner', icon: 'spark', tile: '#ff6a4d;--tile-ink:#0a0a0f', needs: 'petRoutine',
     tagline: 'Everything about your pet on one page.',
     summary: 'Keep walks, vaccines, grooming and tablets in one list, get a reminder when something is due, and ask family or friends to help with the care.',
     whoFor: 'People who live with a dog, a cat, a bird or another animal.',
@@ -328,7 +328,7 @@ export const FEATURES: Feature[] = [
     visuals: [], related: ['elder-mode', 'hush', 'wellbeing'],
   },
   {
-    slug: 'elder-mode', name: 'Elder Mode', icon: 'persona', tile: '#ddf8ef;--tile-ink:#0f5f6e', needs: 'elderMode',
+    slug: 'elder-mode', name: 'Elder Mode', icon: 'persona', tile: '#fff1dc;--tile-ink:#6a4dff', needs: 'elderMode',
     tagline: 'Four big buttons. That is all.',
     summary: 'Call, Messages, Photos and Help in large letters on one page. Nothing else is in the way.',
     whoFor: 'Parents and grandparents, and anyone who likes things simple.',
@@ -338,7 +338,7 @@ export const FEATURES: Feature[] = [
     visuals: [], related: ['scam-shield', 'hush', 'raji'],
   },
   {
-    slug: 'passport', name: 'LoopVib Passport', icon: 'user', tile: '#17171f;--tile-ink:#d4ff3f', needs: 'loopPassport',
+    slug: 'passport', name: 'LoopVib Passport', icon: 'user', tile: '#17171f;--tile-ink:#ffb21e', needs: 'loopPassport',
     tagline: 'One card for who you are here.',
     summary: 'One passport with pages for your profile, your store, and your rides with parcels. Choose one of three designs, in light, dark or glass.',
     whoFor: 'Creators, sellers, drivers and everyone who wants to introduce themselves once.',
