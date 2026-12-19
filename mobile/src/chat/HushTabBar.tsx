@@ -48,7 +48,7 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
       {HUSH_TABS.map(t => { const on = t.key === current.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
           <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />
-          <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
           {t.key === 'chats' && unread ? <View style={st.dot} /> : null}
         </Pressable>); })}
       <RajiRailItem navigation={navigation} />

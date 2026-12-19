@@ -56,7 +56,7 @@ export function DeskPage({ navigation, wide, children }: { /** a chat: the list 
         {items.map(([label, icon, on]) => (
           <Pressable key={icon} onPress={on} accessibilityRole="button" accessibilityLabel={label} style={{ width: 84, paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', gap: 4 }}>
             <ChatIcon name={icon} size={22} color={C.inkSoft} />
-            <Text numberOfLines={1} style={[T.small, { fontSize: vfs(11) }]}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.small, { fontSize: vfs(11) }]}>{label}</Text>
           </Pressable>))}
         <RajiRailItem navigation={navigation} />
       </View>

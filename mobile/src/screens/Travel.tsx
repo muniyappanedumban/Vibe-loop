@@ -26,7 +26,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
   const c = light ? '#fff' : C.violet;
   return <Pressable onPress={() => navigation.navigate('TravelPlace', { post: p.id, name: p.place })} accessibilityRole="button" accessibilityLabel={`About ${p.place} and what is near`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: light ? 0 : 14, marginTop: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.sm, backgroundColor: light ? 'rgba(0,0,0,0.4)' : C.violet + '12' }}>
-    <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
+    <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
 }
 
 export function TravelPlace({ navigation, route }: any) {

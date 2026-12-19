@@ -68,7 +68,7 @@ export function AllAnswers({ chain, onPlay, onAdd }: { chain: { rootId: string; 
   return <Screen><Header title={first?.text || $t("app.components.StoryMore.add_yours", "Add yours")} sub={`${$t("app.components.StoryMore.started_by", "Started by")} ${first?.by === 'me' ? $t("app.components.StoryMore.you_small", "you") : first?.user?.name ?? ''}`} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{chain.frames.map((f, i) => <Pressable key={f.id} onPress={() => onPlay(i)} accessibilityRole="button" accessibilityLabel={`${f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name ?? ''}, ${i + 1}`} style={{ width: '31.5%' }}>
       <Media uri={isVideoUrl(f.mediaUrl) ? null : showUrl(f.mediaUrl)} hue={f.hue ?? 230} lens={lensOf(f)} h={150} radius={14}>{isVideoUrl(f.mediaUrl) || !f.mediaUrl ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: vsp(8) }}>{f.mediaUrl ? <Icon name="play" size={24} color="#fff" /> : <Text style={[white, { fontWeight: '700', textAlign: 'center' }]} numberOfLines={4}>{f.text}</Text>}</View> : null}</Media>
-      <Text style={[T.small, { marginTop: 4 }]} numberOfLines={1}>{f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name}</Text></Pressable>)}</View>
+      <Text style={[T.small, { marginTop: 4 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.by === 'me' ? $t("app.components.StoryMore.you", "You") : f.user?.name}</Text></Pressable>)}</View>
     {chain.open ? <Btn icon="camera" title={$t("app.components.StoryMore.add_yours", "Add yours")} onPress={onAdd} /> : <Text style={T.small}>{$t("app.components.StoryMore.ended", "Nobody can add to this any more.")}</Text>}</Screen>;
 }
 

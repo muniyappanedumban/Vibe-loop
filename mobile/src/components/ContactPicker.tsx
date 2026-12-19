@@ -39,7 +39,7 @@ export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** 
     return <View style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
       <Pressable onPress={() => setTicks(t => tick(t, c))} accessibilityRole="checkbox" accessibilityState={{ checked: full ? true : had.length ? 'mixed' : false }} accessibilityLabel={`${c.name}, ${c.numbers.map(showNumber).join(', ')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: vsp(8) }}>
         <Avatar name={c.name} size={42} hue={(c.name.charCodeAt(0) * 37) % 360} />
-        <View style={{ flex: 1 }}><Text numberOfLines={1} style={T.h3}>{c.name}</Text><Text numberOfLines={1} style={T.small}>{many ? $t(K + 'numbers_n', '{n} numbers').replace('{n}', String(c.numbers.length)) : showNumber(c.numbers[0])}</Text></View>
+        <View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.h3}>{c.name}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.small}>{many ? $t(K + 'numbers_n', '{n} numbers').replace('{n}', String(c.numbers.length)) : showNumber(c.numbers[0])}</Text></View>
         <Box on={full} some={had.length > 0 && !full} />
       </Pressable>
       {many && had.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: vsp(54), paddingBottom: vsp(10) }}>{c.numbers.map(n => { const on = had.includes(n);

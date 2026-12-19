@@ -72,7 +72,7 @@ function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () 
           style={{ width: inSheet ? undefined : 210, padding: vsp(12), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {Tile(it, i, 44)}
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
           </View>
           <Text style={{ marginTop: 8, color: C.violet, fontWeight: '700' }}>{label(it)}</Text>
         </Pressable>))}

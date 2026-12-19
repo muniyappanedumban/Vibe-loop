@@ -101,7 +101,7 @@ export function PartyTalk({ convId, me, muted, says }: { convId: string; me: str
     {!says.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'chat_note', 'Only people in this party see it. It is gone when you close the party.')}</Text> : null}
     {says.slice(-30).map(s => { const mine = s.userId === me; return <Pressable key={s.id} accessibilityRole="button" accessibilityHint={$t(K + 'reply_hint', 'Tap to reply')} onPress={() => setRe(s)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginTop: S.sm, padding: S.sm, borderRadius: R.md, backgroundColor: mine ? C.violetSoft : C.line, borderWidth: 1, borderColor: C.line }}>
       {!mine ? <Text style={[T.small, { fontWeight: '800' }]}>{s.name}</Text> : null}
-      {s.re ? <Text style={T.small} numberOfLines={1}>{`${s.re.name}: ${s.re.text}`}</Text> : null}<Text style={T.body}>{s.text}</Text></Pressable>; })}
+      {s.re ? <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{`${s.re.name}: ${s.re.text}`}</Text> : null}<Text style={T.body}>{s.text}</Text></Pressable>; })}
     {re ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm }}><Text style={[T.small, { flex: 1 }]} numberOfLines={1}>{$t(K + 'reply_to', 'Reply to {name}').replace('{name}', re.name)}</Text><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setRe(null)} /></View> : null}
     {muted ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'you_muted', 'The host has muted you in this party.')}</Text>
       : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'write', 'Message the party')} value={txt} onChangeText={setTxt} maxLength={500} onSubmitEditing={send} returnKeyType="send" />

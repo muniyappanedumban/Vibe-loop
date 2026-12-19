@@ -204,7 +204,7 @@ export function HushPrivacy({ navigation }: any) {
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
         {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(6) }}>
-          <Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
+          <Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? 'Not changed. Please try again.', true))} /></View>)}
       </CCard> : null}
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

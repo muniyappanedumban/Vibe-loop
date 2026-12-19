@@ -38,7 +38,7 @@ function SixBar({ kind, items, accent }: DesignBar) {
   const tab = (it: TabItem, on: string, off: string, extra?: object) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={[s.tab, extra, it.focused && { backgroundColor: on }]}>
       {ico(it, it.focused ? (kind === 'tiles' ? '#12180A' : '#fff') : off, it.focused ? 2.2 : 1.9)}
-      {kind !== 'tiles' && it.focused ? <Text style={s.lbl} numberOfLines={1}>{it.label}</Text> : null}
+      {kind !== 'tiles' && it.focused ? <Text style={s.lbl} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{it.label}</Text> : null}
     </Pressable>
   );
   // R110, vibeloop4's three. Saffron: a square edge-to-edge strip, labels always, a saffron bar over the chosen tab.

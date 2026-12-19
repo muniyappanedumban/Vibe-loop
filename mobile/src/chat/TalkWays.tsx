@@ -24,6 +24,6 @@ export function TalkTogether({ msgs, onOpen }: { msgs: Msg[]; onOpen: () => void
   const parts = [n.photos ? (n.photos === 1 ? $t(K + 'one_photo', '1 photo') : $t(K + 'n_photos', '{n} photos').replace('{n}', String(n.photos))) : '', n.plans ? (n.plans === 1 ? $t(K + 'one_plan', '1 plan') : $t(K + 'n_plans', '{n} plans').replace('{n}', String(n.plans))) : '', n.links ? (n.links === 1 ? $t(K + 'one_link', '1 link') : $t(K + 'n_links', '{n} links').replace('{n}', String(n.links))) : ''].filter(Boolean);
   if (!parts.length) return null;
   return <Pressable onPress={onOpen} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: vsp(12), paddingVertical: vsp(6), marginBottom: 6, borderRadius: 16, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line }}>
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', color: CC.ink }}>{word('together', 'Tagged')}</Text><Text style={ct.small} numberOfLines={1}>{$t(K + 'lately', 'Lately:')} {parts.join(', ')}</Text></View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '800', color: CC.ink }}>{word('together', 'Tagged')}</Text><Text style={ct.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{$t(K + 'lately', 'Lately:')} {parts.join(', ')}</Text></View>
     <Text style={{ fontWeight: '800', color: CC.teal }}>{$t(K + 'open', 'Open')}</Text></Pressable>;
 }

@@ -30,7 +30,7 @@ export function ShopStores({ navigation }: any) {
   return <Screen><Header title={title} sub={$t(K + 'mine_sub', 'Your LoopVib ID opens them. No second account.')} />
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !l.v.items.length ? $t(K + 'none', 'You have no store yet. It takes a few questions.') : null} />
     {l.v?.items.length ? <Card>{l.v.items.map(s => <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name}, ${STATE(s.state, s.open)}`} onPress={() => navigation.navigate(s.state === 'draft' || s.state === 'refused' ? 'ShopStoreOpen' : 'ShopStoreHome', { id: s.id })} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 68, paddingVertical: S.sm }}>
-      <Pic uri={s.logo} size={46} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={1}>{s.name}</Text><Text style={T.small} numberOfLines={1}>{[s.town, s.role !== 'owner' ? ROLE(s.role) : ''].filter(Boolean).join(', ') || s.address}</Text></View><Tag label={STATE(s.state, s.open)} /></Pressable>)}</Card> : null}
+      <Pic uri={s.logo} size={46} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{s.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{[s.town, s.role !== 'owner' ? ROLE(s.role) : ''].filter(Boolean).join(', ') || s.address}</Text></View><Tag label={STATE(s.state, s.open)} /></Pressable>)}</Card> : null}
     {on ? <Btn style={{ marginTop: S.md }} icon="plus" title={$t(K + 'open_one', 'Open a store')} onPress={() => navigation.navigate('ShopStoreOpen')} /> : null}
   </Screen>;
 }

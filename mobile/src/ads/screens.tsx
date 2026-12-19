@@ -127,7 +127,7 @@ export function CampaignsScreen() {
       {campaigns.data?.map(c => (
         <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, open`}><Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>
+            <Text style={[T.h3, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}</Text>
             <StatusTag status={statusOf(c)} />
           </View>
           <Text style={T.small}>Budget {rupees(c.budget)} · Spent {rupees(c.spent)}</Text>

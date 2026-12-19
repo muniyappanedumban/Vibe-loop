@@ -124,6 +124,6 @@ export function PollPics({ options, pics, onChange, onError }: { options: string
   return <View style={{ marginVertical: S.sm }}><Text style={ct.small}>{$t('app.screens.SocialMore.poll_pics', "Pictures for the choices (optional)")}</Text>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingTop: S.xs }}>{options.slice(0, 6).map((o, i) => <Pressable key={`${o}${i}`} onPress={() => { add(o); }} accessibilityRole="button" accessibilityLabel={(pics[o] ? $t('app.screens.SocialMore.pic_off', "Remove the picture of {c}") : $t('app.screens.SocialMore.pic_add', "Add a picture to {c}")).replace('{c}', o)} style={{ width: 76, alignItems: 'center' }}>
       <View style={{ width: 64, height: 64, borderRadius: R.md, overflow: 'hidden', backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>{pics[o] && near[o] ? <Image source={{ uri: near[o] }} style={{ width: 64, height: 64 }} /> : <Icon name={busy === o ? 'clock' : 'plus'} size={20} color={CC.teal} />}</View>
-      <Text style={ct.tiny} numberOfLines={1}>{o}</Text></Pressable>)}</ScrollView></View>;
+      <Text style={ct.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{o}</Text></Pressable>)}</ScrollView></View>;
 }
 export const PollPic = ({ url, label }: { url: string; label: string }) => <Image source={{ uri: abs(url) }} style={{ width: 52, height: 52, borderRadius: R.sm, backgroundColor: CC.line }} accessibilityLabel={label} />;

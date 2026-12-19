@@ -48,7 +48,7 @@ export function CreateHub({ navigation }: any) {
         {st.loops.slice(0, 4).map(l => (
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm, padding: S.sm }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
             <Text style={{ fontWeight: '700', fontSize: vfs(16), color: C.ink }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
@@ -179,7 +179,7 @@ export function Editor({ navigation }: any) {
               <View key={tr} style={{ height: 44, marginBottom: S.xs }}>
                 {st.clips.filter(c => c.track === tr).map(c => (
                   <Pressable key={c.id} {...(dragOn && sel === c.id ? mover.panHandlers : {})} onPress={() => setSel(c.id)} accessibilityRole="button" accessibilityLabel={`Select clip ${c.label}`} accessibilityState={{ selected: sel === c.id }} style={[s.clip, { left: c.start * PX + (drag?.id === c.id ? drag.dx : 0), width: Math.max(44, (c.len / c.speed) * PX - 2), backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
-                    <Text numberOfLines={1} style={{ fontSize: vfs(11), fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
+                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(11), fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
                   </Pressable>
                 ))}
               </View>

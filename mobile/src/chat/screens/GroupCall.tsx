@@ -258,7 +258,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: line ? undefined : skylineOn() ? '#0C0E24' : '#0B1F24', paddingTop: vsp(56) }}>
       {onMini && phase !== 'ring' ? <View style={{ position: 'absolute', left: 14, top: 50, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.make_small', 'Make the call small')} onPress={onMini} style={gs.top}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
       {addOn && phase === 'in' ? <View style={{ position: 'absolute', right: 14, top: 50, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallPeople.people', 'People on the call')}, ${people.length}${room?.host && room.waiting?.length ? `, ${room.waiting.length} ${$t('app.chat.CallPeople.waiting_n', 'waiting')}` : ''}`} onPress={() => setSheet(s => (s ? null : 'people'))} style={gs.top}><ChatIcon name="friends" size={24} color="#fff" />{room?.host && room.waiting?.length ? <View style={gs.dot} /> : null}</Pressable></View> : null}
-      <Text style={[gs.title, (onMini || addOn) && { marginHorizontal: 56 }]} numberOfLines={1}>{name}</Text>
+      <Text style={[gs.title, (onMini || addOn) && { marginHorizontal: 56 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
       </Text></Ev></Ev></Ev>
@@ -303,7 +303,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
           {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? 'Someone'} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
             <Pressable onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
           {others.map(x => { const pr = room.perms?.[x.id] ?? { mic: true, cam: true, screen: false };
-            return <View key={x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1}>{x.name}</Text>
+            return <View key={x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text>
               <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { mic: !pr.mic })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.mic ? 'Mute' : 'Allow mic'}</Text></Pressable>
               {media === 'video' ? <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { cam: !pr.cam })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.cam ? 'Camera off' : 'Allow camera'}</Text></Pressable> : null}
               <Pressable onPress={() => hostDo('PUT', `/perms/${x.id}`, { screen: !pr.screen })} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{pr.screen ? 'Stop screen' : 'Allow screen'}</Text></Pressable>

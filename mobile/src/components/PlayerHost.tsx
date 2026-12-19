@@ -116,7 +116,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   if (!open) return inFull(route) ? null : <View style={[st.mini, chat ? { top: safe.top + 64 } : { bottom: safe.bottom + 84 }, { backgroundColor: C.surface, borderColor: C.line }]}>
     <Pressable onPress={() => set({ open: true })} accessibilityRole="button" accessibilityLabel={L.open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
       <View style={[st.pic, chat && { width: 128, height: 76 }]}>{it.kind === 'video' ? <VideoView player={player} style={st.whole} nativeControls={false} contentFit="cover" /> : <Icon name="wave" size={22} color="#fff" />}</View>
-      <View style={{ flex: 1 }}><Text numberOfLines={1} style={[T.body, { fontWeight: '700' }]}>{it.title || $t(K + 'untitled', 'Video')}</Text><Text style={T.small}>{clock(t)}{len ? ' / ' + clock(len) : ''}</Text></View></Pressable>
+      <View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.body, { fontWeight: '700' }]}>{it.title || $t(K + 'untitled', 'Video')}</Text><Text style={T.small}>{clock(t)}{len ? ' / ' + clock(len) : ''}</Text></View></Pressable>
     <Round name={playing ? 'pause' : 'play'} label={playing ? L.pause : L.play} color={C.ink} onPress={() => set({ playing: !playing })} /><Round name="close" label={L.close} color={C.ink} onPress={end} />
   </View>;
 
@@ -156,7 +156,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
-        {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
+        {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}
     </View>
   </MoModal>;

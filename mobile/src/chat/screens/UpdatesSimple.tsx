@@ -48,7 +48,7 @@ export default function UpdatesSimple({ navigation }: any) {
         {others.map(s => { const by = s.by as CUser; return (
           <Pressable key={s.id} onPress={() => view(s)} accessibilityRole="button" accessibilityLabel={`${by.name}, ${when(s.at)}`} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 64, borderTopWidth: 1, borderTopColor: CC.line }}>
             <Face name={by.name} h={by.hue} ring />
-            <View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{by.name}</Text><Text style={ct.small}>{when(s.at)}</Text></View>
+            <View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{by.name}</Text><Text style={ct.small}>{when(s.at)}</Text></View>
           </Pressable>); })}
         {!others.length ? <Text style={[ct.small, { paddingVertical: S.md }]}>{$t(K + 'none', 'When your contacts share a Mood, it shows here for a day.')}</Text> : null}
       </CCard>

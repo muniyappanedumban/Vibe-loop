@@ -141,7 +141,7 @@ export function GetStarted({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Avatar name={x.user.name} hue={x.user.hue ?? 260} size={44} uri={abs(x.user.avatar)} />
                 <View style={{ flex: 1 }}>
-                  <Text style={T.h3} numberOfLines={1}>{x.user.name}</Text>
+                  <Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.user.name}</Text>
                   <Text style={T.small} numberOfLines={1}>@{x.user.handle.replace(/^@/, '')}{x.private ? ' · private' : ''}</Text>
                   <Text style={[T.small, { color: C.inkSoft }]} numberOfLines={1}>{x.reason}</Text>
                 </View>

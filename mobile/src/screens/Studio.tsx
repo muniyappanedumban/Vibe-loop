@@ -568,7 +568,7 @@ export function NewPost({ navigation, route }: any) {
             {(catRow ?? lenses).filter(l => offeredFor(l.key, local?.kind)).map(l => (
               <Pressable key={l.key} onPress={() => { setLens(l.key); setPower(1); }} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
                 <Ev motionKey="glow.lens_pick" kind="pop" when={lens === l.key} trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Ev>
-                <Text style={[T.small, { fontSize: vfs(10), marginTop: S.xs, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
+                <Text style={[T.small, { fontSize: vfs(10), marginTop: S.xs, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>
           {looks && lens !== 'none' && local && !(first && local.kind !== 'video' && !isNoEdit(first.edit)) ? <View style={{ marginTop: S.sm }}><Text style={T.small}>{$t("app.screens.Studio.how_strong", "How strong")}</Text>

@@ -43,7 +43,7 @@ export function MapPreview({ lat, lng, name, h = 150, zoom = 14 }: { lat: number
         : uri === undefined ? <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={C.violet} /></View>
         : <View style={{ height: Math.min(h, 84), flexDirection: 'row', alignItems: 'center', paddingHorizontal: S.lg, gap: S.md }}>
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }}><Icon name="pin" size={20} color={C.violet} /></View>
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{name}</Text><Text style={T.small}>{lat != null ? inApp ? $t("app.components.OnMap.see", "See on VibeMap") : 'Tap to open in your maps app' : 'Location name only'}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text><Text style={T.small}>{lat != null ? inApp ? $t("app.components.OnMap.see", "See on VibeMap") : 'Tap to open in your maps app' : 'Location name only'}</Text></View>
           </View>}
     </Pressable>
   );
@@ -107,7 +107,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
               <Pressable key={(h.placeId ?? '') + h.name} onPress={() => setSel({ place: h.name, lat: h.lat, lng: h.lng, approximate: h.source !== 'google' })} accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: sel?.place === h.name ? C.violetSoft : C.surface, borderRadius: R.lg, padding: S.md }}>
                 <Icon name="pin" size={18} color={C.violet} />
-                <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1}>{h.address}</Text> : null}</View>
+                <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.address}</Text> : null}</View>
                 {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON LOOPVIB")} /> : null}
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (

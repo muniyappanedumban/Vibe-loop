@@ -81,7 +81,7 @@ function StoryCardB({ userHandle, navigation }: any) {
   if (!u?.id) return null;
   return <Pressable accessibilityRole="button" accessibilityLabel={`Open ${u.name || u.handle}'s profile`} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} style={{ alignItems: 'center', marginBottom: 8, width: 72 }}>
     <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>{(u.name || '?')[0]}</Text></View>
-    <Text style={T.small} numberOfLines={1}>{u.handle}</Text></Pressable>;
+    <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{u.handle}</Text></Pressable>;
 }
 // No brand or job screen is registered yet, so these two show the facts and can't be tapped.
 function BusinessCardB({ brandId }: any) {

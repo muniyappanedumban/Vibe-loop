@@ -130,7 +130,7 @@ export default function CreatorHub({ navigation }: any) {
         {st.notices.filter(n => n.kind === 'approval' && !n.read).slice(0, 2).map(n => (
           <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); if (n.route) openNotice(navigation, n as any); }}>
             <View style={[s.pendIcon, { backgroundColor: C.violetSoft }]}><Icon name="fingerprint" color={C.violet} /></View>
-            <View style={{ flex: 1 }}><Text style={T.h3}>{n.title}</Text><Text style={T.small} numberOfLines={1}>{n.body}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3}>{n.title}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{n.body}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>
         ))}
