@@ -17,7 +17,7 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
-import { t as $t, useConfig, useSwitch } from '../../lib/config';
+import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
 import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
 import { shop, usePart } from '../../shop/api';
@@ -64,6 +64,7 @@ export function ShopOrder({ route, navigation }: any) {
   const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
+  const shareOn = useFeature('trackLinks');
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
@@ -85,6 +86,7 @@ export function ShopOrder({ route, navigation }: any) {
       <View style={[wrap, gap]}>
         {p.service === 'courier' && !LEFT.includes(p.state) && has('ShopSend') ? <Chip icon="send" label={$t('app.shop.where_parcel', 'Where is it?')} onPress={() => navigation.navigate('ShopSend', { id: p.id })} /> : null}
         {p.driver && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="pin" label={$t('app.shop.on_map', 'See it on the map')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
+        {shareOn && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="send" label={$t('app.shop.share_track', 'Share tracking')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
         {p.canCancel ? <Chip icon="close" label={$t("app.screens.shop.Orders.cancel", "Cancel")} onPress={() => cancel(p)} /> : null}
         {p.canReport ? <Chip icon="flag" label={$t("app.screens.shop.Orders.something_wrong", "Something wrong?")} onPress={() => navigation.navigate('ShopProblem', { id, part: p.id, name: p.lines.map(l => l.name).join(', '), lines: p.lines.map(l => ({ id: l.id, name: l.name })) })} /> : null}
         {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id })} /> : null}

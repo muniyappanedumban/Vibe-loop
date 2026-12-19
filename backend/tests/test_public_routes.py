@@ -56,6 +56,7 @@ PUBLIC = {
     "GET /text-styles/files/{key}.ttf",      # the bundled open-licence fonts, the same file for everybody; never a person's own font
     "GET /_site/ad-library",      # gap L1552: the public Ad Library page, not found while off
     "GET /_site/b/{oid}",
+    "GET /_site/b/{oid}/ad/{cid}",      # a running campaign's website page (business_site.py, 2173b31da): bizWebPage + adsManager OFF = not found; only staff-approved, running, not adults-only ads of a public business; noindex
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/c/{name}",

@@ -28,6 +28,7 @@ import { GamesDesk } from './pages/GamesDesk';
 import { LearnRouteDesk } from './pages/LearnRouteDesk';
 import { ExperimentLog } from './pages/ExperimentLog';
 import { ShopDelivery } from './pages/ShopDelivery';
+import { ShopDispatch } from './pages/ShopDispatch';
 import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
@@ -340,6 +341,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['learnroute', 'Learn Route'],
   ['explog', 'Experiment Log'],
   ['shopdelivery', 'Shop Delivery'],
+  ['shopdispatch', 'Dispatch Desk'],
   ['shop', 'Shop'],
   ['earlyaccess', 'Early Access'],
   ['reach', 'Vibe Reach'],
@@ -3129,6 +3131,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   learnroute: LearnRouteDesk,
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
+  shopdispatch: ShopDispatch,
   shop: ShopDesk,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
