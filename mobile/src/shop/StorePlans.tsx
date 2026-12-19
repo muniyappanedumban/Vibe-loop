@@ -9,6 +9,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
 import { usePayShown } from '../lib/payShown';
+import { VerifyCard } from '../components/VerifyCard';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { Frame, Wait, failed, useLoad, wrap } from './storeKit';
@@ -52,6 +53,8 @@ function Plans({ side, storeId }: { side: 'store' | 'driver'; storeId: string })
   };
   const closed = () => { const was = now?.id, until = now?.until; setPay(null); keep.plans(side, storeId).then(x => { l.set(x); if (x.now && (x.now.id !== was || x.now.until !== until)) { keys.current = {}; setOpen(null); } }).catch(() => {}); lv.load(); };
   return <><Wait v={v} err={l.err} load={l.load} />{v ? <>
+    {sold ? (() => { const open1 = v.items.map(o => o.cost.lines.filter(x => ['first', 'checking', 'opening'].includes(x.kind) && !x.notSet).reduce((t, x) => t + x.gross, 0)).find(n => n > 0) ?? 0;
+      return open1 && !now ? <View style={{ marginBottom: S.md }}><VerifyCard kind={side} amount={open1} /></View> : null; })() : null}
     {v.mayOpen ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'p_first', 'One thing first')}</Text><Text style={[T.body, { marginTop: 4 }]}>{v.mayOpen}</Text></Card> : null}
     <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm }}><Text style={[T.h2, { flex: 1 }]}>{now ? now.name : $t(K + 'plan_none', 'No plan yet')}</Text>{now ? <Tag label={STATE(now.state)} color={now.state === 'grace' ? C.warn : undefined} /> : null}</View>
       {now ? <Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'p_until', 'Until {d}').replace('{d}', day(now.until))}</Text> : null}

@@ -1379,6 +1379,7 @@ from . import routes_schedule; app.include_router(routes_schedule.router)  # mul
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
 from . import join_fee as _join_fee; app.include_router(_join_fee.router)  # the joining fee (OFF)
+from . import verify_text as _verify_text; app.include_router(_verify_text.router)  # words of each verification amount
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import media_costs; app.include_router(media_costs.router)  # what photos, videos and calls would cost a month (mediaCostModel OFF)
