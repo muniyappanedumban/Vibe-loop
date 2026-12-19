@@ -7,7 +7,7 @@
                    person); the ad reaches adults with personalised ads on who share one, and not the list's own people.
   adsRetarget      people who opened the business's shop from its ads or watched its video ads, in the last N days (admin's maximum).
                    Only people with personalised ads on (opt-out respected); never in a Hush place.
-  adsAvoidPlaces   places a business never wants its ad in, and topics (kept; used where a slot knows its topic).
+  adsAvoidPlaces   places and topics a business never wants its ad next to; the feed sends the post just before the ad (near) and the slot reads its topic.
 The website sales tag already exists: the pixel and the conversions API in routes_ad_measure.py (features.adsManager)."""
 import hashlib
 import re
@@ -106,7 +106,10 @@ def clean(db: Session | None, who: M.User | None, t: dict) -> None:
         _need(db, who, "adsAvoidPlaces"); s = t["safety"]
         if not isinstance(s, dict) or set(s) - {"places", "topics"}: raise HTTPException(400, "safety: {places, topics}")
         if any(p not in PLACEMENTS for p in s.get("places") or []): raise HTTPException(400, "Pick places from the list")
-        t["safety"] = {"places": sorted(set(s.get("places") or [])), "topics": sorted({str(x).lower()[:40] for x in s.get("topics") or []})[:20]}
+        from .routes_onboarding import INTERESTS
+        known = {i.lower() for i in INTERESTS}; topics = {str(x).strip().lower() for x in s.get("topics") or []}
+        if topics - known: raise HTTPException(400, f"Pick topics from this list: {', '.join(INTERESTS)}")
+        t["safety"] = {"places": sorted(set(s.get("places") or [])), "topics": sorted(topics)[:20]}
     if "reach" in t:
         r = t["reach"]; kind = r.get("kind") if isinstance(r, dict) else None; k = cfg(db)
         if kind == "list":

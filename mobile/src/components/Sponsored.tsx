@@ -61,7 +61,8 @@ const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent
 const FRESH_MS = 50 * 60_000;
 
 /** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
-export function useAd(place: Place) {
+/** near: the post shown just before the ad; the server reads its topic so a business's "never next to" topics are kept (ads_reach). */
+export function useAd(place: Place, near?: string) {
   const on = useMoney('ads', null); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null); const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!ad) return; const at = Date.now();
@@ -71,9 +72,9 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${near ? `&near=${encodeURIComponent(near)}` : ''}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
-  }, [on, mod, place, again]);
+  }, [on, mod, place, again, near]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
 }
 
@@ -173,11 +174,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 }
 
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
-export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' | 'settings' }) {
+export function SponsoredCard({ place, near }: { place: 'feed' | 'explore' | 'search' | 'settings'; near?: string }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
   const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
-  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
+  const ad0 = useAd(place, near); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   const fold = useLeave('both.moment_adsloc_36'); const away = () => { fold.leave('ad', () => setGone(true)); };
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats

@@ -39,6 +39,10 @@ def test_slot_rules():
         u = SimpleNamespace(id="u1"); now = M.now_ms()
         c = SimpleNamespace(targeting={"safety": {"places": ["feed"], "topics": []}}, advertiser_id="a1")
         assert R.allows(db, u, c, "feed", now) is False
+        t = SimpleNamespace(targeting={"safety": {"places": [], "topics": ["food"]}}, advertiser_id="a1")
+        db.info["slot_topic"] = "food"; assert R.allows(db, u, t, "explore", now) is False      # never next to a post on that topic
+        db.info["slot_topic"] = "travel"; assert R.allows(db, u, t, "explore", now) is True
+        db.info.pop("slot_topic")
         if HUSH_PLACEMENTS:
             c2 = SimpleNamespace(targeting={"reach": {"kind": "retarget", "who": ["shop"], "days": 7}}, advertiser_id="a1")
             assert R.allows(db, u, c2, sorted(HUSH_PLACEMENTS)[0], now) is False      # never in Hush
