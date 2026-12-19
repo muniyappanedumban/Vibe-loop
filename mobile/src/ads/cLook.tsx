@@ -1,6 +1,7 @@
 // The approved C look of Ads Manager (owner 19 Dec, "DESIGN APPROVED"): a gradient money header, a warm step rail,
 // a budget dial and a floating dock. Only looks: every number comes from the server and every button opens a page that was already there.
-import { vfs, vsp } from '../theme/tokens';
+import { vfs, vsp, LOOK } from '../theme/tokens';
+import { useFeature } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,6 +16,14 @@ const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
 
 /** The gradient header: a big number and up to three small cards under it. */
 export function CHero({ label, value, sub, kpis = [] }: { label: string; value: string; sub?: string; kpis?: { label: string; value: string }[] }) {
+  if (useFeature('lookCompact')) return <View style={{ backgroundColor: C.surface, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, padding: LOOK.cardPad, marginBottom: 12 }}>
+    <Text style={[T.small, { color: C.inkSoft }]}>{label}</Text>
+    <Text accessibilityRole="header" style={{ color: '#2F6BFF', fontSize: vfs(26), fontWeight: '800', letterSpacing: -0.5 }} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    {sub ? <Text style={{ color: '#6A4DFF', fontWeight: '700', fontSize: vfs(12), marginTop: 2 }}>{sub}</Text> : null}
+    {kpis.length ? <View style={{ flexDirection: 'row', gap: LOOK.rowGap, marginTop: LOOK.rowGap }}>{kpis.slice(0, 3).map(k =>
+      <View key={k.label} style={{ flex: 1, backgroundColor: LOOK.page, borderRadius: 12, padding: 8 }}>
+        <Text style={[T.tiny, { color: C.inkSoft }]} numberOfLines={1}>{k.label}</Text><Text style={{ color: C.ink, fontSize: vfs(15), fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text></View>)}</View> : null}
+  </View>;      // 19 Dec compact look (lookCompact OFF = the warm hero below)
   return <View style={{ marginBottom: kpis.length ? 8 : 16 }}>
     <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: vsp(14), paddingBottom: kpis.length ? 40 : 22 }}>
       <Text style={[T.small, { color: '#fff', opacity: 0.85 }]}>{label}</Text>

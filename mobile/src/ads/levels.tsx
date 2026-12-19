@@ -2,7 +2,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { S, T, C } from '../theme/tokens';
-import { Btn, Card, Chip, Field, LoadState, Row, Segmented, Toggle } from '../components/UI';
+import { Btn, Chip, Field, LoadState, Row, Segmented, Toggle } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { Icon, type IconName } from '../components/Icon';
 import { LocationPicker } from '../components/LocationPicker';
 import { RadiusPick } from '../components/RadiusMap';

@@ -22,3 +22,5 @@ createRoot(document.getElementById('root')!).render(
 
 // The same server switch turns on the Skyline look of this panel (index.css, :root[data-skyline]); off or offline keeps the earlier look.
 void startPlainNames(API_URL).then(on => { if (on) document.documentElement.dataset.skyline = '1' })
+// 19 Dec compact look (features.lookCompact, OFF): smaller admin cards; nothing changes while the switch is off or the server can't be reached.
+void fetch(`${API_URL}/app-config`).then(r => (r.ok ? r.json() : null)).then(c => { if (c?.features?.lookCompact === true) document.documentElement.dataset.compact = '1' }).catch(() => {})

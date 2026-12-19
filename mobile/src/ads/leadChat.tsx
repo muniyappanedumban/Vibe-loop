@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Btn, Card } from '../components/UI';
+import { Btn } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { moduleCall, ApiError } from '../lib/api';
 const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import { useConfig } from '../lib/config';
