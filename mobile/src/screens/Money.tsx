@@ -29,7 +29,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar
 import { ProfileHero } from '../components/ProfileHero';
 import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { GetStartedCard } from './GetStarted';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { useStore, balanceOf } from '../store/useStore';
 import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
@@ -114,11 +114,11 @@ export function Profile({ navigation }: any) {
           {sky ? <SkylineButtons sky={sky} primary={$t("app.screens.Money.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile')}
             secondary={$t("app.screens.Money.share", "Share")} onSecondary={() => (shareCardOn ? setShowShare(v => !v) : navigation.navigate('MyCode'))} />
             : <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1, minWidth: tight ? 92 : undefined }} onPress={() => navigation.navigate('EditProfile')} />}
-          {simple ? <Btn small kind="ghost" title={$t("app.screens.Money.tools", "Tools")} icon="layers" onPress={() => navigation.navigate('ProfileTools')} /> : <>{personasOn && online() ? <Btn small kind="ghost" icon="users" title={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
-          {reelOn && online() ? <Btn small kind="ghost" icon="spark" title={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
-          {adsOn && online() ? <Btn small kind="ghost" icon="chart" title={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
-          {learnOn && online() ? <Btn small kind="ghost" icon="book" title={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
-          {adsSection && online() ? <Btn small kind="ghost" icon="shop" title={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
+          {simple ? <IconTile icon="layers" title={$t("app.screens.Money.tools", "Tools")} onPress={() => navigation.navigate('ProfileTools')} /> : <>{personasOn && online() ? <IconTile icon="users" title={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
+          {reelOn && online() ? <IconTile icon="spark" title={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {adsOn && online() ? <IconTile icon="chart" title={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          {learnOn && online() ? <IconTile icon="book" title={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
+          {adsSection && online() ? <IconTile icon="shop" title={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
           <Btn small title={$t('app.screens.Money.new_post', 'New post')} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
         </View>}
         {simple ? null : <GetStartedCard navigation={navigation} />}
@@ -156,3 +156,10 @@ const s = liveSheet(() => StyleSheet.create({
   go: { width: 52, height: 52, borderRadius: 18, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
   bal: { borderRadius: 30, padding: vsp(20) },
 }));
+
+// owner 19 Dec: Me's buttons as small icon tiles with a short word under each (own icon set, tight sizes)
+function IconTile({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ width: 64, alignItems: 'center', gap: vsp(4) }}>
+    <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color={C.violet} /></View>
+    <Text numberOfLines={1} style={{ fontSize: vfs(11), fontWeight: '700', color: C.inkSoft }}>{title}</Text></Pressable>;
+}
