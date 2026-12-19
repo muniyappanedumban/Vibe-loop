@@ -58,4 +58,6 @@ def get_pref(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/profile-note/pref")
 def put_pref(b: PrefIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); s = dict(u.settings or {}); s["profileNotes"] = {**(s.get("profileNotes") or {}), "show": b.show}; u.settings = s; db.commit(); return {"show": b.show}
+    _on(db, u)
+    from .private_account import fresh_settings; fresh_settings(db, u)      # settings lock: read the row fresh, under the lock, like every /me settings write
+    s = dict(u.settings or {}); s["profileNotes"] = {**(s.get("profileNotes") or {}), "show": b.show}; u.settings = s; db.commit(); return {"show": b.show}
