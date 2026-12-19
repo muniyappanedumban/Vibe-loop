@@ -43,6 +43,8 @@ def test_the_numbers_are_counted_and_carry_no_names(client, riya, db):
 
 def test_people_show_sign_ins_and_failed_tries(client, admin, riya, db):
     me = client.get("/me", headers=riya).json()["id"]; a = f"/admin/users/{me}/security"; before = client.get(a, headers=admin).json()
+    from app import activity as A
+    A.reset_memo(); A.touch(db, me)      # another test may have emptied the days while this process still remembers them
     db.add(M.SecurityEvent(user_id=me, kind="mfa_failed", detail="t-news")); ended = M.AuthSession(user_id=me, device_name="Old phone", revoked_at=M.now_ms(), created_at=M.now_ms() + 5); db.add(ended); db.commit()
     v = client.get(a, headers=admin).json(); assert v["failed30"] == before["failed30"] + 1 and v["history"][0]["device"] == "Old phone" and v["history"][0]["endedAt"] and all(x["id"] != ended.id for x in v["sessions"]) and v["activeDays30"] >= 1
     u = next(x for x in client.get("/admin/users?q=riya&more=true", headers=admin).json() if x["id"] == me); assert u["failed30"] == v["failed30"] and u["lastSignInAt"] == ended.created_at and u["verified"] in (True, False)
@@ -52,7 +54,7 @@ def test_people_show_sign_ins_and_failed_tries(client, admin, riya, db):
 def test_the_dashboard_counts_by_day_week_and_month(client, admin, riya, db):
     get = lambda: client.get("/admin/overview", headers=admin).json()["periods"]; was = get(); me = client.get("/me", headers=riya).json()["id"]; now = M.now_ms()      # noqa: E731
     from app import activity as A
-    t0 = A.day_start_ms(A.today()); o = lambda i, at, test: M.Order(id=f"ord_per_{i}", user_id=me, kind="tip", ref_id="x", amount=700, currency="INR", status="paid", provider="razorpay", provider_ref=f"per_{i}", pay_url="", test_mode=test, at=at, paid_at=at, note="")      # noqa: E731
+    A.reset_memo(); A.touch(db, me); t0 = A.day_start_ms(A.today()); o = lambda i, at, test: M.Order(id=f"ord_per_{i}", user_id=me, kind="tip", ref_id="x", amount=700, currency="INR", status="paid", provider="razorpay", provider_ref=f"per_{i}", pay_url="", test_mode=test, at=at, paid_at=at, note="")      # noqa: E731
     rows = [o("a", now, False), o("b", now, True), o("c", t0 - 3 * N.DAY, False), o("d", t0 - 20 * N.DAY, False), o("e", t0 - 40 * N.DAY, False)]; db.add_all(rows); db.commit()
     try: is_ = get(); assert [is_[k]["payments"] - was[k]["payments"] for k in ("day", "week", "month")] == [1, 2, 3] and is_["week"]["paidPaise"] - was["week"]["paidPaise"] == 1400 and is_["day"]["accounts"] <= is_["week"]["accounts"] <= is_["month"]["accounts"] and is_["day"]["active"] >= 1
     finally:
