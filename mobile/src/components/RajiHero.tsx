@@ -4,7 +4,8 @@ import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
+import { C } from '../theme/tokens';
 import { Fx, useMotion } from '../lib/motion';
 
 const HERO = ['#241a8a', '#6a4dff', '#ff6a4d'] as const;
@@ -19,6 +20,12 @@ export function RajiOrb({ size = 86 }: { size?: number }) {
 
 export function RajiHero({ title, sub, onAsk }: { title: string; sub: string; onAsk: (q: string) => void }) {
   const asks = [$t('app.raji.c.ask1', 'Plan my Saturday'), $t('app.raji.c.ask2', 'Reply to my messages'), $t('app.raji.c.ask3', 'Find coffee near me')];
+  if (useFeature('lookCompact')) return <View style={{ marginBottom: vsp(8) }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), padding: vsp(12), borderRadius: 20, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
+      <RajiOrb size={48} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: C.ink, fontSize: vfs(17), fontWeight: '800' }}>{title}</Text><Text style={{ color: C.inkSoft, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text></View></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(8), marginTop: vsp(8) }}>{asks.map(q => <Pressable key={q} accessibilityRole="button" onPress={() => onAsk(q)}
+      style={{ height: 36, paddingHorizontal: vsp(14), borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}><Text style={{ color: C.violet, fontSize: vfs(13), fontWeight: '700' }}>{q}</Text></Pressable>)}</View>
+  </View>;
   return <View style={{ marginBottom: 10 }}>
     <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: vsp(14), flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <RajiOrb /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(18), fontWeight: '800' }}>{title}</Text><Text style={{ color: '#fff', opacity: 0.85, marginTop: 2 }}>{sub}</Text></View>

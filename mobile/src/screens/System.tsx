@@ -9,7 +9,7 @@ import { SkylinePills } from '../components/SkylinePills';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
-import { useSwitch } from '../lib/config';
+import { useFeature, useSwitch } from '../lib/config';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
@@ -23,7 +23,7 @@ import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useRef, useState } from 'react';
 import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable, Linking, Platform } from 'react-native';
+import { View, Text, Pressable, Linking, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
@@ -66,6 +66,7 @@ function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)} right={sw} /></Card>;
 }
 export function Notifications({ navigation }: any) {
+  const compact = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs (lookCompact OFF = today)
   const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
   const sky = useSkyline('glow');      // R190 Skyline Activity: gradient filter pills and plain rows with a divider; null (switch OFF) = today's chips and cards
   const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: vsp(10), paddingHorizontal: vsp(8), elevation: 0, shadowOpacity: 0,      // a flat row: Android drew the card's shadow inside it
@@ -100,6 +101,8 @@ export function Notifications({ navigation }: any) {
       <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} wrap />
+        : compact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginBottom: S.md, flexGrow: 0 }} accessibilityRole="tablist">{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: f === k }} onPress={() => setF(k)}
+            style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, justifyContent: 'center', backgroundColor: f === k ? C.violet : C.surface, borderWidth: 1, borderColor: f === k ? C.violet : C.line }}><Text style={{ fontSize: 13, fontWeight: '700', color: f === k ? '#fff' : C.inkSoft }}>{k[0].toUpperCase() + k.slice(1)}</Text></Pressable>)}</ScrollView>
         : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>}
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
       <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}

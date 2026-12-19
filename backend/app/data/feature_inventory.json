@@ -5033,5 +5033,12 @@
     "category": "utility",
     "place": "Admin",
     "status": "development"
+  },
+  "lookCompact": {
+    "name": "Compact look",
+    "purpose": "Smaller cards, pill tabs and one ask bar",
+    "category": "utility",
+    "place": "Look",
+    "status": "development"
   }
 }
