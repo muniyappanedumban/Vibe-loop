@@ -1764,6 +1764,7 @@ from . import app_tours; app.include_router(app_tours.router)  # guided tours an
 from . import app_taglines; app.include_router(app_taglines.router)  # taglines on splash, sign-in, empty pages and each part (features.taglines OFF; vibeloop7)
 from . import account_life; app.include_router(account_life.router)  # account states (features.accountLife OFF; vibeloop4)
 from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and time limits (features.opsDesk OFF; vibeloop4)
+from . import governance; app.include_router(governance.router)  # waiting list, who can do what, module health, refused ad views (features.adminGovernance OFF; vibeloop4)
 from . import media_cdn; app.include_router(media_cdn.router)  # public media through a CDN address (features.mediaCdn OFF; vibeloop7)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
 from . import finance_close; app.include_router(finance_close.router)  # L1487 daily financial close (features.financeClose OFF; vibeloop3)
