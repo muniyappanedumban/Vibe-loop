@@ -734,6 +734,11 @@ h1, h2, .brand b { font-family: Fraunces, Georgia, "Times New Roman", serif; fon
 .card, .panel { border-radius: 22px; }
 nav a.on { background: var(--accent); color: #fff; }
 /* Round E, tighter (owner 19 Dec): smaller type and spacing to match the app's scale; menu icons blue-led. */
-body { zoom: 0.93; }
+body { font-size: 13px; }
+.top { padding: 12px 28px; } .top h1 { font-size: 19px; }
+.card { padding: 16px 18px; }
+nav a { padding: 6px 10px; gap: 9px; font-size: 13px; }
+.side { padding: 16px 12px; }
+table { font-size: 13px; } th, td { padding-top: 7px; padding-bottom: 7px; }
 .side nav svg, nav a svg { color: var(--accent); }
 nav a.on svg { color: #fff; }
