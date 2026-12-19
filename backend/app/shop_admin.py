@@ -83,6 +83,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
     "shopPriceDrop": ("Price drop messages", "A message when something on a person's wish list gets cheaper.", "Ways to buy"),
+    "priceHistory": ("Price history and alerts", "A product's real price over 90 days, and a message once when it reaches the price a person chose.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),

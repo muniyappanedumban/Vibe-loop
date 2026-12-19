@@ -17933,5 +17933,13 @@
   "app.lift.wait_may": "The driver may now say nobody came",
   "app.lift.target": "Your target",
   "app.lift.target_done": "Reached! LoopVib adds ₹{r}.",
-  "app.lift.target_left": "{d} of {n} trips in {days} days. Reach it for ₹{r}."
+  "app.lift.target_left": "{d} of {n} trips in {days} days. Reach it for ₹{r}.",
+  "app.shop.alert_off": "Alert removed",
+  "app.shop.alert_on": "We will tell you once",
+  "app.shop.price_90": "Price in the last 90 days",
+  "app.shop.price_low_high": "Lowest {low} · highest {high}",
+  "app.shop.alert_at": "Alert at {p}",
+  "app.shop.alert_remove": "Tap to remove",
+  "app.shop.alert_below": "Tell me when it costs (₹)",
+  "app.shop.alert_set": "Set alert"
 }

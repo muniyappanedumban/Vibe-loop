@@ -24,6 +24,9 @@ export const shop = {
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
   cart: () => call<Cart>('GET', '/shop/cart'),
+  /** gap part 11 (priceHistory OFF): lowest/highest of the real prices in 90 days and my alert */
+  alertOf: (id: string) => call<{ now: number; low: number; high: number; days: number; alert: number | null; alertOn: boolean }>('GET', `/shop/products/${id}/alert`),
+  priceAlert: (id: string, below: number | null) => below === null ? call<{ ok: boolean }>('DELETE', `/shop/products/${id}/alert`) : call<{ ok: boolean }>('PUT', `/shop/products/${id}/alert`, { below }),
   line: (productId: string, variantId: string | null, qty: number, picks?: string[], cake?: { write: string; eggless: boolean }) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}), ...(cake ? { cake } : {}) }),
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),

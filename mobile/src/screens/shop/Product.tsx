@@ -72,7 +72,22 @@ export function ShopProduct({ route, navigation }: any) {
     <ShownBy productId={d.id} navigation={navigation} />
     {tell ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Product.what_is_wrong", "What is wrong?")}</Text><View style={[wrap, gap]}>{WHY().map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View><View style={gap}><Field label={$t("app.screens.shop.Product.tell_us_more_optional", "Tell us more (optional)")} value={text} onChangeText={setText} multiline maxLength={500} /></View><Btn title={$t("app.screens.shop.Product.send", "Send")} disabled={!why || busy} onPress={report} /></Card> : null}
   </View>;
-  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
+  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><PriceAlert id={d.id} /><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
+}
+
+/** Gap part 11 (features.priceHistory, OFF): the lowest and highest real price of 90 days, and an alert told once. The line itself is in Others (shop.prices). */
+function PriceAlert({ id }: { id: string }) {
+  const on = useSwitch('priceHistory'); const [d, setD] = useState<Awaited<ReturnType<typeof shop.alertOf>> | null>(null); const [want, setWant] = useState(''); const [say, setSay] = useState<string | null>(null);
+  const get = () => shop.alertOf(id).then(setD).catch(() => setD(null));
+  useEffect(() => { if (on) get(); }, [id, on]);      // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || !d) return null;
+  const set = (below: number | null) => shop.priceAlert(id, below).then(() => { setSay(below === null ? $t('app.shop.alert_off', 'Alert removed') : $t('app.shop.alert_on', 'We will tell you once')); setWant(''); get(); }).catch(e => setSay(failed(e)));
+  return <Card style={gap}><Text style={bold()}>{$t('app.shop.price_90', 'Price in the last 90 days')}</Text>
+    <Text style={[T.small, { marginTop: 4 }]}>{$t('app.shop.price_low_high', 'Lowest {low} · highest {high}').replace('{low}', rupees(d.low)).replace('{high}', rupees(d.high))}</Text>
+    {d.alertOn ? d.alert !== null ? <Row icon="bell" title={$t('app.shop.alert_at', 'Alert at {p}').replace('{p}', rupees(d.alert))} sub={$t('app.shop.alert_remove', 'Tap to remove')} onPress={() => set(null)} />
+      : <View style={[wrap, gap, { alignItems: 'flex-end' }]}><View style={{ flex: 1, minWidth: 140 }}><Field label={$t('app.shop.alert_below', 'Tell me when it costs (₹)')} value={want} onChangeText={v => setWant(v.replace(/\D/g, '').slice(0, 7))} keyboardType="number-pad" /></View>
+        <Btn small title={$t('app.shop.alert_set', 'Set alert')} disabled={!want} onPress={() => set(Number(want) * 100)} /></View> : null}
+    {say ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{say}</Text> : null}</Card>;
 }
 
 /** Something like it that can be ordered now. */

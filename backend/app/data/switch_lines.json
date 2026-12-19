@@ -3841,6 +3841,10 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "priceHistory": {
+    "name": "Price history and alerts",
+    "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
+  },
   "leadMore": {
     "name": "Leads: tags, tasks and undo",
     "line": "A business adds tags and tasks to an answer, puts two answers of one person together, and takes the last step back."
