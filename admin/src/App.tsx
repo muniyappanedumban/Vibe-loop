@@ -1983,6 +1983,33 @@ function KillCard({ keys }: { keys: [string, string, string][] }) {
     <p className="note">The server enforces it; every change is kept in the history. Putting a stop on asks you to confirm and works at once. Taking it off: the owner alone, or a second person in Approvals for everyone else.</p></Card>}</Gate>;
 }
 
+type SmsRow = { id: string; at: number; to: string; status: string; reason: string; plug: string };
+type SmsSpan = { sent: number; delivered: number; failed: number; pending: number; unknown: number; accepted: number; deliveredPct: number | null; topReasons: [string, number][] };
+/** 20 Dec (vibeloop6): delivery status of each sign-in SMS from MSG91's report (switch smsTrack). Hidden while the switch is off (the server answers 404). Never a code. */
+function SmsStatus() {
+  const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [tok, setTok] = useState('');
+  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean }>('/admin/otp/sms/rates');
+  const ls = useApi<SmsRow[]>(rt.data ? `/admin/otp/sms?q=${encodeURIComponent(q)}&status=${st}` : null);
+  if (!rt.data) return null;
+  const h = rt.data.hour, d = rt.data.day; const tone = (s: string) => s === 'delivered' ? 'mint' : s === 'failed' ? 'red' : 'gray';
+  const saveTok = async () => { await api('/admin/otp/sms/settings', { method: 'PUT', body: { token: tok } }); setTok(''); rt.reload(); };
+  return <Card title="SMS delivery">
+    {rt.data.alert && <p className="note bad" role="alert">{rt.data.alert}</p>}
+    <div className="kpis">
+      <Kpi label="Sent, last hour" value={String(h.sent)} sub={h.deliveredPct == null ? 'none yet' : `${h.deliveredPct}% delivered`} tone={h.failed ? 'bad' : 'good'} />
+      <Kpi label="Sent, last 24 h" value={String(d.sent)} sub={`${d.delivered} delivered, ${d.failed} failed, ${d.pending + d.unknown} no report`} />
+      <Kpi label="Top failure" value={d.topReasons[0]?.[0] ?? 'none'} sub={d.topReasons[0] ? `${d.topReasons[0][1]} times` : ''} />
+    </div>
+    {!rt.data.reportSet && <div className="row"><p className="note">Delivery reports are off until a token is set. Give MSG91 the report address /hooks/msg91/dlr?token=… with the same token.</p>
+      <input value={tok} onChange={e => setTok(e.target.value)} placeholder="Report token" aria-label="Report token" /><button disabled={!tok} onClick={saveTok}>Save token</button></div>}
+    <div className="row"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Number or last 3 digits" aria-label="Search by number" />
+      <Tabs v={st} set={setSt} opts={[['', 'All'], ['delivered', 'Delivered'], ['failed', 'Failed'], ['pending', 'Pending'], ['unknown', 'Unknown']]} /></div>
+    <table><thead><tr><th>When</th><th>Number</th><th>Status</th><th>Reason</th></tr></thead><tbody>
+      {(ls.data ?? []).map(r => <tr key={r.id}><td className="small">{when(r.at)}</td><td className="mono">{r.to}</td><td><Pill tone={tone(r.status)}>{r.status}</Pill></td><td className="small">{r.reason}</td></tr>)}
+      {!(ls.data ?? []).length && <tr><td colSpan={4} className="empty">No SMS match.</td></tr>}</tbody></table>
+  </Card>;
+}
+
 function OtpPage() {
   const o = useApi<OtpRow[]>('/admin/otp');
   const [f, setF] = useState<'all' | 'limited' | 'unverified'>('all');
@@ -1996,6 +2023,7 @@ function OtpPage() {
         <Kpi label="Wrong attempts" value={String(rows.reduce((a, r) => a + r.attempts, 0))} sub="Code locks after 5" />
       </div>
       <SignInProblems />
+      <SmsStatus />
       <div className="grid g2-1">
         <Card title="OTP & login monitor" extra={<div className="row"><LivePill /><Tabs v={f} set={setF} opts={[['all', 'All'], ['limited', 'Rate-limited'], ['unverified', 'Unverified']]} /></div>}>
           <p className="note">Identifiers and IPs are masked by the server. Demo mode returns codes in the response; no email is sent.</p>

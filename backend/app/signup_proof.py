@@ -228,22 +228,32 @@ def by_code(db: Session, users: list[M.User], *, purpose: str, channel: str, cod
     most six in a million; a wrong one counts for all of them, whichever was meant, and at five wrong ones that are all shut. The caller holds the accounts (hold)."""
     from .routes_identity import OTP_MAX_ATTEMPTS, otp_hash
     bad = HTTPException(400, "Invalid or expired code"); now = M.now_ms(); rows = []
+    from .auth_otp import LIVE_CODES
+    late: dict = {}      # 20 Dec (SMS audit cause 2): the code before a resend still opens it until its own end; tries count for both together
     for u in users:
-        r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel, M.OtpRequest.code_hash.isnot(None)).order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).limit(1))
-        if r and not r.used_at and r.expires_at >= now: rows.append((r, u))
+        rs = db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel, M.OtpRequest.code_hash.isnot(None)).order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).limit(LIVE_CODES)).all()
+        rs = [r for r in rs if not r.used_at and r.expires_at >= now]
+        if rs: rows.append((rs[0], u)); late[rs[0].id] = rs[1:]
     rows.sort(key=lambda x: -x[0].at); live = sorted([x for x in rows if x[1].verified][:1] + [x for x in rows if not x[1].verified][:ASKED], key=lambda x: x[0].id)
     if not live: raise bad
-    for r, _ in live: db.refresh(r, with_for_update=True)   # two guesses at once count as two
+    for r, _ in live:
+        db.refresh(r, with_for_update=True)   # two guesses at once count as two
+        for x in late[r.id]: db.refresh(x, with_for_update=True)
     live = [(r, u) for r, u in live if not r.used_at]
+    tries = lambda r: r.attempts + sum(x.attempts for x in late[r.id])
     from .auth_otp import locked
-    open_ = [(r, u) for r, u in live if r.attempts < OTP_MAX_ATTEMPTS and not locked(db, u.id)]   # audit 12 Dec: also across the account's earlier codes this hour
+    open_ = [(r, u) for r, u in live if tries(r) < OTP_MAX_ATTEMPTS and not locked(db, u.id)]   # audit 12 Dec: also across the account's earlier codes this hour
     if not open_: db.rollback(); raise (HTTPException(429, "Too many wrong attempts — request a new code") if live else bad)
     code = (code or "").strip()
     if len(code) == 6 and code.isascii() and code.isdigit():
         for r, u in open_:
-            if hmac.compare_digest(otp_hash(r.id, code), r.code_hash): return r, u
+            for x in [r, *late[r.id]]:
+                if hmac.compare_digest(otp_hash(x.id, code), x.code_hash):
+                    for y in [r, *late[r.id]]:
+                        if y is not x: y.used_at = now      # one code proves it; the other closes with it
+                    return x, u
     for r, _ in live: r.attempts += 1
-    shut = all(r.attempts >= OTP_MAX_ATTEMPTS for r, _ in live); db.commit()
+    shut = all(tries(r) >= OTP_MAX_ATTEMPTS for r, _ in live); db.commit()
     raise (HTTPException(429, "Too many wrong attempts — request a new code") if shut else bad)
 
 def use(r: M.OtpRequest): r.used_at, r.verified = M.now_ms(), True
