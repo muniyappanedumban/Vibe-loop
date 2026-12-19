@@ -1,3 +1,4 @@
+import { useFeature } from '../lib/config';
 // Original LoopVib "Glow" icon set — hand-drawn SVG paths on a 24 grid, rendered duotone:
 // a crisp rounded stroke over a soft prism-gradient fill, so every icon carries the Glow module's signature light.
 import React from 'react';
@@ -88,7 +89,9 @@ const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
 export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
-  const fill = duo && !LINE_ONLY.has(name);
+  const clean = useFeature('lookCompact');      // owner 19 Dec: modern clean line icons, no haze, one stroke (lookCompact OFF = today)
+  if (clean) stroke = Math.max(stroke, 2);
+  const fill = duo && !clean && !LINE_ONLY.has(name);
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
   const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];
   return (
