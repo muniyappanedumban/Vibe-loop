@@ -360,5 +360,8 @@ body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"
 @media (prefers-reduced-motion:reduce){.btn{transition:none}.btn--primary:hover:not(:disabled){transform:none}}
 
 /* Round E, tighter (owner 19 Dec): smaller type and spacing to match the app; icons blue-led. */
-body { zoom: 0.93; }
+body { font-size: 14px; }
+h1 { font-size: 1.35rem; } h2 { font-size: 1.05rem; }
+main { padding: 18px 14px; }
+.card { padding: 14px; margin: 10px 0; }
 nav svg { color: #2f6bff; }
