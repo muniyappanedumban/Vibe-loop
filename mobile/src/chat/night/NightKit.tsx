@@ -2,7 +2,8 @@
 // Behind features.hushNight (OFF): with it off nothing here is drawn and Hush looks exactly as before.
 // Only the look changes: the same chats, the same actions and the same server calls as the screens that use it.
 import React from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoModal } from '../../lib/motion';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Rect } from 'react-native-svg';
@@ -100,5 +101,43 @@ export function NightSheet({ open, onClose, head, big, rows, pal }: { open: bool
           </Pressable>))}
       </View>
     </MoModal>
+  );
+}
+
+/** Top of the Hush chat list (design C-hush 2): sky, logo, a greeting, the people you talk to most and pinned chats.
+ *  It sits inside CScreen's padding, so it reaches out to the edges by that padding. Tapping a face or tile opens that chat. */
+export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
+  title: string; sub?: string; right?: React.ReactNode;
+  faces: { id: string; name: string; seed?: string; online?: boolean }[];
+  pinned: { id: string; name: string; seed?: string; line?: string }[];
+  onOpen: (id: string) => void;
+}) {
+  const ins = useSafeAreaInsets(); const pad = 18; const lift = ins.top + 8;
+  return (
+    <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift, paddingHorizontal: pad, paddingBottom: 18, marginBottom: 14, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+      <Aurora height={600} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <SunMark size={34} />
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>{title}</Text>
+          {sub ? <Text style={{ color: '#ffffffcc', fontSize: 13, fontWeight: '600' }}>{sub}</Text> : null}
+        </View>
+        {right}
+      </View>
+      {faces.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16 }} contentContainerStyle={{ gap: 14 }}>
+        {faces.map(f => <Pressable key={f.id} onPress={() => onOpen(f.id)} accessibilityRole="button" accessibilityLabel={f.name} style={{ alignItems: 'center', width: 62 }}>
+          <View style={{ padding: 3, borderRadius: 24, borderWidth: 2, borderColor: NIGHT.sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, marginTop: 5, fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
+        </Pressable>)}
+      </ScrollView> : null}
+      {pinned.length ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+        {pinned.slice(0, 3).map(p => <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="button" accessibilityLabel={p.name}
+          style={{ flex: 1, backgroundColor: '#ffffff24', borderColor: '#ffffff40', borderWidth: 1, borderRadius: 20, padding: 10 }}>
+          <NightFace name={p.name} seed={p.seed} size={34} />
+          <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginTop: 6 }}>{p.name}</Text>
+          {p.line ? <Text numberOfLines={1} style={{ color: '#ffffffb3', fontSize: 12 }}>{p.line}</Text> : null}
+        </Pressable>)}
+      </View> : null}
+    </View>
   );
 }
