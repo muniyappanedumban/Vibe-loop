@@ -35,6 +35,7 @@ import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { inkOn } from '../lib/contrast';
 import { useNavigation } from '@react-navigation/native';
+import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
 import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
@@ -518,7 +519,7 @@ export function RjiShield() {
 
 
 type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string } | null; next?: SupportAnswer['next']; contacts?: any };
-type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string };
+type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string; howTo?: { module: string; name: string; video: string } };
 /** "Do it for me": RAJI plans one setting change; the person confirms, and can undo. The request goes to the setting's own route. */
 function DoIt({ text, busy }: { text: string; busy: boolean }) {
   const k = useSky(); const navigation = useNavigation<any>(); const [p, setP] = useState<Plan | null>(null); const [state, setState] = useState<'idle' | 'working' | 'done' | 'undone'>('idle'); const [err, setErr] = useState<string | null>(null);
@@ -567,6 +568,7 @@ export function RjiSupport({ route }: any) {
     {doIt ? <DoIt text={q.trim()} busy={busy} /> : null}
     {a ? <Card><Text style={[T.tiny, { color: k.soft }]}>{a.label}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{a.say}</Text>
       {a.source ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiSupport.from', 'From the help page')} “{a.source.title}”</Text> : null}
+      {a.howTo?.video ? <OpenInPlayer uri={a.howTo.video} title={$t('app.screens.RjiSupport.how_to', 'How it works')} style={{ marginTop: 8 }} /> : null}
       {a.next?.ticket ? <View style={{ marginTop: 8 }}><Field placeholder={$t('app.screens.RjiSupport.details', 'Add details for our team (optional)')} value={details} onChangeText={setDetails} multiline />
         <Btn small title={$t('app.screens.RjiSupport.ticket', 'Send to our team')} disabled={busy} onPress={ticket} /></View> : null}
       {a.contacts ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{JSON.stringify(a.contacts)}</Text> : null}</Card> : null}

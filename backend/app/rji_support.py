@@ -50,6 +50,16 @@ def part_pages(db: Session, u: M.User) -> list[dict]:
     lines = json.loads((pathlib.Path(__file__).parent / "data" / "switch_lines.json").read_text("utf-8")); on = _own_switches(db, u)[0]
     return [{"slug": f"part:{k}", "title": v["name"].split(": ", 1)[-1], "summary": v["line"], "kind": "part"} for k, v in lines.items() if isinstance(v, dict) and v.get("line") and on.get(k) is True]
 
+def how_to_video(db: Session, u: M.User, module: str | None, q: str = "", lang: str = "en") -> dict | None:
+    """The uploaded how-to video for the part asked about (Tours page, vibeloop4): the module in context, else one named in the question.
+    None when tours are off for this person, that part's tour is off, or no video was uploaded."""
+    from . import app_tours as T
+    m = module if module in T.MODULES else next((k for k in T.MODULES if k in q.lower() or T.DEFAULT[k]["name"].lower() in q.lower()), None)
+    if not m or not T._on(db, u): return None
+    s = T.settings(db)[m]
+    v = s["video"].get(base(lang)) or s["video"].get("en") if s["on"] else None
+    return {"module": m, "name": T.DEFAULT[m]["name"], "video": v} if v else None
+
 def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
@@ -62,6 +72,7 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, re
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)
     out["sources"] = [{**x, "version": when[x["slug"]][0], "updatedAt": when[x["slug"]][1]} if x.get("slug") in when else x for x in out["sources"]]
+    if (hv := how_to_video(db, u, module, q, lang)): out["howTo"] = hv     # nothing when no video was uploaded
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if rephrase and out.get("answer") and lang not in ("en",):
         from . import rji_models
