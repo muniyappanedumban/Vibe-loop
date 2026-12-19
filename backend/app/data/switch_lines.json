@@ -4367,5 +4367,9 @@
   "travelTickets": {
     "name": "My tickets",
     "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
+  },
+  "shopDriverTips": {
+    "name": "Shop: Thank-you to the delivery person",
+    "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
   }
 }
