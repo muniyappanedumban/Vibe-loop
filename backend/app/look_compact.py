@@ -10,3 +10,6 @@ BASE["features"].setdefault("designSizes", False); META["designSizes"] = ("core"
 
 # My buttons (owner 20 Dec): each person hides buttons they never use; must-haves stay (button_rules.py). OFF.
 BASE["features"].setdefault("myButtons", False); META["myButtons"] = ("core", "vibeloop10", "low", [])
+
+# Help spelling (owner 20 Dec): when no help page fits, RAJI fixes misspelt words against the help pages' own words (free, on the server) and tries once more. OFF.
+BASE["features"].setdefault("helpSpelling", False); META["helpSpelling"] = ("core", "vibeloop10", "low", [])
