@@ -29,7 +29,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar
 import { ProfileHero } from '../components/ProfileHero';
 import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { GetStartedCard } from './GetStarted';
-import { Icon, type IconName } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon'; import { ProfileNote } from '../components/ProfileNote';
 import { useStore, balanceOf } from '../store/useStore';
 import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
@@ -109,6 +109,7 @@ export function Profile({ navigation }: any) {
         {shareCardOn && !sky ? <View style={{ flexDirection: 'row', marginTop: S.sm }}><Chip icon="link" label={$t("app.screens.Money.share_profile", "Share profile")} active={showShare} onPress={() => setShowShare(v => !v)} /></View> : null}
         {showShare ? <Mo motionKey="glow.r72_profile_creator_share_profile_card_flip" now>{shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} onForward={() => navigation.navigate('ShareToChat', { type: 'profile', id: prof?.handle ?? acct?.handle ?? st.user.handle, title: prof?.name ?? acct?.name ?? st.user.name })} /> : null}</Mo> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New post" never wraps */}
+        <ProfileNote uid={useSess.getState().activeId ?? ''} own />
         {gt.on ? <ProfileFace face={gt.face} setFace={gt.setFace} /> : null}
         {gt.publicFace ? null : <View style={[{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }, (tight || sky) && { flexWrap: 'wrap' }]}>
           {sky ? <SkylineButtons sky={sky} primary={$t("app.screens.Money.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile')}
