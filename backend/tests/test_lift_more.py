@@ -46,3 +46,19 @@ def test_share_view_rider_only(lift):      # noqa: F811
         r = LM.share_view(db, o["id"], db.get(LM.L.LiftOrder, o["id"]).person_id)
         assert r and r["state"] == "here" and r["place"] is None and "plate" not in str(r) and r["driverFirstName"]
         assert LM.share_view(db, o["id"], "someone-else") is None
+
+def test_rides_busy_packages_stops_for(lift, monkeypatch):      # noqa: F811
+    from app import lift as F, lift_rides as R
+    from tests.test_lift import A
+    monkeypatch.setattr(F, "open_at", lambda db, part, s, d: True)
+    with SessionLocal() as db: kv_put(db, "lift_rides", "config", {"busy": [{"from": 0, "to": 24, "pct": 80}], "packages": [{"service": "bike", "hours": 2, "km": 20, "price": 30000}]}); db.commit()
+    try:
+        with SessionLocal() as db: assert R.busy_pct(db) == 30      # capped by liftSurgeMost
+        assert ok(lift.c.get("/lift/busy", headers=lift.u, params={"lat": A["lat"], "lng": A["lng"]}))["pct"] == 30
+        o = want(lift)
+        assert ok(lift.c.post(f"/lift/orders/{o['id']}/package", headers=lift.u, json={"i": 0}))["package"]["hours"] == 2
+        r = ok(lift.c.post(f"/lift/orders/{o['id']}/stops", headers=lift.u, json={"name": "Shop", "lat": A["lat"], "lng": A["lng"]})); assert r["stops"][0]["name"] == "Shop"
+        assert ok(lift.c.post(f"/lift/orders/{o['id']}/for", headers=lift.u, json={"name": "Amma K"}))["forName"] == "Amma"
+        assert lift.c.post(f"/lift/orders/{o['id']}/package", headers=lift.d, json={"i": 0}).status_code in (403, 404)
+    finally:
+        with SessionLocal() as db: kv_put(db, "lift_rides", "config", {}); db.commit()

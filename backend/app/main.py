@@ -1888,6 +1888,7 @@ from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an 
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
+from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)
 from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)
