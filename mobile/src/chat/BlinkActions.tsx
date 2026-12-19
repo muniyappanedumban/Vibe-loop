@@ -39,7 +39,7 @@ export function BlinkActions({ id, mine }: { id: string; mine: boolean }) {
   const showSave = mine && dlOn, showRepost = !mine && repostOn && can, showFlip = mine && repostOn && allow !== null;
   if (!of && !showSave && !showRepost && !showFlip && !msg) return null;
   return (
-    <View style={{ gap: 6, marginBottom: 8 }}>
+    <View style={{ gap: 8 }}>
       {of ? <Text style={label} accessibilityRole="text">{$t('app.chat.BlinkActions.reposted_from', 'Reposted from {who}').replace('{who}', of)}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {showSave ? <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={chip}><Text style={label}>{$t('app.chat.BlinkActions.save', 'Save')}</Text></Pressable> : null}

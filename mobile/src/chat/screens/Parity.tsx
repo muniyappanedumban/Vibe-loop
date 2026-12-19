@@ -587,16 +587,16 @@ export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSen
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
   useEffect(() => () => { setOpen(false); onTyping?.(false); }, [id]);   // the list belongs to one story: the next one starts closed and moving
   const size = (e: { nativeEvent: { layout: { height: number } } }) => onHeight?.(Math.round(e.nativeEvent.layout.height));
-  if (!on || !online()) return <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom }}><StoryComments id={id} tight={tight} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
+  if (!on || !online()) return <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom, gap: 8 }}><StoryComments id={id} tight={tight} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
   if (mine) return (
-    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom, gap: 8 }}>
       {open && finder ? null : <><StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine /></>}
       <Pressable accessibilityRole="button" onPress={() => { setOpen(!open); onTyping?.(!open); }} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
-      {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
+      {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: 12, maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
-    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
+    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom, gap: 8 }}>
       <StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine={false} />
       {rich ? <BlinkReplyBar id={id} to={to} glow={glow} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
