@@ -271,14 +271,22 @@ class WhyIn(BaseModel): why: str = Field("", max_length=300)
 def cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     o, p = _part(db, u, oid, pid); OR.move(db, p.id, "cancelled", u.id, "B", b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
 
-class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
+class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other", "unwanted", "size"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
 @router.post("/shop/orders/{oid}/parts/{pid}/problem")
 def problem(oid: str, pid: str, b: ProblemIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """Always possible after delivery for the days the admin set, also for a product without return."""
     o, _ = _part(db, u, oid, pid); p = db.scalar(select(P).where(P.id == pid).with_for_update().execution_options(populate_existing=True))
     if o.way == "outside": raise HTTPException(409, "Ask the store where you bought it")
     if p.state != "delivered": raise HTTPException(409, "You can report it once it has come")
-    if M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
+    if b.what in ("unwanted", "size"):      # a return without a fault (owner 19 Dec, shopReturns OFF): one product, that has a return, within its days
+        st = db.get(ST, p.store_id)
+        if not B.on(db, u, "shopReturns", st): raise HTTPException(404, "Not available")
+        ln = db.scalar(select(LN).where(LN.id == b.lineId, LN.part_id == pid)) if b.lineId else None
+        if not ln: raise HTTPException(422, "Choose the product to return")
+        it = db.get(S.ShopItem, ln.product_id) if getattr(ln, "product_id", None) else None
+        if ln.no_return or (it and it.no_return): raise HTTPException(409, "This product has no return")
+        if M.now_ms() > p.state_at + ((it.return_days if it and it.return_days else None) or B.rule(db, "returnDays", st) or 0) * B.DAY: raise HTTPException(409, "The days to return it have passed")
+    elif M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
     if db.scalar(select(S.ShopProblem.id).where(S.ShopProblem.part_id == pid, S.ShopProblem.state.in_(("open", "staff"))).limit(1)): raise HTTPException(409, "You told the store already. It has to answer first")
     if b.lineId and not db.scalar(select(LN.id).where(LN.id == b.lineId, LN.part_id == pid)): raise HTTPException(404, "That product is not in this order")
     db.add(S.ShopProblem(part_id=pid, line_id=b.lineId, buyer_id=u.id, what=b.what, text=b.text.strip(), media=B.private_files(db, u, b.media, 6, pid), want=b.want)); s = db.get(ST, p.store_id)

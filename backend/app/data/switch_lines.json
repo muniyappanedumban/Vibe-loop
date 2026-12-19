@@ -3721,6 +3721,10 @@
     "name": "Cart reminder",
     "line": "Once, for a cart left waiting, only to people who turned it on."
   },
+  "shopReturns": {
+    "name": "Returns without a fault",
+    "line": "Changed my mind or wrong size: within the product's return days, never for a product without return."
+  },
   "shopHubs": {
     "name": "Quick-delivery hubs",
     "line": "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs."
