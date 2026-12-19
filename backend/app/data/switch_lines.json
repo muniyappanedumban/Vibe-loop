@@ -1,5 +1,6 @@
 {
   "cameraModes": {"name": "Camera: post, story, clip, live", "line": "People pick where a shot goes (post, story, clip or live) and set the camera to open on the front side and put the tools left or right. Needs the Create camera."},
+  "upiIntent": {"name": "Pay with own UPI app", "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."},
   "hushNight": {"name": "Hush night look", "line": "The new Hush look: soft sky at the top, round faces, and a sheet for the chat menu. Only the look changes."},
   "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},
   "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
