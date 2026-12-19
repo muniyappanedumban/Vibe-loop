@@ -5,7 +5,7 @@ import type { Op } from './designKinds';
 import { cardLines } from './cardLines';
 
 export const CARD = { w: 400, h: 711 }; export const CARD_PX = { width: 1080, height: 1920 }; export const CARD_WORDS = 280; export const CARD_PICS = 4;
-const X = 46, W = CARD.w - 2 * X, TOP = 124, BOTTOM = 566;
+const X = 46, W = CARD.w - 2 * X, TOP = 118, BOTTOM = 500;      // under 500 the story page has its own buttons (comment, save, reposts)
 export type CardLook = 'clean' | 'dark' | 'glass' | 'quote' | 'photo' | 'side' | 'chat' | 'then' | 'words';
 export const CARD_LOOKS: CardLook[] = ['clean', 'dark', 'glass', 'quote', 'photo', 'side', 'chat', 'then', 'words'];
 /** photo, pics: which picture of the sheet (its place in the list given to DesignSheet). */
@@ -72,18 +72,18 @@ function stack(bs: Block[], x: number, gap = 16, top = TOP, bottom = BOTTOM): Op
 }
 const room = (...used: number[]) => BOTTOM - TOP - used.reduce((a, b) => a + (b ? b + 16 : 0), 0);
 const page = (fill: string): Op => ({ t: 'rect', x: 0, y: 0, w: CARD.w, h: CARD.h, fill });
-const picsH = (n: number, quoted: boolean) => (!n ? 0 : n > 2 ? (quoted ? 180 : 230) : quoted ? 165 : 215);
+const picsH = (n: number, quoted: boolean) => (!n ? 0 : n > 2 ? (quoted ? 140 : 200) : quoted ? 125 : 185);
 
 export function cardOps(look: CardLook, c: CardIn): Op[] {
   const I = look === 'dark' || look === 'photo' || look === 'words' || look === 'quote' ? DARK : look === 'glass' ? GLASS : LIGHT; const q = c.quote ?? null;
   const H = head(c.who, I, c.date);
   if (look === 'quote') {      // the words alone, as large as they go
-    const Q = q ? quoteBox(q, W, I, 2) : null, P = pictures(c.pics, W, c.pics.length ? 120 : 0); const T = words(c.words || q?.words || '', W, room(44, 34, P.h, Q?.h ?? 0) - 42, I, [42, 36, 31, 27, 23, 19, 16], '800');
+    const Q = q ? quoteBox(q, W, I, c.pics.length ? 1 : 2) : null, P = pictures(c.pics, W, c.pics.length ? (Q ? 70 : 120) : 0); const T = words(c.words || q?.words || '', W, room(44, 34, P.h, Q?.h ?? 0) - 42, I, [42, 36, 31, 27, 23, 19, 16], '800');
     const mark: Block = { h: 34, draw: (x, y) => [{ t: 'path', d: `M${x} ${y + 34}V${y + 18}Q${x} ${y + 2} ${x + 16} ${y}v8q-7 2 -7 10h8v16zM${x + 25} ${y + 34}V${y + 18}Q${x + 25} ${y + 2} ${x + 41} ${y}v8q-7 2 -7 10h8v16z`, fill: '#8FB4FF' }] };
     return [page('#3B2FB8'), { t: 'circle', x: 380, y: 60, r: 170, fill: '#4F63FF' }, { t: 'circle', x: 20, y: 680, r: 190, fill: '#5A3FD6' }, ...stack([mark, T, P, ...(Q ? [Q] : []), H], X, 18, TOP + 34), ...brand(I, TOP - 6)];
   }
   if (look === 'photo') {      // the first picture is the page
-    const rest = pictures(c.pics.slice(1), W, c.pics.length > 1 ? 92 : 0), Q = q ? quoteBox(q, W, I, 2) : null; const T = words(c.words, W, room(44, rest.h, Q?.h ?? 0) - 90, I, [29, 25, 22, 19, 16]);
+    const rest = pictures(c.pics.slice(1), W, c.pics.length > 1 ? 70 : 0), Q = q ? quoteBox(q, W, I, 1) : null; const T = words(c.words, W, room(44, rest.h, Q?.h ?? 0) - 30, I, [29, 25, 22, 19, 16]);
     const h = [H, T, rest, Q].reduce((a, b) => a + (b?.h ? b.h + 14 : 0), 0);
     return [page('#0E1838'), { t: 'photo', x: 0, y: 0, w: CARD.w, h: CARD.h, n: c.pics[0] }, { t: 'rect', x: 0, y: 0, w: CARD.w, h: CARD.h, fill: '#0E1838', opacity: 0.22 }, ...[0, 1, 2, 3].map((i): Op => ({ t: 'rect', x: 0, y: BOTTOM - h - 40 + i * 16, w: CARD.w, h: CARD.h, fill: '#0E1838', opacity: 0.24 })),
       ...stack([H, T, rest, ...(Q ? [Q] : [])], X, 14, BOTTOM - h + 14, BOTTOM), { t: 'rect', x: X + W - 92, y: TOP - 14, w: 102, h: 38, r: 19, fill: '#0E1838', opacity: 0.55 }, ...brand(I, TOP - 7)];
@@ -111,7 +111,7 @@ export function cardOps(look: CardLook, c: CardIn): Op[] {
     return [page('#E6ECFB'), ...stack([H, ...(Q ? [Q] : []), bubble, pic], X), ...brand(I, stackTop([H, Q, bubble, pic]) + 2)];
   }
   if (look === 'then' && q) {
-    const b = quoteBox(q, W, I, c.pics.length ? 2 : 4), P = pictures(c.pics, W, c.pics.length ? (c.pics.length > 2 ? 150 : 130) : 0); const T = words(c.words, W, room(44, 22, 22, b.h, P.h), I);
+    const b = quoteBox(q, W, I, c.pics.length ? 1 : 4), P = pictures(c.pics, W, c.pics.length ? (c.pics.length > 2 ? 100 : 86) : 0); const T = words(c.words, W, room(44, 22, 22, b.h, P.h), I);
     const all = [H, label(c.before, I), b, label(c.now, I), T, P]; return [page('#FFFFFF'), { t: 'rect', x: X - 18, y: 0, w: 4, h: CARD.h, fill: '#DCE2F0' }, ...stack(all, X, 13), ...brand(I, stackTop(all, 13) + 2)];
   }
   const inner = look === 'glass' ? 16 : 0; const w = W - 2 * inner;      // clean, dark, glass

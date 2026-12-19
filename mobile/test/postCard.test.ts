@@ -19,7 +19,7 @@ test('every look: our name and logo once, the real name, handle and mark, all pi
     assert.match(texts(ops), /Riya Sharma/, at); assert.match(texts(ops), /(^|\s)@riya/, at); if (quoted) assert.match(texts(ops), /Zoya Khan.*@zoya/, at);
     for (let i = 1; i <= n; i++) assert.equal(ops.filter(o => o.t === 'photo' && o.n === i).length, 1, `${at} picture ${i}`);
     for (const o of ops) if (o.t === 'text' || (o.t === 'photo' && o.w < CARD.w)) {
-      const top = o.t === 'text' ? o.y - o.size : o.y, end = o.t === 'text' ? o.y : o.y + o.h; assert.ok(top >= 100 && end <= 592, `${at}: ${JSON.stringify(o)}`);
+      const top = o.t === 'text' ? o.y - o.size : o.y, end = o.t === 'text' ? o.y : o.y + o.h; assert.ok(top >= 100 && end <= 502, `${at}: ${JSON.stringify(o)}`);
       if (o.t === 'photo') assert.ok(o.x >= 40 && o.x + o.w <= 360 && o.w > 20 && o.h > 20, `${at}: ${JSON.stringify(o)}`);
     }
   }
