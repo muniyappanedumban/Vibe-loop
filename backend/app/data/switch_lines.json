@@ -4439,5 +4439,7 @@
   "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."},
   "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."},
   "placeLaunch": {"name": "Launch list for a city or state", "line": "Admin steps to tick before a city or state opens; ticking opens nothing."},
-  "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."}
+  "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."},
+  "accountLife": {"name": "Account states", "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."},
+  "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."}
 }

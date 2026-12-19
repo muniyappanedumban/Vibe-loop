@@ -17,7 +17,7 @@ from .security import audit
 router = APIRouter(tags=["notices"]); CFG = "noticeWays"
 BASE["features"].setdefault("accountNotices", False); META["accountNotices"] = ("core", "vibeloop6", "normal", [])
 # key -> may it go by e-mail at all, and what happens while staff chose nothing (push, mail)
-KINDS = {"account.stopped": (True, False, True), "account.back": (True, True, True), "benefit.on": (True, True, False), "benefit.soon": (True, True, False), "benefit.off": (True, True, False), "coupon.on": (False, True, False),
+KINDS = {"account.state": (True, False, True), "account.stopped": (True, False, True), "account.back": (True, True, True), "benefit.on": (True, True, False), "benefit.soon": (True, True, False), "benefit.off": (True, True, False), "coupon.on": (False, True, False),
          "invite.work": (True, True, False), "booking.yes": (True, True, False), "invoice.ready": (True, True, False), "team.news": (False, True, False)}
 
 
