@@ -38,7 +38,8 @@ import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Pla
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState, Choices } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState, Choices, Avatar } from '../components/UI';
+import { useNavigation } from '@react-navigation/native';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
 import { fontChoices, type FontId } from '../theme/fonts';
@@ -358,7 +359,7 @@ function SettingsHubFull({ navigation }: any) {
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
-      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}>{/* redesign 19 Dec (page D-settings): the sky header, as on Settings and Pings */}<SkyTop title={$t("app.screens.Extras.settings", "Settings")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
+      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}>{/* redesign 19 Dec (page D-settings): the sky header, as on Settings and Pings */}<SkyTop title={$t("app.screens.Extras.settings", "Settings")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} h={210}><HubMe /></SkyTop></Mo>
       <SyncCard navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
       <MoreTools />
@@ -491,4 +492,12 @@ export function postingStreak(ats: number[]): number {
   if (!have.has(day(t))) t -= 86400000;
   while (have.has(day(t))) { n++; t -= 86400000; }
   return n;
+}
+
+/** Redesign 19 Dec (page D-settings): you at the top of Settings, your photo, name and @ID; tap to edit your profile. */
+function HubMe() {
+  const nav = useNavigation<any>(); const u = useStore(x => x.user) as any;
+  if (!u?.name) return null;
+  return <Pressable onPress={() => nav.navigate('EditProfile')} accessibilityRole="button" accessibilityLabel={`${u.name}, edit profile`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: vsp(20), paddingTop: vsp(12) }}>
+    <Avatar name={u.name} uri={u.avatar ?? null} size={48} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: vfs(17) }}>{u.name}</Text>{u.handle ? <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{u.handle}</Text> : null}</View></Pressable>;
 }
