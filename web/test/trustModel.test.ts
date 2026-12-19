@@ -57,7 +57,7 @@ test('"Made with AI" can never be removed', () => {
 });
 test('seal shows only with the switch on and a server-confirmed trusted business; own SVG, green', () => {
   assert.equal(showSeal({ 'adworks.trustedSeal': true }, true), true); assert.equal(showSeal({ 'adworks.trustedSeal': true }, 'yes'), false);
-  assert.equal(showSeal({}, true), false); assert.equal(SEAL_GREEN, '#1d8a4f');
+  assert.equal(showSeal({}, true), false); assert.equal(SEAL_GREEN, '#1638B8');
   const src = readFileSync(new URL('../src/trust.tsx', import.meta.url), 'utf8');
   assert.match(src, /<svg[^>]*viewBox="0 0 24 24"/); assert.doesNotMatch(src, /<img[^>]*seal/i);
 });
