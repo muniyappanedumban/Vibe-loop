@@ -1,3 +1,4 @@
+import { TourSpot } from '../../components/Tour';
 import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
 import { AllFilesRow, MessageKeyCard } from '../MoreChat';
@@ -131,7 +132,7 @@ export function HushSettings({ navigation, route }: any) {
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.fade_timer_bubbles_font_size_downloads", "Fade timer, bubbles, font size, downloads")} onPress={go('HushChats')} />
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={st ? `${st.archived} archived` : 'Archived chats'} onPress={go('HushArchive')} />
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.calls", "Calls")} sub={$t("app.chat.screens.HushSettings.who_can_ring_you_data_saver", "Who can ring you, data saver")} onPress={go('HushCalls')} />
-        <CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} />
+        <TourSpot id="hush.lock"><CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} /></TourSpot>
         <CRow icon="clip" title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
       </CCard></Rise>
       </CollapsibleSection>
