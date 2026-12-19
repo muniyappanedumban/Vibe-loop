@@ -1,7 +1,7 @@
 /** What the server refused, in its own words. A field that doesn't fit is named. */
 /** A part that is switched off answers 404 with one of these words: say what to do, not only 'Not found'. */
 const OFF = /^(not found|not available)\.?$|switch(ed)? off|turned off|\bis off\b/i;
-export const SWITCHED_OFF = 'This part is switched off. Turn it on in Switches (02 Platform and modules), then open this page again.';
+export const SWITCHED_OFF = 'This part is switched off. Turn it on in Switches (10 Configuration), then open this page again.';
 export function refusal(d: unknown, status: number): string {
   if (typeof d === 'string' && d) return status === 404 && OFF.test(d.trim()) ? SWITCHED_OFF : d;      // most admin 404s are a part whose switch is OFF (sweep 19 Dec: 16 of 22)
   if (Array.isArray(d)) return d.map((x: string | { msg?: string; loc?: unknown[] }) => {
