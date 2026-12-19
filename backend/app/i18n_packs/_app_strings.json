@@ -17902,5 +17902,11 @@
   "app.warm.jobs": "Jobs · work near you",
   "app.screens.Extras.other_settings": "Other settings pages",
   "app.screens.System.hush_notifications": "Hush notifications",
-  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause"
+  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause",
+  "app.shop.bar_home": "Shop",
+  "app.shop.bar_kinds": "All kinds",
+  "app.shop.bar_wish": "Wish list",
+  "app.shop.bar_cart": "Cart",
+  "app.shop.bar_orders": "My orders",
+  "app.shop.bar_search": "Search the shop"
 }

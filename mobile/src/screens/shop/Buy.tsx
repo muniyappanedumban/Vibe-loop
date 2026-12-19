@@ -41,7 +41,7 @@ export function ShopCart({ navigation }: any) {
   const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [code, setCode] = useState(''); const offers = usePart('offers'), points = usePart('rewards');
   const run = async (fn: () => Promise<Cart>) => { if (busy) return; setBusy(true); try { put(keepCart(await fn())); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const stop = d ? cartStop(d) : null;
-  return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Buy.my_cart", "My cart")} sub={d && d.parts.length > 1 ? $t('app.shop.n_shops', '{n} shops, one payment').replace('{n}', String(d.parts.length)) : undefined} />{state}
+  return <ShopPage bar onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Buy.my_cart", "My cart")} sub={d && d.parts.length > 1 ? $t('app.shop.n_shops', '{n} shops, one payment').replace('{n}', String(d.parts.length)) : undefined} />{state}
     {d && stop === 'empty' ? <><LoadState empty={stopText(d)} /><Btn title={$t("app.screens.shop.Buy.look_around", "Look around")} onPress={() => navigation.navigate('ShopHome')} /></> : null}
     {d && stop !== 'empty' ? <>
       {d.parts.map(p => <View key={p.store.id}><Text style={head()}>{p.store.name}</Text><Card style={{ paddingVertical: vsp(4) }}>{p.lines.map(l => <LineRow key={l.id} l={l} busy={busy} onOpen={() => navigation.push('ShopProduct', { id: l.productId })} onQty={n => run(() => putLine(l.productId, l.variantId, n))} />)}</Card><PartNote p={p} /></View>)}

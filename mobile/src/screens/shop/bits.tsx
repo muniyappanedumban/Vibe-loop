@@ -1,3 +1,4 @@
+import { ShopBar } from './ShopBar';
 // The shop, the buyer's side: the pieces its pages share. Skyline in light, dark and glass; wide screens show more products in a row.
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,11 +38,11 @@ export function useLoad<A>(get: () => Promise<A>, deps: unknown[]) {
 }
 
 /** The page every shop screen sits on: nothing of it is drawn while the shop is off. */
-export function ShopPage({ children, wide, kept, onRefresh, onEndReached, toast }: { children: React.ReactNode; wide?: boolean; /** stays open while the shop is off: orders already placed go on to their end */ kept?: boolean; onRefresh?: () => Promise<any>; onEndReached?: () => void; toast?: React.ReactNode }) {
+export function ShopPage({ children, wide, kept, onRefresh, onEndReached, toast, bar }: { children: React.ReactNode; wide?: boolean; /** stays open while the shop is off: orders already placed go on to their end */ kept?: boolean; onRefresh?: () => Promise<any>; onEndReached?: () => void; toast?: React.ReactNode; /** the Shop's own icon bar at the bottom (top-level shop pages) */ bar?: boolean }) {
   const on = useSwitch('shop'); const mine = useShop(s => s.mine);
   useEffect(() => { if (on && !mine) loadMine(); }, [on, mine]);
   if (!on && !kept) return <Screen><LoadState empty={$t('app.shop.off', 'The shop isn’t open yet.')} /></Screen>;
-  return <View style={{ flex: 1 }}><Screen style={wide ? { maxWidth: 1120 } : undefined} onRefresh={onRefresh} onEndReached={onEndReached}>{children}</Screen>{toast}</View>;
+  return <View style={{ flex: 1 }}><Screen style={wide ? { maxWidth: 1120 } : undefined} onRefresh={onRefresh} onEndReached={onEndReached}>{children}{bar ? <View style={{ height: 84 }} /> : null}</Screen>{bar ? <ShopBar /> : null}{toast}</View>;
 }
 
 const ICONS: Record<string, IconName> = { food: 'flame', quick: 'bolt', fashion: 'user', clothes: 'user', phones: 'bell', electronics: 'bolt', home: 'home', creators: 'star', gifts: 'gift', books: 'book', music: 'music', all: 'library', beauty: 'spark', print: 'copy', tools: 'gear' };
