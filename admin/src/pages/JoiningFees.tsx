@@ -21,16 +21,13 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function JoiningFees() {
   const { Card } = KIT; const j = useApi<Join>('/admin/join'); const kinds = useApi<{ items: Row[] }>('/admin/account-kinds');
-  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
+  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const money = perms.includes('finance.read'), joining = perms.includes('joining.write'); const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
-    <PayReady />
-    <PayTroubles />
-    <MoneyPauses />
+    {money ? <><PayReady /><PayTroubles /><MoneyPauses /></> : null}
     <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
     {more ? <>
-    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={perms.includes('finance') || perms.includes('finance.write')} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
-    <MoneyPauses more />
-    <Bills write={perms.includes('finance') || perms.includes('finance.write')} />
+    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
+    {money ? <><MoneyPauses more /><Bills write={perms.includes('finance') || perms.includes('finance.write')} /></> : null}
     <Card title="What each kind of account gets"><p className="muted small">One person can be several of these at once. The wider right wins, and a stop by staff always wins over everything.</p>
       {kinds.error ? <p className="muted">{kinds.error}</p> : !kinds.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Account</th><th>How it starts</th><th>What it opens</th><th>When it ends</th><th /></tr></thead>
         <tbody>{kinds.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.on ? null : <div className="small muted">off now</div>}</td><td className="small">{x.starts}</td><td className="small">{x.opens.join(' · ')}</td><td className="small">{x.ends}</td><td><a className="btn sm ghost" href={`#/${x.page}`}>Open</a></td></tr>)}</tbody></table>}</Card></> : null}

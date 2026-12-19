@@ -1,5 +1,5 @@
 """What each kind of account gets, on one page for staff (owner, 17 Dec, joining and fees). It only reads: the switches, the price book, the plans and the special levels decide; nothing is kept here.
-  GET /admin/account-kinds   (finance.read) -> {items: [{id, name, starts, opens: [], ends, on, page}]}"""
+  GET /admin/account-kinds   (joining.read) -> {items: [{id, name, starts, opens: [], ends, on, page}]}"""
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -39,4 +39,4 @@ def rows(db: Session) -> list[dict]:
 
 
 @router.get("/admin/account-kinds")
-def kinds(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)): return {"items": rows(db)}
+def kinds(a: M.User = Depends(perm("joining.read")), db: Session = Depends(get_db)): return {"items": rows(db)}

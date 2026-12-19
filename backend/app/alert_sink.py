@@ -135,6 +135,7 @@ def alert_loop(stop, every_sec: int = 60):
             evaluate_and_send(db)
             from .key_notice import tell; guard(db, "last day of a key", lambda: tell(db) and [] or [])      # features.keyNotices, OFF
             from .observability import rollup_availability; rollup_availability(db)   # EM-25-029
+            from .error_desk import keep; keep(db)
         except Exception:
             import logging; logging.getLogger("vibeloop.alerts").exception("alert evaluation failed"); db.rollback()
         finally: db.close()
