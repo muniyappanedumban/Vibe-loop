@@ -4423,5 +4423,9 @@
     "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
   },
   "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."},
-  "myButtons": {"name": "My buttons", "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."}
+  "myButtons": {"name": "My buttons", "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."},
+  "faceLens_laceMask": {"name": "Face: Lace mask", "line": "A gold lace eye mask that follows the face in the front camera."},
+  "faceLens_sugarSkull": {"name": "Face: Painted face", "line": "Painted-face lines that follow the face in the front camera."},
+  "faceLens_roseCrown": {"name": "Face: Gold roses", "line": "A crown of gold roses that follows the head in the front camera."},
+  "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."}
 }
