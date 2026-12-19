@@ -125,6 +125,7 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+  const tap = onPress && kind !== 'ghost' ? () => { buzz(); onPress(); } : onPress;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 42 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
@@ -140,13 +141,13 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   if (sky) {
     const fill = off ? sky.c.surface2 : kind === 'ghost' ? 'transparent' : kind === 'ink' ? sky.c.surface2 : kind === 'lime' ? sky.c.accent2 : kind === 'danger' ? sky.c.danger : undefined;
     return (
-      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
+      <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: sky.radius.pill, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' || off ? 1 : 0, borderColor: sky.c.line }, kind === 'prism' && !small && sky.mode === 'light' && !disabled && sky.shadow.cta, style]}>
         {kind === 'prism' && !off ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: sky.radius.pill }}>{content}</LinearGradient> : content}
       </PressScale>
     );
   }
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={tap} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
@@ -306,24 +307,24 @@ export function ToggleRow({ value, onChange, label }: { value: boolean; onChange
 }
 
 export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
-  const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false);
+  const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);      // keyboard: the box comes above it
   const lid = 'fld' + React.useId().replace(/[^a-zA-Z0-9]/g, '');     // A11Y-1: the visible label names its box (screen readers, getByLabel)
   const link = p.label ? { 'aria-labelledby': lid, accessibilityLabelledBy: lid } as any : null;
   // R190 full rebuild: a sentence-case label above a soft filled box; the border takes the accent while typing.
   // 13 Dec conform: a long example sentence wraps onto a second line instead of being cut (Enter still sends; not for passwords)
   const wrap = !!sky && !p.multiline && !p.secureTextEntry && (p.placeholder?.length ?? 0) > 34;
   if (sky) return (
-    <View style={{ marginBottom: sky.space.md }}>
+    <View ref={box} collapsable={false} style={{ marginBottom: sky.space.md }}>
       {p.label ? <Text nativeID={lid} style={[sky.type.label, { color: sky.c.inkSoft, marginBottom: sky.space.s, fontFamily: sky.font.body, textAlign: 'left' }, p.labelStyle]}>{p.label}</Text> : null}
-      <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} onFocus={e => { setFocus(true); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
+      <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} onFocus={e => { setFocus(true); host?.focus?.(box.current); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
         style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: vsp(14) }, wrap && { height: undefined, minHeight: tall(50), paddingVertical: vsp(12) }, p.style as any]}
         {...(wrap ? { multiline: true, blurOnSubmit: p.blurOnSubmit ?? true, returnKeyType: p.returnKeyType ?? 'done' } : null)} />
     </View>
   );
   return (
-    <View style={{ marginBottom: S.md }}>
+    <View ref={box} collapsable={false} style={{ marginBottom: S.md }}>
       {p.label ? <Text nativeID={lid} style={[T.tiny, { marginBottom: 6 }, p.labelStyle]}>{p.labelPlain ? p.label : p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: vsp(14) }, p.style as any]} />
+      <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} onFocus={e => { host?.focus?.(box.current); p.onFocus?.(e); }} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: vsp(14) }, p.style as any]} />
     </View>
   );
 }
