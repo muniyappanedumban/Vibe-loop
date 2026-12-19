@@ -1,25 +1,27 @@
 // The approved warm look (owner 19 Dec, rounds C and D): a header with a sun in a ring, picture tiles, a + on cards, the bar
-// "buy a little more for a cheaper delivery". Drawn only while features.skyline is on (useSkyline), otherwise every page looks as before.
+// "buy a little more for a cheaper delivery". Drawn on every page (owner 19 Dec: the real app must look new); glass needs features.skyline.
+// Colours are the shared round C/D palette (theme/tokens.ts, skyline.ts): blue, coral, violet, sun; no green.
 // Light, dark and glass: the colours come from the person's mode; nothing here hides a switch or a part.
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSkyline } from '../theme/skylineHooks';
+import { isDark } from '../theme/appearance';
 import { Icon, type IconName } from './Icon';
 import { t as $t } from '../lib/config';
 import { useNavigation } from '@react-navigation/native';
 
 export type WarmKind = 'shop' | 'travel' | 'worth' | 'jobs';
 /** Top and bottom of each part's header: every part its own, none green. */
-export const WARM_SKY: Record<WarmKind, readonly [string, string, string]> = { shop: ['#C22F5A', '#FF5A36', '#FFB21E'], travel: ['#7A2E8F', '#E0457B', '#FFB21E'], worth: ['#C22F5A', '#E0457B', '#FF8A3D'], jobs: ['#3A1A10', '#A8401B', '#FF5A36'] };
-export const CORAL = '#FF5A36', AMBER = '#FFB21E';
+export const WARM_SKY: Record<WarmKind, readonly [string, string, string]> = { shop: ['#D24426', '#FF6A4D', '#FFB21E'], travel: ['#6A4DFF', '#FF6A4D', '#FFB21E'], worth: ['#2F6BFF', '#6A4DFF', '#FF6A4D'], jobs: ['#0E1838', '#2F6BFF', '#6A4DFF'] };
+export const CORAL = '#FF6A4D', AMBER = '#FFB21E';
 
-/** null while Skyline is off; else the warm colours in the person's mode. */
+/** The warm colours in the person's mode (light or dark; glass only while Skyline allows it). */
 export function useWarm() {
-  const sky = useSkyline('glow'); if (!sky) return null;
-  const dark = sky.mode !== 'light', glass = sky.mode === 'glass';
-  return { mode: sky.mode, accent: CORAL, amber: AMBER, ink: dark ? '#FDEEE4' : '#2A130B', soft: dark ? '#C9A493' : '#8A6656', line: dark ? '#3A251C' : '#F3DFD2',
-    card: glass ? 'rgba(255,255,255,0.10)' : dark ? '#22150F' : '#FFFFFF', tile: glass ? 'rgba(255,255,255,0.14)' : dark ? '#2C1B13' : '#FFF1E8', bg: dark ? '#140C0A' : '#FFF8F3' };
+  const sky = useSkyline('glow'); const mode = sky ? sky.mode : (isDark('social') ? 'dark' : 'light');
+  const dark = mode !== 'light', glass = mode === 'glass';
+  return { mode, accent: CORAL, amber: AMBER, ink: dark ? '#EEF2FF' : '#0E1838', soft: dark ? '#9AA6D1' : '#4A557E', line: dark ? '#232C50' : '#E3E8F7',
+    card: glass ? 'rgba(255,255,255,0.10)' : dark ? '#151C36' : '#FFFFFF', tile: glass ? 'rgba(255,255,255,0.14)' : dark ? '#1D2647' : '#FFF0EC', bg: dark ? '#0B1022' : '#F3F6FF' };
 }
 export type Warm = NonNullable<ReturnType<typeof useWarm>>;
 
