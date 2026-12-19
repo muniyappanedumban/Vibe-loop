@@ -32,12 +32,14 @@ import { behindLock } from '../starRules';
 import { chat, Conv, Msg, useChat } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
+import { NightTop, useNight } from '../night/NightKit';
 import { ElderOffer } from '../ElderMode';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
 export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
+  const night = useNight();
   const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
@@ -91,6 +93,11 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
+          : night && side === 'hush' ? <NightTop title={title} right={tools}
+              sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : $t('app.chat.night.calm', 'All caught up')}
+              faces={all.filter(c => !c.archived).slice(0, 8).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
+              pinned={all.filter(c => c.pinned).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
+              onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
         {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
