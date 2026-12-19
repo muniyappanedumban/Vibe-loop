@@ -348,3 +348,4 @@
 /admin/money/see/{what}
 /admin/faults/{fid}
 /admin/place-launch/{place}
+/admin/shop/stores/{sid}/reconcile
