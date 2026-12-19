@@ -5,7 +5,7 @@ hidden), module names in `moduleNames`/ownNames, long help pages in the CMS (sup
   {name: {en, ta, hi}, icon, rules: {en, ta, hi}, mustRead, mandatory, hours: [{days: [0-6], from: "HH:MM", to: "HH:MM"}], prices: [price book codes]}
   mustRead   the person reads the rules once (again after each change) before using it; mandatory: the person can't switch it off for themselves
   hours      India time; outside them the section is closed (safety sections never); none = always open
-  prices     price-book codes (price_book.slab_of): their slabs are shown read-only as lines, never typed in here
+  prices     price-book codes (price_book.slab_of), or lift:<bike|auto|car|way|parcel> (Lift's own fares per vehicle kind): shown read-only as lines
   GET/PUT /admin/module-rules {items, was, reason}       config.read / config.write; every change audited, open apps reload (config version)
   GET  /app-config → moduleRules {items (with slab lines), read: {key: v}, off: [keys]}      only when the switch is on for this person
   POST /me/module-rules/{key}/read {v}                   read this version
@@ -55,7 +55,19 @@ def _clean(db: Session, raw: dict) -> dict:
         d["v"] = (old.get(k) or {}).get("v", 0) + (0 if same or d["rules"] == (old.get(k) or {}).get("rules") else 1); out[k] = d      # a new version only when the rules change
     return out
 
+NAMES = {"bike": "Bike", "auto": "Auto", "car": "Car", "way": "Shared ride", "parcel": "Parcel"}
+def _lift(db: Session, service: str) -> list[str]:
+    """Lift's own fares for all of India (lift.limits, the admin's settings and busy hours), read only."""
+    from .lift import limits
+    from .models_lift import SERVICES
+    if service not in SERVICES: return []
+    v = limits(db, service, None, None)
+    if not v: return []
+    rs = lambda p: f"₹{p / 100:,.2f}".replace(".00", "")
+    return [f"{NAMES.get(service, service)}: start {rs(v['start'])}, then {rs(v['least'])} to {rs(v['most'])} a km"]
+
 def _lines(db: Session, code: str) -> list[str]:
+    if code.startswith("lift:"): return _lift(db, code[5:])      # lift:bike, lift:auto, lift:car, lift:way, lift:parcel
     from .price_book import slab_of
     s = slab_of(db, code)
     if not s: return []

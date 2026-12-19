@@ -42,7 +42,7 @@ export function ModuleRules() {
       <label><input type="checkbox" checked={it.mustRead} onChange={e => set(open, x => ({ ...x, mustRead: e.target.checked }))} /> Must read before use</label>{' '}
       <label><input type="checkbox" checked={it.mandatory} onChange={e => set(open, x => ({ ...x, mandatory: e.target.checked }))} /> Mandatory (a person can't switch it off)</label>
       <label style={{ display: 'block' }}>Open hours, e.g. 09:00-13:00, 16:00-21:00 <input value={hrs} onChange={e => { setHrs(e.target.value); const h = hoursOf(e.target.value); if (h) set(open, x => ({ ...x, hours: h })); }} />{hoursOf(hrs) ? null : <span className="muted"> not valid yet</span>}</label>
-      <label style={{ display: 'block' }}>Price book codes, comma separated <input value={it.prices.join(', ')} onChange={e => set(open, x => ({ ...x, prices: e.target.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12) }))} /></label>
+      <label style={{ display: 'block' }}>Price book codes or lift:bike, lift:auto, lift:car, lift:way, lift:parcel (comma separated) <input value={it.prices.join(', ')} onChange={e => set(open, x => ({ ...x, prices: e.target.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12) }))} /></label>
       <button className="btn sm ghost" onClick={() => { const { [open]: _gone, ...rest } = now; setNow(rest); setOpen(''); }}>Remove {open}</button></div> : null}
     <div className="row" style={{ gap: 8, marginTop: 12 }}><button className="btn" disabled={busy || JSON.stringify(now) === JSON.stringify(q.data.items)} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
       <button className="btn ghost" disabled={busy} onClick={() => { setNow(q.data!.items); setMsg(null); }}>Undo changes</button></div>
