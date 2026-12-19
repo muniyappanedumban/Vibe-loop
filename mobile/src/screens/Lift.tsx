@@ -1,5 +1,6 @@
 import { withParams } from '../components/RouteGuard';
 // Lifts, the person's pages (features.lift and one switch for each kind, all OFF; server lift.py, lift_stars.py, lift_tips by vibeloop5). The fare goes straight to the driver; LoopVib takes only its own fee.
+import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 // Every answer comes from the server: what is off in this place, or by this person, is not drawn. Orders already made stay open when the part is switched off.
@@ -87,7 +88,7 @@ export function LiftFind({ route, navigation }: any) {
       {has('liftPlanned') ? <Segmented style={gap} options={[{ key: 'now', label: $t('app.lift.now', 'Now') }, { key: 'later', label: $t('app.lift.plan', 'Plan a time') }]} value={plan} onChange={k => { setPlan(k); fresh(); }} /> : null}
       {planned ? <When at={at} set={x => { setAt(x); fresh(); }} /> : null}
       <Card style={gap}><Text style={bold()}>{$t('app.lift.seats', 'Seats')}</Text><View style={[wrap, gap]}>{[1, 2, 3, 4, ...(seats > 4 ? [seats] : [])].map(n => <Chip key={n} label={String(n)} active={seats === n} onPress={() => { setSeats(n); fresh(); }} />)}</View>{has('liftWomen') ? <ToggleRow label={$t('app.lift.women', 'Only women who drive')} value={women} onChange={v => { setWomen(v); fresh(); }} /> : null}</Card>
-      <Btn style={gap} title={$t('app.lift.show', 'Show who goes my way')} icon="search" disabled={busy || !from || !to} onPress={look} /></>}
+      <TourSpot id="lift.find"><Btn style={gap} title={$t('app.lift.show', 'Show who goes my way')} icon="search" disabled={busy || !from || !to} onPress={look} /></TourSpot></>}
     {!home && state ? <View style={gap}>{state}</View> : null}
     {found ? <>
       {found.people.length ? <><Text style={head()}>{found.people.length === 1 ? $t('app.lift.one_goes', '1 goes your way') : $t('app.lift.n_go', '{n} go your way').replace('{n}', String(found.people.length))}</Text>{found.people.length > 1 ? <View style={[wrap, { marginBottom: S.sm }]}>{SORTS().map(([k, l]) => <Chip key={k} label={l} active={by === k} onPress={() => setBy(k)} />)}</View> : null}
