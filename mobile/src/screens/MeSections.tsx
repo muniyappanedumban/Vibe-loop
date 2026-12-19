@@ -35,6 +35,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'LiftGo', label: 'Lift', sub: 'Rides you share', icon: 'pin', needs: 'lift' },
     { route: 'WorthIt', label: 'Worth it', sub: 'Ask before you buy', icon: 'bulb' },
     { route: 'Jobs', label: 'Jobs', sub: 'Openings and your applications', icon: 'archive' },
+    { route: 'HomeServices', label: 'Home services', sub: 'Helpers, cooks and guides, book by the hour', icon: 'home', needs: 'homeServices' },
+    { route: 'TravelGuide', label: 'Travel guide', sub: 'Stays, food, sights and local guides', icon: 'search', needs: 'travelGuide' },
     { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' }] },
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
