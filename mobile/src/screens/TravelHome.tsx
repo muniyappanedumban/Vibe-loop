@@ -1,5 +1,6 @@
 // Travel home (owner 14 Dec 2026; off). Big buttons for what the admin opened, a search by city, town, village or PIN code,
 // and All India > state > district > town. It never asks for the person's place: every way in works without location.
+import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import { WarmHeader, useWarm } from '../components/WarmLook';
 import { t as $t } from '../lib/config';
@@ -40,7 +41,7 @@ export function TravelHome({ route, navigation }: any) {
     {info ? <>
       {mapOn && info.streets ? <PlaceFind side={side} at={null} ask={!!info.ask} onPick={(f: Found) => navigation.navigate('CityMap', { side, lat: f.lat, lng: f.lng, zoom: VILLAGE_ZOOM, place: f })} onErr={m => show(m, 'err')} />
       : mapOn ? <View style={{ marginBottom: S.md }}>
-        <Field placeholder={info.search ? $t(K + 'find', "City, town, village or PIN code") : $t(K + 'find_city', "City")} value={q} onChangeText={(v: string) => { setQ(v); setFound(null); }} onSubmitEditing={find} returnKeyType="search" />
+        <TourSpot id="travel.plan"><Field placeholder={info.search ? $t(K + 'find', "City, town, village or PIN code") : $t(K + 'find_city', "City")} value={q} onChangeText={(v: string) => { setQ(v); setFound(null); }} onSubmitEditing={find} returnKeyType="search" /></TourSpot>
         {cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{cities.map(c => <Chip key={c.area} icon="pin" label={c.area} onPress={() => navigation.navigate('TravelGuide', { area: c.area, side })} />)}</View> : null}
         {info.search && findable(q) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t(K + 'find_go', "Find")} disabled={finding} onPress={find} /> : null}
         {found ? found.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => toMap(v.lat, v.lng)} />)}</Card>

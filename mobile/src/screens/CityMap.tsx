@@ -1,6 +1,7 @@
 // City view (maps, owner 13 Dec 2026; off). A map of public places inside Places and travel: drag to move, + and - to zoom, tap a pin.
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
+import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
@@ -118,7 +119,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {info.streets && !off ? <PlaceFind side={side} at={z >= 9 ? mid : null} ask={!!info.ask} onPick={toFound} onErr={m => show(m, 'err')} />
       : info.villages && !off ? <View style={{ marginBottom: S.sm }}>
-        <Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" />
+        <TourSpot id="map.search"><Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" /></TourSpot>
         {findable(vq) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t("app.screens.CityMap.find_go", "Find")} disabled={finding} onPress={findVillage} /> : null}
         {found ? found.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => { setMid({ lat: v.lat, lng: v.lng }); setZ(VILLAGE_ZOOM); setFound(null); setVq(v.name); setSel(null); }} />)}</Card>
           : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CityMap.find_none", "Not in the list. Try the PIN code, or drag the map there.")}</Text> : null}

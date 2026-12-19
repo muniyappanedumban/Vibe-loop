@@ -1,4 +1,5 @@
 // The shop: its front page, all kinds, search with filters, and shops near the person (features.shop, OFF).
+import { TourSpot } from '../../components/Tour';
 import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
@@ -51,7 +52,7 @@ export function ShopHome({ navigation }: any) {
     {d ? <>
       {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
       <Card style={{ paddingVertical: vsp(4) }}>
-        <Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} />
+        <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
         <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
         {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
         {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}

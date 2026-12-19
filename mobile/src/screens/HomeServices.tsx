@@ -1,5 +1,6 @@
 // Home services: somebody who helps at home, cooks at your home, or shows you a place (server: backend/app/home_services.py; switches shop + shopHome + one for each kind, all OFF).
 // HomeServices: kinds and helpers near. HomeHelper: one helper, then time, address, price and Book. HomeBooking: one visit, for both sides. HomeSetup: the helper's own page. Money goes straight to the helper.
+import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
@@ -61,7 +62,7 @@ export function HomeServices({ navigation, route }: any) {
   const [wish, setWish] = useState<'' | Sex>(''); const [lang, setLang] = useState(''); const [got, setGot] = useState<Helper[] | null>(null); const now = side ?? st?.kinds.find(k => k.id === kind)?.side ?? st?.sides[0] ?? null; const title = $t(K + 'title', 'Home services'); const n = useRef(0);
   const ready = !!kind && (/^\d{6}$/.test(pin) || !!at);
   useEffect(() => { if (!ready || !on) return; const me = ++n.current; setGot(null); call<{ items: Helper[] }>('GET', `/home/helpers?kind=${e(kind!)}${at ? `&lat=${at.lat}&lng=${at.lng}` : `&pin=${pin}`}${wish ? `&wish=${wish}` : ''}${lang ? `&language=${e(lang)}` : ''}${place ? `&place=${e(place)}` : ''}`).then(r => { if (me === n.current) setGot(r.items); }).catch(x => { if (me === n.current) { setGot([]); show(failed(x), 'err'); } }); }, [kind, ready && pin, at, wish, lang, on]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const mineRow = <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="calendar" title={$t(K + 'mine', 'My visits')} onPress={() => navigation.navigate('ShopBookings')} />{st?.mine.map(m => <Row key={m.id} icon="home" title={m.name} sub={$t(K + 'my_page', 'My own page as a helper')} onPress={() => navigation.navigate('HomeSetup', { id: m.id })} />)}
+  const mineRow = <Card style={{ ...gap, paddingVertical: vsp(4) }}><TourSpot id="homeservices.mine"><Row icon="calendar" title={$t(K + 'mine', 'My visits')} onPress={() => navigation.navigate('ShopBookings')} /></TourSpot>{st?.mine.map(m => <Row key={m.id} icon="home" title={m.name} sub={$t(K + 'my_page', 'My own page as a helper')} onPress={() => navigation.navigate('HomeSetup', { id: m.id })} />)}
     {on && st?.sides.length ? <Row icon="plus" title={$t(K + 'join', 'Earn as a helper, cook or guide')} sub={$t(K + 'join_sub', 'Add your page, papers and hours')} onPress={() => navigation.navigate('ShopStoreOpen')} /> : null}</Card>;
   if (!on) return <Screen><Header title={title} /><LoadState empty={$t(K + 'off', 'Home services aren’t open here yet.')} />{mineRow}</Screen>;
   if (!st || !now) return <Screen><Header title={title} />{st ? <><LoadState empty={$t(K + 'off', 'Home services aren’t open here yet.')} />{mineRow}</> : first.state}</Screen>;
