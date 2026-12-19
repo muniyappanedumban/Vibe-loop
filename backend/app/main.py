@@ -1922,3 +1922,5 @@ from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_pat
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
+
+from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff

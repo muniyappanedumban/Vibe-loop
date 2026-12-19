@@ -2605,6 +2605,19 @@ function MemberBilling({ id }: { id: string }) {
   if (!fin) return null;
   return <><h6 className="dsec">Billing</h6>{open ? <Bills id={id} say={toast} /> : <div><button className="btn sm ghost" onClick={() => setOpen(true)}>Show orders, plans and refunds</button><p className="note">Opening this is kept in the history.</p></div>}</>;
 }
+type Part360 = Record<string, unknown> & { hidden?: boolean };
+/** S20: what this person does across LoopVib. A part without the staff member's right says so, with no number. */
+function Member360({ id }: { id: string }) {
+  const r = useApi<Record<'money' | 'shop' | 'delivery' | 'safety', Part360>>('/admin/users/' + encodeURIComponent(id) + '/360');
+  if (!r.data) return null;
+  const name = { money: 'Money', shop: 'Shop', delivery: 'Delivery', safety: 'Safety' } as const;
+  const show = (v: unknown) => Array.isArray(v) ? (v.length ? v.map(x => Object.values(x as object).join(' ')).join(', ') : 'none') : String(v);
+  return <>{(Object.keys(name) as (keyof typeof name)[]).map(k => <div key={k}><h6 className="dsec">{name[k]}</h6>
+    {r.data![k].hidden ? <p className="note">Your role does not show this part.</p> : <div className="kv">{Object.entries(r.data![k]).flatMap(([f, v]) => [<span key={f + ":k"}>{f}</span>, <b key={f + ":v"}>{show(v)}</b>])}</div>}</div>)}</>;
+}
+/** Link to the one page of a person from any admin place: it opens over the current page. */
+export const personHref = (id: string) => { const [p, qs = ''] = location.hash.split('?'); const u = new URLSearchParams(qs); u.set('person', id); return `${p || '#/dashboard'}?${u}`; };
+
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
@@ -2615,6 +2628,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
       <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
         <div className="row mt">{m.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}<Pill tone="gray">{m.role}</Pill>{m.verified && <Pill tone="violet">verified</Pill>}</div></div></div>
       <div className="mstats">{Object.entries(m.counts).map(([k, v]) => <div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
+      <Member360 id={id} />
       <h6 className="dsec">Presence</h6>
       <div className="kv"><span>Last seen</span><b>{m.lastSeenAt ? <>{ago(m.lastSeenAt)} <small className="muted">{when(m.lastSeenAt)}</small></> : 'never'}</b>
         <span>Visibility</span><span>{m.lastSeenVisible ? 'Shown to friends' : <><Pill tone="amber">hidden from members</Pill> <small>Staff always see it.</small></>}</span></div>
@@ -3422,6 +3436,7 @@ function Console() {
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
+      {hp('person') ? <MemberDrawer id={hp('person')!} close={() => setHp('person', null)} /> : null}
       <main id="main-content" tabIndex={-1}>
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
