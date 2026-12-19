@@ -28,7 +28,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"accountLife", "opsDesk", "adminGovernance", "rajiAhead", "taglines", "smsTrack",   # smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
+NOBODY = {"accountLife", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority",   # smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
               # taglines: the public website lines (vibeloop7)
          
           "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
@@ -58,7 +58,7 @@ NOBODY = {"accountLife", "opsDesk", "adminGovernance", "rajiAhead", "taglines", 
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
     "publicSite.business", "featureRulesBusiness", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
-    "joinAlerts", "nearCopies", "sameVideo", "qualifiedViews", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
+    "joinAlerts", "nearCopies", "sameVideo", "qualifiedViews", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk", "riskCases", "devDocs", "approvalFlows",
     # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
     "adCoupons", "adminFindById", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",

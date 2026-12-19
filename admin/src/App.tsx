@@ -33,6 +33,9 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { A11yDesk } from './pages/A11yDesk';
+import { PlaceLaunch } from './pages/PlaceLaunch';
+import { CommsCalendar } from './pages/CommsCalendar';
 import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
@@ -160,7 +163,7 @@ import { applyAdminMotion, wireClickMoments } from './motion';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default); import { MediaCdn } from './pages/MediaCdn'
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
@@ -235,6 +238,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['governance', 'Admin overview'],
   ['opsdesk', 'Ops desk'],
   ['taglines', 'Taglines'],
+  ['mediacdn', 'Media CDN'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -306,6 +310,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['filtermanager', 'Filter Manager'],
   ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
+  ['a11y', 'Accessibility'],
+  ['placelaunch', 'City and state launch'],
+  ['commscal', 'Messages calendar'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
   ['simpleplaces', 'Simple app: Home and Tools'],
@@ -441,6 +448,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   filtermanager: 'config.read',
   launch: 'config.read',
   switchdesk: 'config.read',
+  a11y: 'config.read',
+  placelaunch: 'config.read',
+  commscal: 'content.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
@@ -452,6 +462,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   governance: 'roles',
   opsdesk: 'users',
   taglines: 'config.read',
+  mediacdn: 'config.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -1998,7 +2009,7 @@ type SmsSpan = { sent: number; delivered: number; failed: number; pending: numbe
 /** 20 Dec (vibeloop6): delivery status of each sign-in SMS from MSG91's report (switch smsTrack). Hidden while the switch is off (the server answers 404). Never a code. */
 function SmsStatus() {
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [tok, setTok] = useState('');
-  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean }>('/admin/otp/sms/rates');
+  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean; signupsOpen: boolean; notSentToday: { signupsShut: number; held: number } }>('/admin/otp/sms/rates');
   const ls = useApi<SmsRow[]>(rt.data ? `/admin/otp/sms?q=${encodeURIComponent(q)}&status=${st}` : null);
   if (!rt.data) return null;
   const h = rt.data.hour, d = rt.data.day; const tone = (s: string) => s === 'delivered' ? 'mint' : s === 'failed' ? 'red' : 'gray';
@@ -2008,6 +2019,7 @@ function SmsStatus() {
     <div className="kpis">
       <Kpi label="Sent, last hour" value={String(h.sent)} sub={h.deliveredPct == null ? 'none yet' : `${h.deliveredPct}% delivered`} tone={h.failed ? 'bad' : 'good'} />
       <Kpi label="Sent, last 24 h" value={String(d.sent)} sub={`${d.delivered} delivered, ${d.failed} failed, ${d.pending + d.unknown} no report`} />
+      <Kpi label="Codes not sent today" value={String(rt.data.notSentToday.signupsShut + rt.data.notSentToday.held)} sub={`${rt.data.notSentToday.signupsShut} sign-ups shut, ${rt.data.notSentToday.held} number held by a sign-up${rt.data.signupsOpen ? '' : '. Sign-ups are shut now'}`} tone={rt.data.notSentToday.signupsShut ? 'bad' : 'good'} />
       <Kpi label="Top failure" value={d.topReasons[0]?.[0] ?? 'none'} sub={d.topReasons[0] ? `${d.topReasons[0][1]} times` : ''} />
     </div>
     {!rt.data.reportSet && <div className="row"><p className="note">Delivery reports are off until a token is set. Give MSG91 the report address /hooks/msg91/dlr?token=… with the same token.</p>
@@ -2340,8 +2352,10 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'livekit', name: 'LiveKit', desc: 'Media server for Glow Live and big group calls.', fields: [['url', 'Server URL (wss://)', false], ['apiKey', 'API key', false], ['apiSecret', 'API secret', true]] },
   { k: 'scanner', name: 'Safety scanner', desc: 'Checks uploads. Test sends one empty request.', fields: [['url', 'URL', false], ['apiKey', 'API key', true]] },
   ...([['stays', 'Hotels and stays'], ['trains', 'Trains'], ['buses', 'Buses'], ['flights', 'Flights'], ['cabs', 'Cabs'], ['foodOrders', 'Food'], ['weather', 'Weather']] as const).map(([k, t]) => ({
-    k, name: `Travel: ${t}`, desc: 'Paste the partner’s key here. It is stored encrypted; the app does not call this partner yet.',
-    fields: [['partner', 'Partner name', false], ['apiUrl', 'API address', false], ['apiKey', 'API key', true], ['apiSecret', 'Secret (optional)', true]] as [string, string, boolean][] })),
+    k, name: `Travel: ${t}`, desc: k === 'trains' ? 'Paste the partner’s key here (stored encrypted, never shown again). Live PNR status and fares use it when “Live train status and fares” is on.' : 'Paste the partner’s key here. It is stored encrypted; the app does not call this partner yet.',
+    fields: [['partner', 'Partner name', false], ['apiUrl', k === 'trains' ? 'Live status address, with {pnr}' : 'API address', false], ['apiKey', 'API key', true], ['apiSecret', 'Secret (optional)', true],
+      ...(k === 'trains' ? [['faresUrl', 'Fares address, with {from} {to} {date}', false], ['keyHeader', 'Header the key goes in (Authorization)', false], ['keyPrefix', 'Text before the key (optional)', false]] : [])] as [string, string, boolean][] })),
+  { k: 'travelBooking', name: 'Travel: Booking', desc: 'The booking partner’s key. Booking opens only after this key is saved, switched on here, and the owner turns on “Booking in LoopVib”.', fields: [['provider', 'Partner name', false], ['url', 'API address', false], ['apiKey', 'API key', true], ['keyHeader', 'Header the key goes in', false]] },
   { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
@@ -3190,6 +3204,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   governance: Governance,
   opsdesk: OpsDesk,
   taglines: Taglines,
+  mediacdn: MediaCdn,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
@@ -3277,6 +3292,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   filtermanager: FilterManager,
   launch: LaunchControl,
   switchdesk: SwitchDesk,
+  a11y: A11yDesk,
+  placelaunch: PlaceLaunch,
+  commscal: CommsCalendar,
   settingstools: SettingsTools,
   enterprise: Enterprise,
   simpleplaces: () => <><SimplePlaces /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,

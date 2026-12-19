@@ -270,6 +270,9 @@ BASE["features"].setdefault("learnRouteAds", False)
 BASE["features"].setdefault("adGroups", False)  # L1549: ad groups inside a campaign (ad_groups.py)
 BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give ad credit (coupons.py)
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
+BASE["features"].setdefault("riskCases", False)  # owner 20 Dec: fraud case desk (risk_cases.py)
+BASE["features"].setdefault("devDocs", False)  # owner 20 Dec: developer page, docs only (dev_docs.py)
+BASE["features"].setdefault("approvalFlows", False)  # owner 20 Dec: approval steps (approval_flows.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble", "icon"], "words": {}})  # packs shown: vibe = VibeMoji, bubble = BubbleMoji, icon = our line icons; none = all. words: staff's own suggestions, {"chai": ["b12", "i5"]}
 BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped

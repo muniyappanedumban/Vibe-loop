@@ -79,12 +79,12 @@ def cake_of(ways: dict | None, pid: str, variant: str) -> dict | None:
     x = (ways or {}).get(cake_key(pid, variant)); return x if isinstance(x, dict) else None
 def keep_cake(c: S.ShopCart, pid: str, variant: str, cake: dict | None) -> None:
     w = dict(c.ways or {}); k = cake_key(pid, variant)
-    if cake and (cake.get("write") or cake.get("eggless")): w[k] = {"write": str(cake.get("write") or "").strip()[:CAKE_WRITE], "eggless": bool(cake.get("eggless"))}
+    if cake and (cake.get("write") or cake.get("eggless") or cake.get("day")): w[k] = {"write": str(cake.get("write") or "").strip()[:CAKE_WRITE], "eggless": bool(cake.get("eggless")), **({"day": cake["day"]} if cake.get("day") else {})}
     else: w.pop(k, None)
     c.ways = w
 def cake_words(cake: dict | None) -> str:
     if not cake: return ""
-    return ", ".join(x for x in ("eggless" if cake.get("eggless") else "", f"on the cake: {cake['write']}" if cake.get("write") else "") if x)
+    return ", ".join(x for x in ("eggless" if cake.get("eggless") else "", f"on the cake: {cake['write']}" if cake.get("write") else "", f"for {cake['day']}" if cake.get("day") else "") if x)
 def of_cart(ways: dict | None, pid: str, variant: str) -> list[str]: return [x for x in str((ways or {}).get(key(pid, variant)) or "").split(",") if x]
 
 def named(title: str, words: str) -> str: return title[:120] if not words else f"{title[:118 - len(words) - 1]} ({words})"[:120]

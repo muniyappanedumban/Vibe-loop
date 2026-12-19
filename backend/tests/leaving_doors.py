@@ -84,6 +84,7 @@ KEPT = {
     "customer lists (ads_reach.py, vibeloop4, adsCustomerList OFF): users are read only to match hashes; the business gets a count (none under the minimum), never a person": ["POST /business/audience-lists"],
     "Clear chat (chat_story_extras.py, vibeloop4, clearChat OFF): only marks the caller's own copy as cleared after get_conv checks membership; it returns no person and sends no message": ["POST /conv/{cid}/clear"],
     "split orders (shop_order_split.py, vibeloop5): the only names are of products in the caller's own order part (buyer or that store's people); nobody's person name": ["GET /shop/orders/{oid}/parts/{pid}/ships", "POST /shop/orders/{oid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/split"],
+    "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
     "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "ride share link (track_links.py, vibeloop10, trackLinks OFF): lift_more.share_view answers only the rider, with the driver's first name and car, never a phone, plate or address": ["POST /lift/rides/{rid}/links", "GET /lift/rides/{rid}/links", "DELETE /lift/rides/{rid}/links/{token}"],
@@ -174,7 +175,7 @@ KEPT = {
         "POST /ent/payments/{pid}/pay",      # create_order: the caller's own order
     ],
     "an ad is charged and the company's budget may reach its limit (enterprise_budgets._alert): the notice to the company names its own brand or branch; the answer to the caller says nothing of it": [
-        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
+        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
         "POST /business/promo", "POST /me/orders/{oid}/check", "POST /sandbox/pay/{oid}",
     ],
     "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [

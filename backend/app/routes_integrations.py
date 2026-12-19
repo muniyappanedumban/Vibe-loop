@@ -31,6 +31,7 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
         "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU)
+        "travelBooking": (["provider", "url", "keyHeader", "keyPrefix", "enabled"], ["apiKey"], ["apiKey", "url"]),   # owner 20 Dec: booking key comes later; OFF until the owner switches it on
         "googleSignIn": (["clientIds", "enabled"], [], ["clientIds"])}  # #357 Sign in with Google: OAuth client id(s), comma-separated (public, not secret)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 # Owner 5 Dec: the AI features and the assistant use Claude Haiku 5.5 (the lower-cost model). Typed names like "haiku 5.5" become the API id.
 AI_DEFAULT_MODEL = "claude-haiku-5-5"
@@ -46,11 +47,14 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "phonepe": {"mode": "test", "clientId": "", "clientVersion": "1"}, "paytm": {"mode": "test", "mid": "", "website": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "LoopVib", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
+            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False},
+            "travelBooking": {"provider": "", "url": "", "keyHeader": "Authorization", "keyPrefix": "", "enabled": False}}
 
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
 PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
 for _k in PARTNERS: SPEC[_k] = (["mode", "partner", "apiUrl", "enabled"], ["apiKey", "apiSecret"], ["apiKey"]); DEFAULTS[_k] = {"mode": "test", "partner": "", "apiUrl": "", "enabled": False}
+# Owner 20 Dec (travel_status.py): the Trains key now drives live PNR status (apiUrl with {pnr}) and fares; the key goes in keyHeader.
+SPEC["trains"] = (SPEC["trains"][0] + ["faresUrl", "keyHeader", "keyPrefix"], *SPEC["trains"][1:]); DEFAULTS["trains"] = {**DEFAULTS["trains"], "faresUrl": "", "keyHeader": "Authorization", "keyPrefix": ""}
 
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
@@ -217,5 +221,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     from .providers import razorpayx, cashfree_payouts
     res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": payu.test, "phonepe": phonepe.test, "paytm": paytm.test, "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     from .pay_live import note_test; note_test(db, name, cfg, res["ok"])
+    from .integration_health import note as health_note; health_note(db, name, bool(res["ok"]))      # AUDIT20: times and a count only
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

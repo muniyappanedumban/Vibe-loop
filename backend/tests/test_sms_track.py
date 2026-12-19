@@ -35,3 +35,20 @@ def test_record_report_desk_and_rates(client, admin, monkeypatch):
 def test_old_accepted_becomes_unknown():
     assert T.status_of({"status": "accepted", "at": 0}, T.HOUR + 1) == "unknown"
     assert T.status_of({"status": "accepted", "at": 0}, 10) == "pending"
+
+
+def test_signups_shut_said_to_all_and_counted(client, admin, monkeypatch):
+    """20 Dec (live logs): with sign-ups shut a new number got "sent" and no SMS. Now everybody is told up front and staff see a count; still no per-number answer."""
+    from app import auth_otp as AO, config_resolver as CR
+    monkeypatch.setattr(T, "on", lambda db: True)
+    monkeypatch.setattr(T, "signups_open", lambda db: False)
+    assert client.get("/auth/signups").json() == {"open": False, "line": "New sign-ups are closed right now. Only existing accounts get a code."}
+    real = CR.resolve; monkeypatch.setattr(CR, "resolve", lambda db, u, *a, **k: (lambda r: {**r, "features": {**r["features"], "phoneFirstSignup": True}})(real(db, u, *a, **k)))
+    import app.user_app as UA; real_s = UA.setting
+    monkeypatch.setattr(UA, "setting", lambda db, path, *a, **k: False if path == "access.signupOpen" else real_s(db, path, *a, **k))
+    monkeypatch.setattr(AO, "bot_check", lambda *a, **k: None, raising=False)
+    import app.botcheck as BC; monkeypatch.setattr(BC, "check", lambda *a, **k: None)
+    r = client.post("/auth/phone/start", json={"phone": "9000012345"})
+    assert r.status_code == 200 and r.json()["sent"] is True      # the same answer as before: nothing says whether the number has an account
+    rates = client.get("/admin/otp/sms/rates", headers=admin).json()
+    assert rates["notSentToday"]["signupsShut"] == 1 and "sign-ups are shut" in rates["alert"]

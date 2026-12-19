@@ -16,11 +16,11 @@ export const TREE: Record<number, [string, string][]> = {
   5: [['Shop', 'shop shopdelivery shopdispatch'], ['Store and creators', 'stash plugs promos creators'], ['Pricing and fees', 'joinfees workpricing compare coupons commission slabs']],
   6: [['Payments', 'paymethods money finance cashflow txmon recon'], ['Plans and subscriptions', 'plans subsdesk monetization creatorincome brandbooks'], ['Payouts, refunds and disputes', 'payouts refunds disputes'], ['Tax and books', 'taxdesk earn revenue']],
   7: [['Ads and review', 'adsdesk promocentre branddesk campaigns adspricing'], ['Enterprise and Business API', 'enterprise bizapi'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
-  8: [['Messages to people', 'push announcements'], ['Support and complaints', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
+  8: [['Messages to people', 'push announcements commscal'], ['Support and complaints', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
   9: [['Reports', 'analytics bi trends']],
-  10: [['Switches', 'launch switches switchdesk settingstools schedules'], ['Features and settings', 'catalog10k features settingsregistry settingshealth phonestried earlyaccess explog settings'], ['Locations and languages', 'location travel geo zones countries languages i18n'], ['Websites', 'websites publicwebsite pages blog appfamily'], ['Keys and integrations', 'allkeys pinning e2ee']],
+  10: [['Switches', 'launch switches switchdesk a11y settingstools schedules'], ['Features and settings', 'catalog10k features settingsregistry settingshealth phonestried earlyaccess explog settings'], ['Locations and languages', 'placelaunch location travel geo zones countries languages i18n'], ['Websites', 'websites publicwebsite pages blog appfamily'], ['Keys and integrations', 'allkeys pinning e2ee']],
   11: [['Records and privacy', 'audit dailychecks privacy privacyctl retention breaches'], ['Law and compliance', 'lawful compliance grievance legaldesk companylegal']],
-  12: [['Emergency', 'flags emergency'], ['System health', 'health costs incidents systemcheck governance opsdesk'], ['Help', 'helpcentre learn tours taglines']],
+  12: [['Emergency', 'flags emergency'], ['System health', 'health costs incidents systemcheck mediacdn governance opsdesk'], ['Help', 'helpcentre learn tours taglines']],
 };
 
 export const SECTION_OF: Record<string, Section> = {};

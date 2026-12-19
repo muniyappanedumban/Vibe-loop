@@ -4,6 +4,8 @@
              pending (accepted, no report yet), unknown (accepted, no report after an hour). Never the code; the number only masked.
   report     POST /hooks/msg91/dlr?token=…  MSG91's delivery report (DLR) webhook. The token is an admin setting (PUT /admin/otp/sms/settings),
              never a file. Without a token set, every report is refused.
+  skipped    codes not sent on purpose (sign-ups shut, or the number held by a sign-up this week): a count per day and reason, no number.
+  GET /auth/signups   public, the same for everybody: {open}. The app says up front "New sign-ups are closed right now", so the answer to one number tells nothing.
   desk       GET /admin/otp/sms         the newest SMS with status, masked search by number (q), filter by status
              GET /admin/otp/sms/rates   1 h and 24 h counts per status, delivered rate, top failure reasons, and an alert line.
 With the switch off nothing is recorded and the routes answer 404, as before."""
@@ -100,7 +102,7 @@ def desk(q: str = "", status: str = "", limit: int = 100, a: M.User = Depends(ST
     from .auth_otp import normalize_phone
     p = normalize_phone(q) if q.strip() else None; digits = "".join(ch for ch in q if ch.isdigit())[-3:]
     match = (lambda to: to == _mask(p)) if p else (lambda to: to.endswith(digits)) if digits else (lambda to: True)      # a full number, or its last digits; the mask keeps three
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).order_by(kv_ms("at").desc()).limit(2000)).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, ~M.KV.key.startswith("skip:")).order_by(kv_ms("at").desc()).limit(2000)).all()
     now, out = M.now_ms(), []
     for r in rows:
         v = r.value or {}; st = status_of(v, now)
@@ -111,13 +113,32 @@ def desk(q: str = "", status: str = "", limit: int = 100, a: M.User = Depends(ST
     return out
 
 
+def skipped(db: Session, why: str) -> None:
+    try:
+        if not on(db): return
+        row = kv_lock(db, NS, f"skip:{M.now_ms() // 86_400_000}", default={}); row.value = {**(row.value or {}), why: int((row.value or {}).get(why) or 0) + 1}; db.commit()
+    except Exception: db.rollback()
+
+
+def signups_open(db: Session) -> bool:
+    from .user_app import setting
+    from .v2common import kill_on
+    return not kill_on(db, "signups") and bool(setting(db, "access.signupOpen"))
+
+
+@router.get("/auth/signups")
+def signups(db: Session = Depends(get_db)):
+    if not on(db): raise HTTPException(404, "Not found")
+    return {"open": signups_open(db), "line": "" if signups_open(db) else "New sign-ups are closed right now. Only existing accounts get a code."}
+
+
 @router.get("/admin/otp/sms/rates")
 def rates(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     now = M.now_ms(); out = {}
     for name, span in (("hour", HOUR), ("day", 24 * HOUR)):
         c = {"accepted": 0, "delivered": 0, "failed": 0, "pending": 0, "unknown": 0}; why: dict[str, int] = {}
-        for (v,) in db.execute(select(M.KV.value).where(M.KV.ns == NS, kv_ms("at") > now - span)):
+        for (v,) in db.execute(select(M.KV.value).where(M.KV.ns == NS, ~M.KV.key.startswith("skip:"), kv_ms("at") > now - span)):
             st = status_of(v or {}, now); c[st] = c.get(st, 0) + 1
             if st == "failed": k = (v.get("reason") or "no reason")[:60]; why[k] = why.get(k, 0) + 1
         sent = sum(c.values()); c["sent"] = sent
@@ -126,6 +147,9 @@ def rates(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     h = out["hour"]; alert = ""
     if h["failed"] >= ALERT_FAILS: alert = f"{h['failed']} SMS failed in the last hour. Check the MSG91 report and the DLT template."
     elif h["sent"] >= ALERT_MIN_SENT and (h["deliveredPct"] or 0) < ALERT_RATE: alert = f"Only {h['deliveredPct']}% of SMS delivered in the last hour. Check the MSG91 report and the DLT template."
+    day = (db.get(M.KV, (NS, f"skip:{now // 86_400_000}")) or M.KV(value={})).value or {}
+    out["notSentToday"] = {"signupsShut": int(day.get("signups_shut") or 0), "held": int(day.get("held") or 0)}; out["signupsOpen"] = signups_open(db)
+    if out["notSentToday"]["signupsShut"] and not alert: alert = f"{out['notSentToday']['signupsShut']} codes were not sent today because sign-ups are shut. New numbers get no SMS until sign-ups open."
     out["alert"] = alert
     out["reportSet"] = bool((db.get(M.KV, CFG) or M.KV(value={})).value.get("token"))
     return out

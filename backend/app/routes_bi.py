@@ -69,7 +69,7 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
     steps = [("new", new_n), ("returned", returned), ("posted", posted), ("paid", new_payers)]
     n0 = new_n or 1
 
-    return {"days": days, "from": start_day, "to": t, "generatedAt": now,
+    return {"days": days, "from": start_day, "to": t, "generatedAt": now, "shop": _shop(db, start_ms),
             "acquisition": {"newUsers": new_n, "totalUsers": total_users, "perDay": [{"day": d, "users": per_day[d]} for d in day_keys],
                             "byCountry": sorted(({"country": k, "users": v} for k, v in by_country.items()), key=lambda x: -x["users"])},
             "engagement": {"dau": dau, "wau": wau, "mau": mau, "stickiness": round(dau / mau, 3) if mau else 0.0},
@@ -80,3 +80,12 @@ def overview(days: int = Query(30, ge=7, le=180), top: int = Query(8, ge=1, le=2
             "funnel": [{"step": s, "users": x, "pct": round(100 * x / n0, 1)} for s, x in steps],
             "notes": ["Staff accounts are excluded. Money counts live-mode, non-demo orders paid in the window (amounts in paise).",
                       "Views and watch time come from Pulse Signals (/admin/signals/summary)."]}
+
+
+def _shop(db: Session, start_ms: int) -> dict:
+    """Shop orders in the window (owner audit 20 Dec: one board). Counts real rows only; staff accounts excluded like the rest of this board."""
+    from . import models_shop as S
+    w = (S.ShopOrder.at >= start_ms, S.ShopOrder.buyer_id.notin_(select(M.User.id).where(M.User.role.in_(STAFF_ROLES))))
+    n, buyers = db.execute(select(func.count(), func.count(func.distinct(S.ShopOrder.buyer_id))).where(*w)).one()
+    paid, gross = db.execute(select(func.count(), func.coalesce(func.sum(S.ShopOrder.total), 0)).where(*w, S.ShopOrder.pay_state == "paid")).one()
+    return {"orders": n, "buyers": buyers, "paidOrders": paid, "paidTotalPaise": int(gross)}

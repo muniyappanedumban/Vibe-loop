@@ -48,9 +48,9 @@ export function LaunchSplash({ module, onDone, own }: { module: string; onDone?:
   if (own && img) return <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel={[own.text, $t('app.shop.guide.skip', 'Tap to skip')].filter(Boolean).join('. ')} style={{ flex: 1, backgroundColor: C.ink }}>
     <Image source={{ uri: img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
     <View style={{ flex: 1 }} /><View style={{ backgroundColor: 'rgba(11,19,43,0.72)', padding: vsp(24), paddingBottom: vsp(40) }}>{own.text ? <Text style={{ color: '#fff', fontSize: vfs(24), lineHeight: 30, fontWeight: '800' }}>{own.text.slice(0, 60)}</Text> : null}<Text style={{ color: '#fff', fontSize: vfs(14), marginTop: 8 }}>{$t('app.shop.guide.skip', 'Tap to skip')}</Text></View></Pressable>;
-  if (!s) return <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel="LoopVib is starting" style={{ flex: 1 }}><ModuleSplash module={module} /></Pressable>;
+  if (!s) return <Pressable accessibilityRole="button" onPress={onDone} disabled={!onDone} accessibilityLabel="LoopVib is starting" style={{ flex: 1 }}><ModuleSplash module={module} /></Pressable>;
   return (
-    <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: vsp(32) }}>
+    <Pressable accessibilityRole="button" onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: vsp(32) }}>
       {img ? <Image source={{ uri: img }} style={{ width: 180, height: 180, marginBottom: 20 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
       {s?.text ? <Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '700', textAlign: 'center' }}>{String(s.text).slice(0, 60)}</Text> : null}
     </Pressable>

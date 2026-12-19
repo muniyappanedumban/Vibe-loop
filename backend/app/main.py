@@ -288,6 +288,7 @@ from . import employees as _employees; app.include_router(_employees.router)  # 
 from . import brand_campaigns as _campaigns; app.include_router(_campaigns.router)  # creator campaigns (brandCampaigns, OFF); before marketplace's /briefs/{bid}
 from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
+from . import integration_health as _intg_health; app.include_router(_intg_health.router)  # provider health + key-age reminders (integrationHealth, OFF)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import multi_identity as _multi_identity; app.include_router(_multi_identity.router)  # L1179 Multi Identity (multiIdentity OFF)
 from . import town_board as _town_board; app.include_router(_town_board.router)  # L1025 Tribe Board (townBoard OFF)
@@ -1410,6 +1411,8 @@ from . import makerchecker; app.include_router(makerchecker.router)  # maker-che
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
+from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
+from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # LoopVib Earn: monetization approval, gifts, memberships, history
 from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)
@@ -1436,6 +1439,7 @@ from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c
 from . import ad_parts; app.include_router(ad_parts.router)  # 15 Dec: what worked, by day, area, look and group (adsDayReports OFF)
 from . import ad_groups; app.include_router(ad_groups.router)  # L1549: ad groups (features.adGroups OFF)
 from . import biz_webhooks; app.include_router(biz_webhooks.router)  # L277: outbound signed webhooks (features.bizWebhooks OFF)
+from . import dev_docs; app.include_router(dev_docs.router)  # owner 20 Dec: developer page, docs only (devDocs, OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import brand_desk; app.include_router(brand_desk.router)  # one section for each brand, REST_23 W 51
 from . import access, people_groups, wallet; app.include_router(people_groups.router); app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
@@ -1505,6 +1509,7 @@ from . import routes_ledger; app.include_router(routes_ledger.router)  # commiss
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
 from . import travel_lines; app.include_router(travel_lines.router)  # metro and bus lines, an optional live feed (travelLines, travelLive, travelBookLinks: OFF)
+from . import travel_status; app.include_router(travel_status.router)  # owner 20 Dec: live train status + fares, booking provider (travelPnr, travelBooking: OFF; keys in Plugs)
 from . import trip_go; app.include_router(trip_go.router)  # ways to go between two places, without any key (features.travelGo, OFF)
 from . import city3d; app.include_router(city3d.router)  # VibeMap in 3D and map videos (features.travelCity3d, travelMapVideo, OFF)
 from . import clean_saves; app.include_router(clean_saves.router)  # saving without the watermark: free, by plan or paid (features.cleanSaves, OFF)
@@ -1760,6 +1765,7 @@ from . import app_taglines; app.include_router(app_taglines.router)  # taglines 
 from . import account_life; app.include_router(account_life.router)  # account states (features.accountLife OFF; vibeloop4)
 from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and time limits (features.opsDesk OFF; vibeloop4)
 from . import governance; app.include_router(governance.router)  # waiting list, who can do what, module health, refused ad views (features.adminGovernance OFF; vibeloop4)
+from . import media_cdn; app.include_router(media_cdn.router)  # public media through a CDN address (features.mediaCdn OFF; vibeloop7)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
 from . import finance_close; app.include_router(finance_close.router)  # L1487 daily financial close (features.financeClose OFF; vibeloop3)
 from . import voice_bits; app.include_router(voice_bits.router)  # AI-area gaps L1272/L1166: voice intro on a profile, voice note on a photo post (features.voiceIntro, voiceCaption OFF; tab vibeloop4)
@@ -1835,9 +1841,12 @@ from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder M
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
+from . import place_launch as _place_launch; app.include_router(_place_launch.router)  # city and state launch checklist (owner audit 20 Dec), features.placeLaunch OFF
+from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
+from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)
 from . import shop_parcel_more as _shop_parcel_more; app.include_router(_shop_parcel_more.router)  # parcel proof, size, returns (parcelProof/Size/Returns, OFF)
 from . import shop_gift_wrap as _shop_gift_wrap; app.include_router(_shop_gift_wrap.router)  # gift wrap and note (shopGiftWrap, OFF)
 from . import shop_order_split as _shop_order_split; app.include_router(_shop_order_split.router)  # split shipments, part cancel (orderSplit, OFF)
@@ -1897,6 +1906,7 @@ from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router) 
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
 from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
+from . import zone_heat as _zone_heat; app.include_router(_zone_heat.router)  # zone heat, order zones, balancing suggestions (vibeloop6, 20 Dec, OFF)
 from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)
@@ -1912,3 +1922,4 @@ from . import teacher_check as _teacher_check; app.include_router(_teacher_check
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
 from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address
+from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)

@@ -178,7 +178,7 @@ export function ShopDesk() {
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
       {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
       {t.key === 'today' ? <Hubs /> : null}
-      {t.key === 'today' ? <ParcelRules /> : null}
+      {t.key === 'today' ? <ParcelRules /> : null}{t.key === 'today' ? <RuleDesk /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
 }
@@ -195,6 +195,25 @@ function Hubs() {
 type PRules = { forbidden: string[]; sizePaise: Record<string, number> };
 const PSIZES = ['letter', 'small', 'medium', 'large'];
 /** Parcel size and value (parcelSize, OFF): things that can't be sent, and the admin's extra price per size. Empty: no extra price. */
+type Clash = { kind: string; scope: Record<string, unknown>; rules: string[]; counts: string };
+/** Owner audit 20 Dec (shopRuleDesk, OFF: the server answers 404 and nothing shows). */
+function RuleDesk() {
+  const c = useApi<{ clashes: Clash[] }>('/admin/shop/fee-rules/clashes'); const [f, setF] = useState({ kind: 'delivery', store: '', base: '', metres: '' });
+  const [out, setOut] = useState(''); const [sid, setSid] = useState(''); const [days, setDays] = useState('7');
+  if (!c.data) return null;
+  const run = async (fn: () => Promise<unknown>) => { try { setOut(JSON.stringify(await fn(), null, 1)); } catch (e: any) { setOut(e?.message ?? 'Could not do that'); } };
+  const tryIt = () => run(() => api('/admin/shop/fee-rules/try', { method: 'POST', body: { kind: f.kind, where: f.store ? { store: f.store } : {}, base: Math.round(Number(f.base || 0) * 100), metres: Number(f.metres || 0) } }));
+  return <KIT.Card title="Fee rules: clashes, try a fee, a store's money, delivery earnings">
+    {c.data.clashes.length ? <ul className="small">{c.data.clashes.map(x => <li key={x.rules.join()}>{x.kind}: rules {x.rules.join(' and ')} name the same places; {x.counts} counts</li>)}</ul> : <p className="small muted">No two rules clash.</p>}
+    <div className="row mt">{(['kind', 'store', 'base', 'metres'] as const).map(k => <label key={k} className="small">{({ kind: 'Fee', store: 'Store ID', base: 'Order ₹', metres: 'Metres' })[k]}<input className="input" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}
+      <button className="btn" onClick={tryIt}>Try</button></div>
+    <div className="row mt"><label className="small">Store ID<input className="input" value={sid} onChange={e => setSid(e.target.value.trim())} /></label><label className="small">Days<input className="input" inputMode="numeric" value={days} onChange={e => setDays(e.target.value.replace(/\D/g, ''))} /></label>
+      <button className="btn" disabled={!sid} onClick={() => run(() => api(`/admin/shop/stores/${encodeURIComponent(sid)}/reconcile?days=${days || 7}`))}>Store's money</button>
+      <button className="btn" onClick={() => run(() => api(`/admin/shop/driver-earnings?days=${days || 7}`))}>Delivery earnings</button></div>
+    {out ? <pre className="small" aria-live="polite" style={{ whiteSpace: 'pre-wrap', maxHeight: 320, overflow: 'auto' }}>{out}</pre> : null}
+  </KIT.Card>;
+}
+
 function ParcelRules() {
   const r = useApi<PRules>('/admin/shop/parcel-rules'); const [words, setWords] = useState<string | null>(null); const [p, setP] = useState<Record<string, string> | null>(null); const [msg, setMsg] = useState('');
   if (!r.data) return null;
