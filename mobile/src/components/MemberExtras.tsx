@@ -7,7 +7,7 @@ import { Btn, Card, Chip, Field, ToggleRow } from './UI';
 import { RefundRule } from './RefundRule';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
-import { payTitle } from '../lib/payShown';
+import { payTitle, usePayShown } from '../lib/payShown';
 import { checkout } from '../screens/Money2';
 import { lengths, MIN, rupees, termsReady, type Tier } from '../lib/members';
 
@@ -32,7 +32,8 @@ export function TierTerms({ tier, show, done }: { tier: Tier; show: Show; done: 
 }
 
 /** Join, or give it to somebody. With both switches off it is today's one button. The price on the button is the one that is sent. */
-export function JoinOrGive({ tier, creatorId, show }: { tier: Tier; creatorId: string; show: Show }) {
+export function JoinOrGive(p: { tier: Tier; creatorId: string; show: Show }) { return usePayShown(['membership', 'gift']) ? <JoinOrGiveShown {...p} /> : null; }      // nothing about paying until the admin opens it
+function JoinOrGiveShown({ tier, creatorId, show }: { tier: Tier; creatorId: string; show: Show }) {
   const terms = useOn('memberTerms'), gifts = useOn('memberGifts'); const all = terms ? lengths(tier) : lengths({ price: tier.price }); const [days, setDays] = useState(30); const [give, setGive] = useState(false); const [to, setTo] = useState(''); const [message, setMessage] = useState('');
   const l = all.find(x => x.days === days) ?? all[0], extra = terms || gifts ? { days: l.days, amount: l.price } : {};
   const pick = all.length > 1 ? <View style={[row, { marginTop: 8 }]}>{all.map(x => <Chip key={x.days} label={`${daysName(x.days)} ${rupees(x.price)}`} active={x.days === l.days} onPress={() => setDays(x.days)} />)}</View> : null;
