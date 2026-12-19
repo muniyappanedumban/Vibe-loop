@@ -9,10 +9,10 @@ import { sure } from '../Ask';
 
 import { switchNote, type MainSwitch } from '../mainSwitchNote';
 
-export function MainSwitches() {
+export function MainSwitches({ title = 'Main switches' }: { title?: string } = {}) {
   const { Card, Toggle } = KIT;
   const q = useApi<MainSwitch[]>('/admin/main-switches'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  if (q.error) return <Card title="Main switches"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title={title}><p className="muted">{q.error}</p></Card>;
   if (!q.data) return null;
   const flip = async (s: MainSwitch) => {
     const on = !(s.on || s.heldOff);
@@ -26,7 +26,7 @@ export function MainSwitches() {
       setMsg(a.key ? `Saved successfully. ${s.label} is now ${a.on ? 'on' : 'off'}.` : `${s.label}: the change is waiting for a second person to approve it.`); q.reload();
     } catch (e) { setMsg(`${s.label} was not changed: ${e instanceof Error ? e.message : 'the server refused'}`); } finally { setBusy(false); }
   };
-  return <Card title="Main switches">
+  return <Card title={title}>
     <p className="muted">Each one turns a whole part of LoopVib on or off for everyone. Staff still see it here.</p>
     {q.data.map(s => <div key={s.key} className="frow">
       <div className="grow"><b>{s.label}</b><small>{switchNote(s)}</small></div>

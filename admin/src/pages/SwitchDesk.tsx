@@ -10,6 +10,7 @@ import { careful, noted } from '../noted';
 import { sure } from '../Ask';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
+import { MainSwitches } from './MainSwitches';      // owner 19 Dec: the Modules card (Hush, Glow, Ads Manager app + website, public website, web app) at the top
 import { ask } from '../Ask';
 import { NewPartsCard } from './NewParts';
 import { RolloutCard, type Rollout } from './RolloutCard';
@@ -94,6 +95,7 @@ export function SwitchDesk() {
   const { Toggle } = KIT;
   return (
     <div className="grid">
+      {key || q ? null : <MainSwitches title="Modules" />}
       {key || q ? null : <NewPartsCard />}
       <Card title="Find a switch" extra={<a className="link" href="#/flags">Emergency stop →</a>}>
         <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(false); }} />
