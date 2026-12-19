@@ -40,7 +40,7 @@ export function Sky({ h, driver, round = true, children, style }: { h: number; d
 /** The page top: back, an optional small line above, a serif title, and something on the right. */
 export function SkyHead({ title, kicker, sub, big, onBack, right, h = 200, driver, children }: { title: string; kicker?: string; sub?: string; big?: boolean; onBack?: () => void; right?: React.ReactNode; h?: number; driver?: boolean; children?: React.ReactNode }) {
   return <Sky h={h} driver={driver}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: vsp(20), paddingTop: vsp(14) }}>
-    {onBack ? <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t('app.common.back', 'Back')}><Icon name="back" color="#fff" /></Pressable> : null}
+    {onBack ? <Pressable onPress={onBack} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={$t('app.common.back', 'Back')}><Icon name="back" color="#fff" /></Pressable> : null}
     <View style={{ flex: 1 }}>{kicker ? <Text style={[W, { fontSize: vfs(12), fontWeight: '700', opacity: 0.85 }]}>{kicker}</Text> : null}<Text accessibilityRole="header" style={serif(big ? 32 : 25, '#fff')}>{title}</Text>{sub ? <Text style={[W, { fontSize: vfs(13), opacity: 0.9, marginTop: 2 }]}>{sub}</Text> : null}</View>{right}</View>
     {children}</Sky>;
 }
