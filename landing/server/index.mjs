@@ -205,7 +205,10 @@ export const PRODUCTS = {
   adsApp: [],
   adsWeb: [],
 };
-let hidden = { at: 0, pages: [], off: [], gone: [] };
+// Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
+// treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.
+const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), off: [], gone: Object.keys(PRODUCTS) });
+let hidden = CLOSED();
 /** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
 export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
 /** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
@@ -225,7 +228,7 @@ export async function hiddenPages(cfg, now = Date.now()) {
   } catch { /* the last answer stays */ }
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [], gone: [] }; };
+export const _resetHidden = () => { hidden = CLOSED(); };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */

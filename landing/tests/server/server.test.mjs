@@ -19,11 +19,13 @@ const post = (body, headers = {}) => fetch(base + '/api/contact', { method: 'POS
 const good = { name: 'Asha', email: 'asha@example.in', topic: 'support', message: 'Hello, I need help with Hush.', company: '', page: '/contact' };
 
 test('serves prerendered routes with security headers and CSP', async () => {
-  const r = await fetch(base + '/features/hush', { headers: { 'Accept-Encoding': 'br' } });
+  const r = await fetch(base + '/features', { headers: { 'Accept-Encoding': 'br' } });
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /script-src 'self' 'sha256-/);
   assert.equal(r.headers.get('x-frame-options'), 'DENY');
-  assert.match(await r.text(), /The quiet side, for the people who matter/);
+});
+test('owner 19 Dec: with no answer from the admin yet, products behind a main switch are not shown', async () => {
+  for (const p of ['/features/hush', '/features/glow', '/features/raji', '/advertisers']) assert.equal((await fetch(base + p)).status, 404, p);
 });
 test('unknown paths return the 404 page with HTTP 404; traversal is blocked', async () => {
   assert.equal((await fetch(base + '/nope')).status, 404);
