@@ -10,6 +10,8 @@ import { DUR } from '../theme/motionTokens';
 import { Icon, type IconName } from '../components/Icon';
 import { BrandMark } from '../components/BrandMark';
 import { useReduceMotion } from '../lib/motion';
+import { useSkyline } from '../theme/skylineHooks';
+import { OwnBar } from '../navigation/SkylineTabBar';
 import { useNavigation } from '@react-navigation/native';
 import { t as $t } from '../lib/config';
 
@@ -80,6 +82,8 @@ export type DockTab = 'ride' | 'give' | 'trips' | 'choice';
 const TABS: [DockTab, IconName, string, string, string][] = [['ride', 'pin', 'app.lift.dock_ride', 'Ride', 'LiftGo'], ['give', 'motion', 'app.lift.dock_give', 'Give', 'LiftWork'], ['trips', 'archive', 'app.lift.dock_trips', 'Trips', 'LiftMine'], ['choice', 'gear', 'app.lift.dock_choice', 'Choice', 'LiftChoice']];
 /** Lift's own floating dock (instead of the bar of the other modules). Only the pages that are there for this person. */
 export function Dock({ on, navigation, hide = [] }: { on: DockTab; navigation: any; hide?: DockTab[] }) {
+  const sky = useSkyline('glow');
+  if (sky) return <OwnBar sky={sky} make={{ label: $t('app.lift.find', 'Find a lift'), onPress: () => navigation.navigate('LiftFind') }} items={TABS.filter(t => !hide.includes(t[0])).map(([k, ic, key, en, route]) => ({ key: `lift_${k}`, icon: ic, label: $t(key, en), focused: k === on, onPress: () => { if (k !== on) navigation.navigate(route); } }))} />;
   return <View style={[{ position: 'absolute', left: 16, right: 16, bottom: 18, height: 66, borderRadius: 26, backgroundColor: C.ink, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' }, shadow]} accessibilityRole="tablist">
     {TABS.filter(t => !hide.includes(t[0])).map(([k, ic, key, en, route]) => { const me = k === on; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: me }} onPress={() => { if (!me) navigation.navigate(route); }} style={{ alignItems: 'center', gap: 3, opacity: me ? 1 : 0.6, minWidth: 60 }}>
       <View style={me ? { width: 46, height: 30, borderRadius: 15, backgroundColor: SKY.coral, alignItems: 'center', justifyContent: 'center' } : null}><Icon name={ic} color={me ? '#fff' : C.bg} size={20} /></View><Text style={{ color: C.bg, fontSize: vfs(11), fontWeight: '700' }}>{$t(key, en)}</Text></Pressable>; })}</View>;
