@@ -88,7 +88,8 @@ def go(oid: str, t: str = "", db: Session = Depends(get_db)):
     e = lambda v: html.escape(str(v), quote=True)      # noqa: E731
     return page(f"Continue to {NAMES[name]}", "Your payment page is ready.", amount, f'<form method=post action="{e(r["action"])}">' + "".join(f'<input type=hidden name="{e(a)}" value="{e(b)}">' for a, b in r["fields"].items()) + f"<button>Open {NAMES[name]}</button></form>")
 
-@router.api_route("/pay/back/{oid}", methods=["GET", "POST"], response_class=HTMLResponse, dependencies=[Depends(ip_limit("sandbox_pay"))])
+@router.get("/pay/back/{oid}", response_class=HTMLResponse, dependencies=[Depends(ip_limit("sandbox_pay"))], operation_id="pay_back_get")
+@router.post("/pay/back/{oid}", response_class=HTMLResponse, dependencies=[Depends(ip_limit("sandbox_pay"))], operation_id="pay_back_post")
 def back(oid: str, req: Request, t: str = "", db: Session = Depends(get_db)):
     """Nothing the browser brings is believed: the gateway is asked, as "Check again" in My payments does."""
     from . import pay_orders as PO
