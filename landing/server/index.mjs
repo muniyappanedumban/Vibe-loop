@@ -214,7 +214,9 @@ export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').r
 /** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
-  if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
+  // No admin address set (a build check or a copy without the app): the build's own pages are shown. With one set, nothing of a product shows until it answers.
+  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], off: [], gone: [] }; return hidden.pages; }
+  if (now - hidden.at < 60_000) return hidden.pages;
   hidden.at = now;
   try {
     const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
@@ -295,7 +297,7 @@ async function serveStatic(req, res, cfg) {
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
-    const body = Buffer.from(file.body.toString('utf8').replace('<html', `<html data-off="${hidden.gone.join(' ')}"`));
+    const body = Buffer.from(file.body.toString('utf8').replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`));
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
