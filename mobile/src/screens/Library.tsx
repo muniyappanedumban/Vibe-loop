@@ -120,7 +120,7 @@ export function Memory({ navigation }: any) {
         {st.loops.some(l => realDna(l.dna)) ? <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
           {st.loops.filter(l => realDna(l.dna)).slice(0, 3).map(l => (
             <Card key={l.id} style={{ marginBottom: 10 }}>
-              <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
+              <Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                 <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color={noGreen('#0D795C')} bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg={skyTint('#FFEEDF')} />
               </View>

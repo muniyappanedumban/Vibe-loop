@@ -50,7 +50,7 @@ function SiteWindow({ go, onClose, onFilled }: { go: Going; onClose: () => void;
   const ink = sky?.c.ink ?? C.ink;
   return <MoModal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
     <View style={{ padding: vsp(12), gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { color: ink, flex: 1 }]} numberOfLines={1}>{go.host}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { color: ink, flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{go.host}</Text>
         <Btn small kind={n === null ? 'danger' : 'ghost'} title={n === null ? $t(K + 'stop', 'Stop now') : $t(K + 'close', 'Close')} onPress={onClose} /></View>
       <Text style={[T.small, { color: ink }]} accessibilityLiveRegion="polite">{bad ? $t(K + 'noload', 'The website did not open. Close this and try again.') : n === null ? $t(K + 'typing', 'RAJI is filling the boxes…')
         : $t(K + 'yours', '{n} of {m} boxes are filled. Check them. You press the button on the website yourself, also for sign-in, codes and payment.').replace('{n}', String(n)).replace('{m}', String(go.fill.length))}</Text>

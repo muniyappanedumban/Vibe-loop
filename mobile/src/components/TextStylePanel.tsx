@@ -19,7 +19,7 @@ function FontChip({ id, name, on, onPress }: { id: string; name: string; on: boo
   const family = useTextFont(id);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Font ${name}`} accessibilityState={{ selected: on }}
     style={{ minWidth: 92, minHeight: 46, paddingHorizontal: S.md, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.violet : C.violetSoft }}>
-    <Text numberOfLines={1} style={{ fontSize: vfs(18), color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(18), color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
 }
 function Dot({ a, b, on, label, onPress }: { a: string; b?: string; on: boolean; label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: on ? C.violet : C.line, overflow: 'hidden', flexDirection: 'row' }}>

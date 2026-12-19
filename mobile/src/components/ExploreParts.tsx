@@ -128,7 +128,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
           {shown.map(x => <View key={x.user.id} style={s.card}>{/* R72: useLeave('glow.r72_glow_feed_swipe_to_dismiss_suggestion') (vl4-r72) when joined */}
             <Pressable onPress={() => navigation.navigate('CreatorProfile', { id: x.user.id })} accessibilityRole="button" style={{ alignItems: 'center' }}>
               <Avatar name={x.user.name} hue={x.user.hue ?? 260} size={48} uri={x.user.avatar ? mediaUri(x.user.avatar) : null} />
-              <Text style={[T.small, { fontWeight: '700', color: C.ink, marginTop: 4 }]} numberOfLines={1}>{x.user.name}</Text>
+              <Text style={[T.small, { fontWeight: '700', color: C.ink, marginTop: 4 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.user.name}</Text>
               <Text style={T.tiny} numberOfLines={1}>{x.reason}</Text>
             </Pressable>
             <Btn small title={followLabel(so, x.user.id)} onPress={() => so.follow(x.user.id)} />

@@ -126,7 +126,7 @@ export function Profile({ navigation }: any) {
           <Mo motionKey="glow.r72_profile_creator_story_highlights_scroll_snap" trigger={hlSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }} onScrollEndDrag={() => setHlSwipes(n => n + 1)}>{hl.map(h => (
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: vsp(3) }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
-              <Text style={{ fontSize: vfs(11), fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView></Mo>
+              <Text style={{ fontSize: vfs(11), fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{h.title}</Text></Pressable>))}</ScrollView></Mo>
         </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() && !simple ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ <Lx s="Pin your stories" /></Text></Pressable> : null}
         {tabsOn ? <>{nv.viewer}<ProfileTabs own uid={useSess.getState().activeId ?? ''} name={prof?.name ?? ''} posts={mine} parts={srv?.user?.parts} navigation={navigation} open={p => { if (online()) openDrop(p); }} empty={$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}
           more={gt.options.length ? { options: gt.options, tab, setTab, items: gt.items, err: gt.err } : undefined} state={postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : null} /></> : <>
@@ -161,5 +161,5 @@ const s = liveSheet(() => StyleSheet.create({
 function IconTile({ icon, title, onPress }: { icon: IconName; title: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={{ width: 64, alignItems: 'center', gap: vsp(4) }}>
     <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={20} color={C.violet} /></View>
-    <Text numberOfLines={1} style={{ fontSize: vfs(11), fontWeight: '700', color: C.inkSoft }}>{title}</Text></Pressable>;
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(11), fontWeight: '700', color: C.inkSoft }}>{title}</Text></Pressable>;
 }

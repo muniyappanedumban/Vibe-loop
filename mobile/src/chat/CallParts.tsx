@@ -107,7 +107,7 @@ export function MiniCall({ name, hue, clock, muted, live, picture, onMute, onEnd
   return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={`${$t('app.chat.CallParts.call_with', 'Call with')} ${name}`}>
     <View style={st.mini}>{picture}
       <Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallParts.open_call', 'Open the call with')} ${name}`} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-        {picture ? null : <CAvatar name={name} h={hue ?? 190} size={34} />}<Text numberOfLines={1} style={st.miniT}>{name}</Text><Text style={st.miniS}>{clock}</Text></Pressable>
+        {picture ? null : <CAvatar name={name} h={hue ?? 190} size={34} />}<Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.miniT}>{name}</Text><Text style={st.miniS}>{clock}</Text></Pressable>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, paddingBottom: vsp(8) }}>
         {live ? <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} accessibilityState={{ selected: muted }} hitSlop={6} onPress={onMute} style={[st.miniB, muted && { backgroundColor: '#fff' }]}><ChatIcon name="mute" size={18} color={muted ? '#122A83' : '#fff'} /></Pressable> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.end', 'End call')} hitSlop={6} onPress={onEnd} style={[st.miniB, { backgroundColor: '#D91F3A' }]}><ChatIcon name="close" size={18} color="#fff" /></Pressable></View></View></DragBox>;

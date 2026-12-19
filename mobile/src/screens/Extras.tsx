@@ -499,5 +499,5 @@ function HubMe() {
   const nav = useNavigation<any>(); const u = useStore(x => x.user) as any;
   if (!u?.name) return null;
   return <Pressable onPress={() => nav.navigate('EditProfile')} accessibilityRole="button" accessibilityLabel={`${u.name}, edit profile`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: vsp(20), paddingTop: vsp(12) }}>
-    <Avatar name={u.name} uri={u.avatar ?? null} size={48} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontWeight: '800', fontSize: vfs(17) }}>{u.name}</Text>{u.handle ? <Text numberOfLines={1} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{u.handle}</Text> : null}</View></Pressable>;
+    <Avatar name={u.name} uri={u.avatar ?? null} size={48} /><View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontWeight: '800', fontSize: vfs(17) }}>{u.name}</Text>{u.handle ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{u.handle}</Text> : null}</View></Pressable>;
 }

@@ -156,7 +156,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
         {all.length > 1 && view === 'chats' ? <View style={{ marginTop: S.md }}><Tip id="hush-swipe" app="hush" dark text={$t(K + 'tip', 'Swipe a chat to pin, mute or archive it. Holding it shows the same choices.')} /></View> : null}
       </CScreen>
       {menu ? <View accessibilityViewIsModal style={{ position: 'absolute', left: 14, right: 14, bottom: 110 }}><CCard>
-        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{menu.title}</Text>
+        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{menu.title}</Text>
         {([['pin', menu.pinned ? $t(K + 'unpin', 'Unpin') : $t(K + 'pin', 'Pin'), () => pin(menu)], ['mute', menu.muted ? $t(K + 'unmute', 'Unmute') : $t(K + 'mute', 'Mute'), () => mute(menu)],
           ['bell', isUnread(menu) ? $t(K + 'mark_read', 'Mark as read') : $t(K + 'mark_unread', 'Mark as unread'), () => readMark(menu)],
           ['folder', menu.archived ? $t(K + 'unarchive', 'Move back') : $t(K + 'archive', 'Archive'), () => archive(menu)],

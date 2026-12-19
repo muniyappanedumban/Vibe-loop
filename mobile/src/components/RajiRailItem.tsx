@@ -21,7 +21,7 @@ export function RajiRailItem({ navigation }: { navigation: any }) {
   return (<View style={st.foot}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => desk ? toggle() : (navigation.getParent?.()?.getParent?.() ?? navigation.getParent?.() ?? navigation).navigate('RajiAsk')} style={st.item}>
       <Icon name="spark" size={22} color={C.violet} />
-      <Text numberOfLines={1} style={st.label}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.label}>{label}</Text>
     </Pressable></View>);
 }
 

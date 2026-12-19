@@ -17,7 +17,7 @@ type Corner = { user: { id: string; name: string; handle: string }; mine: boolea
 const Line = ({ x, onPress, right }: { x: Item; onPress: () => void; right?: React.ReactNode }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}>
   <Pressable accessibilityRole="button" accessibilityLabel={x.name} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, flex: 1, minHeight: 56 }}>
     {x.picture ? <Image source={{ uri: showUrl(x.picture) ?? undefined }} style={{ width: 56, height: 56, borderRadius: R.md }} /> : null}
-    <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{x.name}</Text><Text style={T.small} numberOfLines={1}>{[x.price === null ? $t(K + 'ask', 'Ask the price') : rupeesOf(x.price), x.stock === 0 ? $t(K + 'out', 'Out of stock') : x.store.name].join(', ')}</Text></View></Pressable>{right}</View>;
+    <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{x.name}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{[x.price === null ? $t(K + 'ask', 'Ask the price') : rupeesOf(x.price), x.stock === 0 ? $t(K + 'out', 'Out of stock') : x.store.name].join(', ')}</Text></View></Pressable>{right}</View>;
 
 export function ShopCorner({ navigation, route }: any) {
   const shop = useSwitch('shop'); const part = useSwitch('shopCreators'); const on = shop && part; const me = useSession(s => s.activeId); const id: string = route?.params?.id ?? me ?? ''; const { toast, show } = useToast(); const [d, setD] = useState<Corner | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);

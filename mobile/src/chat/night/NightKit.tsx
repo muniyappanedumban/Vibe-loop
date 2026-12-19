@@ -128,7 +128,7 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
       {faces.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: vsp(16) }} contentContainerStyle={{ gap: vsp(14) }}>
         {faces.map(f => <Pressable key={f.id} onPress={() => onOpen(f.id)} accessibilityRole="button" accessibilityLabel={f.name} style={{ alignItems: 'center', width: 62 }}>
           <View style={{ padding: vsp(3), borderRadius: 24, borderWidth: 2, borderColor: NIGHT.sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
-          <Text numberOfLines={1} style={{ color: '#fff', fontSize: vfs(12), marginTop: vsp(5), fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: vfs(12), marginTop: vsp(5), fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
         </Pressable>)}
       </ScrollView> : null}
       {pinned.length ? <View style={{ flexDirection: 'row', gap: vsp(10), marginTop: vsp(14) }}>

@@ -28,7 +28,7 @@ export function LinkCard({ p }: { p: any }) {
       <Pressable onPress={() => Linking.openURL(l.url)} accessibilityRole="link" accessibilityLabel={`Open ${l.domain} outside LoopVib`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: vsp(14) }}>
         <Icon name="link" size={22} color={C.violet} />
-        <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.domain}</Text><Text style={T.small} numberOfLines={1}>{l.url}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.domain}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.url}</Text></View>
         <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.PostKinds.opens_outside", "Opens outside")}</Text>
       </Pressable>
     </View>

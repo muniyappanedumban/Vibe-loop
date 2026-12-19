@@ -29,7 +29,7 @@ export function HushRaji({ navigation }: { navigation: any }) {
       {res?.ask?.length && res.say.includes('?') ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: vsp(6) }}>{res.ask.map(k => <CChip key={k} label={k} onPress={() => find(k)} />)}</View> : null}
       {res?.cards.map((c, i) => <Pressable key={(c.id ?? '') + i} accessibilityRole="button" onPress={() => navigation.navigate('RjiAi', { q: `${c.kind}: ${c.title ?? c.name ?? q}` })}
         style={{ paddingVertical: vsp(8), borderTopWidth: i ? 1 : 0, borderColor: CC.line }}>
-        <Text numberOfLines={1} style={{ fontWeight: '700', color: CC.ink, fontSize: vfs(14) }}>{c.title ?? c.name ?? c.kind}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', color: CC.ink, fontSize: vfs(14) }}>{c.title ?? c.name ?? c.kind}</Text>
         <Text numberOfLines={1} style={{ color: CC.inkSoft, fontSize: vfs(12) }}>{[c.type, c.area ?? c.status ?? c.about].filter(Boolean).join(' · ')}</Text>
       </Pressable>)}
     </CCard>

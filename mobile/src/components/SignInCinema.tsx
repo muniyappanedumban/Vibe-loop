@@ -80,7 +80,7 @@ function TabBtn({ on, label, onPress }: { on: boolean; label: string; onPress: (
   return <Pressable onPress={onPress} onHoverIn={() => { setHov(true); to(1); }} onHoverOut={() => { setHov(false); to(0); }} onPressIn={() => to(-1)} onPressOut={() => to(hov ? 1 : 0)}
     accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1 }}>
     <Animated.View style={[st.tab, { transform: [{ translateY: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [1, 0, -2] }) }, { scale: s.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.95, 1, 1.03] }) }] }]}>
-      <Text numberOfLines={1} style={[st.tabT, { color: on ? '#1d1b4f' : '#fff', opacity: on || hov ? 1 : 0.85 }]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.tabT, { color: on ? '#1d1b4f' : '#fff', opacity: on || hov ? 1 : 0.85 }]}>{label}</Text>
     </Animated.View>
   </Pressable>;
 }

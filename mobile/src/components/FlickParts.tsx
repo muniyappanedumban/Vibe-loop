@@ -94,7 +94,7 @@ export function FlickSound({ postId, has, navigation, children }: { postId: stri
       <View style={{ maxHeight: '60%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md }}>
         {err ? <Text style={T.small}>{err}</Text> : !d ? <ActivityIndicator color={C.violet} /> : <>
           <Text style={T.h3}>{d.sound.title}</Text><Text style={T.small}>{d.sound.artist}{d.sound.uses ? ` · ${d.sound.uses} ${$t("app.components.FlickParts.uses", "uses")}` : ''}</Text>
-          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
+          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
         </>}
       </View>
     </MoModal> : null}
