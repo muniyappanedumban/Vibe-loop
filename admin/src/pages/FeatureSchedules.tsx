@@ -2,6 +2,7 @@
    GET/PUT /admin/feature-schedules (config perm, kept in the history; server refuses unknown and protected features, ≤ 100 rows, end after start).
    Times are India time. Each row turns one feature ON or OFF between two times, for everyone or only some zones. Feature names come from the
    server registry (plain features.* keys), not from /app-config. */
+import { sure } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -24,7 +25,7 @@ export function FeatureSchedules() {
   if (!rows) return <Card title="Scheduled switches"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const up = (i: number, x: Partial<Sched>) => setRows(rows.map((y, j) => j === i ? { ...y, ...x } : y));
   const problem = scheduleProblem(rows, zones.length ? zones : undefined);
-  const save = async () => { setBusy(true); setMsg(null);
+  const save = async () => { if (!await sure(`Save ${rows.length} schedule${rows.length === 1 ? '' : 's'}? Features will turn on and off by themselves at the set times.`)) return; setBusy(true); setMsg(null);
     try { setRows(await api<Sched[]>('/admin/feature-schedules', { method: 'PUT', body: rows })); setMsg('Saved and kept in the history: live at the set times.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const now = Date.now();
