@@ -43,7 +43,7 @@
       "./plugins/withOrderRing",
       "./plugins/withSmallApk",
       "./plugins/withSisterApps",
-      ["expo-media-library", { "photosPermission": "LoopVib does not read your photos with this permission.", "savePhotosPermission": "LoopVib saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
+      ["expo-media-library", { "photosPermission": "LoopVib shows your newest photos and videos on New post so you can pick them. Nothing is sent until you post.", "savePhotosPermission": "LoopVib saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
       ["expo-contacts", { "contactsPermission": "LoopVib reads phone numbers from your contacts only when you tap Choose from contacts, to find friends who chose to be findable. Names stay on your phone and numbers are not stored." }],
       "expo-share-intent",
       ["expo-speech-recognition", { "microphonePermission": "LoopVib uses the microphone for voice notes and calls.", "speechRecognitionPermission": "LoopVib turns a voice note into text on your phone only when you tap Transcribe." }],
