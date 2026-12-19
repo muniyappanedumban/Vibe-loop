@@ -1,5 +1,6 @@
 // Simple version, part 3 (owner, 13 Dec): the Hush "Updates" tab. Moods from contacts first, then the channels you follow. Alerts are under the bell.
 // Same data and screens as before: StatusCompose, StatusView, MoodSettings, Channels, Channel.
+import { vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call, useSession } from '../../lib/api';
@@ -63,5 +64,5 @@ export default function UpdatesSimple({ navigation }: any) {
   );
 }
 function Face({ name, h, ring }: { name: string; h: number; ring?: boolean }) {
-  return <View style={{ padding: 2, borderRadius: 999, borderWidth: 2, borderColor: ring ? CC.teal : 'transparent' }}><CAvatar name={name} h={h} size={46} /></View>;
+  return <View style={{ padding: vsp(2), borderRadius: 999, borderWidth: 2, borderColor: ring ? CC.teal : 'transparent' }}><CAvatar name={name} h={h} size={46} /></View>;
 }

@@ -2,6 +2,7 @@
 // on the server by #360: text ≤ 60, image from /media or https, bg #hex). Shown while the app starts and for a moment
 // after; tap to skip. Without a splash it's the look's own background: a dark screen
 // between Android's white start window and a light home was a flash at every start (APK 219).
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
 import { C } from '../theme/tokens';
@@ -24,9 +25,9 @@ export function ModuleSplash({ module }: { module: string }) {
   const k = LOOKS[module] ? module : 'social'; const l = LOOKS[k];
   return <LinearGradient colors={l.c} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
     <BrandRing size={86} />
-    <Text style={{ color: '#fff', fontSize: 44, fontWeight: '900', marginTop: 10, fontStyle: l.italic ? 'italic' : 'normal', letterSpacing: -1 }}>{$t(l.name[0], l.name[1])}</Text>
-    <Text style={{ color: '#fff', opacity: 0.9, fontSize: 14, marginTop: 4 }}>{$t(l.line[0], l.line[1])}</Text>
-    <Text style={{ position: 'absolute', bottom: 28, color: '#fff', opacity: 0.8, fontSize: 11, letterSpacing: 1.5 }}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
+    <Text style={{ color: '#fff', fontSize: vfs(44), fontWeight: '900', marginTop: 10, fontStyle: l.italic ? 'italic' : 'normal', letterSpacing: -1 }}>{$t(l.name[0], l.name[1])}</Text>
+    <Text style={{ color: '#fff', opacity: 0.9, fontSize: vfs(14), marginTop: 4 }}>{$t(l.line[0], l.line[1])}</Text>
+    <Text style={{ position: 'absolute', bottom: 28, color: '#fff', opacity: 0.8, fontSize: vfs(11), letterSpacing: 1.5 }}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
   </LinearGradient>;
 }
 
@@ -42,12 +43,12 @@ export function LaunchSplash({ module, onDone, own }: { module: string; onDone?:
   const img = s?.image ? (s.image.startsWith('/media/') ? useSession.getState().apiUrl + s.image : /^https:\/\//.test(s.image) ? s.image : null) : null;
   if (own && img) return <Pressable onPress={onDone} accessibilityRole="button" accessibilityLabel={[own.text, $t('app.shop.guide.skip', 'Tap to skip')].filter(Boolean).join('. ')} style={{ flex: 1, backgroundColor: C.ink }}>
     <Image source={{ uri: img }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />
-    <View style={{ flex: 1 }} /><View style={{ backgroundColor: 'rgba(11,19,43,0.72)', padding: 24, paddingBottom: 40 }}>{own.text ? <Text style={{ color: '#fff', fontSize: 24, lineHeight: 30, fontWeight: '800' }}>{own.text.slice(0, 60)}</Text> : null}<Text style={{ color: '#fff', fontSize: 14, marginTop: 8 }}>{$t('app.shop.guide.skip', 'Tap to skip')}</Text></View></Pressable>;
+    <View style={{ flex: 1 }} /><View style={{ backgroundColor: 'rgba(11,19,43,0.72)', padding: vsp(24), paddingBottom: vsp(40) }}>{own.text ? <Text style={{ color: '#fff', fontSize: vfs(24), lineHeight: 30, fontWeight: '800' }}>{own.text.slice(0, 60)}</Text> : null}<Text style={{ color: '#fff', fontSize: vfs(14), marginTop: 8 }}>{$t('app.shop.guide.skip', 'Tap to skip')}</Text></View></Pressable>;
   if (!s) return <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel="LoopVib is starting" style={{ flex: 1 }}><ModuleSplash module={module} /></Pressable>;
   return (
-    <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>
+    <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: vsp(32) }}>
       {img ? <Image source={{ uri: img }} style={{ width: 180, height: 180, marginBottom: 20 }} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
-      {s?.text ? <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' }}>{String(s.text).slice(0, 60)}</Text> : null}
+      {s?.text ? <Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '700', textAlign: 'center' }}>{String(s.text).slice(0, 60)}</Text> : null}
     </Pressable>
   );
 }

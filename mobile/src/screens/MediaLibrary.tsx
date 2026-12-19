@@ -2,6 +2,7 @@
 // saved and downloaded, in one place, filtered by photos / videos / documents, with an in-app preview (pictures here, videos in the
 // one player). Server: GET /me/media-library (created, received), /me/library/saved (saved Drops); downloads are this phone's list.
 // Plain styling: restyled to the approved prototype.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { FlatList, Image, Pressable, Text, View } from 'react-native';
@@ -73,7 +74,7 @@ export function MediaLibrary() {
       ListEmptyComponent={msg || (busy && section !== 'downloads') ? undefined : <Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
       renderItem={({ item: m }) => <Pressable onPress={() => { if (!playOne(m, list)) setOpen(m); }} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>
-        {m.kind === 'image' ? <Image source={pic(m.url, 130)} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: 4 }}><Icon name={m.kind === 'audio' ? 'music' : 'book'} size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? (m.kind === 'audio' ? $t("app.screens.MediaLibrary.sound", "Sound") : '')}</Text></View>}
+        {m.kind === 'image' ? <Image source={pic(m.url, 130)} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: vsp(4) }}><Icon name={m.kind === 'audio' ? 'music' : 'book'} size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? (m.kind === 'audio' ? $t("app.screens.MediaLibrary.sound", "Sound") : '')}</Text></View>}
       </Pressable>} />
     <MediaPreview open={open} title={label[section]} onClose={() => setOpen(null)} />
   </Screen>;

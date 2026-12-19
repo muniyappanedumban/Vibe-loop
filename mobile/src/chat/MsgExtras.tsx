@@ -1,5 +1,6 @@
 // Small per-message helpers for Hush bubbles (curated 046/074, 087, 077). Each one is opt-in per tap and says plainly
 // what leaves the phone.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { Mo } from '../lib/motionKit';
@@ -20,14 +21,14 @@ export function VoiceTranscript({ msgId, me, uri }: { msgId: string; me: boolean
   const [t, setT] = useState<{ text: string; confidence: number | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
   if (t) return <View style={{ marginTop: 6 }}><Text style={{ color: me ? '#fff' : CC.ink }}>{t.text || '(no speech found)'}</Text>
-    <Text style={{ fontSize: 10, color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
+    <Text style={{ fontSize: vfs(10), color: tone(me) }}>Automatic transcript{t.confidence != null ? ` · ${t.confidence >= 0.8 ? 'clear' : t.confidence >= 0.6 ? 'mostly clear' : 'unclear — listen to be sure'}` : ''}</Text>
     {!me && t.text ? <RjiReplyIdea heard={t.text} /> : null}
     {t.text ? <VoiceActions text={t.text} me={me} /> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); const viaServer = () => server ? call<any>('POST', `/messages/${msgId}/transcript`) : Promise.reject(new Error('This phone can\'t transcribe this language on its own'));
     const { canOnPhone, transcribeOnPhone } = require('../lib/phoneTranscript');
     const lang = `${shownLang(useConfig.getState().cfg)}-IN`;   // the person's app language, Indian variant (hi-IN, ta-IN, en-IN…)
     (phone ? canOnPhone(lang).then((ok: boolean) => ok ? transcribeOnPhone(uri!, lang) : viaServer()) : viaServer()).then(setT).catch((e: any) => setErr(e.message)).finally(() => setBusy(false)); }}>
-    <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
+    <Text style={{ fontSize: vfs(11), fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: vfs(10), color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
 /** R192: a reply idea from RAJI for a voice note someone sent me. Only after I asked for the transcript, only when I tap, and only the transcript
@@ -36,12 +37,12 @@ function RjiReplyIdea({ heard }: { heard: string }) {
   const on = useConfig(s => (s.cfg.features as any)?.rji === true && (s.cfg.features as any)?.rjiAssist === true);
   const [idea, setIdea] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   if (!on) return null;
-  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: 10, color: CC.teal }}>RAJI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
-    <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
-    {note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</View>;
+  if (idea) return <View style={{ marginTop: 6 }}><Text style={{ fontSize: vfs(10), color: CC.teal }}>RAJI reply idea</Text><Text style={{ color: CC.ink }}>{idea}</Text>
+    <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
+    {note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
     call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RAJI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
-    <Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RAJI for a reply idea'}</Text>{note ? <Text style={{ fontSize: 10, color: CC.teal }}>{note}</Text> : null}</Pressable>;
+    <Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RAJI for a reply idea'}</Text>{note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</Pressable>;
 }
 
 /** Curated 084: "Make action list" under a voice note's transcript, by RAJI (features.rji + rjiAssist + rjiVoiceActions, all OFF by default).
@@ -50,10 +51,10 @@ function VoiceActions({ text, me }: { text: string; me: boolean }) {
   const on = useConfig(s => { const f = s.cfg.features as any; return f?.rji === true && f?.rjiAssist === true && f?.rjiVoiceActions === true; });
   const [r, setR] = useState<{ items: string[]; foundBy?: string; note?: string | null } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on) return null;
-  if (r) return <View style={{ marginTop: 6 }}>{r.items.length ? r.items.map((x, i) => <Text key={i} style={{ color: me ? '#fff' : CC.ink }}>{`• ${x}`}</Text>) : <Text style={{ fontSize: 11, color: tone(me) }}>{$t('app.chat.MsgExtras.no_actions', 'No action items found.')}</Text>}
-    <Text style={{ fontSize: 10, color: tone(me) }}>{r.foundBy === 'model' ? $t('app.chat.MsgExtras.by_model', 'Automatic list by RAJI. Check it against the note.') : $t('app.chat.MsgExtras.by_words', 'Picked by keywords. Check it against the note.')}</Text></View>;
+  if (r) return <View style={{ marginTop: 6 }}>{r.items.length ? r.items.map((x, i) => <Text key={i} style={{ color: me ? '#fff' : CC.ink }}>{`• ${x}`}</Text>) : <Text style={{ fontSize: vfs(11), color: tone(me) }}>{$t('app.chat.MsgExtras.no_actions', 'No action items found.')}</Text>}
+    <Text style={{ fontSize: vfs(10), color: tone(me) }}>{r.foundBy === 'model' ? $t('app.chat.MsgExtras.by_model', 'Automatic list by RAJI. Check it against the note.') : $t('app.chat.MsgExtras.by_words', 'Picked by keywords. Check it against the note.')}</Text></View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setErr(null); call<any>('POST', '/rji/assist', { kind: 'actions', text: text.slice(0, 4000), source: 'voiceNote' }).then(setR).catch(e => setErr(e.message)).finally(() => setBusy(false)); }}>
-    <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.listing', 'Making the list…') : $t('app.chat.MsgExtras.make_actions', 'Make action list')}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
+    <Text style={{ fontSize: vfs(11), fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.listing', 'Making the list…') : $t('app.chat.MsgExtras.make_actions', 'Make action list')}</Text>{err ? <Text style={{ fontSize: vfs(10), color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
 /** 087 (owner, 4 Dec): translate one incoming message in place, by LoopVib's own model; "Show original" is one tap away. Never for a chat
@@ -73,9 +74,9 @@ export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string;
   useEffect(() => { if (on && auto && !locked && !out && !busy && text?.trim()) run(); }, [on, auto, locked]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || locked || !msgId || !text?.trim() || text.length > 5000) return null;
   return <View>
-    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>{$t('app.chat.MsgExtras.machine_translation', 'Machine translation · may be wrong')}</Text></View></Mo> : null}
-    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
-    {err ? <Text style={{ fontSize: 10, color: CC.inkSoft }}>{err}</Text> : null}</View>;
+    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: vfs(10), color: CC.inkSoft }}>{$t('app.chat.MsgExtras.machine_translation', 'Machine translation · may be wrong')}</Text></View></Mo> : null}
+    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
+    {err ? <Text style={{ fontSize: vfs(10), color: CC.inkSoft }}>{err}</Text> : null}</View>;
 }
 
 /** 077: before a chat file opens, show what it is and warn about risky types and big downloads. */

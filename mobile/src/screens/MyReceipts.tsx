@@ -1,5 +1,6 @@
 // R67: the person's own receipts (vibeloop5 73533dbe + e64467c9). Never called a "tax invoice" until the GST serial exists:
 // the server's own words ("Receipt" / "Receipt with tax details") are shown. Credit notes show their RFND- reference.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -45,7 +46,7 @@ export function MyReceipt({ route }: any) {
   const pdfOn = useSwitch('invoicePdf'); const { toast, show } = useToast(); const [dl, setDl] = useState(false);
   const oid = String(route?.params?.oid ?? ''); const [r, setR] = useState<Receipt | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<Receipt>('GET', `/me/invoices/${encodeURIComponent(oid)}`).then(setR).catch(e => setErr(e.message)); }, [oid]);
-  const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
+  const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(4) }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !r ? <ActivityIndicator color={C.violet} /> : <>
       <Card style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><Text style={T.h3}>LoopVib</Text><Chip label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} active /></View>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>

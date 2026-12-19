@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { errCode } from '../lib/errCode';
 // System states the owner spec lists (EM-17-137 slow network, EM-17-146 optional update, EM-17-151 unexpected error).
@@ -28,8 +29,8 @@ export function SlowNetworkPill() {
   if (!slow || said) return null;
   return (
     <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
-      style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
+      style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.SystemStates.slow_connection_things_may_take_longer", "Slow connection · things may take longer")}</Text>
     </View>
   );
 }
@@ -60,7 +61,7 @@ export function UpdateNote() {
   const url = d.url && /^https:\/\//.test(d.url) ? d.url : (STORE[Platform.OS] ?? STORE.android);
   const dismiss = () => { setHidden(d.latest); AsyncStorage.setItem('vibeloop.updateDismissed', d.latest).catch(() => {}); };
   return (
-    <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#16245A', borderRadius: 16, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
+    <View style={{ position: 'absolute', left: 12, right: 12, bottom: 96, backgroundColor: '#16245A', borderRadius: 16, padding: vsp(14), flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityRole="alert">
       <Text style={{ color: '#fff', flex: 1, fontWeight: '600' }}>{d.message || (d.required ? 'Please update LoopVib to keep using it.' : 'A new version of LoopVib is available.')} ({d.latest})</Text>
       <Pressable onPress={() => Linking.openURL(url).catch(() => {})} accessibilityRole="button"><Text style={{ color: '#6FA8FF', fontWeight: '800' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable>
       {d.required ? null : <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={$t("app.components.SystemStates.not_now", "Not now")} hitSlop={10}><Text style={{ color: 'rgba(255,255,255,.7)', fontWeight: '700' }}>{$t("app.components.SystemStates.later", "Later")}</Text></Pressable>}
@@ -80,12 +81,12 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
   render() {
     if (!this.state.err) return <React.Fragment key={this.state.key}>{this.props.children}</React.Fragment>;
     return (
-      <View style={{ flex: 1, backgroundColor: '#0C1638', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
-        <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', textAlign: 'center' }}>{$t("app.components.SystemStates.something_went_wrong", "Something went wrong")}</Text>
+      <View style={{ flex: 1, backgroundColor: '#0C1638', alignItems: 'center', justifyContent: 'center', padding: vsp(30) }}>
+        <Text style={{ color: '#fff', fontSize: vfs(24), fontWeight: '900', textAlign: 'center' }}>{$t("app.components.SystemStates.something_went_wrong", "Something went wrong")}</Text>
         <Text style={{ color: 'rgba(255,255,255,.75)', textAlign: 'center', marginTop: 10 }}>{$t("app.components.SystemStates.your_data_is_safe_try_again_if_it_keeps_", "Your data is safe. Try again — if it keeps happening, report it from Help.")}</Text>
         {/* Short technical code (error name + first 120 chars) so a screenshot names the failing field; no request data. */}
-        <Text selectable style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, textAlign: 'center', marginTop: 12 }}>{errCode(this.state.err)}</Text>
-        <Pressable onPress={() => this.setState(s => ({ err: null, key: s.key + 1 }))} accessibilityRole="button" style={{ marginTop: 22, backgroundColor: '#6FA8FF', paddingHorizontal: 26, paddingVertical: 13, borderRadius: 999 }}>
+        <Text selectable style={{ color: 'rgba(255,255,255,.45)', fontSize: vfs(11), textAlign: 'center', marginTop: 12 }}>{errCode(this.state.err)}</Text>
+        <Pressable onPress={() => this.setState(s => ({ err: null, key: s.key + 1 }))} accessibilityRole="button" style={{ marginTop: 22, backgroundColor: '#6FA8FF', paddingHorizontal: vsp(26), paddingVertical: vsp(13), borderRadius: 999 }}>
           <Text style={{ fontWeight: '900', color: '#0C1638' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text>
         </Pressable>
       </View>
@@ -102,10 +103,10 @@ export function StatusPanel({ status, message, onRetry, empty }: { status?: numb
   const title = { empty: 'Nothing here yet', forbidden: "You don't have access", gone: 'This isn’t available', region: 'Not available in your region', offline: "You're offline", error: 'Something went wrong' }[kind];
   const body = empty ?? ({ forbidden: 'It may be private, or the owner limited who can see it.', gone: 'It may have been removed or expired.', region: 'This isn’t offered where you are yet.', offline: 'Check your connection and try again.', error: message ?? 'Please try again.' } as any)[kind];
   return (
-    <View accessibilityRole="summary" style={{ alignItems: 'center', padding: 24 }}>
+    <View accessibilityRole="summary" style={{ alignItems: 'center', padding: vsp(24) }}>
       {kind === 'empty' && art ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} />
         : <View accessible={false} style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}><Icon name={ICON[kind]} size={32} color={C.violet} /></View>}
-      <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
+      <Text style={{ fontSize: vfs(18), fontWeight: '800', textAlign: 'center', color: C.ink }}>{title}</Text>
       <Text style={{ textAlign: 'center', color: C.inkSoft, marginTop: 6 }}>{body}</Text>
       {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '800' }}>{$t("app.components.SystemStates.try_again", "Try again")}</Text></Pressable> : null}
     </View>

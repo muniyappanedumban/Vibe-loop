@@ -1,4 +1,5 @@
 // Send a parcel with somebody on the way (owner 16 Dec; lift + liftParcels, OFF). The places, the time, the price and the yes are the same pieces as a lift's (screens/Lift, lift/where); here is only the parcel.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, ToggleRow, useToast } from '../components/UI';
@@ -46,7 +47,7 @@ export function LiftParcel({ route, navigation }: any) {
       <Btn style={gap} icon="search" title={$t(K + 'find', 'Find somebody')} disabled={busy || !from || !to || !!no} onPress={look} />{no ? <Text style={[T.small, gap, { textAlign: 'center' }]}>{SAY(no, size?.kg)}</Text> : null}
       {found ? <>{found.people.length ? <><Text style={head()}>{$t(K + 'on_way', 'Already going that way')}</Text>{found.people.map(p => <Card key={p.tripId} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Avatar name={p.name} uri={p.avatar} size={44} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{p.name}</Text><Text style={T.small}>{starsLine(p, $t)}</Text></View><Text style={bold()}>{inr(p.price)}</Text></View>
           <Text style={[T.body, { marginTop: S.sm }]}>{`${date(p.leaveAt, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clockTime(p.leaveAt)}, ${p.from} ${$t('app.lift.to_word', 'to')} ${p.to}`}</Text><Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t('app.lift.see', 'See')} onPress={() => setYes({ g: p })} /></Card>)}</> : null}
-        {found.services.map(k => <Card key="ask" style={[gap, { paddingVertical: 4 }] as any}><Row icon="gift" title={$t(K + 'ask', 'Ask drivers near the start')} sub={[k.least === k.most ? inr(k.least) : `${inr(k.least)} ${$t('app.lift.to_word', 'to')} ${inr(k.most)}`, wayLine(k.km, k.minutes, k.about, $t), k.freeNow === 0 ? $t('app.lift.none_free', 'nobody free now') : ''].filter(Boolean).join(', ')} onPress={() => setYes({ k })} /></Card>)}
+        {found.services.map(k => <Card key="ask" style={[gap, { paddingVertical: vsp(4) }] as any}><Row icon="gift" title={$t(K + 'ask', 'Ask drivers near the start')} sub={[k.least === k.most ? inr(k.least) : `${inr(k.least)} ${$t('app.lift.to_word', 'to')} ${inr(k.most)}`, wayLine(k.km, k.minutes, k.about, $t), k.freeNow === 0 ? $t('app.lift.none_free', 'nobody free now') : ''].filter(Boolean).join(', ')} onPress={() => setYes({ k })} /></Card>)}
         {!found.people.length && !found.services.length ? <View style={gap}><LoadState empty={$t(K + 'none', 'Nobody goes that way right now. Try another time.')} /></View> : null}</> : null}</>}
   </Screen>{toast}</View>;
 }

@@ -3,6 +3,7 @@
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
@@ -128,7 +129,7 @@ export function PinPad({ title, sub, onDone }: { title: string; sub: string; onD
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((d, i) => d === '' ? <View key={i} style={{ width: 72, height: 56 }} /> : (
           <Pressable accessibilityRole="button" key={i} onPress={() => (d === '⌫' ? setPin(pin.slice(0, -1)) : press(d))} accessibilityLabel={d === '⌫' ? 'Delete digit' : `Digit ${d}`}
             style={({ pressed }) => ({ width: 72, height: 56, borderRadius: 18, backgroundColor: pressed ? CC.tealSoft : CC.bg, alignItems: 'center', justifyContent: 'center' })}>
-            <Text style={{ fontSize: 22, fontWeight: '700', color: CC.ink }}>{d}</Text></Pressable>))}
+            <Text style={{ fontSize: vfs(22), fontWeight: '700', color: CC.ink }}>{d}</Text></Pressable>))}
       </View>
     </CCard>
   );

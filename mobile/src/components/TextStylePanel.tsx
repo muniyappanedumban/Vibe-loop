@@ -1,5 +1,6 @@
 // Fonts, styles, shades, blends, spelling, icons and emojis for text on a picture (owner, 13 Dec; features.magicFonts and magicIcons, OFF). Used inside
 // LayerEditor, so posts, Blinks, Hush photos and ads share one editor. The server's list decides what is shown.
+import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -18,7 +19,7 @@ function FontChip({ id, name, on, onPress }: { id: string; name: string; on: boo
   const family = useTextFont(id);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Font ${name}`} accessibilityState={{ selected: on }}
     style={{ minWidth: 92, minHeight: 46, paddingHorizontal: S.md, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.violet : C.violetSoft }}>
-    <Text numberOfLines={1} style={{ fontSize: 18, color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
+    <Text numberOfLines={1} style={{ fontSize: vfs(18), color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
 }
 function Dot({ a, b, on, label, onPress }: { a: string; b?: string; on: boolean; label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: on ? C.violet : C.line, overflow: 'hidden', flexDirection: 'row' }}>
@@ -73,5 +74,5 @@ export function MoreStickers({ list, add }: { list: StyleList; add: (l: Layer) =
   return <>{list.icons.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
     {list.icons.map(i => <Pressable key={i} onPress={() => put('icon', i)} accessibilityRole="button" accessibilityLabel={`Add icon ${i}`} style={box}>{drop(i, <Icon name={i as IconName} size={32} color="#FFFFFF" duo={false} />)}</Pressable>)}</ScrollView> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
-      {list.emojis.map(e => <Pressable key={e} onPress={() => put('emoji', e)} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}>{drop(e, <Text style={{ fontSize: 30, color: C.ink }}>{e}</Text>)}</Pressable>)}</ScrollView></>;
+      {list.emojis.map(e => <Pressable key={e} onPress={() => put('emoji', e)} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}>{drop(e, <Text style={{ fontSize: vfs(30), color: C.ink }}>{e}</Text>)}</Pressable>)}</ScrollView></>;
 }

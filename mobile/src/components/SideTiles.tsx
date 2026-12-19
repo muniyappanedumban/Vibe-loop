@@ -1,5 +1,6 @@
 // Round D home (owner approved 19 Dec, features.homeSides, OFF): under the greeting, a rail of big picture tiles, one per side
 // (Hush, Shop, Lift, Ads Manager), each on its own colour with the Sun ring. A tile shows only while its side is switched on.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { ScrollView, Pressable, Text, View, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,8 +26,8 @@ export function SideTiles({ navigation }: { navigation: any }) {
 }
 const st = liveSheet(() => StyleSheet.create({
   row: { gap: S.md, paddingVertical: S.sm, paddingRight: S.lg },
-  tile: { width: 150, height: 176, borderRadius: 22, padding: 14, justifyContent: 'flex-end', overflow: 'hidden' },
+  tile: { width: 150, height: 176, borderRadius: 22, padding: vsp(14), justifyContent: 'flex-end', overflow: 'hidden' },
   blob: { position: 'absolute', width: 90, height: 90, borderRadius: 45, right: -18, top: -18, backgroundColor: 'rgba(255,255,255,0.18)' },
-  name: { color: '#fff', fontSize: 20, fontWeight: '900', marginTop: 8, letterSpacing: -0.3 },
-  line: { color: '#fff', opacity: 0.88, fontSize: 12, marginTop: 2 },
+  name: { color: '#fff', fontSize: vfs(20), fontWeight: '900', marginTop: 8, letterSpacing: -0.3 },
+  line: { color: '#fff', opacity: 0.88, fontSize: vfs(12), marginTop: 2 },
 }));

@@ -1,6 +1,7 @@
 // A person's page in Hush (owner, 16 Dec; features.hushPerson, OFF): calm, no follower numbers, and Glow only if they link it. What was shared with them is the page
 // that exists (ChatMedia) shown inside; a chat that is hidden or locked is not opened from here. Somebody who is not a friend yet gets one request with a few words
 // (features.findRequest). Server: GET /people/{id}/hush, POST /friends/request {text}.
+import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Seals } from '../../components/Seals';
@@ -43,7 +44,7 @@ export function HushPerson({ route, navigation }: any) {
   const sub = d.friend ? [d.since ? $t(K + 'since', 'Friends since {when}').replace('{when}', date(d.since, { month: 'long', year: 'numeric' })) : $t(K + 'friends', 'Friends'), groups.length ? (groups.length === 1 ? $t(K + 'one_group', '1 group together') : $t(K + 'n_groups', '{n} groups together').replace('{n}', String(groups.length))) : ''].filter(Boolean).join('\n') : u.bio;
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={u.name} mark={<Seals of={u as any} side="hush" size={17} />} sub={at} />
-    {d.line?.text ? <View style={{ alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: CC.surface, borderColor: CC.line, borderWidth: 1, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: 14, paddingVertical: 10, marginBottom: S.sm }}><Text style={[ct.h3, { fontSize: 15 }]}>{d.line.text}</Text></View> : null}
+    {d.line?.text ? <View style={{ alignSelf: 'flex-start', maxWidth: '92%', backgroundColor: CC.surface, borderColor: CC.line, borderWidth: 1, borderRadius: 18, borderBottomLeftRadius: 6, paddingHorizontal: vsp(14), paddingVertical: vsp(10), marginBottom: S.sm }}><Text style={[ct.h3, { fontSize: vfs(15) }]}>{d.line.text}</Text></View> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: S.md }}><CAvatar name={u.name} h={u.hue} size={84} uri={u.avatar} /><View style={{ flex: 1 }}>{sub ? <Text style={[ct.small, { lineHeight: 19 }]}>{sub}</Text> : null}</View></View>
     {d.friend && u.bio ? <Text style={[ct.small, { color: CC.ink, marginBottom: S.md }]}>{u.bio}</Text> : null}
     {d.aiPerson ? <Text style={[ct.small, { marginBottom: S.md }]}>{$t('app.screens.ProfileParts.ai', 'This profile shows an AI-made person')}</Text> : null}

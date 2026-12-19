@@ -1,5 +1,6 @@
 // Transactions (features.transactions, OFF; server: transactions.py): what was paid, came back, waits or was sent to this person, each with its bill. It is the Receipts tab of
 // Plan and payments, not a list beside it (MyReceipts.tsx shows this while the switch is on). Bill as PDF or photo: save, share, send in a Hush chat.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,20 +45,20 @@ export function TransactionsBody({ navigation }: any) {
     {d && (d.kinds.length > 1 || kind) ? <View style={[wrap, gap]}>{d.kinds.map(k => <Chip key={k.id} label={k.name} active={kind === k.id} onPress={() => setKind(kind === k.id ? null : k.id)} />)}</View> : null}
     {state ?? (err ? <Text accessibilityRole="alert" style={[T.small, gap, { color: C.danger }]}>{err}</Text> : null)}
     {d ? <>
-      {d.totals ? <LinearGradient colors={[C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[gap, { borderRadius: 22, padding: S.md }]}><Text style={[T.small, { color: C.white }]}>{label || $t('app.pay.all_time', 'All')}</Text><Text style={{ color: C.white, fontSize: 36, lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 }}>{inr(d.totals.paid ?? 0)}</Text><Text style={[T.small, { color: C.white }]}>{$t('app.pay.paid', 'Paid')}</Text>
+      {d.totals ? <LinearGradient colors={[C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[gap, { borderRadius: 22, padding: S.md }]}><Text style={[T.small, { color: C.white }]}>{label || $t('app.pay.all_time', 'All')}</Text><Text style={{ color: C.white, fontSize: vfs(36), lineHeight: 44, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 }}>{inr(d.totals.paid ?? 0)}</Text><Text style={[T.small, { color: C.white }]}>{$t('app.pay.paid', 'Paid')}</Text>
         {(['refunded', 'received'] as const).filter(s => d.totals![s]).map(s => <View key={s} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 8 }}><Text style={[bold(), { flex: 1, color: C.white }]}>{stateName(s)}</Text><Text style={[bold(), { color: C.white }]}>{inr(d.totals![s]!)}</Text></View>)}</LinearGradient> : null}
       {!items.length ? <LoadState empty={any ? $t('app.pay.none_here', 'Nothing here. Choose something else above.') : $t('app.pay.none', 'No payments yet. They appear here with their bill.')} />
-        : <Card style={{ ...gap, paddingVertical: 4 }}>{items.map(p => <Row key={p.id} icon={ICON[p.state]} title={p.what} sub={about(p)} right={<Text style={bold()}>{sum(p)}</Text>} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</Card>}
+        : <Card style={{ ...gap, paddingVertical: vsp(4) }}>{items.map(p => <Row key={p.id} icon={ICON[p.state]} title={p.what} sub={about(p)} right={<Text style={bold()}>{sum(p)}</Text>} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</Card>}
       {next ? <Btn kind="ghost" title={$t('app.pay.older', 'Older payments')} disabled={busy} onPress={go} style={{ marginTop: S.sm }} /> : null}
       {d.can.auto ? <Card style={gap}><ToggleRow label={$t('app.pay.auto', 'Payment news and bills in Hush')} value={d.auto} onChange={auto} /><Text style={T.small}>{$t('app.pay.auto_note', 'LoopVib writes to you by itself when a payment, a refund or an order changes. Only you see that chat.')}</Text></Card> : null}
     </> : null}
-    {bills ? <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.bills.title', 'My bills')} sub={$t('app.pay.bills_sub', 'Month files, for the office, share a cost')} onPress={() => navigation.navigate('MyBills')} /></Card> : null}
+    {bills ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="archive" title={$t('app.bills.title', 'My bills')} sub={$t('app.pay.bills_sub', 'Month files, for the office, share a cost')} onPress={() => navigation.navigate('MyBills')} /></Card> : null}
     <BillingDetails /></Screen>{toast}</View>;
 }
 
 type One = Pay & { bill: { tax?: unknown } | null; shared: string[][]; can: Can };
 /** The lines of a bill as they stand on it. */
-const Lines = ({ of }: { of: string[][] }) => <>{of.map(([k, v], i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, paddingVertical: 3 }}><Text style={[T.small, { width: 110 }]}>{k}</Text><Text style={[T.body, { flex: 1 }]}>{v}</Text></View>)}</>;
+const Lines = ({ of }: { of: string[][] }) => <>{of.map(([k, v], i) => <View key={i} style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(3) }}><Text style={[T.small, { width: 110 }]}>{k}</Text><Text style={[T.body, { flex: 1 }]}>{v}</Text></View>)}</>;
 
 export function Transaction({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [fmt, setFmt] = useState<Format>('pdf');

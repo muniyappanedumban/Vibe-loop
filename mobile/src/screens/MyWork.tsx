@@ -1,5 +1,6 @@
 // My work (server: backend/app/employees.py, switch employees, OFF): for people who work for one of our brands. The full words stand before the yes; the yes can be taken back here at any time, also while the part is off.
 // No salary is paid here: pay is what the brand typed. Nobody is compared with anybody.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -66,7 +67,7 @@ function List({ t, l, row, note }: { t: string; l: Rec[]; row: (r: Rec) => React
   const [all, setAll] = useState(false); if (!l.length) return null;
   return <><Text style={head()} accessibilityRole="header">{t}</Text><Card>{note ? <Text style={[T.small, { marginBottom: S.sm }]}>{note}</Text> : null}{(all ? l : l.slice(0, 5)).map(row)}{l.length > 5 && !all ? <Btn small kind="ghost" title={$t(K + 'more', 'Show all {n}').replace('{n}', String(l.length))} onPress={() => setAll(true)} /> : null}</Card></>;
 }
-const Line = ({ a, b, right }: { a: string; b?: string; right?: React.ReactNode }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 6 }}><View style={{ flex: 1 }}><Text style={T.body}>{a}</Text>{b ? <Text style={T.small}>{b}</Text> : null}</View>{right}</View>;
+const Line = ({ a, b, right }: { a: string; b?: string; right?: React.ReactNode }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: vsp(6) }}><View style={{ flex: 1 }}><Text style={T.body}>{a}</Text>{b ? <Text style={T.small}>{b}</Text> : null}</View>{right}</View>;
 
 function TaskRow({ r, open, busy, run }: { r: Rec; open: boolean; busy: boolean; run: Run }) {
   const [now, setNow] = useState(false); const [text, setText] = useState('');

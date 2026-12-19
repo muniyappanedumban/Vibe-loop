@@ -1,6 +1,7 @@
 // Group info (HGV2-08, #266): settings, members with roles, add / remove / leave, admins, hand-over, linked Hoods community.
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
+import { vfs, vsp } from '../../theme/tokens';
 import { HistoryCard } from '../PaperAndMore';
 import { HandOver, OfferCard, type OwnerOffer } from '../GroupOwner';
 import { t as $t } from '../../lib/config';
@@ -182,7 +183,7 @@ export function AdmissionCodePanel({ cid }: { cid: string }) {
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.admission_code", "Admission code")}</Text>
       <Text style={[ct.small, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.a_one_time_6_digit_code_for_one_person_v", "A one-time 6-digit code for one person, valid 24 hours. They open the join link and type the code.")}</Text>
-      {code ? <><Text style={{ color: CC.ink, fontSize: 30, fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
+      {code ? <><Text style={{ color: CC.ink, fontSize: vfs(30), fontWeight: '800', letterSpacing: 6, textAlign: 'center', marginVertical: 6 }} selectable>{code.code}</Text>
         <Text style={ct.small} selectable>{`vibeloop://open/JoinCode?group=${cid}`}</Text></> : null}
       <CBtn small title={code ? 'Make another' : 'Make a code'} onPress={make} />
       {toast}
@@ -265,7 +266,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
       <Text style={[ct.h3, { marginBottom: 6 }]} accessibilityRole="header">{$t("app.chat.screens.GroupInfo.reported_messages", "Reported messages")}</Text>
       {err ? <Text style={ct.small} accessibilityRole="alert">{err}</Text> : null}
       {!rows ? (err ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text>) : !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.nothing_to_review", "Nothing to review.")}</Text> : rows.map(r => (
-        <View key={r.id} style={{ paddingVertical: 6 }}>
+        <View key={r.id} style={{ paddingVertical: vsp(6) }}>
           <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
           <Text style={{ color: CC.ink }} numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><CChip label={$t("app.chat.screens.GroupInfo.remove_message", "Remove message")} onPress={() => resolve(r.id, 'remove')} /><CChip label={$t("app.chat.screens.GroupInfo.keep", "Keep")} onPress={() => resolve(r.id, 'dismiss')} /></View>

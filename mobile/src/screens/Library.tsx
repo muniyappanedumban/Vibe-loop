@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { saveText } from '../lib/savePng';
 import { svgFace } from '../theme/skylineFonts';
 import { noGreen, skyHero, onSpark, skyTint } from '../theme/skylineTheme';
@@ -33,7 +34,7 @@ export function Library({ navigation }: any) {
       <Pressable accessibilityRole="button" onPress={memoryOn ? () => navigation.navigate('Memory') : undefined} disabled={!memoryOn}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} {$t("app.screens.Library.insights", "insights ·")} {st.loops.length} {$t("app.screens.Library.loops_learned_from", "Loops learned from")}</Text>
           </View>
           <View style={s.memIcon}><Icon name="graph" color={onSpark(C.ink)} /></View>
@@ -45,7 +46,7 @@ export function Library({ navigation }: any) {
         {list.map(a => (
           <Pressable accessibilityRole="button" key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
-              <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
+              <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: vfs(11), fontWeight: '700' }}>v{a.versions.length}</Text></View>
               {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={onSpark(C.ink)} /></View> : null}
             </Thumb>
             {a.synthetic ? <View style={{ marginTop: 6 }}><SyntheticTag /></View> : null}
@@ -77,7 +78,7 @@ export function Memory({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
-        {topics.length ? <LinearGradient colors={skyHero(['#22389F', '#0E1838'])} style={{ borderRadius: 28, padding: 8 }}>
+        {topics.length ? <LinearGradient colors={skyHero(['#22389F', '#0E1838'])} style={{ borderRadius: 28, padding: vsp(8) }}>
           <Mo motionKey="glow.r72_loops_lifereel_memory_nodes_connect"><Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             {nodes.map(n => (<React.Fragment key={n.label}>
@@ -136,8 +137,8 @@ export function Memory({ navigation }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  mem: { flexDirection: 'row', alignItems: 'center', borderRadius: 26, padding: 18, marginBottom: S.lg },
+  mem: { flexDirection: 'row', alignItems: 'center', borderRadius: 26, padding: vsp(18), marginBottom: S.lg },
   memIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-  kind: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(18,15,36,0.5)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
+  kind: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(18,15,36,0.5)', borderRadius: 999, paddingHorizontal: vsp(8), paddingVertical: vsp(4) },
   core: { position: 'absolute', top: 10, right: 10, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
 }));

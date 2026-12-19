@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
@@ -80,7 +81,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
           </View>))}
       </ScrollView>
       {items.length > 1 ? (<>
-        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
+        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{idx + 1}/{items.length}</Text></View>
         <View style={st.dots} pointerEvents="none">{items.map((_, i) => <Ev key={i} motionKey="glow.carousel_dots" kind="pop" when={i === idx} trigger={idx}><View style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} /></Ev>)}</View>
       </>) : null}
     </View>
@@ -94,7 +95,7 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
     const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
     return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
-      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, fontWeight: '800', fontSize: 13 }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
+      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(8), paddingVertical: vsp(3), borderRadius: 8, fontWeight: '800', fontSize: vfs(13) }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
   }
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
@@ -401,7 +402,7 @@ export function Scheduled({ navigation }: any) {
 const st = liveSheet(() => StyleSheet.create({
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
-  count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: vsp(9), paddingVertical: vsp(3), borderRadius: 999 },
 }));
 
 /** CAT10K M051.A02: pick which moment of your video is the cover in grids and previews. */

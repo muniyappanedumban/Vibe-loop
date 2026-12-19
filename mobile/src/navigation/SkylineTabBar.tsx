@@ -2,6 +2,7 @@
 // with the card shadow; each tab an icon (22) over a bold 10 px label, accent when chosen, the soft ink otherwise; Create is a
 // raised 50x50 gradient tile (radius 18, lifted 18 px). Used by the existing tab bars only while features.skyline is ON;
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
+import { vfs, vsp } from '../theme/tokens';
 import { skyName } from '../lib/lexicon';
 import { GlassBlur } from '../theme/GlassBlur';
 import { Ev } from '../lib/motionEvent';
@@ -28,11 +29,11 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
       <View style={[st.own, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
         {items.map(t => <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={[st.ownItem, { borderRadius: radius.hero - 6 }, t.focused ? { backgroundColor: c.accent } : null]}>
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: 14, fontWeight: '800', fontFamily: font.body, color: t.focused ? c.onAccent : c.ink }}>{t.label}</Text>
+          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(14), fontWeight: '800', fontFamily: font.body, color: t.focused ? c.onAccent : c.ink }}>{t.label}</Text>
           {t.badge ? <View style={[st.badge, { top: 2, right: 2, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>)}
       </View>
       <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, { borderRadius: radius.hero - 4 }, sky.mode === 'light' ? shadow.cta : null]}>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontSize: 14, fontWeight: '800', fontFamily: font.body, color: c.onAccent }}>{make.label}</Text></LinearGradient></Pressable>
+        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontSize: vfs(14), fontWeight: '800', fontFamily: font.body, color: c.onAccent }}>{make.label}</Text></LinearGradient></Pressable>
     </View>
   </>);
 }
@@ -73,13 +74,13 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
 
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
-  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6, width: '100%', maxWidth: 692, alignSelf: 'center' },
-  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 46, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }, ownMake: { minWidth: 84, maxWidth: 130, height: 56, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: vsp(10), paddingHorizontal: vsp(6), width: '100%', maxWidth: 692, alignSelf: 'center' },
+  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: vsp(5) }, ownItem: { flex: 1, minHeight: 46, paddingHorizontal: vsp(6), alignItems: 'center', justifyContent: 'center' }, ownMake: { minWidth: 84, maxWidth: 130, height: 56, paddingHorizontal: vsp(18), alignItems: 'center', justifyContent: 'center' },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
-  lbl: { fontSize: 10, fontWeight: '600' }, lblOn: { fontWeight: '800' },
-  pill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
+  lbl: { fontSize: vfs(10), fontWeight: '600' }, lblOn: { fontWeight: '800' },
+  pill: { paddingHorizontal: vsp(14), paddingVertical: vsp(4), borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   centreWrap: { marginTop: -18, minWidth: 50, alignItems: 'center' },
-  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  badgeT: { fontSize: 10, fontWeight: '800' },
+  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center' },
+  badgeT: { fontSize: vfs(10), fontWeight: '800' },
   centre: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
 }));

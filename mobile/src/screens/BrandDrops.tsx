@@ -1,5 +1,6 @@
 // Brand Drops (SOC-122; API vibeloop3 task/brand-drops): brand launches on the Glow home rail and on a brand page.
 // Always labelled "Brand drop" (commercial content is never disguised) and never shown in Hush.
+import { vsp } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native';
@@ -15,7 +16,7 @@ type Drop = { id: string; title: string; body?: string; mediaUrl?: string | null
 const open = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
 
 function DropCard({ d, wide, onBrand }: { d: Drop; wide?: boolean; onBrand?: () => void }) {
-  return (<Card style={{ width: wide ? undefined : 220, marginBottom: wide ? 10 : 0, padding: 10 }}>
+  return (<Card style={{ width: wide ? undefined : 220, marginBottom: wide ? 10 : 0, padding: vsp(10) }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><Tag label={(d.label || 'Brand drop').toUpperCase()} />
       <Text style={[T.small, { fontWeight: '700', flexShrink: 1 }]} numberOfLines={1} onPress={onBrand}>{d.brand.name}{d.brand.verified ? ' ✓' : ''}</Text></View>
     {d.mediaUrl ? <Image source={{ uri: mediaUri(d.mediaUrl) ?? d.mediaUrl }} style={{ width: '100%', height: wide ? 200 : 120, borderRadius: R.sm }} accessibilityLabel={d.title} /> : null}

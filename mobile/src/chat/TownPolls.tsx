@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, CInput, CChip, ct, when } from './ui';
@@ -24,11 +25,11 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
       <Text style={ct.h3}>{$t('app.chat.TownPolls.title', 'Polls')}</Text>
       {data && !data.items.length ? <Text style={ct.small}>{$t('app.chat.TownPolls.empty', 'No polls yet.')}</Text> : null}
       {(data?.items ?? []).map(p => { const can = canVote(p, Date.now()); return (
-        <View key={p.id} style={{ gap: 4, paddingVertical: 4 }}>
+        <View key={p.id} style={{ gap: 4, paddingVertical: vsp(4) }}>
           <Text style={{ fontWeight: '700', color: CC.ink }}>{p.q}</Text>
           {p.options.map((o, i) => (
             <Pressable key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
-              style={{ padding: 8, borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
+              style={{ padding: vsp(8), borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>
               <Text style={{ color: CC.ink }}>{o.text}{can ? '' : ` · ${pollPct(o.votes, p.total)}% (${o.votes})`}</Text>
             </Pressable>))}
           <Text style={ct.small}>{p.closed ? $t('app.chat.TownPolls.closed', 'Closed') : p.closesAt ? $t('app.chat.TownPolls.closes', 'Closes {when}').replace('{when}', when(p.closesAt)) : $t('app.chat.TownPolls.open', 'Open')}{` · ${$t('app.chat.TownPolls.votes', '{n} votes').replace('{n}', String(p.total))}`}</Text>

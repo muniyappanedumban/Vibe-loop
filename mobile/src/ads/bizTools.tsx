@@ -1,5 +1,6 @@
 // Four tools for a business (owner's yes 16 Dec, drawn in LoopVib before we build): festival planner, offer maker, reach estimate, two versions.
 // Each shows only while the admin has it on for this person. They make ordinary posts, stories and ad drafts: no second kind of anything.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { S, T, C } from '../theme/tokens';
@@ -118,7 +119,7 @@ function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any
 export function ReachCard({ body }: { body: Record<string, unknown> | null }) {
   const on = useAdOptions()?.on.reach === true, key = body ? JSON.stringify(body) : ''; const [r, setR] = useState<Reach | null>(null), [err, setErr] = useState(false);
   useEffect(() => { setErr(false); if (!on || !key) return setR(null); let live = true; const h = setTimeout(() => call<Reach>('POST', '/business/campaigns/reach', JSON.parse(key)).then(x => { if (live) setR(x); }, () => { if (live) { setR(null); setErr(true); } }), 600); return () => { live = false; clearTimeout(h); }; }, [on, key]);
-  if (!on || !key) return null; const line = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
+  if (!on || !key) return null; const line = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'how_many', 'How many may see it?')}</Text>
     {!r ? <Text style={T.small}>{err ? $t(K + 'reach_err', 'The estimate couldn’t be read. You can go on without it.') : $t(K + 'reach_wait', 'Working it out…')}</Text> : <View accessibilityLiveRegion="polite">
       {peopleText(r) ? line($t(K + 'people', 'People who may see it'), peopleText(r)!) : <Text style={[T.small, { marginTop: 4 }]}>{noReach(r.why)}</Text>}

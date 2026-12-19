@@ -2,12 +2,13 @@
 // Save: the author's own Blink, through GET /sparks/{id}/download (bg vibeloop4; features.mediaDownloads AND storiesDownloads).
 // Repost: someone else's PUBLIC Blink (features.blinkReposts); the server decides (repost-info) and credits the original.
 // A repost shows "Reposted from @handle". The author can stop reposts of their Blinks (account-wide), from their own Blink.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform, Linking } from 'react-native';
 import { call, useSession, online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 
-const chip = { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.55)' } as const;
+const chip = { paddingVertical: vsp(6), paddingHorizontal: vsp(12), borderRadius: 999, backgroundColor: 'rgba(0,0,0,.55)' } as const;
 const label = { color: '#fff', fontWeight: '700' as const };
 
 export function BlinkActions({ id, mine }: { id: string; mine: boolean }) {

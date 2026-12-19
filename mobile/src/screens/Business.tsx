@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
 import type { Check } from '../lib/businessPlans';
@@ -322,10 +323,10 @@ function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
   const pic: any = part?.media?.[0]; const cr = part ? { title: part.title, body: part.body, cta: part.cta, url: part.url || (part.format === 'click_to_chat' ? 'chat' : ''), mediaUrl: pic?.kind === 'video' ? '' : pic?.view ?? pic?.url } : own; const m = String(cr.mediaUrl ?? ''); const img = !m ? null : m.startsWith('/') ? useSession.getState().apiUrl + m : m;
   return (
     <Card style={{ marginTop: 12, padding: 0 }}>
-      <Text style={[T.tiny, { padding: 12, paddingBottom: 4 }]}>{$t("app.screens.Business.preview_how_people_see_it", "PREVIEW · HOW PEOPLE SEE IT")}</Text>
-      <View style={{ paddingHorizontal: 12, paddingBottom: 8 }}><Tag label={$t("app.screens.Business.sponsored", "SPONSORED")} /></View>
+      <Text style={[T.tiny, { padding: vsp(12), paddingBottom: vsp(4) }]}>{$t("app.screens.Business.preview_how_people_see_it", "PREVIEW · HOW PEOPLE SEE IT")}</Text>
+      <View style={{ paddingHorizontal: vsp(12), paddingBottom: vsp(8) }}><Tag label={$t("app.screens.Business.sponsored", "SPONSORED")} /></View>
       {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 180 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
-      <View style={{ padding: 12, gap: 4 }}>
+      <View style={{ padding: vsp(12), gap: 4 }}>
         {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your post is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
         {cr.body ? <Text style={T.small}>{cr.body}</Text> : null}
         {cr.url ? <View style={{ alignSelf: 'flex-start', marginTop: 6 }}><Tag label={cr.cta || 'Learn more'} /></View> : null}
@@ -360,7 +361,7 @@ export function BusinessCampaign({ route, navigation }: any) {
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.by_day", "By day")}</Text>
           {!c.byDay?.length && c.impressions === null ? <Text style={T.small}>{$t("app.screens.Business.days_hidden", "Days with fewer than 50 people aren’t shown.")}</Text> : c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (
-            <View key={d.day} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', maxWidth: 22, height: 6 + (90 * d.impressions) / max, borderRadius: 6, backgroundColor: C.violet }} /><Text style={{ fontSize: 9, color: C.inkSoft }}>{String(d.day).slice(-2)}</Text></View>))}</View>
+            <View key={d.day} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', maxWidth: 22, height: 6 + (90 * d.impressions) / max, borderRadius: 6, backgroundColor: C.violet }} /><Text style={{ fontSize: vfs(9), color: C.inkSoft }}>{String(d.day).slice(-2)}</Text></View>))}</View>
             : <Text style={T.small}>{$t("app.screens.Business.no_delivery_yet", "No delivery yet.")}</Text>}
           <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
         </Card>

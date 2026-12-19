@@ -1,4 +1,5 @@
 // A store's money on LoopVib: what is coming, the cash book, reports, offers (server: shop_pay.py). Nothing here can send money.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
@@ -32,7 +33,7 @@ export function ShopStoreMoney({ navigation, route }: any) {
 
 function Coming({ id, go }: { id: string; go: (part: string) => void }) {
   const l = useLoad(id ? () => keep.money(id) : null, [id]); const [more, setMore] = useState<MoneyRow[]>([]), [next, setNext] = useState<number | null>(null), [open, setOpen] = useState<string | null>(null); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]); const rows = [...(l.v?.items ?? []), ...more];
-  const line = (name: string, n: number | null, minus = false) => (n ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}><Text style={T.small}>{name}</Text><Text style={[T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{minus ? '− ' : ''}{inr(Math.abs(n))}</Text></View> : null);
+  const line = (name: string, n: number | null, minus = false) => (n ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(3) }}><Text style={T.small}>{name}</Text><Text style={[T.small, { color: C.ink, fontVariant: ['tabular-nums'] }]}>{minus ? '− ' : ''}{inr(Math.abs(n))}</Text></View> : null);
   return <><LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !rows.length ? $t(K + 'no_money', 'When an online order was brought, its money stands here.') : null} />
     {rows.length ? <><View style={wrap}><Num big={inr(l.v!.coming)} small={$t(K + 'ms_waiting', 'Coming')} /><Num big={inr(l.v!.ready)} small={$t(K + 'ms_ready', 'Ready to be sent')} /></View><Text style={[T.small, { marginVertical: S.md }]}>{$t(K + 'money_note', 'An order waits while a buyer reports something about it.')}</Text></> : null}
     {rows.map(r => <Card key={r.id} style={{ marginBottom: S.sm }}><Row title={r.order} sub={`${day(r.at)}, ${MS(r.state)}`} onPress={() => setOpen(open === r.id ? null : r.id)} right={<Text style={[T.h3, { fontVariant: ['tabular-nums'] }]}>{inr(r.state === 'paid' ? r.sent ?? 0 : r.left)}</Text>} />

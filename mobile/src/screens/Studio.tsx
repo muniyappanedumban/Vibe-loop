@@ -1,3 +1,4 @@
+import { vfs } from '../theme/tokens';
 import { MovingChoice } from '../components/StoryMore';
 import { QuizPick } from './MoreParts'; import { quizBody } from '../lib/moreParts';
 import { confirm } from '../lib/dialog';
@@ -566,7 +567,7 @@ export function NewPost({ navigation, route }: any) {
             {(catRow ?? lenses).filter(l => offeredFor(l.key, local?.kind)).map(l => (
               <Pressable key={l.key} onPress={() => { setLens(l.key); setPower(1); }} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
                 <Ev motionKey="glow.lens_pick" kind="pop" when={lens === l.key} trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Ev>
-                <Text style={[T.small, { fontSize: 10, marginTop: S.xs, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
+                <Text style={[T.small, { fontSize: vfs(10), marginTop: S.xs, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>
               </Pressable>))}
           </ScrollView>
           {looks && lens !== 'none' && local && !(first && local.kind !== 'video' && !isNoEdit(first.edit)) ? <View style={{ marginTop: S.sm }}><Text style={T.small}>{$t("app.screens.Studio.how_strong", "How strong")}</Text>
@@ -666,8 +667,8 @@ export function NewPost({ navigation, route }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  thought: { minHeight: 260, padding: S.xl, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
-  storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 26, textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
+  thought: { minHeight: 260, padding: S.xl, justifyContent: 'center', borderRadius: 26 }, thoughtT: { color: '#fff', fontSize: vfs(22), fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
+  storyText: { position: 'absolute', top: '40%', left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: vfs(26), textAlign: 'center', textShadowColor: 'rgba(0,0,0,.4)', textShadowRadius: 8 },
   coverBtn: { position: 'absolute', bottom: 12, alignSelf: 'center', backgroundColor: 'rgba(18,15,36,.5)', paddingHorizontal: S.md, paddingVertical: S.xs, borderRadius: 999 },
   lensThumb: { width: 66, height: 80, borderRadius: 16, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },

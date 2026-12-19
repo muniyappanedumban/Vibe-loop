@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { vsp } from '../theme/tokens';
 import { svgFace } from '../theme/skylineFonts';
 import { askPlace } from '../lib/placePerm';
 import { Ev } from '../lib/motionEvent';
@@ -44,7 +45,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   if (!s?.active) return null;
   const end = Math.max(...s.shares.map(x => x.expiresAt));
   return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
     <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>{$t("app.screens.Orbit.sharing_location", "SHARING LOCATION ·")} {left(end).toUpperCase()}</Text></Pressable>;
 }
 

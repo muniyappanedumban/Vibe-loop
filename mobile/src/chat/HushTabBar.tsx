@@ -1,6 +1,7 @@
 // appLayoutV2 (owner order, 8 Dec): the Hush bottom bar with five tabs, Chats / Updates / Calls / Communities / You.
 // Shown only while features.appLayoutV2 is ON (default OFF); with it OFF the existing ChatTabBar is drawn, as before.
 // Each tab opens an existing screen (see hushTabs.ts). Colours and type come from the theme tokens.
+import { vfs } from '../theme/tokens';
 import React from 'react';
 import { RajiRailItem } from '../components/RajiRailItem';
 import { liveSheet } from '../theme/liveSheet';
@@ -76,6 +77,6 @@ const st = liveSheet(() => StyleSheet.create({
   label: { ...T.small },
   rail: { width: 92, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: S.md, gap: 6, alignItems: 'center' },
   railItem: { width: 84, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  railLabel: { fontSize: 11, fontWeight: '700' },
+  railLabel: { fontSize: vfs(11), fontWeight: '700' },
   dot: { position: 'absolute', top: 8, right: 14, width: 8, height: 8, borderRadius: 4, backgroundColor: C.violet },
 }));

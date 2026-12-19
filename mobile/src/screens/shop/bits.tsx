@@ -1,4 +1,5 @@
 // The shop, the buyer's side: the pieces its pages share. Skyline in light, dark and glass; wide screens show more products in a row.
+import { vfs, vsp } from '../../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -21,8 +22,8 @@ export const useSoft = (): string => useSkyline('glow')?.c.surface2 ?? C.violetS
 export const failed = (e: any): string => e?.message ?? $t('app.shop.failed', 'That didn’t work. Try again.');
 export const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
 export const gap = { marginTop: S.md };
-export const bold = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: 15 });
-export const head = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: 16, marginTop: S.lg, marginBottom: S.sm });
+export const bold = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: vfs(15) });
+export const head = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: vfs(16), marginTop: S.lg, marginBottom: S.sm });
 export const rupees = (p: number | null): string => (p === null ? $t('app.shop.ask_price', 'Ask the shop for the price') : inr(p));
 
 /** Loads when the page opens and each time the person comes back to it. An old answer never replaces a newer one. */
@@ -66,12 +67,12 @@ export const wayText = (p: Pick<Product, 'way' | 'reach'>): string => (p.way ===
 export function ProductCard({ p, width, navigation }: { p: Product; width: number; navigation: any }) {
   const cmp = usePart('compare'); const picked = useShop(s => s.compare.includes(p.id)); const warm = useWarm(); const [busy, setBusy] = useState(false);
   const plus = async () => { if (p.way === 'online' || notNow(p, $t)) return navigation.push('ShopProduct', { id: p.id }); setBusy(true); try { const c = await shop.cart(); const had = c.parts.flatMap(x => x.lines).find(l => l.productId === p.id && !l.variantId)?.qty ?? 0; await putLine(p.id, null, had + 1); } catch { navigation.push('ShopProduct', { id: p.id }); } finally { setBusy(false); } };
-  return <Card style={{ width, padding: 10, gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
+  return <Card style={{ width, padding: vsp(10), gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
     <View><Pic uri={p.picture} kind={p.kind} />{warm ? <PlusButton busy={busy} onPress={plus} label={$t('app.warm.add', 'Add {n} to the cart').replace('{n}', p.name)} /> : null}</View>
-    <Text numberOfLines={2} style={[bold(), { fontSize: 14, marginTop: 4 }]}>{p.name}</Text>
+    <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }]}>{p.name}</Text>
     <Price price={p.price} was={p.was} />
     <Text numberOfLines={2} style={T.small}>{[p.store.name, p.km === null ? '' : kmText(p.km)].filter(Boolean).join(', ')}</Text>
-    <Text numberOfLines={1} style={{ color: notNow(p, $t) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: 12 }}>{notNow(p, $t) ?? wayText(p)}</Text>
+    <Text numberOfLines={1} style={{ color: notNow(p, $t) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: vfs(12) }}>{notNow(p, $t) ?? wayText(p)}</Text>
     {p.reviews > 0 ? <Text style={T.small}>{starsText(p.stars, p.reviews, $t)}</Text> : null}
   </Card>;
 }
@@ -88,7 +89,7 @@ export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total
   const [open, setOpen] = useState(false); const small = (a: string, n: number) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={T.small}>{a}</Text><Text style={T.small}>{inr(n)}</Text></View>;
   return <Card style={{ gap: 8 }}>
     {costs.map(c => <View key={c.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{c.name}</Text><Text style={{ color: C.ink, fontWeight: '600' }}>{c.amount < 0 ? `−${inr(-c.amount)}` : inr(c.amount)}</Text></View>)}
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{name ?? $t('app.shop.to_pay', 'To pay')}</Text>{gst ? <Text style={T.small}>{$t('app.shop.gst_in', 'GST included')}</Text> : null}</View><Text style={[bold(), { fontSize: 18 }]}>{inr(total)}</Text></View>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) }}><View style={{ flex: 1 }}><Text style={bold()}>{name ?? $t('app.shop.to_pay', 'To pay')}</Text>{gst ? <Text style={T.small}>{$t('app.shop.gst_in', 'GST included')}</Text> : null}</View><Text style={[bold(), { fontSize: vfs(18) }]}>{inr(total)}</Text></View>
     {split && split.tax > 0 && split.before + split.tax === total ? <><Chip label={open ? $t('app.shop.gst_hide', 'Hide the GST') : $t('app.shop.gst_show', 'Show the GST')} onPress={() => setOpen(x => !x)} />{open ? <>{small($t('app.shop.gst_before', 'Before GST'), split.before)}{small($t('app.shop.gst_word', 'GST'), split.tax)}</> : null}</> : null}
   </Card>;
 }
@@ -97,14 +98,14 @@ export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total
 export function CartButton({ navigation }: { navigation: any }) {
   const n = useShop(s => s.cart); const soft = useSoft();
   return <Pressable onPress={() => navigation.navigate('ShopCart')} accessibilityRole="button" accessibilityLabel={$t('app.shop.cart_n', 'My cart, {n}').replace('{n}', String(n))} hitSlop={6}
-    style={{ minWidth: 44, height: 44, paddingHorizontal: 12, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
+    style={{ minWidth: 44, height: 44, paddingHorizontal: vsp(12), borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
 export const putLine = (productId: string, variantId: string | null, qty: number, picks?: string[]) => shop.line(productId, variantId, qty, picks).then(keepCart);
 /** On the help page for somebody who ordered something: also the way in to My orders while the shop is off. */
 export function AboutAnOrder({ navigation }: { navigation: any }) {
   const [has, setHas] = useState(false); useEffect(() => { let on = true; if (online()) shop.orders('all', '').then(r => { if (on) setHas(r.items.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);
-  return has ? <Card style={{ marginBottom: S.md, paddingVertical: 4 }}><Row icon="archive" title={$t('app.shop.about_order', 'Is it about an order?')} sub={$t('app.shop.about_order_sub', 'Open My orders')} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null;
+  return has ? <Card style={{ marginBottom: S.md, paddingVertical: vsp(4) }}><Row icon="archive" title={$t('app.shop.about_order', 'Is it about an order?')} sub={$t('app.shop.about_order_sub', 'Open My orders')} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null;
 }
 /** A product with sizes can't go in without one: its page is opened to choose. */
 export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(String(e?.message ?? ''));

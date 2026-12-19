@@ -65,7 +65,7 @@ test('glass: the chosen tab, the other side of the switch and the Home header st
   assert.match(sw, /s\.offT[^\n]*\(skG \?\? skH\)!\.c\.inkSoft/);
   const home = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
   assert.match(home, /skyHome\?\.glass \? \{ backgroundColor: skyHome\.glass\.fill/);
-  assert.match(home, /paddingTop: S\.sm, paddingBottom: 2 \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);
+  assert.match(home, /paddingTop: S\.sm, paddingBottom: vsp\(2\) \}\} style=\{\{ marginHorizontal: -20, marginTop: -S\.sm \}\}/);
 });
 
 test('glass: the Hush header card is frosted and the strip behind the clock fades out', () => {

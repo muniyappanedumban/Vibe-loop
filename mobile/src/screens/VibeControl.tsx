@@ -1,6 +1,7 @@
 // R168/R171 VibeControl (features.vibeControl, OFF): one home for the person's own settings in the owner's 24 sections, light and dark through the
 // theme tokens. It only READS (GET /me/vibecontrol); each row opens the one screen that already changes it, so there is no second settings store.
 // A setting LoopVib holds shows why (off, set by LoopVib, update the app, not available) and can't be opened to change.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
@@ -156,7 +157,7 @@ function SkySettings({ sky, groups, q, setQ, open, setOpen, navigation, onRefres
               <Icon name="chevron" size={16} color={c.inkSoft} />
             </Pressable>
             {isOpen ? g.sections.map(sec => (
-              <View key={sec.id} style={{ paddingLeft: 46, paddingBottom: space.sm }}>
+              <View key={sec.id} style={{ paddingLeft: vsp(46), paddingBottom: space.sm }}>
                 <Text style={[type.tiny, { color: c.inkSoft, marginTop: space.xs }]}>{PART(sec)}</Text>
                 {sec.settings.map(x => {
                   const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);

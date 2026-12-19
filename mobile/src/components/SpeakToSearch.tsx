@@ -1,4 +1,5 @@
 /** Search by speaking (features.voiceSearch, OFF): hold, say it, let go. The phone itself makes the words; no sound leaves it. Not shown where the phone can't do that. */
+import { vsp } from '../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 import { Icon } from './Icon';
@@ -16,5 +17,5 @@ export function SpeakToSearch({ onWords, say }: { onWords: (t: string) => void; 
   if (!able) return null;
   return <Pressable accessibilityRole="button" accessibilityLabel={say?.label ?? $t('app.components.SpeakToSearch.hold', 'Hold and say what you look for')} accessibilityState={{ busy: hold }} hitSlop={12}
     onPressIn={() => { down.current = true; ask().then(ok => { if (ok && down.current) setHold(true); }); }} onPressOut={() => { down.current = false; setTimeout(() => { if (!down.current) setHold(false); }, 700); }}
-    style={{ padding: 4, borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={say ? 24 : 18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
+    style={{ padding: vsp(4), borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={say ? 24 : 18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
 }

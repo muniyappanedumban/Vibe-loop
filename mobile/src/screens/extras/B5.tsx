@@ -1,3 +1,4 @@
+import { vsp } from '../../theme/tokens';
 import { SessionsLink } from '../LoopSessions';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -52,7 +53,7 @@ export function CollabCanvas({ route }: any) {
   const Board = ({ c }: { c: Cnv }) => <Card style={{ marginBottom: S.md }}>
     <Row icon={c.locked ? 'lock' : 'layers'} title={c.title} sub={`${c.authors.map(a => a?.name).join(', ')}${c.locked ? ' · final' : c.nextUp ? ` · next: ${c.nextUp.name}` : ''}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
     {open === c.id ? <View>
-      {c.tiles.map((t, i) => <Mo key={t.id} motionKey="glow.r72_glow_extras_canvas_stroke_fade"><View style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View></Mo>)}
+      {c.tiles.map((t, i) => <Mo key={t.id} motionKey="glow.r72_glow_extras_canvas_stroke_fade"><View style={{ padding: vsp(10), borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View></Mo>)}
       {!c.tiles.length ? <Empty t="No tiles yet." /> : null}
       {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.extras.B5.your_tile", "Your tile")} value={tile} onChangeText={setTile} maxLength={280} multiline placeholder={$t("app.screens.extras.B5.add_the_next_line", "Add the next line…")} />
         <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B5.waiting_for", "Waiting for")} {c.nextUp?.name}’s turn.</Text>) : null}
@@ -175,7 +176,7 @@ export function MoodboardPins() {
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
       <ToggleRow value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
-      <Mo motionKey="glow.r72_glow_extras_pin_board_drop" trigger={(b.pins ?? []).length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
+      <Mo motionKey="glow.r72_glow_extras_pin_board_drop" trigger={(b.pins ?? []).length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: vsp(6) }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}
         <Btn small kind="ghost" title={$t("app.screens.extras.B5.unpin", "Unpin")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}/pins/${p.id}`), 'Unpinned')} style={{ marginTop: 4 }} />

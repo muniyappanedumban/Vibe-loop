@@ -1,6 +1,7 @@
 // Emoji keyboard (owner, 4 Dec; features.emojiKeyboard, OFF): our drawn emojis typed into chat, comments and posts.
 // Recent, favourites (long-press keeps one), search in English and Hindi, the packs staff left on. The set has no skin tones.
 // What it writes is the normal emoji plus invisible tags (lib/mojiText), so older apps and other phones show the normal one.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -83,7 +84,7 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
         {t === 'recent' ? <Icon name="clock" size={16} color={tab === t ? C.white : C.ink} /> : t === 'favs' ? <Icon name="star" size={16} color={tab === t ? C.white : C.ink} /> : null}
         <Text style={{ fontWeight: '700', color: tab === t ? C.white : C.ink }}>{label(t)}</Text></Pressable>} />}
     <FlatList data={list} numColumns={8} keyExtractor={m => m.key} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled"
-      columnWrapperStyle={{ gap: 4 }} contentContainerStyle={{ gap: 4, paddingBottom: 8 }} style={{ flex: 1 }}
+      columnWrapperStyle={{ gap: 4 }} contentContainerStyle={{ gap: 4, paddingBottom: vsp(8) }} style={{ flex: 1 }}
       ListEmptyComponent={<Text style={s.empty}>{empty}</Text>}
       renderItem={({ item: m }) => { const kept = mine.favs.includes(m.key);
         return <Pressable onPress={() => pick(m)} onLongPress={() => useMojiKeys.getState().toggle(m.key)} accessibilityRole="button" accessibilityLabel={m.name}
@@ -94,16 +95,16 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
   </View>;
 }
 const s = liveSheet(() => StyleSheet.create({
-  panel: { height: 300, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 10, paddingTop: 8 },
+  panel: { height: 300, backgroundColor: C.surface, borderTopWidth: 1, borderColor: C.line, paddingHorizontal: vsp(10), paddingTop: vsp(8) },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 },
-  search: { flex: 1, height: 40, borderRadius: 12, backgroundColor: C.track, color: C.ink, paddingHorizontal: 12, fontWeight: '600' },
+  search: { flex: 1, height: 40, borderRadius: 12, backgroundColor: C.track, color: C.ink, paddingHorizontal: vsp(12), fontWeight: '600' },
   btn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  preview: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: C.track, marginBottom: 6 },
-  previewT: { color: C.ink, fontSize: 16, lineHeight: 26 },
+  preview: { paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 14, backgroundColor: C.track, marginBottom: 6 },
+  previewT: { color: C.ink, fontSize: vfs(16), lineHeight: 26 },
   tabs: { flexGrow: 0, flexShrink: 0, minHeight: 36, marginBottom: 6 },
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
+  chip: { minHeight: 36, paddingHorizontal: vsp(12), borderRadius: 18, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
   chipOn: { backgroundColor: C.violet, borderColor: C.violet },
   cell: { flex: 1, maxWidth: '12.5%', aspectRatio: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   kept: { position: 'absolute', top: 3, right: 3, width: 6, height: 6, borderRadius: 3, backgroundColor: C.violet },
-  empty: { color: C.inkSoft, textAlign: 'center', paddingVertical: 24, paddingHorizontal: 16 },
+  empty: { color: C.inkSoft, textAlign: 'center', paddingVertical: vsp(24), paddingHorizontal: vsp(16) },
 }));

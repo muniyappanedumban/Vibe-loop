@@ -1,5 +1,6 @@
 // A chat brought from another chat app (features.waImport, OFF; owner's yes 16 Dec). The person picks the file they exported themselves; it is read on this phone and stays here (../oldChats).
 // The other person is not told, nobody becomes a contact, and nothing in it can be answered.
+import { vfs, vsp } from '../../theme/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -49,7 +50,7 @@ export function HushOldImport({ navigation }: any) {
     try { const id = await keep(p, { me, pictures: pics, voice }, setPart, () => stop.current); if (!id) return close(); held.current?.done(); held.current = null; navigation.replace('HushOldChat', { id }); } catch (e) { setPart(null); why(e); }
   };
   const nv = p?.files.filter(x => sortOf(x.name) === 'voice') ?? [], np = p?.files.filter(x => sortOf(x.name) !== 'voice') ?? []; const sum = (l: { size: number }[]) => sizeText(l.reduce((n, x) => n + x.size, 0));
-  const line = (a: string, b: string) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8 }}><Text style={ct.small}>{a}</Text><Text style={ct.h3}>{b}</Text></View>;
+  const line = (a: string, b: string) => <View key={a} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: vsp(8) }}><Text style={ct.small}>{a}</Text><Text style={ct.h3}>{b}</Text></View>;
   return <View style={{ flex: 1 }}><CScreen>
     {!p ? <><CHeader title={$t(K + 'bring', "Bring a chat from another app")} sub={$t(K + 'yours', "It stays yours")} />
       <CCard><CRow icon="chats" title={$t(K + 's1', "1. In your other chat app, open the chat")} sub={$t(K + 's1b', "Menu, More, Export chat")} /><CRow icon="folder" title={$t(K + 's2', "2. Save the file")} sub={$t(K + 's2b', "With or without photos")} /><CRow icon="plus" title={$t(K + 's3', "3. Choose it here")} sub={$t(K + 's3b', "We read it on your device")} /></CCard>
@@ -89,8 +90,8 @@ export function HushOldChat({ route, navigation }: any) {
     <Text style={[ct.small, { textAlign: 'center', marginBottom: 8 }]}>{$t(K + 'range', "From another app, {a} to {b}").replace('{a}', date(c.first)).replace('{b}', date(c.last))}</Text>
     <FlatList inverted data={rows} keyExtractor={(_, i) => String(rows.length - i)} initialNumToRender={20} style={{ flex: 1 }} renderItem={({ item: m, index }) => { const mine = !!m.by && m.by === c.me; const day = date(m.at) !== (rows[index + 1] ? date(rows[index + 1].at) : '');
       return <View>{day ? <Text style={[ct.tiny, { textAlign: 'center', marginVertical: 10 }]}>{date(m.at)}</Text> : null}
-        {!m.by ? <Text style={[ct.small, { textAlign: 'center', marginVertical: 6 }]}>{m.text}</Text> : <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', marginBottom: 6, borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9, backgroundColor: mine ? CC.teal : CC.surface, borderWidth: mine ? 0 : 1, borderColor: CC.line }}>
+        {!m.by ? <Text style={[ct.small, { textAlign: 'center', marginVertical: 6 }]}>{m.text}</Text> : <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', marginBottom: 6, borderRadius: 18, paddingHorizontal: vsp(13), paddingVertical: vsp(9), backgroundColor: mine ? CC.teal : CC.surface, borderWidth: mine ? 0 : 1, borderColor: CC.line }}>
           {group && !mine ? <Text style={[ct.tiny, { color: CC.teal, marginBottom: 2 }]}>{m.by}</Text> : null}{m.file ? <Media id={id} m={m} mine={mine} /> : null}
-          {m.text ? <Text selectable style={{ color: mine ? inkOn(CC.teal) : CC.ink, fontSize: 15, lineHeight: 21 }}>{m.text}</Text> : null}<Text style={{ alignSelf: 'flex-end', fontSize: 11, marginTop: 2, color: mine ? inkOn(CC.teal) : CC.inkSoft }}>{new Date(m.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text></View>}</View>; }} />
+          {m.text ? <Text selectable style={{ color: mine ? inkOn(CC.teal) : CC.ink, fontSize: vfs(15), lineHeight: 21 }}>{m.text}</Text> : null}<Text style={{ alignSelf: 'flex-end', fontSize: vfs(11), marginTop: 2, color: mine ? inkOn(CC.teal) : CC.inkSoft }}>{new Date(m.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text></View>}</View>; }} />
     <CBtn kind="ghost" style={{ marginVertical: 10 }} title={$t(K + 'drop', "Delete this old chat")} onPress={drop} /></CScreen>{toast}</View>;
 }

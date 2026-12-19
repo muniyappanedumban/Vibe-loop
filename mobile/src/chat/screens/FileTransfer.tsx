@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { dateTime } from '../../lib/locale';
 // Hush · Send files (register row N12; server routes_transfers, switch fileTransfers, OFF). Choose files, watch them go up, copy a link.
@@ -64,24 +65,24 @@ export function FileTransfer() {
     {toast}
     {err ? <CCard><Text style={{ color: CC.ink }}>{err}</Text><CBtn small kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard> : null}
     {open ? <CCard>
-      <Text style={{ color: CC.ink, fontWeight: '700', fontSize: 16 }}>{open.name}</Text>
+      <Text style={{ color: CC.ink, fontWeight: '700', fontSize: vfs(16) }}>{open.name}</Text>
       <Text style={{ color: CC.inkSoft, marginTop: 2 }}>{[word(open), sizeText(open.totalBytes), open.at ? dateTime(open.at) : null].filter(Boolean).join(' · ')}</Text>
-      {open.files.map(f => <View key={f.path} style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: CC.line }}>
-        <Text style={{ color: CC.ink }}>{f.path}</Text><Text style={{ color: CC.inkSoft, fontSize: 12 }}>{sizeText(f.size)}{f.done ? '' : ` · ${$t(K + 'not_up', 'not uploaded')}`}</Text>
+      {open.files.map(f => <View key={f.path} style={{ marginTop: 10, paddingTop: vsp(10), borderTopWidth: 1, borderTopColor: CC.line }}>
+        <Text style={{ color: CC.ink }}>{f.path}</Text><Text style={{ color: CC.inkSoft, fontSize: vfs(12) }}>{sizeText(f.size)}{f.done ? '' : ` · ${$t(K + 'not_up', 'not uploaded')}`}</Text>
         {f.view ? <CBtn small kind="ghost" icon="link" title={$t(K + 'copy', 'Copy link')} onPress={() => copy(f.view)} style={{ marginTop: 6, alignSelf: 'flex-start' }} /> : null}</View>)}
-      <Text style={{ color: CC.inkSoft, fontSize: 12, marginTop: 10 }}>{$t(K + 'lives', 'A link opens for {t}, for anyone who has it. Copy a new one whenever you need it.').replace('{t}', viewText(open.viewSec))}</Text>
+      <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginTop: 10 }}>{$t(K + 'lives', 'A link opens for {t}, for anyone who has it. Copy a new one whenever you need it.').replace('{t}', viewText(open.viewSec))}</Text>
       {open.complete || open.cancelled ? null : <CBtn small kind="coral" icon="trash" disabled={busy} title={$t(K + 'stop', 'Stop and remove what is unfinished')} onPress={() => stop(open.id)} style={{ marginTop: 10, alignSelf: 'flex-start' }} />}
     </CCard> : <>
       <CCard>
         <CBtn icon="clip" disabled={busy || !lim} title={busy ? $t(K + 'sending', 'Uploading…') : $t(K + 'choose', 'Choose files')} onPress={choose} />
         {going ? <View style={{ marginTop: 10 }}><Text style={{ color: CC.ink }}>{going.name} · {going.pct}%</Text>
           <View style={{ height: 6, borderRadius: 3, backgroundColor: CC.line, marginTop: 6, overflow: 'hidden' }}><View style={{ height: 6, width: `${going.pct}%`, backgroundColor: CC.aqua }} /></View></View> : null}
-        {lim ? <Text style={{ color: CC.inkSoft, fontSize: 12, marginTop: 10 }}>{$t(K + 'limits', 'One file up to {a}. You have {b} left.').replace('{a}', sizeText(lim.fileCap)).replace('{b}', sizeText(lim.available))}</Text> : null}
+        {lim ? <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginTop: 10 }}>{$t(K + 'limits', 'One file up to {a}. You have {b} left.').replace('{a}', sizeText(lim.fileCap)).replace('{b}', sizeText(lim.available))}</Text> : null}
       </CCard>
       {items && !items.length ? <CCard><Text style={{ color: CC.inkSoft }}>{$t(K + 'none', 'Nothing sent yet.')}</Text></CCard> : null}
       {(items ?? []).map(r => <CCard key={r.id} onPress={() => look(r.id)} hint={$t(K + 'open_hint', 'Opens the files and links')}>
         <Text style={{ color: CC.ink, fontWeight: '600' }}>{r.name}</Text>
-        <Text style={{ color: CC.inkSoft, fontSize: 12, marginTop: 2 }}>{[word(r), `${r.doneFiles}/${r.totalFiles}`, sizeText(r.totalBytes), r.at ? dateTime(r.at) : null].filter(Boolean).join(' · ')}</Text></CCard>)}
+        <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginTop: 2 }}>{[word(r), `${r.doneFiles}/${r.totalFiles}`, sizeText(r.totalBytes), r.at ? dateTime(r.at) : null].filter(Boolean).join(' · ')}</Text></CCard>)}
     </>}
   </CScreen>;
 }

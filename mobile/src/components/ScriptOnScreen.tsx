@@ -1,5 +1,6 @@
 // The person's script over the camera (lib/prompter.ts; features.cameraScript, OFF). Mounted by MakeCamera in video mode. It starts with the recording,
 // stops with it, and a touch on the words pauses. Words and choices stay on this phone, for this account only.
+import { vfs, vsp } from '../theme/tokens';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -57,8 +58,8 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
       {key($t('app.components.ScriptOnScreen.slower', 'Slower'), <Text style={st.word}>{$t('app.components.ScriptOnScreen.slower', 'Slower')}</Text>, () => put({ speed: step(SPEEDS, v.speed, -1) }), v.speed === SPEEDS[0])}
       {key($t('app.components.ScriptOnScreen.faster', 'Faster'), <Text style={st.word}>{$t('app.components.ScriptOnScreen.faster', 'Faster')}</Text>, () => put({ speed: step(SPEEDS, v.speed, 1) }), v.speed === SPEEDS[SPEEDS.length - 1])}
       {recording ? null : <>
-        {key($t('app.components.ScriptOnScreen.smaller', 'Smaller letters'), <Text style={[st.word, { fontSize: 13 }]}>A</Text>, () => put({ size: step(SIZES, v.size, -1) }), v.size === SIZES[0])}
-        {key($t('app.components.ScriptOnScreen.bigger', 'Bigger letters'), <Text style={[st.word, { fontSize: 20 }]}>A</Text>, () => put({ size: step(SIZES, v.size, 1) }), v.size === SIZES[SIZES.length - 1])}
+        {key($t('app.components.ScriptOnScreen.smaller', 'Smaller letters'), <Text style={[st.word, { fontSize: vfs(13) }]}>A</Text>, () => put({ size: step(SIZES, v.size, -1) }), v.size === SIZES[0])}
+        {key($t('app.components.ScriptOnScreen.bigger', 'Bigger letters'), <Text style={[st.word, { fontSize: vfs(20) }]}>A</Text>, () => put({ size: step(SIZES, v.size, 1) }), v.size === SIZES[SIZES.length - 1])}
         {key($t('app.components.ScriptOnScreen.again', 'Back to the first word'), <Icon name="undo" size={18} color="#fff" />, () => { setRun(false); home(); })}
         {key($t('app.components.ScriptOnScreen.change', 'Change the script'), <Text style={st.word}>{$t('app.components.ScriptOnScreen.change_short', 'Change')}</Text>, () => { setRun(false); setEdit(v.text); })}
         {key($t('app.components.ScriptOnScreen.hide', 'Hide the script'), <Icon name="close" size={18} color="#fff" />, () => { setRun(false); put({ show: false }); })}</>}
@@ -70,10 +71,10 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
 const st = liveSheet(() => StyleSheet.create({
   window: { height: 190, borderRadius: 18, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.55)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  key: { minWidth: 44, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  word: { color: '#fff', fontWeight: '700', fontSize: 14 },
-  note: { color: '#fff', fontSize: 12, marginTop: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, overflow: 'hidden' },
+  key: { minWidth: 44, minHeight: 44, paddingHorizontal: vsp(12), borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  word: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
+  note: { color: '#fff', fontSize: vfs(12), marginTop: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 10, overflow: 'hidden' },
   dim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: S.lg },
-  box: { minHeight: 150, maxHeight: 260, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 16, lineHeight: 23 },
+  box: { minHeight: 150, maxHeight: 260, borderWidth: 1, borderRadius: 14, padding: vsp(12), fontSize: vfs(16), lineHeight: 23 },
 }));

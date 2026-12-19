@@ -51,7 +51,7 @@ test('the intro under Skyline: no face stickers, plain names in the points and t
 
 test('StatStrip never splits a word and the AI tag is sentence case under Skyline', () => {
   const ui = readFileSync('src/components/UI.tsx', 'utf8');
-  assert.match(ui, /seg\.statL, items\.length > 3 && \{ fontSize: 12 \}, Platform\.OS === 'web' \? \(\{ overflowWrap: 'normal'/); assert.match(ui, /"AI-generated"/);
+  assert.match(ui, /seg\.statL, items\.length > 3 && \{ fontSize: vfs\(12\) \}, Platform\.OS === 'web' \? \(\{ overflowWrap: 'normal'/); assert.match(ui, /"AI-generated"/);
 });
 
 test('conform check 13 Dec: chips and small buttons are 44 high, and the glass card blurs what is behind it on the web', () => {

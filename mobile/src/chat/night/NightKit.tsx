@@ -1,6 +1,7 @@
 // Hush "night letter" look (owner 19 Dec 2026: "DESIGN APPROVED — START DEVELOPMENT", designs C-hush and D-hush).
 // features.hushNight is ON by default (owner 19 Dec); admin turns it off to bring the old look back.
 // Only the look changes: the same chats, the same actions and the same server calls as the screens that use it.
+import { vfs, vsp } from '../../theme/tokens';
 import React from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -84,20 +85,20 @@ export function NightSheet({ open, onClose, head, big, rows, pal }: { open: bool
   return (
     <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={{ flex: 1, backgroundColor: '#0C0828AA' }} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-      <View accessibilityViewIsModal style={{ position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: pal.card, borderRadius: 32, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 18, maxWidth: 560, alignSelf: 'center', width: Math.min(width - 20, 560) }}>
+      <View accessibilityViewIsModal style={{ position: 'absolute', left: 10, right: 10, bottom: 10, backgroundColor: pal.card, borderRadius: 32, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), maxWidth: 560, alignSelf: 'center', width: Math.min(width - 20, 560) }}>
         <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: pal.tint, alignSelf: 'center', marginBottom: 12 }} />
         {head}
         {big.length ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{big.slice(0, 4).map(a => (
           <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" accessibilityLabel={a.label}
-            style={({ pressed }) => ({ flex: 1, borderRadius: 20, paddingVertical: 14, alignItems: 'center', gap: 7, backgroundColor: pal.tint, opacity: pressed ? 0.8 : 1 })}>
+            style={({ pressed }) => ({ flex: 1, borderRadius: 20, paddingVertical: vsp(14), alignItems: 'center', gap: 7, backgroundColor: pal.tint, opacity: pressed ? 0.8 : 1 })}>
             <ChatIcon name={a.icon} size={22} color={NIGHT.violet} />
-            <Text style={{ color: pal.ink, fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{a.label}</Text>
+            <Text style={{ color: pal.ink, fontWeight: '700', fontSize: vfs(12) }} numberOfLines={1}>{a.label}</Text>
           </Pressable>))}</View> : null}
         {rows.map(a => (
-          <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 6, borderRadius: 16, backgroundColor: pressed ? pal.tint : 'transparent' })}>
+          <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(13), paddingHorizontal: vsp(6), borderRadius: 16, backgroundColor: pressed ? pal.tint : 'transparent' })}>
             <ChatIcon name={a.icon} size={21} color={a.danger ? NIGHT.coral : NIGHT.violet} />
-            <Text style={{ color: a.danger ? NIGHT.coral : pal.ink, fontWeight: '600', fontSize: 15, flex: 1 }}>{a.label}</Text>
-            {a.note ? <Text style={{ color: pal.soft, fontSize: 12 }}>{a.note}</Text> : null}
+            <Text style={{ color: a.danger ? NIGHT.coral : pal.ink, fontWeight: '600', fontSize: vfs(15), flex: 1 }}>{a.label}</Text>
+            {a.note ? <Text style={{ color: pal.soft, fontSize: vfs(12) }}>{a.note}</Text> : null}
           </Pressable>))}
       </View>
     </MoModal>
@@ -114,28 +115,28 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
 }) {
   const ins = useSafeAreaInsets(); const pad = 18; const lift = ins.top + 8;
   return (
-    <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift, paddingHorizontal: pad, paddingBottom: 18, marginBottom: 14, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+    <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift, paddingHorizontal: pad, paddingBottom: vsp(18), marginBottom: 14, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
       <Aurora height={600} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <SunMark size={34} />
         <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>{title}</Text>
-          {sub ? <Text style={{ color: '#ffffffcc', fontSize: 13, fontWeight: '600' }}>{sub}</Text> : null}
+          <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), fontWeight: '800', letterSpacing: -0.5 }}>{title}</Text>
+          {sub ? <Text style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
         </View>
         {right}
       </View>
       {faces.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16 }} contentContainerStyle={{ gap: 14 }}>
         {faces.map(f => <Pressable key={f.id} onPress={() => onOpen(f.id)} accessibilityRole="button" accessibilityLabel={f.name} style={{ alignItems: 'center', width: 62 }}>
-          <View style={{ padding: 3, borderRadius: 24, borderWidth: 2, borderColor: NIGHT.sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
-          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, marginTop: 5, fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
+          <View style={{ padding: vsp(3), borderRadius: 24, borderWidth: 2, borderColor: NIGHT.sun }}><NightFace name={f.name} seed={f.seed} size={50} online={f.online} /></View>
+          <Text numberOfLines={1} style={{ color: '#fff', fontSize: vfs(12), marginTop: 5, fontWeight: '600' }}>{f.name.split(' ')[0]}</Text>
         </Pressable>)}
       </ScrollView> : null}
       {pinned.length ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
         {pinned.slice(0, 3).map(p => <Pressable key={p.id} onPress={() => onOpen(p.id)} accessibilityRole="button" accessibilityLabel={p.name}
-          style={{ flex: 1, backgroundColor: '#ffffff24', borderColor: '#ffffff40', borderWidth: 1, borderRadius: 20, padding: 10 }}>
+          style={{ flex: 1, backgroundColor: '#ffffff24', borderColor: '#ffffff40', borderWidth: 1, borderRadius: 20, padding: vsp(10) }}>
           <NightFace name={p.name} seed={p.seed} size={34} />
           <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginTop: 6 }}>{p.name}</Text>
-          {p.line ? <Text numberOfLines={1} style={{ color: '#ffffffb3', fontSize: 12 }}>{p.line}</Text> : null}
+          {p.line ? <Text numberOfLines={1} style={{ color: '#ffffffb3', fontSize: vfs(12) }}>{p.line}</Text> : null}
         </Pressable>)}
       </View> : null}
     </View>
@@ -146,13 +147,13 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
 export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }: { title: string; sub?: string; mark?: React.ReactNode; right?: React.ReactNode; onBack?: () => void; logo?: boolean; onLongPress?: () => void }) {
   const ins = useSafeAreaInsets(); const pad = 18; const lift = ins.top + 8;
   return (
-    <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift + 6, paddingHorizontal: pad, paddingBottom: 18, marginBottom: 16, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
+    <View style={{ marginHorizontal: -pad, marginTop: -lift, paddingTop: lift + 6, paddingHorizontal: pad, paddingBottom: vsp(18), marginBottom: 16, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' }}>
       <Aurora height={400} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
         {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff2e', borderWidth: 1, borderColor: '#ffffff47', opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color="#fff" /></Pressable> : logo ? <SunMark size={34} /> : null}
         <Pressable disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: logo ? 28 : 22, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}>{title}</Text>{mark}</View>
-          {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: 13, fontWeight: '600' }}>{sub}</Text> : null}
+          {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
         </Pressable>
         {right}
       </View>

@@ -1,3 +1,4 @@
+import { vsp } from '../../theme/tokens';
 import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
@@ -30,7 +31,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B3.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: 8 }]}>{text}</Text>;
+const Empty = ({ text }: { text: string }) => <Text style={[T.small, { paddingVertical: vsp(8) }]}>{text}</Text>;
 const name = (u: U) => u ? u.handle : 'Someone';
 function useAct() {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
@@ -208,7 +209,7 @@ export function GoalLadder() {
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.h3, { flexShrink: 1 }]}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
     {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}<ReportFlag id={`goal:${g.id}`} mine={g.mine} />
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
-    {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>
+    {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: vsp(4) }}>
       <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '✓' : '☐'} {s.text}</Text></Pressable>)}
     {g.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/goals/${g.id}`), 'Removed', reload)} />
       : <Btn small kind={g.cheered ? 'ghost' : 'prism'} icon="flame" title={g.cheered ? 'Cheered' : 'Cheer'} onPress={() => run(() => call('POST', `/addons/b3/goals/${g.id}/cheer`), undefined, reload)} />}

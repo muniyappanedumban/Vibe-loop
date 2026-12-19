@@ -1,5 +1,6 @@
 // Create, parts 12 and 15 of the owner's 37 (16 Dec): Light and colour (features.photoLight) and One picture across slides (features.swipeSplit); both OFF.
 // Both are worked out on this phone: the photo goes nowhere until the person uses it in a post.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { Btn, Card, Chip, Header, Screen, useToast } from '../components/UI';
@@ -48,7 +49,7 @@ export function SwipeSplit({ navigation }: any) {
     {pic ? <><Text style={T.small}>{$t(K + 'how_many', 'How many slides')}</Text><View style={[row, { marginVertical: 8 }]}>{can.map(x => <Chip key={x} label={String(x)} active={x === n} onPress={() => setN(x)} />)}</View>
       <Text style={T.small}>{$t(K + 'shape', 'Shape of each slide')}</Text><View style={[row, { marginVertical: 8 }]}>{(Object.keys(SHAPES) as Shape[]).map(x => <Chip key={x} label={x} active={x === shape} onPress={() => setShape(x)} />)}</View>
       {small ? <Text accessibilityRole="alert" style={[T.body, { marginVertical: S.md }]}>{$t(K + 'too_small', 'This photo is too small for so many slides. Choose fewer slides or a bigger photo.')}</Text>
-        : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2, paddingVertical: S.md }} accessibilityLabel={$t(K + 'preview', 'Your slides, in order')}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ width: w, height: w / r, backgroundColor: C.line }}>{made[i] ? <Image source={{ uri: made[i].uri }} style={{ width: w, height: w / r }} accessibilityLabel={`${i + 1} / ${n}`} /> : null}<View style={{ position: 'absolute', right: 8, top: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 }}><Text style={{ color: '#fff', fontSize: 12 }}>{i + 1}/{n}</Text></View></View>)}</ScrollView>}
+        : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 2, paddingVertical: S.md }} accessibilityLabel={$t(K + 'preview', 'Your slides, in order')}>{Array.from({ length: n }, (_, i) => <View key={i} style={{ width: w, height: w / r, backgroundColor: C.line }}>{made[i] ? <Image source={{ uri: made[i].uri }} style={{ width: w, height: w / r }} accessibilityLabel={`${i + 1} / ${n}`} /> : null}<View style={{ position: 'absolute', right: 8, top: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 10, paddingHorizontal: vsp(8), paddingVertical: vsp(2) }}><Text style={{ color: '#fff', fontSize: vfs(12) }}>{i + 1}/{n}</Text></View></View>)}</ScrollView>}
       <View style={row}><Btn title={$t(K + 'use', 'Use in a post')} icon="plus" disabled={busy || small} onPress={() => finish(f => toPost(navigation, f))} /><Btn kind="ghost" icon="download" title={$t(K + 'save_all', 'Save all slides')} disabled={busy || small} onPress={() => finish(async f => { await keep(f); show($t(K + 'saved', 'Saved. Your own photo is unchanged.')); })} /></View></> : null}
   </Screen>{toast}</View>;
 }

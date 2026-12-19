@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
@@ -64,7 +65,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
   return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && (!background || glassUnder) ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} scrollEnabled={!sh.held} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far && !noTop} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     <StatusVeil top={ins.top} color={C.bg} side="glow" />{/* L1793: scrolled content no longer runs under the phone clock and icons */}
-    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
+    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: inkOn(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -81,7 +82,7 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
       {showBack ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
-        <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: 19, lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
+        <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: vfs(19), lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
         {sub && !right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyText(sub)).text}</Text> : null}
       </Fx>
       {right}
@@ -108,7 +109,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : glass ? glass.fill : C.surface, borderWidth: dark ? 0 : 1, borderColor: glass ? glass.line : C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
-      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
+      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: vfs(10), fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
@@ -165,7 +166,7 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
-      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ flexShrink: 1, fontSize: vfs(14), fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
@@ -173,7 +174,7 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
   const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
-  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
+  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
 }
 export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg={skyTint('#ECE9F5')} />;
 export const SyntheticTag = () => { const sky = useSkyline('glow'); return <Tag label={sky ? $t("app.components.UI.ai_generated_plain", "AI-generated") : $t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />; };
@@ -199,7 +200,7 @@ export function NotReady({ feature, why, fallback, always, featureKey }: { featu
     <View style={[st.notReady, sky && { backgroundColor: sky.c.surface2, borderWidth: 0, borderRadius: sky.radius.input, alignItems: 'flex-start' }]}>
       <Icon name="flag" size={18} color={sky ? sky.c.inkSoft : C.tangerine} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{always ? feature : `${feature} — not ready yet`}</Text>
+        <Text style={{ fontWeight: '700', color: C.ink, fontSize: vfs(13) }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
         {remark ? <Text style={[T.small, { marginTop: 4, color: C.ink }]}>{remark}</Text> : null}
       </View>
@@ -246,7 +247,7 @@ export function Thumb({ hue, w = 120, h = 180, label, children, radius = R.md }:
         <Circle cx="20" cy="95" r="34" fill="rgba(255,255,255,0.08)" />
         <Path d="M0 120 Q30 100 55 118 T100 110 V150 H0z" fill="rgba(18,15,36,0.35)" />
       </Svg>
-      {label ? <Text numberOfLines={2} style={{ position: 'absolute', left: 10, right: 10, bottom: 10, color: '#fff', fontWeight: '700', fontSize: 13, letterSpacing: -0.2 }}>{label}</Text> : null}
+      {label ? <Text numberOfLines={2} style={{ position: 'absolute', left: 10, right: 10, bottom: 10, color: '#fff', fontWeight: '700', fontSize: vfs(13), letterSpacing: -0.2 }}>{label}</Text> : null}
       {children}
     </View>
   );
@@ -268,7 +269,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
         <Text style={[T.h3, { flex: 1 }]}>{typeof title === "string" ? lexText(title) : title}</Text>
-        {action ? <Pressable accessibilityRole="button" onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13 }}>{action}</Text></Pressable> : null}
+        {action ? <Pressable accessibilityRole="button" onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(13) }}>{action}</Text></Pressable> : null}
       </View>
       {children}
     </View>
@@ -289,7 +290,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
     </Pressable>
   );
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 50, height: 30, borderRadius: 15, padding: vsp(3), backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }], shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
     </Pressable>
   );
@@ -315,14 +316,14 @@ export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean
     <View style={{ marginBottom: sky.space.md }}>
       {p.label ? <Text nativeID={lid} style={[sky.type.label, { color: sky.c.inkSoft, marginBottom: sky.space.s, fontFamily: sky.font.body, textAlign: 'left' }, p.labelStyle]}>{p.label}</Text> : null}
       <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} onFocus={e => { setFocus(true); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
-        style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, wrap && { height: undefined, minHeight: tall(50), paddingVertical: 12 }, p.style as any]}
+        style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: vsp(14) }, wrap && { height: undefined, minHeight: tall(50), paddingVertical: vsp(12) }, p.style as any]}
         {...(wrap ? { multiline: true, blurOnSubmit: p.blurOnSubmit ?? true, returnKeyType: p.returnKeyType ?? 'done' } : null)} />
     </View>
   );
   return (
     <View style={{ marginBottom: S.md }}>
       {p.label ? <Text nativeID={lid} style={[T.tiny, { marginBottom: 6 }, p.labelStyle]}>{p.labelPlain ? p.label : p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+      <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...link} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: vsp(14) }, p.style as any]} />
     </View>
   );
 }
@@ -345,7 +346,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
   const inner = (<>
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{skyTitle}</Text>
+        <Text style={{ fontWeight: '700', fontSize: vfs(15), color: C.ink }}>{skyTitle}</Text>
         {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
@@ -430,25 +431,25 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
   return (
     <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost]}>
       {items.map((it, i) => (
-        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: 6 }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={[seg.statL, items.length > 3 && { fontSize: 12 }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
+        <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv, items.length > 3 && { paddingHorizontal: vsp(6) }]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
+          <Text style={[seg.statL, items.length > 3 && { fontSize: vfs(12) }, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={wrap ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>{/* four in a row at 360: a word is never split ("Reques/ted") */}{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); const webFit = Platform.OS === 'web' && it.value.length > 5 ? { fontSize: it.value.length > 9 || items.length > 3 ? 13 : 15 } : null;      // the browser doesn't shrink a number to fit: "₹45,0…"
             return mm
             ? (motionKey ? <CountText fit motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }, webFit]} />
               : <CountUp fit value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }, webFit]} />)
-            : <Text style={[seg.statV, it.money && { color: C.money }, Platform.OS === 'web' && it.value.length > 7 ? { fontSize: 15 } : null]} numberOfLines={Platform.OS === 'web' ? 2 : 1} adjustsFontSizeToFit>{it.value}</Text>; })()}
+            : <Text style={[seg.statV, it.money && { color: C.money }, Platform.OS === 'web' && it.value.length > 7 ? { fontSize: vfs(15) } : null]} numberOfLines={Platform.OS === 'web' ? 2 : 1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>
   );
 }
 const seg = liveSheet(() => StyleSheet.create({
-  track: { flexDirection: 'row', backgroundColor: C.track, borderRadius: 999, padding: 4 },
-  item: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  track: { flexDirection: 'row', backgroundColor: C.track, borderRadius: 999, padding: vsp(4) },
+  item: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) },
   on: { backgroundColor: C.surface },
-  t: { fontSize: 14, fontWeight: '600', color: C.inkSoft }, tOn: { color: C.ink, fontWeight: '700' },
-  strip: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: 14 },
-  stat: { flex: 1, paddingHorizontal: 14, gap: 4 }, statDiv: { borderLeftWidth: 1, borderLeftColor: C.line },
-  statL: { fontSize: 13, color: C.inkSoft, fontWeight: '500' }, statV: { fontSize: 22, fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
+  t: { fontSize: vfs(14), fontWeight: '600', color: C.inkSoft }, tOn: { color: C.ink, fontWeight: '700' },
+  strip: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: vsp(14) },
+  stat: { flex: 1, paddingHorizontal: vsp(14), gap: 4 }, statDiv: { borderLeftWidth: 1, borderLeftColor: C.line },
+  statL: { fontSize: vfs(13), color: C.inkSoft, fontWeight: '500' }, statV: { fontSize: vfs(22), fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
 }));
 
 /** Glass panels are see-through: on Android a shadow shows INSIDE them as a grey frame (owner's phone, 15 Dec), so they have none. */
@@ -457,15 +458,15 @@ export const shadow = Platform.select<ViewStyle>({ web: { boxShadow: '0 6px 20px
 
 const st = liveSheet(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: S.lg },
-  lone: { paddingVertical: 6 },   // one row brings its own space above and below
+  lone: { paddingVertical: vsp(6) },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  notReady: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
-  input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15, color: C.ink, fontWeight: '600' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(16), maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(3) },
+  notReady: { flexDirection: 'row', gap: 10, padding: vsp(14), borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
+  input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), fontSize: vfs(15), color: C.ink, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) },
   rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },
+  toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(14), borderRadius: 18, zIndex: 99 },
 }));
 /** A screen's main action, fixed at the bottom above the safe-area inset (owner 30 Nov). Put it after </Screen>, inside
  *  the screen's flex:1 View, so it never scrolls away; Screen keeps its bottom padding so nothing hides under it. */
@@ -476,7 +477,7 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
   React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
     const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
-  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, skylineOn() && { width: '100%', maxWidth: 720 - 2 * (S.lg + 4), alignSelf: 'center' }]/* in line with the page above it on wide screens */}>{children}</View></View>;
+  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: vsp(10), paddingBottom: kb ? 10 : floats ? Math.max(ins.bottom, 14) + 66 + 28 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line }}><View style={[{ flexDirection: 'row', gap: 8 }, skylineOn() && { width: '100%', maxWidth: 720 - 2 * (S.lg + 4), alignSelf: 'center' }]/* in line with the page above it on wide screens */}>{children}</View></View>;
 }
 /** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
  *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */

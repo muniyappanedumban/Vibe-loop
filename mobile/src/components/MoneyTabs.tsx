@@ -1,5 +1,6 @@
 // R22 screen fixes 50: plan, payments, receipts, access and wallet are one page with tabs. Each screen keeps its own route,
 // so every old link still opens the right tab. Access and Wallet show only while their own switch is on.
+import { vsp } from '../theme/tokens';
 import React, { createContext, useContext, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -30,10 +31,10 @@ export function MoneyHead({ sub, right }: { sub?: string; right?: React.ReactNod
   const name: Record<MoneyTab, string> = { plan: $t("app.components.MoneyTabs.plan", "Plan"), payments: $t("app.components.MoneyTabs.payments", "Payments"), receipts: $t("app.components.MoneyTabs.receipts", "Receipts"), access: $t("app.components.MoneyTabs.access", "Access"), wallet: $t("app.components.MoneyTabs.wallet", "Wallet") };
   return <>
     <Header title={$t("app.components.MoneyTabs.plan_and_payments", "Plan and payments")} sub={sub} right={right} />
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 4, marginBottom: S.md, borderRadius: 24, backgroundColor: sky ? sky.c.surface2 : C.surface }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', padding: vsp(4), marginBottom: S.md, borderRadius: 24, backgroundColor: sky ? sky.c.surface2 : C.surface }}>
       {moneyTabs(access, wallet, tab).filter(k => k === tab || (k === 'receipts' ? sees('receipts') : k === 'payments' ? sees('paid') : true)).map(k => { const on = k === tab; return (
         <Pressable key={k} onPress={() => go(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={name[k]}
-          style={{ flexGrow: 1, minHeight: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, backgroundColor: on && !sky ? C.violet : 'transparent' }}>
+          style={{ flexGrow: 1, minHeight: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(7), backgroundColor: on && !sky ? C.violet : 'transparent' }}>
           {on && sky ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} /> : null}
           <Text numberOfLines={1} style={[sky ? sky.type.label : T.small, { color: on ? (sky ? sky.c.onAccent : '#fff') : sky ? sky.c.inkSoft : C.inkSoft, fontWeight: on ? '700' : '600' }]}>{name[k]}</Text>
         </Pressable>); })}

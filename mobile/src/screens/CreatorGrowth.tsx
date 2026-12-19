@@ -1,6 +1,7 @@
 // R62 Creator Growth (owner-approved screens D, E–H, I–M, P, Q): hub, guides (help centre), per-post reach windows,
 // audience growth. Each row is OFF until LoopVib turns it on for this mode (Hush/Glow). Reports, never promises; organic and
 // paid always apart; counts under 5 people say "fewer than 5"; no age breakdown; where views came from is not measured.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -64,13 +65,13 @@ function TwoPosts({ ids }: { ids: [string, string] }) {
     return () => { live = false; }; }, [ids[0], ids[1], me]);
   const at = (i: 0 | 1) => d?.[i].find(x => x.label === w); const a = at(0), b = at(1); const both = WINDOWS.filter(x => d?.every(y => y.some(r => r.label === x && r.reached)));
   const cell = (v: any, win: boolean) => <Text style={[T.body, { flex: 1, textAlign: 'right', fontWeight: win ? '800' : '400' }]}>{showCount(v)}</Text>;
-  const line = (l: string, x: any, y: any) => { const m = more(x, y); return <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}><Text style={[T.body, { flex: 1.3 }]}>{l}</Text>{cell(x, m === 'a')}{cell(y, m === 'b')}</View>; };
+  const line = (l: string, x: any, y: any) => { const m = more(x, y); return <View style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(6) }}><Text style={[T.body, { flex: 1.3 }]}>{l}</Text>{cell(x, m === 'a')}{cell(y, m === 'b')}</View>; };
   const name = (i: 0 | 1) => names[ids[i]] || `${$t("app.screens.CreatorGrowth.post_n", "Post")} ${i + 1}`;
   return <Screen><View testID="two-posts"><Header title={$t("app.screens.CreatorGrowth.compare", "Compare two posts")} sub={$t("app.screens.CreatorGrowth.compare_sub", "Both at the same age")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {d && !w ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.too_new", "One of these posts is too new. Look again 15 minutes after it was posted.")}</Text> : null}
     {both.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{both.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View> : null}
-    {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>
+    {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: vsp(6) }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>
       {line($t("app.screens.CreatorGrowth.reach_people", "Reach"), a.total?.reach, b.total?.reach)}{line($t("app.screens.CreatorGrowth.organic", "Without a boost"), a.organic?.reach, b.organic?.reach)}{line($t("app.screens.CreatorGrowth.paid", "With a boost"), a.paid?.reach, b.paid?.reach)}
       {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}</Card> : null}
     <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.compare_note", "Counts under 5 people show as “fewer than 5”. Two posts are too few to say why one did better.")}</Text>
@@ -88,7 +89,7 @@ export function ReachWindows({ route }: any) {
   if (canCompare && route?.params?.compare === true) return <PickPost mode={mode} against={pid} />;
   if (canCompare && other) return <TwoPosts ids={[pid, other]} />;
   const row = d?.windows.find(x => x.label === w);
-  const line = (l: string, a: any, b: any) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}><Text style={T.body}>{l}</Text><Text style={T.body}>{showCount(a)}{b !== undefined ? ` · ${showCount(b)}` : ''}</Text></View>;
+  const line = (l: string, a: any, b: any) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(6) }}><Text style={T.body}>{l}</Text><Text style={T.body}>{showCount(a)}{b !== undefined ? ` · ${showCount(b)}` : ''}</Text></View>;
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>

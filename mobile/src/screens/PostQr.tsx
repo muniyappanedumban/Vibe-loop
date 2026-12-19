@@ -1,6 +1,7 @@
 // Owner 12 Dec (d): a post's own share page — its QR code and link (copy, or share outside). Anyone who scans the code with the
 // in-app scanner (Scan to join, which reads post links while postQr is ON) opens the post inside the app; saving or downloading it
 // then follows the post's own rules (SaveMedia: features.mediaDownloads, the owner's download setting and watermark). features.postQr (OFF).
+import { vsp } from '../theme/tokens';
 import React from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { StyleSheet, Text, View } from 'react-native';
@@ -30,6 +31,6 @@ export function PostQr({ navigation, route }: any) {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  qr: { alignSelf: 'center', padding: 16, backgroundColor: '#FFFFFF', borderRadius: 20, marginVertical: S.lg },
+  qr: { alignSelf: 'center', padding: vsp(16), backgroundColor: '#FFFFFF', borderRadius: 20, marginVertical: S.lg },
   link: { textAlign: 'center', marginBottom: S.md },
 }));

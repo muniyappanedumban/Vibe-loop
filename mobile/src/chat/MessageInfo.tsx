@@ -1,4 +1,5 @@
 // Who got and who read a message I sent (GET /messages/{id}/info; features.messageInfo, OFF).
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -25,7 +26,7 @@ export function MessageInfo({ m, onClose }: { m: Msg; onClose: () => void }) {
       : !a ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.MessageInfo.loading", "Loading…")}</Text> : <>
         {a.members > 1 ? <Text style={ct.small}>{$t("app.chat.MessageInfo.delivered", "Delivered")} {a.deliveredCount}/{a.members}{a.youSeeRead ? ` · ${$t("app.chat.MessageInfo.read", "Read")} ${a.readCount}/${a.members}` : ''}</Text> : null}
         {a.youSeeRead ? null : <Text style={[ct.small, { marginTop: 4 }]}>{$t("app.chat.MessageInfo.off", "Your read receipts are off, so you don't see who has read it.")}</Text>}
-        <ScrollView style={{ maxHeight: 260, marginVertical: 8 }}>{a.items.map(p => <View key={p.userId} accessible style={{ paddingVertical: 6 }}><Text style={[ct.h3, { fontSize: 14 }]} numberOfLines={1}>{p.name}</Text><Text style={ct.small}>{says(p)}</Text></View>)}</ScrollView>
+        <ScrollView style={{ maxHeight: 260, marginVertical: 8 }}>{a.items.map(p => <View key={p.userId} accessible style={{ paddingVertical: vsp(6) }}><Text style={[ct.h3, { fontSize: vfs(14) }]} numberOfLines={1}>{p.name}</Text><Text style={ct.small}>{says(p)}</Text></View>)}</ScrollView>
       </>}
     <CBtn small kind="ghost" title={$t("app.chat.MessageInfo.close", "Close")} onPress={onClose} />
   </Ev>;

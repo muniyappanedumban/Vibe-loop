@@ -1,5 +1,6 @@
 // Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
 // Shown only while features.newAuthUI is ON. Sign-up has one engine: the full SignIn sign-up (age, name, @ID, phone and email codes), opened from "Create an account". MFA and passkeys stay in SignIn too.
+import { vfs, vsp } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -78,15 +79,15 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
 
 const st = liveSheet(() => StyleSheet.create({
   brand: { paddingVertical: S.xl, paddingHorizontal: S.xl, marginTop: S.sm },
-  wordmark: { color: C.white, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
-  wordmarkSub: { opacity: 0.78, fontSize: 12, fontWeight: '700', letterSpacing: 3, marginTop: 4 },
+  wordmark: { color: C.white, fontSize: vfs(30), fontWeight: '800', letterSpacing: -0.5 },
+  wordmarkSub: { opacity: 0.78, fontSize: vfs(12), fontWeight: '700', letterSpacing: 3, marginTop: 4 },
   hero: { paddingTop: S.lg, paddingBottom: S.sm },
   eyebrow: { ...T.small, color: C.pink, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' } as any,
   h1: { ...T.h1, color: C.ink, marginTop: 6 } as any,
   sub: { ...T.body, color: C.inkSoft, marginTop: 4 } as any,
   label: { ...T.small, color: C.inkSoft, fontWeight: '700', marginTop: S.md, marginBottom: 6 } as any,
-  input: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: 14, fontSize: 16 },
-  code: { borderWidth: 1, borderColor: C.violet, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: 14, fontSize: 26, letterSpacing: 10, textAlign: 'center', marginTop: S.md },
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: vsp(14), fontSize: vfs(16) },
+  code: { borderWidth: 1, borderColor: C.violet, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: vsp(14), fontSize: vfs(26), letterSpacing: 10, textAlign: 'center', marginTop: S.md },
   link: { alignItems: 'center', paddingVertical: S.sm },
   linkT: { color: C.violet, fontWeight: '700' },
   note: { color: C.warn, marginTop: S.sm },

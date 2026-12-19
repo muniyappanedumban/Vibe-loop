@@ -1,5 +1,6 @@
 // Start again and volume for a video that has the seek bar (owner, media spec §3). features.videoControls, OFF. The volume is this app's own for its
 // videos: the phone's volume is not touched. It stays for the next video until the app closes.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -40,7 +41,7 @@ export function SideVolume({ player, muted, onMute, bar, most, style }: { player
 }
 const x = liveSheet(() => StyleSheet.create({
   b: { position: 'absolute', right: 14, width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
-  side: { position: 'absolute', width: 48, borderRadius: 24, paddingTop: 2, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' }, spk: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  side: { position: 'absolute', width: 48, borderRadius: 24, paddingTop: vsp(2), backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center' }, spk: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   track: { width: 48, height: TALL, marginTop: 6, alignItems: 'center' }, line: { width: 6, height: TALL, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)', justifyContent: 'flex-end', overflow: 'hidden' }, fill: { width: 6, backgroundColor: '#fff' }, knob: { position: 'absolute', width: 18, height: 18, borderRadius: 9, backgroundColor: '#fff' },
-  wide: { width: undefined, minWidth: 36, paddingHorizontal: 10 }, t: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  wide: { width: undefined, minWidth: 36, paddingHorizontal: vsp(10) }, t: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
 }));

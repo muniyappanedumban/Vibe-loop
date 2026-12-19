@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { useSwitch, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -329,17 +330,17 @@ const st2 = liveSheet(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   week: { flexDirection: 'row', marginTop: 14, gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { width: '31%', aspectRatio: 9 / 14, borderRadius: 16, padding: 8, justifyContent: 'space-between', borderWidth: 3, borderColor: 'transparent' },
-  tileText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  tileMeta: { color: 'rgba(255,255,255,.85)', fontWeight: '700', fontSize: 10 },
-  cover: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', padding: 6 },
-  coverText: { color: '#fff', fontWeight: '700', fontSize: 10, textAlign: 'center' },
-  mini: { width: 48, height: 72, borderRadius: 10, padding: 4 },
-  miniText: { color: '#fff', fontSize: 8, fontWeight: '700' },
+  tile: { width: '31%', aspectRatio: 9 / 14, borderRadius: 16, padding: vsp(8), justifyContent: 'space-between', borderWidth: 3, borderColor: 'transparent' },
+  tileText: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
+  tileMeta: { color: 'rgba(255,255,255,.85)', fontWeight: '700', fontSize: vfs(10) },
+  cover: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', padding: vsp(6) },
+  coverText: { color: '#fff', fontWeight: '700', fontSize: vfs(10), textAlign: 'center' },
+  mini: { width: 48, height: 72, borderRadius: 10, padding: vsp(4) },
+  miniText: { color: '#fff', fontSize: vfs(8), fontWeight: '700' },
   stats: { flexDirection: 'row', marginBottom: 10, gap: 8 },   // R187/Skyline #4: labels kept apart at 360
   stat: { flex: 1, minWidth: 0 },
   dataGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
-  dataCell: { width: '33%', paddingRight: 4 },
+  dataCell: { width: '33%', paddingRight: vsp(4) },
 }));
 
 // ---- R72 slice 3 parts (each OFF until the admin turns its switch on) ----
@@ -361,13 +362,13 @@ function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
   useEffect(() => { const t = setTimeout(() => (i + 1 < h.items.length ? setI(i + 1) : onClose()), 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
   return <MoModal visible transparent={false} animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: 24, justifyContent: 'center' }} onPress={() => (i + 1 < h.items.length ? setI(i + 1) : onClose())} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
+    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={() => (i + 1 < h.items.length ? setI(i + 1) : onClose())} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
       <Mo motionKey="glow.r72_blinks_stories_highlight_cover_morph" now trigger={i} key={i}>
         {b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
-        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
+        <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
       <Text style={{ position: 'absolute', top: 50, left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>
     </Pressable>
-    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: 44, right: 20, padding: 8 }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
+    <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.close", "Close")} style={{ position: 'absolute', top: 44, right: 20, padding: vsp(8) }}><Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.screens.Insights.close", "Close")}</Text></Pressable>
   </MoModal>;
 }

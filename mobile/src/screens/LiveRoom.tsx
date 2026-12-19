@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { useIsFocused } from '@react-navigation/native';
 import { useSwitch } from '../lib/config';
 // Glow Live (ENT-6, API in vibeloop1's #284): live now list, go live, watch, comments, end.
@@ -109,9 +110,9 @@ export function LiveRoom({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
       {err ? <Ev motionKey="glow.r72_glow_live_live_ended_fade_card" kind="rise" when={err === 'This live has ended.'}><Card><Text style={T.small}>{err}</Text></Card></Ev> : <>
-        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'You can\'t listen here. Comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: vsp(30) }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'You can\'t listen here. Comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : null}
+          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: vsp(20) }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : null}
         </View>}
         {sigOn && (sig === 'poor' || sig === 'lost') ? <Mo motionKey="glow.r72_glow_live_connection_weak_bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginBottom: 8 }}>
           {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}

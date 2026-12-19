@@ -1,5 +1,6 @@
 // R190 Skyline choice 1: the profile's buttons. A primary on the brand gradient and an outlined one; a row of two for the profile.
 // Only rendered while useSkyline() returns tokens (features.skyline ON); otherwise each screen keeps its own buttons.
+import { vfs } from '../theme/tokens';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,11 +14,11 @@ export function SkylineButton({ sky, title, onPress, outline, disabled, flex = 1
   return outline
     ? <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
         style={[box, { borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={{ color: c.ink, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
+        <Text style={{ color: c.ink, fontSize: vfs(15), fontWeight: '700' }} numberOfLines={1}>{title}</Text>
       </Pressable>
     : <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={box}>
         <LinearGradient colors={c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: c.onAccent, fontSize: 15, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
+          <Text style={{ color: c.onAccent, fontSize: vfs(15), fontWeight: '700' }} numberOfLines={1}>{title}</Text>
         </LinearGradient>
       </Pressable>;
 }

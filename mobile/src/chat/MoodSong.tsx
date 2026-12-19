@@ -1,5 +1,6 @@
 // R171 Status with a song (features.moodSong, OFF): the song on a Mood plays for whoever may see the Mood; the author adds, changes or
 // removes it from the Sounds library (PUT /status/{id}/song). Nothing shows while the switch is off or the Mood has no song.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
@@ -26,7 +27,7 @@ export function MoodSong({ id, song, mine, onChange }: { id: string; song?: Song
       </View> : null}
       {mine && open ? <View style={{ gap: 4 }}>
         <TextInput value={q} onChangeText={setQ} onSubmitEditing={find} placeholder={$t('app.chat.MoodSong.search', 'Search songs')} accessibilityLabel={$t('app.chat.MoodSong.search', 'Search songs')}
-          style={{ borderWidth: 1, borderColor: CC.line, borderRadius: 10, padding: 10, color: CC.ink }} />
+          style={{ borderWidth: 1, borderColor: CC.line, borderRadius: 10, padding: vsp(10), color: CC.ink }} />
         {(hits ?? []).map(s => <Pressable key={s.id} accessibilityRole="button" onPress={() => put(s.id)} style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text style={ct.h3}>{s.title}{s.artist ? ` · ${s.artist}` : ''}</Text></Pressable>)}
         {hits && !hits.length ? <Text style={ct.small}>{$t('app.chat.MoodSong.none', 'No songs found.')}</Text> : null}

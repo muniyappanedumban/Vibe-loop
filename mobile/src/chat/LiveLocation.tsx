@@ -1,5 +1,6 @@
 // Live location in a chat (server live_location.py; switch liveLocation, OFF). One chat the person picks, for a time they pick; it ends by itself.
 // The phone sends its place only while LoopVib is open, and a bar says so all the time. Only the newest place is kept on the server, and it goes at the end.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Image, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -70,11 +71,11 @@ export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: s
 export function Map({ at, you, bg, letter, tall, youName }: { youName?: string; at: { lat: number; lng: number }; you: { lat: number; lng: number } | null; bg?: Look['map']; letter: string; tall: boolean }) {
   const [w, setW] = useState(0); const h = tall ? 300 : 150, z = 15; if (!bg?.url) return null;
   const pin = (p: { lat: number; lng: number }, t: string, c: string) => { const a = pinAt(p, at, z, w, h); return a.left < 0 || a.top < 0 || a.left > w || a.top > h ? null
-    : <View key={t} style={{ position: 'absolute', left: a.left - 16, top: a.top - 16, minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{t}</Text></View>; };
+    : <View key={t} style={{ position: 'absolute', left: a.left - 16, top: a.top - 16, minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: vsp(6), alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(13) }}>{t}</Text></View>; };
   return <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: CC.line }}>
     {w ? tilesFor(at, z, w, h, 24).map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(bg.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />) : null}
     {w && you ? pin(you, youName ?? $t(K + 'you', 'You'), '#1F5FD6') : null}{w ? pin(at, letter, '#5A55E0') : null}
-    {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: 4, borderRadius: 4 }}>{bg.credit}</Text> : null}
+    {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: vfs(10), color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
   </View>;
 }
 
@@ -118,7 +119,7 @@ export function LiveShareHost() {
   const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
   const left = minutesLeft(Math.max(...list.map(s => s.until)), now);
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}>
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: 14, paddingRight: 6, paddingVertical: 4 }}>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: vsp(14), paddingRight: vsp(6), paddingVertical: vsp(4) }}>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13), flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
       <CBtn small title={$t(K + 'stop_short', 'Stop')} onPress={stop} /></View></View>;
 }

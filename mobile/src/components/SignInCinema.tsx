@@ -2,6 +2,7 @@
 // Drifting light orbs, twinkling sparks and a slow light sweep behind the title; the moji row bobs in turn;
 // Sign in and Create account sit inside the hero with a sliding highlight, hover lift and press squeeze.
 // Everything stands still when reduced motion, safe mode or the motion switches say so.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -102,14 +103,14 @@ export function CinemaHero({ colors, title, sub, tab, signupOpen, onTab }: { col
 }
 
 const st = liveSheet(() => StyleSheet.create({
-  hero: { borderRadius: 30, padding: 22, overflow: 'hidden' },
-  h: { color: '#fff', fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -1, marginTop: 14 },
+  hero: { borderRadius: 30, padding: vsp(22), overflow: 'hidden' },
+  h: { color: '#fff', fontSize: vfs(28), lineHeight: 36, fontWeight: '700', letterSpacing: -1, marginTop: 14 },
   p: { color: 'rgba(255,255,255,0.78)', fontWeight: '600', marginTop: 4 },
   orb: { position: 'absolute', borderRadius: 999 },
   spark: { position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' },
   sweep: { position: 'absolute', top: -60, bottom: -60, width: 70, backgroundColor: 'rgba(255,255,255,0.13)' },
-  tabs: { flexDirection: 'row', marginTop: 18, padding: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
+  tabs: { flexDirection: 'row', marginTop: 18, padding: vsp(4), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' },
   pill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 999, backgroundColor: '#fff' },
-  tab: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  tabT: { fontWeight: '800', fontSize: 14 },
+  tab: { minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) },
+  tabT: { fontWeight: '800', fontSize: vfs(14) },
 }));

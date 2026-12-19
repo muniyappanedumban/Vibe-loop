@@ -1,3 +1,4 @@
+import { vsp } from '../../theme/tokens';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
@@ -190,7 +191,7 @@ function CountdownTogetherScreen({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.emoji.map(e => { const n = x.reactions.find(r => r.emoji === e)?.count ?? 0;
             return <Pressable accessibilityRole="button" key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
-              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
+              style={{ paddingHorizontal: vsp(10), paddingVertical: vsp(6), borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
               <Text style={T.body}>{e}{n ? ` ${n}` : ''}</Text></Pressable>; })}
         </View>
         {x.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.remove", "Remove")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/countdowns/${x.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}

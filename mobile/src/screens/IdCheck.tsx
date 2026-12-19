@@ -1,6 +1,7 @@
 // R193 (owner approved 12 Dec): a new account made while the switch signupId is on opens after ONE ID proof is accepted.
 // The server answers 403 code id_pending everywhere else; lib/api sends the person here. The upload itself is the existing
 // trust vault screen (MyTrustDoc): encrypted, Aadhaar masked only. This screen shows where they are and what the checker found.
+import { vsp } from '../theme/tokens';
 import React, { useCallback, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -32,7 +33,7 @@ export function IdCheck({ navigation }: any) {
       {busy ? <Text style={[T.body, { marginTop: 6 }]}>{$t('app.screens.IdCheck.review_sub', 'A LoopVib team member confirms it, usually within 24 hours.')}</Text>
         : <View style={{ marginTop: 8, gap: 4 }}>{s.reason ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginBottom: 6 }]}>{s.reason}</Text> : null}{s.kinds.map(k => <Text key={k} style={T.body}>· {KIND[k] ?? k}</Text>)}</View>}
     </Card>
-    {s.checks?.length ? <Card style={{ marginBottom: S.md }}>{s.checks.map(c => <View key={c.check} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line }}>
+    {s.checks?.length ? <Card style={{ marginBottom: S.md }}>{s.checks.map(c => <View key={c.check} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}>
       <Icon name={c.ok ? 'check' : 'close'} size={18} color={c.ok ? C.violet : C.danger} /><Text style={[T.body, { flex: 1 }]}>{CHECK[c.check] ?? c.check}</Text></View>)}</Card> : null}
     {busy ? <Btn kind="ghost" title={$t('app.screens.IdCheck.refresh', 'Check again')} onPress={load} />
       : <Btn title={$t('app.screens.IdCheck.upload', 'Add my ID proof')} onPress={() => navigation.navigate('MyTrustDoc', { kinds: s.kinds })} />}

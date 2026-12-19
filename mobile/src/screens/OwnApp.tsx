@@ -1,5 +1,6 @@
 // Our own apps (features.ownApps, OFF; each app has its own on/off in admin's App Family): every app is its own page, opened with its id. Without an id: all of them, to choose.
 // The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
@@ -36,7 +37,7 @@ function Logo({ a, size = 52 }: { a: OwnApp; size?: number }) {
 /** A computer can't install a phone app: one code for each phone. */
 function Codes({ a }: { a: OwnApp }) {
   const all = ([['android', 'Android'], ['ios', 'iPhone']] as const).filter(([k]) => a.stores?.[k]);
-  return all.length ? <><Text style={[T.small, gap]}>{$t('app.own.codes', 'Scan with your phone to get the app')}</Text><View style={[wrap, { gap: S.lg, marginTop: S.sm }]}>{all.map(([k, l]) => <View key={k} style={{ alignItems: 'center', gap: 6 }}><View accessible accessibilityLabel={$t('app.own.code_for', 'Code for {p}').replace('{p}', l)} style={{ backgroundColor: '#fff', padding: 8, borderRadius: 12 }}><QRCode value={a.stores![k]!} size={112} /></View><Text style={T.small}>{l}</Text></View>)}</View></> : null;
+  return all.length ? <><Text style={[T.small, gap]}>{$t('app.own.codes', 'Scan with your phone to get the app')}</Text><View style={[wrap, { gap: S.lg, marginTop: S.sm }]}>{all.map(([k, l]) => <View key={k} style={{ alignItems: 'center', gap: 6 }}><View accessible accessibilityLabel={$t('app.own.code_for', 'Code for {p}').replace('{p}', l)} style={{ backgroundColor: '#fff', padding: vsp(8), borderRadius: 12 }}><QRCode value={a.stores![k]!} size={112} /></View><Text style={T.small}>{l}</Text></View>)}</View></> : null;
 }
 /** The person's own "follow my order" link from the app: shown in My orders. LoopVib only opens it. */
 function AddLink({ a, busy, run, done }: { a: OwnApp; busy: boolean; run: (fn: () => Promise<unknown>) => void; done: () => void }) {
@@ -67,7 +68,7 @@ function Coming({ a, n, again }: { a: OwnApp; n: number; again: (text: string) =
 function Around({ a, navigation }: { a: OwnApp; navigation: any }) {
   const on = { together: useSwitch(PART.together), family: useSwitch(PART.family), lost: useSwitch(PART.lost), notes: useSwitch(PART.notes) }; const any = Object.values(on).some(Boolean);
   const { d } = useLoad(() => (any ? call<Me>('GET', '/own-people/me') : Promise.resolve(null)), [any]); const list = parts().filter(p => on[p.k] && d?.parts[p.k].allowed && d.parts[p.k].on && (!p.only || p.only === CODE[a.id]));
-  return list.length ? <Card style={{ ...gap, paddingVertical: 4 }}>{list.map(p => <Row key={p.k} icon={p.icon} title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.route)} />)}</Card> : null;
+  return list.length ? <Card style={{ ...gap, paddingVertical: vsp(4) }}>{list.map(p => <Row key={p.k} icon={p.icon} title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.route)} />)}</Card> : null;
 }
 /** "Show me": each part on or off for this person; one that admin has off is not listed. */
 function ShowMe({ show }: { show: (m: string, k?: 'err') => void }) {
@@ -91,7 +92,7 @@ export function OwnApp({ route, navigation }: any) {
   if (!on) return page(ours, undefined, <LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} />);
   if (!id) return page(ours, $t('app.own.choose', 'Show only what you use'), <>{state}{d && !d.items.length ? <LoadState empty={$t('app.own.none', 'Nothing here yet.')} /> : null}
     {d?.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Logo a={x} size={44} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{x.name}</Text>{x.line ? <Text style={T.small}>{x.line}</Text> : null}</View>{x.on ? <Chip label={$t('app.own.see', 'See')} onPress={() => navigation.navigate('OwnApp', { id: x.id })} /> : null}</View><ToggleRow label={$t('app.own.show', 'Show {a}').replace('{a}', x.name)} value={x.on} onChange={v => { if (!busy) set(x, { on: v }); }} /></Card>)}
-    {raji || week ? <Card style={{ paddingVertical: 4 }}>{raji ? <Row icon="chat" title={$t('app.own.raji', 'Help with food and rides')} sub={$t('app.own.raji_sub', 'Ask RAJI by voice or text')} onPress={() => navigation.navigate('ShopHelp', { from: 'own' })} /> : null}{week ? <Row icon="calendar" title={$t('app.own.week', 'My lunch week')} sub={$t('app.own.week_sub', 'Five lunches, with your limit')} onPress={() => navigation.navigate('LunchWeek')} /> : null}</Card> : null}{d ? <ShowMe show={show} /> : null}</>);
+    {raji || week ? <Card style={{ paddingVertical: vsp(4) }}>{raji ? <Row icon="chat" title={$t('app.own.raji', 'Help with food and rides')} sub={$t('app.own.raji_sub', 'Ask RAJI by voice or text')} onPress={() => navigation.navigate('ShopHelp', { from: 'own' })} /> : null}{week ? <Row icon="calendar" title={$t('app.own.week', 'My lunch week')} sub={$t('app.own.week_sub', 'Five lunches, with your limit')} onPress={() => navigation.navigate('LunchWeek')} /> : null}</Card> : null}{d ? <ShowMe show={show} /> : null}</>);
   if (!a) return page(ours, undefined, state ?? <LoadState empty={$t('app.own.gone', 'This app isn’t shown here now.')} />);
   const open = link?.kind === 'app_store' ? $t('app.own.open_ios', 'Open in the App Store') : has === false ? $t('app.own.install', 'Install {a}') : $t('app.own.open', 'Open {a}');
   const codes = PHONE === 'web' && !!(a.stores?.android || a.stores?.ios);
@@ -103,7 +104,7 @@ export function OwnApp({ route, navigation }: any) {
           : !codes ? <Text style={[{ color: C.ink }, gap]}>{PHONE === 'web' ? $t('app.own.no_web', 'No page for a computer yet. Open LoopVib on your phone.') : $t('app.own.no_link', 'No link for this phone yet.')}</Text> : null}
         {codes ? <Codes a={a} /> : null}</>}
     </Card>
-    {orders ? <><Coming a={a} n={added} again={text => run(async () => { await Clipboard.setStringAsync(text); show($t('app.own.p.copied', 'Copied. Paste it in the app.')); if ((await openOwnApp(a)) === 'none') show($t('app.own.no_open', 'It couldn’t be opened on this phone.'), 'err'); })} /><Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.own.orders', 'My orders and rides')} onPress={() => navigation.navigate('OneTap')} /></Card>{a.here ? <AddLink a={a} busy={busy} run={run} done={() => { setAdded(x => x + 1); show($t('app.own.added', 'Added to My orders')); }} /> : null}</> : null}
+    {orders ? <><Coming a={a} n={added} again={text => run(async () => { await Clipboard.setStringAsync(text); show($t('app.own.p.copied', 'Copied. Paste it in the app.')); if ((await openOwnApp(a)) === 'none') show($t('app.own.no_open', 'It couldn’t be opened on this phone.'), 'err'); })} /><Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="archive" title={$t('app.own.orders', 'My orders and rides')} onPress={() => navigation.navigate('OneTap')} /></Card>{a.here ? <AddLink a={a} busy={busy} run={run} done={() => { setAdded(x => x + 1); show($t('app.own.added', 'Added to My orders')); }} /> : null}</> : null}
     <Around a={a} navigation={navigation} />
     <Card style={gap}>
       {a.joined !== 'no' ? <Row title={a.joined === 'yes' ? $t('app.own.joined', 'Joined: its orders are in My orders') : $t('app.own.waiting', 'Waiting for your yes in {a}').replace('{a}', a.name)} right={<Chip label={$t('app.own.apart', 'Take apart')} onPress={apart} />} />

@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { vfs, vsp } from '../theme/tokens';
 import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { landing, pageFor } from '../lib/pushOpen';
 import { sideOpen } from '../lib/sides';
@@ -113,9 +114,9 @@ export function ChatBubble({ start }: { start?: string }) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  track: { flexDirection: 'row', width: '100%', maxWidth: 176, minWidth: 96, height: 40, borderRadius: 20, padding: 3, backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
-  on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 4 }, onT: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  off: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, offT: { fontWeight: '700', fontSize: 13, color: '#6B6785' },
-  badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  track: { flexDirection: 'row', width: '100%', maxWidth: 176, minWidth: 96, height: 40, borderRadius: 20, padding: vsp(3), backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
+  on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: vsp(4) }, onT: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
+  off: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(4) }, offT: { fontWeight: '700', fontSize: vfs(13), color: '#6B6785' },
+  badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: vfs(10), fontWeight: '700' },
   bubble: { position: 'absolute', right: 18, bottom: 112, zIndex: 50 }, bubbleIn: { width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', shadowColor: '#00B39B', shadowOpacity: 0.4, shadowRadius: 12, elevation: 8 },
 }));

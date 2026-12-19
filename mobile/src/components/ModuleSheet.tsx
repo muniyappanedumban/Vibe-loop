@@ -1,5 +1,6 @@
 // Round D home switcher (owner 19 Dec): hold the Glow/Hush switch and a sheet rises with every side, each on its own colour
 // with the Sun ring. A side shows only while its switch is on (Shop: shop, Lift: lift); nothing new is opened by this sheet.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,10 +37,10 @@ export function ModuleSheet({ open, here, onClose, onPick }: { open: boolean; he
 }
 const st = liveSheet(() => StyleSheet.create({
   dim: { flex: 1, backgroundColor: 'rgba(11,16,34,0.6)' },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: 18, maxWidth: 480, alignSelf: 'center', width: '94%' },
-  title: { fontSize: 17, fontWeight: '800', color: C.ink, marginBottom: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: 56 },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: vsp(18), maxWidth: 480, alignSelf: 'center', width: '94%' },
+  title: { fontSize: vfs(17), fontWeight: '800', color: C.ink, marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(8), minHeight: 56 },
   tile: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 15, fontWeight: '800', color: C.ink }, line: { fontSize: 12, color: C.inkSoft },
-  here: { backgroundColor: '#2F6BFF', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 }, hereT: { color: '#fff', fontSize: 11, fontWeight: '800' },
+  name: { fontSize: vfs(15), fontWeight: '800', color: C.ink }, line: { fontSize: vfs(12), color: C.inkSoft },
+  here: { backgroundColor: '#2F6BFF', borderRadius: 10, paddingHorizontal: vsp(8), paddingVertical: vsp(3) }, hereT: { color: '#fff', fontSize: vfs(11), fontWeight: '800' },
 }));

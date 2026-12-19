@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { MoreTools } from '../components/MoreTools';
 import { DeletedRow, LinksRow, NewPartsRow } from './MoreParts';
 import { hushShown } from '../lib/sides';
@@ -73,15 +74,15 @@ export function Emoji({ route }: any) {
   const m = sel ? VIBEMOJI[sel - 1] : null;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160, width: '100%', maxWidth: 720, alignSelf: 'center' }}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
+      <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: vsp(20) }} contentContainerStyle={{ gap: 8, paddingBottom: vsp(160), width: '100%', maxWidth: 720, alignSelf: 'center' }}
+        ListHeaderComponent={<View style={{ paddingHorizontal: vsp(20), paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
           <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: vfs(9), fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
-          <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Extras.search_1000_vibemoji", "Search 1000 VibeMoji")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: 15, color: C.ink }} /></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
+          <View style={s.search}><Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={$t("app.screens.Extras.search_1000_vibemoji", "Search 1000 VibeMoji")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontWeight: '600', fontSize: vfs(15), color: C.ink }} /></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: vsp(14) }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (
           <Mo motionKey="both.r72_shared_emoji_grid_category_jump" trigger={cat} style={s.cellWrap}><Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
@@ -176,7 +177,7 @@ export function Trust({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_plain", "Who sees you, blocking and comments")} /></Ev>
-        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={sparkOnHero(C.lime)} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={sparkOnHero(C.lime)} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
         <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
@@ -195,7 +196,7 @@ export function Trust({ navigation }: any) {
         </CollapsibleSection>
         <CollapsibleSection screen="Trust" id="accounts" index={1} title={$t("app.screens.Extras.accounts", "Accounts")}>
           {st.creators.slice(0, 4).map(c => (
-            <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
+            <Card key={c.id} style={{ marginBottom: 8, padding: vsp(10) }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
                 <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
                 <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
@@ -298,10 +299,10 @@ function AppearanceCard() {
         <Text style={[T.small, { marginTop: 8, marginBottom: 4 }]}>{$t("app.screens.Extras.motion_hush", "Hush")}</Text><Choices options={opts('chat')} value={fix(shown.chat)} onChange={(v: string) => pick('chat', v)} />
         {draft ? <View style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>{(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
-            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={mod === 'social' ? $t("app.screens.Extras.glow_preview", "Glow preview") : $t("app.screens.Extras.hush_preview", "Hush preview")}>
+            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: vsp(10), backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={mod === 'social' ? $t("app.screens.Extras.glow_preview", "Glow preview") : $t("app.screens.Extras.hush_preview", "Hush preview")}>
               <Text style={{ color: p.ink, fontWeight: '700' }}>{mod === 'social' ? 'Glow' : 'Hush'}</Text>
-              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>{$t("app.screens.Extras.hello_there", "Hello there")}</Text></View>
-              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
+              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: vsp(8), marginTop: 6 }}><Text style={{ color: p.ink, fontSize: vfs(12) }}>{$t("app.screens.Extras.hello_there", "Hello there")}</Text></View>
+              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: vsp(6), marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
             </View>); })}</View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             <Btn small title={$t("app.screens.Extras.apply_look", "Apply")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
@@ -468,18 +469,18 @@ function SignOutButton({ navigation }: any) {
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 
 const s = liveSheet(() => StyleSheet.create({
-  packHero: { borderRadius: 26, padding: 16, marginBottom: 14 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: 12 },
+  packHero: { borderRadius: 26, padding: vsp(16), marginBottom: 14 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(16), marginBottom: 12 },
   // The motion wrapper is the grid cell (it takes the column's width); the tile fills it. With the size on the tile alone the
   // wrapper shrank to nothing and every VibeMoji drew as a dot.
   cellWrap: { flex: 1, maxWidth: '20%' },
   cell: { width: '100%', aspectRatio: 1, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: 18, borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20 },
+  sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, backgroundColor: C.surface, borderRadius: 28, padding: vsp(18), borderWidth: 1, borderColor: C.line, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 20 },
   secIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
+  feat: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(10), borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 },
   fIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: 18 },
-  learnHero: { borderRadius: 26, padding: 20, marginBottom: S.lg },
+  trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: vsp(18) },
+  learnHero: { borderRadius: 26, padding: vsp(20), marginBottom: S.lg },
 }));
 
 /** Days in a row, ending today or yesterday (India time on the phone), with at least one Drop. */

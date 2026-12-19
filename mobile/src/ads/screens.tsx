@@ -1,4 +1,5 @@
 // Ads Manager app screens (read only in this version: nothing here saves, charges or sends).
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -38,9 +39,9 @@ function Kpi({ sky, label, value, sub }: { sky: Sky; label: string; value: strin
 }
 const C_HERO = ['#1a1470', '#2f6bff', '#ff6a4d'];      // the approved C look (owner 19 Dec): ink blue to a warm corner, same in light, dark and glass
 function Hero({ sky, label, value, sub }: { sky: Sky; label: string; value: string; sub?: string }) {
-  return <LinearGradient colors={C_HERO as any} locations={[0, 0.55, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 28, padding: sky.space.l, paddingVertical: 22, gap: 2, marginBottom: sky.space.md }}>
+  return <LinearGradient colors={C_HERO as any} locations={[0, 0.55, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 28, padding: sky.space.l, paddingVertical: vsp(22), gap: 2, marginBottom: sky.space.md }}>
     <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{label}</Text>
-    <Text style={[sky.type.title, { color: '#fff', fontSize: 40, letterSpacing: -1 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <Text style={[sky.type.title, { color: '#fff', fontSize: vfs(40), letterSpacing: -1 }]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     {sub ? <Text style={[sky.type.small, { color: sky.c.onAccent, opacity: 0.85 }]}>{sub}</Text> : null}</LinearGradient>;
 }
 function SpendBar({ sky, spent, budget }: { sky: Sky; spent: number; budget: number }) {
@@ -104,7 +105,7 @@ export function CampaignsScreen() {
       {rows.filter(c => inFilter(f, c.status)).map(c => (
         <Card key={c.id} onPress={() => setOpen(c.id)}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: sky.space.md }}>
-            <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: 16 }]} numberOfLines={1}>{c.name}</Text>
+            <Text style={[sky.type.label, { color: sky.c.ink, flex: 1, fontWeight: '700', fontSize: vfs(16) }]} numberOfLines={1}>{c.name}</Text>
             <StatusTag status={statusOf(c)} />
           </View>
           <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2 }]} numberOfLines={1}>{c.objective}</Text>
@@ -149,7 +150,7 @@ export function BillingScreen() {
       {invoices.err ? <Notice text={invoices.err} /> : null}
       {invoices.data && invoices.data.length === 0 ? <Notice text="No invoices yet." /> : null}
       {invoices.data?.length ? <Card>{invoices.data.map((i, n) => (
-        <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderTopColor: sky.c.line }}>
+        <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, paddingVertical: vsp(10), borderTopWidth: n ? 1 : 0, borderTopColor: sky.c.line }}>
           <View style={{ flex: 1 }}><Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]} numberOfLines={1}>Invoice {i.number}</Text>
             <Text style={[sky.type.small, { color: sky.c.inkSoft }]}>{i.month} · GST included</Text></View>
           <Text style={[sky.type.label, { color: sky.c.ink, fontWeight: '700' }]}>{rupees(i.gross)}</Text>

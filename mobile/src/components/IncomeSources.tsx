@@ -1,5 +1,6 @@
 // Income by source on the income page (screens/Earn.tsx, features.incomePage, OFF; addresses: .coord/INCOME_API.md, backend/app/income.py). First one total and the list; a tap opens the rest.
 // A source that is OFF isn't in the server's list, so it isn't here. An estimate is never added to the total.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -31,7 +32,7 @@ export function IncomeSources({ navigation, show }: P) {
     <View style={row}>{(['day', 'week', 'month', 'year'] as const).map(p => <Chip key={p} label={p === 'day' ? $t(K + 'day', 'Day') : p === 'week' ? $t(K + 'week', 'Week') : p === 'month' ? $t(K + 'month', 'Month') : $t(K + 'year', 'Year')} active={p === period} onPress={() => { setPeriod(p); setAt(today()); }} />)}</View>
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <Card style={{ marginTop: S.sm }}>
       <Text style={T.small}>{d.from === d.to ? dayOf(d.from) : `${dayOf(d.from)} – ${dayOf(d.to)}`}</Text>
-      <Text style={{ color: C.ink, fontWeight: '800', fontSize: 32 }} accessibilityLabel={$t(K + 'total_is', 'Income {sum}').replace('{sum}', rupees(final(d.total)))}>{rupees(final(d.total))}</Text>
+      <Text style={{ color: C.ink, fontWeight: '800', fontSize: vfs(32) }} accessibilityLabel={$t(K + 'total_is', 'Income {sum}').replace('{sum}', rupees(final(d.total)))}>{rupees(final(d.total))}</Text>
       {d.total.estimated ? <Text style={T.small}>{$t(K + 'plus_est', 'Plus about {sum} estimated. It counts only after the check.').replace('{sum}', rupees(d.total.estimated))}</Text> : null}
       <View style={[row, { marginTop: S.sm }]}><Btn small kind="ghost" title={$t(K + 'before', 'Before')} onPress={() => setAt(move(at, period, -1))} /><Btn small kind="ghost" title={$t(K + 'after', 'After')} disabled={next > today()} onPress={() => setAt(next)} /></View>
       {!d.eligible ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'not_yet', 'Views don’t earn for you yet.')} {(d.whyNot ?? []).join(' ')}</Text> : null}
@@ -48,7 +49,7 @@ export function IncomeSources({ navigation, show }: P) {
   </Section>;
 }
 
-const Pair = ({ a, b }: { a: string; b: string }) => <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 4 }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{b}</Text></View>;
+const Pair = ({ a, b }: { a: string; b: string }) => <View style={{ flexDirection: 'row', gap: 12, paddingVertical: vsp(4) }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{b}</Text></View>;
 
 /** Every view that didn't count, with the reason in words. */
 function Why({ v }: { v: Views }) {

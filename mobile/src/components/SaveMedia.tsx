@@ -1,5 +1,6 @@
 // A Drop's menu: save its photo or video, and the author's "others may save this" (features.mediaDownloads, OFF; server media_rights.py).
 // What the server wouldn't hand over isn't offered.
+import { vsp } from '../theme/tokens';
 import { saveUrlToGallery } from '../lib/gallery';
 import { downloads } from '../lib/downloads';
 import { t as $t, useSwitch } from '../lib/config';
@@ -42,7 +43,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
   // R179: a copy inside the app, to watch without internet (Library > Downloads); the runner asks the server again for the author's setting
   const keep = () => { downloads.resume(); downloads.add(`${postId}:${it.item}`, `${video ? $t("app.components.SaveMedia.video", "Video") : $t("app.components.SaveMedia.photo", "Photo")} ${it.item + 1}, ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.${video ? 'mp4' : 'jpg'}`, video ? 'video' : 'image'); setKept(true); };
   const it = o.items[at] ?? o.items[0]; const video = it?.kind === 'video';
-  const row = (label: string, go: () => void, sw?: boolean) => <Pressable key={label} disabled={busy} onPress={go} accessibilityRole={sw === undefined ? 'button' : 'switch'} accessibilityState={sw === undefined ? { disabled: busy } : { checked: sw, disabled: busy }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: 11, minHeight: 44, opacity: busy ? 0.6 : 1 }}>
+  const row = (label: string, go: () => void, sw?: boolean) => <Pressable key={label} disabled={busy} onPress={go} accessibilityRole={sw === undefined ? 'button' : 'switch'} accessibilityState={sw === undefined ? { disabled: busy } : { checked: sw, disabled: busy }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: vsp(11), minHeight: 44, opacity: busy ? 0.6 : 1 }}>
     <Icon name="download" size={16} color={C.ink} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }}>{label}</Text>{sw === undefined ? null : <Text style={T.small}>{sw ? $t("app.components.SaveMedia.on", "On") : $t("app.components.SaveMedia.off", "Off")}</Text>}</Pressable>;
   return <>
     {o.items.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, paddingHorizontal: S.md, paddingTop: S.sm }}>{o.items.map((x, i) => <Chip key={x.item} label={`${x.kind === 'video' ? $t("app.components.SaveMedia.video", "Video") : $t("app.components.SaveMedia.photo", "Photo")} ${x.item + 1}`} active={i === at} onPress={() => setAt(i)} />)}</View> : null}

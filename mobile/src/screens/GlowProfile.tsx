@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { StoryCommentsChoice } from '../components/StoryMore';
 import { OffNote } from '../components/OffNote';
 import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
@@ -21,7 +22,7 @@ function Grid({ items }: { items: Tile[] }) {
   const nav = useNavigation<any>();
   return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
     {items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1 }}>
-      <Card style={{ flex: 1, padding: 6 }}>
+      <Card style={{ flex: 1, padding: vsp(6) }}>
         <Text style={T.small} numberOfLines={4}>{p.text || p.kind}</Text>
         {p.scheduled ? <Text style={T.small}>{$t("app.screens.GlowProfile.scheduled", "Scheduled")}</Text> : p.pinned ? <Text style={T.small}>{$t("app.screens.GlowProfile.pinned", "Pinned")}</Text> : null}
       </Card></Pressable>)}

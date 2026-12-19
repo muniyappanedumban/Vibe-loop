@@ -1,5 +1,6 @@
 // My Day (features.myDay, OFF): one page in Tools. Today's numbers, then the parts this person may use, six first and the rest behind More.
 // Also the activity view (day, week, month). The numbers come from this phone's own store and are never sent.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -54,7 +55,7 @@ export function MyDay({ navigation }: any) {
     <Header title={$t(K + 'title', 'My Day')} sub={$t(K + 'sub', 'Your health notes stay on this phone')} />
     {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <><LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} />{Object.values(g.d.parts).some(p => p.on && p.why === 'age') ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
-      <Card style={[gap, { paddingVertical: 4 }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
+      <Card style={[gap, { paddingVertical: vsp(4) }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
       {parts.length > 6 ? <Btn kind="ghost" style={gap} title={all ? $t(K + 'fewer', 'Show fewer') : $t(K + 'more', 'More')} onPress={() => setAll(!all)} /> : null}
       <Card style={gap}><Text style={T.body}>{$t(K + 'kept', 'We never see your steps, food, sleep or mood.')}</Text>
         {ask ? <><Text style={[T.body, { marginTop: S.sm }]} accessibilityLiveRegion="polite">{$t(K + 'delete_sure', 'Everything you noted in My Day is deleted from this phone. There is no other copy.')}</Text>
@@ -67,7 +68,7 @@ export function MyDay({ navigation }: any) {
 /** Home: one row to My Day, only when the admin pinned it there. */
 export function MyDayPin({ navigation }: any) {
   const on = useSwitch('myDay'), uid = useSession(s => s.activeId); const g = useGet<MyDayInfo & { pinHome?: boolean }>(on && uid ? '/me/myday' : null);
-  return on && g.d?.pinHome ? <Card style={{ paddingVertical: 4, marginTop: S.sm }}><Row icon="calendar" title={$t(K + 'title', 'My Day')} sub={$t(K + 'pin', 'Today’s steps, food and reminders')} onPress={() => navigation.navigate('MyDay')} /></Card> : null;
+  return on && g.d?.pinHome ? <Card style={{ paddingVertical: vsp(4), marginTop: S.sm }}><Row icon="calendar" title={$t(K + 'title', 'My Day')} sub={$t(K + 'pin', 'Today’s steps, food and reminders')} onPress={() => navigation.navigate('MyDay')} /></Card> : null;
 }
 
 function useDays(last: string, count: number) {

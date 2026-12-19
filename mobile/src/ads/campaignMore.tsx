@@ -1,4 +1,5 @@
 // One campaign, the parts the website had alone (features.adsSamePages, OFF): behind "More" on the campaign page, each with its own switch of the website. Nothing is asked of the server before it is opened.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -16,7 +17,7 @@ function useGet<X>(url: string | null) {
   useEffect(() => { setErr(null); if (!url) return; let live = true; call<X>('GET', url).then(x => { if (live) setD(x); }, e => { if (live) setErr(said(e)); }); return () => { live = false; }; }, [url, n]);
   return { d, err, again: () => setN(x => x + 1) };
 }
-const Line = ({ a, b }: { a: string; b: string }) => <View accessible accessibilityLabel={`${a}: ${b}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: 4 }}><Text style={[T.body, { flexShrink: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
+const Line = ({ a, b }: { a: string; b: string }) => <View accessible accessibilityLabel={`${a}: ${b}`} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(4) }}><Text style={[T.body, { flexShrink: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
 const Part = ({ title, children }: { title: string; children: React.ReactNode }) => <Card style={{ marginTop: S.md }}><Text style={T.h3}>{title}</Text><View style={{ marginTop: S.xs }}>{children}</View></Card>;
 const Wait = ({ q }: { q: { err: string | null; again: () => void } }) => <LoadState loading={!q.err} err={q.err} onRetry={q.again} />;
 
@@ -53,7 +54,7 @@ function AppealPart({ id }: { id: string }) {
 function History({ id }: { id: string }) {
   const q = useGet<Step[]>(`${path(id)}/versions`);
   const name: Record<string, string> = { name: $t(K + 'f_name', 'name'), objective: $t(K + 'f_goal', 'goal'), pricing: $t(K + 'f_price', 'kind of price'), budget: $t(K + 'f_budget', 'budget'), dailyCap: $t(K + 'f_daily', 'most in a day'), startAt: $t(K + 'f_start', 'start'), endAt: $t(K + 'f_end', 'end'), targeting: $t(K + 'f_people', 'people and places'), placements: $t(K + 'f_where', 'where it shows'), creative: $t(K + 'f_ad', 'the ad') };
-  return <Part title={$t(K + 'history', 'What changed')}>{!q.d ? <Wait q={q} /> : !q.d.length ? <Text style={T.small}>{$t(K + 'no_history', 'Nothing has changed yet.')}</Text> : changesOf(q.d).slice(0, 20).map((v, i) => <View key={i} style={{ paddingVertical: 6 }}>
+  return <Part title={$t(K + 'history', 'What changed')}>{!q.d ? <Wait q={q} /> : !q.d.length ? <Text style={T.small}>{$t(K + 'no_history', 'Nothing has changed yet.')}</Text> : changesOf(q.d).slice(0, 20).map((v, i) => <View key={i} style={{ paddingVertical: vsp(6) }}>
     <Text style={T.body}>{v.action.replace(/_/g, ' ').replace(/^./, x => x.toUpperCase())}{v.changed?.length ? `: ${v.changed.map(k => name[k] ?? k).join(', ')}` : ''}</Text>
     <Text style={T.small}>{v.by}, {new Date(v.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}{v.note ? `. ${v.note}` : ''}</Text></View>)}</Part>;
 }

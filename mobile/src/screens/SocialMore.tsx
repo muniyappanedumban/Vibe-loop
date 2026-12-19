@@ -1,5 +1,6 @@
 // Six features people know from other apps (owner's yes, 16 Dec). Every switch is OFF and each person may switch each off. Server: social_more.py.
 // Here: videos for two friends, quiet time from strangers, posts behind a secret code, stickers from a photo, pictures on poll choices.
+import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -106,9 +107,9 @@ export function PhotoStickers({ onSend }: { onSend: (url: string) => void }) {
   return <View style={{ marginBottom: S.md }}>
     {made ? <View style={{ alignItems: 'center', marginBottom: S.sm }}><Image source={{ uri: abs(made.show) }} style={{ width: 160, height: 160 }} resizeMode="contain" accessibilityLabel={$t('app.screens.SocialMore.your_sticker', "Your new sticker")} />
       <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.screens.SocialMore.send', "Send")} icon="send" onPress={() => { onSend(made.url); setMade(null); }} /><Btn small kind="ghost" title={$t('app.screens.SocialMore.remove', "Remove")} onPress={() => drop(made)} /></View></View> : null}
-    {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
+    {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: vsp(10) }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.send_sticker', "Send this photo sticker")} onPress={() => onSend(x.url)}><Image source={{ uri: abs(x.show) }} style={{ width: 76, height: 76 }} resizeMode="contain" /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: 8 }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: vsp(8) }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}
     <Btn small kind="ghost" icon="image" title={busy ? $t('app.screens.SocialMore.cutting', "Cutting it out…") : $t('app.screens.SocialMore.from_photo', "Make one from a photo")} disabled={busy} onPress={make} />
     {said ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{said}</Text> : null}
   </View>;

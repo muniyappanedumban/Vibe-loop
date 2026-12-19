@@ -1,5 +1,6 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
 // Real places only (open map data). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
+import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -25,7 +26,7 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
   const c = light ? '#fff' : C.violet;
   return <Pressable onPress={() => navigation.navigate('TravelPlace', { post: p.id, name: p.place })} accessibilityRole="button" accessibilityLabel={`About ${p.place} and what is near`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: light ? 0 : 14, marginTop: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.sm, backgroundColor: light ? 'rgba(0,0,0,0.4)' : C.violet + '12' }}>
-    <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: 13 }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
+    <Icon name="pin" size={16} color={c} /><Text style={{ flex: 1, color: light ? '#fff' : C.ink, fontWeight: '700' }} numberOfLines={1}>{p.place}</Text><Text style={{ color: c, fontWeight: '700', fontSize: vfs(13) }}>{$t("app.screens.Travel.what_s_near", "What’s near")}</Text><Icon name="chevron" size={14} color={c} /></Pressable>;
 }
 
 export function TravelPlace({ navigation, route }: any) {
@@ -63,13 +64,13 @@ export function Item({ i, icon, tint, last, extra }: { i: TravelItem; icon: Icon
   const [open, setOpen] = useState(false);
   return <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
     <Row icon={icon} tint={tint} title={i.name} sub={[word(i.kind), far(i.km)].filter(Boolean).join(', ')} onPress={() => setOpen(!open)} />
-    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink>{extra}</View> : null}
+    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: vsp(6) }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink>{extra}</View> : null}
   </View>;
 }
 const Facts = ({ i }: { i: { hours?: string; phone?: string; site?: string } }) => <>
   {i.hours ? <Text style={T.small}>{i.hours}</Text> : null}
-  {i.phone ? <TextLink on={() => Linking.openURL(`tel:${i.phone!.replace(/[^+\d]/g, '')}`)} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }}>{i.phone}</TextLink> : null}
-  {i.site ? <TextLink on={() => openLinkSafely(i.site!)} style={{ color: C.violet, fontWeight: '700', paddingVertical: 6 }} lines={1}>{i.site.replace(/^https?:\/\/(www\.)?/, '')}</TextLink> : null}</>;
+  {i.phone ? <TextLink on={() => Linking.openURL(`tel:${i.phone!.replace(/[^+\d]/g, '')}`)} style={{ color: C.violet, fontWeight: '700', paddingVertical: vsp(6) }}>{i.phone}</TextLink> : null}
+  {i.site ? <TextLink on={() => openLinkSafely(i.site!)} style={{ color: C.violet, fontWeight: '700', paddingVertical: vsp(6) }} lines={1}>{i.site.replace(/^https?:\/\/(www\.)?/, '')}</TextLink> : null}</>;
 /** Where things lie around the place. Drawn here: no map company learns what somebody looks at. */
 function Sketch({ at, parts }: { at: { lat: number; lng: number }; parts: TravelView['parts'] }) {
   const all = parts.flatMap(p => p.items.map(i => ({ ...i, tint: TINT[p.key] }))); const dots = spread(at.lat, at.lng, all); const max = Math.max(...all.map(i => i.km ?? 0));

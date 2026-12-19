@@ -1,4 +1,5 @@
 // Owner 16 Dec (yes to the features page): small additions to Hush, each behind its own switch (OFF). Servers: chat_story_extras.py, photo_paper_extras.py.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
@@ -33,11 +34,11 @@ export function PlayOnceRow({ value, onChange }: { value: boolean; onChange: (v:
 }
 /** The page that plays it: it is spent when this opens, so it says so and waits for the tap on play. */
 export function PlayOnce({ uri, sec, onClose }: { uri: string; sec?: number; onClose: () => void }) {
-  return <View style={{ flex: 1, backgroundColor: '#0A0C18', alignItems: 'center', justifyContent: 'center', gap: 18, padding: 28 }}>
+  return <View style={{ flex: 1, backgroundColor: '#0A0C18', alignItems: 'center', justifyContent: 'center', gap: 18, padding: vsp(28) }}>
     <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="mic" size={34} color="#fff" /></View>
-    <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700' }} accessibilityRole="header">{$t("app.chat.PaperAndMore.plays_once", "This message plays once")}</Text>
+    <Text style={{ color: '#fff', fontSize: vfs(20), fontWeight: '700' }} accessibilityRole="header">{$t("app.chat.PaperAndMore.plays_once", "This message plays once")}</Text>
     <Text style={{ color: 'rgba(255,255,255,.75)', textAlign: 'center' }}>{$t("app.chat.PaperAndMore.plays_once_why", "When you close this page, it is gone.")}</Text>
-    <View style={{ backgroundColor: 'rgba(255,255,255,.12)', borderRadius: 18, padding: 14 }}><VoicePlayer uri={uri} me durationSec={sec} /></View>
+    <View style={{ backgroundColor: 'rgba(255,255,255,.12)', borderRadius: 18, padding: vsp(14) }}><VoicePlayer uri={uri} me durationSec={sec} /></View>
     <CBtn title={$t("app.chat.PaperAndMore.done", "Done")} onPress={onClose} /></View>;
 }
 
@@ -54,9 +55,9 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
   const change = (l: Look) => job($t("app.chat.PaperAndMore.changing", "Changing the pages…"), async () => { setLook(l); const out: Page[] = []; for (const p of pages) out.push(p.look === l ? p : await scan(p.photo, l)); setPages(out); });
   const send = () => job($t("app.chat.PaperAndMore.making", "Making the PDF…"), async () => { const f = await call<any>('POST', '/paper/pdf', { pages: pages.map(p => p.url), photos: pages.map(p => p.photo), name: name.trim() }); await onSend(f); onClose(); });
   return <MoModal visible={open} animationType="slide" onRequestClose={busy ? () => {} : onClose} statusBarTranslucent><View style={{ flex: 1, backgroundColor: CC.bg, paddingTop: ins.top + 8 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 }}><Text style={[ct.h1, { flex: 1 }]} accessibilityRole="header">{$t("app.chat.PaperAndMore.scan", "Scan a paper")}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: vsp(16), gap: 10 }}><Text style={[ct.h1, { flex: 1 }]} accessibilityRole="header">{$t("app.chat.PaperAndMore.scan", "Scan a paper")}</Text>
       <Pressable onPress={onClose} disabled={!!busy} accessibilityRole="button" accessibilityLabel={$t("app.chat.PaperAndMore.close", "Close")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="close" size={22} color={CC.ink} /></Pressable></View>
-    <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 30, gap: 12 }} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={{ padding: vsp(16), paddingBottom: ins.bottom + 30, gap: 12 }} keyboardShouldPersistTaps="handled">
       {!pages.length ? <CCard><Text style={ct.h3}>{$t("app.chat.PaperAndMore.scan_how", "Put the paper on a dark table and take a photo of all of it.")}</Text><Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.PaperAndMore.scan_what", "We straighten it, clean it and make one PDF. You see every page before anything is sent.")}</Text></CCard> : <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{pages.map((p, i) => <View key={p.url} style={{ width: '47%' }}>
           <Image source={{ uri: showUrl(p.view) ?? undefined }} resizeMode="contain" accessibilityLabel={`${$t("app.chat.PaperAndMore.page", "Page")} ${i + 1}`} style={{ width: '100%', aspectRatio: 0.72, borderRadius: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: CC.line }} />
@@ -76,7 +77,7 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
 export function MovingAsk({ file, onDone }: { file: PickedMedia | null; onDone: (f: PickedMedia | null) => void }) {
   const ins = useSafeAreaInsets(); const [on, setOn] = useState(true); const [sound, setSound] = useState(false); useEffect(() => { setOn(true); setSound(false); }, [file?.uri]);
   return <MoModal visible={!!file} transparent animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,.45)' }}>
-    <View accessibilityViewIsModal style={{ backgroundColor: CC.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingBottom: ins.bottom + 18, gap: 10 }}>
+    <View accessibilityViewIsModal style={{ backgroundColor: CC.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: vsp(18), paddingBottom: ins.bottom + 18, gap: 10 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.PaperAndMore.this_moves", "This photo can move")}</Text>
       {file ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: 220, borderRadius: 16 }} resizeMode="cover" /> : null}
       <CToggleRow value={on} onChange={setOn} label={$t("app.chat.PaperAndMore.moving", "Moving photo")} />
