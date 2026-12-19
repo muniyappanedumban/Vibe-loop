@@ -75,6 +75,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopDoorPhoto": ("Photo at the door", "Proof of delivery: when the admin rule says so, the delivery person must take the door photo before the code closes the order.", "Ways to buy"),
     "shopReturns": ("Returns without a fault", "Changed my mind or wrong size: within the product's return days, never for a product without return.", "Ways to buy"),
     "shopHubs": ("Quick-delivery hubs", "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs.", "Who sells"),
+    "shopSuppliers": ("Suppliers and stock orders", "A store keeps its suppliers, orders stock from them and counts what came in.", "Who sells"),
+    "shopReturnPickup": ("Return pickup and restock", "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine.", "Ways to buy"),
     "shopGifts": ("Gift cards", "Buy shop credit for yourself or send it to someone. It pays shop orders.", "Ways to buy"),
     "parcelProof": ("Parcel proof", "A pick-up code, photos at pick-up and at the door, and who took it.", "Ways to deliver"),
     "parcelSize": ("Parcel size and value", "Declared value, things that can't be sent, and the admin's price per size.", "Ways to deliver"),

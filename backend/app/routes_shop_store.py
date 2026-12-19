@@ -355,7 +355,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
         out |= for_store(db, me, o, p, s)
         out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "ifMissing": (p.quote or {}).get("ifMissing"), "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
-                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
+                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, "back": _back(db, r.id), **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
     return out
 
 @router.get("/shop/stores/{sid}/orders")
@@ -411,4 +411,8 @@ def answer(sid: str, pid: str, rid: str, b: AnswerIn, u: M.User = Depends(WRITE)
     r.state, r.answer = "agreed" if b.agree else "refused", b.text.strip(); audit(db, u.handle, "shop.problem", f"{rid} {r.state}"); B.tell(db, o.buyer_id, "The store answered your report", f"{o.number}: {b.text.strip()}", "ShopOrder", o.id)
     for f in ON_PROBLEM: f(db, o, p, r)
     db.flush(); out = part_json(db, o, p, s, u, True); db.commit(); return out
+def _back(db: Session, rid: str):
+    from .shop_supply import return_of
+    return return_of(db, rid)
+
 ON_PROBLEM: list = []      # vibeloop5: f(db, order, part, problem) after a yes or no, in the same transaction
