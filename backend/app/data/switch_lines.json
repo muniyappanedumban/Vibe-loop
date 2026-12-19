@@ -4259,5 +4259,9 @@
   "searchMore": {
     "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
     "name": "Search: helpers and my orders"
+  },
+  "rajiHush": {
+    "line": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards. It says when nothing is found.",
+    "name": "RAJI: Find inside Hush"
   }
 }
