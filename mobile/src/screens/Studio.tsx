@@ -1,4 +1,5 @@
 import { vfs } from '../theme/tokens';
+import { TourSpot } from '../components/Tour';
 import { MovingChoice } from '../components/StoryMore';
 import { QuizPick } from './MoreParts'; import { quizBody } from '../lib/moreParts';
 import { confirm } from '../lib/dialog';
@@ -642,13 +643,13 @@ export function NewPost({ navigation, route }: any) {
         </Card> : null}
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{$t("app.screens.Studio.who_sees_it", "WHO SEES IT")}</Text>
-        <Mo motionKey="glow.r72_create_make_audience_switch_slide" trigger={audience}><View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
+        <TourSpot id={mode === 'story' ? 'blinks.who' : 'glow.who'}><Mo motionKey="glow.r72_create_make_audience_switch_slide" trigger={audience}><View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
           <Chip icon="globe" label={simple ? $t("app.screens.Studio.everyone", "Everyone") : mode === 'story' ? 'Public' : 'Glow + website'} active={audience === 'public'} onPress={() => choose('public')} />
           <Chip icon="heart" label={simple ? $t("app.screens.Studio.close_friends", "Close friends") : $t("app.screens.Studio.circle_only", "Circle only")} active={audience === 'circle'} onPress={() => choose('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label={simple ? $t("app.screens.Studio.only_me", "Only me") : $t("app.screens.Studio.quiet_share", "Quiet share")} active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
           {(chosenOk || audience === 'chosen') && !chainOf ? <Chip icon="user" label={`${$t("app.screens.Studio.chosen", "Chosen people")}${chosen.people.length ? ` (${chosen.people.length})` : ''}`} active={audience === 'chosen'} onPress={() => choose('chosen')} /> : null}
           {mode !== 'story' && membersOk ? <Chip icon="star" label={$t("app.r105.members", "Members")} active={audience === 'members'} onPress={() => choose('members')} /> : null}
-        </View></Mo>
+        </View></Mo></TourSpot>
         {simple && audience === 'public' && mode !== 'story' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Studio.everyone_why", "Anyone in LoopVib and on the LoopVib website can see it.")}</Text> : null}
         {tryOk ? <TrialToggle value={trial} onChange={setTrial} /> : null}
         {audience === 'chosen' ? <ChosenPicker value={chosen} onChange={setChosen} /> : null}
