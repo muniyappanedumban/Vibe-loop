@@ -18,6 +18,7 @@ import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStor
 import { ShopOpening } from '../../shop/ShopOpening';
 import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
 import { cut } from '../../shop/bannerRules';
+import { WarmHeader, WarmTiles, useWarm } from '../../components/WarmLook';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -35,16 +36,19 @@ export function ShopHome({ navigation }: any) {
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'), parcel = useSwitch('shopParcels'); const raji = rajiPart && rajiOn;
   const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
-  const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false;
+  const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
   return <ShopPage wide onRefresh={load}>
     <ShopOpening coming={d?.counts.coming} />
+    {warm ? <WarmHeader kind="shop" label={$t('app.shop.vibe', 'VIBE STORE')} title={$t('app.warm.shop_title', 'Everything you need, near you')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : $t('app.shop.vibe_1', 'What you see is what you pay.')} right={<CartButton navigation={navigation} />}>
+      <SearchBox value={q} onChange={setQ} onGo={go} /></WarmHeader> : <>
     <Header title={$t('app.shop.vibe', 'VIBE STORE')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.shop.vibe_1', 'What you see is what you pay.')} {$t('app.shop.vibe_2', 'Everything you need. Every store. One VIBE.')}</Text>
-    <SearchBox value={q} onChange={setQ} onGo={go} />
+    <SearchBox value={q} onChange={setQ} onGo={go} /></>}
     {picture ? null : <OpeningBanner pin={d?.address?.pin} />}<ShopBanners page="home" pin={d?.address?.pin} />
     {state}
     {d ? <>
+      {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
       <Card style={{ paddingVertical: 4 }}>
         <Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} />
         <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
@@ -57,7 +61,7 @@ export function ShopHome({ navigation }: any) {
         {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
         {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
       </Card>
-      {!simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
+      {warm ? null : !simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
         : <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="library" title={$t("app.screens.shop.Find.all_kinds_of_products", "All kinds of products")} onPress={() => navigation.navigate('ShopKinds')} /></Card>}
       {near && d.near.length ? <><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.lg, marginBottom: S.sm }}><Text style={[head(), { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>{$t("app.screens.shop.Find.near_you", "Near you")}</Text><Chip label={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} onPress={() => navigation.navigate('ShopNear')} /></View><Products items={d.near} navigation={navigation} row={simple ? 1 : 2} /></> : null}
       {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: 4 }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}

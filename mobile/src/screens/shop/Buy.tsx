@@ -12,13 +12,15 @@ import { When } from '../MyPlans';
 import { cartStop, nextQty, openPay, PIN, wayStop } from '../../shop/rules';
 import { shop, usePart, useShop } from '../../shop/api';
 import type { Cart, Line, Order, Pay } from '../../shop/types';
+import { MoreForLess, useWarm } from '../../components/WarmLook';
 import { bold, Costs, failed, gap, head, keepCart, Pic, putLine, rupees, ShopPage, useLoad, useSoft, wrap } from './bits';
 
 const stopText = (c: Cart): string | null => ({ empty: $t('app.shop.stop_empty', 'Your cart is empty.'), line: $t('app.shop.stop_line', 'One product can’t be ordered as it is. Change it or take it out.'), limit: $t('app.shop.stop_limit', 'This order is too small, too big or too far. See the note at the shop.'), sum: $t('app.shop.stop_sum', 'The total isn’t right. Pull down to load it again.') } as const)[cartStop(c) ?? 'empty'];
 /** What the shop's limits say about this part, or how much more brings a cheaper delivery. */
 function PartNote({ p }: { p: Cart['parts'][number] }) {
-  const l = p.limit; const amt = (n?: number) => inr(n ?? 0);
+  const l = p.limit; const amt = (n?: number) => inr(n ?? 0); const warm = useWarm();
   if (l) return <Text accessibilityLiveRegion="polite" style={{ color: C.danger, marginTop: 6 }}>{l.why === 'least' ? $t('app.shop.limit_least', 'Orders start at {a} here. Add {m} more.').replace('{a}', amt(l.amount)).replace('{m}', amt(l.more)) : l.why === 'most' ? $t('app.shop.limit_most', 'One order can be {a} at most here. Take something out.').replace('{a}', amt(l.amount)) : $t('app.shop.limit_far', 'This shop delivers up to {k} km. Collect it, or choose another address.').replace('{k}', String((l.metres ?? 0) / 1000))}</Text>;
+  if (warm && p.next) return <MoreForLess more={p.next.more} free={p.next.fee === 0} have={p.lines.reduce((n, x) => n + x.price * x.qty, 0)} />;
   return p.next ? <Text style={[T.small, { marginTop: 6 }]}>{p.next.fee === 0 ? $t('app.shop.more_free', 'Add {m} more and delivery is free.').replace('{m}', amt(p.next.more)) : $t('app.shop.more_less', 'Add {m} more and delivery is {f}.').replace('{m}', amt(p.next.more)).replace('{f}', amt(p.next.fee))}</Text> : null;
 }
 function LineRow({ l, busy, onQty, onOpen }: { l: Line; busy: boolean; onQty: (n: number) => void; onOpen: () => void }) {
