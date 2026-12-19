@@ -34,6 +34,7 @@ import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { A11yDesk } from './pages/A11yDesk';
+import { PlaceLaunch } from './pages/PlaceLaunch';
 import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
@@ -305,6 +306,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
   ['a11y', 'Accessibility'],
+  ['placelaunch', 'City and state launch'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
   ['simpleplaces', 'Simple app: Home and Tools'],
@@ -441,6 +443,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   launch: 'config.read',
   switchdesk: 'config.read',
   a11y: 'config.read',
+  placelaunch: 'config.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
@@ -3272,6 +3275,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   launch: LaunchControl,
   switchdesk: SwitchDesk,
   a11y: A11yDesk,
+  placelaunch: PlaceLaunch,
   settingstools: SettingsTools,
   enterprise: Enterprise,
   simpleplaces: () => <><SimplePlaces /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,
