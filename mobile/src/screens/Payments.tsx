@@ -80,6 +80,8 @@ export function PaymentResult({ route, navigation }: any) {
     try { const r = await call<{ payUrl: string; testMode: boolean }>('POST', `/me/orders/${encodeURIComponent(id)}/retry`); tries.current = 0; Linking.openURL(r.payUrl); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const upiOn = useConfig(c => (c.cfg.features as any).upiIntent === true);   // owner 19 Dec: open the person's own UPI app; OFF by default
+  const openUpi = async () => { setBusy(true); try { const r = await call<{ intent: string }>('GET', `/me/orders/${encodeURIComponent(id)}/upi`); tries.current = 0; await Linking.openURL(r.intent); } catch (e: any) { show(e?.message ?? 'No UPI app could open this', 'err'); } finally { setBusy(false); } };
   const raji = useConfig(c => sectionOn('RajiAsk', c.cfg.features as any) && (c.cfg.features as any).rajiAsk === true && (c.cfg.features as any).rji === true);
   const proforma = useConfig(c => (c.cfg.features as any).proformaInvoice === true), receiptPdf = useConfig(c => (c.cfg.features as any).invoicePdf === true);
   const openPdf = async () => { setBusy(true); try { await Linking.openURL((await call<{ url: string }>('POST', `/me/invoices/${encodeURIComponent(id)}/link`)).url); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -107,6 +109,7 @@ export function PaymentResult({ route, navigation }: any) {
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.nothing_was_charged_for_this_attempt_if_", "Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.")}</Text> : null}
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>
+        {upiOn && o.status === 'pending' && o.canRetry ? <Btn kind="prism" title={$t('app.screens.Payments.open_upi', 'Open my UPI app')} disabled={busy} onPress={openUpi} /> : null}
         {seeIt ? <Btn kind={o.status === 'paid' ? 'prism' : 'ghost'} title={$t('app.screens.Payments.see_order', 'See your order')} onPress={() => navigation.navigate(o.open!.route, o.open!.params)} /> : null}
         {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
         {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}

@@ -40,13 +40,16 @@ def upi(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 # ---------------------------------------------------------------- RAJI (vibeloop10, Hush x RAJI): RAJI prepares the card, the person's yes opens their UPI app
 def _look(db: Session, u: M.User, p: dict) -> dict:
     from .routes_my_orders import own
+    from .raji_commerce_switches import raji_need
+    raji_need(db, u, "rajiUpiOpen")   # RAJI's step needs both upiIntent (checked in upi) and vl9's rajiUpiOpen
     o = own(db, u, str(p.get("orderId") or ""))
     if o.status != "created": raise HTTPException(409, "This payment can't be paid now")
     return {"words": f"Open your UPI app to pay ₹{o.amount / 100:,.2f}. You approve it there with your own PIN.", "where": "Your UPI app", "costPaise": o.amount}
 
 def _run(db: Session, u: M.User, p: dict) -> str:
     """Only prepares the link; the app opens it. Paid comes from the gateway's check, never from here."""
-    x = upi(str(p.get("orderId") or ""), u, db); return f"Your UPI app link is ready: {x['intent']}"
+    from .raji_commerce_switches import raji_need
+    raji_need(db, u, "rajiUpiOpen"); x = upi(str(p.get("orderId") or ""), u, db); return f"Your UPI app link is ready: {x['intent']}"
 
 try:
     from .raji_yes import register as _reg
