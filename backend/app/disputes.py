@@ -132,6 +132,8 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         from .routes_earn import on_membership_back; on_membership_back(db, o)
         if o.kind == "myday" and back + d["amount"] >= o.amount:
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)
+        if o.kind == "shop_order":
+            from .shop_pay import chargeback_lost; d["bornBy"] = chargeback_lost(db, o, d["amount"], d["id"])
         if o.kind in ("shop_fee", "lift_fee") and back + d["amount"] >= o.amount:
             from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind in ("join_fee", "join_second", "edition_fee") and back + d["amount"] >= o.amount:
