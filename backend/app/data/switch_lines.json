@@ -4421,5 +4421,9 @@
   "taglines": {
     "name": "Taglines",
     "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
+  },
+  "mediaCdn": {
+    "name": "Media through a CDN",
+    "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."
   }
 }
