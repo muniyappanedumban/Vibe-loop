@@ -333,3 +333,28 @@ meter::-webkit-meter-optimum-value{background:var(--brand)}meter::-moz-meter-bar
 .adpic__thumb img{width:100%;height:100%;object-fit:cover}
 .adpic__paint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @media(max-width:720px){.adpic__show{position:static}}
+
+/* Redesign 19 Dec (owner: "DESIGN APPROVED"), the C look of Ads Manager: gradient side menu, warm action buttons, rounder cards, a gradient first number. No green. Added last so it wins; nothing above is removed. */
+:root{--brand:#ff6a4d;--brand-ink:#fff;--ok:#2f6bff;--warn:#9a5b00;--radius:18px;--sun:#ffb21e;--coral:#ff6a4d;--ink-deep:#1a1470;--bg:#fbfaff;--surface:#fff;--text:#0e1838;--muted:#5b6480;--line:#e6e9f5}
+@media (prefers-color-scheme:dark){:root{--brand:#ff8a6d;--brand-ink:#14101f;--ok:#8ab4ff;--bg:#090d1d;--surface:#141a33;--text:#eef1fb;--muted:#a2abc8;--line:#232b4a}}
+body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+.side{background:linear-gradient(180deg,#1a1470,#2f2a9a 60%,#0d1240);border-right:0;padding:14px 10px}
+.side a{color:#ffffffc8;border-radius:12px;font-weight:600}.side a:hover{background:#ffffff14;color:#fff}
+.side a[aria-current=page]{background:#ffffff22;color:#fff;box-shadow:inset 4px 0 0 var(--coral)}
+.side__name{color:#ffffff99}
+.top{backdrop-filter:blur(14px);background:color-mix(in srgb,var(--surface) 86%,transparent)}
+.brand b{color:inherit}
+.btn{border-radius:12px;font-weight:600;transition:transform var(--dur-1) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.btn--primary{background:linear-gradient(135deg,var(--coral),#ff8a4d 60%,var(--sun));border-color:transparent;color:#fff;box-shadow:0 8px 20px #ff6a4d40}
+.btn--primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 26px #ff6a4d55}
+.card,.stat,.table-wrap{border-radius:var(--radius)}
+.stats>.stat:first-child{color:#fff;border:0;background:radial-gradient(70% 120% at 100% 0,#ff6a4d,transparent 60%),radial-gradient(70% 120% at 0 100%,#6a4dff,transparent 65%),linear-gradient(140deg,#1a1470,#2f6bff)}
+.stats>.stat:first-child .stat__label,.stats>.stat:first-child .stat__note{color:#ffffffcc}.stats>.stat:first-child .stat__value{font-size:2rem;letter-spacing:-.03em}
+.stat__value{font-weight:800;letter-spacing:-.02em}
+.pill{border:0;background:color-mix(in srgb,currentColor 14%,transparent)}
+.tabs button{border-radius:999px}.tabs .on{background:linear-gradient(135deg,var(--coral),var(--sun));border-color:transparent;color:#fff}
+.steps .on button{color:var(--text)}
+.auth{background:radial-gradient(60% 60% at 90% 10%,#ff6a4d55,transparent 60%),linear-gradient(150deg,#1a1470,#2f6bff)}
+.auth__card{border-radius:24px;box-shadow:0 24px 60px #0a1a5a55}
+@media (max-width:760px){.side{background:linear-gradient(180deg,#1a1470,#2f2a9a)}}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}.btn--primary:hover:not(:disabled){transform:none}}
