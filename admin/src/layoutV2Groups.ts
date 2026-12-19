@@ -99,6 +99,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   filtermanager: 'App',
   launch: 'App',
   switchdesk: 'App',
+  a11y: 'App',
   settingstools: 'App',
   gamerewards: 'People',
   competitions: 'App',
