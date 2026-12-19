@@ -177,6 +177,16 @@ export function ShopDesk() {
       <div className="row" role="tablist" aria-label="Shop" style={{ flexWrap: 'wrap' }}>{tabs.map(x => <button key={x.key} role="tab" aria-selected={x === t} className={'btn sm' + (x === t ? '' : ' ghost')} onClick={() => { setTab(x.key); setSub(''); }}>{x.name}</button>)}</div>
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
       {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
+      {t.key === 'today' ? <Hubs /> : null}
       {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
+}
+
+type Hub = { id: string; name: string; main: string; town: string | null; products: number; units: number; low: number; open: boolean };
+/** Quick-delivery hubs (shopHubs): each hub's own stock. Shown only when there is a hub. */
+function Hubs() {
+  const r = useApi<{ items: Hub[] }>('/admin/shop/hubs'); const xs = r.data?.items ?? [];
+  if (!xs.length) return null;
+  return <KIT.Card title="Quick-delivery hubs"><table className="tbl stack"><thead><tr><th>Hub</th><th>Town</th><th>Products counted</th><th>Units ready</th><th>Running low</th></tr></thead>
+    <tbody>{xs.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.open ? null : <div className="small muted">not open</div>}</td><td>{x.town ?? ''}</td><td>{x.products}</td><td>{x.units}</td><td>{x.low ? <b>{x.low}</b> : 0}</td></tr>)}</tbody></table></KIT.Card>;
 }

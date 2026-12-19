@@ -3721,6 +3721,10 @@
     "name": "Cart reminder",
     "line": "Once, for a cart left waiting, only to people who turned it on."
   },
+  "shopHubs": {
+    "name": "Quick-delivery hubs",
+    "line": "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs."
+  },
   "shopGifts": {
     "name": "Gift cards",
     "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
