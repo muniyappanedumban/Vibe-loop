@@ -2,7 +2,7 @@
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
 import { vfs, vsp } from '../theme/tokens';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
@@ -34,7 +34,7 @@ import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
 export function CityMap({ route, navigation }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const gHome = useSwitch('shopHome'), gGuide = useSwitch('shopHomeGuide'), guides = gHome && gGuide; const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
@@ -126,6 +126,7 @@ export function CityMap({ route, navigation }: any) {
       {/* owner fault seen at 360 wide (14 Dec): the groups and the filter each took many rows and pushed the map off the screen. One row each, swiped sideways; the notes sit under the map. */}
       {groups.length && !off ? <View style={{ marginBottom: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
+          {guides && side === 'glow' ? <Btn small kind="ghost" icon="user" title={$t("app.screens.CityMap.guide", "Guides here")} onPress={() => navigation.navigate('HomeServices', { kind: 'city', lat: mid.lat, lng: mid.lng })} /> : null}
           {info.near?.length ? <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /> : null}</View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }}>
           {groups.map(g => <Chip key={g.key} label={g.name} icon={(NEAR_ICON[g.key] ?? MORE_ICON[g.key] ?? 'pin') as any} active={layer === nearLayer(g.key)} onPress={() => pickLayer(nearLayer(g.key))} />)}
