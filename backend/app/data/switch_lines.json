@@ -4428,5 +4428,10 @@
   "faceLens_sugarSkull": {"name": "Face: Painted face", "line": "Painted-face lines that follow the face in the front camera."},
   "faceLens_roseCrown": {"name": "Face: Gold roses", "line": "A crown of gold roses that follows the head in the front camera."},
   "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."},
-  "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."}
+  "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."},
+  "riskCases": {"name": "Fraud case desk", "line": "Staff take a fraud case to work on it and keep notes, so two people never work one case."},
+  "devDocs": {"name": "Developer page", "line": "A plain page at /developers that explains the business API and webhooks. Docs only; keys are made in the business panel."},
+  "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
+  "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
+  "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."}
 }

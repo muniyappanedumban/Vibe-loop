@@ -23,6 +23,7 @@ WITHOUT = {
     "livekit": "One-to-one calls work. Glow Live and big group calls need your own LiveKit server or this key.", "googleSignIn": "People sign in another way.", "ai": "RAJI answers from its rules and our own free model.",
     "weather": "No weather is shown.", "foodOrders": "One Tap asks LoopVib shops, or opens the other app.", "cabs": "Opens the cab app.",
     **dict.fromkeys(("stays", "trains", "buses", "flights"), "People see stations, stops, airports and lines on the map, and about how long a trip takes. No live times and no booking."),
+    "travelBooking": "Booking stays closed; people see how to book on the official sites.",
 }
 
 router = APIRouter()

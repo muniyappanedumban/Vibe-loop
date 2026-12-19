@@ -1409,6 +1409,8 @@ from . import makerchecker; app.include_router(makerchecker.router)  # maker-che
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
 from . import sales_report as _sales; app.include_router(_sales.router)  # audit C-72: sold by item and state
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
+from . import risk_cases; app.include_router(risk_cases.router)  # owner 20 Dec: who works each flag + staff notes (riskCases, OFF)
+from . import approval_flows; app.include_router(approval_flows.router)  # owner 20 Dec: approval steps on top of maker-checker (approvalFlows, OFF)
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # LoopVib Earn: monetization approval, gifts, memberships, history
 from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)
@@ -1435,6 +1437,7 @@ from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c
 from . import ad_parts; app.include_router(ad_parts.router)  # 15 Dec: what worked, by day, area, look and group (adsDayReports OFF)
 from . import ad_groups; app.include_router(ad_groups.router)  # L1549: ad groups (features.adGroups OFF)
 from . import biz_webhooks; app.include_router(biz_webhooks.router)  # L277: outbound signed webhooks (features.bizWebhooks OFF)
+from . import dev_docs; app.include_router(dev_docs.router)  # owner 20 Dec: developer page, docs only (devDocs, OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import brand_desk; app.include_router(brand_desk.router)  # one section for each brand, REST_23 W 51
 from . import access, people_groups, wallet; app.include_router(people_groups.router); app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
@@ -1504,6 +1507,7 @@ from . import routes_ledger; app.include_router(routes_ledger.router)  # commiss
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
 from . import travel_lines; app.include_router(travel_lines.router)  # metro and bus lines, an optional live feed (travelLines, travelLive, travelBookLinks: OFF)
+from . import travel_status; app.include_router(travel_status.router)  # owner 20 Dec: live train status + fares, booking provider (travelPnr, travelBooking: OFF; keys in Plugs)
 from . import trip_go; app.include_router(trip_go.router)  # ways to go between two places, without any key (features.travelGo, OFF)
 from . import city3d; app.include_router(city3d.router)  # VibeMap in 3D and map videos (features.travelCity3d, travelMapVideo, OFF)
 from . import clean_saves; app.include_router(clean_saves.router)  # saving without the watermark: free, by plan or paid (features.cleanSaves, OFF)

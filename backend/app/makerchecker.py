@@ -164,6 +164,9 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     if not r: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
     if r.requested_by == approver.id: raise HTTPException(403, "You can't approve or reject your own request — another finance staff member must")
+    if approve:   # approvalFlows (OFF): earlier steps the owner put in front of the final approval
+        from . import approval_flows as AF
+        if AF.wait_step(db, r, approver): return r
     r.decided_by, r.decided_at, r.note = approver.handle, M.now_ms(), note[:300]
     if not approve:
         r.status = "rejected"; audit(db, approver.handle, "approval.reject", f"{r.id} {r.target} {note}"); db.commit(); return r
