@@ -270,6 +270,7 @@ META.update({"bizWebhooks": ("reach", "vibeloop3", "normal", ["adsManager"])})  
 META.update({"riskCases": ("core", "vibeloop9", "normal", [])})   # owner 20 Dec audit: fraud case desk, OFF
 META.update({"devDocs": ("reach", "vibeloop9", "normal", [])})   # owner 20 Dec audit: developer page, docs only, OFF
 META.update({"approvalFlows": ("core", "vibeloop9", "normal", [])})   # owner 20 Dec audit: approval steps on maker-checker, OFF
+META.update({"rulePrecedence": ("core", "vibeloop9", "normal", []), "configPropagation": ("core", "vibeloop9", "normal", [])})   # owner 20 Dec spec S20-01/02, OFF
 META.update({"adCoupons": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L1485 promo codes for ad credit, OFF
 # Admin-switch audit (vibeloop7, 5 Dec): who owns these, where they sit and what they need. Defaults unchanged (all OFF); "money" puts a
 # switch among the money switches (settings_guard), so turning it on goes through the money-switch rules. Cash prizes are legally blocked.

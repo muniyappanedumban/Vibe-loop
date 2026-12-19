@@ -65,7 +65,7 @@ def put_flows(b: FlowsIn, a: M.User = Depends(perm("config.write")), db: Session
 
 
 @router.get("/admin/approvals/requests/{rid}/steps")
-def request_steps(rid: str, a: M.User = Depends(perm(None)), db: Session = Depends(get_db)):
+def request_steps(rid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
     from .makerchecker import ApprovalRequest
     r = db.get(ApprovalRequest, rid)

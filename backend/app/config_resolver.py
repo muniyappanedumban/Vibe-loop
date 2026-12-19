@@ -272,6 +272,8 @@ BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give 
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("riskCases", False)  # owner 20 Dec: fraud case desk (risk_cases.py)
 BASE["features"].setdefault("devDocs", False)  # owner 20 Dec: developer page, docs only (dev_docs.py)
+BASE["features"].setdefault("rulePrecedence", False)  # owner 20 Dec: the owner's layer order + security/legal settings fixed globally (scope_keys spec)
+BASE["features"].setdefault("configPropagation", False)  # owner 20 Dec: the propagation board (config_propagation.py)
 BASE["features"].setdefault("approvalFlows", False)  # owner 20 Dec: approval steps (approval_flows.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble", "icon"], "words": {}})  # packs shown: vibe = VibeMoji, bubble = BubbleMoji, icon = our line icons; none = all. words: staff's own suggestions, {"chai": ["b12", "i5"]}
@@ -554,7 +556,7 @@ ALL_LANGS = ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai
 DEFAULT_LANGS = {"available": ["en"], "default": "en"}      # every other language is OFF until an admin turns it on (owner, 13 Dec)
 # Owner 28 Nov 2026 (India-only): the only country layer is country:IN.
 LAYER_RE = re.compile(r"^(base|country:IN|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
-                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|acct:(general|professional|organisation)|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
+                      r"|role:[a-z_]{2,30}|state:[a-z0-9-]{2,40}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|plan:[a-z0-9_-]{1,40}|acct:(general|professional|organisation)|mode:(hush|glow)|user:[A-Za-z0-9_]{2,40})$")
 # R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
 # the app's version, lowest first) → plan (the person's active subscription plan, R96) → mode (hush | glow: the surface asking, R96) → lang.
 # acct (between plan and mode, R132 screen 54): the person's account type, kept by the server (routes_account_mode).
@@ -661,25 +663,50 @@ def active_campaign(camps: list, zone: str, now: int | None = None) -> dict | No
     return next((c for c in camps or [] if c.get("enabled", True) and c["startAt"] <= now < c["endAt"] and (not c.get("zones") or zone in c["zones"])), None)
 
 def scope_keys(ls: dict, country: str, zone: str, slab: str, lang: str, role: str = "", city: str = "", device: str = "", appver: str = "",
-               plan: str = "", mode: str = "", acct: str = "") -> list[str]:
-    """The layer keys that apply, in order (R67)."""
+               plan: str = "", mode: str = "", acct: str = "", state: str = "", spec: bool = False) -> list[str]:
+    """The layer keys that apply, in order (R67). spec (features.rulePrecedence, owner 20 Dec, OFF): the owner's order,
+    global > country > state > city > zone > (slab, device, app version, plan, mode) > role > account, then the language words."""
     from .feature_registry import version_lt
     vers = sorted((k for k in ls if k.startswith("appver:") and appver and not version_lt(appver, k[7:])),
                   key=lambda k: [int(x) for x in k[7:].split(".")])
-    return [k for k in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"role:{role}" if role else "", f"city:{city}" if city else "",
+    S = lambda *ks: [k for k in ks if k]
+    if spec:
+        return S(f"country:{country}", f"state:{state}" if state else "", f"city:{city}" if city else "", f"zone:{zone}", f"slab:{slab}",
+                 f"device:{device}" if device else "", *vers, f"plan:{plan}" if plan else "", f"mode:{mode}" if mode else "",
+                 f"role:{role}" if role else "", f"acct:{acct}" if acct else "", f"lang:{lang}")
+    return [k for k in (f"country:{country}", f"state:{state}" if state else "", f"zone:{zone}", f"slab:{slab}", f"role:{role}" if role else "", f"city:{city}" if city else "",
                         f"device:{device}" if device else "", *vers, f"plan:{plan}" if plan else "", f"acct:{acct}" if acct else "", f"mode:{mode}" if mode else "", f"lang:{lang}") if k]
 
 
+def locked_paths() -> list[str]:
+    """Security and legal settings no narrower layer may change (owner 20 Dec), while rulePrecedence is on: settings_guard's protected ones."""
+    from .settings_guard import PROTECT, STAFF_SECURITY
+    return sorted({*PROTECT, *(f"features.{k}" for k in STAFF_SECURITY)})
+
+
+def _keep_global(cfg: dict, glob: dict):
+    for path in locked_paths():
+        src, dst, parts = glob, cfg, path.split(".")
+        for p in parts[:-1]:
+            src = src.get(p) if isinstance(src, dict) else None; dst = dst.setdefault(p, {}) if isinstance(dst, dict) else None
+        if isinstance(src, dict) and isinstance(dst, dict):
+            if parts[-1] in src: dst[parts[-1]] = copy.deepcopy(src[parts[-1]])
+            else: dst.pop(parts[-1], None)
+
+
 def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None,
-                 role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "", acct: str = "") -> dict:
+                 role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "", acct: str = "", state: str = "",
+                 spec: bool = False) -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
-    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode, acct):
+    glob = copy.deepcopy(cfg) if spec else None
+    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode, acct, state, spec):
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]):
             layer = _expand(ls[key])
             if key.startswith("plan:"):      # L1469: whatever a plan layer holds (old, approved), it never takes privacy, safety or recovery away
                 from .settings_guard import strip_paywall
                 layer = strip_paywall(layer)
             cfg = deep_merge(cfg, layer)
+    if spec: _keep_global(cfg, glob)
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
     if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
@@ -851,6 +878,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     cver = c.get("version") if isinstance(c.get("version"), str) and APPVER_RE.match(c["version"]) else ""
     role = (getattr(user, "role", "") or "") if user and any(k.startswith("role:") for k in ls) else ""
     city = ((getattr(user, "city", "") or "").strip().lower().replace(" ", "-")[:40]) if user and any(k.startswith("city:") for k in ls) else ""
+    state = ((getattr(user, "state", "") or "").strip().lower().replace(" ", "-")[:40]) if user and any(k.startswith("state:") for k in ls) else ""
+    spec = (_expand(ls.get("base") or {}).get("features") or {}).get("rulePrecedence", BASE["features"].get("rulePrecedence")) is True
     device = plat if plat and any(k.startswith("device:") for k in ls) else ""
     appver = cver if cver and any(k.startswith("appver:") for k in ls) else ""
     plan = plan_of(db, user) if user and any(k.startswith("plan:") for k in ls) else ""          # only when an admin made a plan layer: no cost otherwise
@@ -859,8 +888,8 @@ def _resolve_now(db: Session, user: M.User | None = None, country: str | None = 
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
-                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
+    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}:{state}:{int(spec)}", ttl,
+                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct, state, spec))
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
     off = own_off(ul)
@@ -929,7 +958,7 @@ _sa_event.listen(_SASession, "after_rollback", lambda db: db.info.pop("vl_plan_f
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
-    if not LAYER_RE.match(key): return "Layer key must be base | country:IN (India-only) | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | acct:general|professional|organisation | mode:hush|glow | user:id"
+    if not LAYER_RE.match(key): return "Layer key must be base | country:IN (India-only) | zone:KEY | slab:key | lang:code | role:name | state:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | acct:general|professional|organisation | mode:hush|glow | user:id"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     if key.startswith("user:") and (set(override) - {"features", "modules", "screens", "defaults"} or override.get("defaults", NO_MOODS) != NO_MOODS): return "A person's layer may only turn features, modules or screens off"
     for k, v in override.items():
