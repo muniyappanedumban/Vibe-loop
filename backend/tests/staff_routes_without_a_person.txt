@@ -345,3 +345,4 @@
 /admin/money/cash/{what}
 /admin/money/pay-times/{kind}
 /admin/money/see/{what}
+/admin/faults/{fid}

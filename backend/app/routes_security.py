@@ -332,14 +332,20 @@ def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: st
 @router.get("/me/security-events")
 def my_events(limit: int = 50, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(max(1, min(limit, 200)))).all()
-    return {"items": [{"id": e.id, "at": e.at, "kind": e.kind, "detail": e.detail, "ip": e.ip} for e in rows]}
+    return {"items": [{"id": e.id, "at": e.at, "kind": "Wrong password" if e.kind == "password_wrong" else e.kind, "detail": e.detail, "ip": e.ip} for e in rows]}
 
 # ---------- admin ----------
+def looked(db: Session, a: M.User, what: str, uid: str) -> None:
+    """A staff person opened somebody's data: written to the history, once an hour for the same person and page (a reload doesn't flood it)."""
+    last = db.scalar(select(M.Audit.at).where(M.Audit.actor == a.handle, M.Audit.action == what, M.Audit.detail == uid).order_by(M.Audit.at.desc()).limit(1))
+    if not last or M.now_ms() - last > 3_600_000: audit(db, a.handle, what, uid); db.commit()
+
 @router.get("/admin/users/{uid}/security")
 def admin_user_security(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
     ses = db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == uid, M.AuthSession.revoked_at == None).order_by(M.AuthSession.last_seen.desc()).limit(50)).all()  # noqa: E711
+    looked(db, a, "users.security.view", uid)
     ev = db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == uid).order_by(M.SecurityEvent.at.desc()).limit(50)).all()
     return {"twoFactor": bool(u.totp_secret), "sessions": [session_json(s, None) for s in ses],
             "events": [{"at": e.at, "kind": e.kind, "detail": e.detail, "ip": e.ip} for e in ev]}

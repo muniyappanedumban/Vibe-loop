@@ -161,6 +161,7 @@ import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU2
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
+import { SignInProblems } from './pages/SignInProblems';
 import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
@@ -318,7 +319,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['languages', 'Languages'],
   ['i18n', 'Translations'],
   ['preview', 'Preview as a person'],
-  ['otp', 'Sign-in codes log'],
+  ['otp', 'Sign-in problems and codes'],
   ['identity', 'Identity checks'],
   ['chat', 'Hush & Hoods'],
   ['channels', 'Channels'],
@@ -1987,6 +1988,7 @@ function OtpPage() {
         <Kpi label="Rate-limited" value={String(rows.filter(r => r.rateLimited).length)} sub="5 per identifier / IP per 15 min" tone={rows.some(r => r.rateLimited) ? 'bad' : 'good'} />
         <Kpi label="Wrong attempts" value={String(rows.reduce((a, r) => a + r.attempts, 0))} sub="Code locks after 5" />
       </div>
+      <SignInProblems />
       <div className="grid g2-1">
         <Card title="OTP & login monitor" extra={<div className="row"><LivePill /><Tabs v={f} set={setF} opts={[['all', 'All'], ['limited', 'Rate-limited'], ['unverified', 'Unverified']]} /></div>}>
           <p className="note">Identifiers and IPs are masked by the server. Demo mode returns codes in the response; no email is sent.</p>

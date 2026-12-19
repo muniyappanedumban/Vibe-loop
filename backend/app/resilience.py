@@ -42,7 +42,12 @@ def _after(host: str, ok: bool, err: str = ""):
         s = _state[host]
         if ok: s.update(fails=0, state="closed", trial=False); return
         s["fails"] += 1; s["lastError"] = err[:120]; s["trial"] = False
-        if s["state"] == "half-open" or s["fails"] >= FAILS: s.update(state="open", opened=time.monotonic())
+        was = s["state"]
+        if was == "half-open" or s["fails"] >= FAILS: s.update(state="open", opened=time.monotonic())
+        news = was == "closed" and s["state"] == "open"
+    if news:
+        from .observability import capture
+        capture("service", f"An outside service does not answer: {host}", "", route=host)      # once when it begins, not at every retry
 
 def _safe_to_repeat(method: str, kw: dict) -> bool:
     if method in ("GET", "HEAD"): return True
