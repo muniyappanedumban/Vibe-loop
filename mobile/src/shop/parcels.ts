@@ -14,7 +14,7 @@ export const isCourier = (id: string) => id !== 'own' && id !== 'driver';
 /** "800", "800 g", "1.5 kg" in grams; null when it isn't a weight. A bare number is grams. */
 export function grams(t: string): number | null {
   const m = t.trim().toLowerCase().replace(',', '.').match(/^(\d+(?:\.\d+)?)\s*(kg|g)?$/); if (!m) return null;
-  const n = Math.round(+m[1] * (m[2] === 'kg' ? 1000 : 1)); return n >= 1 && n <= 500_000 ? n : null;
+  const n = Math.round(+m[1] * (m[2] === 'kg' ? 1000 : 1)); return n >= 1 && n <= 10_000_000 ? n : null;
 }
 export const weight = (g: number) => (g >= 1000 ? `${+(g / 1000).toFixed(2)} kg` : `${g} g`);
 export const pinOk = (p: string) => /^[1-9]\d{5}$/.test(p.trim());
