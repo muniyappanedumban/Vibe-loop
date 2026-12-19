@@ -174,7 +174,7 @@ KEPT = {
         "POST /ent/payments/{pid}/pay",      # create_order: the caller's own order
     ],
     "an ad is charged and the company's budget may reach its limit (enterprise_budgets._alert): the notice to the company names its own brand or branch; the answer to the caller says nothing of it": [
-        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
+        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
         "POST /business/promo", "POST /me/orders/{oid}/check", "POST /sandbox/pay/{oid}",
     ],
     "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [

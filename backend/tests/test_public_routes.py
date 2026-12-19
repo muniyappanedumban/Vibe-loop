@@ -117,7 +117,7 @@ PUBLIC = {
     "GET /pages",
     "GET /pages/{slug}",
     "GET /promos",
-    "GET /pay/back/{oid}",
+    "GET /pay/back/{oid}", "POST /pay/back/{oid}",
     "GET /pay/document/{oid}",
     "GET /pay/go/{oid}",
     "GET /sandbox/pay/{oid}",
