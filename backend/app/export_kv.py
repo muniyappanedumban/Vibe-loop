@@ -171,7 +171,7 @@ LEFT = {
     "a business's own tags and tasks on an answer it received": "leadmore",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "bizinbox hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
-    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx studiodoc studiolook lifereel trust_views contact_find idea_vote",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "access_uses access_caps convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx studiodoc studiolook lifereel trust_views contact_find idea_vote",
     "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport frankproof mood_held suspend_until device_block",
     "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }

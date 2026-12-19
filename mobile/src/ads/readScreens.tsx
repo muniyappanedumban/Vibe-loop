@@ -8,7 +8,9 @@ import { ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel, statusOf } from './model';
-import { shownPages } from './gates';
+import { mayOpen, shownPages } from './gates';
+import { samePages } from '../lib/adSame';
+import { sameTitle } from './samePages';
 import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
 import { AdPicture } from './adPicture';
@@ -349,7 +351,7 @@ export function NoticesView({ onBack }: { onBack: () => void }) {
 /** The More tab: the read pages this person may open, as the website's menu shows them. */
 /** The More list. Inside its own tab (the old variant) it opens pages in place; inside the main app (R180) `open` is given and each
  *  page is its own stack screen, and `only` limits the list to the pages that are mounted there. */
-export function MoreScreen({ open, only }: { open?: (page: string) => void; only?: readonly string[] } = {}) {
+export function MoreScreen({ open, only, openSame }: { open?: (page: string) => void; only?: readonly string[]; /** the pages the website had alone (adsSamePages) */ openSame?: (page: string) => void } = {}) {
   const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
   const [page, setPage] = useState<string | null>(null);
   const back = () => setPage(null);
@@ -371,5 +373,6 @@ export function MoreScreen({ open, only }: { open?: (page: string) => void; only
     {[...(open && !noAccount(a.err) ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>
     </Pressable>)}
+    {openSame && f.data && a.data ? samePages(f.data, x => mayOpen(a.data!.can, x)).map(p => <Pressable key={p} onPress={() => openSame(p)} accessibilityRole="button" accessibilityLabel={sameTitle(p)} style={{ marginBottom: S.md }}><Card><Text style={T.h3}>{sameTitle(p)}</Text></Card></Pressable>) : null}
   </Screen>;
 }
