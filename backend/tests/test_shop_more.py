@@ -93,3 +93,9 @@ def test_flash_sale_price_countdown_and_last_piece(x):      # vl6 19 Dec
     finally:
         for k in F.PARTS: BASE["features"][k] = False
         with SessionLocal() as db: r = db.get(M.KV, (F.NS, x.dal)); db.delete(r) if r else None; db.commit()
+
+def test_store_stars_for_buyers(x, monkeypatch):      # vl6 19 Dec: seller ratings
+    monkeypatch.setitem(BASE["features"], "shopReviews", True)
+    with SessionLocal() as db: i = db.get(S.ShopItem, x.dal); i.state = "live"; i.stars_sum, i.stars_n = 9, 2; db.get(M.Product, x.dal).active = True; db.commit()
+    assert item(x)["store"]["stars"] == {"stars": 4.5, "count": 2}
+    monkeypatch.setitem(BASE["features"], "shopReviews", False); assert item(x)["store"]["stars"] is None
