@@ -19,6 +19,7 @@ import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onet
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
+import { useMoneyLook } from '../../lib/moneyLook';
 import { gamesOn } from '../../lib/games';
 import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
 import { shop, usePart } from '../../shop/api';
@@ -65,7 +66,7 @@ export function ShopOrder({ route, navigation }: any) {
   const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'), split = useSwitch('orderSplit'), giftOn = useSwitch('shopGiftWrap'); const [gift, setGift] = useState<{ wrap: boolean; note: string; hidePrice: boolean } | null>(null); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
-  const shareOn = useFeature('trackLinks');
+  const shareOn = useFeature('trackLinks'), ml = useMoneyLook();
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
@@ -77,7 +78,7 @@ export function ShopOrder({ route, navigation }: any) {
       <Field label={$t('app.shop.gift_note', 'Gift note')} value={gift.note} onChangeText={note => setGift({ ...gift, note })} maxLength={200} multiline />
       <Btn small title={$t('app.shop.gift_save', 'Ask the store')} disabled={busy} onPress={() => run(async () => { await call('PUT', `/shop/orders/${encodeURIComponent(id)}/gift`, gift); show($t('app.shop.gift_sent', 'The store is told'), 'ok'); })} /></>
       : <Chip icon="gift" label={$t('app.shop.gift_make', 'Make it a gift')} onPress={() => run(async () => setGift(await call('GET', `/shop/orders/${encodeURIComponent(id)}/gift`)))} />}</Card> : null}
-    {d?.parts.map((p, i) => <Card key={p.id} style={{ marginBottom: S.md }}>
+    {d?.parts.map((p, i) => <Card key={p.id} style={{ marginBottom: S.md, ...(ml?.card ?? {}) }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{p.store.name}</Text>{d.parts.length > 1 ? <Text style={T.small}>{$t('app.shop.part_n', 'Part {a} of {b}').replace('{a}', String(i + 1)).replace('{b}', String(d.parts.length))}</Text> : null}</View>
       {p.lines.map((l, j) => <View key={j} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={l.picture} size={44} /><Text style={{ flex: 1, color: C.ink }}>{l.name}{l.variant ? `, ${l.variant}` : ''} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.price * l.qty)}</Text>{split && l.qty > 0 && ['placed', 'accepted'].includes(p.state) && p.lines.reduce((n, x) => n + x.qty, 0) > 1 ? <Chip icon="close" label={$t('app.shop.take_one_out', 'Take one out')} onPress={() => run(async () => { if (await confirm({ title: $t('app.shop.take_one_q', 'Take one {n} out?').replace('{n}', l.name), ok: $t('app.shop.take_one_ok', 'Take it out'), destructive: true })) { await call('POST', `/shop/orders/${encodeURIComponent(id)}/parts/${encodeURIComponent(p.id)}/lines/${encodeURIComponent(l.id)}/cancel`, { qty: 1 }); load(); } })} /> : null}</View>)}
       {p.collect && !LEFT.includes(p.state) && p.state !== 'delivered' ? <View style={{ alignItems: 'center', marginTop: S.lg }}><View style={{ padding: vsp(12), backgroundColor: '#fff', borderRadius: 16 }}><QRCode value={p.collect.code} size={180} /></View><Text style={[bold(), { marginTop: S.sm }]}>{$t("app.screens.shop.Orders.show_this_at_the_counter", "Show this at the counter")}</Text><Text selectable style={T.small}>{p.collect.code}</Text>{p.collect.until ? <Text style={T.small}>{$t('app.shop.kept_until', 'Kept until {t}').replace('{t}', dateTime(p.collect.until))}</Text> : null}</View> : null}

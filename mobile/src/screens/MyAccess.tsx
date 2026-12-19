@@ -1,6 +1,7 @@
 // R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
 // My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: LoopVib credits, never cash.
 // Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
+import { useMoneyLook } from '../lib/moneyLook';
 import { vfs } from '../theme/tokens';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -46,6 +47,7 @@ function AccessBody() {
 
 export const Wallet = moneyPage('wallet', WalletBody);
 function WalletBody() {
+  const ml = useMoneyLook();
   const on = useConfig(x => (x.cfg.features as any).wallet === true);
   const account = useSession(s => s.activeId); const [w, setW] = useState<W | null>(null); const [err, setErr] = useState<string | null>(null); const [more, setMore] = useState(false); const [busy, setBusy] = useState(false);
   const load = (before?: number) => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your wallet.'); return; } setBusy(true);
@@ -56,14 +58,14 @@ function WalletBody() {
   if (!on) return <Screen><MoneyHead /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
   return <Screen><MoneyHead />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
-      <Card style={{ marginBottom: S.sm }}>
+      <Card style={{ marginBottom: S.sm, ...(ml?.total ?? {}) }}>
         <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: vfs(28), fontWeight: '700', color: C.ink }}>{w.available} credits</Text></Fx>
         {w.expired ? <Text style={T.small}>{w.expired} expired</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
         {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}
       </Card>
       {!w.history.length ? <Text style={T.body}>Nothing added or used yet.</Text>
-        : <Card>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
+        : <Card style={ml?.card}>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
       {more ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older'} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     </>}
