@@ -5,7 +5,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Btn, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Card } from '../../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { Icon } from '../../components/Icon';
 import { PlacesMap } from '../../components/PlacesMap';
 import { SpeakToSearch } from '../../components/SpeakToSearch';

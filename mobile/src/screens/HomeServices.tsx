@@ -5,7 +5,8 @@ import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Tag, ToggleRow, useToast } from '../components/UI';
+import { Avatar, Btn, Chip, Field, Header, LoadState, Row, Screen, Segmented, Tag, ToggleRow, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { AskCode, ShowCode } from '../components/ShopCode';
 import { Icon } from '../components/Icon';
 import { SkyStars } from '../components/SkyGlyph';
