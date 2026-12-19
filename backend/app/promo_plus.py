@@ -145,12 +145,12 @@ def tapped(db: Session, pid: str) -> dict:
     came = db.scalar(select(func.count(func.distinct(E.user_id))).join(tap, tap.c.user_id == E.user_id).where(E.promotion_id == pid, E.type == "visit")) or 0
     biz = db.scalar(select(func.count()).select_from(tap).join(Advertiser, Advertiser.owner_id == tap.c.user_id).where(Advertiser.at >= tap.c.at, Advertiser.at <= tap.c.at + 7 * 86_400_000)) or 0
     r = db.get(M.KV, (SITE, pid)); v = (r.value if r else None) or {}
-    return {"visited": came, "businessAfter": biz, "siteTaps": int(v.get("tap") or 0), "siteSignups": int(v.get("signup") or 0)}
+    return {"visited": came, "businessAfter": biz, "siteTaps": int(v.get("tap") or 0), "siteSignups": int(v.get("signup") or 0), "siteViews": int(v.get("view") or 0)}
 
-SITE = "promoSite"      # KV promoSite/<promotion> = {tap, signup}: two plain numbers, nothing about the visitor
+SITE = "promoSite"      # KV promoSite/<promotion> = {view, tap, signup}: plain numbers, nothing about the visitor
 
 class SiteIn(BaseModel):
-    id: str = Field(max_length=40, pattern=r"^[A-Za-z0-9_]+$"); what: str = Field(pattern="^(tap|signup)$")
+    id: str = Field(max_length=40, pattern=r"^[A-Za-z0-9_]+$"); what: str = Field(pattern="^(tap|signup|view)$")
 
 @router.post("/public/promos/count", status_code=204, dependencies=[Depends(ip_limit("site_visit"))])
 def site_count(b: SiteIn, db: Session = Depends(get_db)):

@@ -19,6 +19,8 @@ export function PromoEdit({ p, go, reload }: { p: PromoFull & { id: string; stat
     <input aria-label="Button link" placeholder="https:// or vibeloop://open/" maxLength={300} value={f.link} onChange={e => setF({ ...f, link: e.target.value })} />
     <label className="small">Starts (India time) <input type="datetime-local" value={f.start} onChange={e => setF({ ...f, start: e.target.value })} /></label>
     <label className="small">Ends (India time) <input type="datetime-local" value={f.end} onChange={e => setF({ ...f, end: e.target.value })} /></label>
+    <label className="small">Order (a higher number comes first) <input type="number" min={-100} max={1000} style={{ width: 80 }} value={f.order} onChange={e => setF({ ...f, order: e.target.value })} /></label>
+    {p.cta?.url ? <button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { const r = await api<{ ok: boolean; why: string }>(`/admin/promotions/${p.id}/check-link`, { method: 'POST' }); if (!r.ok) throw new Error(`The link does not open: ${r.why}`); }, 'The link opens', reload)}>Check the saved link</button> : null}
     {p.channel === 'card' && p.format !== 'text' ? <><label className="small">Picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const x = e.target.files?.[0]; if (x) void pick(x); }} /></label>
       {f.media ? <span className="small">{f.media.kind} added <button className="btn sm ghost" onClick={() => setF({ ...f, media: null })}>Remove it</button></span> : null}</> : null}
     <button className="btn sm" disabled={busy || !f.title.trim() || (!!f.link.trim() && !f.label.trim())} onClick={save}>Save changes</button></div>

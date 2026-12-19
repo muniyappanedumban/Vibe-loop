@@ -44,6 +44,10 @@ class Gone(HTTPException):
     """The site itself said the page isn't there any more (404 or 410)."""
 
 
+class Answered(HTTPException):
+    """The site is there and said no (a sign-in, a robot check): not a dead link."""
+    status = 0
+
 class Refused(Exception):
     """The address isn't public: no preview."""
 
@@ -142,7 +146,7 @@ def fetch(db: Session, url: str, pool=None, *, check=None, types=("text/html",),
                         if not loc: raise HTTPException(422, "That page couldn't be read")
                         cur = checked(db, urljoin(cur, loc)); continue       # every hop is checked like the first
                     if r.status in (404, 410): raise Gone(422, "That page isn't there any more")
-                    if r.status != 200: raise HTTPException(422, "That page couldn't be read")
+                    if r.status != 200: e = Answered(422, "That page couldn't be read"); e.status = r.status; raise e
                     ctype = dict((k.lower(), v) for k, v in r.headers).get(b"content-type", b"").decode("latin-1").lower()
                     if not any(t in ctype for t in types): raise HTTPException(422, "That link isn't a web page")
                     body = bytearray()
