@@ -4396,5 +4396,9 @@
   "appTour": {
     "line": "Short guided tours on a first visit to each part, and how-to videos once the admin uploads them.",
     "name": "Tours and how-to videos"
+  },
+  "shopDriverTips": {
+    "name": "Shop: Thank-you to the delivery person",
+    "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
   }
 }

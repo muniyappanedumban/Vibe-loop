@@ -36,6 +36,7 @@ GIVEN = {
     "nogift": (["{u}"], some("at")), "creator_rewards_me": (["{u}"], some("on", "since", "level", "months", "seasons", "got")), "income_yes": (["{u}:*"], some("on", "at")),      # income: what they said yes or no to (the amounts are in their report)
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
+    "drivertip": (["{u}:*", "*:{u}:*"], some("amount", "at")),      # thank-yous to delivery people, given or got
     "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
