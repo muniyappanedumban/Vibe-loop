@@ -16,14 +16,31 @@ KEY, NS, WEEK = "shopDriverTips", "drivertip", 7 * 86_400_000
 router = APIRouter(tags=["shop"])
 
 
-class TipIn(BaseModel): amount: int = Field(ge=100, le=200_000)      # paise: ₹1 to ₹2,000
+class TipIn(BaseModel): amount: int = Field(ge=100, le=200_000)      # paise; it must be one of the admin's choices (shop_times tip1..tip4)
+
+
+def _job(db: Session, u: M.User, ref: str) -> ShopJob:
+    j = db.get(ShopJob, ref) or db.scalar(select(ShopJob).where(ShopJob.order_ref == ref))      # the job, or the order part it carries (what the buyer's track page knows)
+    if j is None or j.buyer_id != u.id or not j.driver_id: raise HTTPException(404, "Not found")
+    return j
+
+def choices(db: Session, j: ShopJob) -> list[int]:
+    """The admin's amounts in rupees, the closest setting to the store winning (All times in one place)."""
+    from .models_shop import ShopStore
+    st = db.get(ShopStore, j.store_id) if j.store_id else None
+    return sorted({int(v) for k in ("tip1", "tip2", "tip3", "tip4") if (v := B.rule(db, k, st)) and v > 0})
+
+
+@router.get("/shop/jobs/{jid}/tip")
+def ask(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    B.need(db, u, KEY); j = _job(db, u, jid); return {"choices": choices(db, j), "done": db.get(M.KV, (NS, f"{u.id}:{j.driver_id}:{j.id}")) is not None}
 
 
 @router.post("/shop/jobs/{jid}/tip")
 def tip(jid: str, b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    B.need(db, u, KEY); j = db.get(ShopJob, jid) or db.scalar(select(ShopJob).where(ShopJob.order_ref == jid))      # the job, or the order part it carries (what the buyer's track page knows)
-    if j is None or j.buyer_id != u.id or not j.driver_id: raise HTTPException(404, "Not found")
+    B.need(db, u, KEY); j = _job(db, u, jid)
     if j.state != "delivered": raise HTTPException(409, "You can say thank-you once the order has come")
+    if b.amount % 100 or b.amount // 100 not in choices(db, j): raise HTTPException(422, "Choose one of the amounts shown")
     k = f"{u.id}:{j.driver_id}:{j.id}"
     if db.get(M.KV, (NS, k)): raise HTTPException(409, "You already said thank-you for this order")
     db.add(M.KV(ns=NS, key=k, value={"amount": b.amount, "at": M.now_ms()}))

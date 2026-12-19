@@ -23,6 +23,8 @@ def test_tip_once_after_delivery(client, riya, admin, monkeypatch):
     assert client.post(f"/shop/jobs/{going}/tip", headers=riya, json={"amount": 2000}).status_code == 409
     assert client.post(f"/shop/jobs/{done}/tip", headers=other, json={"amount": 2000}).status_code == 404
     assert client.post(f"/shop/jobs/{done}/tip", headers=riya, json={"amount": 50}).status_code == 422
+    assert client.get(f"/shop/jobs/{done}/tip", headers=riya).json() == {"choices": [20, 30, 50, 100], "done": False}
+    assert client.post(f"/shop/jobs/{done}/tip", headers=riya, json={"amount": 2500}).status_code == 422
     r = client.post(f"/shop/jobs/{done}/tip", headers=riya, json={"amount": 2000}); assert r.status_code == 200, r.text
     assert client.post(f"/shop/jobs/{done}/tip", headers=riya, json={"amount": 2000}).status_code == 409
     assert client.get("/shop/drivers/me/tips", headers=other).json() == {"week_paise": 2000, "count": 1}
