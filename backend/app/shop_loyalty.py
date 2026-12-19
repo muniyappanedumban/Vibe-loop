@@ -89,3 +89,12 @@ def spend(b: SpendIn, u: M.User = Depends(current_user), db: Session = Depends(g
     db.add(off); db.flush()
     db.add(S.ShopPointLine(user_id=u.id, name=s.name[:80], points=-b.points, key=f"spend:{off.id}", ends_at=None, at=now)); db.commit()
     return {"code": code, "amount": b.points * int(r["worth"]), "until": off.until_at, "points": balance(db, u.id)}
+
+
+@router.get("/shop/points/stores")
+def spend_where(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Stores that take points and that this person has had a delivered order from: where the app offers "Use my points"."""
+    if not _on(db, u): raise HTTPException(404, "Not available")
+    P, O = S.ShopOrderPart, S.ShopOrder
+    ids = db.scalars(select(P.store_id).join(O, O.id == P.order_id).where(O.buyer_id == u.id, P.state == "delivered").distinct().limit(50)).all()
+    return {"points": balance(db, u.id), "worth": rules(db)["worth"], "stores": [{"id": s.id, "name": s.name} for s in (db.get(S.ShopStore, i) for i in ids) if opted(s) and s.state == "open"]}

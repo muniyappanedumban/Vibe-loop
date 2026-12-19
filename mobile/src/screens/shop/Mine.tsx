@@ -45,7 +45,17 @@ export function ShopPoints() {
   if (!on) return <Off title={$t('app.shop.points', 'My points')} />;
   return <ShopPage onRefresh={load}><Header title={d ? $t('app.shop.points_n', '{n} points').replace('{n}', num(d.points)) : $t('app.shop.points', 'My points')} sub={d?.endsAt ? $t('app.shop.points_end', 'They end on {d}').replace('{d}', date(d.endsAt)) : undefined} />{state}
     {d ? <>{d.worth !== null ? <Text style={{ color: C.ink, marginBottom: S.md }}>{$t('app.shop.points_now', 'Worth {p} now. Use them in your cart.').replace('{p}', inr(d.worth))}</Text> : null}
-      {!d.lines.length ? <LoadState empty={$t('app.shop.no_points', 'No points yet. They come with your orders.')} /> : <Card style={{ paddingVertical: vsp(4) }}>{d.lines.map(l => <Row key={l.id} title={l.name} sub={date(l.at)} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{l.points > 0 ? `+${num(l.points)}` : num(l.points)}</Text>} />)}</Card>}</> : null}</ShopPage>;
+      {!d.lines.length ? <LoadState empty={$t('app.shop.no_points', 'No points yet. They come with your orders.')} /> : <Card style={{ paddingVertical: vsp(4) }}>{d.lines.map(l => <Row key={l.id} title={l.name} sub={date(l.at)} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{l.points > 0 ? `+${num(l.points)}` : num(l.points)}</Text>} />)}</Card>}<UsePoints have={d.points} /></> : null}</ShopPage>;
+}
+
+/** Loyalty (shopLoyalty, OFF): spend points at a store that takes them; the store's one-use code is only for me. Hidden while the server says no. */
+function UsePoints({ have }: { have: number }) {
+  const { d } = useLoad(() => shop.pointStores().catch(() => null), []); const [got, setGot] = useState<{ code: string; amount: number } | null>(null); const { toast, show } = useToast();
+  if (!d || !d.stores.length || have <= 0) return null;
+  const use = async (id: string) => { try { const r = await shop.spendPoints(id, have); setGot(r); } catch (e: any) { show(e?.message || $t('app.shop.points_fail', "Couldn't use the points"), 'err'); } };
+  return <Card style={{ marginTop: S.md }}>{toast}<Text style={{ color: C.ink, fontWeight: '700', marginBottom: S.sm }}>{$t('app.shop.points_use', 'Use my points')}</Text>
+    {got ? <Text selectable style={{ color: C.ink }}>{$t('app.shop.points_code', 'Your code {c} takes {p} off at this store.').replace('{c}', got.code).replace('{p}', inr(got.amount))}</Text>
+      : d.stores.map(st => <Row key={st.id} title={st.name} sub={$t('app.shop.points_worth', '{n} points = {p}').replace('{n}', num(have)).replace('{p}', inr(have * d.worth))} right={<Btn small title={$t('app.shop.points_get', 'Get code')} onPress={() => use(st.id)} />} />)}</Card>;
 }
 
 const NAMES = (): [Part, string][] => [['cartRemind', $t('app.shop.s_cart_remind', 'Remind me once about a waiting cart')], ['near', $t('app.shop.s_near', 'Shops near me')], ['offers', $t('app.shop.s_offers', 'Offers')], ['wishes', $t('app.shop.s_wishes', 'My wishes')], ['priceDrop', $t('app.shop.s_drop', 'Tell me when a price drops')], ['back', $t('app.shop.s_back', 'Tell me when something is back')], ['ask', $t('app.shop.s_ask', 'Ask me for a review')], ['compare', $t('app.shop.s_compare', 'Compare products')], ['rewards', $t('app.shop.s_points', 'My points')], ['games', $t('app.shop.s_games', 'Games while I wait')], ['videos', $t('app.shop.s_videos', 'Products in videos and posts')], ['raji', $t('app.shop.s_raji', 'RAJI in the shop')]];
