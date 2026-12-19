@@ -16,6 +16,7 @@ import { videosFor } from '../lib/playing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S, T, R } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast, LoadState } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
@@ -107,8 +108,8 @@ function WatchPartyScreen({ navigation, route }: any) {
   if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
   return (
     <><Screen bottom={40}>
-      <Header title={$t('app.screens.PartyJoin.title', 'Party')} sub={state?.title ?? (startPost && !refused ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.PartyJoin.sub', 'Watch together at the same moment'))}
-        right={state && guest ? <Btn small kind="danger" title={$t('app.screens.PartyParts.leave', 'Leave')} onPress={() => call('POST', `/conv/${convId}/party/leave`).then(() => navigation.goBack()).catch((e: any) => show(e.message, 'err'))} /> : state && (host || !hostTools) ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : undefined} />
+      <TourSpot id="party.watch"><Header title={$t('app.screens.PartyJoin.title', 'Party')} sub={state?.title ?? (startPost && !refused ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.PartyJoin.sub', 'Watch together at the same moment'))}
+        right={state && guest ? <Btn small kind="danger" title={$t('app.screens.PartyParts.leave', 'Leave')} onPress={() => call('POST', `/conv/${convId}/party/leave`).then(() => navigation.goBack()).catch((e: any) => show(e.message, 'err'))} /> : state && (host || !hostTools) ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : undefined} /></TourSpot>
       {conv ? <Text style={[T.small, { marginBottom: S.sm }]} numberOfLines={2}>{$t('app.screens.Chains.with_who', 'With {name}').replace('{name}', conv.title)}{state?.guests?.length ? ` + ${state.guests.length}` : ''}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>
         {state && (joinOn || inviteOn) ? <Btn small kind={panel ? 'prism' : 'ghost'} icon="users" title={$t('app.screens.Chains.people', 'People')} onPress={() => setPanel(!panel)} /> : null}

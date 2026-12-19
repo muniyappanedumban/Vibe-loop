@@ -26,9 +26,13 @@ const under = (path: string, page: string) => path === page || path.startsWith(p
 /** Is this address hidden: its page by staff, or its product switched off? */
 export const pathHidden = (look: SiteLook | null, to: string): boolean => {
   const path = to.split(/[?#]/)[0];
-  return pageHidden(look, path.split('/')[1] ?? '') || Object.entries(PRODUCTS).some(([k, pages]) => sectionOff(look, k) && pages.some(p => under(path, p)));
+  return pageHidden(look, path.split('/')[1] ?? '') || Object.entries(PRODUCTS).some(([k, pages]) => (sectionOff(look, k) || !answered) && pages.some(p => under(path, p)));
 };
 const SECTION_PAGES = ['contact', 'login', 'signup'];
+/** Owner 19 Dec "not shown by default": until the server has answered, every product behind a main switch is hidden (menu, cards, links). */
+// The built page (no browser) and a copy without an admin address show every part; a live page shows a product only after the admin's answer.
+let answered = typeof window === 'undefined' || !config.apiBaseUrl;
+export const _setAnswered = (v: boolean) => { answered = v; };
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
@@ -73,7 +77,7 @@ function load(): Promise<SiteLook | null> {
   return pending ??= answer().catch(() => null).then(async j => readLook(j, 'landing', Date.now(), await appSwitches())).catch(() => null);
 }
 let asked: Promise<unknown> | null = null;
-const answer = (): Promise<unknown> => asked ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null));
+const answer = (): Promise<unknown> => asked ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => { if (Array.isArray(j)) answered = true; return j; });
 /** Is another of our websites switched on? The server lists only those that are. No answer = no: a link must not lead to a closed site. */
 export const siteOpen = (list: unknown, key: string): boolean => Array.isArray(list) && list.some(x => x?.key === key);
 export function useSiteOpen(key: string): boolean {
@@ -87,8 +91,8 @@ export function applySkyline(look: SiteLook | null, root: { dataset: Record<stri
   if (look?.skyline) root.dataset.skyline = 'on'; else delete root.dataset.skyline;
 }
 export function useSiteLook(): SiteLook | null {
-  const [look, setLook] = useState<SiteLook | null>(null);
-  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); setLook(l); } }); return () => { live = false; }; }, []);
+  const [look, setLook] = useState<SiteLook | null>(null); const [, setKnown] = useState(answered);
+  useEffect(() => { let live = true; load().then(l => { if (live) { applySkyline(l); setLook(l); setKnown(answered); } }); return () => { live = false; }; }, []);
   return look;
 }
 

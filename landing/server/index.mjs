@@ -205,13 +205,18 @@ export const PRODUCTS = {
   adsApp: [],
   adsWeb: [],
 };
-let hidden = { at: 0, pages: [], off: [], gone: [] };
+// Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
+// treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.
+const CLOSED = () => ({ at: 0, pages: Object.values(PRODUCTS).flat().map(x => x.slice(1)), off: [], gone: Object.keys(PRODUCTS) });
+let hidden = CLOSED();
 /** Is this address inside one of the hidden pages ("features" hides "/features/hush", "features/raji" only itself)? */
 export const isHidden = (rel, pages) => { const p = rel.replace(/^[/\\]+/, '').replace(/\\/g, '/').replace(/\/index\.html$/i, ''); return pages.some(h => p === h || p.startsWith(h + '/')); };
 /** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
 export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
-  if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
+  // No admin address set (a build check or a copy without the app): the build's own pages are shown. With one set, nothing of a product shows until it answers.
+  if (!cfg.apiOrigin) { if (!hidden.at) hidden = { at: 1, pages: [], off: [], gone: [] }; return hidden.pages; }
+  if (now - hidden.at < 60_000) return hidden.pages;
   hidden.at = now;
   try {
     const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
@@ -225,7 +230,7 @@ export async function hiddenPages(cfg, now = Date.now()) {
   } catch { /* the last answer stays */ }
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [], gone: [] }; };
+export const _resetHidden = () => { hidden = CLOSED(); };
 /** sitemap.xml without the hidden pages' entries. */
 const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
@@ -292,7 +297,7 @@ async function serveStatic(req, res, cfg) {
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (file && hidden.gone.length && file.type.startsWith('text/html')) {      // the page is built once with every product: say which are off, so the styles hide them before the script has run
-    const body = Buffer.from(file.body.toString('utf8').replace('<html', `<html data-off="${hidden.gone.join(' ')}"`));
+    const body = Buffer.from(file.body.toString('utf8').replace(/<html([^>]*)>/, (_, a) => `<html${a} data-off="${hidden.gone.join(' ')}">`));
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }

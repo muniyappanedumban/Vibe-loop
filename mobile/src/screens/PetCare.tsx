@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
@@ -22,7 +23,7 @@ export function PetCareEntry({ id, name }: { id: string; name: string }) {
   const nav = require('@react-navigation/native').useNavigation(); const [c, setC] = useState<Care | null>(null);
   useEffect(() => { call<Care>('GET', `/pets/care/${id}`).then(setC).catch(() => setC(null)); }, [id]);
   if (!c || !tabsOf(c.parts).length) return null;
-  return <Card style={{ marginTop: S.md }}><Row icon="heart" title={$t(K + 'entry', 'Feelings, health and food')} sub={name} onPress={() => nav.navigate('PetCare', { id })} /></Card>;
+  return <TourSpot id="pets.care"><Card style={{ marginTop: S.md }}><Row icon="heart" title={$t(K + 'entry', 'Feelings, health and food')} sub={name} onPress={() => nav.navigate('PetCare', { id })} /></Card></TourSpot>;
 }
 
 export function PetCare({ route, navigation }: any) {

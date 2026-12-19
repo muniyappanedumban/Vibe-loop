@@ -87,12 +87,21 @@ def also_file(db: Session, d) -> int:
 # ---------------------------------------------------------------- the admin
 class NameIn(BaseModel): name: str = Field(min_length=2, max_length=80)
 
+_DECIDES = {"payouts.write", "papers_final.write", "shop_stores.write", "shop_drivers.write", "trust_docs.write"}
+
+
+def decider(a: M.User = Depends(perm()), db: Session = Depends(get_db)) -> M.User:
+    """Only staff who decide papers set the name shown with decisions; others get 403."""
+    if a.role != "owner" and not (_DECIDES & set(user_perms(db, a))): raise HTTPException(403, "Only people who check papers")
+    return a
+
+
 @router.get("/admin/papers/me")
-def me(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+def me(a: M.User = Depends(decider), db: Session = Depends(get_db)):
     return {"name": name_of(db, a), "handle": a.handle, "final": "papers_final.write" in user_perms(db, a)}
 
 @router.put("/admin/papers/me")
-def put_me(b: NameIn, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+def put_me(b: NameIn, a: M.User = Depends(decider), db: Session = Depends(get_db)):
     n = " ".join(b.name.split())
     if len(n) < 2 or re.search(r"\d|[<>@]", n): raise HTTPException(422, "Write your own name, as your team knows it")
     kv_put(db, NS, a.id, {"name": n, "at": M.now_ms()}); audit(db, a.handle, "papers.name", "changed the name shown with decisions"); db.commit(); return me(a, db)

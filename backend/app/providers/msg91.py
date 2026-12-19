@@ -34,10 +34,10 @@ def send_sms_otp(cfg: dict, *, phone: str, code: str) -> dict:
     params = {"template_id": tpl, "mobile": phone.lstrip("+"), "otp": code, "otp_length": str(len(code))}
     try: r = httpx.post(f"{BASE}/otp", params=params, headers={"authkey": cfg["authKey"], "accept": "application/json", "content-type": "application/json"}, json={}, timeout=TIMEOUT)
     except httpx.HTTPError as e: return {"ok": False, "message": f"MSG91 unreachable ({type(e).__name__})"}
-    ok = r.status_code < 300
-    try: ok = ok and (r.json().get("type") != "error")
+    ok, rid = r.status_code < 300, ""
+    try: j = r.json(); ok = ok and (j.get("type") != "error"); rid = str(j.get("request_id") or (j.get("message") if ok else "") or "")[:80]
     except Exception: pass
-    return {"ok": ok, "message": "sent" if ok else f"MSG91 refused — {err_text(r)}"}
+    return {"ok": ok, "message": "sent" if ok else f"MSG91 refused — {err_text(r)}", "requestId": rid}      # requestId: MSG91's id, matched by its delivery report (sms_track)
 
 def test(cfg: dict) -> dict:
     """Lightweight authenticated read: list email domains."""

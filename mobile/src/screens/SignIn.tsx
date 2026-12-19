@@ -22,6 +22,7 @@ import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
+import { Tagline } from '../components/Tagline';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { CinemaLayer, CinemaBob, CinemaTabs } from '../components/SignInCinema';
@@ -176,6 +177,7 @@ export function SignInLegacy({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen background={sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} drift={drift} /> : undefined}>
+        <Tagline place="signin" style={{ marginBottom: S.sm }} />
         {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
           {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}

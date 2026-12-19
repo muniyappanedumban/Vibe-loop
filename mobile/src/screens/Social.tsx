@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { TourSpot } from '../components/Tour';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { SideTiles } from '../components/SideTiles';
 import { useReduceMotion } from '../lib/motion';
@@ -76,6 +77,7 @@ import { Ev } from '../lib/motionEvent';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
+import { Tagline } from '../components/Tagline';
 import { AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
@@ -177,10 +179,10 @@ export function SparkRow({ navigation }: any) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: vsp(20), paddingTop: S.sm, paddingBottom: vsp(2) }} style={{ marginHorizontal: -20, marginTop: -S.sm }}>{/* room above the rings: the unseen ring grows a little and was cut at the top */}
       {sky ? null : <SearchEntry navigation={navigation} from="stories" />}
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a story")}>
+      <TourSpot id="blinks.short"><Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a story")}>
         <View><Avatar name={me.name} hue={280} size={62} /><Ev motionKey="glow.add_blink" kind="pop" style={s.addSpark}><Icon name="plus" size={14} color={onSpark(C.ink)} stroke={3} /></Ev></View>
         <Text style={s.sparkName}>{simple ? $t("app.screens.Social.your_story", "Your story") : <Lx s={$t("app.screens.Social.your_blink", "Your Blink")} />}</Text>
-      </Pressable>
+      </Pressable></TourSpot>
       {circles(sp, seen).map(({ x, at: i, fresh: on }) => { const c = creator(x.by, (x as any).authors); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={(x as any).suggested ? `${c.name}, ${$t('app.screens.Social.suggested_story', 'suggested story')}` : `${c.name}, story`}>
           <Pulse active={on}><Ev motionKey="glow.unseen_ring" kind="pop" when={on}><Ev motionKey="glow.seen_ring" kind="pop" when={!on} trigger={on}><LinearGradient colors={on ? (x.close ? [noGreenSoft(noGreen('#2BD9A8')), noGreen('#2FB67C')] : RING === 'solid' ? [C.violet, C.violet] : (VIVID as any)) : [C.line, C.line]} style={[s.sparkRing, sq, RING === 'dashed' && on ? { padding: 0, borderWidth: 3, borderStyle: 'dashed', borderColor: x.close ? noGreen('#2BD9A8') : C.violet, backgroundColor: 'transparent' } : null]}><View style={[s.sparkInner, sq && { borderRadius: sq.borderRadius - 3 }]}><Avatar name={c.name} hue={c.hue} size={54} /></View></LinearGradient></Ev></Ev><MotionArt slot="admin.festival_blink_ring" motionKey="admin.festival_blink_ring" kind="spin" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /></Pulse>
@@ -292,8 +294,8 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
     if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
     lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); const full = { ...p, edit: ownEdit((p as any).edit) } as Post; if (nvOn && onWatch && postItems(p, x => mediaUri(x)!).some(x => x.kind === 'video')) return onWatch(p, p.media && p.media.length > 1 ? slide.current : 0); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) nvOn ? nv.open({ items: postItems(full, x => mediaUri(x)!), currentKey: keyOf(p.id, n0), actions: () => { nv.close(); setMenu(true); } }) : mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (full as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); };
   return (
-    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md }}>
+    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg, ...(lc ? { marginBottom: LOOK.rowGap, borderRadius: LOOK.cardRadius, borderWidth: LOOK.border, borderColor: C.line, shadowOpacity: LOOK.shadowOpacity } : {}) }}>{/* 19 Dec compact look: white card, radius 18, thin border, 8 px gap (lookCompact OFF = today) */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: lc ? LOOK.rowGap : 10, padding: lc ? LOOK.cardPad : S.md }}>
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text><Seals of={c} /></View>
@@ -537,7 +539,7 @@ export function Home({ navigation }: any) {
   const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
   const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
-  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
+  const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
   const showMosaic = own && feed === tabs[0] && !(isEleven(eleven) && !simple); const mosaic = homeMosaic(showMosaic ? list.filter(p => !(p as any).earlyAccess?.locked) : []);   // locked posts stay cards
   const rows = showMosaic && mosaic.big.length ? list.filter(p => !mosaic.big.some(b => b.id === p.id)) : list;
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
@@ -567,7 +569,7 @@ export function Home({ navigation }: any) {
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}</>,
     blinks: <><MyDayPin navigation={navigation} /><SparkRow navigation={navigation} /><GlowMoods navigation={navigation} /></>,
-    tabs: <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{tabs.map(f => <Chip key={f} label={latestOn && f === 'Fresh' ? $t('app.screens.Social.latest_first', 'Latest first') : f} active={feed === f} onPress={() => setFeed(f)} />)}</View>
+    tabs: <><TourSpot id="glow.tabs"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{tabs.map(f => <Chip key={f} label={latestOn && f === 'Fresh' ? $t('app.screens.Social.latest_first', 'Latest first') : f} active={feed === f} onPress={() => setFeed(f)} />)}</View></TourSpot>
       {feed === 'For You' && isEleven(eleven) ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{moods.map(m => <Chip key={m.key} label={m.label} icon="smile" active={mood === m.key} onPress={() => setMood(m.key)} />)}</ScrollView> : null}
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
@@ -630,6 +632,7 @@ export function Home({ navigation }: any) {
 /** In a browser a page belongs to its place: a page that moves when the order changes takes the list along. What is on it still belongs to its Flick (the keys below). */
 const pageKey = (p: any, i: number) => (Platform.OS === 'web' ? String(i) : p.id);
 export function Motion({ navigation }: any) {
+  const lookC = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs on videos (lookCompact OFF = today)
   useLiveSync();
   const tr = useT();
   const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const partyOn = useFeature('watchParty'); const sideOn = useFeature('videosSideVolume'); const sideTop = sideOn ? Math.round(height * 0.36) : undefined;/* the volume alone on the left */ const short = height < (sideOn && partyOn ? 900 : 760); const newLook = useFeature('videosLayout'); const rajiOn = useFeature('raji01'); const rajiMine = useRajiMine((newLook || sideOn) && rajiOn); const helpOn = (newLook || sideOn) && rajiOn && rajiMine;
@@ -702,7 +705,7 @@ export function Motion({ navigation }: any) {
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
   const flickList = withAd.filter((x: any) => !x.__ad && x.mediaKind === 'video' && x.mediaUrl && untouched(x.edit, lensOf(x))).map((x: any) => outside(mediaUri(x.mediaUrl)!, x.text, false, x.id));      // up next in the app's player
   // hands-free (handsFreeVideos, OFF): at a video's end the next one comes by itself; a sponsored page waits 15 s, a page without a video 8 s. Over: the video in view stops.
-  const barSpace = useBarSpace();
+  const barSpace = useBarSpace(); const pageH = useFeature('lookCompact') ? height - barSpace : height; // the clean look stops each page above the bar
   const hf = useHandsFree(); const stillHere = useReduceMotion(); const flicks = useRef<FlatList>(null); const ran = useRef(false);
   const goOn = (id: string) => { const i = withAd.findIndex(x => x.id === id); if (i >= 0 && i === at.current && focused && i + 1 < withAd.length) flicks.current?.scrollToIndex({ index: i + 1, animated: !stillHere }); };
   const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
@@ -712,9 +715,9 @@ export function Motion({ navigation }: any) {
   useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} contentContainerStyle={{ paddingBottom: barSpace }} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
-        getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
+        getItemLayout={(_: any, index: number) => ({ length: pageH, offset: pageH * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading videos…' : 'No videos yet — be the first to post a video.'}</Text></Ev></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id];
@@ -727,7 +730,7 @@ export function Motion({ navigation }: any) {
           const more = <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />;
           const sound = !sideOn && (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null;
           return (
-          <Pressable key={p.id} {...HOLDS} accessibilityRole="button" accessibilityLabel={`${$t('app.screens.Social.a11y_video', 'Video')}${p.text ? ': ' + String(p.text).slice(0, 80) : ''}`} accessibilityHint={$t('app.screens.Social.a11y_video_hint', 'Tap to pause or play')} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height }}>
+          <Pressable key={p.id} {...HOLDS} accessibilityRole="button" accessibilityLabel={`${$t('app.screens.Social.a11y_video', 'Video')}${p.text ? ': ' + String(p.text).slice(0, 80) : ''}`} accessibilityHint={$t('app.screens.Social.a11y_video_hint', 'Tap to pause or play')} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height: pageH }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
@@ -736,14 +739,14 @@ export function Motion({ navigation }: any) {
             {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: ins.top + 190 + (helpOn && !simple ? 40 : 0) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={[s.reelTitle, width < 400 && { fontSize: vfs(19) }]}>{isOwnOn ? word('watch', 'Videos') : simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
-              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', marginTop: S.xs }} contentContainerStyle={{ paddingRight: S.lg }}>{/* round D: the tabs sit on their own row under the title, so none is cut ("Frien") or under the side rail */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', isOwnOn ? word('picks', 'Following') : 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: width < 400 ? 6 : S.sm, paddingVertical: S.xs }}>
+              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', marginTop: S.xs }} contentContainerStyle={{ paddingRight: S.lg }}>{/* round D: the tabs sit on their own row under the title, so none is cut ("Frien") or under the side rail */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', isOwnOn ? word('picks', 'Following') : 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: width < 400 ? 6 : S.sm, paddingVertical: S.xs, ...(lookC ? { minHeight: 32, justifyContent: 'center', borderRadius: R.pill, marginRight: S.xs, backgroundColor: fmode === k ? 'rgba(255,255,255,0.22)' : 'transparent' } : {}) }}>{/* 19 Dec compact look: small pill tabs */}
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: vfs(13) }}>{l}</Text></Pressable>)}</ScrollView>}</View>
             {under ? null : <View style={[s.rail, { bottom: newLook ? 204 : 188 }, short && { gap: S.sm }, newLook && !short && { gap: 22 }]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
-              {btns.map((b: any) => (
+              {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={short ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{b.n}</Text> : null}
-                </Pressable>))}
+                </Pressable></TourSpot>))}
               {sound}
               {more}
             </View>}
@@ -768,7 +771,7 @@ export function Motion({ navigation }: any) {
               {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
             </View>
             </View>
-          </Pressable>); }} />
+          </Pressable>); }} /></TourSpot>
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: vsp(5), fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}

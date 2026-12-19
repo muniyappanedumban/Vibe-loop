@@ -7,27 +7,36 @@ import { C, R, S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from './UI';
 import { DesignSheet } from './DesignSheet';
 import { call } from '../lib/api';
+import { Icon } from './Icon';
 import { lookOf } from '../lib/designKinds';
 import { LANG_NAMES, LSet, Page, Template, drawTemplate, pagePath } from '../lib/designLibrary';
 
 const K = 'app.screens.DesignMaker.lib_';
 const Tile = React.memo(({ item, set, w, onPick }: { item: Template; set: LSet; w: number; onPick: (t: Template, s: LSet) => void }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={`${set.name}: ${item.name}`} onPress={() => onPick(item, set)} style={({ pressed }) => ({ width: w, marginBottom: S.md, opacity: pressed ? 0.8 : 1 })}>
+  <Pressable accessibilityRole="button" accessibilityLabel={`${set.name}: ${item.name}`} onPress={() => { call('POST', `/maker/templates/${encodeURIComponent(item.id)}/used`).catch(() => {}); onPick(item, set); }} style={({ pressed }) => ({ width: w, marginBottom: S.md, opacity: pressed ? 0.8 : 1 })}>
     <View style={{ borderRadius: R.md, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }} pointerEvents="none"><DesignSheet ops={drawTemplate(item, set, item.say ?? {}, lookOf(item.look), true)} w={set.w} h={set.h} shown={w - 2} /></View>
-    <Text numberOfLines={2} style={[T.small, { marginTop: 4 }]}>{item.name}</Text></Pressable>);
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text numberOfLines={2} style={[T.small, { marginTop: 4, flex: 1 }]}>{item.name}</Text><Heart id={item.id} on={!!item.saved} /></View></Pressable>);
+/** Keep a design for later (Saved); one tap, the server keeps the list */
+function Heart({ id, on }: { id: string; on: boolean }) {
+  const [v, setV] = useState(on);
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: v }} accessibilityLabel={$t(K + 'save', 'Save for later')} hitSlop={6} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
+    onPress={() => { const n = !v; setV(n); call('POST', `/maker/templates/${encodeURIComponent(id)}/save`, { on: n }).catch(() => setV(!n)); }}><Icon name="heart" size={20} color={v ? C.violet : C.inkSoft} /></Pressable>;
+}
 
-export function TemplatePicker({ onPick }: { onPick: (t: Template, set: LSet) => void }) {
-  const [kind, setKind] = useState(''); const [q, setQ] = useState(''); const [start, setStart] = useState(0); const [lang, setLang] = useState(''); const [tries, setTries] = useState(0);
+export function TemplatePicker({ onPick, first }: { onPick: (t: Template, set: LSet) => void; /** words to search first (RAJI's "make me a …") */ first?: string }) {
+  const [kind, setKind] = useState(''); const [q, setQ] = useState(first ?? ''); const [start, setStart] = useState(0); const [lang, setLang] = useState(''); const [tries, setTries] = useState(0); const [only, setOnly] = useState<'' | 'saved' | 'recent'>('');
   const [page, setPage] = useState<Page | null>(null); const [bad, setBad] = useState(''); const [busy, setBusy] = useState(true); const { width } = useWindowDimensions(); const nth = useRef(0);
   useEffect(() => { const me = ++nth.current; setBusy(true);      // a slow earlier answer never replaces a newer one
-    const go = setTimeout(() => call<Page>('GET', pagePath(kind, q, start, lang)).then(p => { if (me === nth.current) { setPage(p); setBad(''); setBusy(false); } }).catch(e => { if (me === nth.current) { setBad(e?.message ?? 'Not loaded'); setBusy(false); } }), q ? 350 : 0);
-    return () => clearTimeout(go); }, [kind, q, start, tries, lang]);
+    const go = setTimeout(() => call<Page>('GET', pagePath(kind, q, start, lang, only)).then(p => { if (me === nth.current) { setPage(p); setBad(''); setBusy(false); } }).catch(e => { if (me === nth.current) { setBad(e?.message ?? 'Not loaded'); setBusy(false); } }), q ? 350 : 0);
+    return () => clearTimeout(go); }, [kind, q, start, tries, lang, only]);
   const to = (f: () => void) => { f(); setStart(0); };
   const room = Math.min(width, 720) - S.lg * 2; const cols = room > 520 ? 3 : 2; const w = Math.floor((room - S.md * (cols - 1)) / cols);
   return <View>
     <Field placeholder={$t(K + 'search', 'Search: wedding, Diwali, tea shop')} accessibilityLabel={$t(K + 'search_label', 'Search designs')} value={q} maxLength={60} onChangeText={(t: string) => to(() => setQ(t))} />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingBottom: S.sm }}>
-      <Chip label={$t(K + 'all', 'All')} active={!kind} onPress={() => to(() => setKind(''))} />
+      <Chip label={$t(K + 'all', 'All')} active={!kind && !only} onPress={() => to(() => { setKind(''); setOnly(''); })} />
+      <Chip label={$t(K + 'saved', 'Saved')} icon="heart" active={only === 'saved'} onPress={() => to(() => setOnly(o => (o === 'saved' ? '' : 'saved')))} />
+      <Chip label={$t(K + 'recent', 'Recent')} active={only === 'recent'} onPress={() => to(() => setOnly(o => (o === 'recent' ? '' : 'recent')))} />
       {Object.entries(page?.sets ?? {}).map(([k, s]) => <Chip key={k} label={$t(`${K}set_${k}`, s.name)} active={kind === k} onPress={() => to(() => setKind(k))} />)}</ScrollView>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingBottom: S.md }}>
       {(page?.ideas ?? []).map(x => <Chip key={x} label={$t(`${K}idea_${x}`, x[0].toUpperCase() + x.slice(1))} active={q.trim().toLowerCase() === x} onPress={() => to(() => setQ(o => (o.trim().toLowerCase() === x ? '' : x)))} />)}</ScrollView>

@@ -8,6 +8,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -43,14 +44,14 @@ export function GamesHub({ navigation }: any) {
     <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} /></Fx>
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
     {comps && !waiting ? <Btn small kind="ghost" icon="star" title={$t("app.screens.GamesHub.competitions", "Competitions")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('Competitions')} /> : null}
-    {history ? <Btn small kind="ghost" icon="clock" title={$t("app.screens.GameHistory.title", "My games")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('GameHistory')} /> : null}
+    {history ? <TourSpot id="games.scores"><Btn small kind="ghost" icon="clock" title={$t("app.screens.GameHistory.title", "My games")} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('GameHistory')} /></TourSpot> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
       <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />
       {(Object.keys(GROUP_NAMES) as Group[]).map(k => <Chip key={k} label={GROUP_NAMES[k]} active={group === k} onPress={() => setGroup(k)} />)}
     </View>
     {sounds ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.GamesHub.game_sounds", "Game sounds")}</Text><Toggle label={$t("app.screens.GamesHub.game_sounds", "Game sounds")} value={mySounds} onChange={setMySounds} /></View> : null}
     {reg && !list.length ? <><EmptyArt k="both.r132_screen_gaming_section_empty_art" icon="spark" /><Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text></> : null}
-    {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
+    <TourSpot id="games.play">{list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
           <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}</Text></View>
@@ -62,7 +63,7 @@ export function GamesHub({ navigation }: any) {
         {g.built && g.open && g.max > 1 && inChat(g.id) ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
       </View>
       {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
-    </View></Card>)}
+    </View></Card>)}</TourSpot>
   </View></Screen></OrderOnTop>;
 }
 /** The registry falls back to the app's own list (same JSON) only to show names and rules; never to open a game. */

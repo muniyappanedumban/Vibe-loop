@@ -129,7 +129,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   const c = label(); const hush = s.theme === 'hush'; const many = s.items.length > 1 || !!s.morePrev || !!s.moreNext;
   const note = what === 'missing' ? 'This is no longer available.' : what === 'expired' ? 'This has expired.' : what === 'pending' ? `Uploading${it?.progress ? ` ${Math.round(it.progress * 100)}%` : '…'}` : what === 'failed' ? 'This couldn’t be sent.' : what === 'tap' ? (it?.kind === 'video' ? 'Video not loaded' : 'Photo not loaded') : bad === it?.key ? 'This couldn’t be loaded.' : null;
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: '#000' }} accessibilityViewIsModal>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
         {what === 'media' && it && !note ? <Item onClose={close} onEnd={s.onEnd} list={s.items} side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} fill={vz && fill} /> : null}
         {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: vsp(30), gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
@@ -142,7 +142,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
       {s.who ? <View pointerEvents="none" style={[x.who, { top: ins.top + LY.header }]}><Text style={x.count} numberOfLines={1}>{s.who.name}</Text>{s.who.tag ? <Text style={x.tag}>{s.who.tag}</Text> : null}</View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
         <B hush={hush} label={$t("app.components.MediaViewer.close_viewer", "Close viewer")} t="✕" on={close} />
-        {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}
+        {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : it && !s.who ? <Text style={x.count} accessibilityRole="header">{it.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : <View />}
         {s.actions && it && what === 'media' ? <B hush={hush} label={$t("app.components.MediaViewer.more_actions", "More actions")} t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
       </View>
       <View style={[x.row, { bottom: ins.bottom + LY.edge, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">

@@ -4,7 +4,7 @@
 //  <HowItWorks module="ads" />           a "How it works" row, shown only once the admin has uploaded a video
 // A step whose button is not on the screen shows as a card in the middle. Nothing shows while the switch is off.
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { call } from '../lib/api';
 import { t as $t, useFeature, useShownLang } from '../lib/config';
@@ -28,11 +28,11 @@ export function useTour(module: string): [TourData | null, () => void] {
   return [d, () => setN(x => x + 1)];
 }
 
-export function TourSpot({ id, children }: { id: string; children: React.ReactNode }) {
+export function TourSpot({ id, children, style }: { id: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const ref = useRef<any>(null);
   useEffect(() => { const f = () => new Promise<Box | null>(ok => ref.current ? ref.current.measureInWindow((x: number, y: number, w: number, h: number) => ok(w ? { x, y, w, h } : null)) : ok(null));
     spots.set(id, f); return () => { if (spots.get(id) === f) spots.delete(id); }; }, [id]);
-  return <View ref={ref} collapsable={false}>{children}</View>;
+  return <View ref={ref} collapsable={false} style={style}>{children}</View>;
 }
 
 export function TourHost({ module }: { module: string }) {

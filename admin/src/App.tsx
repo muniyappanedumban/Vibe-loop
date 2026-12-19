@@ -153,13 +153,14 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { matches, searches, noteSearch, saveSearch, clearSearches } from './adminFind';
 import { STARTER, countOpen, keyWords, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
@@ -231,6 +232,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['branddesk', 'Brands'],
   ['tours', 'Tours'],
   ['accountlife', 'Account states'],
+  ['taglines', 'Taglines'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -445,6 +447,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   branddesk: 'marketing.read',
   tours: 'config.read',
   accountlife: 'users',
+  taglines: 'config.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -1526,7 +1529,7 @@ function GlobalSearch() {
   const r = useApi<SearchResult>(t ? '/admin/search?q=' + encodeURIComponent(rq.trim()) : null);
   const found = useApi<{ items: ExactItem[] }>(t.length > 1 ? '/admin/exact?q=' + encodeURIComponent(rq.trim()) : null); const one = found.data?.items ?? [];
   useEffect(() => { if (one.length === 1) location.replace(exactHref(one[0])); }, [found.data]);      // the ID of one account or order: straight to its page
-  const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   const d = r.data;
   const groups: [string, string, { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string }[]][] = !t || !d ? [] : [
     ['Users', 'users', d.users.map(u => ({ k: u.id, title: u.name, sub: `${u.handle} · ${u.email} · ${cap(u.role)}`, tag: u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>, href: '#/users?open=' + u.id }))],
@@ -1537,6 +1540,7 @@ function GlobalSearch() {
     ['Audit entries', 'audit', d.audit.slice(0, 8).map(a => ({ k: 'a' + a.id, title: <code>{a.action}</code>, sub: `#${a.id} · ${a.detail}`, href: '#/audit' }))],
     ['VibeMoji', 'emoji', VIBEMOJI.filter(e => has(e.name, e.category, '#' + e.id)).slice(0, 12).map(e => ({ k: 'e' + e.id, title: <span className="row"><Moji id={e.id} size={24} uid="sr" />{e.name}</span>, sub: `#${e.id} · ${e.category}`, href: '#/emoji?open=' + e.id }))],
   ];
+  useEffect(() => { if (t) noteSearch(localStorage, rq); }, [rq]); const [mine, setMine] = useState(() => searches(localStorage));
   const extra = useCfgSearch(t);
   const mextra = useMoneySearch(t);
   const cextra = useContentSearch(t);
@@ -1545,6 +1549,8 @@ function GlobalSearch() {
   return <>
     <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
       <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
+    {!t && (mine.recent.length || mine.saved.length) ? <Card title="Your searches" extra={<button className="btn sm ghost" onClick={() => { clearSearches(localStorage); setMine(searches(localStorage)); }}>Clear</button>}><div className="row wrap">{[...mine.saved.map(x => ['Saved', x]), ...mine.recent.map(x => ['Recent', x])].map(([k, x]) => <a key={k + x} className="pill" href={'#/search?q=' + encodeURIComponent(x)} title={k}>{k === 'Saved' ? <Icon name="star" size={12} filled /> : null}{x}</a>)}</div><p className="note">Kept only in this browser: the words, never the results.</p></Card> : null}
+    {t ? <button className="btn sm ghost" onClick={() => { saveSearch(localStorage, rq); setMine(searches(localStorage)); }}><Icon name="star" size={14} /> Save this search</button> : null}
     {one.length > 1 ? <Card title="This order has more than one store"><div className="mlist">{one.map(x => <a key={x.id} href={exactHref(x)} className="sres"><Icon name="search" size={16} /><div className="grow"><b>{x.title}</b><small>{x.sub}</small></div></a>)}</div></Card> : null}
     <div className="grid g2">{groups.filter(g => g[2].length).map(([label, icon, rows]) => <Card key={label} title={label} extra={<Pill tone="violet">{rows.length}</Pill>}>
       <div className="mlist">{rows.map(r => <a key={r.k} href={r.href} className="sres"><Icon name={icon} size={16} /><div className="grow"><b>{r.title}</b><small>{r.sub}</small></div>{r.tag}</a>)}</div></Card>)}</div>
@@ -1983,6 +1989,33 @@ function KillCard({ keys }: { keys: [string, string, string][] }) {
     <p className="note">The server enforces it; every change is kept in the history. Putting a stop on asks you to confirm and works at once. Taking it off: the owner alone, or a second person in Approvals for everyone else.</p></Card>}</Gate>;
 }
 
+type SmsRow = { id: string; at: number; to: string; status: string; reason: string; plug: string };
+type SmsSpan = { sent: number; delivered: number; failed: number; pending: number; unknown: number; accepted: number; deliveredPct: number | null; topReasons: [string, number][] };
+/** 20 Dec (vibeloop6): delivery status of each sign-in SMS from MSG91's report (switch smsTrack). Hidden while the switch is off (the server answers 404). Never a code. */
+function SmsStatus() {
+  const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [tok, setTok] = useState('');
+  const rt = useApi<{ hour: SmsSpan; day: SmsSpan; alert: string; reportSet: boolean }>('/admin/otp/sms/rates');
+  const ls = useApi<SmsRow[]>(rt.data ? `/admin/otp/sms?q=${encodeURIComponent(q)}&status=${st}` : null);
+  if (!rt.data) return null;
+  const h = rt.data.hour, d = rt.data.day; const tone = (s: string) => s === 'delivered' ? 'mint' : s === 'failed' ? 'red' : 'gray';
+  const saveTok = async () => { await api('/admin/otp/sms/settings', { method: 'PUT', body: { token: tok } }); setTok(''); rt.reload(); };
+  return <Card title="SMS delivery">
+    {rt.data.alert && <p className="note bad" role="alert">{rt.data.alert}</p>}
+    <div className="kpis">
+      <Kpi label="Sent, last hour" value={String(h.sent)} sub={h.deliveredPct == null ? 'none yet' : `${h.deliveredPct}% delivered`} tone={h.failed ? 'bad' : 'good'} />
+      <Kpi label="Sent, last 24 h" value={String(d.sent)} sub={`${d.delivered} delivered, ${d.failed} failed, ${d.pending + d.unknown} no report`} />
+      <Kpi label="Top failure" value={d.topReasons[0]?.[0] ?? 'none'} sub={d.topReasons[0] ? `${d.topReasons[0][1]} times` : ''} />
+    </div>
+    {!rt.data.reportSet && <div className="row"><p className="note">Delivery reports are off until a token is set. Give MSG91 the report address /hooks/msg91/dlr?token=… with the same token.</p>
+      <input value={tok} onChange={e => setTok(e.target.value)} placeholder="Report token" aria-label="Report token" /><button disabled={!tok} onClick={saveTok}>Save token</button></div>}
+    <div className="row"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Number or last 3 digits" aria-label="Search by number" />
+      <Tabs v={st} set={setSt} opts={[['', 'All'], ['delivered', 'Delivered'], ['failed', 'Failed'], ['pending', 'Pending'], ['unknown', 'Unknown']]} /></div>
+    <table><thead><tr><th>When</th><th>Number</th><th>Status</th><th>Reason</th></tr></thead><tbody>
+      {(ls.data ?? []).map(r => <tr key={r.id}><td className="small">{when(r.at)}</td><td className="mono">{r.to}</td><td><Pill tone={tone(r.status)}>{r.status}</Pill></td><td className="small">{r.reason}</td></tr>)}
+      {!(ls.data ?? []).length && <tr><td colSpan={4} className="empty">No SMS match.</td></tr>}</tbody></table>
+  </Card>;
+}
+
 function OtpPage() {
   const o = useApi<OtpRow[]>('/admin/otp');
   const [f, setF] = useState<'all' | 'limited' | 'unverified'>('all');
@@ -1996,6 +2029,7 @@ function OtpPage() {
         <Kpi label="Wrong attempts" value={String(rows.reduce((a, r) => a + r.attempts, 0))} sub="Code locks after 5" />
       </div>
       <SignInProblems />
+      <SmsStatus />
       <div className="grid g2-1">
         <Card title="OTP & login monitor" extra={<div className="row"><LivePill /><Tabs v={f} set={setF} opts={[['all', 'All'], ['limited', 'Rate-limited'], ['unverified', 'Unverified']]} /></div>}>
           <p className="note">Identifiers and IPs are masked by the server. Demo mode returns codes in the response; no email is sent.</p>
@@ -2349,7 +2383,7 @@ function useMoneySearch(t: string) {
   const ads = useApi<AdRow[]>(on ? '/admin/ads' : null);
   const ig = useApi<Record<string, Plug>>(on ? '/admin/integrations' : null);
   if (!on) return [];
-  const has = (...xs: (string | number | undefined)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number | undefined)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
     ['Backstage Pass plans', 'plans', (pl.data ?? []).filter(p => has(p.name, p.id, p.perks.join(' '), 'plan backstage subscription')).map(p => ({ k: p.id ?? p.name, title: p.name, sub: `${p.id} · ${Object.entries(p.prices).map(([c, a]) => `${c} ${a / 100}`).join(', ')}`, tag: p.active ? <Pill tone="mint">active</Pill> : <Pill tone="gray">inactive</Pill>, href: '#/plans' }))],
@@ -3089,7 +3123,7 @@ function useCfgSearch(t: string) {
   const fc = useApi<{ items: About[] }>(on && mine.includes('config.read') ? '/admin/features/center' : null); const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
   const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
-  const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
+  const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
@@ -3149,6 +3183,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   branddesk: BrandDesk,
   tours: Tours,
   accountlife: AccountLife,
+  taglines: Taglines,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
@@ -3350,6 +3385,7 @@ function Console() {
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); (document.querySelector('.topsearch input') as HTMLInputElement | null)?.focus(); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);   // Cmd/Ctrl+K: the search box on every page
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   const n14 = layers.data?.layers.base?.features?.adminMenu14 === true;
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
@@ -3713,7 +3749,7 @@ function useContentSearch(t: string) {
   const pg = useApi<PageRow[]>(on ? '/admin/pages' : null);
   const rv = useApi<ReviewRow[]>(on ? '/admin/reviews' : null);
   const su = useApi<TicketList>(on ? '/admin/speakup' : null);
-  const has = (...xs: (string | number | null | undefined)[]) => xs.join(' ').toLowerCase().includes(t);
+  const has = (...xs: (string | number | null | undefined)[]) => xs.join(' ').toLowerCase().includes(t) || matches(t, ...xs);   // task words, synonyms, one wrong letter (adminFind)
   if (!on) return [];
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [

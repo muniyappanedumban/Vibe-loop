@@ -13,7 +13,7 @@ import { FaceLensLayer } from '../components/FaceLensLayer';
 import { Btn, Chip, Header, Screen } from '../components/UI';
 import { S, T } from '../theme/tokens';
 
-const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEars: 'Cat ears', bindi: 'Bindi', moustache: 'Moustache', halo: 'Halo', flowerCrown: 'Flower crown', stars: 'Stars' };
+const NAMES: Record<LensId, string> = { shades: 'Shades', crown: 'Crown', catEars: 'Cat ears', bindi: 'Bindi', moustache: 'Moustache', halo: 'Halo', flowerCrown: 'Flower crown', stars: 'Stars', laceMask: 'Lace mask', sugarSkull: 'Painted face', roseCrown: 'Gold roses', tiger: 'Tiger' };
 
 export function FaceTints() {
   const have = useConfig(useShallow(s => offered(s.cfg.features))); const focused = useIsFocused();

@@ -59,3 +59,25 @@ def test_every_step_is_one_the_app_can_draw():
             if o[0] == "c": assert o[4] in colours
         assert used == keys, t["id"]      # every field the person fills in is drawn
         assert any(o[0] == "f" for o in t["ops"]) == s["photo"], t["id"]
+
+def test_kind_off_saved_recent(client, riya, admin, on):
+    """Creative Studio (owner 19 Dec): a whole kind off from admin; ♡ saved and Recent per person, newest first."""
+    assert client.put("/admin/maker/sets", headers=riya, json={"set": "menu", "on": False}).status_code == 403
+    assert client.put("/admin/maker/sets", headers=admin, json={"set": "nope", "on": False}).status_code == 422
+    assert client.put("/admin/maker/sets", headers=admin, json={"set": "menu", "on": False}).json()["setsOff"] == ["menu"]
+    r = client.get("/maker/templates?kind=menu", headers=riya).json(); assert r["total"] == 0 and "menu" not in r["sets"]
+    client.put("/admin/maker/sets", headers=admin, json={"set": "menu", "on": True})
+    assert client.get("/maker/templates?kind=menu", headers=riya).json()["total"] > 0
+    assert client.post("/maker/templates/nope/save", headers=riya, json={"on": True}).status_code == 404
+    for t in ("menu-01", "resume-02"): assert client.post(f"/maker/templates/{t}/save", headers=riya, json={"on": True}).json()["saved"]
+    s = client.get("/maker/templates?only=saved", headers=riya).json(); assert [x["id"] for x in s["items"]] == ["resume-02", "menu-01"] and s["items"][0]["saved"]
+    client.post("/maker/templates/menu-01/save", headers=riya, json={"on": False})
+    assert [x["id"] for x in client.get("/maker/templates?only=saved", headers=riya).json()["items"]] == ["resume-02"]
+    client.post("/maker/templates/menu-01/used", headers=riya); client.post("/maker/templates/invite-03/used", headers=riya)
+    assert [x["id"] for x in client.get("/maker/templates?only=recent", headers=riya).json()["items"]] == ["invite-03", "menu-01"]
+
+def test_tamil_nadu_festival_collections(client, riya, on):
+    """Creative Studio (owner 19 Dec): festival chips each open real designs (Deepavali, Pongal, Puthandu, Karthigai, Navaratri, Vinayagar, Ramzan)."""
+    r = client.get("/maker/templates", headers=riya).json()
+    for w in ("deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan"):
+        assert w in r["ideas"], w; assert client.get(f"/maker/templates?q={w}", headers=riya).json()["total"] >= 8, w

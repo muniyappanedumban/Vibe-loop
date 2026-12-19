@@ -60,6 +60,33 @@ def how_to_video(db: Session, u: M.User, module: str | None, q: str = "", lang: 
     v = s["video"].get(base(lang)) or s["video"].get("en") if s["on"] else None
     return {"module": m, "name": T.DEFAULT[m]["name"], "video": v} if v else None
 
+MAKE_WORDS = ("make me", "make a", "design", "create a", "invitation", "visiting card", "resume", "poster", "menu", "certificate")
+def design_ideas(db: Session, u: M.User, q: str) -> list[dict]:
+    """"Make me a wedding invite": up to three ready-made designs that fit, only when the Design maker and its library are on for this person
+    and only designs (and kinds) the admin shows. RAJI never passes a switch; the person opens one and fills in their own words."""
+    ql = q.lower()
+    if not any(w in ql for w in MAKE_WORDS): return []
+    from . import design_library as L, maker as K
+    from .realtime import feature
+    if not (K.tool_on(db, u, "design") and feature(db, u, "designLibrary")): return []
+    off, so = L.hidden(db), L.sets_off(db); shown = [t for t in L.ALL if t["id"] not in off and t["set"] not in so]
+    stop = set(MAKE_WORDS) | {"me", "a", "an", "the", "for", "my", "please", "make", "create", "one"}
+    words = [w for w in ql.replace(",", " ").split() if w not in stop and len(w) > 2][:6]
+    kind = next((k for k, st in L.SETS.items() if k in ql or st.get("name", "").lower() in ql), "")
+    best = sorted(shown, key=lambda t: (-(t["set"] == kind) * 3 - sum(w in f"{t['name'].lower()} {t['tags']}" for w in words)))
+    return [{"id": t["id"], "set": t["set"], "name": t["name"]} for t in best[:3] if (t["set"] == kind or any(w in f"{t['name'].lower()} {t['tags']}" for w in words))]
+
+def spelled(db: Session, u: M.User, q: str, pages: list[dict]) -> str | None:
+    """The question with misspelt words swapped for the closest word the help pages use (features.helpSpelling, OFF); None when nothing changes."""
+    from difflib import get_close_matches
+    from .public_help_ask import words
+    from .realtime import feature
+    if not feature(db, u, "helpSpelling"): return None
+    known = set(words(" ".join(f"{p.get('title','')} {p.get('body','') or p.get('text','')}" for p in pages)))
+    fixed = [w if w in known or len(w) < 3 else (get_close_matches(w, known, 1, 0.75) or [w])[0] for w in words(q)]
+    return " ".join(fixed) if fixed != words(q) else None
+
+
 def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
@@ -68,11 +95,13 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, re
     from .rji_languages import answers_in
     lang = answers_in(db, lang); pages = _articles(db, ctx); out = answer(q, pages)
     if not out.get("answer") and (pp := part_pages(db, u)): out = answer(q, pp)     # 24/7 help on every part: its own plain line, when no help page fits
+    if not out.get("answer") and (fix := spelled(db, u, q, pages)): out = {**answer(fix, pages), "didYouMean": fix}     # "hw to chnage pasword" → "how to change password"
     out["lang"] = lang; out["label"] = label(lang)
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)
     out["sources"] = [{**x, "version": when[x["slug"]][0], "updatedAt": when[x["slug"]][1]} if x.get("slug") in when else x for x in out["sources"]]
-    if (hv := how_to_video(db, u, module, q, lang)): out["howTo"] = hv     # nothing when no video was uploaded
+    if (hv := how_to_video(db, u, module, q, lang)): out["howTo"] = hv
+    if (di := design_ideas(db, u, q)): out["designs"] = di      # "make me a …": the designs to start from     # nothing when no video was uploaded
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if rephrase and out.get("answer") and lang not in ("en",):
         from . import rji_models

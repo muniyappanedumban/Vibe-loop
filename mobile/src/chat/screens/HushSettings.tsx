@@ -1,3 +1,4 @@
+import { TourSpot } from '../../components/Tour';
 import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
 import { AllFilesRow, MessageKeyCard } from '../MoreChat';
@@ -27,6 +28,8 @@ import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { useTaglines } from '../../components/Tagline';
+const AboutLines = () => { const l = useTaglines('about'); return l ? <>{l.map(x => <Text key={x} style={[ct.small, { marginTop: 6 }]}>{x}</Text>)}</> : null; };   // 19 Dec taglines (OFF)
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform } from 'react-native';
@@ -131,7 +134,7 @@ export function HushSettings({ navigation, route }: any) {
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.fade_timer_bubbles_font_size_downloads", "Fade timer, bubbles, font size, downloads")} onPress={go('HushChats')} />
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={st ? `${st.archived} archived` : 'Archived chats'} onPress={go('HushArchive')} />
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.calls", "Calls")} sub={$t("app.chat.screens.HushSettings.who_can_ring_you_data_saver", "Who can ring you, data saver")} onPress={go('HushCalls')} />
-        <CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} />
+        <TourSpot id="hush.lock"><CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} /></TourSpot>
         <CRow icon="clip" title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
       </CCard></Rise>
       </CollapsibleSection>
@@ -551,6 +554,7 @@ export function HushAbout({ navigation, route }: any) {
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        {glow ? <AboutLines /> : null}
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>

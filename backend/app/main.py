@@ -1756,8 +1756,9 @@ from . import biz_tools; app.include_router(biz_tools.router)  # R163 business c
 from . import biz_shop; app.include_router(biz_shop.router)  # LoopVib Business: own catalogue, orders list, enquiries, bookings (features.bizBooking OFF; vibeloop3)
 from . import biz_quotes; app.include_router(biz_quotes.router)  # quotations in a Hush business chat (features.bizQuotes OFF; vibeloop4)
 from . import app_tours; app.include_router(app_tours.router)  # guided tours and how-to videos for every module (features.appTour OFF; vibeloop4)
-from . import account_life; app.include_router(account_life.router)  # account states, moves, history, bulk with preview (features.accountLife OFF; vibeloop4)
-from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and time limits for orders, stores and rides (features.opsDesk OFF; vibeloop4)
+from . import app_taglines; app.include_router(app_taglines.router)  # taglines on splash, sign-in, empty pages and each part (features.taglines OFF; vibeloop7)
+from . import account_life; app.include_router(account_life.router)  # account states (features.accountLife OFF; vibeloop4)
+from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and time limits (features.opsDesk OFF; vibeloop4)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
 from . import finance_close; app.include_router(finance_close.router)  # L1487 daily financial close (features.financeClose OFF; vibeloop3)
 from . import voice_bits; app.include_router(voice_bits.router)  # AI-area gaps L1272/L1166: voice intro on a profile, voice note on a photo post (features.voiceIntro, voiceCaption OFF; tab vibeloop4)
@@ -1828,7 +1829,7 @@ from . import ads_money as _ads_money; app.include_router(_ads_money.router)  # 
 from . import ad_view_rules as _ad_view_rules; app.include_router(_ad_view_rules.router)  # how often a person sees an ad + staff counts (adViewRules, OFF)
 from . import chat_story_extras as _chat_story; app.include_router(_chat_story.router)  # groupHistory, voiceOnce, replyPrivately, storyComments, photoComment, yourActivity (all OFF)
 from . import photo_paper_extras as _photo_paper; app.include_router(_photo_paper.router)  # paperScan, movingPhotos, storyMentionShare, storyAddYours (all OFF)
-from . import hush_night as _hush_night  # hushNight look switch (OFF)
+from . import hush_night as _hush_night  # noqa: F401 -- imported for its side effect: registers the hushNight switch (default ON) in BASE and META
 from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder Mode: four big buttons, my own choice (elderMode, OFF)
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
@@ -1894,6 +1895,7 @@ from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an 
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_more as _lift_more; app.include_router(_lift_more.router)  # split fare, driver targets, rest (vibeloop6, OFF)
 from . import map_guard as _map_guard; app.include_router(_map_guard.router)  # service areas, fake and old places (vibeloop6, gap 6, OFF)
+from . import sms_track as _sms_track; app.include_router(_sms_track.router)  # SMS status, delivery reports, OTP desk rates (vibeloop6, 20 Dec, OFF)
 from . import lift_rides as _lift_rides; app.include_router(_lift_rides.router)  # busy hours, hour packages, stops, book for someone (vibeloop6, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_times as _lift_times  # noqa: F401  when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)

@@ -2,6 +2,7 @@
 // with the card shadow; each tab an icon (22) over a bold 10 px label, accent when chosen, the soft ink otherwise; Create is a
 // raised 50x50 gradient tile (radius 18, lifted 18 px). Used by the existing tab bars only while features.skyline is ON;
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
+import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
 import { skyName } from '../lib/lexicon';
 import { GlassBlur } from '../theme/GlassBlur';
@@ -37,8 +38,8 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
           {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name */}
           {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
-      <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
-        {make.icon ? <Icon name={make.icon} size={26} color={c.onAccent} /> : <BrandRing size={30} />}</LinearGradient></Pressable>
+      <TourSpot id="glow.make"><Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
+        {make.icon ? <Icon name={make.icon} size={26} color={c.onAccent} /> : <BrandRing size={30} />}</LinearGradient></Pressable></TourSpot>
     </View>
   </>);
 }

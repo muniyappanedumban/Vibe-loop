@@ -52,11 +52,20 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
       <Card style={{ marginBottom: 12 }}>
         <Row icon="bulb" title={helpT} onPress={() => navigation.navigate('ContentHub')} />
         <TourAgain />
+        <TaglinesMine />
         <Row icon="gear" title={allT} sub={allSub} onPress={all} />
       </Card>
       <MoreTools />
     </Screen>
   );
+}
+
+// 19 Dec taglines (features.taglines, OFF): the person's own off for every LoopVib line.
+function TaglinesMine() {
+  const on = useFeature('taglines'); const [off, setOff] = React.useState<boolean | null>(null);
+  React.useEffect(() => { if (on) call<{ off: boolean }>('GET', '/me/taglines').then(x => setOff(x.off)).catch(() => {}); }, [on]);
+  if (!on || off === null) return null;
+  return <Row icon="spark" title={off ? $t('app.screens.SettingsSimple.taglines_on', 'Show LoopVib lines') : $t('app.screens.SettingsSimple.taglines_off', 'Hide LoopVib lines')} onPress={() => call<{ off: boolean }>('PUT', '/me/taglines', { off: !off }).then(x => setOff(x.off)).catch(() => {})} />;
 }
 
 // 19 Dec tours (features.appTour, OFF): show every tour once more, or keep them off for me.

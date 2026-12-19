@@ -19,4 +19,12 @@ export const LOOP_FOR: Record<string, string> = {
   home: 'Home', search: 'Search', compass: 'Explore', plus: 'Create', chat: 'Messages', bell: 'Notifications', user: 'Profile', back: 'Back', close: 'Close', more: 'More', gear: 'Settings',
   heart: 'Like', comment: 'Comment', bookmark: 'Save', live: 'Live', send: 'Send', mic: 'Voice', camera: 'Camera', image: 'Gallery', lock: 'Lock', shop: 'Store', gift: 'Gift',
   clock: 'Clock', pin: 'Location', layers: 'Layers', wallet: 'Wallet', cash: 'Payment', shield: 'Shield', download: 'Download', copy: 'Copy', trash: 'Delete', flag: 'Report',
+  // icons-4 (19 Dec): every other name to the nearest icon of the set by meaning
+  loops: 'Repost', library: 'Gallery', chevron: 'Forward', spark: 'RAJI', film: 'Video', wand: 'Edit', graph: 'Ads', scissors: 'Edit', play: 'Video', pause: 'Pending',
+  text: 'Edit', archive: 'Orders', link: 'Attach', globe: 'Travel', eye: 'Read', wave: 'Voice', fingerprint: 'Privacy', star: 'Wishlist', bulb: 'Help', undo: 'Retry',
+  redo: 'Forward', calendar: 'Ticket', motion: 'Route', users: 'Follow', people: 'Follow', chart: 'Business', trophy: 'Games', smile: 'Sticker', book: 'Invoice',
+  music: 'Voice', palette: 'Edit', hash: 'Tag', bolt: 'Online', check: 'Success', flame: 'Live',
 };
+
+/** Drawn with their own art even in the clean look: the flag's colours and the two Dharmapuri marks. */
+export const LOOP_OWN = new Set(['indiaFlag', 'adhiyaman', 'hogenakkal']);

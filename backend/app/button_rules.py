@@ -7,10 +7,14 @@ Hiding a button only takes away the way in, in the app and the Ads Manager websi
 own switch closes the server's side. The list of buttons (data/app_buttons.json) is made by mobile/scripts/list-buttons.mjs.
 """
 import functools, json, pathlib, re
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
 from . import models as M
 from .perms import perm
+from .db import get_db
 from .screen_rules import ESSENTIAL
+from .security import current_user
 
 router = APIRouter(tags=["buttons"])
 WEB = "AdsWebsite"
@@ -61,3 +65,47 @@ def listed() -> list[dict]:
 
 @router.get("/admin/buttons")
 def admin_buttons(a: M.User = Depends(perm("config"))): return {"screens": listed()}
+
+
+# ---------------------------------------------------------------- the person's own (owner 20 Dec: "complete admin control and user control")
+# features.myButtons, OFF: each person may hide buttons they never use, on top of what the admin hides. Must-haves never go off.
+# Only the way in is hidden, as for the admin's; the admin's own hides stay whatever the person saves.
+# the switch is registered in look_compact.py: config_resolver imports this module
+MINE_MAX = 300
+
+def mine(db: Session, uid: str) -> dict:
+    r = db.get(M.KV, ("myButtons", uid)); return clean(r.value) if r is not None else {}
+
+def merged(admin: dict | None, own: dict) -> dict:
+    """The admin's off buttons plus the person's own: the app reads one table, as before."""
+    out = {s: dict(v) for s, v in (admin or {}).items()}
+    for s, v in own.items(): out.setdefault(s, {}).update(v)
+    return out
+
+class MineIn(BaseModel): screen: str; words: str; on: bool
+
+@router.get("/me/buttons")
+def my_buttons(q: str = "", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's hidden buttons, and with q (2+ letters) up to 40 buttons they may hide: never a must-have one, never an admin page's."""
+    from .realtime import feature
+    if not feature(db, u, "myButtons"): raise HTTPException(404, "Not available")
+    w = q.strip().lower()[:40]; found = []
+    if len(w) >= 2:
+        for sc in listed():
+            if sc["screen"] == WEB or sc["essential"]: continue
+            found += [{"screen": sc["screen"], "part": sc["part"], "words": b["words"]} for b in sc["buttons"] if not b["must"] and w in b["words"].lower()]
+            if len(found) >= 40: break
+    return {"off": mine(db, u.id), "max": MINE_MAX, "found": found[:40]}
+
+@router.put("/me/buttons")
+def set_my_button(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .kvutil import kv_lock
+    if not feature(db, u, "myButtons"): raise HTTPException(404, "Not available")
+    if err := validate({b.screen: {b.words: b.on}}): raise HTTPException(422, err)
+    row = kv_lock(db, "myButtons", u.id, {}); v = clean(row.value or {})
+    if b.on: v.get(b.screen, {}).pop(b.words, None); v = {s: x for s, x in v.items() if x}
+    else:
+        if sum(len(x) for x in v.values()) >= MINE_MAX: raise HTTPException(422, f"At most {MINE_MAX} hidden buttons")
+        v.setdefault(b.screen, {})[b.words] = False
+    row.value = v; db.commit(); return {"off": v}

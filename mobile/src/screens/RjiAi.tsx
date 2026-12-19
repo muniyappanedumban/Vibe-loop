@@ -3,6 +3,7 @@
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
 import { vfs, vsp } from '../theme/tokens';
 import { CHero } from '../ads/cLook';
+import { TourSpot } from '../components/Tour';
 import { RajiHero } from '../components/RajiHero';
 import { openPaymentResult } from '../lib/payResult';
 import { payTitle, usePayShown } from '../lib/payShown';
@@ -182,6 +183,7 @@ export function RjiAi({ navigation, route }: any) {
     {rec.on ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.listening', 'Listening… tap the mic again to send. Nothing is kept unless you turned transcripts on.')}</Text> : null}
     {temp ? <Tag label={$t('app.screens.RjiAi.temp_on', 'Temporary chat: not saved, and RAJI’s memory is not used')} color={k.accent} bg={k.surface} /> : null}
     {editing ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.editing', 'Changing your last question. The old answer is replaced.')}</Text> : null}
+    <TourSpot id="raji.ask">
     {compact ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4, paddingLeft: 4, borderRadius: 26, backgroundColor: k.surface, borderWidth: 1, borderColor: C.line }}>
       <View style={{ flex: 1 }}><Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RAJI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" /></View>
       {micShown ? <Btn iconOnly icon="mic" title={rec.on ? $t('app.screens.RjiAi.stop', 'Send') : $t('app.screens.RjiAi.speak', 'Speak')} kind={rec.on ? 'danger' : 'ghost'} small disabled={busy} onPress={mic} /> : null}
@@ -192,6 +194,7 @@ export function RjiAi({ navigation, route }: any) {
         onPress={mic} /> : null}
       <Btn title={$t('app.screens.RjiAi.settings', 'Settings')} kind="ghost" small onPress={() => navigation.navigate('RjiSettings')} /></View>
     </>}
+    </TourSpot>
     {chat ? <Text style={[T.small, { color: k.soft, marginBottom: 6 }]}>{typeof chat.value === 'number' ? `${chat.used} of ${chat.value} messages today` : ''}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{lines.length || temp ? <Chip label={$t('app.screens.RjiAi.new_chat', 'New chat')} color={k.accent} onPress={() => askNew(false)} /> : null}
       {talk && !busy ? <Chip label={$t('app.screens.RajiTalk.title', 'Talk to RAJI')} color={k.accent} onPress={() => navigation.navigate('RajiTalk')} /> : null}
@@ -331,10 +334,11 @@ function BriefCard({ navigation }: any) {
   useEffect(() => { if (on) call<Brief>('GET', '/rji/brief').then(setB).catch(() => {}); }, [on]);
   if (!on || !b) return null;
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiAi.brief', 'TODAY')}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{b.line}</Text>
+    <TourSpot id="raji.tasks">
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       <Chip label={`${b.inboxWaiting} replies waiting`} color={k.accent} onPress={() => navigation.navigate('RjiInbox')} />
       <Chip label={`${b.tasksDueToday} due today${b.tasksOverdue ? ` · ${b.tasksOverdue} late` : ''}`} color={k.accent} onPress={() => navigation.navigate('RjiTasks')} />
-      <Chip label={`${b.shieldFlags} safety flags`} color={k.accent} onPress={() => navigation.navigate('RjiShield')} /></View></Card>;
+      <Chip label={`${b.shieldFlags} safety flags`} color={k.accent} onPress={() => navigation.navigate('RjiShield')} /></View></TourSpot></Card>;
 }
 /** The way to the plans: where they may be bought, or where a plan runs that was paid for (to stop it). */
 function RjiPlansRow({ navigation }: any) {
@@ -519,7 +523,7 @@ export function RjiShield() {
 
 
 type AgentAnswer = { handledBy: 'rji' | 'person'; kind: string; say: string; lang: string; heard?: string; speak?: Speak | null; team?: { online: boolean }; ticket?: { code: string } | null; next?: SupportAnswer['next']; contacts?: any };
-type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string; howTo?: { module: string; name: string; video: string } };
+type SupportAnswer = { answer: string | null; say: string; label: string; lang: string; escalate?: boolean; source?: { slug: string; title: string }; more?: { slug: string; title: string }[]; next?: { ticket: boolean; category: string; subject: string }; contacts?: any; speak?: Speak | null; heard?: string; howTo?: { module: string; name: string; video: string }; designs?: { id: string; set: string; name: string }[] };
 /** "Do it for me": RAJI plans one setting change; the person confirms, and can undo. The request goes to the setting's own route. */
 function DoIt({ text, busy }: { text: string; busy: boolean }) {
   const k = useSky(); const navigation = useNavigation<any>(); const [p, setP] = useState<Plan | null>(null); const [state, setState] = useState<'idle' | 'working' | 'done' | 'undone'>('idle'); const [err, setErr] = useState<string | null>(null);
@@ -568,6 +572,7 @@ export function RjiSupport({ route }: any) {
     {doIt ? <DoIt text={q.trim()} busy={busy} /> : null}
     {a ? <Card><Text style={[T.tiny, { color: k.soft }]}>{a.label}</Text><Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{a.say}</Text>
       {a.source ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiSupport.from', 'From the help page')} “{a.source.title}”</Text> : null}
+      {a.designs?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{a.designs.map(d => <Chip key={d.id} icon="layers" label={d.name.split(',')[0]} onPress={() => nav.navigate('DesignMaker', { find: d.name.split(',')[0] })} />)}</View> : null}
       {a.howTo?.video ? <OpenInPlayer uri={a.howTo.video} title={$t('app.screens.RjiSupport.how_to', 'How it works')} style={{ marginTop: 8 }} /> : null}
       {a.next?.ticket ? <View style={{ marginTop: 8 }}><Field placeholder={$t('app.screens.RjiSupport.details', 'Add details for our team (optional)')} value={details} onChangeText={setDetails} multiline />
         <Btn small title={$t('app.screens.RjiSupport.ticket', 'Send to our team')} disabled={busy} onPress={ticket} /></View> : null}

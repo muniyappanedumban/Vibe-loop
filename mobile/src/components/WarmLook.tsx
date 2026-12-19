@@ -2,14 +2,14 @@
 // "buy a little more for a cheaper delivery". Drawn on every page (owner 19 Dec: the real app must look new); glass needs features.skyline.
 // Colours are the shared round C/D palette (theme/tokens.ts, skyline.ts): blue, coral, violet, sun; no green.
 // Light, dark and glass: the colours come from the person's mode; nothing here hides a switch or a part.
-import { vfs, vsp } from '../theme/tokens';
+import { LOOK, vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSkyline } from '../theme/skylineHooks';
 import { isDark } from '../theme/appearance';
 import { Icon, type IconName } from './Icon';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { useNavigation } from '@react-navigation/native';
 
 export type WarmKind = 'shop' | 'travel' | 'worth' | 'jobs';
@@ -39,7 +39,7 @@ export function WarmHeader({ kind, label, title, sub, right, children }: { kind:
       <Defs><LinearGradient id={`wh-${kind}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={a} stopOpacity={op} /><Stop offset="0.65" stopColor={b} stopOpacity={op} /><Stop offset="1" stopColor={c} stopOpacity={op} /></LinearGradient></Defs>
       <Rect width="390" height="240" fill={`url(#wh-${kind})`} /><Circle cx="330" cy="64" r="44" fill="#FFD36B" opacity={0.9} /><Circle cx="330" cy="64" r="62" fill="none" stroke="#FFD36B" strokeWidth="3" strokeDasharray="4 10" opacity={0.7} />
       <Path d="M0 206q60-26 120 0t130 0 140 0v40H0z" fill="#FFFFFF" opacity={0.14} /></Svg>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} hitSlop={10} style={{ marginRight: 4 }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label.toUpperCase()}</Text>{right}</View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} hitSlop={10} style={{ marginRight: 4 }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label.toUpperCase()}</Text>{right ? <View style={{ backgroundColor: 'rgba(14,24,56,0.42)', borderRadius: 12, paddingHorizontal: 4 }}>{right}</View> : null}</View>
     <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), lineHeight: 32, fontWeight: '800', marginTop: 8 }}>{title}</Text>
     {sub ? <Text style={{ color: '#fff', opacity: 0.92, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text> : null}
     {children ? <View style={{ marginTop: 12 }}>{children}</View> : null}
@@ -48,11 +48,11 @@ export function WarmHeader({ kind, label, title, sub, right, children }: { kind:
 
 /** Picture tiles, three in a row. */
 export function WarmTiles({ items }: { items: { key: string; name: string; icon: IconName; onPress: () => void }[] }) {
-  const w = useWarm(); if (!w) return null;
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 6 }}>{items.map(x => <Pressable key={x.key} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.name}
-    style={({ pressed }) => ({ width: '31.5%', height: 108, borderRadius: 20, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, padding: vsp(9), overflow: 'hidden', transform: [{ translateY: pressed ? 2 : 0 }] })}>
+  const w = useWarm(); const lc = useFeature('lookCompact'); if (!w) return null;      // compact look: lower tiles, the shared corner and icon size
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: lc ? LOOK.rowGap : 9, marginBottom: 6 }}>{items.map(x => <Pressable key={x.key} onPress={x.onPress} accessibilityRole="button" accessibilityLabel={x.name}
+    style={({ pressed }) => ({ width: '31.5%', height: lc ? 84 : 108, borderRadius: lc ? LOOK.cardRadius : 20, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, padding: vsp(9), overflow: 'hidden', transform: [{ translateY: pressed ? 2 : 0 }] })}>
     <Text numberOfLines={2} style={{ color: w.ink, fontSize: vfs(12), fontWeight: '800' }}>{x.name}</Text>
-    <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', width: 52, height: 52, borderRadius: 18, backgroundColor: w.tile, alignItems: 'center', justifyContent: 'center' }}><Icon name={x.icon} size={26} color={w.accent} /></View></Pressable>)}</View>;
+    <View style={{ position: 'absolute', bottom: 8, alignSelf: 'center', width: lc ? 40 : 52, height: lc ? 40 : 52, borderRadius: lc ? 14 : 18, backgroundColor: w.tile, alignItems: 'center', justifyContent: 'center' }}><Icon name={x.icon} size={lc ? LOOK.icon : 26} color={w.accent} /></View></Pressable>)}</View>;
 }
 
 /** The round + on a card. */

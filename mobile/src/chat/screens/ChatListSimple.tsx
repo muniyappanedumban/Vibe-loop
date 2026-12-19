@@ -12,6 +12,7 @@ import { confirm } from '../../lib/dialog';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import { S } from '../../theme/tokens';
+import { TourSpot } from '../../components/Tour';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { justSwiped, SwipeRow } from '../../components/SwipeRow';
@@ -84,7 +85,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
   const title = view === 'requests' ? asksName : view === 'archived' ? $t(K + 'archived', 'Archived') : side === 'glow' ? $t(K + 'messages', 'Messages') : own ? word('talks', 'Chats') : $t(K + 'chats', 'Chats');
   const tools = <View style={{ flexDirection: 'row', gap: S.sm }}>
     <CIconBtn size={44} name="more" label={$t(K + 'more', 'More')} onPress={() => setMore(!more)} />
-    <CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></View>;
+    <TourSpot id="hush.new"><CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></TourSpot></View>;
   const card = sky ? { backgroundColor: sky.glass ? sky.glass.fill : sky.c.surface, borderRadius: sky.radius.card, borderWidth: sky.glass ? 1 : 0, borderColor: sky.glass ? sky.glass.line : sky.c.line, paddingHorizontal: sky.space.l, paddingVertical: sky.space.xs, overflow: 'hidden' as const } : undefined;
   const line = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sky?.c.line ?? CC.line };
   const none = q.trim() ? $t(K + 'none_found', 'Nothing found') : view === 'requests' ? $t(K + 'no_requests', 'No message requests') : view === 'archived' ? $t(K + 'no_archived', 'Nothing archived') : f !== 'all' ? $t(K + 'none_here', 'No chats here') : $t(K + 'no_chats', 'No chats yet');

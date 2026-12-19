@@ -34,7 +34,7 @@ export function MakeCamera({ navigation }: any) {
   const [facing, setFacing] = useState<'front' | 'back'>(modesOn && prefs.front ? 'front' : 'back'); const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
   const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
-  const [look, setLook] = useState<string | null>(null); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [look, setLook] = useState<string | null>(null); const [peek, setPeek] = useState(false); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
   const pro = useProView({ camera: ref, photo: mode === 'photo', recording, focused });      // features.proCamera
   const tick = useRef<any>(null); const started = useRef(0);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); };
@@ -77,7 +77,9 @@ export function MakeCamera({ navigation }: any) {
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <LightStatusBar />
     <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} {...pro.camera} />
-    {look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
+    {look && !peek ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
+    {look && !recording ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.MakeCamera.compare', 'Hold to see without the look')} onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)}
+      style={{ position: 'absolute', right: 16, top: '45%', minWidth: 44, minHeight: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name="eye" size={22} color="#fff" /></Pressable> : null}
     <ProView pro={pro} box={g} />
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />

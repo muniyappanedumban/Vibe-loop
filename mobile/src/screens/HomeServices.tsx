@@ -5,7 +5,8 @@ import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Avatar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, Tag, ToggleRow, useToast } from '../components/UI';
+import { Avatar, Btn, Chip, Field, Header, LoadState, Row, Screen, Segmented, Tag, ToggleRow, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { AskCode, ShowCode } from '../components/ShopCode';
 import { Icon } from '../components/Icon';
 import { SkyStars } from '../components/SkyGlyph';
@@ -69,7 +70,7 @@ export function HomeServices({ navigation, route }: any) {
   const ks = st.kinds.filter(k => k.side === now); const chosen = st.kinds.find(k => k.id === kind);
   return <View style={{ flex: 1 }}><Screen onRefresh={first.load}><Header title={title} sub={$t(K + 'sub', 'Helpers, cooks and guides near you')} />
     {st.sides.length > 1 ? <Segmented value={now} onChange={v => { setSide(v); setKind(null); setGot(null); }} options={st.sides.map(s => ({ key: s, label: sideWord(s, $t) }))} style={{ marginBottom: S.md }} /> : null}
-    <Head>{$t(K + 'what', 'What do you need?')}</Head><View style={wrap}>{ks.map(k => <Chip key={k.id} label={k.name} active={k.id === kind} onPress={() => setKind(k.id)} />)}</View>{chosen?.note ? <Text style={[T.small, gap]}>{chosen.note}</Text> : null}
+    <Head>{$t(K + 'what', 'What do you need?')}</Head><TourSpot id="homeservices.book"><View style={wrap}>{ks.map(k => <Chip key={k.id} label={k.name} active={k.id === kind} onPress={() => setKind(k.id)} />)}</View></TourSpot>{chosen?.note ? <Text style={[T.small, gap]}>{chosen.note}</Text> : null}
     {kind ? <><Head>{$t(K + 'where', 'Where?')}</Head><Card><Field label={$t(K + 'pin', 'PIN code')} value={at ? '' : pin} placeholder={at ? $t(K + 'here', 'Where I am now') : undefined} keyboardType="number-pad" maxLength={6} onChangeText={v => { setAt(null); setPin(v.replace(/\D/g, '')); }} />
       <Btn small kind="ghost" icon="pin" title={$t(K + 'near', 'Use where I am')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={() => run(async () => { const p = await whereIAm(m => show(m, 'err')); if (p) setAt({ lat: p.lat, lng: p.lng }); })} /></Card>
       {st.parts.wish ? <View style={[wrap, gap]}>{(['', 'woman', 'man'] as const).map(w => <Chip key={w} label={w ? sexWord(w) : $t(K + 'anyone', 'Anyone')} active={wish === w} onPress={() => setWish(w)} />)}</View> : null}{wish ? <Text style={T.small}>{$t(K + 'wish_note', 'Your wish comes first in the list. Others stay below.')}</Text> : null}
