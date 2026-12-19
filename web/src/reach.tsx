@@ -11,6 +11,7 @@ import { go } from './router';
 import { formState } from './formState';
 import { ask } from './ask';
 import { useKept } from './kept';
+import { countText, entries, sha256, type CList } from './customerListModel';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -41,8 +42,32 @@ export function Audiences() {
             <td><button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Delete audience “${r.name}”?`, 'Delete')) a.run(async () => { await api(`/business/audiences/${r.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button></td></tr>)}</tbody></table></div>
           : <Empty title="No saved audiences">In the campaign wizard, set targeting and choose “Save as audience”.</Empty>}</Gate>
       <FormError err={a.err} />
+      <CustomerLists />
     </section>
   );
+}
+
+/** features.adsCustomerList (OFF): the server answers 404 while it is off and the part stays hidden. Scrambled here; only counts come back. */
+function CustomerLists() {
+  const q = useLoad(() => api<{ lists: CList[] }>('/business/audience-lists').catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e; }), []);
+  const a = useAction(); const [name, setName] = useState(''); const [text, setText] = useState(''); const [agreed, setAgreed] = useState(false);
+  if (q.data === null) return null;
+  const got = entries(text);
+  return <div className="card" style={{ marginTop: 16 }}>
+    <h2>Customer lists</h2>
+    <p className="muted">Paste phone numbers or e-mails of customers who agreed to hear from you. They are scrambled in this browser before sending; we keep only the people who match, show you a count and never names, and delete the list on its own.</p>
+    <Field label="List name"><input value={name} maxLength={60} onChange={e => setName(e.target.value)} /></Field>
+    <Field label="Phones or e-mails, one per line"><textarea rows={5} value={text} onChange={e => setText(e.target.value)} /></Field>
+    <p className="small muted">{got.ok.length} ready{got.bad ? `, ${got.bad} skipped (not a phone or e-mail)` : ''}</p>
+    <label className="small"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /> These customers agreed to hear from my business</label>
+    <div><button className="btn btn--primary" disabled={a.busy || !agreed || !name.trim() || !got.ok.length} onClick={() => a.run(async () => {
+      const hashes = await Promise.all(got.ok.map(sha256));
+      await api('/business/audience-lists', { method: 'POST', body: { name: name.trim(), hashes, consent: true } }); setText(''); setName(''); setAgreed(false); q.reload(); })}>Upload scrambled list</button></div>
+    <Gate q={q}>{d => d && d.lists.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">People</th><th scope="col">Deletes on</th><th scope="col" /></tr></thead>
+      <tbody>{d.lists.map(l => <tr key={l.id}><td>{l.name}</td><td>{countText(l)}</td><td>{when(l.deletesAt)}</td>
+        <td><button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(`Delete list “${l.name}”?`, 'Delete')) a.run(async () => { await api(`/business/audience-lists/${l.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button></td></tr>)}</tbody></table></div>
+      : <Empty title="No customer lists">Upload one above.</Empty>}</Gate>
+  </div>;
 }
 
 // ---------------- OneForm lead forms (#269) ----------------

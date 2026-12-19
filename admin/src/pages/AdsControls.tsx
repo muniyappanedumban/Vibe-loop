@@ -60,6 +60,24 @@ export function AdsControls() {
         <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 90 }} disabled={busy} value={lim[k] ?? (p[k] === undefined ? '' : String(p[k]))} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}
       <div className="frow"><div className="grow"><small>{p.requireVerified ? 'Verified advertisers only.' : 'Any advertiser.'}{limBad ? ` ${limBad}` : ''}</small></div>
         <button className="btn sm prism" disabled={busy || !Object.keys(limPatch).length || !!limBad} onClick={async () => { await save(limPatch, 'Limits'); setLim({}); }}>Save limits</button></div>
+      <ReachLimits />
     </Card>
   );
+}
+
+/** ads_reach limits (owner 19 Dec): the four switches themselves are in Feature controls; these are only their sizes and days. */
+const REACH = [['minList', 'Smallest customer list a business sees a count for', 20, 100000], ['minSeed', 'Smallest list that can find similar people', 50, 100000],
+  ['keepDays', 'Days a customer list is kept, then deleted', 1, 180], ['retargetDays', 'Most days back for showing ads again to visitors', 1, 90], ['maxHashes', 'Most customers in one list', 100, 1000000]] as const;
+function ReachLimits() {
+  const q = useApi<Record<string, number>>('/admin/ads-reach'); const [v, setV] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
+  if (!q.data) return null;
+  const val = (k: string) => v[k] ?? String(q.data![k]);
+  return <>
+    <h4 className="mt">Customer lists, similar people, showing again</h4>
+    {REACH.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{lo} to {hi}</small></div>
+      <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 110 }} value={val(k)} onChange={e => setV({ ...v, [k]: e.target.value })} /></div>)}
+    <div className="frow"><div className="grow"><small>{msg ?? 'Kept in the audit log.'}</small></div>
+      <button className="btn sm prism" disabled={!Object.keys(v).length} onClick={async () => {
+        try { await api('/admin/ads-reach', { method: 'PUT', body: Object.fromEntries(REACH.map(([k]) => [k, Number(val(k))])) }); setV({}); setMsg('Saved'); q.reload?.(); } catch (e) { setMsg((e as Error).message); } }}>Save</button></div>
+  </>;
 }

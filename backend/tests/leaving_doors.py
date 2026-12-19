@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "customer lists (ads_reach.py, vibeloop4, adsCustomerList OFF): users are read only to match hashes; the business gets a count (none under the minimum), never a person": ["POST /business/audience-lists"],
     "Clear chat (chat_story_extras.py, vibeloop4, clearChat OFF): only marks the caller's own copy as cleared after get_conv checks membership; it returns no person and sends no message": ["POST /conv/{cid}/clear"],
     "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
     "RAJI in Hush (raji_hush.py, vibeloop10): cards come only from search_all finders, each with away_sql and its own visibility rule": ["POST /rji/hush/find"],

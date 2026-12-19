@@ -109,14 +109,16 @@ export function Compose() {
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
   langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
   radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
-  polygon: { points: [number, number][]; label: string } | null; times: Times; people: People };
+  polygon: { points: [number, number][]; label: string } | null; times: Times; people: People;
+  /** ads_reach (each OFF): a customer list, similar people or retargeting, and places the ad must avoid */ reach?: Record<string, unknown> | null; avoid?: string[] };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
     langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
-    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots), people: peopleOf(t) };
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null, times: timesOf(t?.slots), people: peopleOf(t),
+    reach: (t?.reach as Record<string, unknown>) ?? null, avoid: ((t?.safety as { places?: string[] })?.places) ?? [] };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -130,6 +132,8 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (x.polygon) out.polygon = x.polygon;
   Object.assign(out, peopleOut(x.people ?? anyone));
   const times = timesOut(x.times ?? noTimes); if (times) out.slots = times;      // ?? : a form kept in this browser before times existed
+  if (x.reach) out.reach = x.reach;
+  if (x.avoid?.length) out.safety = { places: x.avoid };
   if (x.from && x.to && !times) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
@@ -140,6 +144,7 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
     <details data-mscreen="TargetingExtra" className="card card--flat">
       <summary><b>Location, language, app version and hours</b> <span className="muted small">(optional — leave empty to skip)</span></summary>
       <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
+      <ReachPanel x={x} set={set} />
       {on && !x.polygon && !x.people?.areas.length && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} bg={radius?.map} />}
       {on && !x.radius && !x.people?.areas.length && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} bg={radius?.map} />}
       {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which LoopVib has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
@@ -364,3 +369,23 @@ function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTa
   );
 }
 
+
+/** Owner 19 Dec, each switch OFF: shown only for the parts LoopVib switched on (from /app-config). */
+const AVOID: [string, string][] = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Short videos'], ['blinks', 'Stories'], ['search', 'Search']];
+function ReachPanel({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void }) {
+  const f = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features ?? {}).catch(() => ({} as Record<string, unknown>)), []).data ?? {};
+  const lists = useLoad(() => f.adsCustomerList || f.adsSimilar ? api<{ lists: { id: string; name: string }[] }>('/business/audience-lists').then(d => d.lists).catch(() => []) : Promise.resolve([]), [f.adsCustomerList, f.adsSimilar]).data ?? [];
+  const r = (x.reach ?? {}) as { kind?: string; list?: string; who?: string[]; days?: number };
+  const kinds = [['', 'Everyone the other choices allow'], ...(f.adsCustomerList ? [['list', 'My customer list']] : []), ...(f.adsSimilar ? [['similar', 'People similar to my customer list']] : []), ...(f.adsRetarget ? [['retarget', 'People who visited my shop or watched my videos']] : [])];
+  if (kinds.length === 1 && !f.adsAvoidPlaces) return null;
+  const put = (v: Record<string, unknown> | null) => set({ ...x, reach: v });
+  return <fieldset className="card card--flat"><legend>Who sees it, and where never</legend>
+    {kinds.length > 1 ? <label className="field"><span>Reach</span><select value={r.kind ?? ''} onChange={e => put(e.target.value ? (e.target.value === 'retarget' ? { kind: 'retarget', who: ['shop', 'video'], days: 30 } : { kind: e.target.value, list: lists[0]?.id ?? '' }) : null)}>
+      {kinds.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label> : null}
+    {(r.kind === 'list' || r.kind === 'similar') ? <label className="field"><span>Customer list</span><select value={r.list ?? ''} onChange={e => put({ ...r, list: e.target.value })}>{lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label> : null}
+    {r.kind === 'retarget' ? <div className="row">{[['shop', 'Shop visitors'], ['video', 'Video watchers']].map(([k, l]) => <label key={k} className="small"><input type="checkbox" checked={(r.who ?? []).includes(k)} onChange={e => put({ ...r, who: e.target.checked ? [...(r.who ?? []), k] : (r.who ?? []).filter(y => y !== k) })} /> {l}</label>)}
+      <label className="small">Last <input type="number" min={1} max={90} value={r.days ?? 30} style={{ width: 64 }} onChange={e => put({ ...r, days: Number(e.target.value) })} /> days</label></div> : null}
+    {r.kind === 'retarget' || r.kind === 'similar' ? <p className="small muted">Only people who keep personalised ads on. Never in Hush.</p> : null}
+    {f.adsAvoidPlaces ? <div className="row"><span className="small">Never show it in:</span>{AVOID.map(([p, l]) => <label key={p} className="small"><input type="checkbox" checked={(x.avoid ?? []).includes(p)} onChange={e => set({ ...x, avoid: e.target.checked ? [...(x.avoid ?? []), p] : (x.avoid ?? []).filter(y => y !== p) })} /> {l}</label>)}</div> : null}
+  </fieldset>;
+}
