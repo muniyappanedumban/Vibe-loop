@@ -465,8 +465,11 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     if acct and not idle: return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
     ip = client_ip(req)
     # Sign-ups shut, or the number is held by a sign-up that proved it this week: the same answer and no SMS, as for any number that can't be told about
-    open_ = not kill_on(db, "signups") and setting(db, "access.signupOpen") and (idle or free_phone_from_pending(db, phone, take=False))
-    if not open_: return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
+    shut = kill_on(db, "signups") or not setting(db, "access.signupOpen")
+    open_ = not shut and (idle or free_phone_from_pending(db, phone, take=False))
+    if not open_:
+        from . import sms_track; sms_track.skipped(db, "signups_shut" if shut else "held")      # 20 Dec (live logs): counted for staff, never per number
+        return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
     try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", phone, ip=ip)
