@@ -23,7 +23,7 @@ export function CHero({ label, value, sub, kpis = [] }: { label: string; value: 
     {sub ? <Text style={{ color: '#6A4DFF', fontWeight: '700', fontSize: vfs(12), marginTop: 2 }}>{sub}</Text> : null}
     {kpis.length ? <View style={{ flexDirection: 'row', gap: LOOK.rowGap, marginTop: LOOK.rowGap }}>{kpis.slice(0, 3).map(k =>
       <View key={k.label} style={{ flex: 1, backgroundColor: LOOK.page, borderRadius: 12, padding: 8 }}>
-        <Text style={[T.tiny, { color: C.inkSoft }]} numberOfLines={1}>{k.label}</Text><Text style={{ color: C.ink, fontSize: vfs(15), fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text></View>)}</View> : null}
+        <Text style={[T.tiny, { color: C.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit>{k.label}</Text><Text style={{ color: C.ink, fontSize: vfs(15), fontWeight: '800' }} numberOfLines={1} adjustsFontSizeToFit>{k.value}</Text></View>)}</View> : null}
   </View>;      // 19 Dec compact look (lookCompact OFF = the warm hero below)
   return <View style={{ marginBottom: kpis.length ? 8 : 16 }}>
     <LinearGradient colors={HERO as any} locations={[0, 0.6, 1]} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={{ borderRadius: 30, padding: vsp(14), paddingBottom: kpis.length ? 40 : 22 }}>

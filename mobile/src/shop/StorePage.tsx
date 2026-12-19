@@ -1,4 +1,5 @@
 // A store as people see it: what it sells, when it is open, how to reach it (server: GET /shop/stores/{id}, /shop/search?store=).
+import { moduleOfStore, useTourModule } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
@@ -27,6 +28,7 @@ export const storeLink = (id: string) => `loopvib://open/ShopStorePage?id=${enco
 export function ShopStorePage({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), on = useSwitch('shop'), book = useSwitch('shopBookings'), dine = useSwitch('dineIn'); const s = useLoad<Seen>(id && on ? () => keep.seen(id) : null, [id, on]); const [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Card1[]>([]), [next, setNext] = useState<string | null>(null), [busy, setBusy] = useState(false), [code, setCode] = useState(false); const { toast, show } = useToast();
   useEffect(() => { const t = setTimeout(() => setAsk(q.trim()), 350); return () => clearTimeout(t); }, [q]); const find = (cursor?: string | null) => call<{ items: Card1[]; total: number; next: string | null }>('GET', `/shop/search?store=${encodeURIComponent(id)}${ask ? `&q=${encodeURIComponent(ask)}` : ''}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+  useTourModule(route?.name ?? null, moduleOfStore(s.v?.kind));      // a food or daily-needs store shows the Food or Quick store tour (appTour, OFF)
   const p = useLoad(id && on ? () => find() : null, [id, on, ask]); useEffect(() => { setMore([]); setNext(p.v?.next ?? null); }, [p.v]); if (!on) return <Off title={$t(K + 'store', 'Store')} />;
   const v = s.v, items = [...(p.v?.items ?? []), ...more]; const chat = async () => { if (busy) return; setBusy(true); try { const r = await call<{ convId: string }>('POST', `/shop/stores/${encodeURIComponent(id)}/chat`, {}); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const out = async (url: string) => { if (await confirm({ title: $t(K + 'p_out_t', 'Open {host}?').replace('{host}', hostOf(url)), message: $t(K + 'p_out_m', 'This is the store’s own page. Orders and payments there are not with LoopVib.'), ok: $t(K + 'p_out_ok', 'Open') })) Linking.openURL(url).catch(() => show($t(K + 'failed', "That didn't work. Try again."), 'err')); };
