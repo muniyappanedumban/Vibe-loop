@@ -1,5 +1,6 @@
 import { noted } from './noted';
 import CountedViewsCard from './pages/CountedViewsCard';
+import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
@@ -1459,6 +1460,7 @@ function Emoji() {
         <VibeMojiPicture key={d.id} id={d.id} />
       </Card>}
     </div>
+    <EmojiKeyboardAdmin />
   </>;
 }
 
