@@ -17957,5 +17957,16 @@
   "app.shop.alert_set": "Set alert",
   "app.shop.store.p_table": "Book a table",
   "app.screens.Trips.my_tickets": "My tickets",
-  "app.screens.Trips.my_tickets_sub": "Tickets, stays and refunds in one place"
+  "app.screens.Trips.my_tickets_sub": "Tickets, stays and refunds in one place",
+  "app.shop.miss.asked": "Offered: {n}, waiting for the buyer",
+  "app.shop.miss.yes": "Swapped for {n}",
+  "app.shop.miss.gone": "Not there: the money for it comes back",
+  "app.shop.miss.not_there": "Not there",
+  "app.shop.miss.find": "Offer something similar (same price or dearer)",
+  "app.shop.miss.none": "Nothing similar",
+  "app.shop.miss.you_yes": "Swapped for {n}",
+  "app.shop.miss.you_gone": "The store didn’t have it; the money for it comes back",
+  "app.shop.miss.offer": "Not there. The store offers {n} for the price you paid.",
+  "app.shop.miss.ok": "OK, swap",
+  "app.shop.miss.no": "No, money back"
 }
