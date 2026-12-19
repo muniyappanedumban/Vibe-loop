@@ -12,7 +12,6 @@ import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M, shop_admin as SA, shop_base as B, shop_drivers as D, shop_parcels as P
 from .db import get_db
