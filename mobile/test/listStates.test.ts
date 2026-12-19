@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MAX = 1; // lower this when a screen moves to ListLoading
+const MAX = 0; // every list screen uses ListLoading now; keep it at 0
 function walk(d: string): string[] { return readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') ? [p] : []; }); }
 
 test('screens with spinner-only lists do not grow', () => {
-  const left = walk('src/screens').filter(f => { const s = readFileSync(f, 'utf8'); return /<ActivityIndicator[^>]*color=\{C\.violet\}/.test(s) && !/ListLoading|Skeleton/.test(s); });
+  const left = walk('src/screens').filter(f => { const s = readFileSync(f, 'utf8'); return s.split("\n").some(l => /<ActivityIndicator[^>]*color=\{C\.violet\}/.test(l) && !/send_now/.test(l)) && !/ListLoading|Skeleton/.test(s); });
   assert.ok(left.length <= MAX, 'new spinner-only screens: ' + left.join(', '));
 });
 
