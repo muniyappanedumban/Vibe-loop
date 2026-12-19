@@ -110,6 +110,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
       <Pressable onPress={() => on(sent.demoCode!)} accessibilityRole="button" style={[st.use, { borderColor: c.accent }]}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.use', 'Use')}</Text></Pressable></View> : null}
     <Pressable onPress={resend} disabled={wait > 0 || busy} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: wait > 0 ? c.inkSoft : c.accent, fontWeight: '700' }]}>
       {wait > 0 ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} 0:${String(wait).padStart(2, '0')}` : $t('app.screens.PhoneFirst.resend', 'Send a new code')}</Text></Pressable>
+    {step === 'code' && sent && wait <= 0 ? <Text style={[st.small, { color: c.inkSoft }]} accessibilityLiveRegion="polite">{$t('app.screens.PhoneFirst.not_arrived', "Didn't get it? Try again, or use email.")}</Text> : null}
   </>);
   return (
     <KeyboardAvoidingView style={[st.fill, { backgroundColor: c.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>

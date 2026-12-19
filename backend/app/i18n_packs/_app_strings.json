@@ -11387,7 +11387,7 @@
   "app.screens.PhoneFirst.demo": "Demo mode. Your code is",
   "app.screens.PhoneFirst.use": "Use",
   "app.screens.PhoneFirst.resend_in": "Resend in",
-  "app.screens.PhoneFirst.resend": "Send a new code",
+  "app.screens.PhoneFirst.not_arrived": "Didn't get it? Try again, or use email.", "app.screens.PhoneFirst.resend": "Send a new code",
   "app.screens.PhoneFirst.qr_title": "Sign in with your phone",
   "app.screens.PhoneFirst.back": "Back",
   "app.screens.PhoneFirst.of": "of",

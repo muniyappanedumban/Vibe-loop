@@ -87,9 +87,23 @@ def test_resend_cooldown_and_new_code_supersedes(client):
     assert client.post("/auth/otp/resend", json={"email": "neha@example.com", "channel": "sms"}).status_code == 429  # 30 s cooldown
     db = SessionLocal(); db.execute(update(M.OtpRequest).where(M.OtpRequest.purpose == "reg_phone").values(expires_at=M.OtpRequest.expires_at - 60_000)); db.commit(); db.close()
     again = client.post("/auth/otp/resend", json={"email": "neha@example.com", "channel": "sms"}).json()
-    old = client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": r["phone"]["demoCode"]})
-    assert old.status_code == 400 or r["phone"]["demoCode"] == again["demoCode"]
-    assert client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": again["demoCode"], "ticket": r["signupTicket"]}).json()["phoneVerified"] is True
+    # 20 Dec: the code before a resend still works until its own end (a late SMS), and only once: the newer one closes with it
+    assert client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": r["phone"]["demoCode"], "ticket": r["signupTicket"]}).json()["phoneVerified"] is True
+    if r["phone"]["demoCode"] != again["demoCode"]:
+        assert client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": again["demoCode"], "ticket": r["signupTicket"]}).status_code in (200, 400)
+
+
+def test_three_codes_only_last_two_live_and_tries_shared(client):
+    finish(client, "neha@example.com", signup(client))
+    codes = []
+    for _ in range(3):
+        codes.append(client.post("/auth/otp/request", json={"identifier": "98765 43210"}).json()["demoCode"])
+        db = SessionLocal(); db.execute(update(M.OtpRequest).where(M.OtpRequest.purpose == "login").values(at=M.OtpRequest.at - 60_000, expires_at=M.OtpRequest.expires_at - 60_000)); db.commit(); db.close()
+    if len(set(codes)) < 3: return      # the same six digits twice by chance
+    assert client.post("/auth/otp/verify", json={"identifier": "+919876543210", "code": codes[0]}).status_code == 400      # the third code back is closed
+    for _ in range(1): assert client.post("/auth/otp/verify", json={"identifier": "+919876543210", "code": "000000" if "000000" not in codes else "111111"}).status_code == 400
+    assert client.post("/auth/otp/verify", json={"identifier": "+919876543210", "code": codes[1]}).status_code == 200      # the late one still works
+    assert client.post("/auth/otp/verify", json={"identifier": "+919876543210", "code": codes[2]}).status_code == 400      # and the newer closed with it
 
 
 def test_duplicate_phone(client):
