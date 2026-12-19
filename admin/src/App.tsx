@@ -2101,8 +2101,9 @@ const clone2 = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const SaveBar = ReviewSave;
 
 function CashFlowPage() {
-  const inc = useApi<Income>('/admin/money/income');
-  const st = useApi<MoneySettings>('/admin/money/settings');
+  const st = useApi<MoneySettings>('/admin/money/settings');      // the switch first: no money call while money is off
+  const inc = useApi<Income>(st.data?.money ? '/admin/money/income' : null);
+  if (st.data && !st.data.money) return <NotReady>Money is off. The app hides every money screen and the server refuses every money request. Turn it on in <a className="link" href="#/money">Money switches</a>.</NotReady>;
   return <Gate rs={[inc, st]}>{() => {
     const i = inc.data!, s = st.data!, t = i.totals; const max = Math.max(1, ...i.byDay.map(d => d.fees + d.subs));
     return <>
