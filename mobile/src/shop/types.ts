@@ -2,7 +2,7 @@
 // Money is always whole paise. null = not set or not known: the screen says so, it never makes up a number.
 export type Kind = { id: string; name: string; icon: string; count?: number; children?: { id: string; name: string }[] };
 export type Way = 'quick' | 'standard' | 'online';      // quick: a driver or the shop itself, today; online: the other store's own page
-export type Product = { id: string; name: string; picture: string | null; price: number | null; was: number | null; store: { id: string; name: string; checked?: boolean; /** a store of our own */ ours?: boolean }; km: number | null;
+export type Product = { id: string; name: string; picture: string | null; price: number | null; was: number | null; flash?: { price: number; until: number; left: number } | null; store: { id: string; name: string; checked?: boolean; /** a store of our own */ ours?: boolean }; km: number | null;
   way: Way; reach: string | null; stock: number | null; stars: number | null; reviews: number; url?: string | null; kind?: string; wished?: boolean; /** false: the store is closed now, so it can be seen and not ordered */ storeOpen?: boolean; opensAt?: string | null; /** why it can't be ordered at this time: its hours, its first day */ wait?: string | null; /** this person is told when it is back */ tell?: boolean };
 export type Variant = { id: string; name: string; price: number | null; was: number | null; stock: number | null };
 export type ReachWay = { id: string; name: string; note: string | null; fee: number | null; open: boolean; why?: string | null };

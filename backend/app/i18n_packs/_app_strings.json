@@ -17917,5 +17917,7 @@
   "app.chat.screens.Chats.copies_note": "Deleting can’t remove copies already received.",
   "app.shop.cake": "Your cake",
   "app.shop.cake_write": "Written on the cake",
-  "app.shop.cake_eggless": "Eggless"
+  "app.shop.cake_eggless": "Eggless",
+  "app.shop.flash_ends": "Sale ends in {t} · {n} left",
+  "app.shop.flash_over": "Sale over"
 }

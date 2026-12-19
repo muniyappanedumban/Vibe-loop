@@ -76,3 +76,20 @@ def test_cake_wishes_off_by_default(x, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shopCake", False)
     with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
     assert add(x, 1, cake={"write": "Hi"}).status_code == 403 and MR.cake_words({"write": "x" * 99}) == "on the cake: " + "x" * 99
+
+def test_flash_sale_price_countdown_and_last_piece(x):      # vl6 19 Dec
+    from app import shop_flash as F
+    for k in F.PARTS: BASE["features"][k] = True
+    try:
+        with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; usual = db.get(M.Product, x.dal).price; db.commit()
+        url = f"/shop/stores/{sid(x)}/products/{x.dal}/flash"; now = M.now_ms()
+        assert x.c.put(url, headers=x.seller, json={"price": usual + 100, "until": now + 60_000, "pieces": 1}).status_code == 422
+        assert x.c.put(url, headers=x.seller, json={"price": usual - 100, "until": now + 9 * 86_400_000, "pieces": 1}).status_code == 422
+        ok(x.c.put(url, headers=x.seller, json={"price": usual - 100, "until": now + 60_000, "pieces": 1}))
+        p = item(x); assert p["flash"]["left"] == 1 and p["flash"]["until"] == now + 60_000 and p["price"] < usual
+        ok(add(x, 1)); buy(x)
+        assert item(x)["flash"] is None      # the last piece ended it
+        ok(x.c.put(url, headers=x.seller, json={})); assert ok(x.c.get(url, headers=x.seller))["sale"] == {}
+    finally:
+        for k in F.PARTS: BASE["features"][k] = False
+        with SessionLocal() as db: r = db.get(M.KV, (F.NS, x.dal)); db.delete(r) if r else None; db.commit()
