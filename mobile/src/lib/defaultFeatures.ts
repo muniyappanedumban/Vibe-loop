@@ -36,6 +36,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'chatCopy',
   'chatDocuments',
   'chatDownloads',
+  'chatLists',
   'chatLock',
   'chatMedia',
   'chatPhotos',
