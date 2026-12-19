@@ -1,4 +1,5 @@
 import { ProfileTabs } from '../components/ProfileTabs';
+import { noGreen } from '../theme/skylineTheme';
 import { SkylineButtons } from '../components/SkylineButtons';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
@@ -55,7 +56,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
   const off = skyOn && !!disabled, ink = off ? C.inkSoft : holding ? C.ink : '#fff';   // switched off: a quiet flat pill with readable words, as Btn
   return (
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }} style={{ opacity: disabled && !skyOn ? 0.4 : 1 }}>
-      <LinearGradient colors={off ? [C.violetSoft, C.violetSoft] : holding ? (skyOn ? [C.money, C.money] : ['#2FB67C', '#2FB67C']) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
+      <LinearGradient colors={off ? [C.violetSoft, C.violetSoft] : holding ? (skyOn ? [C.money, C.money] : [noGreen('#2FB67C'), noGreen('#2FB67C')]) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={ink} size={22} />
         <Text style={{ color: ink, fontWeight: '700', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
