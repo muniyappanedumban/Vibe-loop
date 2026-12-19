@@ -47,10 +47,13 @@ def split(oid: str, b: SplitIn, u: M.User = Depends(current_user), db: Session =
     if not F.on(db, u, "liftSplit"): raise HTTPException(404, "Not available")
     o = F._of(db, u, oid, "person")
     if o.service == "parcel" or o.state in ("done", "cancelled", "not_there"): raise HTTPException(409, "This lift can't be shared now")
-    def who(x: str) -> str:      # an id, or an @ID the person typed
+    def _whom(x: str) -> str:      # an id, or an @ID the person typed
         if x.startswith("@") or not db.get(M.User, x): r = db.scalar(select(M.User.id).where(func.lower(M.User.handle).in_([x.lower(), x.lower().lstrip("@"), "@" + x.lower().lstrip("@")]))); return r or x
         return x
-    ppl = list(dict.fromkeys(y for y in (who(x.strip()) for x in b.people if x.strip()) if y != u.id))
+    ppl = list(dict.fromkeys(y for y in (_whom(x.strip()) for x in b.people if x.strip()) if y != u.id))
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    if any((p := db.get(M.User, x)) is None or gone_for(u, p) or blocked_between(db, u.id, x) for x in ppl): raise HTTPException(422, "Choose people you know, no more than the seats")      # the same words: nobody learns of a block
     if any(not db.get(M.User, x) for x in ppl) or len(ppl) + 1 > max(2, o.seats): raise HTTPException(422, "Choose people you know, no more than the seats")
     r = kv_lock(db, NS, o.id, {}); r.value = {"people": ppl}
     for x in ppl: F.tell(db, x, f"{F._first(u)} shares a lift with you", f"{o.number}: your part is shown in the lift", o.id)
