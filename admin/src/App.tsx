@@ -163,7 +163,7 @@ import { applyAdminMotion, wireClickMoments } from './motion';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default); import { MediaCdn } from './pages/MediaCdn'
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
@@ -236,6 +236,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['tours', 'Tours'],
   ['accountlife', 'Account states'],
   ['taglines', 'Taglines'],
+  ['mediacdn', 'Media CDN'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -457,6 +458,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   tours: 'config.read',
   accountlife: 'users',
   taglines: 'config.read',
+  mediacdn: 'config.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -3193,6 +3195,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   tours: Tours,
   accountlife: AccountLife,
   taglines: Taglines,
+  mediacdn: MediaCdn,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,

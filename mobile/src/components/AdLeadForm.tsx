@@ -38,7 +38,7 @@ export function AdLeadForm({ form, sponsor, shown, onClose }: { form: AdForm; sp
       <View style={{ flex: 1 }}><Text style={T.small}>{agree}</Text><Text style={[T.small, { fontWeight: '700', color: C.ink }]} numberOfLines={2}>{sponsor}</Text></View>
       <Toggle value={ok} onChange={setOk} label={agree} />
     </View>
-    <Text accessibilityRole="link" {...linkKey(privacy)} style={[T.small, { color: C.violet, paddingVertical: vsp(12) }]} onPress={privacy}>{$t("app.components.AdLeadForm.privacy", "How this business uses your details")}</Text>
+    <Text {...linkKey(privacy)} style={[T.small, { color: C.violet, paddingVertical: vsp(12) }]} onPress={privacy}>{$t("app.components.AdLeadForm.privacy", "How this business uses your details")}</Text>
     <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.components.AdLeadForm.kept", "Days until your details are deleted here:")} {form.keptDays}</Text>
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -187,6 +187,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   tours: 'App',
   accountlife: 'People',
   taglines: 'App',
+  mediacdn: 'App',
   supportdesk: 'People',
   compliance: 'Control',
   pulse: 'Insight',

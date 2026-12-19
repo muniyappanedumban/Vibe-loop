@@ -4441,5 +4441,6 @@
   "placeLaunch": {"name": "Launch list for a city or state", "line": "Admin steps to tick before a city or state opens; ticking opens nothing."},
   "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."},
   "accountLife": {"name": "Account states", "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."},
-  "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."}
+  "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."},
+  "mediaCdn": {"name": "Media through a CDN", "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."}
 }
