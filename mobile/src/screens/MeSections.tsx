@@ -10,6 +10,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { withGo } from '../lib/meGo';
 import { rowShown, reachableRoutes } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
@@ -107,7 +108,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
   const names = reachableRoutes(navigation);
-  const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
+  const list: MeSectionDef[] = withGo(DEFAULT_SECTIONS.find(x => x.key === 'go')!, Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
