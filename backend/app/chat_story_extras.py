@@ -21,7 +21,7 @@ from .ratelimit import write_limit
 from .realtime import feature
 from .security import current_user
 
-for _n, _side in (("groupHistory", "hush"), ("voiceOnce", "hush"), ("replyPrivately", "hush"), ("storyComments", "glow"), ("photoComment", "glow"), ("yourActivity", "glow")):
+for _n, _side in (("groupHistory", "hush"), ("voiceOnce", "hush"), ("replyPrivately", "hush"), ("storyComments", "glow"), ("photoComment", "glow"), ("yourActivity", "glow"), ("clearChat", "hush")):
     BASE["features"].setdefault(_n, False); META[_n] = (_side, "vibeloop2", "normal", [])
 router = APIRouter(tags=["extras"])
 COMMENT, SLIDE, MINE_MAX, RULES_MAX, REMOVE_MAX = "storycomment", "comment_slide", 5, 50, 100
@@ -38,7 +38,11 @@ def need(db: Session, u: M.User, key: str) -> None:
 def _rules(c: M.Conv) -> list[dict]: return ((c.state or {}).get("_g") or {}).get("history") or []
 
 def since(db: Session, c: M.Conv | None, uid: str) -> int:
-    """The time of the oldest message this member may read; 0 = everything."""
+    """The time of the oldest message this member may read; 0 = everything. Also "Clear chat" (clearChat): only for the person who cleared."""
+    cleared = int(((c.state or {}).get(uid) or {}).get("clearedAt") or 0) if c is not None else 0
+    return max(cleared, _group_since(db, c, uid))
+
+def _group_since(db: Session, c: M.Conv | None, uid: str) -> int:
     if c is None or not c.group or not (rules := _rules(c)): return 0
     from .models_conv_members import ConvMember
     joined = db.scalar(select(ConvMember.joined_at).where(ConvMember.conv_id == c.id, ConvMember.user_id == uid))
@@ -54,6 +58,13 @@ def may_read(db: Session, convs, uid: str):
     """The same rule as one SQL condition, for a read across chats."""
     cuts = [(c.id, s) for c in convs if (s := since(db, c, uid))]
     return and_(*[not_(and_(M.ChatMsg.conv_id == i, M.ChatMsg.at < s)) for i, s in cuts]) if cuts else true()
+
+@router.post("/conv/{cid}/clear")
+def clear_chat(cid: str, u: M.User = Depends(write_limit("edge")), db: Session = Depends(get_db)):
+    """Clear chat (switch clearChat, OFF): every message so far leaves MY copy; the others keep theirs. Copies already received stay with them."""
+    from .routes_chat import get_conv, set_state
+    need(db, u, "clearChat"); c = get_conv(db, cid, u); set_state(c, u.id, clearedAt=M.now_ms()); db.commit()
+    return {"ok": True, "note": "Cleared for you. Other people keep their copies."}
 
 class HistoryIn(BaseModel): messages: Literal["new", "25", "100", "all"]
 N = {"new": 0, "25": 25, "100": 100, "all": None}

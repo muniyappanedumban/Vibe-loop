@@ -214,6 +214,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     lt = None
     if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
         last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.id.not_in(gone), live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
+    if last and last.at < int(st.get("clearedAt") or 0): last = None      # "Clear chat": the list shows no older line either
     if last and c.group:
         from .chat_story_extras import since
         if last.at < since(db, c, me.id): last = None      # groupHistory: from before this member joined

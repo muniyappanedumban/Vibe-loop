@@ -685,7 +685,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {ext && sel.editCount && !sel.deleted ? <CChip icon="edit" label={$t("app.chat.EditHistory.title", "Edit history")} onPress={() => { setHist(sel.id); setInfoId(null); setSel(null); }} /> : null}
             {ext ? <CChip icon="clock" label={$t("app.chat.screens.Chats.info", "Info")} onPress={() => { if (infoOn && sel.from === 'me' && !sel.deleted && !sel.pending && !sel.failed) { setInfoId(sel.id); setHist(null); } else show(`${sel.from === 'me' ? 'Sent' : 'Received'} ${new Date(sel.at).toLocaleString('en-IN')}${sel.edited ? ' · edited' : ''}${sel.expiresAt ? ' · fades' : ''}`); setSel(null); }} /> : null}
             {sel.from === 'me' && sel.kind === 'text' && !sel.enc && !sel.deleted ? <CChip icon="edit" label={`Edit (${editMin} min)`} onPress={() => { setEditing(sel); setTxt(sel.text); setSel(null); }} /> : null}
-            {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={async () => { const m = sel; setSel(null); if (simple && !(await confirm({ title: $t("app.chat.screens.Chats.delete_all_ask", "Delete this message for everyone?"), ok: $t("app.chat.screens.Chats.delete", "Delete"), destructive: true }))) return; run(() => chat.undo(id, m.id), 'Message unsent'); }} /> : null}
+            {sel.from === 'me' && !sel.deleted ? <CChip icon="undo" label={`Delete for everyone (${undoMin} min)`} onPress={async () => { const m = sel; setSel(null); if (simple && !(await confirm({ title: $t("app.chat.screens.Chats.delete_all_ask", "Delete this message for everyone?"), message: $t("app.chat.screens.Chats.copies_note", "Deleting can’t remove copies already received."), ok: $t("app.chat.screens.Chats.delete", "Delete"), destructive: true }))) return; run(() => chat.undo(id, m.id), 'Message unsent'); }} /> : null}
             <CChip icon="close" label="Delete for me" onPress={() => { const m = sel; setSel(null);  // EM-14-017: 5 s to undo before the server hides it
               useChat.setState(x => ({ msgs: { ...x.msgs, [id]: (x.msgs[id] ?? []).filter(y => y.id !== m.id) } }));
               const t = setTimeout(() => { call('POST', `/messages/${m.id}/hide`).catch(() => chat.openConv(id)); }, 5200);
@@ -1034,6 +1034,14 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
   );
 }
 const fadeLabel = (v: number | null) => v == null ? 'Off' : v % 86400 === 0 ? `${v / 86400} day${v === 86400 ? '' : 's'}` : v % 3600 === 0 ? `${v / 3600} hour${v === 3600 ? '' : 's'}` : `${Math.round(v / 60)} min`;
+/** features.clearChat (OFF): every message so far leaves this person's copy only; the plain line says copies already received stay. */
+function ClearChatRow({ convId, show }: { convId: string; show: (m: string, e?: boolean) => void }) {
+  if (!useSwitch('clearChat')) return null;
+  return <CRow icon="trash" title={$t("app.chat.screens.Chats.clear_chat", "Clear chat")} sub={$t("app.chat.screens.Chats.clear_chat_sub", "Only your copy. Deleting can’t remove copies already received.")} onPress={async () => {
+    if (!(await confirm({ title: $t("app.chat.screens.Chats.clear_chat_ask", "Clear every message in your copy?"), ok: $t("app.chat.screens.Chats.clear", "Clear"), destructive: true }))) return;
+    call('POST', `/conv/${convId}/clear`).then(() => { chat.openConv(convId); show($t("app.chat.screens.Chats.cleared", "Cleared for you")); }).catch(e => show(e?.message ?? 'Not cleared', true)); }} />;
+}
+
 function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: (m: string, e?: boolean) => void }) {
   const moodOn = useConfig(x => (x.cfg.features as any).moodBubble === true);   // L1268 Mood Bubble (OFF)
   const mine = c.moodBubbles?.me;
@@ -1081,6 +1089,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <DuetToggle c={c} />
       {!c.group && safetyNumOn ? <CRow icon="lock" title={$t('app.chat.screens.Chats.safety_number', 'Safety number')} sub={$t('app.chat.screens.Chats.safety_number_sub', 'Check that nobody reads along')} onPress={() => nav.navigate('SafetyNumber', { userId: (c.members as any)[0]?.id, name: c.title })} /> : null}
       <ChatExceptions convId={c.id} group={!!c.group} peerId={(c.members as any)[0]?.id} show={show} />
+      <ClearChatRow convId={c.id} show={show} />
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.fade_chat_disappearing", "FADE CHAT (DISAPPEARING)")}</Text>
       {!fadeOffered ? <Text style={[ct.small, { marginVertical: S.sm }]}>{$t("app.chat.screens.Chats.disappearing_messages_are_turned_off_by_", "Disappearing messages are turned off by LoopVib.")}</Text> : null}
       {!fadeOffered && c.fadeSec != null ? <View style={{ flexDirection: 'row', marginBottom: S.sm }}><CChip label={$t("app.chat.screens.Chats.off", "Off")} icon="fade" active={false} onPress={() => patch({ fadeSec: null }, 'Fade timer off')} /></View> : null}{/* OFF is always allowed */}

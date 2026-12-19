@@ -17902,5 +17902,11 @@
   "app.warm.jobs": "Jobs · work near you",
   "app.screens.Extras.other_settings": "Other settings pages",
   "app.screens.System.hush_notifications": "Hush notifications",
-  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause"
+  "app.screens.System.hush_notifications_sub": "Previews, who wrote, quiet hours, pause",
+  "app.chat.screens.Chats.clear_chat": "Clear chat",
+  "app.chat.screens.Chats.clear_chat_sub": "Only your copy. Deleting can’t remove copies already received.",
+  "app.chat.screens.Chats.clear_chat_ask": "Clear every message in your copy?",
+  "app.chat.screens.Chats.clear": "Clear",
+  "app.chat.screens.Chats.cleared": "Cleared for you",
+  "app.chat.screens.Chats.copies_note": "Deleting can’t remove copies already received."
 }
