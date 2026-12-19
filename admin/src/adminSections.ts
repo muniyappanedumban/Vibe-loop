@@ -1,43 +1,26 @@
 /* Owner decision 34 (12 Dec) and the approved redesign: the numbered admin sidebar. PAGES in App.tsx stays the one list of pages;
    this file only says which numbered section and which sub-section each page sits in, so no page is listed twice.
    Server switch adminNav20 (ON, owner 12 Dec). admin/test/adminSections.test.ts fails if a page has no place here or two places. */
-export const SECTIONS = [
-  '01 Dashboard', '02 Platform and modules', '03 User app', '04 Website', '05 Landing page',
-  '06 Learn Route', '07 Ads Manager', '08 Shared services', '09 Users and roles', '10 Locations',
-  '11 Subscription and money', '12 APIs and integrations', '13 Security and compliance', '14 System', '15 Content and moderation',
-  '16 Analytics and reports', '17 Staff and operations', '18 Additional settings', '19 Help, legal and about', '20 Admin settings',
+export const SECTIONS = [      // owner 19 Dec: twelve groups, simpler than the twenty before; the same pages, each once
+  '01 Overview', '02 Users and accounts', '03 Application management', '04 Content and moderation', '05 Commerce and services', '06 Finance',
+  '07 Advertising', '08 Communication', '09 Analytics and reports', '10 Configuration', '11 Security and audit', '12 System and maintenance',
 ] as const;
 export type Section = typeof SECTIONS[number];
 
 /** section number → [sub-section, page keys in order]. A page key appears once in the whole tree. */
 export const TREE: Record<number, [string, string][]> = {
-  1: [['Overview', 'dashboard search statusnotices'], ['Waiting for approval', 'approvals settingsapprovals']],
-  2: [['Emergency', 'flags emergency'], ['Switches', 'launch switches switchdesk settingstools schedules'],
-      ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck phonestried']],
-  3: [['App settings', 'userapp simpleplaces myday limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'],
-      ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods']],
-  4: [['Website', 'websites publicwebsite pages blog']],
-  5: [['Landing page', 'appfamily']],
-  6: [['Learn Route', 'learnroute assessq internships competitions']],
-  7: [['Ads and review', 'adsdesk promocentre branddesk campaigns'], ['Enterprise', 'enterprise'], ['Business API', 'bizapi'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
-  8: [['Messages to people', 'push announcements'], ['Media and uploads', 'uploads sounds gifs render'],
-      ['Filters, stickers and emoji', 'presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'],
-      ['Studio and games', 'studioadmin maker gamesdesk gamerewards'], ['Calls and live', 'callsdesk calls realtime']],
-  9: [['People', 'users accounttools identity kyc otp'], ['Roles and access', 'roles staffaccess accessdesk special team'], ['Trust', 'trustdesk professioncerts appeals']],
-  10: [['Map and places', 'location travel geo'], ['Zones', 'zones countries'], ['Languages', 'languages i18n'], ['Trends by region', 'trends']],
-  11: [['Pricing', 'joinfees workpricing adspricing compare coupons commission slabs'], ['Plans and subscriptions', 'plans subsdesk monetization creatorincome brandbooks'],
-       ['Payments', 'paymethods money finance cashflow txmon recon'], ['Payouts, refunds and disputes', 'payouts refunds disputes'],
-       ['Tax and books', 'taxdesk earn revenue'], ['Shop', 'shop'], ['Store and creators', 'stash plugs shopdelivery promos creators']],
-  12: [['RAJI', 'rjiai aimodels'], ['Keys and security links', 'allkeys pinning e2ee']],
-  13: [['Records and privacy', 'audit dailychecks privacy privacyctl retention breaches'], ['Law and compliance', 'lawful compliance'], ['Safety', 'childsafety safetydesk safetytools']],
-  14: [['System', 'health costs incidents']],
-  15: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'],
-       ['Copyright and rights', 'copyright rights uploadrights']],
-  16: [['Reports', 'analytics peopledesk bi pulse']],
-  17: [['Work and support', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
-  18: [['Extras and add-ons', 'extras addondesk'], ['Experiments', 'earlyaccess explog']],
-  19: [['Help', 'helpcentre learn'], ['Legal', 'grievance legaldesk companylegal']],
-  20: [['General', 'settings']],
+  1: [['Overview', 'dashboard search statusnotices pulse'], ['Waiting for approval', 'approvals settingsapprovals']],
+  2: [['People', 'users accounttools identity kyc otp peopledesk'], ['Roles and staff', 'roles staffaccess accessdesk special team'], ['Trust and appeals', 'trustdesk professioncerts appeals']],
+  3: [['App settings', 'userapp simpleplaces myday limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'], ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods'], ['RAJI', 'rjiai aimodels'], ['Media, filters and emoji', 'uploads sounds gifs render presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'], ['Studio, games and calls', 'studioadmin maker gamesdesk gamerewards callsdesk calls realtime'], ['Learn Route', 'learnroute assessq internships competitions'], ['Extras', 'extras addondesk']],
+  4: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'], ['Copyright and rights', 'copyright rights uploadrights'], ['Safety', 'childsafety safetydesk safetytools']],
+  5: [['Shop', 'shop shopdelivery'], ['Store and creators', 'stash plugs promos creators'], ['Pricing and fees', 'joinfees workpricing compare coupons commission slabs']],
+  6: [['Payments', 'paymethods money finance cashflow txmon recon'], ['Plans and subscriptions', 'plans subsdesk monetization creatorincome brandbooks'], ['Payouts, refunds and disputes', 'payouts refunds disputes'], ['Tax and books', 'taxdesk earn revenue']],
+  7: [['Ads and review', 'adsdesk promocentre branddesk campaigns adspricing'], ['Enterprise and Business API', 'enterprise bizapi'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
+  8: [['Messages to people', 'push announcements'], ['Support and complaints', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
+  9: [['Reports', 'analytics bi trends']],
+  10: [['Switches', 'launch switches switchdesk settingstools schedules'], ['Features and settings', 'catalog10k features settingsregistry settingshealth phonestried earlyaccess explog settings'], ['Locations and languages', 'location travel geo zones countries languages i18n'], ['Websites', 'websites publicwebsite pages blog appfamily'], ['Keys and integrations', 'allkeys pinning e2ee']],
+  11: [['Records and privacy', 'audit dailychecks privacy privacyctl retention breaches'], ['Law and compliance', 'lawful compliance grievance legaldesk companylegal']],
+  12: [['Emergency', 'flags emergency'], ['System health', 'health costs incidents systemcheck'], ['Help', 'helpcentre learn']],
 };
 
 export const SECTION_OF: Record<string, Section> = {};
