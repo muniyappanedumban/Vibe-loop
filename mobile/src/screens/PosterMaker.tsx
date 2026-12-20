@@ -12,6 +12,8 @@ import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
 import { postOnce } from '../lib/postOnce';
+import { useAltOn } from '../components/AltTexts';
+import { ALT_MAX } from '../lib/imageAlt';
 
 type Tpl = { key: string; name: string; lens: string; color: string; title: string; detail: string; interest: string };
 const TPLS: Tpl[] = [
@@ -35,6 +37,7 @@ export function PosterMaker({ navigation, route }: any) {
   const [tpl, setTpl] = useState<Tpl>(TPLS[0]);
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string } | null>(null);
   const [title, setTitle] = useState((got?.title ?? TPLS[0].title).slice(0, MAX)); const [detail, setDetail] = useState((got ? got.detail ?? '' : TPLS[0].detail).slice(0, MAX)); const [from, setFrom] = useState((got?.from ?? '').slice(0, MAX));
+  const altOn = useAltOn(); const [alt, setAlt] = useState('');
   const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const [emo, setEmo] = useState<string[]>([]);
   // switching template only replaces text you haven't changed yourself
   const choose = (t: Tpl) => { if (title === tpl.title) setTitle(t.title); if (detail === tpl.detail) setDetail(t.detail); setTpl(t); setEmo([]); };
@@ -49,7 +52,7 @@ export function PosterMaker({ navigation, route }: any) {
     if (!photo) return; setBusy(true);
     try {
       const up = await uploadMedia(photo.uri, photo.mime, photo.name);
-      await postOnce({ kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, lens: tpl.lens, mood: 'Happy', interest: tpl.interest }, `poster ${tpl.key} ${photo.uri} ${title} ${detail} ${from}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
+      await postOnce({ kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, ...(altOn && alt.trim() ? { media: [{ url: up.url, alt: alt.trim() }] } : {}), lens: tpl.lens, mood: 'Happy', interest: tpl.interest }, `poster ${tpl.key} ${photo.uri} ${title} ${detail} ${from}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
       show('Poster posted'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -72,6 +75,7 @@ export function PosterMaker({ navigation, route }: any) {
       <Field label={`Headline (${title.length}/${MAX})`} value={title} onChangeText={v => setTitle(v.slice(0, MAX))} />
       <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />
       <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.with_love_the_iyers", "With love, the Iyers")} />
+      {photo && altOn ? <Field label={$t("app.components.AltTexts.add", "Describe your pictures")} value={alt} onChangeText={setAlt} maxLength={ALT_MAX} multiline placeholder={$t("app.components.AltTexts.why", "Optional. People who use a screen reader hear this.")} /> : null}
       <Btn title={busy ? 'Posting…' : 'Post poster'} icon="send" disabled={busy || !photo || !online() || !title.trim()} onPress={post} />
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are LoopVib's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
     </Screen>{toast}</View>
