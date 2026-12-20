@@ -485,7 +485,8 @@ function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; i
 export function Home({ navigation }: any) {
   const winW = useWindowDimensions().width;
   useLiveSync();
-  const st = useSocial(); const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
+  const stPosts = useSocial(x => x.posts), stFollowing = useSocial(x => x.following), stBlocked = useSocial(x => x.blocked); const st = React.useMemo(() => ({ posts: stPosts, following: stFollowing, blocked: stBlocked }), [stPosts, stFollowing, stBlocked]);   // speed: Home redraws only for posts, follows and blocks, not every like or view
+  const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
   const own = useOwn();   // LoopVib names and places (OFF): greeting, story tiles, catch me up, one large picture and two beside it
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
   // Audit-A G9 catch-up line (OFF by default): previous visit time for this account, read once per screen visit.
