@@ -53,7 +53,7 @@ export function TourHost({ module }: { module: string }) {
           <Pressable accessibilityRole="button" onPress={() => end(true)} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'never', 'Don’t show again')}</Text></Pressable>
           <View style={{ flex: 1 }} />
           <Pressable accessibilityRole="button" onPress={() => end()} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{$t(K + 'skip', 'Skip')}</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => (i + 1 < steps.length ? setI(i + 1) : end())} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#2F6BFF' }}>
+          <Pressable accessibilityRole="button" onPress={() => (i + 1 < steps.length ? setI(i + 1) : end())} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#2F6BFF' }}>
             <Text style={[T.small, { color: '#fff', fontWeight: '800' }]}>{i + 1 < steps.length ? $t(K + 'next', 'Next') : $t(K + 'done', 'Done')}</Text></Pressable>
         </View>
       </View>
