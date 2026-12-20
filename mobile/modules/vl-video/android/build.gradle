@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.loopvib.video'
+version = '1.0.0'
+
+android {
+  namespace "app.loopvib.video"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // M09 (owner yes 20 Dec): Google's free androidx media3, Apache-2.0. Makes a picked video smaller on the phone.
+  implementation 'androidx.media3:media3-transformer:1.5.1'
+  implementation 'androidx.media3:media3-effect:1.5.1'
+  implementation 'androidx.media3:media3-common:1.5.1'
+}
