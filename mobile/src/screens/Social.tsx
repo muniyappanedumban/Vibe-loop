@@ -201,7 +201,8 @@ const postActions = makePostActions<Post>({
   removed: () => useRemoved.getState().map, setRemoved: f => useRemoved.setState(x => ({ map: f(x.map) })),
   api: (m, path) => apiCall(m, path), flash, restored: () => useRemoved.setState(x => ({ tick: x.tick + 1 })),
 });
-export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
+export const PostCard = React.memo(PostCardRow);   // a row redraws only when its own props change
+function PostCardRow(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
 /** L1415 creator early access (earlyAccess, OFF): the server sends no words or files until this person has paid; the price is the admin's. */
 function EarlyLocked({ p }: { p: Post }) {
   const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const buys = usePayShown('early'); const { toast, show } = useToast();
@@ -226,7 +227,10 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
   const [sharedTap, setSharedTap] = useState(0);   // glow.share_sent: only MY share slides the icon, not other people's live shares
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
-  const st = useSocial(); const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
+  // vl1 20 Dec (first-scroll jank): a row listens only to its own post's react, save and follow, not the whole store, so one like no longer redraws every row
+  const myR = useSocial(x => x.myReacts[p.id]); const isSaved = useSocial(x => x.saved.includes(p.id)); const fl = useSocial(x => followLabel(x, p.by));
+  const st = React.useMemo(() => ({ ...useSocial.getState(), myReacts: { [p.id]: myR } as Record<string, any>, saved: isSaved ? [p.id] : [], following: fl === 'Following' ? [p.by] : [], requested: fl === 'Requested' ? [p.by] : [] }), [p.id, p.by, myR, isSaved, fl]);
+  const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
   const mv = useMediaViewer('glow'); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
   const openAuthor = () => { if (p.by !== 'me') return navigation.navigate('CreatorProfile', { id: p.by }); const names: string[] = navigation.getState?.()?.routeNames ?? []; const a = tabAlias('Profile'); navigation.navigate('Main', { screen: names.length && !names.includes(a) ? 'Profile' : a }); };   // vl2 20 Dec: a renamed tab missing from the simple bar made the tap dead
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
@@ -555,10 +559,10 @@ export function Home({ navigation }: any) {
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
   // Continuous watch (features.mediaViewer): tap a video, then keep going up and down through this feed's videos.
   const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
-  const hideCard = (p: Post, reason: string | null) => setHidden(h => hide(h, p, reason));
+  const hideCard = React.useCallback((p: Post, reason: string | null) => setHidden(h => hide(h, p, reason)), []);   // stable, so the rows (memo) are not redrawn
   // a page that failed to load must not swap the list under the viewer, so it keeps to what this tab has already loaded
   const stream = watch ? watchList(online() && srv.key === key && srv.items.length ? feedList(srv.items, st.posts, removedMap, st.blocked) : list, hidden, x => mediaUri(x)!) : [];
-  const openWatch = (p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); };   // the cards behind are not being watched
+  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); }, []);   // the cards behind are not being watched
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const countVault = useVaultForCounts(); const unread = useStore(x => unreadNotices(x.notices as any, countVault));   // the same count the Notifications page shows
