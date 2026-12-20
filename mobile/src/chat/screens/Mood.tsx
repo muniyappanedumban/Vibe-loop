@@ -16,6 +16,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
 import { ApiError, call, online } from '../../lib/api';
+import { whyNot, type Fault } from '../../lib/mediaFault';
 import { Fx, MoModal, useMotion } from '../../lib/motion';
 import { dayOf, endChoices, left, step, together } from '../../lib/moodView';
 import { date, dateTime } from '../../lib/locale';
@@ -77,7 +78,7 @@ function StatusViewInner({ navigation, route }: any) {
   const kind = !v ? 'none' : !v.media ? 'words' : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? 'audio' : v.media.kind;
   const same = v ? together(st.statuses, v) : []; const at = v ? same.findIndex(x => x.id === v.id) : 0;
 
-  const [pct, setPct] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad] = useState(false); const [tries, setTries] = useState(0);
+  const [pct, setPct] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad0] = useState(false); const [why, setWhy] = useState<Fault>('net'); const [tries, setTries] = useState(0);
   const hp = useHushPrefs(x => x.prefs); const heartOn = useConfig((x: any) => gestureOn(x.cfg.features.chatDoubleTap, true)) && hp.doubleTap !== false;
   const tapAt = useRef(0); const tapWait = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapWait.current) clearTimeout(tapWait.current); }, []);
   const [sheet, setSheet] = useState<'views' | 'delete' | 'more' | null>(null); const [r, setR] = useState(''); const [reacted, setReacted] = useState<number | null>(null); const [h, setH] = useState(0);
@@ -90,6 +91,7 @@ function StatusViewInner({ navigation, route }: any) {
   useEffect(() => { if (!plays) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [plays, id]);
   const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else setPct(d === 1 ? 1 : 0); };
   useEffect(() => { if (pct >= 1 && (!mine || (v && step(st.statuses, v, 1)))) go(1); }, [pct >= 1]);      // my own last one stays open: its buttons are what I came for
+  const setBad = (b: boolean) => { setBad0(b); setWhy('net'); if (b && v?.media?.url) whyNot(absUrl(v.media.url)).then(setWhy); };   // 404/403 are not a network problem
   const again = () => { setBad(false); setReady(false); setTries(x => x + 1); fresh(); };
 
   // ---- delete: asked first, sent once
@@ -114,7 +116,7 @@ function StatusViewInner({ navigation, route }: any) {
   if (!online()) return <SignInNeeded navigation={navigation} />;
   if (gone === 'ended' && !deleting) return <View style={{ flex: 1 }}><CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />
     <Note icon="clock" title={$t("app.chat.screens.Mood.this_mood_has_ended", "This Mood has ended")} text={$t("app.chat.screens.Mood.moods_disappear", "Moods disappear after the time their owner chose.")} btn={$t("app.chat.screens.Mood.back_to_moods", "Back to Moods")} onPress={back} /></CScreen>{toast}</View>;
-  if (!v) return <CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />{gone === 'net' ? <Note icon="globe" title={$t("app.chat.screens.Mood.this_mood_didn_t_load", "This Mood didn’t load")} text={$t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={fresh} />
+  if (!v) return <CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />{gone === 'net' ? <Note icon="globe" title={$t("app.chat.screens.Mood.this_mood_didn_t_load", "This Mood didn’t load")} text={why === 'gone' ? $t("app.chat.screens.Mood.gone", "This Mood was removed or is still being checked.") : why === 'denied' ? $t("app.chat.screens.Mood.denied", "You can't open this Mood.") : $t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={fresh} />
     : <Text style={[ct.small, { textAlign: 'center', marginTop: 160 }]}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text>}</CScreen>;
 
   const d = dayOf(v.at, Date.now()); const time = dateTime(v.at, { hour: '2-digit', minute: '2-digit', hour12: false });

@@ -1377,6 +1377,8 @@
   "app.chat.screens.Mood.also_show_in_glow": "Also show in Glow",
   "app.chat.screens.Mood.back": "Back",
   "app.chat.screens.Mood.back_to_moods": "Back to Moods",
+  "app.chat.screens.Mood.gone": "This Mood was removed or is still being checked.",
+  "app.chat.screens.Mood.denied": "You can't open this Mood.",
   "app.chat.screens.Mood.check_your_connection": "Check your connection and try again.",
   "app.chat.screens.Mood.chosen_people": "Chosen people",
   "app.chat.screens.Mood.close": "Close",
