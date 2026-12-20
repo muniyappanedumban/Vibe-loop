@@ -24,3 +24,10 @@ test('RAJI sits at the foot of both computer rails, only while both RAJI switche
   assert.match(item, /useSwitch\('raji01'\), b = useSwitch\('rji'\)/); assert.match(item, /if \(!rajiRailShown\(a, b\)\) return null;/); assert.match(item, /navigate\('RajiAsk'\)/);
   for (const f of ['src/chat/HushTabBar.tsx', 'src/navigation/GlowBar.tsx']) assert.match(fs.readFileSync(f, 'utf8'), /<RajiRailItem navigation=\{navigation\} \/>/);
 });
+
+test('wide browser without the rail: one centred column', async () => {
+  const { webCol, WEB_COL } = await import('../src/lib/webDesk');
+  assert.equal(webCol('web', 1440, false), true); assert.equal(webCol('web', 1024, false), true);
+  assert.equal(webCol('web', 390, false), false); assert.equal(webCol('web', 1440, true), false); assert.equal(webCol('ios', 1440, false), false);
+  assert.ok(WEB_COL >= 420);   // tab bars are 420-440 wide
+});

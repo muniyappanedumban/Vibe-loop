@@ -190,12 +190,14 @@ import { appTextScale } from '../../theme/appearance';
 export function SignInNeeded({ navigation }: any) {
   const sky = useSkyline('hush');   // no green under Skyline (moji 42 has a green check): the lock icon in the Hush accent
   return (
-    <CScreen><CTop title={$t("app.chat.screens.Chats.hush", "Hush")} />
+    <CScreen scroll={false} grow><CTop title={$t("app.chat.screens.Chats.hush", "Hush")} />
+      <View style={{ flex: 1, justifyContent: 'center' }}>{/* owner 20 Dec: the card in the middle, not stuck under the header */}
       <CCard style={{ alignItems: 'center', gap: 10, paddingVertical: vsp(30) }}>
         {sky ? <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="lock" size={34} color={CC.teal} /></View> : <BubbleMoji id={42} size={72} />}<Text style={ct.h3}>{$t("app.chat.screens.Chats.hush_needs_your_id", "Hush needs your @ID")}</Text>
         <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Chats.sign_in_to_see_your_chats", "Sign in to see your chats.")}</Text>
         <CBtn title={$t("app.chat.screens.Chats.sign_in_with_otp", "Sign in with OTP")} icon="key" onPress={() => navigation.navigate('SignIn')} />
       </CCard>
+      </View>
     </CScreen>
   );
 }
