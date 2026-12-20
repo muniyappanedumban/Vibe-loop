@@ -17,7 +17,7 @@ export const showUrl = (u?: string | null): string | null => {
 /** For a video or sound player: a file that opens only for some people is asked for with who asks; anything else is its address (a shared copy elsewhere mustn't get the sign-in). */
 export const clipSource = <U extends string | null | undefined>(uri: U): U | { uri: string; headers: Record<string, string> } => {
   const s = useSession.getState(); if (!uri || Platform.OS === 'web' || !s.token || !uri.startsWith(s.apiUrl + '/media/')) return uri;
-  return isNarrow(uri.slice(s.apiUrl.length), s.activeId) ? { uri, headers: { authorization: `Bearer ${s.token}` } } : uri;
+  return { uri, headers: { authorization: `Bearer ${s.token}` } };   // 20 Dec phone: our own server only. Without it a video still being checked (scan pending) answered 404 even to its owner: "This video didn't load" on Moods, stories and Blinks
 };
 /** Sign-out and account switch: nothing signed for the account that leaves stays in memory. */
 useSession.subscribe((s, p) => { if (s.activeId !== p.activeId) clearViews(); });
