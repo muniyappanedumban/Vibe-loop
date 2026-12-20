@@ -26,7 +26,7 @@ export function KycStatusCard({ navigation }: { navigation: any }) {
   const l = KYC_LABEL[k.status];
   return (
     <Card style={{ marginBottom: S.md }} onPress={() => navigation.navigate('PayoutDetails')}>
-      <Row icon="shield" title={$t("app.screens.PayoutDetails.payout_details", "Payout details")} sub={k.status === 'verified' ? `${k.bank ? `Bank ${k.bank.account}` : `UPI ${k.vpa}`}` : k.status === 'rejected' ? (k.note || 'Please fix and resubmit') : k.status === 'pending' ? 'Finance is checking your details' : k.required ? 'Add them before your first cashout' : 'Add where your earnings should go'}
+      <Row icon="shield" title={$t("app.screens.PayoutDetails.payout_details", "Payout details")} sub={k.status === 'verified' ? `${k.bank ? `Bank ${k.bank.account}` : `UPI ${k.vpa}`}` : k.status === 'rejected' ? (k.note || 'Please fix and resubmit') : k.status === 'pending' ? 'Finance is checking your details' : k.required ? $t('app.PayoutDetails.add_them_before_your_first_cas', 'Add them before your first cashout') : $t('app.PayoutDetails.add_where_your_earnings_should', 'Add where your earnings should go')}
         right={<Tag label={sky ? l.t : l.t.toUpperCase()} color={l.tone} bg={l.bg} />} />
     </Card>
   );
@@ -64,7 +64,7 @@ export function PayoutDetails({ navigation }: any) {
       <Header title={$t("app.screens.PayoutDetails.payout_details", "Payout details")} sub={$t("app.screens.PayoutDetails.where_your_earnings_go_kyc", "Where your earnings go · KYC")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
-          <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? 'Needed before your first cashout' : 'Optional for now'}
+          <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? $t('app.PayoutDetails.needed_before_your_first_casho', 'Needed before your first cashout') : $t('app.PayoutDetails.optional_for_now', 'Optional for now')}
             right={<Ev motionKey="both.r72_shared_bank_verified_tick" kind="pop" when={k.status === 'verified'} trigger={k.status}><Tag label={sky ? l!.t : l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} /></Ev>} />
           {k.status !== 'none' ? (<>
             <Row icon="user" title={k.legalName ?? ''} sub={`PAN ${k.pan ?? ''}`} />
@@ -85,7 +85,7 @@ export function PayoutDetails({ navigation }: any) {
             <Field label={$t("app.screens.PayoutDetails.ifsc", "IFSC")} value={ifsc} onChangeText={t => setIfsc(t.toUpperCase())} autoCapitalize="characters" maxLength={11} placeholder={$t("app.screens.PayoutDetails.hdfc0001234", "HDFC0001234")} />
           </>) : <Field label={$t("app.screens.PayoutDetails.upi_id", "UPI id")} value={vpa} onChangeText={setVpa} autoCapitalize="none" placeholder={$t("app.screens.PayoutDetails.name_bank", "name@bank")} maxLength={320} />}
           {problems.length && (name || pan || acct || vpa) ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{problems[0]}</Text> : null}
-          <Btn title={busy ? 'Sending…' : 'Send for review'} icon="check" disabled={busy} onPress={submit} />
+          <Btn title={busy ? $t('app.PayoutDetails.sending', 'Sending…') : $t('app.PayoutDetails.send_for_review', 'Send for review')} icon="check" disabled={busy} onPress={submit} />
           {k.status !== 'none' ? <Btn kind="ghost" small title={$t("app.screens.PayoutDetails.cancel", "Cancel")} style={{ marginTop: 8 }} onPress={() => setEdit(false)} /> : null}
         </>) : null}
         <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.PayoutDetails.your_pan_and_account_are_encrypted_and_o", "Your PAN and account are encrypted and only shown masked — even to our team. Changing them sends them back for review.")}</Text>

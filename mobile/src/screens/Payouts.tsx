@@ -71,7 +71,7 @@ export function ReleaseGate({ navigation, route }: any) {
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} numberOfLines={2}>{l.title}</Text>
             <View style={{ marginTop: 8 }}>{passes ? <Tag label={`PASSES ${l.minScore}`} color={C.ink} bg={C.lime} /> : <Tag label={`NEEDS ${l.minScore}`} color="#fff" bg={C.danger} />}</View>
-            <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8, fontSize: vfs(12), fontWeight: '600' }}>{l.status === 'released' ? 'Already released' : 'Score from real reactions only'}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8, fontSize: vfs(12), fontWeight: '600' }}>{l.status === 'released' ? $t('app.Payouts.already_released', 'Already released') : $t('app.Payouts.score_from_real_reactions_only', 'Score from real reactions only')}</Text>
           </View>
         </Card>
         <Section title={$t("app.screens.Payouts.visibility", "Visibility")}>
@@ -86,7 +86,7 @@ export function ReleaseGate({ navigation, route }: any) {
           {l.status === 'released' ? (<>
             <Btn kind="ghost" icon="archive" title={$t("app.screens.Payouts.archive_from_public_keep_private", "Archive from public · keep private")} onPress={() => { st.withdraw(l.id); show('Withdrawn from public. Private version kept.'); }} />
           </>) : (
-            <SignButton title={passes ? (allChecked ? 'Hold to sign & release' : 'Complete the checklist') : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
+            <SignButton title={passes ? (allChecked ? $t('app.Payouts.hold_to_sign_release', 'Hold to sign & release') : $t('app.Payouts.complete_the_checklist', 'Complete the checklist')) : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{$t("app.screens.Payouts.your_approval_is_for_this_loop_only_and", "Your approval is for this Loop only and runs out in 5 minutes.")}</Text>
         </View>
@@ -113,7 +113,7 @@ export function Earnings({ navigation }: any) {
       <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>{$t("app.screens.Payouts.available_balance", "Available balance")}</Text>
-        {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>Props just arrived</Text></Drop> : null}
+        {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>{$t('app.Payouts.props_arrived', 'Props just arrived')}</Text></Drop> : null}
         <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(40), letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{$t("app.screens.Payouts.gross", "Gross")} {money(gross)} · platform fee {money(fees)}</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
