@@ -45,7 +45,8 @@ export function CityMap({ route, navigation }: any) {
   // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
   const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
   useEffect(() => { savedMaps().then(setKept).catch(() => {}); return () => { stop.current = true; }; }, []);
-  const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(i => { setOff(false); setInfo(i); }).catch(async e => {
+  const load = () => { setErr(null); let done = false; setTimeout(() => { if (!done && !stop.current) setErr($t('app.screens.CityMap.slow', 'The map is taking too long. Check your connection and try again.')); }, 20000);
+    call<MapInfo>('GET', `/travel/map?side=${side}`).finally(() => { done = true; }).then(i => { setOff(false); setErr(null); setInfo(i); }).catch(async e => {
     const k = await savedMaps().catch(() => [] as SavedMap[]);
     if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
     else setErr(e?.message ?? $t('app.screens.CityMap.could_not_load_the_map', 'Could not load the map')); }); };
