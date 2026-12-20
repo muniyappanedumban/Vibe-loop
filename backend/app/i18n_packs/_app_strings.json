@@ -1785,6 +1785,7 @@
   "app.components.LayerEditor.moving_theme": "Moving theme",
   "app.components.LayerEditor.none": "None",
   "app.components.LayerEditor.outline": "Outline",
+  "app.components.LayerEditor.place_it": "Place it (or drag it on the photo)",
   "app.components.LayerEditor.remove": "Remove",
   "app.components.LayerEditor.still": "Still",
   "app.components.LayerEditor.text_and_stickers": "TEXT AND STICKERS",
