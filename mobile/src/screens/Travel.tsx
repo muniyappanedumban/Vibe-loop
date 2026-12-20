@@ -33,7 +33,7 @@ export function TravelPlace({ navigation, route }: any) {
   // a place from Glow search (params.side 'glow') opens on the Glow side
   const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side); const cityOn = useTravelOn('travelMap', side);
   const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
+  const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb1', 'Could not load this place'))); };
   useEffect(load, [q.post, q.name]);
   const save = () => call('POST', `/travel/list?side=${side}`, { place: v!.place.name, area: v!.place.area }).then(() => setSaved(true)).catch(e => show(e.message, 'err'));
   const pl = v?.place; const here = pl?.lat != null && pl.lng != null ? { lat: pl.lat, lng: pl.lng } : null; const parts = v?.parts ?? []; const shown = parts.filter(p => !tab || p.key === tab);
@@ -85,7 +85,7 @@ const nextMonths = () => { const d = new Date(); return Array.from({ length: 12 
 export function TravelList({ route }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const at = `?side=${side}`;
   const [items, setItems] = useState<Save[] | null>(null); const [open, setOpen] = useState(true); const [err, setErr] = useState<string | null>(null); const [name, setName] = useState(''); const [edit, setEdit] = useState<Save | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<{ items: Save[]; open: boolean }>('GET', `/travel/list${at}`).then(r => { setItems(r.items); setOpen(r.open); }).catch(e => setErr(e?.message ?? 'Could not load your list')); };
+  const load = () => { setErr(null); call<{ items: Save[]; open: boolean }>('GET', `/travel/list${at}`).then(r => { setItems(r.items); setOpen(r.open); }).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb2', 'Could not load your list'))); };
   useEffect(load, []);
   const run = (f: () => Promise<unknown>, done?: () => void) => { if (busy) return; setBusy(true); f().then(() => { done?.(); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const change = (s: Save, b: object) => run(() => call('PATCH', `/travel/list/${s.id}${at}`, b), () => setEdit(null));
@@ -119,7 +119,7 @@ export function TravelKept({ navigation }: any) {
 
 export function TravelSettings() {
   const [m, setM] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<Mine>('GET', '/travel/me').then(setM).catch(e => setErr(e?.message ?? 'Could not load your settings')); };
+  const load = () => { setErr(null); call<Mine>('GET', '/travel/me').then(setM).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb3', 'Could not load your settings'))); };
   useEffect(load, []);
   const flip = (side: Side, key: string, on: boolean) => call<Mine>('PUT', '/travel/me', { side, key, on }).then(r => { setM(r); useTravel.setState({ mine: r }); }).catch(e => show(e.message, 'err'));
   const sides = m ? ([['glow', 'In Glow'], ['hush', 'In Hush']] as const).filter(([s]) => m[s].length) : [];

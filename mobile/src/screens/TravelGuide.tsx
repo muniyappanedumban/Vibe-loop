@@ -22,7 +22,7 @@ export function TravelGuide({ navigation, route }: any) {
   const [all, setAll] = useState<{ areas: { area: string; places: number }[]; notes: TravelNote[] } | null>(null); const [d, setD] = useState<Page | null>(null); const [err, setErr] = useState<string | null>(null);
   const [part, setPart] = useState(''); const [q, setQ] = useState(''); const [now, setNow] = useState(false); const [cmp, setCmp] = useState<TravelItem[]>([]); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const asked = useRef(0);
   const path = (after: number) => `/travel/guide/area?side=${side}&area=${encodeURIComponent(area)}&part=${part}&q=${encodeURIComponent(q.trim())}&after=${after}`;
-  const load = () => { const n = ++asked.current; setErr(null); const bad = (e: any) => { if (n === asked.current) setErr(e?.message ?? 'Could not load this'); };
+  const load = () => { const n = ++asked.current; setErr(null); const bad = (e: any) => { if (n === asked.current) setErr(e?.message ?? $t('app.screens.TravelGuide.fb1', 'Could not load this')); };
     if (!area) call<any>('GET', `/travel/guide?side=${side}`).then(r => { if (n === asked.current) setAll(r); }).catch(bad); else call<Page>('GET', path(0)).then(r => { if (n === asked.current) setD(r); }).catch(bad); };
   useEffect(() => { const h = setTimeout(load, q && area ? 300 : 0); return () => clearTimeout(h); }, [area, part, area ? q : '']);   // the area list filters on the phone
   const more = () => { const n = asked.current; setBusy(true); call<Page>('GET', path(d!.next!)).then(r => { if (n === asked.current) setD(x => ({ ...r, items: [...x!.items, ...r.items] })); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };

@@ -22,10 +22,10 @@ export function RajiBusiness() {
   const [name, setName] = useState(''); const [points, setPoints] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState<{ text: string; note: string } | null>(null);
   const [asked, setAsked] = useState('');      // from the marketing helper: what people asked about, ready in the shop's own answers
   const [q, setQ] = useState(''); const [draft, setDraft] = useState<{ kind: string; draft: string | null; say: string } | null>(null);
-  const load = useCallback(() => { call<Hub>('GET', '/raji/business').then(h => { setHub(h); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
+  const load = useCallback(() => { call<Hub>('GET', '/raji/business').then(h => { setHub(h); setErr(null); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiBusiness.fb1', 'Not loaded'))); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
   const tool = (id: string): Tool | undefined => hub?.tools.find(x => x.id === id);
-  const run = <R,>(p: Promise<R>, then: (r: R) => void) => { setBusy(true); setErr(null); p.then(r => { then(r); load(); }).catch(e => setErr(e?.message ?? 'Not done')).finally(() => setBusy(false)); };
+  const run = <R,>(p: Promise<R>, then: (r: R) => void) => { setBusy(true); setErr(null); p.then(r => { then(r); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiBusiness.fb2', 'Not done'))).finally(() => setBusy(false)); };
   const copy = (text: string) => { Clipboard.setStringAsync(text).then(() => show($t(K + 'copied', 'Copied'))); };
   if (!on) return <Screen><Header title={$t(K + 'title', 'RAJI for business')} /><Text style={T.small}>{$t(K + 'off', "RAJI for business isn't available right now.")}</Text></Screen>;
   const opens = (hub?.tools ?? []).filter(x => x.open); const b = tool('brief'), d = tool('describe'), r = tool('draft');

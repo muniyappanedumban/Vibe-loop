@@ -25,7 +25,7 @@ export function PetPlanEntry({ id, name }: { id: string; name: string }) {
 
 export function PetPlan({ route, navigation }: any) {
   const id = route?.params?.id as string | undefined; const [p, setP] = useState<Plan | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<'routine' | 'weight' | 'family' | 'help' | null>(null);
-  const load = () => { setErr(null); if (id) call<Plan>('GET', `/pets/plan/${id}`).then(setP).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); if (id) call<Plan>('GET', `/pets/plan/${id}`).then(setP).catch(e => setErr(e?.message ?? $t('app.screens.PetPlan.fb1', 'Could not load'))); };
   useEffect(load, [id]);
   if (!id) return <Screen><Header title={$t("app.screens.PetPlan.title", "Pet care list")} /><Text style={T.small}>{$t("app.screens.PetPlan.open_first", "Open a pet from Pet Corner.")}</Text></Screen>;
   const tabs = p ? planTabs(p.parts) : []; const t = tab ?? tabs[0];
@@ -42,7 +42,7 @@ export function PetPlan({ route, navigation }: any) {
 
 function useGo() {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const go = async (f: () => Promise<void>) => { setBusy(true); setMsg(''); try { await f(); } catch (e: any) { setMsg(e?.message ?? 'That did not work. Try again.'); } finally { setBusy(false); } };
+  const go = async (f: () => Promise<void>) => { setBusy(true); setMsg(''); try { await f(); } catch (e: any) { setMsg(e?.message ?? $t('app.screens.PetPlan.fb2', 'That did not work. Try again.')); } finally { setBusy(false); } };
   return { busy, msg, setMsg, go };
 }
 
@@ -83,7 +83,7 @@ function Helping({ p, again, gone }: { p: Plan; again: () => void; gone: () => v
 /** The owner's side: who helps, who was asked, and asking a friend. */
 function Family({ p, onPlan }: { p: Plan; onPlan: (p: Plan) => void }) {
   const { busy, msg, go } = useGo(); const [friends, setFriends] = useState<{ id: string; name: string }[] | null>(null); const [err, setErr] = useState<string | null>(null); const people = p.people ?? [];
-  const load = () => { setErr(null); call<{ friends: { id: string; name: string }[] }>('GET', '/friends').then(r => setFriends(r.friends)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ friends: { id: string; name: string }[] }>('GET', '/friends').then(r => setFriends(r.friends)).catch(e => setErr(e?.message ?? $t('app.screens.PetPlan.fb3', 'Could not load'))); };
   useEffect(load, []);
   const put = (f: () => Promise<{ people: Plan['people'] }>) => go(async () => onPlan({ ...p, people: (await f()).people }));
   const out = async (id: string) => { if (await confirm({ title: $t("app.screens.PetPlan.out_q", "Take this person out?"), message: '', ok: $t("app.screens.PetPlan.out", "Take out"), destructive: true })) put(() => call('DELETE', `/pets/plan/${p.id}/people/${id}`)); };
