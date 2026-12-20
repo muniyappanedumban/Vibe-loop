@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // Lift's own look (owner approved 19 Dec, design C-lift; D-settings uses the same sky): an evening sky on top, serif headings,
 // a lift as a ticket with a tear line, a coral-to-violet route, a dark floating dock. Colours of the cards and words come from the
 // app's tokens (C), so light, dark and glass follow the person's appearance; only the sky and the route keep their own colours.
@@ -23,7 +24,7 @@ const W = { color: '#fff' };
 /** The gradient sky with two soft hills and a setting sun. driver: the violet night of the driver's side. */
 export function Sky({ h, driver, round = true, children, style }: { h: number; driver?: boolean; round?: boolean; children?: React.ReactNode; style?: ViewStyle }) {
   const stops = driver ? [[0, SKY.driver[0]], [0.55, SKY.driver[1]], [1, SKY.driver[2]]] : [[0, SKY.night], [0.42, SKY.plum], [0.78, SKY.dusk], [1, SKY.sun]];
-  return <View style={[{ height: h, overflow: 'hidden', borderBottomLeftRadius: round ? 32 : 0, borderBottomRightRadius: round ? 32 : 0 }, style]}>
+  return <View style={[{ minHeight: h, overflow: 'hidden', borderBottomLeftRadius: round ? 32 : 0, borderBottomRightRadius: round ? 32 : 0 }, style]}>
     <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 390 100" style={{ position: 'absolute' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Defs><LinearGradient id="liftsky" x1="0" y1="0" x2="0.25" y2="1">{stops.map(([o, c]) => <Stop key={o} offset={o} stopColor={c as string} />)}</LinearGradient></Defs>
       <Rect width={390} height={100} fill="url(#liftsky)" />
@@ -38,8 +39,8 @@ export function Sky({ h, driver, round = true, children, style }: { h: number; d
 }
 
 /** The page top: back, an optional small line above, a serif title, and something on the right. */
-export function SkyHead({ title, kicker, sub, big, onBack, right, h = 200, driver, children }: { title: string; kicker?: string; sub?: string; big?: boolean; onBack?: () => void; right?: React.ReactNode; h?: number; driver?: boolean; children?: React.ReactNode }) {
-  return <Sky h={h} driver={driver}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: vsp(20), paddingTop: vsp(14) }}>
+export function SkyHead({ title, kicker, sub, big, onBack, right, h = 200, driver, children, top = 0 }: { /** room for the status bar when the band runs up under it */ top?: number; title: string; kicker?: string; sub?: string; big?: boolean; onBack?: () => void; right?: React.ReactNode; h?: number; driver?: boolean; children?: React.ReactNode }) {
+  return <Sky h={h + top} driver={driver} style={top ? { paddingTop: top } : undefined}><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: vsp(20), paddingTop: vsp(14) }}>
     {onBack ? <Pressable onPress={onBack} style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }} accessibilityRole="button" accessibilityLabel={$t('app.common.back', 'Back')}><Icon name="back" color="#fff" /></Pressable> : null}
     <View style={{ flex: 1 }}>{kicker ? <Text style={[W, { fontSize: vfs(12), fontWeight: '700', opacity: 0.85 }]}>{kicker}</Text> : null}<Text accessibilityRole="header" style={serif(big ? 32 : 25, '#fff')}>{title}</Text>{sub ? <Text style={[W, { fontSize: vfs(13), opacity: 0.9, marginTop: 2 }]}>{sub}</Text> : null}</View>{right}</View>
     {children}</Sky>;
@@ -100,5 +101,6 @@ export function LiftSplash({ onDone }: { onDone: () => void }) {
 /** The sky header for a whole page (C/D redesign): back when there is a page to go back to. */
 export function SkyTop({ title, sub, right, children, h = 150 }: { title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode; h?: number }) {
   const nav = useNavigation<any>(); const back = nav?.canGoBack?.() ? () => nav.goBack() : undefined;
-  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -8, marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={h}>{children}</SkyHead></View>;
+  const ins = useSafeAreaInsets();   // owner 20 Dec: the band runs up under the status bar, like the warm header
+  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -(ins.top + 8), marginBottom: S.lg }}><SkyHead title={title} sub={sub} right={right} onBack={back} h={h} top={ins.top}>{children}</SkyHead></View>;
 }
