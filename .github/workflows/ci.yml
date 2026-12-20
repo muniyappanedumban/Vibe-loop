@@ -75,8 +75,8 @@ jobs:
         if: github.event_name == 'pull_request'
         env: { BASE: "${{ github.base_ref }}", HEAD: "${{ github.head_ref }}" }
         run: |
-          if [ "$BASE" = "main" ] && ! printf '%s' "$HEAD" | grep -Eq '^(release|hotfix)/'; then
-            echo "::error::Pull requests into main must come from release/* or hotfix/* (this one is from '$HEAD'). Open it against develop."
+          if [ "$BASE" = "main" ] && ! printf '%s' "$HEAD" | grep -Eq '^((release|hotfix)/|Krishna35250$)'; then
+            echo "::error::Pull requests into main must come from release/*, hotfix/* or Krishna35250 (the owner's one working branch, 21 Dec) (this one is from '$HEAD'). Open it against develop."
             exit 1
           fi
       - uses: actions/setup-python@v7
