@@ -81,7 +81,7 @@ import { Tagline } from '../components/Tagline';
 import { AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
-import { untouched } from '../lib/travel';
+import { untouched, useTravelOn } from '../lib/travel';
 import { outside } from '../lib/playing'; import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Look360 } from '../components/Look360';
 import { PlaceStrip } from './Travel';
@@ -170,6 +170,11 @@ import { PathChoices } from '../components/PostPaths';
 import { flicksPath } from '../lib/chatExtras';
 
 /** A grid tile is 47% of the page: ask for a picture that size (was 400 points, about 2x the tile, decoded on the first scroll). */
+/** A post's place on our own VibeMap city view (owner: no Google map); hidden when travelMap is off. */
+function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; navigation: any }) {
+  const on = useTravelOn('travelMap', 'glow'); if (!on) return null;
+  return <Pressable onPress={() => navigation.navigate('CityMap', { side: 'glow', lat, lng })} accessibilityRole="button" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable>;
+}
 const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -419,7 +424,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {p.sound && !hides('sound') ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'chosen' ? <Tag label={$t("app.screens.Social.chosen_people", "CHOSEN PEOPLE")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
           {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
-          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
+          {p.lat != null && p.lng != null ? <OpenMapTag lat={p.lat} lng={p.lng} navigation={navigation} /> : null}
         </View>) : null}
       <PlaceStrip p={p} navigation={navigation} />
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
