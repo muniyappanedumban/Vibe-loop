@@ -208,7 +208,13 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+// Web (owner 21 Dec: "back broken" on the web pages): the browser's Back steps back inside the app instead of leaving it.
+// Every screen change adds one history entry (same address); Back pops it and the app goes back one screen.
+let webBack = false, webKey = '';
+if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => { if (navRef.isReady() && navRef.canGoBack()) { webBack = true; navRef.goBack(); } });
+const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
+  if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
+const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 

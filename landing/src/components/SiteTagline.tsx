@@ -5,11 +5,13 @@ import { useEffect, useState } from 'react';
 import { config } from '../config';
 
 type Lang = 'en' | 'ta' | 'hi';
-export type Taglines = { on: boolean; line?: string; lines?: Partial<Record<Lang, string>>; icons?: boolean };
+type Line = string | string[];      // the server sends a list of lines per language (21 Dec); older answers sent one line
+export type Taglines = { on: boolean; line?: Line; lines?: Partial<Record<Lang, Line>>; icons?: boolean | string[] };
+const first = (v: Line | undefined) => (Array.isArray(v) ? v.find(x => typeof x === 'string' && x.trim()) : typeof v === 'string' ? v : '') || '';
 
 export function pickLine(t: Taglines | null, lang: string): string | null {
   if (!t || t.on !== true) return null;
-  const l = (t.lines?.[lang as Lang] || t.lines?.en || t.line || '').trim();
+  const l = (first(t.lines?.[lang as Lang]) || first(t.lines?.en) || first(t.line)).trim();      // a list made .trim() throw and the whole home page went blank
   return l && l.length <= 80 && !/\p{Extended_Pictographic}/u.test(l) ? l : null;
 }
 
@@ -31,5 +33,5 @@ export const Hogenakkal = () => <svg {...S} fill="none" stroke="currentColor" st
 
 export function SiteTagline({ lang = 'en' }: { lang?: string }) {
   const t = useTaglines(); const line = pickLine(t, lang); if (!line) return null;
-  return <p className="site-tagline">{t?.icons !== false ? <span className="site-tagline__marks"><IndiaFlag /><Adhiyaman /><Hogenakkal /></span> : null}<span>{line}</span></p>;
+  return <p className="site-tagline">{(Array.isArray(t?.icons) ? t.icons.length > 0 : t?.icons !== false) ? <span className="site-tagline__marks"><IndiaFlag /><Adhiyaman /><Hogenakkal /></span> : null}<span>{line}</span></p>;
 }
