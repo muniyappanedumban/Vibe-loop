@@ -8,7 +8,7 @@ import { can, knowsHeadset, openMicModes, setStrong, strongWaits, useHeadset } f
 import { Btn, Chip, Segmented, ToggleRow } from './UI';
 import { ChatIcon } from '../chat/ChatIcon';
 import { MoModal } from '../lib/motion';
-import { C, S, R, T } from '../theme/tokens';
+import { C, S, R, T, vfs } from '../theme/tokens';
 
 const K = 'app.components.SoundControls.';
 /** A + or − button that says out loud what it changes. */
@@ -77,11 +77,12 @@ export function SoundSheet({ open, onClose, ...rest }: { open: boolean; onClose:
 }
 
 /** The round Sound button on a video or a story, and its panel. onOpen: a story stops while the panel is open. */
-export function WatchSound({ style, onOpen }: { style?: any; onOpen?: (open: boolean) => void }) {
+export function WatchSound({ style, onOpen, label }: { style?: any; onOpen?: (open: boolean) => void; /** a word under the button, as the other rail buttons have */ label?: string }) {
   const [c, p] = useSound(); const [open, setOpen] = React.useState(false); if (!c || !hasWatch(c)) return null;
   const go = (v: boolean) => { setOpen(v); onOpen?.(v); };
-  return <><Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'title', 'Sound')} onPress={() => go(true)}
-    style={[{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.4)' }, style]}><ChatIcon name="tune" size={20} color="#fff" /></Pressable>
+  const btn = <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'title', 'Sound')} onPress={() => go(true)}
+    style={[{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.4)' }, style]}><ChatIcon name="tune" size={20} color="#fff" /></Pressable>;
+  return <>{label ? <View style={{ alignItems: 'center', gap: S.xs }}>{btn}<Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{label}</Text></View> : btn}
     <SoundSheet open={open} onClose={() => go(false)} c={c} p={p} place="watch" /></>;
 }
 /** Search: previews stay silent; one line says that a mode is on and opens its page. */
