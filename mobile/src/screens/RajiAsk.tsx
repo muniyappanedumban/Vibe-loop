@@ -23,7 +23,7 @@ export function RajiAsk({ navigation, route }: any) {
   const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
-  const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? $t('app.screens.RajiAsk.fb1', 'Could not load'))); };
   useEffect(load, []);
   useEffect(() => { if (full && st?.on && st.mine !== false && !turns.length) send(); }, [st]);      // eslint-disable-line react-hooks/exhaustive-deps
   const hold = useHoldToTalk('en-IN', w => setTxt(x => (x ? `${x} ${w}` : w).slice(0, RAJI_MAX)), () => setErr($t(K + 'no_mic', "This phone can't listen right now. Check the microphone permission, or type.")));
@@ -35,7 +35,7 @@ export function RajiAsk({ navigation, route }: any) {
       const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}), ...(notifyWhy ? { notifyWhy } : {}) }, 60000);
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
-    } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
+    } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
     finally { setBusy(false); }
   };
   // "Why?" on the notification list: the question is asked once, as soon as RAJI is ready

@@ -21,10 +21,10 @@ type Intent = { kind: string; say: string; android?: string; ios?: string };
 export function RjiPhone({ navigation }: any) {
   const on = useOn('rjiPhone'); const k = useSky();
   const [caps, setCaps] = useState<PhoneCaps | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [it, setIt] = useState<Intent | null>(null); const [say, setSay] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (on) call<PhoneCaps>('GET', '/rji/phone/capabilities').then(setCaps).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  useEffect(() => { if (on) call<PhoneCaps>('GET', '/rji/phone/capabilities').then(setCaps).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb1', 'Could not load'))); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiPhone.title', 'Phone actions')} />;
   const ask = () => { setBusy(true); setErr(null); setIt(null); setSay('');
-    call<{ intent: Intent | null; say?: string }>('POST', '/rji/phone/intent', { text: text.trim() }).then(r => { setIt(r.intent); setSay(r.intent ? r.intent.say : r.say ?? ''); }).catch(e => setErr(e?.message ?? 'Not understood')).finally(() => setBusy(false)); };
+    call<{ intent: Intent | null; say?: string }>('POST', '/rji/phone/intent', { text: text.trim() }).then(r => { setIt(r.intent); setSay(r.intent ? r.intent.say : r.say ?? ''); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb2', 'Not understood'))).finally(() => setBusy(false)); };
   const open = () => { const url = Platform.OS === 'ios' ? it?.ios : it?.android; if (url) Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); };
   const acts = Object.entries(caps?.actions ?? {}).filter(([, v]) => v).map(([a]) => a);
   return <Screen>
@@ -47,7 +47,7 @@ type Tool = { key: string; name: string; needs: string; status: 'off' | 'ready' 
 export function RjiVision({ navigation }: any) {
   const on = useOn('rjiVision'); const k = useSky(); const createOn = useConfig(x => { const f = x.cfg.features as any; return f.rjiSocial === true || f.rjiVideo === true || f.rjiEditor === true; });
   const [items, setItems] = useState<Tool[] | null>(null); const [note, setNote] = useState(''); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (on) call<{ items: Tool[]; note: string }>('GET', '/rji/vision/capabilities').then(r => { setItems(r.items); setNote(r.note); }).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  useEffect(() => { if (on) call<{ items: Tool[]; note: string }>('GET', '/rji/vision/capabilities').then(r => { setItems(r.items); setNote(r.note); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb3', 'Could not load'))); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiVision.title', 'Photo and video tools')} />;
   const shown = (items ?? []).filter(x => x.status !== 'off');
   const label = (s: Tool['status']) => s === 'ready' ? $t('app.screens.RjiVision.ready', 'Ready') : $t('app.screens.RjiVision.notyet', 'Not yet');
@@ -65,10 +65,10 @@ type Team = { ownTier: string; seats: number; used: number; members: (Person & {
 export function RjiTeam({ navigation }: any) {
   const plans = usePayShown('rji'); const on = useOn('rjiTeam'); const k = useSky(); const { toast, show } = useToast();
   const [t, setT] = useState<Team | null>(null); const [err, setErr] = useState<string | null>(null); const [handle, setHandle] = useState('');
-  const load = () => call<Team>('GET', '/rji/team').then(setT).catch(e => setErr(e?.message ?? 'Could not load'));
+  const load = () => call<Team>('GET', '/rji/team').then(setT).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb4', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiTeam.title', 'Team seats')} />;
-  const act = (p: Promise<any>, ok: string) => { setErr(null); p.then(() => { show(ok); load(); }).catch(e => setErr(e?.message ?? 'Not done')); };
+  const act = (p: Promise<any>, ok: string) => { setErr(null); p.then(() => { show(ok); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb5', 'Not done'))); };
   const who = (p: Person) => p.handle ? (p.handle.startsWith('@') ? p.handle : '@' + p.handle) : $t('app.screens.RjiTeam.gone', 'Account closed');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.RjiTeam.title', 'Team seats')} sub={$t('app.screens.RjiTeam.sub', 'Share your RAJI Business plan with people you invite. They join only when they accept.')} />
@@ -94,7 +94,7 @@ type Learn = { lessons: Lesson[]; doneCount: number; aboutYou: { usedThisWeek: {
 export function RjiLearn({ navigation }: any) {
   const on = useOn('rjiLearning'); const k = useSky();
   const [d, setD] = useState<Learn | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => call<Learn>('GET', '/rji/learning').then(setD).catch(e => setErr(e?.message ?? 'Could not load'));
+  const load = () => call<Learn>('GET', '/rji/learning').then(setD).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb6', 'Could not load')));
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiLearn.title', 'Learn RAJI')} />;
   return <Screen>
@@ -103,11 +103,11 @@ export function RjiLearn({ navigation }: any) {
     {(d?.lessons ?? []).map(l => <Card key={l.id}><Text style={[T.body, { color: k.ink, fontWeight: '700' }]}>{l.title}</Text>
       <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{l.body}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t('app.screens.RjiLearn.go', 'Take me there')} onPress={() => navigation.navigate(l.route)} />
-        {l.done ? <Tag label={$t('app.screens.RjiLearn.isdone', 'Done')} color={k.accent} bg={k.surface} /> : <Btn small kind="ghost" title={$t('app.screens.RjiLearn.mark', 'Mark done')} onPress={() => call('POST', `/rji/learning/${l.id}/done`).then(load).catch(e => setErr(e?.message ?? 'Not saved'))} />}</View></Card>)}
+        {l.done ? <Tag label={$t('app.screens.RjiLearn.isdone', 'Done')} color={k.accent} bg={k.surface} /> : <Btn small kind="ghost" title={$t('app.screens.RjiLearn.mark', 'Mark done')} onPress={() => call('POST', `/rji/learning/${l.id}/done`).then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb7', 'Not saved')))} />}</View></Card>)}
     {d?.aboutYou ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiLearn.about', 'YOUR OWN USE THIS WEEK')}</Text>
       {d.aboutYou.usedThisWeek.map(x => <Row key={x.feature} title={x.name} sub={`${x.times} ${$t('app.screens.RjiLearn.times', 'times')}`} />)}
       <Row title={`${d.aboutYou.notesRemembered} ${$t('app.screens.RjiLearn.notes', 'notes remembered')}`} sub={`${$t('app.screens.RjiLearn.lang', 'Language')}: ${d.aboutYou.language}`} />
-      <Btn small kind="ghost" title={$t('app.screens.RjiLearn.clear', 'Clear my lesson marks')} onPress={() => call('DELETE', '/rji/learning').then(load).catch(e => setErr(e?.message ?? 'Not cleared'))} /></Card> : null}
+      <Btn small kind="ghost" title={$t('app.screens.RjiLearn.clear', 'Clear my lesson marks')} onPress={() => call('DELETE', '/rji/learning').then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb8', 'Not cleared')))} /></Card> : null}
     {d?.note ? <Text style={[T.small, { color: k.soft, marginTop: 8 }]}>{d.note}</Text> : null}
   </Screen>;
 }
@@ -123,9 +123,9 @@ export function RjiTools({ navigation }: any) {
   const [text, setText] = useState(''); const [dg, setDg] = useState<Digest | null>(null);
   const [q, setQ] = useState(''); const [rs, setRs] = useState<Research | null>(null);
   const [vq, setVq] = useState(''); const [vids, setVids] = useState<Vid[] | null>(null); const [vnote, setVnote] = useState('');
-  useEffect(() => { if (on) call<{ items: ToolRow[] }>('GET', '/rji/tools').then(r => setList(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  useEffect(() => { if (on) call<{ items: ToolRow[] }>('GET', '/rji/tools').then(r => setList(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb9', 'Could not load'))); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiTools.title', 'RAJI tools')} />;
-  const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? 'That did not work. Try again.')).finally(() => setBusy(false)); };
+  const run = (p: Promise<unknown>) => { setBusy(true); p.catch(e => show(e?.message ?? $t('app.screens.RjiMore.fb10', 'That did not work. Try again.'))).finally(() => setBusy(false)); };
   const digest = (kind: 'meeting' | 'document') => run((kind === 'meeting' ? call<Digest>('POST', '/rji/tools/meeting', { text }) : call<Digest>('POST', '/rji/tools/document', { text })).then(setDg));
   return <Screen>
     <Header title={$t('app.screens.RjiTools.title', 'RAJI tools')} sub={$t('app.screens.RjiTools.sub', 'One assistant, many jobs')} />
