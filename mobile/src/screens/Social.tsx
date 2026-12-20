@@ -466,7 +466,11 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
 }
 
 function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; id: string; children: React.ReactNode }) {
-  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id)); return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
+  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id));
+  // vl2 20 Dec (out of memory on the realme): a card far off the screen keeps only its height; its pictures, icons and player are let go
+  const b = near.boxes[id]; const keep = React.useSyncExternalStore(near.sub, () => near.close(id), () => near.close(id));
+  if (b && b.h > 0 && !keep) return <View style={{ height: b.h }} />;
+  return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
 }
 export function Home({ navigation }: any) {
   const winW = useWindowDimensions().width;
