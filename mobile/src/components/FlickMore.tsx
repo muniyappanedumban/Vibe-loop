@@ -29,7 +29,7 @@ const reasonWords = (): [string, string][] => [['spam', $t("app.components.Flick
   ['misinformation', $t("app.components.FlickMore.r_misinformation", "Misinformation")], ['other', $t("app.components.FlickMore.r_other", "Something else")]];
 
 type P = { post: any; navigation: any; onHidden: (id: string) => void };
-export function FlickMore({ post: p, navigation, onHidden }: P) {
+function FlickMoreRaw({ post: p, navigation, onHidden }: P) {
   const on = useSwitch('flicksMoreSheet'); const algoOn = useSwitch('myAlgorithm'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets'); const dlOn = useSwitch('mediaDownloads'); const flickDlOn = useSwitch('flicksDownloads'); const saveOn = dlOn && flickDlOn;   // R187 §20 (both hooks always run)
   const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report' | 'save' | 'info'>('menu'); const rajiOn = useSwitch('rji');
   const [why, setWhy] = useState<string[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [rep, setRep] = useState<ReportState>('idle');
@@ -103,3 +103,6 @@ const s = liveSheet(() => StyleSheet.create({
   rowT: { color: C.ink, fontWeight: '600', flex: 1 },
   chip: { paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 16, borderWidth: 1, borderColor: C.line },
 }));
+
+/** vl2 20 Dec: the menu's rows blinked while it opened (the video page draws again often); same post, same menu. */
+export const FlickMore = React.memo(FlickMoreRaw, (a, b) => a.post === b.post);
