@@ -45,13 +45,14 @@ export function CityMap({ route, navigation }: any) {
   // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
   const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
   useEffect(() => { savedMaps().then(setKept).catch(() => {}); return () => { stop.current = true; }; }, []);
-  const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(i => { setOff(false); setInfo(i); }).catch(async e => {
+  const load = () => { setErr(null); let done = false; setTimeout(() => { if (!done && !stop.current) setErr($t('app.screens.CityMap.slow', 'The map is taking too long. Check your connection and try again.')); }, 20000);
+    call<MapInfo>('GET', `/travel/map?side=${side}`).finally(() => { done = true; }).then(i => { setOff(false); setErr(null); setInfo(i); }).catch(async e => {
     const k = await savedMaps().catch(() => [] as SavedMap[]);
     if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
-    else setErr(e?.message ?? 'Could not load the map'); }); };
+    else setErr(e?.message ?? $t('app.screens.CityMap.could_not_load_the_map', 'Could not load the map')); }); };
   const keepCity = (area: string) => { if (prog) return; stop.current = false; setProg([0, 0]);
     saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
-      .catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setProg(null)); };
+      .catch(e => show(e?.message ?? $t('app.screens.CityMap.not_saved', 'Not saved'), 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
   const [locating, setLocating] = useState(false);
@@ -71,7 +72,7 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { const f = route?.params?.place as Found | undefined; if (info && !off && f?.id) toFound(f); }, [!!info, route?.params?.place?.id]);
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
-    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
+    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.CityMap.not_found', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
   const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
   useEffect(() => { setDir(false); }, [sel?.id]);
   const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
@@ -229,7 +230,7 @@ export function CityMap({ route, navigation }: any) {
             <Text style={T.h3}>{city}</Text><Text style={T.small}>{$t("app.screens.CityMap.kept_note", "Saved on this phone. The map and its places open without internet.")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
               {info.offline && !prog ? <Btn small kind="ink" icon="download" title={$t("app.screens.CityMap.again", "Save again")} onPress={() => keepCity(city)} /> : null}
-              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => {})} /> : null}</View></>
+              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => show($t("app.screens.CityMap.remove_failed", "Couldn't remove it. Try again."), 'err'))} /> : null}</View></>
             : <><Text style={T.h3}>{$t("app.screens.CityMap.keep_title", "Use this city without internet")}</Text>
               <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
               {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}

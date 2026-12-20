@@ -62,10 +62,10 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
 
 // 19 Dec taglines (features.taglines, OFF): the person's own off for every LoopVib line.
 function TaglinesMine() {
-  const on = useFeature('taglines'); const [off, setOff] = React.useState<boolean | null>(null);
+  const on = useFeature('taglines'); const [off, setOff] = React.useState<boolean | null>(null); const [bad, setBad] = React.useState(false);
   React.useEffect(() => { if (on) call<{ off: boolean }>('GET', '/me/taglines').then(x => setOff(x.off)).catch(() => {}); }, [on]);
   if (!on || off === null) return null;
-  return <Row icon="spark" title={off ? $t('app.screens.SettingsSimple.taglines_on', 'Show LoopVib lines') : $t('app.screens.SettingsSimple.taglines_off', 'Hide LoopVib lines')} onPress={() => call<{ off: boolean }>('PUT', '/me/taglines', { off: !off }).then(x => setOff(x.off)).catch(() => {})} />;
+  return <Row icon="spark" title={off ? $t('app.screens.SettingsSimple.taglines_on', 'Show LoopVib lines') : $t('app.screens.SettingsSimple.taglines_off', 'Hide LoopVib lines')} sub={bad ? $t('app.screens.SettingsSimple.not_saved', 'Not saved. Check your connection and try again.') : undefined} onPress={() => call<{ off: boolean }>('PUT', '/me/taglines', { off: !off }).then(x => { setOff(x.off); setBad(false); }).catch(() => setBad(true))} />;
 }
 
 // 19 Dec tours (features.appTour, OFF): show every tour once more, or keep them off for me.
@@ -74,7 +74,7 @@ function TourAgain() {
   React.useEffect(() => { if (on) call<{ off: boolean }>('GET', '/me/tours').then(x => setOff(x.off)).catch(() => {}); }, [on]);
   if (!on || off === null) return null;
   return <>
-    <Row icon="play" title={$t('app.screens.SettingsSimple.tour_again', 'Show the tours again')} sub={said || undefined} onPress={() => call('POST', '/me/tours/again').then(() => { setOff(false); setSaid($t('app.screens.SettingsSimple.tour_again_done', 'Each part shows its tour on your next visit.')); }).catch(() => {})} />
-    <Row icon="close" title={off ? $t('app.screens.SettingsSimple.tour_on', 'Turn tours on') : $t('app.screens.SettingsSimple.tour_off', 'Turn tours off')} onPress={() => call('PUT', '/me/tours', { off: !off }).then(x => setOff(x.off)).catch(() => {})} />
+    <Row icon="play" title={$t('app.screens.SettingsSimple.tour_again', 'Show the tours again')} sub={said || undefined} onPress={() => call('POST', '/me/tours/again').then(() => { setOff(false); setSaid($t('app.screens.SettingsSimple.tour_again_done', 'Each part shows its tour on your next visit.')); }).catch(() => setSaid($t('app.screens.SettingsSimple.not_saved', 'Not saved. Check your connection and try again.')))} />
+    <Row icon="close" title={off ? $t('app.screens.SettingsSimple.tour_on', 'Turn tours on') : $t('app.screens.SettingsSimple.tour_off', 'Turn tours off')} onPress={() => call<{ off: boolean }>('PUT', '/me/tours', { off: !off }).then(x => setOff(x.off)).catch(() => setSaid($t('app.screens.SettingsSimple.not_saved', 'Not saved. Check your connection and try again.')))} />
   </>;
 }

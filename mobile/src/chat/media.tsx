@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { useOneSound } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import { MovingOver } from '../components/MovingPhoto';
 import { useStyles } from '../theme/useStyles';
@@ -46,7 +47,7 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
 /** A round video message: one tap plays it here with sound, the next stops it. */
 export function RoundVideo({ att, onBroken }: { att: { url: string | null; durationSec?: number }; onBroken?: () => Promise<unknown> | void }) {
   const D = 190, uri = absUrl(att.url); const [on, setOn] = useState(false), [bad, setBad] = useState(false); const back = React.useRef(onBroken); back.current = onBroken;
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.muted = false; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.muted = false; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { setBad(false); setOn(false); const subs: any[] = []; try { subs.push(player.addListener('playToEnd', () => { setOn(false); try { player.currentTime = 0; } catch {} }), player.addListener('statusChange', (e: any) => { if (e?.status === 'error') setBad(true); })); } catch {} return () => { subs.forEach(s => { try { s.remove(); } catch {} }); }; }, [player]);
   const tap = async () => {
     if (bad) { await back.current?.(); setBad(false); return; }
@@ -79,7 +80,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   );
   return (
     <View style={{ width: round ? 112 : 230 }}>
-      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? 'Play video' : 'Open photo'} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
+      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? $t('app.chat.media.play_video', 'Play video') : $t('app.chat.media.open_photo', 'Open photo')} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
         {!uri ? null : bad ? <View style={[st.center, { padding: vsp(14) }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : (att.poster ? <Image source={{ uri: absUrl(att.poster)! }} style={{ width: '100%', height: h }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <InlineVideo uri={uri} h={h} onError={broke} />)}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'image' && !pending && !bad ? <MovingOver uri={uri} h={h} /> : null}
@@ -99,7 +100,7 @@ function FullVideo({ uri, edit, cap, hush, onClose }: { hush: boolean; onClose: 
   const ins = useSafeAreaInsets();
   const tr = trimOf(edit);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
   React.useEffect(() => {
@@ -173,7 +174,7 @@ export function useMediaViewer(theme: 'hush' | 'glow' = 'hush') {
 
 /** Autoplaying full-bleed video for Mood viewing (sound on, loops). */
 export function MoodVideo({ uri, h }: { uri: string; h: number }) {
-  const player = useVideoPlayer(clipSource(absUrl(uri)), p => { p.loop = true; });
+  const player = useVideoPlayer(clipSource(absUrl(uri)), p => { p.loop = true; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   return <VideoView player={player} style={{ width: '100%', height: h, borderRadius: 22 }} contentFit="contain" nativeControls={false} />;
 }

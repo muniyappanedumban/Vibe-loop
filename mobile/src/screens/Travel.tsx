@@ -4,7 +4,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
@@ -13,7 +13,13 @@ import { MapCredit } from '../components/MapCredit';
 import { call } from '../lib/api';
 import { linkKey } from '../lib/linkKey';
 import { openLinkSafely } from '../lib/linkSafety';
-import { Mine, Side, TravelItem, TravelView, far, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
+import { askPlace } from '../lib/placePerm';
+import { Mine, Side, TravelItem, TravelView, dirLink, far, kmBetween, mapLink, spread, streetLink, useTravel, useTravelOn } from '../lib/travel';
+
+type At = { lat: number; lng: number } | null;
+/** The phone's own place, asked only when the person taps "From me"; kept in memory only, never sent. */
+async function myPlace(): Promise<At> { const L = require('expo-location'); if (!(await askPlace(L)).granted) return null;
+  const k = (await L.getLastKnownPositionAsync({ maxAge: 120000 })) ?? (await L.getCurrentPositionAsync({ accuracy: L.Accuracy.Balanced })); return k ? { lat: k.coords.latitude, lng: k.coords.longitude } : null; }
 
 export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
 export const TINT: Record<string, string> = { travelSights: C.violet, travelStays: C.pink, travelFood: '#C2410C', travelWays: noGreen('#0D795C'), travelHelp: C.danger };
@@ -32,8 +38,9 @@ export function PlaceStrip({ p, navigation, light }: { p: { id: string; place?: 
 export function TravelPlace({ navigation, route }: any) {
   // a place from Glow search (params.side 'glow') opens on the Glow side
   const q = route?.params ?? {}; const side: Side = q.post || q.side === 'glow' ? 'glow' : 'hush'; const trips = useTravelOn('travelTrips', 'glow'); const guide = useTravelOn('travelGuide', side); const cityOn = useTravelOn('travelMap', side);
-  const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? 'Could not load this place')); };
+  const [v, setV] = useState<TravelView | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState(''); const [saved, setSaved] = useState(false); const { toast, show } = useToast(); const [me, setMe] = useState<At>(null);
+  const fromMe = () => myPlace().then(m => (m ? setMe(m) : show($t('app.screens.Travel.no_location', 'Location is off, so distances stay from this place'), 'err'))).catch(() => show($t('app.screens.Travel.no_location', 'Location is off, so distances stay from this place'), 'err'));
+  const load = () => { setErr(null); (q.post ? call<TravelView>('GET', `/travel/post/${encodeURIComponent(q.post)}`) : call<TravelView>('POST', '/travel/spot', { name: String(q.name ?? ''), lat: Number(q.lat), lng: Number(q.lng) })).then(setV).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb1', 'Could not load this place'))); };
   useEffect(load, [q.post, q.name]);
   const save = () => call('POST', `/travel/list?side=${side}`, { place: v!.place.name, area: v!.place.area }).then(() => setSaved(true)).catch(e => show(e.message, 'err'));
   const pl = v?.place; const here = pl?.lat != null && pl.lng != null ? { lat: pl.lat, lng: pl.lng } : null; const parts = v?.parts ?? []; const shown = parts.filter(p => !tab || p.key === tab);
@@ -43,7 +50,8 @@ export function TravelPlace({ navigation, route }: any) {
     {v ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {here && cityOn ? <Chip icon="layers" label={$t("app.screens.CityMap.title", "City view")} onPress={() => navigation.navigate('CityMap', { side, lat: here.lat, lng: here.lng })} /> : null}
-        {here ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(here.lat, here.lng))} /> : null}
+        {here ? <Chip icon="compass" label={$t("app.screens.Travel.directions", "Directions")} onPress={() => Linking.openURL(dirLink(here.lat, here.lng, pl?.name, Platform.OS === 'android'))} /> : null}
+        {here && parts.length ? <Chip icon="pin" label={$t('app.screens.Travel.from_me', 'From me')} active={!!me} onPress={() => (me ? setMe(null) : fromMe())} /> : null}
         {v.street && here ? <Chip icon="eye" label={$t("app.screens.Travel.street_view", "Street view")} onPress={() => Linking.openURL(streetLink(here.lat, here.lng))} /> : null}
         {guide && pl?.area ? <Chip icon="search" label={`More in ${pl.area}`} onPress={() => navigation.navigate('TravelGuide', { area: pl.area, side })} /> : null}
         {trips && q.post && pl?.id ? <Chip icon="calendar" label={$t("app.screens.Travel.add_to_a_trip", "Add to a trip")} onPress={() => navigation.navigate('Trips', { add: { id: pl.id, name: pl.name } })} /> : null}
@@ -53,18 +61,19 @@ export function TravelPlace({ navigation, route }: any) {
       {pl?.hours || pl?.phone || pl?.site ? <Card style={{ marginTop: S.md }}><Facts i={pl as any} /></Card> : null}
       {here && parts.length ? <Sketch at={here} parts={shown} /> : null}
       {parts.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}><Chip label={$t("app.screens.Travel.all", "All")} active={!tab} onPress={() => setTab('')} />{parts.map(p => <Chip key={p.key} icon={ICON[p.key]} label={p.title} active={tab === p.key} onPress={() => setTab(p.key)} />)}</View> : null}
-      {shown.map(p => <Section key={p.key} title={p.title}><Card>{p.items.map((i, n) => <Item key={i.id} i={i} icon={ICON[p.key]} tint={TINT[p.key]} last={n === p.items.length - 1} />)}</Card></Section>)}
+      {shown.map(p => <Section key={p.key} title={p.title}><Card>{p.items.map((i, n) => <Item key={i.id} i={i} icon={ICON[p.key]} tint={TINT[p.key]} last={n === p.items.length - 1} me={me} />)}</Card></Section>)}
       {!parts.length && !v.about ? <Text style={T.small}>{$t("app.screens.Travel.we_have_no_details_for_this_place_yet", "VibeMap has no details for this place yet.")}</Text> : null}
-      {parts.length && !v.exact ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Travel.distances_are_from_the_middle_of_the_are", "Distances are from the middle of the area.")}</Text> : null}
+      {parts.length ? <Text style={[T.small, { marginTop: S.md }]}>{me ? $t('app.screens.Travel.straight_from_you', 'Straight-line distances from where you are. Directions show the real walking or driving distance.') : !v.exact ? $t("app.screens.Travel.distances_are_from_the_middle_of_the_are", "Distances are from the middle of the area.") : $t('app.screens.Travel.straight_from_place', 'Straight-line distances from this place, not from you. Tap From me, or open Directions for the road distance.')}</Text> : null}
       <MapCredit show={!!parts.length || !!pl?.id} />
     </> : null}
   </Screen>{toast}</View>;
 }
-export function Item({ i, icon, tint, last, extra }: { i: TravelItem; icon: IconName; tint: string; last: boolean; extra?: React.ReactNode }) {
+export function Item({ i, icon, tint, last, extra, me }: { i: TravelItem; icon: IconName; tint: string; last: boolean; extra?: React.ReactNode; me?: At }) {
+  const km = me && i.lat != null && i.lng != null ? kmBetween(me, { lat: i.lat, lng: i.lng }) : i.km;
   const [open, setOpen] = useState(false);
   return <View style={last ? null : { borderBottomWidth: 1, borderBottomColor: C.line }}>
-    <Row icon={icon} tint={tint} title={i.name} sub={[word(i.kind), far(i.km)].filter(Boolean).join(', ')} onPress={() => setOpen(!open)} />
-    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(mapLink(i.lat, i.lng))} style={{ color: C.violet, fontWeight: '700', paddingVertical: vsp(6) }}>{$t("app.screens.Travel.open_map", "Open map")}</TextLink>{extra}</View> : null}
+    <Row icon={icon} tint={tint} title={i.name} sub={[word(i.kind), far(km) && (me ? `${far(km)} ${$t('app.screens.Travel.from_you', 'from you')}` : far(km))].filter(Boolean).join(', ')} onPress={() => setOpen(!open)} />
+    {open ? <View style={{ paddingBottom: S.md }}><Facts i={i} /><TextLink on={() => Linking.openURL(dirLink(i.lat, i.lng, i.name, Platform.OS === 'android'))} style={{ color: C.violet, fontWeight: '700', paddingVertical: vsp(6) }}>{$t("app.screens.Travel.directions", "Directions")}</TextLink>{extra}</View> : null}
   </View>;
 }
 const Facts = ({ i }: { i: { hours?: string; phone?: string; site?: string } }) => <>
@@ -85,7 +94,7 @@ const nextMonths = () => { const d = new Date(); return Array.from({ length: 12 
 export function TravelList({ route }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const at = `?side=${side}`;
   const [items, setItems] = useState<Save[] | null>(null); const [open, setOpen] = useState(true); const [err, setErr] = useState<string | null>(null); const [name, setName] = useState(''); const [edit, setEdit] = useState<Save | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<{ items: Save[]; open: boolean }>('GET', `/travel/list${at}`).then(r => { setItems(r.items); setOpen(r.open); }).catch(e => setErr(e?.message ?? 'Could not load your list')); };
+  const load = () => { setErr(null); call<{ items: Save[]; open: boolean }>('GET', `/travel/list${at}`).then(r => { setItems(r.items); setOpen(r.open); }).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb2', 'Could not load your list'))); };
   useEffect(load, []);
   const run = (f: () => Promise<unknown>, done?: () => void) => { if (busy) return; setBusy(true); f().then(() => { done?.(); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const change = (s: Save, b: object) => run(() => call('PATCH', `/travel/list/${s.id}${at}`, b), () => setEdit(null));
@@ -119,7 +128,7 @@ export function TravelKept({ navigation }: any) {
 
 export function TravelSettings() {
   const [m, setM] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => { setErr(null); call<Mine>('GET', '/travel/me').then(setM).catch(e => setErr(e?.message ?? 'Could not load your settings')); };
+  const load = () => { setErr(null); call<Mine>('GET', '/travel/me').then(setM).catch(e => setErr(e?.message ?? $t('app.screens.Travel.fb3', 'Could not load your settings'))); };
   useEffect(load, []);
   const flip = (side: Side, key: string, on: boolean) => call<Mine>('PUT', '/travel/me', { side, key, on }).then(r => { setM(r); useTravel.setState({ mine: r }); }).catch(e => show(e.message, 'err'));
   const sides = m ? ([['glow', 'In Glow'], ['hush', 'In Hush']] as const).filter(([s]) => m[s].length) : [];

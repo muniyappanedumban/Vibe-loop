@@ -78,7 +78,7 @@ export function TopMenu({ navigation, unread, IconBtn, max }: { navigation: Nav;
   const side = [...rest, ...side0];
   return (<>
     {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
-    {side.length || askOn ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} onPress={() => setDrawer(true)} /> : null}
+    {side.length || askOn ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} badge={rest.some(it => it.route === 'Notifications') ? unread || undefined : undefined} onPress={() => setDrawer(true)} /> : null}
     <MoModal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
       <Pressable {...HOLDS} onAccessibilityEscape={() => setDrawer(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel={$t("app.components.MenuHost.close_menu", "Close menu")}>
         <Pressable {...HOLDS} style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: vsp(56), paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>

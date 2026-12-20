@@ -208,7 +208,13 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+// Web (owner 21 Dec: "back broken" on the web pages): the browser's Back steps back inside the app instead of leaving it.
+// Every screen change adds one history entry (same address); Back pops it and the app goes back one screen.
+let webBack = false, webKey = '';
+if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => { if (navRef.isReady() && navRef.canGoBack()) { webBack = true; navRef.goBack(); } });
+const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
+  if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
+const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
@@ -308,7 +314,7 @@ function SocialTabsOpen() {
   const onlyVideo = useVideoBars(x => x.hidden) && !desk;   // Videos without its buttons (videosClean, OFF)
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       <BottomPromo />
@@ -329,7 +335,7 @@ function ChatTabsOpen() {
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), freezeOnBlur: true, headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );
@@ -352,7 +358,7 @@ export default function App() {
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
-    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => startRecovery(() => feature('recovery'))).then(() => {
+    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken(), startRecovery(() => feature('recovery'))]).then(() => {   // journey 1: recovery reads alongside the stores, not after them
       setTimeout(bootOk, READY_MS);   // L1776: a start that lives READY_MS was good
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
@@ -370,7 +376,7 @@ export default function App() {
     return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
-  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 600 : 0); return () => clearTimeout(t); } }, [ready]);
   const lookV = useThemeVersion(x => x.v); const lookSeen = useRef(lookV); const lookState = useRef<any>(undefined);      // live look change (theme/liveSheet)
   const uiLang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');      // translated screens redraw when the language changes (extract-strings)
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
@@ -404,7 +410,7 @@ export default function App() {
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         <View style={{ flex: 1, flexDirection: 'row' }}><View style={[{ flex: 1, minWidth: 0 }, col && { width: '100%', maxWidth: WEB_COL, alignSelf: 'center', paddingTop: vsp(12), overflow: 'hidden' }]}>
-        <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
+        <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom' || /^Shop(Home|Search|Product|Compare)$/.test(route.name)}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, freezeOnBlur: true, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />

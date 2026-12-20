@@ -6,7 +6,7 @@ import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-ut
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { call, loadDeviceId, useSession } from '../lib/api';
-import { feature, useConfig } from '../lib/config';
+import { feature, useConfig, t as $t } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pairDigits, pinDiff } from './keyPins';
 import { wrap as wrapKey, unwrap as unwrapKey } from './keyWrap';
@@ -36,7 +36,12 @@ export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<strin
 /** Under this phone's own id, the one its sign-in has: the server encrypts a chat only when every signed-in device has a key here (backend e2ee_ready.py). Tried again if it fails. */
 async function publish(at: ReturnType<typeof scope>, publicKey: string, tries = 0): Promise<void> {
   const deviceId = await loadDeviceId(); if (!same(at)) return;
-  try { await call('PUT', '/keys', { publicKey, deviceId }); } catch { if (tries < 5) setTimeout(() => { publish(at, publicKey, tries + 1); }, 15_000 * 2 ** tries); }
+  try { await call('PUT', '/keys', { publicKey, deviceId }); } catch (e: any) {
+    // owner 21 Dec (via vl1): at the device limit the key was refused in silence and sealed chats could not start here. Say it, once, with the way out.
+    if (e?.status === 409) { const { flash } = await import('../lib/flash'); const { goTo } = await import('../lib/guard');
+      const mx = String(e?.message ?? '').match(/\d+/)?.[0] ?? '5';      // the limit is the admin's value; the server's words carry it
+      flash($t('app.chat.e2ee.device_limit', 'This account is on its {n}-device limit; remove one in Settings → Devices').replace('{n}', mx), 'err', () => goTo('Devices'), $t('app.chat.e2ee.devices', 'Devices')); return; }
+    if (tries < 5) setTimeout(() => { publish(at, publicKey, tries + 1); }, 15_000 * 2 ** tries); }
 }
 /** Create (once) and publish this device's public key. */
 export async function ensureKeys() {

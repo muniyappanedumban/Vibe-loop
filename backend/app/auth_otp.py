@@ -181,6 +181,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", *to, ip=ip)
     if channel == "sms": sms_total(db)
     code = f"{secrets.randbelow(10**6):06d}"
+    r: M.OtpRequest | None = None      # set only for an account; CodeQL: never read before it is set
     if u:
         # 20 Dec (SMS audit cause 2): a late SMS must still work after a resend, so the newest earlier code stays live until its own end; only older ones close
         olds = db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
@@ -193,7 +194,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     from .config import DEMO_OTP as _demo
-    OTP_ID.set(r.id if u else None)
+    OTP_ID.set(r.id if r else None)
     sent = deliver(db, channel, target, u.name, code) if u else None
     # A failed SMS is said, not hidden (14 Dec: the person read "sent" and waited). The same for a number without an account while SMS is failing.
     if channel == "sms" and not _demo and (sent is False or (u is None and sms_failing())): raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})

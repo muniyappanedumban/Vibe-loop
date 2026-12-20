@@ -77,7 +77,7 @@ type Line = { id: string; title: string; starts: string | null; days: number; st
 type List = { items: Line[]; asked: Line[]; open: boolean; maxDays: number };
 function useGet<X>(path: string): [X | null, string | null, () => void, (x: X) => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e?.message ?? 'Could not load this')); }, [path]);
+  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e?.message ?? $t('app.screens.Trips.fb1', 'Could not load this'))); }, [path]);
   useFocusEffect(load); return [d, err, load, setD];
 }
 

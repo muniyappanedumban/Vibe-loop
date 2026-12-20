@@ -29,7 +29,7 @@ export function AccountMode({ navigation }: any) {
   const sending = useRef(false);
   const save = async (body: Record<string, unknown>) => {
     if (sending.current) return; sending.current = true; setBusy(true);   // each save is built from the answer to the one before
-    try { setAm(await call<AM>('PUT', '/me/account-mode', body)); setConfirm(null); setSecret(''); show('Saved'); }
+    try { setAm(await call<AM>('PUT', '/me/account-mode', body)); setConfirm(null); setSecret(''); show($t('app.screens.AccountMode.saved', 'Saved')); }
     catch (e: any) {
       if (e?.status === 401) setConfirm(body);
       else show(e.message, 'err');
@@ -47,7 +47,7 @@ export function AccountMode({ navigation }: any) {
         </Card></Section> : null}
         <Section title={$t("app.screens.AccountMode.mode", "Mode")}>{MODES.map(m => { const a = am.available[m.id] ?? { ok: m.id === 'general' }; const on = am.mode === m.id; return (
           <Card key={m.id} style={{ marginBottom: 8, borderWidth: 2, borderColor: on ? C.violet : 'transparent', opacity: a.ok || on ? 1 : 0.6 }} onPress={!on && a.ok && !busy ? () => save({ mode: m.id }) : undefined}>
-            <Row icon={on ? 'check' : 'user'} title={m.title} sub={a.ok || on ? m.sub : a.reason ?? 'Not available'} />
+            <Row icon={on ? 'check' : 'user'} title={m.title} sub={a.ok || on ? m.sub : a.reason ?? $t('app.screens.AccountMode.not_available', 'Not available')} />
           </Card>); })}
           {ads || am.available.organisation?.ok || am.mode === 'organisation' ? <Card><Row icon="users" title={$t("app.screens.AccountMode.workspaces", "Workspaces")} sub={$t("app.screens.AccountMode.invitations_and_leaving", "Invitations, or leave the one you are in")} onPress={() => navigation.navigate('OrgInvites')} /></Card> : null}</Section>
         {confirm ? <Card style={{ marginBottom: 8 }}>

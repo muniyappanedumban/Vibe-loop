@@ -3,7 +3,7 @@ import { TourSpot } from '../components/Tour';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { SideTiles } from '../components/SideTiles';
 import { useReduceMotion } from '../lib/motion';
-import { storyRoom } from '../lib/storyRoom';
+import { storyRoom, storySecs } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
@@ -81,7 +81,7 @@ import { Tagline } from '../components/Tagline';
 import { AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
-import { untouched } from '../lib/travel';
+import { untouched, useTravelOn } from '../lib/travel';
 import { outside } from '../lib/playing'; import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Look360 } from '../components/Look360';
 import { PlaceStrip } from './Travel';
@@ -169,6 +169,13 @@ import { AnsweringTag } from '../components/SocialExtras';
 import { PathChoices } from '../components/PostPaths';
 import { flicksPath } from '../lib/chatExtras';
 
+/** A grid tile is 47% of the page: ask for a picture that size (was 400 points, about 2x the tile, decoded on the first scroll). */
+/** A post's place on our own VibeMap city view (owner: no Google map); hidden when travelMap is off. */
+function OpenMapTag({ lat, lng, navigation }: { lat: number; lng: number; navigation: any }) {
+  const on = useTravelOn('travelMap', 'glow'); if (!on) return null;
+  return <Pressable onPress={() => navigation.navigate('CityMap', { side: 'glow', lat, lng })} accessibilityRole="button" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable>;
+}
+const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
@@ -201,7 +208,8 @@ const postActions = makePostActions<Post>({
   removed: () => useRemoved.getState().map, setRemoved: f => useRemoved.setState(x => ({ map: f(x.map) })),
   api: (m, path) => apiCall(m, path), flash, restored: () => useRemoved.setState(x => ({ tick: x.tick + 1 })),
 });
-export function PostCard(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
+export const PostCard = React.memo(PostCardRow);   // a row redraws only when its own props change
+function PostCardRow(props: Parameters<typeof PostCardShown>[0]) { const gone = useSocial(s => isGone(s.blocked, props.p)); return gone ? null : (props.p as any).earlyAccess?.locked ? <EarlyLocked p={props.p} /> : <PostCardShown {...props} />; }
 /** L1415 creator early access (earlyAccess, OFF): the server sends no words or files until this person has paid; the price is the admin's. */
 function EarlyLocked({ p }: { p: Post }) {
   const e = (p as any).earlyAccess as { until: number; pricePaise: number | null }; const buys = usePayShown('early'); const { toast, show } = useToast();
@@ -218,7 +226,7 @@ function EarlyLocked({ p }: { p: Post }) {
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const lc = useFeature('lookCompact');      // 19 Dec compact action row (lookCompact OFF = today)
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
-  const plainCard = useSimple() && !inDetail;   // simple mode: like, comment, share, save on the card; writing a comment is on its page
+  const plainCard = (useSimple() || lc) && !inDetail;   // owner 21 Dec: the compact look too   // simple mode: like, comment, share, save on the card; writing a comment is on its page
   const hushOn = useConfig(x => x.cfg.modules.chat !== false); const simpleShare = useSimple() && hushOn;   // Hush switched off: share goes out of the app
   const plinkOn = useSwitch('privateShareLinks'); const codeOn = useSwitch('codePosts');
   const qrOn = useSwitch('postQr'); const copyOn = useSwitch('copyText');   // owner 12 Dec (d): share opens the post's QR + link page; long-press a caption to copy (both OFF)
@@ -226,9 +234,12 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
   const [sharedTap, setSharedTap] = useState(0);   // glow.share_sent: only MY share slides the icon, not other people's live shares
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
-  const st = useSocial(); const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
+  // vl1 20 Dec (first-scroll jank): a row listens only to its own post's react, save and follow, not the whole store, so one like no longer redraws every row
+  const myR = useSocial(x => x.myReacts[p.id]); const isSaved = useSocial(x => x.saved.includes(p.id)); const fl = useSocial(x => followLabel(x, p.by));
+  const st = React.useMemo(() => ({ ...useSocial.getState(), myReacts: { [p.id]: myR } as Record<string, any>, saved: isSaved ? [p.id] : [], following: fl === 'Following' ? [p.by] : [], requested: fl === 'Requested' ? [p.by] : [] }), [p.id, p.by, myR, isSaved, fl]);
+  const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
   const mv = useMediaViewer('glow'); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
-  const openAuthor = () => p.by === 'me' ? navigation.navigate('Main', { screen: tabAlias('Profile') }) : navigation.navigate('CreatorProfile', { id: p.by });
+  const openAuthor = () => { if (p.by !== 'me') return navigation.navigate('CreatorProfile', { id: p.by }); const names: string[] = navigation.getState?.()?.routeNames ?? []; const a = tabAlias('Profile'); navigation.navigate('Main', { screen: names.length && !names.includes(a) ? 'Profile' : a }); };   // vl2 20 Dec: a renamed tab missing from the simple bar made the tap dead
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
   // Inline feedback for Pin / poll vote (failures are surfaced, not swallowed); a pending vote blocks double taps.
@@ -417,7 +428,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {p.sound && !hides('sound') ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'chosen' ? <Tag label={$t("app.screens.Social.chosen_people", "CHOSEN PEOPLE")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
           {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
-          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
+          {p.lat != null && p.lng != null ? <OpenMapTag lat={p.lat} lng={p.lng} navigation={navigation} /> : null}
         </View>) : null}
       <PlaceStrip p={p} navigation={navigation} />
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
@@ -445,19 +456,25 @@ function HomeBg() {
   return v.startsWith('personal:') ? <Wallpaper mod="social" value={v} url={v.slice(9)} /> : <Wallpaper mod="social" value={v} />;
 }
 /** R110 layouts: the Tiles design draws the Glow feed as a two-column grid of square tiles (photo or words); a tap opens the Drop. */
+/** vl1/vl3 20 Dec (first-scroll jank): a grid tile draws its picture only near the screen; the first 8 draw at once, the rest once their place is known */
+function TileMedia({ near, id, first, children }: { near?: ReturnType<typeof nearScreen>; id: string; first: boolean; children: React.ReactNode }) {
+  const show = React.useSyncExternalStore(near ? near.sub : NOSUB, () => !near ? true : near.boxes[id] ? near.close(id) : first, () => true);
+  return show ? <>{children}</> : <View style={{ flex: 1, backgroundColor: C.surface }} />;
+}
+const NOSUB = () => () => {}; const NEAR_OF = new WeakMap<object, ReturnType<typeof nearScreen>>();   // the grid finds its feed's watcher from the boxes it already gets
 function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; navigation: any; cuAt: number; catchUp: React.ReactNode; boxes: React.MutableRefObject<Record<string, { y: number; h: number }>> }) {
   // Same events as today's list (vibeloop6 read): view pings (each tile's box, offset by the grid's own place on the screen),
   // the catch-up line before the first older Drop, and the in-feed promo/ad slots after the 1st and 3rd Drop, full width.
   const blocked = useSocial(x => x.blocked);   // blocked people's tiles are not drawn; the slots stay, so the catch-up line and ads keep their places (as PostCard does)
   // The full-width slots come after a whole row of drawn tiles, so they never leave a hole beside a tile.
   const drawn = posts.filter(p => !isGone(blocked, p)); const row = (n: number) => (drawn[n] ?? drawn[drawn.length - 1] ?? posts[0])?.id; const promoAt = row(1), adAt = posts.length > 2 ? row(3) : null;
-  const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
+  const near = NEAR_OF.get(boxes.current); const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
   const push = () => { for (const [id, b] of Object.entries(at.current)) boxes.current[id] = { y: gy.current + b.y, h: b.h }; };
   return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'space-between' }} accessibilityRole="list">
     {posts.map((p, i) => { const c = creator(p.by, p.authors); const m0 = p.media?.[0] as any; const uri = mediaUri(p.mediaUrl ?? (typeof m0 === 'string' ? m0 : m0?.url) ?? null);
       return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}{isGone(blocked, p) ? null : <Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
         style={{ width: '47%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
-        {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
+        {uri ? <TileMedia near={near} id={p.id} first={i < 8}><Media uri={uri} hue={p.hue} lens={lensOf(p)} h={tileSide()} /></TileMedia> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: vsp(10), paddingTop: vsp(28) }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12) }} numberOfLines={1}><MojiInline s={p.text} size={12} /></Text> : null}</LinearGradient> : null}
         {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="play" size={16} color="#fff" /></View> : null}
@@ -466,12 +483,17 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
 }
 
 function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; id: string; children: React.ReactNode }) {
-  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id)); return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
+  const at = React.useSyncExternalStore(near.sub, () => near.of(id), () => near.of(id));
+  // vl2 20 Dec (out of memory on the realme): a card far off the screen keeps only its height; its pictures, icons and player are let go
+  const b = near.boxes[id]; const keep = React.useSyncExternalStore(near.sub, () => near.close(id), () => near.close(id));
+  if (b && b.h > 0 && !keep) return <View style={{ height: b.h }} />;
+  return <ClipPlace.Provider value={at}>{children}</ClipPlace.Provider>;
 }
 export function Home({ navigation }: any) {
   const winW = useWindowDimensions().width;
   useLiveSync();
-  const st = useSocial(); const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
+  const stPosts = useSocial(x => x.posts), stFollowing = useSocial(x => x.following), stBlocked = useSocial(x => x.blocked); const st = React.useMemo(() => ({ posts: stPosts, following: stFollowing, blocked: stBlocked }), [stPosts, stFollowing, stBlocked]);   // speed: Home redraws only for posts, follows and blocks, not every like or view
+  const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
   const own = useOwn();   // LoopVib names and places (OFF): greeting, story tiles, catch me up, one large picture and two beside it
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
   // Audit-A G9 catch-up line (OFF by default): previous visit time for this account, read once per screen visit.
@@ -506,10 +528,10 @@ export function Home({ navigation }: any) {
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${encodeURIComponent(String(cursor ?? 0))}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
     apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items ?? [], next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
-      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
+      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message, closed: e?.status === 403 }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
-  const [near] = useState(() => nearScreen(Dimensions.get('window').height)); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
+  const [near] = useState(() => { const n = nearScreen(Dimensions.get('window').height); NEAR_OF.set(n.boxes, n); return n; }); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
   useEffect(() => { const a = navigation?.addListener?.('focus', () => near.look(true)); const b = navigation?.addListener?.('blur', () => near.look(false)); return () => { a?.(); b?.(); }; }, [navigation]);
   const onScrollY = (y: number, vh: number) => {
     near.scroll(y, vh);
@@ -545,10 +567,10 @@ export function Home({ navigation }: any) {
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(rows, since) : -1;
   // Continuous watch (features.mediaViewer): tap a video, then keep going up and down through this feed's videos.
   const nvOn = useViewerOn(); const [watch, setWatch] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
-  const hideCard = (p: Post, reason: string | null) => setHidden(h => hide(h, p, reason));
+  const hideCard = React.useCallback((p: Post, reason: string | null) => setHidden(h => hide(h, p, reason)), []);   // stable, so the rows (memo) are not redrawn
   // a page that failed to load must not swap the list under the viewer, so it keeps to what this tab has already loaded
   const stream = watch ? watchList(online() && srv.key === key && srv.items.length ? feedList(srv.items, st.posts, removedMap, st.blocked) : list, hidden, x => mediaUri(x)!) : [];
-  const openWatch = (p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); };   // the cards behind are not being watched
+  const openWatch = React.useCallback((p: Post, index: number) => { for (const id of seen.current) viewEnd(id); setWatch({ id: p.id, index }); }, []);   // the cards behind are not being watched
   const closeWatch = () => { setWatch(null); for (const id of seen.current) viewStart(id, 'feed'); };
   useEffect(() => navigation?.addListener?.('blur', () => setWatch(null)), [navigation]);   // a call or a notice opened another screen: never stay above it
   const me = useSession(x => x.accounts.find(a => a.id === x.activeId)); const countVault = useVaultForCounts(); const unread = useStore(x => unreadNotices(x.notices as any, countVault));   // the same count the Notifications page shows
@@ -591,6 +613,7 @@ export function Home({ navigation }: any) {
   /* owner fault 14 Dec: the bar is measured, so the Glow/Hush switch keeps its width at 320 and 360 (lib/topFit) */
   const searchBtn = skyHome ? 0 : 1; const need = msgBtn + searchBtn + menuN;
   const ours = !simpleShell && topFit(winW, 20, need + 1, 640).shown === need + 1;
+  const lookTop = useFeature('lookCompact');
   const fit = topFit(winW, 20, need + (ours ? 1 : 0), 640);
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} glassUnder onRefresh={online() ? () => fetchTab(null) : undefined}>
@@ -604,7 +627,7 @@ export function Home({ navigation }: any) {
         {ours ? (simpleShell ? null : <OurAppsTopButton />) : null}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
         {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
         {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? msgUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
-        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={fit.shown - msgBtn - searchBtn} />
+        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={lookTop ? 1 : fit.shown - msgBtn - searchBtn} />{/* owner 21 Dec, compact look: logo + two icons (search, menu with the alerts count) */}
         </TopBtnCap.Provider>
       </View>
       <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
@@ -620,7 +643,8 @@ export function Home({ navigation }: any) {
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length && !srv.err && simple ? <Card style={{ alignItems: 'center', gap: S.md, padding: S.xl }}><Icon name="users" size={28} color={C.violet} /><Text style={[T.h3, { textAlign: 'center' }]}>{$t("app.screens.Social.simple_empty", "Posts from people you follow show here")}</Text><Btn title={$t("app.screens.Social.simple_find", "Find people")} icon="search" onPress={() => navigation.navigate('Main', { screen: 'Explore' })} /></Card>
         : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No posts in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: C.violet, fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
-      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
+      {srv.err && online() ? ((srv as any).closed ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{srv.err}</Text>      /* deep test 20 Dec: a closed section (e.g. 18 and older) said "retry" forever; now the server's reason */
+        : <Btn small kind="ghost" title={$t('app.screens.Social.load_retry', "Couldn't load {feed}. Try again").replace('{feed}', feed)} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} />) : null}
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
@@ -759,7 +783,7 @@ export function Motion({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
                 <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text></Mo>
-                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
+                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }} numberOfLines={REEL_MIN ? 2 : undefined}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
               {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}
@@ -795,6 +819,7 @@ function BlinkAt(p: any) {
 function SparksScreen({ navigation, start }: any) {
   const placeOn = useConfig(x => (x.cfg.features as any).placeBlinks === true);   // L1327 (OFF): the Blink's place opens the Blinks from there
   const st = useSocial(); const ins = useSafeAreaInsets(); const simple = useSimple(); const pull = usePullDown(simple, () => navigation.goBack());   // swipe down closes; the Close button stays
+  const lookS = useFeature('lookCompact'); const [smenu, setSmenu] = useState(false);   // owner 21 Dec: one top row (avatar, name, time | sound, more, close); the rest sits under More
   const [paused, setPaused] = useState(false);   // simple mode: the visible Pause button; holding still pauses too
   const viewersOn = useFeature('storyViewers');   // the reply box comes with it
   const repostOn = useSwitch('blinkReposts');   // R187 s21: a repost draws its original (agreed with vibeloop6); OFF = today exactly
@@ -807,8 +832,9 @@ function SparksScreen({ navigation, start }: any) {
   const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
-  useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); setPaused(false); }, [i]);
-  useEffect(() => { if (!sp || held || paused || closed) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held, paused, !closed]);  // hold anywhere to pause
+  const lenRef = useRef(0);
+  useEffect(() => { if (!sp) return; lenRef.current = 0; st.seeSpark(sp.id); setProg(0); setSent(null); setPaused(false); }, [i]);
+  useEffect(() => { if (!sp || held || paused || closed) return; const t = setInterval(() => setProg(p => p + 0.1 / storySecs(isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? (lenRef.current || -1) : 0)), 100); return () => clearInterval(t); }, [i, held, paused, !closed]);   // owner 21 Dec: a video Story runs its whole length (up to 60 s), not 5 s  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
@@ -829,7 +855,7 @@ function SparksScreen({ navigation, start }: any) {
   const room = storyRoom({ screen: winH, top: ins.top + (simple ? 120 : 68), bottom: rowsAt, middle, rows }), tight = room.tight || wasTight.current === sp.id; if (room.tight) wasTight.current = sp.id;   // once folded it stays folded for this Story: no jumping
   return (
     <View {...pull} style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
+      <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound active={!held} onLength={d => { lenRef.current = d; }} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <LinearGradient pointerEvents="none" colors={['rgba(8,12,30,0.5)', 'rgba(8,12,30,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 132 }} />{/* the top row stays readable on a light story */}
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
@@ -839,14 +865,17 @@ function SparksScreen({ navigation, start }: any) {
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{placeOn && (sp as any).place ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('PlaceBlinks', { name: (sp as any).place })}><Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{(sp as any).place}</Text></Pressable> : null}{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), opacity: 0.9 }}>Boost</Text></Pressable> : null}
           {sp.close ? <Ev motionKey="glow.close_friends_tag" kind="stamp"><Tag label={$t("app.screens.Studio.close_friends", "Close friends")} color={C.ink} bg={noGreen('#2FB67C')} /></Ev> : null}
           {(sp as any).card?.of ? <Pressable onPress={() => navigation.navigate('PostDetail', { id: (sp as any).card.of })} style={s.chainPill} accessibilityRole="button"><Text style={{ fontWeight: '700', fontSize: vfs(12), color: C.ink }}>{$t("app.screens.Social.card_post", "See the post")}</Text></Pressable> : null}
-          <View style={{ flex: 1 }} />{isVideoUrl(shown.mediaUrl) && untouched((shown as any).edit, lensOf(shown)) ? <OpenInPlayer uri={mediaUri(shown.mediaUrl)!} hush before={() => navigation.goBack()} /> : null}{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={onSpark(C.ink)} /><Text style={{ fontWeight: '700', fontSize: vfs(12), color: onSpark(C.ink) }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
+          <View style={{ flex: 1 }} />{chainsOn && (!lookS || smenu) && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={onSpark(C.ink)} /><Text style={{ fontWeight: '700', fontSize: vfs(12), color: onSpark(C.ink) }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}{lookS && isVideoUrl(shown.mediaUrl) ? <WatchSound onOpen={setHeld} /> : null}{lookS ? <IconBtn dark name="more" label={$t("app.screens.Social.story_more", "More")} onPress={() => setSmenu(!smenu)} /> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
+        {isVideoUrl(shown.mediaUrl) && untouched((shown as any).edit, lensOf(shown)) && (!lookS || smenu) ? <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: S.sm + 52 }}><OpenInPlayer uri={mediaUri(shown.mediaUrl)!} hush before={() => navigation.goBack()} /></View> : null}{/* owner 20 Dec: its own line, never over Close or the sound button */}
       </View>
-      {simple ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: ins.top + 68, flexDirection: 'row', justifyContent: 'space-between' }}>
+      {/* owner 21 Dec: no floating prev/pause/next row; tap the left side for back, the right side for next, hold to pause, as people expect */}
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.story_prev", "Previous story")} onPress={() => setI(Math.max(0, i - 1))} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} style={{ position: 'absolute', left: 0, top: ins.top + 60, bottom: rowsAt, width: '30%' }} />
+      {false ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, top: ins.top + 68, flexDirection: 'row', justifyContent: 'space-between' }}>
         {([['back', $t("app.screens.Social.story_prev", "Previous story"), () => setI(Math.max(0, i - 1)), i > 0], [paused ? 'play' : 'pause', paused ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause"), () => setPaused(!paused), true], ['chevron', $t("app.screens.Social.story_next", "Next story"), advance, true]] as [any, string, () => void, boolean][]).map(([icon, label, go, show]) =>
           <Pressable key={label} disabled={!show} accessibilityRole="button" accessibilityLabel={label} accessibilityElementsHidden={!show} onPress={go} style={{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)', opacity: show ? 1 : 0 }}><Icon name={icon} size={20} color="#fff" /></Pressable>)}
       </View> : null}
-      {isVideoUrl(shown.mediaUrl) ? <WatchSound style={{ position: 'absolute', right: 12, top: ins.top + 120 }} onOpen={setHeld} /> : null}
+      {isVideoUrl(shown.mediaUrl) && !lookS ? <WatchSound style={{ position: 'absolute', right: 12, top: ins.top + 64 }} onOpen={setHeld} /> : null}
       <View style={s.sparkCenter} pointerEvents="box-none"><View pointerEvents="box-none" onLayout={e => { const h = Math.round(e.nativeEvent.layout.height); setMiddle(h); }} style={{ alignItems: 'center', alignSelf: 'stretch' /* starts at STORY_START */, transform: [{ translateY: -room.up }] }}>
         <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}><MojiInline s={sp.text ?? ''} size={26} /></Text></Ev></Ev>
         {sp.poll ? (
@@ -899,7 +928,7 @@ const s = liveSheet(() => StyleSheet.create({
   cIn: { flex: 1, height: tall(40), borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: vsp(14), fontWeight: '600', color: C.ink },
   reelTop: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '700', fontSize: vfs(24), letterSpacing: -0.6 },
   rail: { position: 'absolute', right: 16, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: R.lg },
-  reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: R.pill, paddingHorizontal: S.md, paddingVertical: vsp(5) },
+  reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: R.pill, paddingHorizontal: S.md, paddingVertical: vsp(5), minHeight: 36, justifyContent: 'center' },
   bigPlay: { width: 84, height: 84, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }, smallBtn: { position: 'absolute', left: 14, minHeight: 36, paddingHorizontal: S.md, borderRadius: 18, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },
   chainPill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.lime, paddingHorizontal: vsp(10), height: tall(30), borderRadius: 15, marginRight: S.sm },

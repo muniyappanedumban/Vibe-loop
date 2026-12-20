@@ -3,9 +3,10 @@
 // Colours are the shared round C/D palette (theme/tokens.ts, skyline.ts): blue, coral, violet, sun; no green.
 // Light, dark and glass: the colours come from the person's mode; nothing here hides a switch or a part.
 import { PageRules } from './RulesButton';
-import { LOOK, vfs, vsp } from '../theme/tokens';
+import { LOOK, S, vfs, vsp } from '../theme/tokens';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSkyline } from '../theme/skylineHooks';
 import { isDark } from '../theme/appearance';
@@ -34,13 +35,15 @@ export function SunRing({ size = 18 }: { size?: number }) {
 
 /** The header of a part: its own colours, a sun in a ring, the line with the logo, a big title, and room for the search box. */
 export function WarmHeader({ kind, label, title, sub, right, children }: { kind: WarmKind; label: string; title: string; sub?: string; right?: React.ReactNode; children?: React.ReactNode }) {
-  const w = useWarm(); const [a, b, c] = WARM_SKY[kind]; const nav = useNavigation<any>(); const back = nav?.canGoBack?.(); const op = w?.mode === 'glass' ? 0.82 : 1;
-  return <View style={{ marginHorizontal: -16, marginTop: -8, marginBottom: 12, paddingHorizontal: vsp(16), paddingTop: vsp(10), paddingBottom: vsp(18), overflow: 'hidden', borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
-    <Svg style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 390 240" accessibilityElementsHidden importantForAccessibility="no">
+  const w = useWarm(); const [a, b, c] = WARM_SKY[kind]; const nav = useNavigation<any>(); const back = nav?.canGoBack?.(); const op = w?.mode === 'glass' ? 0.82 : 1; const ins = useSafeAreaInsets();
+  // owner 20 Dec: the band runs edge to edge (Screen's side padding) and up under the status bar; every line stays inside it
+  return <View style={{ marginHorizontal: -(S.lg + 4), marginTop: -(ins.top + 8), marginBottom: 12, paddingHorizontal: S.lg + 4, paddingTop: ins.top + vsp(10), paddingBottom: vsp(18), overflow: 'hidden', borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}><Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 390 240" accessibilityElementsHidden importantForAccessibility="no">
       <Defs><LinearGradient id={`wh-${kind}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={a} stopOpacity={op} /><Stop offset="0.65" stopColor={b} stopOpacity={op} /><Stop offset="1" stopColor={c} stopOpacity={op} /></LinearGradient></Defs>
-      <Rect width="390" height="240" fill={`url(#wh-${kind})`} /><Circle cx="330" cy="64" r="44" fill="#FFD36B" opacity={0.9} /><Circle cx="330" cy="64" r="62" fill="none" stroke="#FFD36B" strokeWidth="3" strokeDasharray="4 10" opacity={0.7} />
-      <Path d="M0 206q60-26 120 0t130 0 140 0v40H0z" fill="#FFFFFF" opacity={0.14} /></Svg>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} hitSlop={10} style={{ marginRight: 4 }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label.toUpperCase()}</Text><PageRules color="#fff" />{right ? <View style={{ backgroundColor: 'rgba(14,24,56,0.42)', borderRadius: 12, paddingHorizontal: 4 }}>{right}</View> : null}</View>
+      <Rect width="390" height="240" fill={`url(#wh-${kind})`} />
+      <Path d="M0 206q60-26 120 0t130 0 140 0v40H0z" fill="#FFFFFF" opacity={0.14} /></Svg></View>
+    <View pointerEvents="none" style={{ position: 'absolute', right: 22, top: ins.top + 12, width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderStyle: 'dashed', borderColor: '#FFD36B', opacity: 0.8, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#FFD36B', opacity: 0.9 }} /></View>{/* a round sun: inside the stretched picture it came out as an oval */}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{back ? <Pressable onPress={() => nav.goBack()} accessibilityRole="button" accessibilityLabel={$t('app.warm.back', 'Back')} style={{ width: 44, height: 44, marginLeft: -11, marginVertical: -11, marginRight: -7, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={22} color="#fff" /></Pressable> : null}<SunRing /><Text style={{ color: '#fff', fontSize: vfs(11.5), fontWeight: '800', letterSpacing: 0.5, flex: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{label.toUpperCase()}</Text><PageRules color="#fff" />{right ? <View style={{ backgroundColor: 'rgba(14,24,56,0.42)', borderRadius: 12, paddingHorizontal: 4 }}>{right}</View> : null}</View>
     <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), lineHeight: 32, fontWeight: '800', marginTop: 8 }}>{title}</Text>
     {sub ? <Text style={{ color: '#fff', opacity: 0.92, fontSize: vfs(13), marginTop: 2 }}>{sub}</Text> : null}
     {children ? <View style={{ marginTop: 12 }}>{children}</View> : null}

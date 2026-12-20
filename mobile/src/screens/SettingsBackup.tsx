@@ -26,15 +26,15 @@ export function SettingsBackup() {
   if (!on) return <Screen><Header title={$t("app.screens.SettingsBackup.back_up_my_settings", "Back up my settings")} /><NotReady always feature="Settings backup" why="LoopVib hasn't turned this on yet." /></Screen>;
   const run = async (words: string, f: () => Promise<void>) => {
     setBusy(words); await new Promise(r => setTimeout(r, 30));   // let the words show: locking keeps the phone busy for a few seconds
-    try { await f(); } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? 'That didn’t work. Please try again.', 'err'); } finally { setBusy(''); }
+    try { await f(); } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? $t('app.screens.SettingsBackup.that_didn_t_work_please_try_ag', 'That didn’t work. Please try again.'), 'err'); } finally { setBusy(''); }
   };
   const save = () => {
     if (p1.length < MIN_PASS) return show(`Use a passphrase of at least ${MIN_PASS} characters`, 'err');
-    if (p1 !== p2) return show('The two passphrases are different', 'err');
+    if (p1 !== p2) return show($t('app.screens.SettingsBackup.the_two_passphrases_are_differ', 'The two passphrases are different'), 'err');
     run('Locking the file…', async () => {
       const text = await makePrefsFile(p1); const dir = await Directory.pickDirectoryAsync();
       dir.createFile(`vibeloop-settings-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.vlsettings`, 'application/octet-stream').write(text);
-      setP1(''); setP2(''); show('Saved. Keep your passphrase safe: we can’t recover it.');
+      setP1(''); setP2(''); show($t('app.screens.SettingsBackup.saved_keep_your_passphrase_saf', 'Saved. Keep your passphrase safe: we can’t recover it.'));
     });
   };
   const open = () => run('Opening the file…', async () => {

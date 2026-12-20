@@ -1,3 +1,4 @@
+import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
 import { useSwitch } from '../lib/config';
@@ -141,7 +142,7 @@ function WatchPartyScreen({ navigation, route }: any) {
 export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser, steer, compact, onHeart, small, muted }: { small?: boolean; muted?: boolean; uri: string; initial: any; onUser: (playing: boolean, pos: number) => void; steer: boolean; compact: boolean; onHeart: () => void }, ref) {
   const { useVideoPlayer, VideoView } = require('expo-video');
   const base = useRef({ pos: initial?.pos ?? 0, playing: !!initial?.playing, at: Date.now() }); const [look, setLook] = useState({ playing: !!initial?.playing, pos: initial?.pos ?? 0, ok: true });
-  const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); }); useOneSound(player);   // one sound app-wide, stops behind other screens
   const talking = useLines(s => s.lines.length > 0); const tap = useRef(0);
   useEffect(() => { try { player.volume = talking ? 0.35 : 1; } catch {} }, [talking, player]);      // the video goes quieter while people talk
   useEffect(() => { try { player.muted = !!muted; } catch {} }, [muted, player]);

@@ -12,7 +12,7 @@ export function SlowZoom({ on, children }: { on: boolean; children: React.ReactN
   useEffect(() => {
     if (!on || rm) { v.setValue(0); return; }
     const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true })]));
+      Animated.timing(v, { toValue: 0, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true })]), { iterations: 2 });
     loop.start(); return () => loop.stop();
   }, [on, rm, v]);
   if (!on) return <>{children}</>;

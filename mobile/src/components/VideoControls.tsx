@@ -50,11 +50,12 @@ export const Pill = ({ label, say, on, onPress }: { label: string; say?: string;
 export function VideoControls({ player, trim = null, bottom = 12, speeds = true, speed: first = 1, inline }: { inline?: boolean; player: any; trim?: Trim | null; bottom?: number; speeds?: boolean; speed?: number }) {
   const read = <T,>(f: () => T, d: T): T => { try { return f() ?? d; } catch { return d; } };
   const [t, setT] = useState(0); const [playing, setPlaying] = useState(read(() => player.playing, false)); const [muted, setMuted] = useState(read(() => player.muted, false)); const [speed, setSpeed] = useState(first);
-  const [shown, setShown] = useState(true); const [shade, setShade] = useState(0); const [vol, setVol] = useState(1); const at = useRef(0);
+  const [shown, setShown] = useState(true); const [shade, setShade] = useState(0); const [vol, setVol] = useState(1); const at = useRef(0); const seen = useRef(true);
+  useEffect(() => { seen.current = shown || !!inline; if (seen.current) setT(at.current); }, [shown, inline]);
   useEffect(() => {
     try { player.timeUpdateEventInterval = 0.5; } catch {} const subs: any[] = [];
     const on = (ev: string, f: (e: any) => void) => { try { subs.push(player.addListener(ev, f)); } catch {} };
-    on('timeUpdate', e => { at.current = e.currentTime; setT(e.currentTime); }); on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e)));
+    on('timeUpdate', e => { at.current = e.currentTime; if (seen.current) setT(e.currentTime); });   // hidden bar: no redraw every half second (the screen can rest; vl2 2005 'never idle') on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e)));
     return () => subs.forEach(x => { try { x?.remove(); } catch {} });
   }, [player]);
   useEffect(() => { if (!shown || !playing) return; const h = setTimeout(() => setShown(false), HIDE_MS); return () => clearTimeout(h); }, [shown, playing, muted, speed, Math.floor(vol * 10)]);

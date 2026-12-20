@@ -1,5 +1,6 @@
 // Creator Studio 1.0: the film as it stands now, played clip by clip from the files themselves (nothing is made for this). Cuts, speed, turns, zoom,
 // words and texts show at their times; joins, colour, cleaned sound and music are heard and seen in the quick look the server makes ("See it whole").
+import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -11,8 +12,10 @@ import { arriving, at, items, len, starts, total, type Clip, type Item, type Pro
 
 const FILE_PIC = /\.(png|jpe?g|webp|heic)$/i;      // extra pictures show here at once; extra videos show in the quick look the server makes
 const AR = { '9:16': 9 / 16, '16:9': 16 / 9, '1:1': 1, '4:5': 4 / 5 } as const;
-function Film({ c, src, all, playing, onSrc, quiet = false }: { quiet?: boolean; all: boolean; c: Clip; src: number; playing: boolean; onSrc: (s: number) => void }) {
-  const player = useVideoPlayer(clipSource(mediaUri(c.url)), p => { p.timeUpdateEventInterval = 0.1; p.currentTime = src; });
+/** Behind another screen the player is released, not kept (owner 20 Dec: memory on the realme). */
+function Film(p: Parameters<typeof FilmOn>[0]) { return useScreenFocused() ? <FilmOn {...p} /> : <View style={{ width: '100%', height: '100%', backgroundColor: '#000' }} />; }
+function FilmOn({ c, src, all, playing, onSrc, quiet = false }: { quiet?: boolean; all: boolean; c: Clip; src: number; playing: boolean; onSrc: (s: number) => void }) {
+  const player = useVideoPlayer(clipSource(mediaUri(c.url)), p => { p.timeUpdateEventInterval = 0.1; p.currentTime = src; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   const L = useRef({ onSrc, playing }); L.current = { onSrc, playing };
   const back = c.reverse || c.kind === 'still';      // a player can't run backwards: the picture is set step by step, without sound
   useEffect(() => { try { player.playbackRate = c.speed; player.volume = Math.min(1, c.sound); player.muted = c.sound === 0 || back || quiet; } catch {} }, [player, c.speed, c.sound, back, quiet]);

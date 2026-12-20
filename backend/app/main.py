@@ -529,7 +529,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
         from .routes_loop_extras import live_members
         _left.load([m["id"] for l in loops for m in live_members(l)] + [r.member_id for rs in _rs.values() for r in rs])      # all Loops at once: loop_json asked the database once for each
-    _sa = authors_for(db, {s.author_id for s in sparks}, u, _left)
+    _asked_ids = {s.author_id for s in sparks} | {p.author_id for p in posts}; _sa = authors_for(db, _asked_ids, u, _left)      # Blink and post authors in one query
     _files = __import__("app.media_scope", fromlist=["held"]).held(db, [s.media_url for s in sparks])      # kept in a name until the answer is made
     _cm = {}
     if chats:
@@ -551,7 +551,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
             "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, creators, "glow"),
-            "posts": posts_json(db, [p for p in posts if p.id not in __import__("app.adult_posts", fromlist=["hidden_for"]).hidden_for(db, u, [q.id for q in posts])], u),   # R193 18+ block (Drift uses these)
+            "posts": posts_json(db, [p for p in posts if p.id not in __import__("app.adult_posts", fromlist=["hidden_for"]).hidden_for(db, u, [q.id for q in posts])], u, (_sa, _asked_ids)),   # R193 18+ block (Drift uses these)
             "sparks": [{**_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB), **({"repost": _rc[s.id]} if s.id in _rc else {}), **({"card": _cl[s.id]} if s.id in _cl else {})} for s in sparks],   # R187 s21: a repost carries its original to draw
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
@@ -772,13 +772,13 @@ def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = 
 # ---------- social ----------
 from .v2common import LENS_KEYS
 class Caption(BaseModel):
-    text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=180); style: Literal["pop", "clean", "neon"] = "clean"
-    until: float | None = Field(default=None, gt=0, le=180)  # L1101: a caption that ends (a 3-second hook); none = until the next caption, as before
+    text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=7200); style: Literal["pop", "clean", "neon"] = "clean"
+    until: float | None = Field(default=None, gt=0, le=7200)  # L1101: a caption that ends (a 3-second hook); none = until the next caption, as before
 from . import look_recipe  # lens strength (features.lookRecipes)
 class VideoEdit(BaseModel):
-    trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
+    trimStart: float = Field(default=0, ge=0, le=7200); trimEnd: float = Field(default=0, ge=0, le=7200); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
-    coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
+    coverAt: float | None = Field(default=None, ge=0, le=7200)  # #366 thumbnail picker: cover frame, seconds in the source video
     denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     voice: Literal["off", "deep", "high", "robot", "echo"] = "off"   # A/M26 voice changer: render-time only, while features.voiceEffects is ON
     # Clear sound and picture (clear_sound.py): render-time only, while its switches are ON for the author
@@ -789,8 +789,8 @@ class VideoEdit(BaseModel):
     volume: Literal[0, 50, 100, 150, 200] = 100   # percent of the sound as filmed, 0 = no sound at all; only while features.postVolume is ON
     @model_validator(mode="after")
     def _order(self):
-        if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
-        if self.coverAt is not None and not self.trimStart <= self.coverAt <= self.trimEnd: raise ValueError("coverAt must be inside the trimmed clip")
+        if self.trimEnd and self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
+        if self.coverAt is not None and not self.trimStart <= self.coverAt <= (self.trimEnd or 7200): raise ValueError("coverAt must be inside the trimmed clip")
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)

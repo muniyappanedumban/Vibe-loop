@@ -20,6 +20,7 @@ import { ListSkeleton } from '../../lib/motion';
 import { Tip } from '../../components/Tip';
 import { CC } from '../theme';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
+import { DSwitch } from '../../components/ModuleSwitch';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, CTop, ct, useCToast, when } from '../ui';
 import { type Filter, inInbox, rowsOf, type Side } from '../inbox';
 import { useOwn, useOwnLook, useOwnWord } from '../../lib/own';
@@ -95,7 +96,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
-          : night && side === 'hush' ? <NightTop title={title} right={tools}
+          : night && side === 'hush' ? <NightTop title={title} right={<><DSwitch active="chat" dark />{tools}</>}
               sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : $t('app.chat.night.calm', 'All caught up')}
               faces={all.filter(c => !c.archived).slice(0, 8).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
               pinned={all.filter(c => c.pinned).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
@@ -119,7 +120,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
           <CRow icon="folder" title={kept.length ? `${$t(K + 'archived', 'Archived')} · ${kept.length}` : $t(K + 'archived', 'Archived')} onPress={() => { setMore(false); setView('archived'); }} />
         </CCard> : null}
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text accessibilityRole="alert" style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text>
-          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
+          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? $t('app.chat.screens.ChatListSimple.couldn_t_load_chats', 'Couldn’t load chats') }))} /></View> : null}
         {top ? <TalkFaces rows={top.faces} marked={marked} onOpen={open} onHold={setMenu} onAdd={write} /> : null}
         {!back && !q && asks.length ? <CCard style={{ marginBottom: S.md, paddingVertical: S.xs }}><CRow icon="shield" title={asksName} sub={own ? (asks.length === 1 ? $t('app.components.OwnLook.one_hello', '1 person wants to talk') : $t('app.components.OwnLook.n_hello', '{n} people want to talk').replace('{n}', String(asks.length))) : asks.slice(0, 2).map(c => c.title).join(', ')} onPress={() => setView('requests')}
           right={<Text style={{ fontWeight: '700', color: CC.ink }}>{asks.length}</Text>} /></CCard> : null}

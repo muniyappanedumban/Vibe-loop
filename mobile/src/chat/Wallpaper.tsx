@@ -105,7 +105,7 @@ export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, o
     try {
       const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (!f) return;
       const up = await uploadMedia(f.uri, f.mime, f.name);
-      await chat.patchConv(c.id, { wallpaper: `personal:${up.url.split('?')[0]}` }); show('Wallpaper changed');
+      await chat.patchConv(c.id, { wallpaper: `personal:${up.url.split('?')[0]}` }); show($t('app.chat.Wallpaper.wallpaper_changed', 'Wallpaper changed'));
     } catch (e: any) { show(e.message, true); }
   };
   return (

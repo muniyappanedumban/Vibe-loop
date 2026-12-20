@@ -42,6 +42,7 @@ type A = {
 /** Only what was changed is sent, and nothing is changed before the server's own values are here (offline: as before). */
 const may = () => !online() || prefsLoaded();
 const send = (...k: ('privacy' | 'reactionPack' | 'lessons' | 'profileMood' | 'bio')[]) => { const s = useSocial.getState(); bg('PUT', '/social-prefs', Object.fromEntries(k.map(x => [x, s[x]]))); };
+const socialOwned = owned<any>(() => useSocial.setState(useSocial.getInitialState(), true));
 export const useSocial = create<S & A>()(persist(immer(set => ({
   creators: [], tribes: [], lives: [],
   posts: [], sparks: [], chats: [], following: [], requested: [], saved: [], myReacts: {}, joined: [], blocked: [], restricted: [], reports: [], seenSparks: [], votes: {},
@@ -81,7 +82,8 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   doneLesson: id => { if (!may()) return; set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); send('lessons'); },
   remind: id => { bg('POST', `/edges/remind/${id}`); set(s => { s.reminders = s.reminders.includes(id) ? s.reminders.filter(x => x !== id) : [...s.reminders, id]; }); },
   setMood: id => { if (!may()) return; set(s => { s.profileMood = id; }); send('profileMood'); }, setBio: b => { if (!may()) return; set(s => { s.bio = b; }); send('bio'); },
-})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
+})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...socialOwned, partialize: (x: any) => socialOwned.partialize({ ...x, posts: (x.posts ?? []).slice(0, 60), lives: (x.lives ?? []).slice(0, 20) }) }));   // speed: the saved copy keeps the newest 60 posts, so start-up reads and every save stay small; the server sends the rest
+
 /** `sent` = the authors map that came with the post/Blink (server); used when the account isn't in the creators list. */
 /** L1795: my own Drops show my real name and @ID (the signed-in account), never "You" / "@you". */
 const meAs = () => { try { const s = require('../lib/api').useSession.getState(); const a = s.accounts?.find((x: any) => x.id === s.activeId); return a ? { name: a.name, handle: a.handle?.startsWith('@') ? a.handle : '@' + a.handle, hue: a.hue ?? 280 } : null; } catch { return null; } };

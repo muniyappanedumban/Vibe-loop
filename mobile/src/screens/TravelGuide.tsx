@@ -16,18 +16,23 @@ export const Notes = ({ notes }: { notes: TravelNote[] }) => <>{notes.map(n => <
   <Row icon={n.sort === 'alert' ? 'shield' : 'globe'} title={n.title} sub={n.sort === 'alert' && n.until ? `Until ${until(n.until)}` : undefined} onPress={() => openLinkSafely(n.url)} />{n.text ? <Text style={T.small}>{n.text}</Text> : null}</Card>)}</>;
 
 type Page = { area: string; about: { text: string; url: string } | null; parts: { key: string; title: string; places: number }[]; items: TravelItem[]; next: number | null; notes: TravelNote[] };
+const AREA_ROWS = 60;
 export function TravelGuide({ navigation, route }: any) {
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const area: string = route?.params?.area ?? '';
   const [all, setAll] = useState<{ areas: { area: string; places: number }[]; notes: TravelNote[] } | null>(null); const [d, setD] = useState<Page | null>(null); const [err, setErr] = useState<string | null>(null);
   const [part, setPart] = useState(''); const [q, setQ] = useState(''); const [now, setNow] = useState(false); const [cmp, setCmp] = useState<TravelItem[]>([]); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const asked = useRef(0);
   const path = (after: number) => `/travel/guide/area?side=${side}&area=${encodeURIComponent(area)}&part=${part}&q=${encodeURIComponent(q.trim())}&after=${after}`;
-  const load = () => { const n = ++asked.current; setErr(null); const bad = (e: any) => { if (n === asked.current) setErr(e?.message ?? 'Could not load this'); };
+  const load = () => { const n = ++asked.current; setErr(null); const bad = (e: any) => { if (n === asked.current) setErr(e?.message ?? $t('app.screens.TravelGuide.fb1', 'Could not load this')); };
     if (!area) call<any>('GET', `/travel/guide?side=${side}`).then(r => { if (n === asked.current) setAll(r); }).catch(bad); else call<Page>('GET', path(0)).then(r => { if (n === asked.current) setD(r); }).catch(bad); };
-  useEffect(() => { const h = setTimeout(load, q ? 300 : 0); return () => clearTimeout(h); }, [area, part, q]);
+  useEffect(() => { const h = setTimeout(load, q && area ? 300 : 0); return () => clearTimeout(h); }, [area, part, area ? q : '']);   // the area list filters on the phone
   const more = () => { const n = asked.current; setBusy(true); call<Page>('GET', path(d!.next!)).then(r => { if (n === asked.current) setD(x => ({ ...r, items: [...x!.items, ...r.items] })); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   if (!area) return <Screen><Header title={$t("app.screens.TravelGuide.area_guide", "Area guide")} sub={$t("app.screens.TravelGuide.choose_an_area", "Choose an area.")} />
     <LoadState loading={!all && !err} err={err} onRetry={load} empty={all && !all.areas.length ? $t("app.screens.TravelGuide.no_area_is_loaded_yet", "No area is loaded yet.") : null} />{all ? <Notes notes={all.notes} /> : null}
-    {all?.areas.length ? <Card>{all.areas.map(a => <Row key={a.area} icon="pin" title={a.area} sub={`${a.places} places`} onPress={() => navigation.push('TravelGuide', { area: a.area, side })} />)}</Card> : null}</Screen>;
+    {all?.areas.length ? <><Field label={$t("app.screens.TravelGuide.find_area", "Find a town or area")} value={q} onChangeText={setQ} placeholder={$t("app.screens.TravelGuide.area_eg", "e.g. Dharmapuri")} />
+      {(() => { const w = q.trim().toLowerCase(); const hits = (w ? all.areas.filter(a => a.area.toLowerCase().includes(w)) : [...all.areas].sort((a, b) => b.places - a.places)).slice(0, AREA_ROWS);   // all of India is thousands of towns: drawing them all at once froze the page
+        return hits.length ? <Card>{hits.map(a => <Row key={a.area} icon="pin" title={a.area} sub={`${a.places} places`} onPress={() => navigation.push('TravelGuide', { area: a.area, side })} />)}</Card>
+          : <Text style={T.small}>{$t("app.screens.TravelGuide.no_area_match", "No town or area by that name yet.")}</Text>; })()}
+      {!q.trim() && all.areas.length > AREA_ROWS ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.TravelGuide.biggest_first", "The places with the most to see come first. Type a name to find any other.")}</Text> : null}</> : null}</Screen>;
   const at = new Date(); const items = (d?.items ?? []).filter(i => !now || isOpen(i.hours, at)); const picked = (i: TravelItem) => cmp.some(x => x.id === i.id);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={area} sub={$t("app.screens.TravelGuide.nearest_to_the_middle_first", "Nearest to the middle first")} />

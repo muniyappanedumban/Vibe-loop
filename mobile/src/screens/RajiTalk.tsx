@@ -84,7 +84,7 @@ export function RajiTalk({ navigation }: any) {
         <ToggleRow label={$t('app.screens.RajiTalk.daily', 'Every day')} value={check.trigger === 'daily'} onChange={v => setCheck({ ...check, trigger: v ? 'daily' : 'at' })} />
         {check.dueAt && when === (check.when ?? '') ? <Text style={[T.small, { color: soft }]}>{dateTime(check.dueAt)}</Text> : null}</> : null}
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.nothing', 'Nothing is saved until you say yes.')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
     {lines.length ? <Card>{lines.slice(-8).map((l, i) => <Text key={i} style={[T.body, { color: l.from === 'user' ? soft : ink, marginBottom: 6 }]}>{l.from === 'user' ? $t('app.screens.RajiTalk.you', 'You') : 'RAJI'}: {l.text}</Text>)}</Card> : null}
     <RajiScreen lang={lang} rate={mine?.speechRate ?? 1} speak={mine?.switches.voiceReplies !== false} />
     {left !== null && left < 120 && live ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.left', 'About {n} seconds of talking left today.').replace('{n}', String(left))}</Text> : null}

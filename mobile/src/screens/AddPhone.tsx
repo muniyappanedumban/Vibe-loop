@@ -23,7 +23,7 @@ export function AddPhone({ navigation, route }: any) {
   };
   const confirm = async (c = code) => {
     if (c.length !== 6) return; setBusy(true);
-    try { const r = await call<any>('POST', '/me/phone/confirm', { code: c }); setTicket(null); if (r.waiting) { setWaiting(true); return; } setCur({ phone: r.phone, phoneVerified: true }); show('Phone verified'); if (fromLogin) setTimeout(() => navigation.goBack(), 600); }
+    try { const r = await call<any>('POST', '/me/phone/confirm', { code: c }); setTicket(null); if (r.waiting) { setWaiting(true); return; } setCur({ phone: r.phone, phoneVerified: true }); show($t('app.screens.AddPhone.phone_verified', 'Phone verified')); if (fromLogin) setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
   return (

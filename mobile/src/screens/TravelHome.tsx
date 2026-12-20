@@ -24,17 +24,17 @@ export function TravelHome({ route, navigation }: any) {
   const [info, setInfo] = useState<HomeInfo | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const [crumb, setCrumb] = useState<Crumb | null>(null); const [list, setList] = useState<Browse | null>(null);
-  const load = () => { setErr(null); call<HomeInfo>('GET', `/travel/home?side=${side}`).then(setInfo).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<HomeInfo>('GET', `/travel/home?side=${side}`).then(setInfo).catch(e => setErr(e?.message ?? $t('app.screens.TravelHome.fb1', 'Could not load'))); };
   useEffect(() => { if (open) load(); }, [open]);
   useEffect(() => { if (!crumb) { setList(null); return; } let live = true; setList(null);
-    call<Browse>('GET', browseUrl(side, crumb)).then(r => { if (live) setList(r); }).catch(e => { if (live) { show(e?.message ?? 'Could not load', 'err'); setCrumb(null); } });
+    call<Browse>('GET', browseUrl(side, crumb)).then(r => { if (live) setList(r); }).catch(e => { if (live) { show(e?.message ?? $t('app.screens.TravelHome.fb2', 'Could not load'), 'err'); setCrumb(null); } });
     return () => { live = false; }; }, [crumb]);
   if (!open) return <Screen><Header title={$t(K + 'title', "Travel")} /><Text style={T.small}>{$t(K + 'off', "Travel isn't available right now.")}</Text></Screen>;
   const mapOn = !!info?.buttons.some(b => b.key === 'map');
   const toMap = (lat: number, lng: number) => navigation.navigate('CityMap', { side, lat, lng, zoom: VILLAGE_ZOOM });
   const cities = info && findable(q) ? info.cities.filter(c => c.area.toLowerCase().startsWith(q.trim().toLowerCase())).slice(0, 5) : [];
   const find = () => { if (!findable(q) || finding || !info?.search) return; setFinding(true);
-    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(q.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
+    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(q.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.TravelHome.fb3', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
   return <View style={{ flex: 1 }}><Screen>
     {warm ? <WarmHeader kind="travel" label={$t('app.warm.travel', 'Travel · plan a trip')} title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} /> : <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />}
     <LoadState loading={!info && !err} err={err} onRetry={load} />

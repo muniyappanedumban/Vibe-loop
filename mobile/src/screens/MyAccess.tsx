@@ -34,12 +34,12 @@ function AccessBody() {
   const setPref = (i: AccessItem, v: boolean) => keep(() => call('PUT', `/me/access/${encodeURIComponent(i.feature)}`, { mode, on: v }).then(() => call<any>('GET', `/me/access?mode=${mode}`)).then(r => r.items));
   const asks = useAsks(on, show);
   if (!on) return <Screen><MoneyHead /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
-  return <Screen><MoneyHead sub="What your account can use, and what it costs, before you pay" />
+  return <Screen><MoneyHead sub={$t('app.access.sub', 'What your account can use, and what it costs, before you pay')} />
     <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mode} onChange={setMode} style={{ marginBottom: S.sm }} />
     {groups.length ? <Card style={{ marginBottom: S.sm }}><Text style={T.small}>{$t('app.kept.account', 'Your account')}</Text><Text style={[T.body, { fontWeight: '700' }]}>{[...new Set(groups.map(g => g.name))].join(' · ')}</Text></Card> : null}
     {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>Nothing extra applies to your account here yet.</Text>
       : <Card>{items.map(i => { const l = accessLine(i, $t); return <Row key={i.feature} icon={l.state === 'on' ? 'check' : l.state === 'price' ? 'cash' : 'lock'} title={labelOf(i.feature)} sub={l.words}
-          right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : asks.can(i) ? <Btn small kind="ghost" title="Ask" disabled={asks.busy} onPress={() => asks.ask(i.feature)} /> : undefined} />; })}</Card>}
+          right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : asks.can(i) ? <Btn small kind="ghost" title={$t('app.access.ask', 'Ask')} disabled={asks.busy} onPress={() => asks.ask(i.feature)} /> : undefined} />; })}</Card>}
     <AsksCard a={asks} />
     <Text style={[T.small, { marginTop: S.sm }]}>{mode === 'hush' ? 'Your Hush privacy settings are not changed by any plan.' : 'A paid plan never renews without your OK.'}</Text>
     {toast}
@@ -67,7 +67,7 @@ function WalletBody() {
       </Card></TourSpot>
       {!w.history.length ? <Text style={T.body}>Nothing added or used yet.</Text>
         : <Card style={ml?.card}>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
-      {more ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older'} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
+      {more ? <Btn kind="ghost" title={busy ? $t('app.loading', 'Loading…') : $t('app.wallet.older', 'Older')} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     </>}
   </Screen>;

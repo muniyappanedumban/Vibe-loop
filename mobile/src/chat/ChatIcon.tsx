@@ -62,7 +62,7 @@ const D: Record<ChatIconName, (c: string, f: string) => React.ReactNode> = {
   more: (c) => <><Circle cx="6" cy="12" r="1.4" fill={c} /><Circle cx="12" cy="12" r="1.4" fill={c} /><Circle cx="18" cy="12" r="1.4" fill={c} /></>,
   spark: (c, f) => <Path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z" fill={f} stroke={c} />,
 };
-export function ChatIcon({ name, size = 22, color = '#0B1F24', fill }: { name: ChatIconName; size?: number; color?: string; fill?: string }) {
+function ChatIconRaw({ name, size = 22, color = '#0B1F24', fill }: { name: ChatIconName; size?: number; color?: string; fill?: string }) {
   const gid = 'hi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const light = /^#f|^#e|^white|^rgba\(255/i.test(color);
   return (
@@ -72,3 +72,6 @@ export function ChatIcon({ name, size = 22, color = '#0B1F24', fill }: { name: C
     </Svg>
   );
 }
+
+/** vl2 20 Dec (memory): drawn again only when its props change. */
+export const ChatIcon = React.memo(ChatIconRaw);

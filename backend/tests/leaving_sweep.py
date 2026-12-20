@@ -229,8 +229,10 @@ def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
         if only is None and r.path in out: out[r.path]["urls"] = set().union(*out[r.path].values())
     return out, bad, cut
 
-SLICES = 36
+SLICES = 72      # 36 slices hit the 300 s case limit on a slow CI runner (PR #589); the slices are spread over four files so CI can put them on different runners
 def work(r) -> int: return {0: 4, 1: 121, 2: 197}.get(r.path.count("{"), 1)      # about as many addresses as urls() tries; a slice's time follows it
+FILES = 4      # tests/test_leaving_sweep.py and _b, _c, _d: each runs a quarter of the slices
+def part(k): return range(k * SLICES // FILES, (k + 1) * SLICES // FILES)
 def slice_of(rs, n):
     """Neighbours by path (they follow the same lists, so a slice harvests few of them), cut into equal work."""
     out, done, total = [], 0, sum(map(work, rs))

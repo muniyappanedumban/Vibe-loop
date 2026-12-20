@@ -12,11 +12,11 @@ export function StoreBadges({ night }: { night?: boolean }) {
   const s = storeState(useSiteLook());
   const badge = (href: string, small: string, big: string) => href
     ? <a key={big} className="store-btn" href={href} rel="noopener" target="_blank"><span className="store-btn__small">{small}</span> <span className="store-btn__big">{big}</span></a>
-    : <span key={big} className="store-btn store-btn--soon" aria-disabled="true"><span className="store-btn__small">Coming soon to</span> <span className="store-btn__big">{big}</span></span>;
+    : <span key={big} className="store-btn store-btn--soon" aria-disabled="true"><span className="store-btn__small">Not yet on</span> <span className="store-btn__big">{big}</span></span>;
   return (
     <div className={`stores ${night ? 'stores--night' : ''}`}>
       <div className="stores__row">{badge(s.play, 'Get it on', 'Google Play')}{badge(s.appStore, 'Download on the', 'App Store')}</div>
-      <p className="stores__note"><Icon name="info" size={15} /> {s.any ? 'LoopVib is free to download. One account opens Glow and Hush.' : 'The store pages are not open yet. Create your account on the web and you will be ready the day the apps arrive.'}</p>
+      <p className="stores__note"><Icon name="info" size={15} /> {s.any ? 'LoopVib is free to download. One account opens Glow and Hush.' : 'The store pages are not open yet. You can create your account on the web now.'}</p>
     </div>
   );
 }

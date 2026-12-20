@@ -1,3 +1,4 @@
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 // The store's products: the list, one product, and adding many (photos, one sentence, a list, one by one). The same form for all of them.
 import { BestBeforeEdit } from './Gap20';
 import React, { useEffect, useRef, useState } from 'react';
@@ -46,7 +47,7 @@ export function Scan({ show, onClose, onCode }: { show: boolean; onClose: () => 
   const Cam = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })(); const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null]; const done = useRef(false);
   useEffect(() => { done.current = false; if (show && Cam && !perm?.granted) ask(); }, [show]); if (!show || !Cam) return null;
   return <MoModal visible transparent={false} onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: '#000' }}>{perm?.granted ? <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }} onBarcodeScanned={(e: any) => { const c = String(e?.data ?? '').replace(/\D/g, ''); if (!done.current && c.length >= 8 && c.length <= 14) { done.current = true; onCode(c); onClose(); } }} /> : <View style={{ flex: 1, justifyContent: 'center', padding: S.lg }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t(K + 'cam_off', 'The camera is off for LoopVib. Switch it on in your phone settings.')}</Text></View>}
-    <View style={{ position: 'absolute', bottom: 40, left: S.lg, right: S.lg }}><Btn title={$t(K + 'back', 'Back')} onPress={onClose} /></View></View></MoModal>;
+    <View style={{ position: 'absolute', bottom: 40 + (initialWindowMetrics?.insets.bottom ?? 0), left: S.lg, right: S.lg }}><Btn title={$t(K + 'back', 'Back')} onPress={onClose} /></View></View></MoModal>;
 }
 
 const KindPick = ({ value, onPick }: { value: string | null; onPick: (k: string) => void }) => {

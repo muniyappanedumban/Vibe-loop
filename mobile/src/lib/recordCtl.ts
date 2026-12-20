@@ -20,7 +20,7 @@ export function recordCtl(d: RecDeps) {
     if (st !== 'on') return; st = 'stopping'; d.onState(false); const dur = (d.now() - began) / 1000;
     try {
       const uri = await d.end();
-      if (send && !d.covered() && uri && dur >= 0.7) d.onDone({ uri, durationSec: Math.min(d.maxSec(), Math.round(dur)) });   // asked again: the cover may have come while stopping
+      if (send && !d.covered() && uri && dur >= 0.7) d.onDone({ uri, durationSec: Math.min(d.maxSec(), Math.round(dur * 10) / 10) });   // asked again: the cover may have come while stopping
       else { if (uri) d.drop(uri); if (send && !d.covered()) d.onError('Hold a little longer to record'); }
     } catch (e: any) { if (!d.covered()) d.onError(e?.message ?? 'Recording failed'); }
     finally { st = 'idle'; }

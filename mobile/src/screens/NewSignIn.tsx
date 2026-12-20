@@ -88,7 +88,7 @@ const st = liveSheet(() => StyleSheet.create({
   label: { ...T.small, color: C.inkSoft, fontWeight: '700', marginTop: S.md, marginBottom: 6 } as any,
   input: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: vsp(14), fontSize: vfs(16) },
   code: { borderWidth: 1, borderColor: C.violet, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: vsp(14), fontSize: vfs(26), letterSpacing: 10, textAlign: 'center', marginTop: S.md },
-  link: { alignItems: 'center', paddingVertical: S.sm },
+  link: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingVertical: S.sm },
   linkT: { color: C.violet, fontWeight: '700' },
   note: { color: C.warn, marginTop: S.sm },
 }));

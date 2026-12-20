@@ -19,8 +19,8 @@ export function PlannedStrip({ convId }: { convId: string }) {
   const load = () => { if (online()) call<Planned[]>('GET', `/conv/${convId}/planned`).then(r => setItems(sortPlanned(Array.isArray(r) ? r : (r as any)?.items ?? []))).catch(() => setItems([])); };
   useEffect(() => { load(); const off = onEvent('conv.updated', ev => { if (ev?.convId === convId) load(); }); return () => { off(); }; }, [convId]);
   if (!items.length) return null;
-  const save = (m: Planned) => mayGoPlain(useChat.getState().convs.find(c => c.id === convId), 'share').then(() => call('PATCH', `/messages/${m.id}`, { text: txt.trim() })).then(() => { setEdit(null); load(); }).catch(e => setErr(e?.message ?? 'Not changed'));
-  const cancel = (m: Planned) => call('DELETE', `/messages/${m.id}`).then(load).catch(e => setErr(e?.message ?? 'Not cancelled'));
+  const save = (m: Planned) => mayGoPlain(useChat.getState().convs.find(c => c.id === convId), 'share').then(() => call('PATCH', `/messages/${m.id}`, { text: txt.trim() })).then(() => { setEdit(null); load(); }).catch(e => setErr(e?.message ?? $t('app.chat.PlannedStrip.not_changed', 'Not changed')));
+  const cancel = (m: Planned) => call('DELETE', `/messages/${m.id}`).then(load).catch(e => setErr(e?.message ?? $t('app.chat.PlannedStrip.not_cancelled', 'Not cancelled')));
   return <CCard style={{ marginBottom: 8 }}><View testID="planned-strip">
     <Text style={ct.tiny}>{$t("app.chat.PlannedStrip.planned_only_you_see_these", "PLANNED · ONLY YOU SEE THESE")}</Text>
     {err ? <Text style={[ct.small, { color: '#C62828' }]}>{err}</Text> : null}

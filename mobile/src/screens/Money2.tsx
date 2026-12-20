@@ -42,7 +42,7 @@ function Off({ what }: { what: string }) {   // R114 remark: the money switch's 
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
     const r = await call<any>('POST', path, body);
-    if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
+    if (r.payUrl) { show(r.testMode ? $t('app.Money2.opening_test_checkout', 'Opening TEST checkout…') : $t('app.Money2.opening_secure_checkout', 'Opening secure checkout…')); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
 /** Which ways to pay are switched on (Mission Control → payment methods, /app-config payments.methods). The hosted
@@ -265,7 +265,7 @@ export function RefundRequests({ route }: any) {
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Money2.why_do_you_want_a_refund", "Why do you want a refund?")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REASONS.map(([k, l]) => <Chip key={k} label={l} active={reason === k} onPress={() => setReason(k)} />)}</View>
         <Field label={$t("app.screens.Money2.anything_else_optional", "Anything else? (optional)")} value={note} onChangeText={setNote} maxLength={300} multiline />
-        <Btn title={busy ? 'Sending…' : 'Request refund'} disabled={busy} onPress={ask} />
+        <Btn title={busy ? $t('app.Money2.sending', 'Sending…') : $t('app.Money2.request_refund', 'Request refund')} disabled={busy} onPress={ask} />
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.requests_are_checked_by_our_finance_team", "Requests are checked by our finance team. Eligible orders are refunded to the original payment method.")}</Text>
       </Card> : null}
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
@@ -288,7 +288,7 @@ function Eligibility() {
   if (!e) return null;
   return (
     <Card style={{ marginTop: 12 }}>
-      <Text style={T.h3} accessibilityRole="header">{e.eligible ? 'You can earn on Glow' : 'Not eligible to earn yet'}</Text>
+      <Text style={T.h3} accessibilityRole="header">{e.eligible ? $t('app.Money2.you_can_earn_on_glow', 'You can earn on Glow') : $t('app.Money2.not_eligible_to_earn_yet', 'Not eligible to earn yet')}</Text>
       {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(4) }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
         <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>

@@ -16,7 +16,7 @@ import { CC } from '../theme';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, useCToast } from '../ui';
 import { call } from '../../lib/api';
 
-const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? 'Something went wrong');
+const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? $t('app.chat.screens.CallLinks.something_went_wrong', 'Something went wrong'));
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function CallLinks() {
@@ -31,7 +31,7 @@ export function CallLinks() {
   const copy = () => made && Clipboard.setStringAsync(made.url).then(() => show($t('app.chat.screens.CallLinks.copied', 'Link copied'))).catch(() => show($t('app.chat.screens.CallLinks.not_copied', 'Could not copy the link'), true));
   const give = (id: string) => { if (!made || sent[id]) return; setSent(s => ({ ...s, [id]: 'busy' })); sayTo(id, words(made.url)).then(() => setSent(s => ({ ...s, [id]: 'ok' }))).catch(e => { setSent(({ [id]: _, ...s }) => s); show(e?.message ?? '', true); }); };
   const people = friends.filter(f => !convs.some(c => !c.group && c.members?.[0]?.id === f.id && !shownChat(vault, c.id))).slice(0, 60);
-  const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show('Link turned off'); load(); }).catch(e => show(off(e), true));
+  const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show($t('app.chat.screens.CallLinks.link_turned_off', 'Link turned off')); load(); }).catch(e => show(off(e), true));
   return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
     <CHeader title={$t("app.chat.screens.CallLinks.call_links", "Call links")} sub={$t("app.chat.screens.CallLinks.let_someone_call_you_for_a_while_even_if", "Let someone call you for a while, even if you aren't friends yet")} />
     {err ? <CCard><Text style={{ color: CC.inkSoft }}>{err}</Text></CCard> : <>
