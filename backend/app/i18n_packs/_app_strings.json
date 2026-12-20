@@ -1,4 +1,5 @@
 {
+  "app.screens.RjiAi.not_now": "Not now",
   "app.components.Income.wrong": "Something went wrong",
   "app.components.Income.title": "Your income",
   "app.components.Income.day": "Day",
@@ -5566,6 +5567,10 @@
   "app.screens.TravelGuide.find_a_place": "Find a place",
   "app.screens.TravelGuide.in_the_comparison": "In the comparison",
   "app.screens.TravelGuide.nearest_to_the_middle_first": "Nearest to the middle first",
+  "app.screens.TravelGuide.area_eg": "e.g. Dharmapuri",
+  "app.screens.TravelGuide.biggest_first": "The places with the most to see come first. Type a name to find any other.",
+  "app.screens.TravelGuide.find_area": "Find a town or area",
+  "app.screens.TravelGuide.no_area_match": "No town or area by that name yet.",
   "app.screens.TravelGuide.no_area_is_loaded_yet": "No area is loaded yet.",
   "app.screens.TravelGuide.nothing_found_here": "Nothing found here.",
   "app.screens.TravelGuide.only_places_whose_hours_we_know": "Only places whose hours we know. Call before you go.",
