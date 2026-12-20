@@ -51,3 +51,6 @@ export const postedLayers = (list: Layer[]): Layer[] => list.filter(l => !l.hidd
 export const LAYER_NAME_MAX = 40;
 /** A layer name as stored in the draft: plain text, trimmed, at most LAYER_NAME_MAX letters; empty = no name. */
 export const layerName = (v: string): string | undefined => { const t = v.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, LAYER_NAME_MAX); return t || undefined; };
+
+/** A one-letter symbol (U+2708 plane, U+2764 heart) shows as a dark text glyph on Android, invisible on the dark sticker tile: ask for the colour picture. */
+export const emojiShown = (e: string) => ([...e].length === 1 && e.codePointAt(0)! < 0x1f000 ? e + '\uFE0F' : e);
