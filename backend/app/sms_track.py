@@ -42,6 +42,7 @@ def _mask(phone: str) -> str:
 
 def record(db: Session, otp_id: str | None, phone: str, res: dict) -> None:
     """After MSG91 answered: accepted or failed, with its request id. Called by auth_otp.deliver; never raises into sign-in."""
+    if db is None: return
     try:
         if not on(db): return
         ok = bool(res.get("ok")); rid = str(res.get("requestId") or "")[:80]
