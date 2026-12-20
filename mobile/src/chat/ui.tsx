@@ -1,5 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
-import { NightBand, useNight } from './night/NightKit';
+import { NightBand, OnBand, useNight } from './night/NightKit';
 import { clockTime, date } from '../lib/locale';
 import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
@@ -113,11 +113,11 @@ export function CHeader({ title, sub, right, mark, onBack }: { /** back to a vie
   );
 }
 export function CIconBtn({ name, onPress, label, badge, tint = CC.ink, size: size0 = 42 }: { name: ChatIconName; onPress?: () => void; label: string; badge?: number; tint?: string; size?: number }) {
-  const size = useBtnSize(size0);
+  const size = useBtnSize(size0); const band = React.useContext(OnBand);
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}>
-      <ChatIcon name={name} size={20} color={tint} />
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={size < 44 ? (44 - size) / 2 : undefined} style={({ pressed }) => [{ width: size, height: size, borderRadius: ctl() ? Math.min(size / 2, ctl()!.r) : 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }, band && { borderRadius: size / 2, backgroundColor: '#ffffff2e', borderColor: '#ffffff47' }]}>
+      <ChatIcon name={name} size={20} color={band ? '#fff' : tint} />
       {badge ? <View style={s.badge}><Text style={s.badgeT}>{badge}</Text></View> : null}
     </Pressable>
   );
