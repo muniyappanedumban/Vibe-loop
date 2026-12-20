@@ -1,6 +1,6 @@
 // Renders a photo or video with its Darkroom edit (size/crop, rotate, flip, filter, light) without touching the file.
 // Used by the editor preview, the media tray, feed cards and post detail, so everyone sees the same frame.
-import { useOneSound } from '../lib/oneSound';
+import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import React, { useState } from 'react';
 import { clipSource } from '../lib/showUrl';
 import { View, Image, StyleSheet, ViewStyle } from 'react-native';
@@ -11,8 +11,11 @@ import { lensFx, PORTRAIT_WINDOW } from '../lib/lensFx';
 import { SlowZoom } from './SlowZoom';
 
 
-function Vid({ uri, play, sound }: { uri: string; play?: boolean; sound?: boolean }) {
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = !sound; if (play) p.play(); });      // silent unless asked (thumbnails, lists) useOneSound(player);   // one sound app-wide, stops behind other screens
+/** Behind another screen the player is let go (released), not only paused: kept players filled the phone's memory (owner 20 Dec, realme). */
+function Vid(p: { uri: string; play?: boolean; sound?: boolean }) { return useScreenFocused() ? <VidOn {...p} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} />; }
+function VidOn({ uri, play, sound }: { uri: string; play?: boolean; sound?: boolean }) {
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = !sound; if (play) p.play(); });      // silent unless asked (thumbnails, lists)
+  useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { try { player.muted = !sound; } catch {} }, [player, sound]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} />;
 }
