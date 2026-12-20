@@ -96,7 +96,7 @@ const isLight = (c: string) => /^#f|^#e|^white|^rgba\(255/i.test(c);
 
 /** An icon name the admin typed (moduleRules): only one of ours is drawn. */
 export const isIconName = (n: string): n is IconName => Object.prototype.hasOwnProperty.call(P, n);
-export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
+function IconRaw({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = true }: { name: IconName; size?: number; color?: string; stroke?: number; duo?: boolean }) {
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const clean = useFeature('lookCompact');      // owner 19 Dec: modern clean line icons, no haze, one stroke (lookCompact OFF = today)
   if (clean) stroke = Math.max(stroke, 2);
@@ -110,3 +110,6 @@ export function Icon({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo 
     </Svg>
   );
 }
+
+/** vl2 20 Dec (memory on the realme): the same icon with the same props is not drawn again on every render. */
+export const Icon = React.memo(IconRaw);
