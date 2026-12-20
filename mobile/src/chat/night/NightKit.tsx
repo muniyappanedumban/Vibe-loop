@@ -144,6 +144,8 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
 }
 
 /** The header of every Hush page in the approved look: a sky band out to the edges, a glass back button, white title. */
+/** Owner 20 Dec: icon buttons on the night band all wear the same glass, like the back button. */
+export const OnBand = React.createContext(false);
 export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }: { title: string; sub?: string; mark?: React.ReactNode; right?: React.ReactNode; onBack?: () => void; logo?: boolean; onLongPress?: () => void }) {
   const ins = useSafeAreaInsets(); const pad = vsp(18); /* CScreen's side padding */ const lift = ins.top + 8;
   return (
@@ -151,11 +153,11 @@ export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }
       <Aurora height={400} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), minHeight: 48 }}>
         {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff2e', borderWidth: 1, borderColor: '#ffffff47', opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color="#fff" /></Pressable> : logo ? <SunMark size={34} /> : null}
-        <Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minWidth: 0 }}>
+        <Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minWidth: 120 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(5) }}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: logo ? 28 : 22, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}>{title}</Text>{mark}</View>
           {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
         </Pressable>
-        {right}
+        {right ? <OnBand.Provider value><View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(8), flexShrink: 0 }}>{right}</View></OnBand.Provider> : null}
       </View>
     </View>
   );
