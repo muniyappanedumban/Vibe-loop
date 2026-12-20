@@ -92,9 +92,9 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
   // R164 stage (features.groupStage, OFF): the host picks speakers; everyone else listens (the server gives listeners nothing to send)
   const stageOn = feature('groupStage') && rooms; const [stage, setStage] = useState<{ on: boolean; speakers: string[] }>({ on: false, speakers: [] });
-  const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
+  const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
   useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
-  const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
+  const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_do_that', 'Could not do that')); } };
 
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
   const getMedia = async (since: number) => {
@@ -134,7 +134,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
       const since = left.current; ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(since); setPhase('joining');
       rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
-    } catch (e: any) { setErr(e?.message ?? 'Could not join the call'); }
+    } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_join_the_call', 'Could not join the call')); }
   };
 
   useEffect(() => {
@@ -260,12 +260,12 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       {addOn && phase === 'in' ? <View style={{ position: 'absolute', right: 14, top: 50, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallPeople.people', 'People on the call')}, ${people.length}${room?.host && room.waiting?.length ? `, ${room.waiting.length} ${$t('app.chat.CallPeople.waiting_n', 'waiting')}` : ''}`} onPress={() => setSheet(s => (s ? null : 'people'))} style={gs.top}><ChatIcon name="friends" size={24} color="#fff" />{room?.host && room.waiting?.length ? <View style={gs.dot} /> : null}</Pressable></View> : null}
       <Text style={[gs.title, (onMini || addOn) && { marginHorizontal: 56 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
-        {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? 'Someone'} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
+        {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
       </Text></Ev></Ev></Ev>
       {err ? <Text style={gs.err}>{err}</Text> : null}
       {note ? <Text style={gs.sub} accessibilityLiveRegion="polite">{note}</Text> : null}
       {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">You blocked {blockedHere.map(p => p.name).join(', ')}. They can still see and hear you in this group call.</Text> : null}
-      {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? 'Someone'} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
+      {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
         {onSfu ? shown.map(x => { const sp = sfuPeers.find(p => p.id === x.id); const ms = sp?.screen ?? sp?.video;
           return <Pressable key={x.id} {...grow(x.id)} style={[gs.tile, big === x.id && gs.big]} accessible accessibilityLabel={`${x.name}${sp?.muted ? ', muted' : ''}${sp?.screen ? ', sharing screen' : ''}`}>
             {ms && Platform.OS === 'web' ? React.createElement('video', { autoPlay: true, playsInline: true, muted: true, ref: (el: any) => { if (el && el.srcObject !== ms) el.srcObject = ms; }, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: sp?.screen ? 'contain' : 'cover' } })
@@ -300,7 +300,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
             return <View key={'st' + x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1}>{x.name}</Text>
               <Pressable onPress={() => setStageTo({ on: true, speakers: sp ? stage.speakers.filter(i => i !== x.id) : [...stage.speakers, x.id] })} accessibilityRole="button" style={gs.chip}>
                 <Text style={gs.chipT}>{sp ? $t("app.chat.screens.GroupCall.to_listeners", "Move to listeners") : $t("app.chat.screens.GroupCall.to_speakers", "Invite to speak")}</Text></Pressable></View>; }) : null}
-          {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? 'Someone'} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
+          {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
             <Pressable onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
           {others.map(x => { const pr = room.perms?.[x.id] ?? { mic: true, cam: true, screen: false };
             return <View key={x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.name}</Text>

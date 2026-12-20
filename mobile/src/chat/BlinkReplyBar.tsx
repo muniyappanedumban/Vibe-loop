@@ -26,7 +26,7 @@ export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: b
   const send = async (make: any, label: string, told = false) => {   // a function is run after the question, so nothing is uploaded before the answer
     setBusy(true); onBusy?.(true);
     try { if (!told) await may(); const body = typeof make === 'function' ? await make() : make; const r = await call<any>('POST', `/sparks/${id}/reply`, { text: text.trim(), ...(glow ? { module: 'glow' } : {}), ...body }); onSent(glow && r?.conv?.module === 'glow' ? `${label} sent` : `${label} sent to Hush`); }
-    catch (e: any) { onSent(e?.message ?? 'Could not send'); } finally { setBusy(false); onBusy?.(false); }
+    catch (e: any) { onSent(e?.message ?? $t('app.chat.BlinkReplyBar.could_not_send', 'Could not send')); } finally { setBusy(false); onBusy?.(false); }
   };
   const may = () => mayGoPlain(dmWith(useChat.getState().convs, to), 'share');
   const up = async (uri: string, mime: string, name: string) => (await uploadMedia(uri, mime, name)).url;

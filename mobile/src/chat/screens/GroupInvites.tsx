@@ -18,7 +18,7 @@ export function GroupInvites() {
   const answer = async (i: Inv, action: 'accept' | 'decline') => {
     setBusy(i.formId);
     try { await (action === 'accept' ? call('POST', `/me/group-invites/${i.formId}/accept`) : call('POST', `/me/group-invites/${i.formId}/decline`)); show(action === 'accept' ? `You joined ${i.title}` : 'Invitation declined'); load(); }
-    catch (e: any) { show(e?.message ?? 'Something went wrong', true); } finally { setBusy(null); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.GroupInvites.something_went_wrong', 'Something went wrong'), true); } finally { setBusy(null); }
   };
   return (
     <CScreen>

@@ -18,11 +18,11 @@ export function GroupStickers({ cid, onPick }: { cid: string; onPick?: (s: Group
   useEffect(load, [on, cid]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return null;
   const add = () => { const t = text.trim(); if (!t) return; setBusy(true); setErr(null);
-    call('POST', `/conv/${cid}/stickers`, { text: t, art }).then(() => { setText(''); load(); }).catch((e: any) => setErr(e?.message ?? 'Not added')).finally(() => setBusy(false)); };
+    call('POST', `/conv/${cid}/stickers`, { text: t, art }).then(() => { setText(''); load(); }).catch((e: any) => setErr(e?.message ?? $t('app.chat.GroupStickers.not_added', 'Not added'))).finally(() => setBusy(false)); };
   return <View style={{ gap: 8 }}>
     <Text style={ct.h3}>{$t("app.chat.GroupStickers.title", "Inside jokes")}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-      {items.map(s => <Pressable key={s.id} onPress={() => onPick?.(s)} onLongPress={() => call('DELETE', `/conv/${cid}/stickers/${s.id}`).then(load).catch((e: any) => setErr(e?.message ?? 'Not removed'))}
+      {items.map(s => <Pressable key={s.id} onPress={() => onPick?.(s)} onLongPress={() => call('DELETE', `/conv/${cid}/stickers/${s.id}`).then(load).catch((e: any) => setErr(e?.message ?? $t('app.chat.GroupStickers.not_removed', 'Not removed')))}
         accessibilityRole="button" accessibilityLabel={s.text} accessibilityHint={$t("app.chat.GroupStickers.hint", "Hold to remove")} style={{ alignItems: 'center', width: 76 }}>
         {s.art ? <CanvasArt art={s.art} size={48} /> : null}<Text style={ct.small} numberOfLines={2}>{s.text}</Text></Pressable>)}
     </ScrollView>
