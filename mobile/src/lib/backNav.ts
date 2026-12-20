@@ -14,7 +14,8 @@ export function useBackNav(navRef: any) {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!navRef.isReady() || navRef.canGoBack()) return false;
       const root = navRef.getRootState(); const top = root?.routes?.[root.index ?? 0];
-      if (!top || (top.name !== 'Main' && top.name !== 'ChatMain')) return false;
+      if (!top) return false;
+      if (top.name !== 'Main' && top.name !== 'ChatMain') { navRef.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); return true; }   // vl2 20 Dec: a page opened from a link was the first page and Back did nothing; it goes home
       if (top.name === 'ChatMain' && (back?.hush ?? 'glow') === 'glow' && sideOpen(useConfig.getState().cfg.modules, 'social')) { useSession.getState().setModule('social'); navRef.reset({ index: 0, routes: [{ name: 'Main' }] }); return true; }   // like the switch: one side at a time, or both stay alive and Back goes round and round
       const tabs = top.state; const first = tabs?.routes?.[0]?.name;
       if ((back?.home ?? 'confirm') === 'firstTab' && tabs && (tabs.index ?? 0) > 0 && first) { navRef.navigate(top.name, { screen: first }); return true; }

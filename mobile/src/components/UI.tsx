@@ -75,7 +75,8 @@ function useModuleLine(): string | null { let r: string | null = null; try { r =
 
 export function Header({ title, sub: given, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
   const nav = useNavigation<any>(); const ml = useModuleLine(); const sub = given ?? ml ?? undefined; /* 19 Dec taglines: the part's own line when the page has none (features.taglines OFF) */ const shown = useLexTitle(title); const rise = usePageMotion();
-  const showBack = !!onBack || (back && nav.canGoBack()); const goBack = onBack ?? (() => nav.goBack());
+  const lone = (() => { try { const st = nav.getState?.(); return st?.type === 'stack' && !nav.canGoBack() && !/^(Main|ChatMain)$/.test(st.routes?.[st.index ?? 0]?.name ?? 'Main'); } catch { return false; } })();   // vl2 20 Dec: a page opened from a link is the first page; Back takes the person home
+  const showBack = !!onBack || (back && nav.canGoBack()); const backHere = showBack || (back && lone); const goBack = onBack ?? (() => (nav.canGoBack() ? nav.goBack() : nav.reset({ index: 0, routes: [{ name: 'Main' }] })));
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
   const hl = headerLook(design(), isDark());   // R110 (vibeloop4): Saffron / Clean / Midnight titles; null = as before
@@ -84,7 +85,7 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
   // R190 full rebuild: the preview's header. Title on the left in the heading face, a round quiet back button, the note under it.
   if (sky) return (
     <View style={{ marginBottom: sky.space.l }}><View style={[st.header, { gap: sky.space.md, marginBottom: 0, minHeight: 48 }]}>
-      {showBack ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
+      {backHere ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 44, height: 44, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
       <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: vfs(19), lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
@@ -98,7 +99,7 @@ export function Header({ title, sub: given, right, back = true, onBack }: { /** 
   );
   return (
     <View style={st.header}>
-      {showBack ? <IconBtn name="back" onPress={goBack} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
+      {backHere ? <IconBtn name="back" onPress={goBack} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
       <Fx on={rise} kind="rise" style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
         <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
         {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
