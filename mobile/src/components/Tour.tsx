@@ -50,10 +50,10 @@ export function TourHost({ module }: { module: string }) {
         <Text accessibilityRole="header" style={[T.h3 ?? T.body, { color: C.ink, fontWeight: '800', marginTop: 2 }]}>{s.title}</Text>
         <Text style={[T.body, { color: C.ink, marginTop: 4 }]}>{s.text}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: LOOK.rowGap, marginTop: 12 }}>
-          <Pressable accessibilityRole="button" onPress={() => end(true)} hitSlop={8}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'never', 'Don’t show again')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => end(true)} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'never', 'Don’t show again')}</Text></Pressable>
           <View style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" onPress={() => end()} hitSlop={8} style={{ height: LOOK.actionRow, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{$t(K + 'skip', 'Skip')}</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => (i + 1 < steps.length ? setI(i + 1) : end())} style={{ height: LOOK.actionRow, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#2F6BFF' }}>
+          <Pressable accessibilityRole="button" onPress={() => end()} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}><Text style={[T.small, { color: C.ink, fontWeight: '700' }]}>{$t(K + 'skip', 'Skip')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => (i + 1 < steps.length ? setI(i + 1) : end())} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#2F6BFF' }}>
             <Text style={[T.small, { color: '#fff', fontWeight: '800' }]}>{i + 1 < steps.length ? $t(K + 'next', 'Next') : $t(K + 'done', 'Done')}</Text></Pressable>
         </View>
       </View>
@@ -65,7 +65,7 @@ function Player({ url, onClose }: { url: string; onClose: () => void }) {
   const player = useVideoPlayer(showUrl(url) ?? '', p => { p.play(); });
   return <MoModal animationType="slide" visible onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
     <VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: '90%' }} nativeControls fullscreenOptions={{ enable: false }} contentFit="contain" />
-    <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} onPress={onClose} style={{ position: 'absolute', top: 48, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={22} color="#fff" /></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} onPress={onClose} style={{ position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={22} color="#fff" /></Pressable>
   </View></MoModal>;
 }
 
