@@ -2,6 +2,7 @@
 // choice. It opens the pages that are already there (chat list, calls, RAJI, Help); nothing is removed, and the full app is one tap away.
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { Image, Linking, Pressable, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
@@ -24,12 +25,13 @@ import { useShown, useVaultForCounts } from './vault';
 const SHIELD: string = ['Family', 'Shield'].join('');      // Family Scam Shield's own page (vibeloop8); the row is there only when the page is
 const day = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
 const ring = (n: string) => Linking.openURL(`tel:${n}`).catch(() => {});
-const useBack = () => { useEffect(() => { if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); const t = setInterval(() => chat.refreshConvs().catch(() => {}), 20000); return () => clearInterval(t); }, []); };
+// the 20 s refresh runs only while this page is in front (it kept the realme busy from under other pages, 21 Dec)
+const useBack = () => { const here = useIsFocused(); useEffect(() => { if (!here) return; if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); const t = setInterval(() => chat.refreshConvs().catch(() => {}), 20000); return () => clearInterval(t); }, [here]); };
 
 function Big({ icon, word, sub, onPress }: { icon?: ChatIconName; word: string; sub?: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={sub ? `${word}. ${sub}` : word} onPress={onPress} style={({ pressed }) => ({ width: '48%', minHeight: 132, borderRadius: 26, padding: vsp(14), alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
     {icon ? <ChatIcon name={icon} size={38} color={CC.teal} /> : null}
-    <Text style={{ fontSize: vfs(22), fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={2}>{word}</Text>{sub ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text> : null}</Pressable>;
+    <Text style={{ fontSize: vfs(22), fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={2}>{word}</Text>{sub ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft, textAlign: 'center', alignSelf: 'stretch' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text> : null}</Pressable>;
 }
 const Grid = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginBottom: 14 }}>{children}</View>;
 
@@ -61,7 +63,7 @@ function Call({ navigation }: any) {
   const peer = (p: Elder['people'][number]) => convs.find(c => c.id === p.convId)?.members?.[0] ?? p;
   return <CScreen bottom={40}><CHeader title={$t('app.chat.ElderMode.who', 'Who do you want to call?')} />
     {people.length ? <Grid>{people.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.ElderMode.call', 'Call')} ${p.name}${p.label ? `, ${p.label}` : ''}`} onPress={() => navigation.navigate('Call', { peer: peer(p), media: 'audio' })} style={({ pressed }) => ({ width: '48%', minHeight: 150, borderRadius: 26, padding: vsp(12), alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: CC.surface, borderWidth: 2, borderColor: CC.line, opacity: pressed ? 0.7 : 1 })}>
-      <CAvatar name={p.name} h={p.hue} size={60} uri={(peer(p) as any).avatar} /><Text style={{ fontSize: vfs(20), fontWeight: '800', color: CC.ink, textAlign: 'center' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text>{p.label ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.label}</Text> : null}</Pressable>)}</Grid>
+      <CAvatar name={p.name} h={p.hue} size={60} uri={(peer(p) as any).avatar} /><Text style={{ fontSize: vfs(20), fontWeight: '800', color: CC.ink, textAlign: 'center', alignSelf: 'stretch' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text>{p.label ? <Text style={{ fontSize: vfs(15), color: CC.inkSoft }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.label}</Text> : null}</Pressable>)}</Grid>
       : <CCard style={{ marginBottom: 14, gap: 10 }}><Text style={[ct.small, { fontSize: vfs(18), color: CC.ink }]}>{$t('app.chat.ElderMode.none_yet', 'Choose up to four people. Then one tap calls them.')}</Text><CBtn title={$t('app.chat.ElderMode.choose', 'Choose people')} onPress={() => navigation.navigate('ElderMode', { page: 'settings' })} /></CCard>}
     <View style={{ gap: 12 }}><CBtn kind="coral" icon="phone" title={`${$t('app.chat.ElderMode.emergency', 'Emergency')}: ${no}`} onPress={() => ring(no)} /><CBtn kind="ghost" title={$t('app.chat.ElderMode.go_back', 'Go back')} onPress={() => navigation.goBack()} /></View></CScreen>;
 }
@@ -73,7 +75,7 @@ function Photos({ navigation }: any) {
   return <CScreen onRefresh={load} bottom={40}><CHeader title={$t('app.chat.ElderMode.photos', 'Photos')} sub={$t('app.chat.ElderMode.photos_sub', 'From your chats')} />
     {err ? <><Text style={[ct.small, { fontSize: vfs(17), color: CC.ink }]} accessibilityLiveRegion="polite">{err}</Text><CBtn kind="ghost" title={$t('app.chat.ElderMode.again', 'Try again')} onPress={load} /></> : !items ? <Text style={[ct.small, { fontSize: vfs(17), color: CC.ink }]}>{$t('app.chat.ElderMode.loading', 'Loading…')}</Text> : !list.some(p => shown(p.convId)) ? <Text style={[ct.small, { fontSize: vfs(18), color: CC.ink }]}>{$t('app.chat.ElderMode.no_photos', 'Photos people send you appear here.')}</Text> : null}
     <Grid>{list.filter(p => shown(p.convId)).map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.ElderMode.photo', 'Photo')}. ${p.from || $t('app.chat.ElderMode.you', 'You')}. ${when(p.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: p.convId })} style={{ width: '48%' }}>
-      <Image source={{ uri: showUrl(p.url) ?? undefined }} style={{ width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: CC.tealSoft }} /><Text style={{ fontSize: vfs(16), fontWeight: '700', color: CC.ink, marginTop: 6 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.from || $t('app.chat.ElderMode.you', 'You')}</Text><Text style={ct.small}>{when(p.at)}</Text></Pressable>)}</Grid></CScreen>;
+      <Image source={{ uri: showUrl(p.url) ?? undefined }} style={{ width: '100%', aspectRatio: 1, borderRadius: 20, backgroundColor: CC.tealSoft }} /><Text style={{ fontSize: vfs(16), fontWeight: '700', color: CC.ink, marginTop: 6, alignSelf: 'stretch' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.from || $t('app.chat.ElderMode.you', 'You')}</Text><Text style={ct.small}>{when(p.at)}</Text></Pressable>)}</Grid></CScreen>;
 }
 
 function Help({ navigation }: any) {
