@@ -226,7 +226,7 @@ function EarlyLocked({ p }: { p: Post }) {
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const lc = useFeature('lookCompact');      // 19 Dec compact action row (lookCompact OFF = today)
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
-  const plainCard = useSimple() && !inDetail;   // simple mode: like, comment, share, save on the card; writing a comment is on its page
+  const plainCard = (useSimple() || lc) && !inDetail;   // owner 21 Dec: the compact look too   // simple mode: like, comment, share, save on the card; writing a comment is on its page
   const hushOn = useConfig(x => x.cfg.modules.chat !== false); const simpleShare = useSimple() && hushOn;   // Hush switched off: share goes out of the app
   const plinkOn = useSwitch('privateShareLinks'); const codeOn = useSwitch('codePosts');
   const qrOn = useSwitch('postQr'); const copyOn = useSwitch('copyText');   // owner 12 Dec (d): share opens the post's QR + link page; long-press a caption to copy (both OFF)
