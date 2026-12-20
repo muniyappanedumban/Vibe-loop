@@ -7,6 +7,7 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
@@ -41,7 +42,12 @@ function usePhoneStill() {
   return v;
 }
 /** A page over the page: there at once when motion is off. */
-export function MoModal(p: ModalProps & { children?: React.ReactNode }) { const rm = useReduceMotion(); return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'} />; }
+export function MoModal(p: ModalProps & { children?: React.ReactNode }) {
+  const rm = useReduceMotion(); const ins = useSafeAreaInsets();
+  // owner 20 Dec: a sheet (slides up over the page) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground
+  const sheet = p.transparent === true && p.animationType === 'slide' && ins.bottom > 0;
+  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{sheet ? <View style={{ flex: 1, paddingBottom: ins.bottom }}>{p.children}<View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ins.bottom, backgroundColor: C.bg }} /></View> : p.children}</Modal>;
+}
 const ND = true;  // native driver for transform / opacity
 
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles

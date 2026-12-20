@@ -1794,7 +1794,7 @@
   "app.components.LeaveDialog.stay_in_vibeloop": "Stay in LoopVib",
   "app.components.LeaveDialog.your_chats_and_drafts_stay_as_they_are_y": "Your chats and drafts stay as they are. You'll still get notifications you turned on.",
   "app.components.LocationPicker.add_location": "Add location",
-  "app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i": "Approximate (about 1 km) — your exact spot is never shared",
+  "app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i": "Approximate (about 1 km) — your exact spot is never shared.",
   "app.components.LocationPicker.close": "Close",
   "app.components.LocationPicker.done": "Done",
   "app.components.LocationPicker.location_features_are_switched_off_right": "Location features are switched off right now. You can still type a place name.",
