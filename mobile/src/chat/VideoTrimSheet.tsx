@@ -1,6 +1,7 @@
 // CALLS_15DEC #13: trim a video before sending it in a chat (features.chatVideoTrim, OFF). Pull the two ends of TrimBar to keep a part,
 // mute it, put words and stickers over it, or take a cover picture from the middle of the kept part (the chat shows it). The server makes a new private copy (POST /media/chat-clip); the original is not changed.
 // "Send as is" skips it, so the chat's usual send, offline queue and progress stay the same.
+import { useOneSound } from '../lib/oneSound';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,7 +46,7 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
   const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'art' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   useEffect(() => { setStart(0); setEnd(video?.durationSec ?? 0); setMute(false); setCover(false); setHand([]); setHAt(-1); setHEdit(false); setErr(''); setBusy(false); }, [video?.uri]);
-  const player = useVideoPlayer(video ? clipSource(video.uri) : null, p => { p.loop = true; p.muted = true; });
+  const player = useVideoPlayer(video ? clipSource(video.uri) : null, p => { p.loop = true; p.muted = true; }); useOneSound(player);
   useEffect(() => { try { player.muted = mute; player.currentTime = start; } catch {} }, [player, start, mute]);
   if (!video) return null;
   const changed = clipBody('x', dur, start, end, mute, cover, hands) !== null;
