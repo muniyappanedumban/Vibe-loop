@@ -11,7 +11,7 @@
                   GET  /admin/shop/driver-earnings?days=  what each delivery person was set to get, by finished jobs
 Price levels: fee rules may also name a city (already) and single products (scope "product").
 """
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select

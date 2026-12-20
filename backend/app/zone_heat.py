@@ -98,7 +98,7 @@ def heat(db: Session, kind: str, span: str) -> dict:
 def balance(db: Session) -> list[dict]:
     """Suggestions only: a zone whose lift asks went unmet in the last hour, and zones near it with delivery people on duty."""
     unmet = {c["zone"] or f'{c.get("lat")},{c.get("lng")}': c for c in heat(db, "lift_unmet", "live")["cells"]}
-    on_duty = heat(db, "drivers_on", "live")["cells"]; zs = R.zones(db); out = []
+    on_duty = heat(db, "drivers_on", "live")["cells"]; out = []
     for key, c in unmet.items():
         if not c.get("count"): continue
         near = [d for d in on_duty if d.get("count") and d.get("zone") != c.get("zone")]
