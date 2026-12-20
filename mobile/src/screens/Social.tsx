@@ -506,7 +506,7 @@ export function Home({ navigation }: any) {
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${encodeURIComponent(String(cursor ?? 0))}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
     apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items ?? [], next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
-      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
+      .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message, closed: e?.status === 403 }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
   const [near] = useState(() => nearScreen(Dimensions.get('window').height)); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
@@ -620,7 +620,8 @@ export function Home({ navigation }: any) {
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length && !srv.err && simple ? <Card style={{ alignItems: 'center', gap: S.md, padding: S.xl }}><Icon name="users" size={28} color={C.violet} /><Text style={[T.h3, { textAlign: 'center' }]}>{$t("app.screens.Social.simple_empty", "Posts from people you follow show here")}</Text><Btn title={$t("app.screens.Social.simple_find", "Find people")} icon="search" onPress={() => navigation.navigate('Main', { screen: 'Explore' })} /></Card>
         : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No posts in ${feed}${tag ? ` · ${tag}` : ''} yet.`}{feed === 'Circle' && online() ? <Text style={{ color: C.violet, fontWeight: '700' }} accessibilityRole="button" onPress={() => navigation.navigate('Main', { screen: 'Explore' })}>{'\n\n'}{$t("app.screens.Social.find_people", "Find people to follow")}</Text> : null}</Text> : null}
-      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
+      {srv.err && online() ? ((srv as any).closed ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{srv.err}</Text>      /* deep test 20 Dec: a closed section (e.g. 18 and older) said "retry" forever; now the server's reason */
+        : <Btn small kind="ghost" title={$t('app.screens.Social.load_retry', "Couldn't load {feed}. Try again").replace('{feed}', feed)} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} />) : null}
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older posts'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
