@@ -41,8 +41,17 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
         if mine.c.request(m, p, json=j).status_code != 401: return None      # open without an account, or not found. Still 401 with a sign-in: a gateway's or a partner's own signature, no account reaches it
         r = mine.c.request(m, p, headers=h, json=j)
         return (1, None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code))
-    with ThreadPoolExecutor(8) as ex: got = [x for x in ex.map(one, todo) if x]
-    for c in made: c.close()
+    ex = ThreadPoolExecutor(4); futs = [(mp, ex.submit(one, mp)) for mp in todo]; got = []; late = []      # 4 threads, under the DB pool (CI 50567787417 hung in waiter.acquire with 8)
+    for mp, f in futs:
+        try: x = f.result(timeout=60)
+        except Exception: late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
+        if x: got.append(x)
+    ex.shutdown(wait=False, cancel_futures=True)
+    for c in made:
+        try: c.close()
+        except Exception: pass
+    for m, p in late:      # the same two calls, alone, with the real client
+        if client.request(m, p, json=None if m == "GET" else {}).status_code == 401: got.append((1, (m, p, 0)))
     def again(m, p):      # a thread's answer that was not 401/join_fee (e.g. two threads seeding one table at once) is asked again alone, with the real client
         r = client.request(m, p, headers=h, json=None if m == "GET" else {})
         return None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code)
