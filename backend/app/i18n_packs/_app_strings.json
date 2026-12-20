@@ -18012,5 +18012,21 @@
   "app.rules.hide": "Hide this part for me",
   "app.rules.show": "Show {n} again",
   "app.screens.SettingsSimple.not_saved": "Not saved. Check your connection and try again.",
-  "app.screens.CityMap.remove_failed": "Couldn't remove it. Try again."
+  "app.screens.CityMap.remove_failed": "Couldn't remove it. Try again.",
+  "app.screens.AccountMode.saved": "Saved",
+  "app.screens.AccountMode.not_available": "Not available",
+  "app.screens.Recall.cleared": "Cleared",
+  "app.chat.screens.CallLinks.something_went_wrong": "Something went wrong",
+  "app.chat.screens.CallLinks.link_turned_off": "Link turned off",
+  "app.screens.AddPhone.phone_verified": "Phone verified",
+  "app.screens.SignIn.add_your_display_name": "Add your display name",
+  "app.screens.SignIn.add_an_email_for_codes_recover": "Add an email for codes & recovery",
+  "app.screens.SignIn.add_your_10_digit_mobile_numbe": "Add your 10-digit mobile number",
+  "app.screens.SignIn.enter_your_phone_number_email_": "Enter your phone number, email or @ID",
+  "app.screens.SignIn.new_code_sent": "New code sent",
+  "app.screens.SignIn.enter_your_id": "Enter your @ID",
+  "app.screens.SignIn.enter_the_6_digit_code_or_a_re": "Enter the 6-digit code or a recovery code",
+  "app.screens.CityMap.could_not_load_the_map": "Could not load the map",
+  "app.screens.CityMap.not_saved": "Not saved",
+  "app.screens.CityMap.not_found": "Not found"
 }

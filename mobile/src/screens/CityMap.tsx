@@ -48,10 +48,10 @@ export function CityMap({ route, navigation }: any) {
   const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(i => { setOff(false); setInfo(i); }).catch(async e => {
     const k = await savedMaps().catch(() => [] as SavedMap[]);
     if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
-    else setErr(e?.message ?? 'Could not load the map'); }); };
+    else setErr(e?.message ?? $t('app.screens.CityMap.could_not_load_the_map', 'Could not load the map')); }); };
   const keepCity = (area: string) => { if (prog) return; stop.current = false; setProg([0, 0]);
     saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
-      .catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setProg(null)); };
+      .catch(e => show(e?.message ?? $t('app.screens.CityMap.not_saved', 'Not saved'), 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
   const [locating, setLocating] = useState(false);
@@ -71,7 +71,7 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { const f = route?.params?.place as Found | undefined; if (info && !off && f?.id) toFound(f); }, [!!info, route?.params?.place?.id]);
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
-    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
+    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.CityMap.not_found', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
   const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
   useEffect(() => { setDir(false); }, [sel?.id]);
   const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
