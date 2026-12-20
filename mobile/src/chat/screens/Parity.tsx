@@ -442,7 +442,7 @@ function LiveCameraScreen({ navigation, route }: any) {
     const t = live.startMagic(f); if (!t) return;
     try {
       const up = await uploadMedia(t.uri, 'image/jpeg', `moment-${Date.now()}.jpg`); if (!live.isCurrent(t)) return;
-      const r = await call<any>('POST', '/media/magic', { url: up.url, filter: f }); live.endMagic(t, r.url);
+      const r = await call<any>('POST', '/media/magic', { url: up.url, filter: f }, 60000); live.endMagic(t, r.url);
     } catch (e: any) { if (live.endMagic(t, null)) show(e?.message ?? $t('app.chat.screens.Parity.filter_failed', 'Filter failed'), true); }
   };
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');

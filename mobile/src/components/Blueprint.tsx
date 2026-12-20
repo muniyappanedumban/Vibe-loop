@@ -2,6 +2,7 @@
 // built-in UI with sections from a fixed list of 11 components and typed props. No remote code, no HTML; actions only
 // navigate to app screens or open https links. Without a layout (or with features.blueprint off) the built-in screen
 // shows. The last good layout per screen is cached so a bad network or a failed fetch never blanks a screen.
+import { useOneSound } from '../lib/oneSound';
 import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource, showUrl } from '../lib/showUrl';
@@ -110,7 +111,7 @@ function VideoB({ src, caption, autoplay }: any) {
 }
 function AudioB({ src, title }: any) {
   const uri = media(src);
-  const player = useAudioPlayer(clipSource(uri ?? null));
+  const player = useAudioPlayer(clipSource(uri ?? null)); useOneSound(player);
   const [on, setOn] = useState(false);
   if (!uri) return null;
   return <Card style={{ marginBottom: 8 }} onPress={() => { on ? player.pause() : player.play(); setOn(!on); }}><Row icon={on ? 'pause' as any : 'play' as any} title={title || 'Audio'} sub={on ? 'Playing' : 'Tap to play'} /></Card>;

@@ -30,7 +30,7 @@ export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m
     setBusy(f);
     try {
       const url = target.url ?? (await uploadMedia(target.file.uri, target.file.mime || 'image/jpeg', target.file.name || 'photo.jpg')).url;
-      const r = await call<{ url: string }>('POST', '/media/magic', { url, filter: f, strength: str });
+      const r = await call<{ url: string }>('POST', '/media/magic', { url, filter: f, strength: str }, 60000);
       const uri = showUrl(r.url)!;
       if (!tray.swapRemote(target, r.url, uri)) onError('The photo changed meanwhile, so the filter was not applied');
       else onSwap?.(target.file.uri, uri);   // the same picture under a new address
