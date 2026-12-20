@@ -67,7 +67,7 @@ test('Squad: friend request and accept pop only after the server says yes; the f
 test('Hoods and Moods: join and mood share pop only after success; your Hoods list rises only when it changes', () => {
   const s = __RFS('src/chat/screens/People.tsx', 'utf8');
   for (const k of ['hush.hoods_groups', 'hush.join_group', 'hush.post_a_mood']) assert.ok(s.includes(`useMotion('${k}')`), k);
-  assert.match(s, /if \(!r\?\.requested\) setJoinN\(n => n \+ 1\)/); assert.match(s, /show\('Joined'\); setJoinN\(n => n \+ 1\)/);
+  assert.match(s, /if \(!r\?\.requested\) setJoinN\(n => n \+ 1\)/); assert.match(s, /show\(\$t\('[^']*', 'Joined'\)\); setJoinN\(n => n \+ 1\)/);
   assert.match(s, /<Fx on=\{moHoods\} kind="rise" changesOnly trigger=\{mine.length\}>/);
   assert.match(s, /`Mood shared for \$\{statusH\}h`\); setMoodN\(n => n \+ 1\)/);
 });
