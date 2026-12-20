@@ -18010,5 +18010,7 @@
   "app.rules.read": "I have read it",
   "app.rules.close": "Close",
   "app.rules.hide": "Hide this part for me",
-  "app.rules.show": "Show {n} again"
+  "app.rules.show": "Show {n} again",
+  "app.screens.SettingsSimple.not_saved": "Not saved. Check your connection and try again.",
+  "app.screens.CityMap.remove_failed": "Couldn't remove it. Try again."
 }
