@@ -6,3 +6,9 @@ export function storyRoom(p: { screen: number; top: number; bottom: number; midd
   const start = p.screen * STORY_START, need = start + p.middle + 12 - (p.screen - p.bottom - p.rows), most = Math.max(0, start - p.top);
   return { up: Math.round(Math.max(0, Math.min(need, most))), tight: need > most };
 }
+
+/** How long a Story shows, in seconds: a picture 5 s; a video its own length (unknown yet: 15 s), at most 60 s. */
+export function storySecs(videoLen: number): number {
+  if (!(videoLen > 0)) return videoLen === 0 ? 5 : 15;
+  return Math.min(60, Math.max(3, videoLen));
+}
