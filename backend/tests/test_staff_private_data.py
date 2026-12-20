@@ -199,6 +199,8 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     "/admin/make/{pid}/sent",      # Make and send: where one promotion went and how many were reached, no person and no chat text; opened with a real one in test_make_send
     "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids are not desk names. Shop desks show settings, places, papers' states and product reviews (public text), never chat text; who may open each desk: test_shop_admin
     "/admin/shop/stores/{sid}/reconcile",      # one store's paid, cut back and refund numbers by order, no person and no chat text; behind shopRuleDesk (OFF here), opened with a real store in test_shop_gap20
+    "/admin/approvals/requests/{rid}/steps",      # approvalFlows (OFF = 404 here): the approval steps of one request, staff names and times only; opened with a real request in test_approval_flows
+    "/admin/risk/flags/{fid}/case",      # riskCases (OFF = 404 here): who took a fraud flag and staff notes, no message text; opened with a real flag in test_risk_cases
     "/admin/lawful/{rid}",      # R192 lawful-request desk: see test_lawful_requests
     "/admin/reports/{rid}/proof"}      # sealed-sender franking: opens only for a report of a franked message (the sweep has none); test_franking proves it returns the reported text and sender to moderation staff only (403 for others)      # R192 lawful-request desk: a logged request opens only with a real {rid} planted by two security admins; test_lawful_requests proves its fixed releasable fields and audit
 # /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
