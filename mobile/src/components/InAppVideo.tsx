@@ -1,6 +1,7 @@
 // In-app video player (owner order, 7 Dec): plays inside LoopVib in a full-screen sheet instead of
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
+import { useOneSound } from '../lib/oneSound';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -25,7 +26,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   const [loading, setLoading] = useState(true);
   const [speed, setSpeed] = useState(1);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => {
     setFailed(false); setLoading(true);
     let sub: any;

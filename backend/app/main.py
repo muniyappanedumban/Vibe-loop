@@ -772,13 +772,13 @@ def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = 
 # ---------- social ----------
 from .v2common import LENS_KEYS
 class Caption(BaseModel):
-    text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=180); style: Literal["pop", "clean", "neon"] = "clean"
-    until: float | None = Field(default=None, gt=0, le=180)  # L1101: a caption that ends (a 3-second hook); none = until the next caption, as before
+    text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=7200); style: Literal["pop", "clean", "neon"] = "clean"
+    until: float | None = Field(default=None, gt=0, le=7200)  # L1101: a caption that ends (a 3-second hook); none = until the next caption, as before
 from . import look_recipe  # lens strength (features.lookRecipes)
 class VideoEdit(BaseModel):
-    trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
+    trimStart: float = Field(default=0, ge=0, le=7200); trimEnd: float = Field(default=0, ge=0, le=7200); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
-    coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
+    coverAt: float | None = Field(default=None, ge=0, le=7200)  # #366 thumbnail picker: cover frame, seconds in the source video
     denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     voice: Literal["off", "deep", "high", "robot", "echo"] = "off"   # A/M26 voice changer: render-time only, while features.voiceEffects is ON
     # Clear sound and picture (clear_sound.py): render-time only, while its switches are ON for the author
@@ -789,8 +789,8 @@ class VideoEdit(BaseModel):
     volume: Literal[0, 50, 100, 150, 200] = 100   # percent of the sound as filmed, 0 = no sound at all; only while features.postVolume is ON
     @model_validator(mode="after")
     def _order(self):
-        if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
-        if self.coverAt is not None and not self.trimStart <= self.coverAt <= self.trimEnd: raise ValueError("coverAt must be inside the trimmed clip")
+        if self.trimEnd and self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
+        if self.coverAt is not None and not self.trimStart <= self.coverAt <= (self.trimEnd or 7200): raise ValueError("coverAt must be inside the trimmed clip")
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)

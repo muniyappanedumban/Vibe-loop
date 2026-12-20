@@ -2,6 +2,7 @@
 // a progress bar (SeekBar), in-app fullscreen, mute, speed, quality when the server has HLS renditions (lib/stream.ts, the same
 // remembered choice as VideoClip), the post's own captions, picture-in-picture where the phone has it, and loading/error/retry.
 // One instance: a new `source` loads into the same player. Plain styling on purpose: it is restyled to the approved prototype.
+import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import React, { useEffect, useReducer, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
@@ -24,7 +25,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   const [s, send] = useReducer(reduce, initial);
   const { src, renditions } = useStream(source?.uri ?? '');
   const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(source ? clipSource(src) : null, p => { p.timeUpdateEventInterval = 0.5; });
+  const player = useVideoPlayer(source ? clipSource(src) : null, p => { p.timeUpdateEventInterval = 0.5; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   const [menu, setMenu] = useState<null | 'speed' | 'quality'>(null);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
 

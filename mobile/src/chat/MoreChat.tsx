@@ -1,4 +1,5 @@
 // Owner 16 Dec ("OK all", the 16 parts page): four more chat parts, each behind its own switch (OFF) and each person's own off. Server: more_chat.py; plain rules: lib/moreParts.ts.
+import { useOneSound } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -112,7 +113,7 @@ export function KeyHost() {
 // ---- hear a song together ----
 type Song = { id: string; title: string; artist?: string | null; durationSec?: number; coverUrl?: string | null };
 function Sound({ url, v, skew, onOver }: { url: string; v: Listen; skew: number; onOver: () => void }) {
-  const p = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(p); const over = useRef(false);
+  const p = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(p); const over = useRef(false); useOneSound(p);   // one sound app-wide, stops behind other screens
   useEffect(() => { over.current = false; }, [url]);
   useEffect(() => { try { if (!v.playing) { p.pause(); return; } const t = songAt(v, Date.now(), skew); if (outOfStep(p.currentTime || 0, t)) p.seekTo(t); p.play(); } catch {} }, [p, v, skew, st.isLoaded]);
   useEffect(() => { if (st.didJustFinish && !over.current) { over.current = true; onOver(); } }, [st.didJustFinish]);
