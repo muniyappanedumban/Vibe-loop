@@ -25,3 +25,11 @@ test('the page leaves room above the Share bar for Record a voice story', () => 
 test('Glow grid tiles ask for a picture the size of the tile, not 400 points', () => {
   const s = src('screens/Social.tsx'); assert.match(s, /lens=\{lensOf\(p\)\} h=\{tileSide\(\)\}/); assert.ok(!/lens=\{lensOf\(p\)\} h=\{400\}/.test(s));
 });
+import { dirLink, kmBetween } from '../src/lib/vibeDistance';
+test('VibeMap: straight-line distance is right (Banashankari to Jayanagar about 2.6 km) and directions go to the exact named point', () => {
+  const d = kmBetween({ lat: 12.9255, lng: 77.5468 }, { lat: 12.9250, lng: 77.5703 }); assert.ok(d > 2.4 && d < 2.7, String(d));
+  assert.equal(kmBetween({ lat: 12.9, lng: 77.5 }, { lat: 12.9, lng: 77.5 }), 0);
+  assert.equal(dirLink(12.9, 77.5, 'Polar Bear (Cafe)', true), 'geo:12.9,77.5?q=12.9,77.5(Polar%20Bear%20%20Cafe)');
+  assert.match(dirLink(12.9, 77.5, 'x', false), /maps\/dir\/\?api=1&destination=12\.9,77\.5$/);
+  const t = src('screens/Travel.tsx'); assert.match(t, /from_me/); assert.match(t, /me=\{me\}/);
+});
