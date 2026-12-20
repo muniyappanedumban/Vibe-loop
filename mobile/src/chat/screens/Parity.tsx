@@ -144,7 +144,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   const stat = useRef<CallStat>(newStat()); const statsOn = useConfig(x => (x.cfg.features as any).callStats === true); const statsOnRef = useRef(statsOn); statsOnRef.current = statsOn;
   const reportStats = () => { const b = statsOnRef.current ? statBody(stat.current, media, Platform.OS) : null; if (!b || !callId.current) return; stat.current.sent = true; call('POST', `/calls/${callId.current}/stats`, b).catch(() => {}); };
   const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; reportStats(); if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); if (!askNow.current) closing.current = setTimeout(close, showMs); };
-  const close = () => navigation.canGoBack() && navigation.goBack();
+  const close = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'));   // a call answered from a notification has no page behind it
   // callNoAnswer (screens 8 and 29): nobody picked up, so the caller's page stays with what they can do next. callWaiting: they are in another call; never who.
   const noAnsOn = usePart('callNoAnswer'); const noAnsRef = useRef(noAnsOn); noAnsRef.current = noAnsOn; const askNow = useRef(false); const [ask, setAsk] = useState(false); const [busyThere, setBusyThere] = useState(false);
   const unanswered = (send: boolean) => { if (isCaller && noAnsRef.current && !miniRef.current && !['connected', 'reconnecting', 'ended'].includes(stateRef.current)) { askNow.current = true; setAsk(true); } end(send); };
