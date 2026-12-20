@@ -9,7 +9,7 @@ HERE = os.path.join(os.path.dirname(__file__), "..", "app", "i18n_packs")
 MODEL, URL, BATCH = os.environ.get("DRAFT_MODEL", "gemma3:4b"), "http://127.0.0.1:11434/api/generate", 25
 HOLES = re.compile(r"\{[^{}]*\}|%[sd]|\$\{[^}]*\}|\\n")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
-KEEP = ("LoopVib", "RAJI", "Glow", "Hush", "DENDO", "VibeMap")      # names stay as they are
+KEEP = ("LoopVib", "RAJI", "Glow", "Hush", "VibeMap")      # names stay as they are
 
 
 def free_pct() -> int:
