@@ -229,7 +229,7 @@ export function CityMap({ route, navigation }: any) {
             <Text style={T.h3}>{city}</Text><Text style={T.small}>{$t("app.screens.CityMap.kept_note", "Saved on this phone. The map and its places open without internet.")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
               {info.offline && !prog ? <Btn small kind="ink" icon="download" title={$t("app.screens.CityMap.again", "Save again")} onPress={() => keepCity(city)} /> : null}
-              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => {})} /> : null}</View></>
+              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => show($t("app.screens.CityMap.remove_failed", "Couldn't remove it. Try again."), 'err'))} /> : null}</View></>
             : <><Text style={T.h3}>{$t("app.screens.CityMap.keep_title", "Use this city without internet")}</Text>
               <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
               {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}
