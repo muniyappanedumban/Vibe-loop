@@ -164,7 +164,7 @@ export function RjiAi({ navigation, route }: any) {
       right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={plans ? () => navigation.navigate('RjiPlans') : undefined} />} />
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
-    {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
+    {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'RAJI is switched off in your settings. Turn RAJI back on in Settings to use it.')}</Text></Card> : null}
     {!lines.length && !st?.stopped ? <RajiHero title={$t('app.raji.c.hi', "Hi, I'm RAJI")} sub={$t('app.raji.c.sub', 'Ask me anything, or let me do it for you.')} onAsk={q => send(q)} /> : null}
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: vsp(12) }}>
@@ -378,7 +378,7 @@ function PhoneModelCard() {
       : `${$t('app.screens.RjiSettings.offline_get', 'Use RAJI with no internet.')} ${m.sizeMb} MB · ${m.minRamGb} GB RAM`}</Text>
     {st === 'not-downloaded' && m && !ask ? <Btn small title={$t('app.screens.RjiSettings.phoneget', 'Download')} style={{ marginTop: 8 }} onPress={() => setAsk(true)} /> : null}
     {st === 'not-downloaded' && m && ask ? <View style={{ marginTop: 8 }}><Text style={[T.small, { color: k.ink }]}>Download about {m.sizeMb} MB{m.wifiOnly ? ' over Wi-Fi' : ''}? You can delete it here any time.</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small title={busy ? 'Downloading…' : 'Yes, download'} disabled={busy} onPress={get} /><Btn small kind="ghost" title="Not now" disabled={busy} onPress={() => setAsk(false)} /></View></View> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}><Btn small title={busy ? 'Downloading…' : 'Yes, download'} disabled={busy} onPress={get} /><Btn small kind="ghost" title={$t("app.screens.RjiAi.not_now", "Not now")} disabled={busy} onPress={() => setAsk(false)} /></View></View> : null}
     {st === 'ready' ? <Btn small kind="ghost" title={$t('app.screens.RjiSettings.phonedel', 'Delete from this phone')} style={{ marginTop: 8 }} onPress={() => RjiLocal.remove().then(() => { show('Deleted'); load(); })} /> : null}
     {err ? <Text style={[T.small, { color: C.pink, marginTop: 4 }]}>{err}</Text> : null}{toast}</Card>;
 }
@@ -599,7 +599,7 @@ export function RjiStudio() {
     await call('POST', '/rji/studio/voice-sample', { url: up.url, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }); show('Sample kept with your consent'); await load(); } catch (e: any) { setErr(e?.message ?? 'Not kept'); } finally { setBusy(false); } }, m => setErr(m), 90);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} /><Text style={T.small}>{$t('app.screens.RjiStudio.off', 'RAJI Studio is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={$t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. AI-labelled. Not lip-synced yet.')} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_studio", "RAJI Studio")} sub={$t('app.screens.RjiStudio.sub', 'A talking clip from your own photo and our voice, with subtitles. Marked as made with RAJI. Lips do not move yet.')} />
     <LoadState loading={!cap && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {cap ? <>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.new', 'NEW CLIP')} · {cap.usedThisMonth}/{cap.clipsPerMonth} {$t('app.screens.RjiStudio.month', 'this month')}</Text>
