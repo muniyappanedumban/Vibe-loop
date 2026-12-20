@@ -105,10 +105,10 @@ export function chatRowLook(d: DesignName | null | undefined, dark: boolean): Ch
   const l = layoutFor(d).chatList;
   if (l === 'large') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 66, lines: 2 };
   if (l === 'tiles') return { list: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }, cell: { width: '48.5%' }, card: { ...cardLook(d, dark), flexDirection: 'column', alignItems: 'stretch', padding: 14, minHeight: 148 }, side: { position: 'absolute', top: 14, right: 14 }, avatar: 56, lines: 2 };
-  if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 13 }, side: undefined, avatar: 54, lines: 1 };
+  if (l === 'glass') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 12 }, side: undefined, avatar: 54, lines: 1 };
   if (l === 'saffron') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 12, borderLeftWidth: 4, borderLeftColor: dark ? '#FB923C' : '#C2410C' }, side: undefined, avatar: 50, lines: 1 };
   if (l === 'clean') return { list: undefined, cell: undefined, card: { borderWidth: 0, borderRadius: 0, borderBottomWidth: 1, borderColor: dark ? '#2A303A' : '#E5E7EB', backgroundColor: 'transparent', shadowOpacity: 0, elevation: 0, marginBottom: 0, paddingVertical: 12, paddingHorizontal: 4 }, side: undefined, avatar: 46, lines: 1 };
-  if (l === 'midnight') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 14 }, side: undefined, avatar: 58, lines: 2 };
+  if (l === 'midnight') return { list: undefined, cell: undefined, card: { ...cardLook(d, dark), padding: 16 }, side: undefined, avatar: 58, lines: 2 };
   return null;
 }
 
