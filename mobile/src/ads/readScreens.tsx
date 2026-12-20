@@ -297,13 +297,13 @@ export function AiView({ onBack }: { onBack: () => void }) {
   const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
   const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
-    <Header title="AI insights" sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
+    <Header title="RAJI insights" sub={list.data?.find(c => c.id === open)?.name} onBack={() => setOpen(null)} />
     {tips.err ? <Note text={tips.err} /> : null}
     {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
     {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
   </Screen>;
   return <Screen>
-    <Header title="AI insights" sub="Pick a campaign" onBack={onBack} />
+    <Header title="RAJI insights" sub="Pick a campaign" onBack={onBack} />
     {list.err ? <Note text={list.err} /> : null}
     {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
   </Screen>;
