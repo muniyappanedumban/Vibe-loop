@@ -163,7 +163,8 @@ import { applyAdminMotion, wireClickMoments } from './motion';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default); import { MediaCdn } from './pages/MediaCdn'
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { MediaCdn } from './pages/MediaCdn';
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
