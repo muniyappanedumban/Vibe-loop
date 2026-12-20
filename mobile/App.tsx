@@ -352,7 +352,7 @@ export default function App() {
   useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
-    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => startRecovery(() => feature('recovery'))).then(() => {
+    Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken(), startRecovery(() => feature('recovery'))]).then(() => {   // journey 1: recovery reads alongside the stores, not after them
       setTimeout(bootOk, READY_MS);   // L1776: a start that lives READY_MS was good
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
@@ -370,7 +370,7 @@ export default function App() {
     return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
-  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 600 : 0); return () => clearTimeout(t); } }, [ready]);
   const lookV = useThemeVersion(x => x.v); const lookSeen = useRef(lookV); const lookState = useRef<any>(undefined);      // live look change (theme/liveSheet)
   const uiLang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');      // translated screens redraw when the language changes (extract-strings)
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
