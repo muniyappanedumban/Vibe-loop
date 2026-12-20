@@ -9,7 +9,7 @@ from tests.test_trust_safety import cfg
 
 # Addresses any staff person reaches, because the right is asked inside. SHOWS answer them with something: their own things, or nothing private.
 SHOWS = {("get", "/admin/me/permissions"), ("get", "/admin/overview"), ("get", "/admin/academy/lessons"), ("get", "/admin/approvals/content"),      # own rights, plain counts (no money), own lessons, own requests
-         ("get", "/admin/reach/stop"), ("get", "/admin/hidden-pages"), ("get", "/admin/break-glass"), ("delete", "/admin/break-glass"), ("get", "/admin/shop"), ("get", "/admin/exact")}      # is it stopped, which pages are off, own emergency access, only the desks they may open
+         ("get", "/admin/reach/stop"), ("get", "/admin/hidden-pages"), ("get", "/admin/break-glass"), ("delete", "/admin/break-glass"), ("get", "/admin/shop"), ("get", "/admin/exact"), ("get", "/admin/governance/waiting")}      # is it stopped, which pages are off, own emergency access, only the desks they may open
 # INSIDE refuse a real record by the right for it (report_desk.may_decide, makerchecker._may_decide, shop_admin._staff); this test names records that don't exist.
 INSIDE = {("get", "/admin/academy/lessons/lid"), ("post", "/admin/academy/lessons/lid/check"), ("post", "/admin/announcements/gated"), ("patch", "/admin/speakup/tid"), ("get", "/admin/brand-desk"),
           ("post", "/admin/approvals/requests/rid/approve"), ("post", "/admin/approvals/requests/rid/reject"), ("post", "/admin/approvals/requests/rid/cancel"), ("post", "/admin/break-glass"), ("put", "/admin/announcements/aid/rules"),
