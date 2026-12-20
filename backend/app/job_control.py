@@ -26,6 +26,7 @@ KEPT = {"safe_raise": SAFE, "safe_tell": SAFE, "suspenddays": SAFE, "purge": LAW
         "recon": MONEY, "payorders": MONEY, "shopmoney": MONEY, "subs": MONEY, "addeliv": COUNT, "houseads": COUNT, "storage": COUNT, "members": COUNT}
 PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money at their own time only
 NAMES = {
+    "accountlife": ("Account states", "Ends timed account states when their time is up"),
     "moneybook": ("Bills in the books", "Reminds of bills that are due soon or late"), "creatorrewards": ("Creator rewards", "Works out levels, milestones and seasons"),
     "purge": ("Delete accounts", "Accounts whose last day has passed"), "safe_raise": ("Safe Arrival: late", "Notices that somebody did not arrive"), "safe_tell": ("Safe Arrival: tell", "Tells the people who watch over them"),
     "schedule": ("Planned posts", "Posts go out at their time"), "risk": ("Fraud look", "Looks for accounts that behave oddly"), "subs": ("Plans", "Plans that renew or end"), "recon": ("Nightly money check", "Compares the money books with each other"),
