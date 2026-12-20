@@ -410,7 +410,7 @@ function CoverCard({ postId }: { postId: string }) {
   const [at, setAt] = useState('1'); const [poster, setPoster] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const go = () => { setBusy(true); call<any>('POST', `/posts/${postId}/cover`, { at: Math.max(0, Number(at) || 0) }).then(r => { setPoster(r.poster); show(`Cover set at ${r.at}s`); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   return <Card style={{ marginTop: 12 }}>
-    <Text style={T.h3}>Cover frame</Text>
+    <Text style={T.h3}>{$t("app.screens.PostMedia.cover_frame", "Cover frame")}</Text>
     <Field label="Second of the video to use" value={at} onChangeText={setAt} keyboardType="decimal-pad" maxLength={6} />
     {poster ? <Image source={{ uri: mediaUri(poster)! }} style={{ width: 120, height: 160, borderRadius: 10, marginBottom: 8 }} accessibilityLabel="New cover" /> : null}
     <Btn small title={busy ? 'Setting…' : 'Use this moment'} disabled={busy} onPress={go} />{toast}

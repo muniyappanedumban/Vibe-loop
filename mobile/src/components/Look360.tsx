@@ -67,7 +67,7 @@ function Strip(p: P) {
 }
 /** A phone can't show one video twice, so it stops at the two edges. */
 function VideoStrip(p: P) {
-  const { h, w } = size(p); const player = useVideoPlayer(clipSource(p.uri), v => { v.loop = true; v.play(); }); const x = -Math.min(w - p.W, Math.max(0, (((p.yaw + 180) % 360) / 360) * (w - p.W)));
+  const { h, w } = size(p); const player = useVideoPlayer(clipSource(p.uri), v => { v.loop = true; v.muted = true; v.play(); }   /* the clip under it already plays the sound: two would echo */); const x = -Math.min(w - p.W, Math.max(0, (((p.yaw + 180) % 360) / 360) * (w - p.W)));
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, transform: [{ translateX: x }, { translateY: top(p, h) }] }}><VideoView player={player} style={{ width: w, height: h }} contentFit="fill" nativeControls={false} surfaceType="textureView" /></View>;
 }
 

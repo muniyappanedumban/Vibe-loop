@@ -1,4 +1,5 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { opening } from '../lib/ownWindow';
 import { t as $t } from '../lib/config';
@@ -33,7 +34,7 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
   return { on, start, stop };
 }
 export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean; durationSec?: number }) {
-  const player = useAudioPlayer(uri); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const player = useAudioPlayer(uri); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0;

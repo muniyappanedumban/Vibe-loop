@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
 import type { Place } from '../lib/nearScreen';
@@ -63,9 +64,9 @@ export const silenceFeed = voice.silence;
 /** Where the card around a clip is (feeds set it): a clip far off the screen holds no player and downloads nothing. */
 export const ClipPlace = React.createContext<Place>('here');
 export function VideoClip(props: Parameters<typeof Clip>[0]) {
-  const at = React.useContext(ClipPlace);
+  const at = React.useContext(ClipPlace); const focused = useScreenFocused();   // owner 20 Dec: a clip behind another screen kept playing
   if (at === 'far') return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
-  return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
+  return <Clip {...props} active={(props.active ?? true) && at === 'here' && focused} />;
 }
 function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, ctlLeft, sideTop, frame, onReady, onError, onEnd, resumeId, resumeNow }: { /** the Videos page: the volume stands alone at this height on the left; the small buttons sit in one row under the title */ sideTop?: number; /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeNow?: boolean; resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean; /** the buttons are away: only the picture */ clean?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; /** the sound and quality buttons on the left (Videos: the right side has the rail) */ ctlLeft?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean; /** offers the app's player (OpenInPlayer); hush: a private video. A trimmed or decorated video stays here, where its edit is shown */ player?: { title?: string; post?: string; hush?: boolean; list?: any[]; before?: () => void; style?: any } }) {
   // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
@@ -93,7 +94,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); if (z) setDims({ width: z.width, height: z.height }); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const fitOn = useConfig(c => (c.cfg.features as any).flickFit === true) && !!flick;
   const [dims, setDims] = useState<{ width: number; height: number } | null>(null); const [choice, setChoice] = useState<FlickFit | null>(null);

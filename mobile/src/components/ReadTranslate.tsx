@@ -1,5 +1,6 @@
 // Read aloud + translate, both on our own server (Piper / LibreTranslate; nothing goes to an outside company).
 // Buttons show only when the switch is on AND the server says the engine is installed (GET /speech/capabilities).
+import { useOneSound } from '../lib/oneSound';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
@@ -19,7 +20,7 @@ const on = (k: string) => useConfig.getState().cfg.features?.[k] === true;
 
 export function ReadAloud({ text, lang = 'en' }: { text: string; lang?: string }) {
   const c = useCaps(); const [url, setUrl] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  const player = useAudioPlayer(url ? useSession.getState().apiUrl + url : null);
+  const player = useAudioPlayer(url ? useSession.getState().apiUrl + url : null); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { if (url) try { player.play(); } catch {} }, [url]);
   const v = c?.voices.includes(lang) ? lang : c?.voices.includes('en') ? 'en' : null;
   if (!on('speechOutput') || !c?.speak || !v || !text.trim()) return null;

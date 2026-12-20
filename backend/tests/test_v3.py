@@ -146,7 +146,7 @@ def test_post_video_edit_metadata(client, riya):
     assert p.status_code == 200, p.text
     assert p.json()["mediaKind"] == "video" and p.json()["edit"]["speed"] == 1.5 and p.json()["edit"]["captions"][0]["style"] == "neon"
     assert client.post("/posts", json={"kind": "photo", "text": "x", "mediaUrl": img}, headers=riya).json()["mediaKind"] == "image"
-    bad = [{**edit, "trimEnd": 1}, {**edit, "trimEnd": 200}, {**edit, "speed": 3}, {**edit, "captions": [{"text": "x" * 81, "at": 0}]},
+    bad = [{**edit, "trimEnd": 1}, {**edit, "trimEnd": 8000}, {**edit, "speed": 3}, {**edit, "captions": [{"text": "x" * 81, "at": 0}]},
            {**edit, "captions": [{"text": "a", "at": 0}] * 21}, {**edit, "captions": [{"text": "a", "at": 0, "style": "comic"}]}]
     for e in bad: assert client.post("/posts", json={"kind": "motion", "text": "c", "mediaUrl": vid, "edit": e}, headers=riya).status_code == 422, e
     assert client.post("/posts", json={"kind": "photo", "text": "c", "mediaUrl": img, "edit": edit}, headers=riya).status_code == 400

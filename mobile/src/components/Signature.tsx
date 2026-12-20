@@ -1,3 +1,4 @@
+import { useOneSound } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import { Lx } from '../lib/lexicon';
 // LoopVib signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
@@ -117,7 +118,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
 
 // ---------- Canvas audio layer ----------
 export function CanvasAudio({ url, title }: { url: string; title?: string }) {
-  const player = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(player);
+  const player = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(player); useOneSound(player);   // one sound app-wide, stops behind other screens
   const pct = st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0;
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}
