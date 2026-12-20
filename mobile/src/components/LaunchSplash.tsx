@@ -5,8 +5,9 @@
 import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { useTaglines } from './Tagline';
+import { Icon } from './Icon';
 /** 19 Dec taglines (OFF): the two splash lines under the name */
-function SplashLines() { const l = useTaglines('splash'); return l ? <>{l.map(x => <Text key={x} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(13), marginTop: 4 }}>{x}</Text>)}</> : null; }
+function SplashLines() { const l = useTaglines('splash'); return l ? <>{l.map(x => x === '{indiaFlag}' ? <View key={x} style={{ marginTop: 6 }} accessibilityLabel="India"><Icon name="indiaFlag" size={22} color="#fff" /></View> : <Text key={x} style={{ color: '#fff', opacity: 0.85, fontSize: vfs(13), marginTop: 4 }}>{x}</Text>)}</> : null; }   // owner 21 Dec: "{indiaFlag}" line = the flag glyph
 import { View, Text, Image, Pressable } from 'react-native';
 import { C } from '../theme/tokens';
 import { TOKENS } from '../theme/applyTheme';

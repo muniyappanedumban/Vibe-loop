@@ -27,7 +27,7 @@ PUBLIC = ("website", "store")          # the only places the public route gives 
 BEFORE = ("splash", "signin", "welcome1", "welcome2", "welcome3", "loading")   # shown before sign-in (place=app)
 ICONS = ("indiaFlag", "adhiyaman", "hogenakkal", "people")
 DEFAULT: dict[str, list[str]] = {
-    "splash": ["India's own super app", "Loop in. Vibe out.", "Dharmapuri made. India approved."],   # owner 21 Dec: the special tag under the logo first
+    "splash": ["India's own super app", "{indiaFlag}", "Crafted in Dharmapuri"],   # owner 21 Dec: under the logo; "{indiaFlag}" draws the flag glyph, the admin may remove or move it
     "signin": ["Tap in.", "One India. One People."],
     "welcome1": ["Your vibe. Your world. One app."], "welcome2": ["Swipe less. Live more."], "welcome3": ["Built different. Born desi."],
     "loading": ["Vibe. Loop. Repeat.", "All vibes. No limits.", "Loop in. Vibe out."],
@@ -48,7 +48,7 @@ DEFAULT: dict[str, list[str]] = {
 PLACES = tuple(DEFAULT)
 # the splash tag in the person's language until the admin writes their own (other lines stay English)
 LANG_DEFAULT: dict[str, dict[str, list[str]]] = {"splash": {
-    "ta": ["இந்தியாவின் சொந்த சூப்பர் ஆப்", *DEFAULT["splash"][1:]], "hi": ["भारत का अपना सुपर ऐप", *DEFAULT["splash"][1:]]}}
+    "ta": ["இந்தியாவின் சொந்த சூப்பர் ஆப்", "{indiaFlag}", "தர்மபுரியில் உருவானது"], "hi": ["भारत का अपना सुपर ऐप", "{indiaFlag}", "धर्मपुरी में बना"]}}
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]")
 
 
