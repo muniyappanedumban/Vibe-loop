@@ -169,6 +169,8 @@ import { AnsweringTag } from '../components/SocialExtras';
 import { PathChoices } from '../components/PostPaths';
 import { flicksPath } from '../lib/chatExtras';
 
+/** A grid tile is 47% of the page: ask for a picture that size (was 400 points, about 2x the tile, decoded on the first scroll). */
+const tileSide = () => Math.round(Dimensions.get('window').width * 0.47);
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
@@ -457,7 +459,7 @@ function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; 
     {posts.map((p, i) => { const c = creator(p.by, p.authors); const m0 = p.media?.[0] as any; const uri = mediaUri(p.mediaUrl ?? (typeof m0 === 'string' ? m0 : m0?.url) ?? null);
       return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}{isGone(blocked, p) ? null : <Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
         style={{ width: '47%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
-        {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
+        {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={tileSide()} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: vsp(10), paddingTop: vsp(28) }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12) }} numberOfLines={1}><MojiInline s={p.text} size={12} /></Text> : null}</LinearGradient> : null}
         {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="play" size={16} color="#fff" /></View> : null}

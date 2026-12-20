@@ -22,3 +22,6 @@ test('the nine place boxes show arrows and a label, not empty grey boxes', () =>
   const l = src('components/LayerEditor.tsx'); assert.match(l, /left: p\.x \* 44 - 5, top: p\.y \* 44 - 5/); assert.match(l, /place_it/);
 });
 test('the page leaves room above the Share bar for Record a voice story', () => { assert.match(src('screens/Studio.tsx'), /<Screen bottom=\{280\} noTop>/); });
+test('Glow grid tiles ask for a picture the size of the tile, not 400 points', () => {
+  const s = src('screens/Social.tsx'); assert.match(s, /lens=\{lensOf\(p\)\} h=\{tileSide\(\)\}/); assert.ok(!/lens=\{lensOf\(p\)\} h=\{400\}/.test(s));
+});
