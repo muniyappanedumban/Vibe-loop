@@ -107,7 +107,7 @@ async function handleContact(req, res, cfg) {
 // Every address the website's own pages ask for, by method (tests/server/proxy_paths.test.mjs reads them from src/): an address missing here answers 404, and
 // the page then quietly falls back to its built-in words, so a staff switch or text would never reach the live site (found live, 15 Dec 2026).
 const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines'];      // taglines: the headline line, only when the admin's switch is on (19 Dec)
-const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count'];
+const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
 const POLICY = ['/pages/privacy', '/pages/terms'];      // the two policies staff publish; the pages keep their own words as the fallback
 export const proxied = (method, path) => (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
 const PROXY_PATHS = [...PROXY_GET, ...PROXY_POST, ...POLICY];
