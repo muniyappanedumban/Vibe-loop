@@ -744,7 +744,7 @@ def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = D
     from .map_shapes import map_name
     mapped = may(db, u, "travelMap", side)
     return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "local", "cost", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))] + _listed(db, u),
-            "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": areas(db) if mapped else []}
+            "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if mapped else []}
 
 @router.get("/travel/browse")
 def browse(state: str = Query("", max_length=4), district: str = Query("", max_length=90), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
