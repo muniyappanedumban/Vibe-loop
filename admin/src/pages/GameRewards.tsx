@@ -34,6 +34,7 @@ export function GameRewards() {
   }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  if (off) return <Card title="Game rewards"><p className="muted">Money is off. Turn it on in <a className="link" href="#/money">Money switches</a> to see cash rewards and winners.</p></Card>;      // before the loading line: with money off nothing loads, so it waited for ever
   if (!items) return <Card title="Game rewards"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
 
   const addReward = () => {
@@ -41,7 +42,6 @@ export function GameRewards() {
       ...(nr.type === 'cash' ? { amount: Math.round(Number(nr.rupees) * 100) } : {}), ...(nr.stock ? { stock: Number(nr.stock) } : {}) };
     return run(() => api(`/admin/r78/rewards/${encodeURIComponent(body.id)}`, { method: 'PUT', body }), `${body.name} saved`);
   };
-  if (off) return <Card title="Game rewards"><p className="muted">Money is off. Turn it on in <a className="link" href="#/money">Money switches</a> to see cash rewards and winners.</p></Card>;
   return (
     <div className="grid">
       {msg ? <p className="small" role="status">{msg}</p> : null}
