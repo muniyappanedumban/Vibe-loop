@@ -1,4 +1,5 @@
 // WorthIt: a product as the poster stated it, its reviews, and a comparison of two or three. It only shows: people buy elsewhere, with their own account.
+import { WarmHeader, useWarm, ScoreRing } from '../components/WarmLook';
 import React, { useCallback, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -6,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, Toggle } from '../components/UI';
 import { call, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { MomentArt } from '../components/MomentArt';
 import { sendReport, ReportState, reportWords } from '../lib/report';
@@ -32,9 +33,10 @@ export function WorthIt({ route, navigation }: any) {
   const shopsOn = useConfig(s => s.cfg.features['glow.worthitShops'] === true);
   const p = useFresh<Product>(() => call('GET', `/posts/${id}/worthit`), id); const list = useCompare(s => chosenOf(s, me)); const toggle = useCompare(s => s.toggle);
   const [no, setNo] = useState<string | null>(null); const [went, setWent] = useState(0); const inIt = list.some(x => x.id === id); const link = p.d?.url ? cleanLink(p.d.url) : null;
+  const warm = useWarm();
   return (
     <Screen>
-      <Header title="WorthIt" sub="As stated by the person who posted it" />
+      {warm ? <WarmHeader kind="worth" label={$t('app.warm.worth', 'Worth it · honest answers')} title="WorthIt" sub="As stated by the person who posted it" /> : <Header title="WorthIt" sub="As stated by the person who posted it" />}
       {!p.d ? <LoadState loading={!p.err} err={p.err} onRetry={p.load} /> : <>
         <Ev motionKey="both.moment_worthit_03" kind="rise"><Card style={{ marginBottom: 12 }}>
           <Text style={T.h2}>{p.d.name}</Text>
@@ -76,7 +78,7 @@ function ReviewPart({ id, me }: { id: string; me: string | null }) {
     <Ev motionKey="both.moment_worthit_54" kind="rise" style={{ marginTop: 18 }}>
       <Text accessibilityRole="header" style={T.h3}>Reviews</Text>
       {!r.d ? <LoadState loading={!r.err} err={r.err} onRetry={r.load} /> : <>
-        <Ev motionKey="both.moment_worthit_55" kind="pop" when={r.d.avg !== null}><Ev motionKey="both.moment_worthit_56" kind="rise" when={r.d.avg === null && r.d.count > 0}><Text style={[T.small, { marginBottom: 8 }]}>{ratingLine(r.d)}</Text></Ev></Ev>
+        <Ev motionKey="both.moment_worthit_55" kind="pop" when={r.d.avg !== null}><Ev motionKey="both.moment_worthit_56" kind="rise" when={r.d.avg === null && r.d.count > 0}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 }}>{r.d.avg !== null ? <ScoreRing value={r.d.avg} label={ratingLine(r.d)} /> : null}<Text style={[T.small, { flex: 1 }]}>{ratingLine(r.d)}</Text></View></Ev></Ev>
         {r.err ? <Saying text={`${r.err} What you see may be old.`} bad /> : null}
         {r.d.items.map(x => (
           <Ev key={x.id} motionKey="both.moment_worthit_62" kind="rise"><Card style={{ marginBottom: 8 }}>

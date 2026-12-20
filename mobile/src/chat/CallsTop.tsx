@@ -1,6 +1,7 @@
 // R171 Hush Calls (features.callsHub, OFF): the top of the Calls page — voice, video, link and plan in one row, the planned calls, and your favourites.
 // No new call system: the link is Call links (its own switch), planning is the plan card (callSchedule) or the Calendar, favourites are the 1:1 chats you pinned.
 // No keypad: Hush calls go to people, not phone numbers.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View, Text, Pressable } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
@@ -25,7 +26,7 @@ export function CallsTop({ navigation }: { navigation: any }) {
   const [pick, setPick] = useState<'audio' | 'video' | null>(null); const [q, setQ] = useState('');
   if (!on) return null;
   const cell = (icon: ChatIconName, word: string, label: string, onPress: () => void, sel = false) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: sel }} onPress={onPress}
-    style={{ flex: 1, minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: sel ? CC.teal : CC.tealSoft }}><ChatIcon name={icon} size={24} color={sel ? '#fff' : CC.teal} /><Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 13, color: sel ? '#fff' : CC.ink }}>{word}</Text></Pressable>;
+    style={{ flex: 1, minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: sel ? CC.teal : CC.tealSoft }}><ChatIcon name={icon} size={24} color={sel ? '#fff' : CC.teal} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontWeight: '700', fontSize: vfs(13), color: sel ? '#fff' : CC.ink }}>{word}</Text></Pressable>;
   const start = (m: 'audio' | 'video') => setPick(p => (p === m ? null : m)); const s = q.trim().toLowerCase();
   const list = friends.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(s) && !convs.some(c => !c.group && c.members?.[0]?.id === f.id && !shownChat(vault, c.id))).slice(0, 40);
   return (
@@ -47,7 +48,7 @@ export function CallsTop({ navigation }: { navigation: any }) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {favs.map(c => { const p = c.members[0];
             return <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallsTop.call', 'Call')} ${p.name}`} onPress={() => navigation.navigate('Call', { peer: p, media: 'audio' })} style={{ alignItems: 'center', width: 64 }}>
-              <CAvatar name={p.name ?? '?'} h={p.hue ?? 180} size={44} /><Text style={ct.tiny} numberOfLines={1}>{p.name}</Text></Pressable>; })}
+              <CAvatar name={p.name ?? '?'} h={p.hue ?? 180} size={44} /><Text style={ct.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{p.name}</Text></Pressable>; })}
         </View></> : null}
     </CCard>
   );

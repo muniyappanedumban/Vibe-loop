@@ -1,3 +1,5 @@
+import { vfs, vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { useSkyline } from '../../theme/skylineHooks';
 import { LiftDoor } from '../../lift/LiftDoor';
 import { OnMap } from '../../components/OnMap';
@@ -30,7 +32,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B6.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const cur = (minor: number, c: string) => `${c === 'INR' ? '₹' : c + ' '}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;
@@ -55,7 +57,7 @@ function CheckInCircleScreen({ route, navigation }: any) {
         <Ev motionKey="hush.r72_squad_moods_hoods_check_in_ring" kind="pop" when={!!d.answered} trigger={d.answered}><Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text></Ev>
         <View style={{ flexDirection: 'row', justifyContent: sky ? 'flex-start' : 'space-between', flexWrap: sky ? 'wrap' : 'nowrap', gap: sky ? 8 : 0, marginVertical: S.md }}>
           {sky ? MOOD_WORDS.map((w, i) => <Chip key={i} label={w} active={mood === i + 1} onPress={() => setMood(i + 1)} />) : MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
-            style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? moodC(i) : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
+            style={{ padding: vsp(8), borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? moodC(i) : 'transparent' }}><Text style={{ fontSize: vfs(30) }}>{m}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B6.add_a_note_optional", "Add a note (optional)")} />
         <Btn title={$t("app.screens.extras.B6.check_in", "Check in")} icon="smile" disabled={!mood} onPress={() => act('POST', `/addons/b6/convs/${cid}/checkins`, { mood, note: note.trim() }, 'Checked in').then(() => setNote(''))} />
@@ -66,7 +68,7 @@ function CheckInCircleScreen({ route, navigation }: any) {
         <Text style={T.body}>{m.user?.name ?? 'Member'}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
           {m.strip.map(s => <View key={s.day} style={{ flex: 1, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: s.mood ? moodC(s.mood - 1) : C.line }}>
-            <Text style={{ fontSize: 14 }}>{s.mood ? MOODS[s.mood - 1] : ''}</Text></View>)}
+            <Text style={{ fontSize: vfs(14) }}>{s.mood ? MOODS[s.mood - 1] : ''}</Text></View>)}
         </View>
         {m.strip[6]?.note ? <><Text style={[T.small, { marginTop: 6 }]}>“{m.strip[6].note}”</Text>{m.strip[6].id ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B6.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'checkin', id: m.strip[6].id } })} /> : null}</> : null}
       </Card>)}

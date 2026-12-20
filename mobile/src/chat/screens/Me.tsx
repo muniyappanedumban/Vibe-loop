@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { MomentArt } from '../../components/MomentArt';
 import { useShown } from '../vault';
 import { HandlePicker, HandleState } from '../../components/HandlePicker';
@@ -73,7 +74,7 @@ function ChatMeFull({ navigation }: any) {
       : <>
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.number_hidden", "Your number is private unless you choose to show it")}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(20) }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: vfs(12), marginTop: 2 }}>{$t("app.chat.screens.Me.number_hidden", "Your number is private unless you choose to show it")}</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
       </>}
@@ -216,8 +217,8 @@ export function BubbleMojiGallery() {
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140, width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
+      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: vsp(18) }} contentContainerStyle={{ gap: S.sm, paddingBottom: vsp(140), width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
+        ListHeaderComponent={<View style={{ paddingHorizontal: vsp(18), paddingTop: ins.top + 8 }}>
           <CHeader title={$t("app.chat.screens.Me.bubblemoji", "BubbleMoji")} sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
@@ -227,7 +228,7 @@ export function BubbleMojiGallery() {
   );
 }
 const make_s = () => StyleSheet.create({
-  idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: vsp(18), borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   x: { width: 38, height: 38, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, maxWidth: '20%', aspectRatio: 1, borderRadius: R.md, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: CC.surface, borderRadius: 24, padding: S.lg, borderWidth: 1, borderColor: CC.line },

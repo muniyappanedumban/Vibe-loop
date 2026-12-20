@@ -1,5 +1,6 @@
 // L1101 Hook 3 (features.hookTemplates, OFF): a "3-second hooks" row in the Flick composer. Picking one puts its text on the first 3 s
 // as a timed caption (the composer's own caption mechanism) and remembers {id, topic} so the post keeps canvas.hook.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Chip, Field } from './UI';
@@ -22,7 +23,7 @@ export function HookRow({ on, picked, onPick }: { on: boolean; picked: string | 
       <Text style={T.small}>{topic.trim() ? $t("app.components.HookRow.help", "Pick an opening line for the first 3 seconds.") : $t("app.components.HookRow.help_first", "Type your topic to see opening lines for the first 3 seconds.")}</Text>
       <Field label={$t("app.components.HookRow.topic", "Your topic")} placeholder={$t("app.components.HookRow.topic_hint", "e.g. street food")} value={topic} maxLength={40}
         onChangeText={v => { setTopic(v); const t = items.find(x => x.id === picked); if (t) pick(t, v); }} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: vsp(4) }}>
         {picked ? <Chip label={$t("app.components.HookRow.none", "No hook")} onPress={() => onPick(null)} /> : null}
         {(topic.trim() ? items : []).map(t => <Chip key={t.id} label={fillHook(t.pattern, topic)} active={picked === t.id} onPress={() => pick(t, topic)} />)}
       </ScrollView>

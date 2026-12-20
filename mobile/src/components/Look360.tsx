@@ -1,5 +1,6 @@
 // 360° photos and videos (R154, admin switch view360): turn the picture with a finger. The browser draws a real sphere; on phones the same
 // picture turns as a wide strip that never ends. Nothing is fetched for it until the switch is on and the picture is a full turn.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { Sphere360 } from './Sphere360';
@@ -41,7 +42,7 @@ export function Around({ uri, kind, onClose }: { uri: string; kind: Kind; onClos
     onPanResponderGrant: () => { from.current = now.current; }, onPanResponderMove: (_, g) => turn(from.current.yaw - g.dx * 0.2 / z.current, from.current.pitch + g.dy * 0.2 / z.current) }), []);
   const step = (d: number) => turn(now.current.yaw + d, now.current.pitch);
   const props = { uri, yaw: at.yaw, pitch: at.pitch, zoom, W, H };
-  if (sphereOn && !WEB && kind === 'image') return <View style={{ flex: 1, backgroundColor: '#000' }}><Sphere360 uri={uri} /><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: ins.top + 12, right: 16, padding: 10, borderRadius: 20, backgroundColor: 'rgba(0,0,0,.5)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>✕</Text></Pressable></View>;   // features.view360Sphere: the real sphere on phones
+  if (sphereOn && !WEB && kind === 'image') return <View style={{ flex: 1, backgroundColor: '#000' }}><Sphere360 uri={uri} /><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: ins.top + 12, right: 16, padding: vsp(10), borderRadius: 20, backgroundColor: 'rgba(0,0,0,.5)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>✕</Text></Pressable></View>;   // features.view360Sphere: the real sphere on phones
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <View style={[StyleSheet.absoluteFill, WEB ? ({ cursor: 'grab', touchAction: 'none' } as any) : null]} {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="360 degree view. Drag to look around"
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => step(e.nativeEvent.actionName === 'increment' ? 30 : -30)}>
@@ -98,7 +99,7 @@ function Sphere({ uri, kind, yaw, pitch, zoom, W, H, onFail }: P & { kind: Kind;
   return React.createElement('canvas', { ref: cv, width: W, height: H, style: { width: '100%', height: '100%', pointerEvents: 'none' } });
 }
 const st = liveSheet(() => StyleSheet.create({
-  badge: { position: 'absolute', left: 12, bottom: 12, minHeight: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, badgeT: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  badge: { position: 'absolute', left: 12, bottom: 12, minHeight: 32, paddingHorizontal: vsp(12), borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, badgeT: { color: '#fff', fontWeight: '800', fontSize: vfs(13) },
   row: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }, hint: { color: '#fff', fontWeight: '700', textShadowColor: '#000', textShadowRadius: 4 },
-  b: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, bt: { color: '#fff', fontSize: 20, fontWeight: '700' },
+  b: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }, bt: { color: '#fff', fontSize: vfs(20), fontWeight: '700' },
 }));

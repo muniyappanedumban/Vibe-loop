@@ -196,6 +196,7 @@
 /admin/promo-links/{lid}/{action}
 /admin/promos/{pid}
 /admin/promotions/{pid}
+/admin/promotions/{pid}/check-link
 /admin/promotions/{pid}/reach
 /admin/promotions/{pid}/rollback
 /admin/promotions/{pid}/publish-own
@@ -345,3 +346,11 @@
 /admin/money/cash/{what}
 /admin/money/pay-times/{kind}
 /admin/money/see/{what}
+/admin/faults/{fid}
+/admin/place-launch/{place}
+/admin/shop/stores/{sid}/reconcile
+/admin/approvals/requests/{rid}/steps
+/admin/risk/flags/{fid}/case
+/admin/risk/flags/{fid}/notes
+/admin/risk/flags/{fid}/release
+/admin/risk/flags/{fid}/take

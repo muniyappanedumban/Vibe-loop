@@ -1,3 +1,4 @@
+import { withParams } from '../components/RouteGuard';
 // Read and save (owner's 37 parts, 16 Dec; numbers 20 to 23; server reads.py; every switch OFF): long stories, the quiet reading page, parts of a saved board, and what is known about me.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -41,7 +42,7 @@ export function Reads({ navigation }: any) {
 }
 
 const SIZES = [16, 18, 21, 25];
-export function ReadStory({ navigation, route }: any) {
+function ReadStoryBody({ navigation, route }: any) {
   const on = useSwitch('readsPage') , all = useSwitch('reads'), id = String(route?.params?.id ?? ''); const lang = useShownLang(); const { d, setD, err, load } = useGet<Story & { body: string; mine: boolean; following: boolean }>(on && all && id ? `/reads/${encodeURIComponent(id)}` : null); const { toast, show } = useToast();
   const [size, setSize] = useState(1), [at, setAt] = useState(-1), [busy, setBusy] = useState(false); const run = useRef(0); const body = useMemo(() => paras(d?.body ?? ''), [d?.body]), say = useMemo(() => sayParts(d ? [d.title, ...body] : []), [d, body]);
   const stop = useCallback(() => { run.current++; Speech.stop(); setAt(-1); }, []); useEffect(() => () => { run.current++; Speech.stop(); }, []); useEffect(() => navigation.addListener?.('blur', stop), [navigation, stop]);
@@ -59,7 +60,7 @@ export function ReadStory({ navigation, route }: any) {
 }
 
 type Post = { id: string; text: string; mediaUrl?: string | null; mediaKind?: string | null }; type Board = { id: string; name: string; mine?: boolean; members?: { id: string; name: string }[]; parts: { id: string; name: string }[]; of: Record<string, string>; posts: Post[] };
-export function BoardParts({ navigation, route }: any) {
+function BoardPartsBody({ navigation, route }: any) {
   const on = useSwitch('boardParts'), id = encodeURIComponent(String(route?.params?.id ?? '')); const { d, setD, err, load } = useGet<Board>(on && id ? `/collections/${id}/board` : null); const { toast, show } = useToast();
   const [part, setPart] = useState<string | null>(null), [move, setMove] = useState<string | null>(null), [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<any>) => { if (busy || !d) return false; setBusy(true); try { const r = await f(); setD({ ...d, parts: r.parts, of: r.of }); return true; } catch (e: any) { show(e?.message ?? failed(), 'err'); return false; } finally { setBusy(false); } };
@@ -88,3 +89,7 @@ export function KnownAboutMe({ navigation }: any) {
     {d ? <>{groups.map(g => <Section key={g} title={g}><Card>{d.items.filter(x => x.group === g).map(x => <Row key={x.name} title={`${x.name}: ${x.what}`} sub={$t(K + 'seen_by', 'Who sees it: {w}').replace('{w}', x.who)} onPress={x.open ? () => navigation.navigate(x.open) : undefined} />)}</Card></Section>)}
       <View style={[wrap, { marginTop: S.md }]}><Btn icon="download" title={$t(K + 'copy', 'Get my copy')} onPress={() => navigation.navigate(d.download)} /></View><Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'known_note', 'You can’t look up another person here. Chats are sealed: LoopVib can’t read them.')}</Text></> : null}</Screen>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const ReadStory = withParams(ReadStoryBody, ['id'], 'Story');
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const BoardParts = withParams(BoardPartsBody, ['id'], 'Board');

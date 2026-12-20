@@ -1,5 +1,6 @@
 // GIF picker (EM-12-017): your own GIFs plus the moderated shared pack — all uploaded by people on LoopVib, no outside
 // GIF service. "Add" uploads a GIF/WebP/PNG to your GIFs; tick "offer to everyone" to send it for review.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Pressable, ScrollView, TextInput } from 'react-native';
@@ -24,11 +25,11 @@ export function GifPicker({ onPick, onClose }: { onPick: (url: string) => void; 
   const base = useSession.getState().apiUrl;
   const grid = (list: Gif[]) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{list.map(g =>
     <Pressable key={g.id} onPress={() => onPick(g.url)} accessibilityRole="button" accessibilityLabel={`Send GIF ${g.tags.join(' ') || ''}`}>
-      <Image source={{ uri: base + g.url }} style={{ width: 92, height: 92, borderRadius: 10, backgroundColor: CC.line }} />{g.shared === 'pending' ? <Text style={{ fontSize: 10, color: CC.inkSoft }}>{$t("app.chat.GifPicker.in_review", "In review")}</Text> : null}</Pressable>)}</View>;
+      <Image source={{ uri: base + g.url }} style={{ width: 92, height: 92, borderRadius: 10, backgroundColor: CC.line }} />{g.shared === 'pending' ? <Text style={{ fontSize: vfs(10), color: CC.inkSoft }}>{$t("app.chat.GifPicker.in_review", "In review")}</Text> : null}</Pressable>)}</View>;
   return (
-    <View style={{ maxHeight: 360, padding: 10, backgroundColor: CC.surface, borderRadius: 16, margin: 8 }}>
+    <View style={{ maxHeight: 360, padding: vsp(10), backgroundColor: CC.surface, borderRadius: 16, margin: 8 }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-        <TextInput value={q} onChangeText={setQ} placeholder={$t("app.chat.GifPicker.search_gifs_by_tag", "Search GIFs by tag")} placeholderTextColor={CC.inkSoft} style={{ flex: 1, color: CC.ink, padding: 8, borderRadius: 10, backgroundColor: CC.bg }} />
+        <TextInput value={q} onChangeText={setQ} placeholder={$t("app.chat.GifPicker.search_gifs_by_tag", "Search GIFs by tag")} placeholderTextColor={CC.inkSoft} style={{ flex: 1, color: CC.ink, padding: vsp(8), borderRadius: 10, backgroundColor: CC.bg }} />
         <CChip label={$t("app.chat.GifPicker.close", "Close")} onPress={onClose} />
       </View>
       <ScrollView>

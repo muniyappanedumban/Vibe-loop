@@ -1,5 +1,6 @@
 // The parcel of an order and its photos: sent, picked up, at the door (server: lift_parcels.py). Only the sender and the chosen driver see it.
 // For the driver: `onPhoto` gets the new photo, which goes along with the code to /lift/orders/{id}/step. Without it the server refuses the step.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { Btn, Card } from '../components/UI';
@@ -17,7 +18,7 @@ const K = 'app.lift.parcel.';
 /** One new photo from the camera, or null when the person goes back. */
 export async function parcelPhoto(from: 'camera' | 'gallery' = 'camera'): Promise<{ uri: string; url: string } | null> { const m = (await pickMany(from, { allow: 'images', max: 1 }))[0]; return m ? { uri: m.uri, url: (await uploadMedia(m.uri, m.mime, m.name)).url } : null; }
 const Photo = ({ url, word }: { url: string | null; word: string }) => <View style={{ width: 96, gap: 4 }}>{url ? <Image source={{ uri: mediaUri(url) ?? url }} accessibilityLabel={word} style={{ width: 96, height: 96, borderRadius: 14 }} />
-  : <View style={{ width: 96, height: 96, borderRadius: 14, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center', padding: 6 }}><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'no_pic', 'No photo now')}</Text></View>}<Text style={T.small}>{word}</Text></View>;
+  : <View style={{ width: 96, height: 96, borderRadius: 14, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center', padding: vsp(6) }}><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'no_pic', 'No photo now')}</Text></View>}<Text style={T.small}>{word}</Text></View>;
 
 export function LiftProof({ order, onPhoto }: { order: { id: string; service: string; state: string }; onPhoto?: (url: string) => void }) {
   const is = order.service === 'parcel'; const { d } = useLoad(() => is ? call<Proof>('GET', `/lift/orders/${encodeURIComponent(order.id)}/parcel`) : Promise.resolve(null), [order.id, order.state, is]);

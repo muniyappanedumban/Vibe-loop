@@ -28,7 +28,7 @@ test('when the row is short the bell stays, in the admin\'s order', () => {
 });
 test('both bars and the switch use the measure; the switch words stay on one line at large font', () => {
   const sw = readFileSync(new URL('../src/components/ModuleSwitch.tsx', import.meta.url), 'utf8');
-  assert.equal(sw.match(/numberOfLines=\{1\} maxFontSizeMultiplier=\{SWITCH_FONT_MAX\}/g)?.length, 2); assert.match(sw, /minWidth: 96/);
+  assert.doesNotMatch(sw, />\{label\}<\/Text>/);   /* owner 19 Dec: icons only, the word is the accessibility name */ assert.match(sw, /minWidth: 96/);
   for (const f of ['../src/screens/Social.tsx', '../src/chat/ui.tsx']) { const s = readFileSync(new URL(f, import.meta.url), 'utf8'); assert.match(s, /topFit\(winW/); assert.match(s, /TopBtnCap\.Provider value=\{fit\.size\}/); }
   assert.match(readFileSync(new URL('../src/components/MenuHost.tsx', import.meta.url), 'utf8'), /keepInRow\(all/);
 });

@@ -28,10 +28,10 @@ test('a phone that turns light later does not change a running app', () => {
 test('APK 215: first run with Skyline on keeps the Skyline page colour, and the theme is still saved', async () => {
   const { C } = await import('../src/theme/tokens.ts'); const S = await import('../src/theme/skylineTheme.ts');
   const AS = (await import('@react-native-async-storage/async-storage')).default; await AS.removeItem('vibeloop-theme-applied');   // a first run again
-  B.applyTheme(S.skylineTheme()); assert.equal(C.bg.toUpperCase(), '#EAF2FF');
+  B.applyTheme(S.skylineTheme()); assert.equal(C.bg.toUpperCase(), '#F3F6FF');
   const OLD = { ...LIGHT, bg: '#F3F4F8' };
   assert.equal(await B.loadAppliedTheme(), null);
   assert.equal(await B.syncTheme({ social: OLD, chat: LIGHT, hash: 'sky1' }, true), false);
-  assert.equal(C.bg.toUpperCase(), '#EAF2FF'); assert.equal(CC.bg.toUpperCase() !== '#F1F6F7', true);
+  assert.equal(C.bg.toUpperCase(), '#F3F6FF'); assert.equal(CC.bg.toUpperCase() !== '#F1F6F7', true);
   assert.equal((await B.loadAppliedTheme())?.hash, 'sky1');
 });

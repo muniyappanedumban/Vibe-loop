@@ -1,4 +1,5 @@
 // R155 inside a Hush chat: tasks (LifeSync) and approvals (ApproveFlow). Server: loop_chat.py. Both OFF until an admin switches them on.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Share, Text, View } from 'react-native';
@@ -61,7 +62,7 @@ function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' |
   const del = async (r: Rec) => { if (await confirm({ title: $t(K + 'delete_q', 'Delete this?'), ok: $t(K + 'delete', 'Delete'), cancel: $t(K + 'keep', 'Keep'), destructive: true })) run(() => call('DELETE', `/loop-chat/${kind}/${r.id}`)); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={tasks ? $t(K + 'tasks', 'Tasks') : $t(K + 'approvals', 'Approvals')} sub={tasks ? $t(K + 'tasks_sub', 'Who does what, and by when') : $t(K + 'approvals_sub', 'Ask people here to approve something')} />
-    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>
+    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ListLoading style={{ marginTop: 30 }} /> : <>
       <Card>
         {lineOn ? <><Field label={$t(K + 'in_a_line', 'In one line')} value={line} onChangeText={read} maxLength={160} placeholder={$t(K + 'in_a_line_eg', 'Power bank, for Arjun, by Friday')} />
           <Text style={[T.small, { marginBottom: S.md }]} accessibilityLiveRegion="polite">{asks ? $t(K + 'who_is', 'Who is {w}? Choose below.').replace('{w}', asks) : exact ? $t(K + 'by_day', 'By {d}').replace('{d}', new Date(exact).toLocaleString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })) : $t(K + 'line_how', 'Write a name and a day: it goes to that person.')}</Text></> : null}

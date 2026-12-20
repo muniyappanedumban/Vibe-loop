@@ -1,5 +1,6 @@
-/** Owner 15 Dec "OK all": LoopVib on a computer looks like WhatsApp Web (features.webDesk, OFF).
+/** Owner 15 Dec "OK all": LoopVib on a computer looks like a desktop chat app (features.webDesk, OFF).
  *  Wide browser only: a rail of sections on the left, the chat list beside the open chat. Phones never change. */
+import { vfs, vsp } from '../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useConfig, t as $t } from '../lib/config';
@@ -27,7 +28,7 @@ export function DeskChats({ navigation, List, Room, New, first }: { /** a chat o
       <View style={{ width: 380, borderRightWidth: 1, borderRightColor: C.line }}><List navigation={nav} /></View>
       <View style={{ flex: 1 }}>
         {pane && Here ? <Here key={pane.name + (pane.params?.id ?? '')} navigation={nav} route={{ key: 'desk-' + pane.name + (pane.params?.id ?? ''), name: pane.name, params: pane.params ?? {} }} /> : (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: glass ? glass.c.bg : CC.bg }}>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: vsp(24), backgroundColor: glass ? glass.c.bg : CC.bg }}>
             {glass ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}
             <View>{/* its own layer: the glass glow would cover a bare icon */}<ChatIcon name="lock" size={40} color={C.inkSoft} /></View>
             <Text style={[T.h3, { marginTop: 12 }]}>{$t('app.chat.WebDesk.empty_title', 'LoopVib on your computer')}</Text>
@@ -51,11 +52,11 @@ export function DeskPage({ navigation, wide, children }: { /** a chat: the list 
   ];
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
-      <View style={{ width: RAIL, paddingTop: 16, gap: 8, alignItems: 'center', borderRightWidth: 1, borderRightColor: C.line }} accessibilityRole="tablist">
+      <View style={{ width: RAIL, paddingTop: vsp(16), gap: 8, alignItems: 'center', borderRightWidth: 1, borderRightColor: C.line }} accessibilityRole="tablist">
         {items.map(([label, icon, on]) => (
-          <Pressable key={icon} onPress={on} accessibilityRole="button" accessibilityLabel={label} style={{ width: 84, paddingVertical: 8, borderRadius: 12, alignItems: 'center', gap: 4 }}>
+          <Pressable key={icon} onPress={on} accessibilityRole="button" accessibilityLabel={label} style={{ width: 84, paddingVertical: vsp(8), borderRadius: 12, alignItems: 'center', gap: 4 }}>
             <ChatIcon name={icon} size={22} color={C.inkSoft} />
-            <Text numberOfLines={1} style={[T.small, { fontSize: 11 }]}>{label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.small, { fontSize: vfs(11) }]}>{label}</Text>
           </Pressable>))}
         <RajiRailItem navigation={navigation} />
       </View>

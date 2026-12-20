@@ -1,3 +1,5 @@
+import { vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
 import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
@@ -26,8 +28,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B10.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -68,7 +70,7 @@ export function SunriseNotes() {
       {d.faded.length ? <CollapsibleSection screen="SunriseNotes" id="faded" index={1} title={$t("app.screens.extras.B10.faded", "Faded")}><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></CollapsibleSection> : null}
     </>}
     <CollapsibleSection screen="SunriseNotes" id="this-morning-from-people-you-follow" index={2} title={$t("app.screens.extras.B10.this_morning_from_people_you_follow", "This morning from people you follow")}><Card>
-      {!f ? <ActivityIndicator color={C.violet} /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
+      {!f ? <ListLoading /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
     </Card></CollapsibleSection>
   </Screen>{toast}</View>;
 }
@@ -226,7 +228,7 @@ export function CreatorPollsOf({ route }: any) {
 // ---------------- Compliment Cards ----------------
 type CardT = { id: string; template: string; templateLabel: string; message: string; status: 'pending' | 'shown' | 'hidden'; at: number; from: U; to: U; incoming: boolean; outgoing: boolean };
 const CARD_HUE: Record<string, string> = { sunbeam: '#FFF4D6', northstar: '#E6ECFF', wildflower: '#FDE8F1', anchor: '#E3F4EE', firefly: '#F3F9D2', compass: '#EFEAFE' };
-const CardFace = ({ c }: { c: CardT }) => <View style={{ backgroundColor: CARD_HUE[c.template] ?? C.violetSoft, borderRadius: 14, padding: 12, marginTop: 8 }}>
+const CardFace = ({ c }: { c: CardT }) => <View style={{ backgroundColor: CARD_HUE[c.template] ?? C.violetSoft, borderRadius: 14, padding: vsp(12), marginTop: 8 }}>
   <Text style={T.tiny}>{c.templateLabel.toUpperCase()}</Text><Text style={[T.body, { marginTop: 4 }]}>{c.message}</Text>
   <Text style={[T.small, { marginTop: 4 }]}>{c.incoming ? `from ${nm(c.from)}` : `to ${nm(c.to)}`} · {ago(c.at)}</Text></View>;
 export function ComplimentCards({ navigation }: any) {
@@ -240,7 +242,7 @@ export function ComplimentCards({ navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Text style={T.tiny}>{$t("app.screens.extras.B10.to_a_friend", "TO A FRIEND")}</Text>
-        {!fr ? (frErr ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.reload_friends", "Reload friends")} onPress={reloadFr} /> : <ActivityIndicator color={C.violet} />)
+        {!fr ? (frErr ? <Btn small kind="ghost" title={$t("app.screens.extras.B10.reload_friends", "Reload friends")} onPress={reloadFr} /> : <ListLoading />)
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{fr.map(f => <Chip key={f.id} label={f.name} active={to === f.id} onPress={() => setTo(f.id)} />)}
             {!fr.length ? <Empty text="Add friends first — cards go to friends only." /> : null}</View>}
         <Text style={T.tiny}>{$t("app.screens.extras.B10.card_design", "CARD DESIGN")}</Text>

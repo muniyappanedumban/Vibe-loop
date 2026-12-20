@@ -73,8 +73,15 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     if (own := own_names(db, cfg.get("features") or {})): cfg = {**cfg, "ownNames": own}
     from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
     cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
+    from . import module_rules as MRx      # rules, names, icons and hours of modules and sections (moduleRules, OFF); a person's own off sections
+    if (mr := MRx.public(db, u, cfg.get("features") or {})):
+        cfg = {**cfg, "moduleRules": mr}
+        if mr["off"]: cfg = {**cfg, "sections": MRx.sections_off(cfg.get("sections"), mr["off"])}
     from . import money_pauses as MPs      # Z2: which payments this person sees, and nothing else
     cfg = {**cfg, "pay": MPs.public(db, u)}
+    if u and (cfg.get("features") or {}).get("myButtons") is True:      # the person's own hidden buttons on top of the admin's (button_rules)
+        from . import button_rules as BRx
+        if (own_b := BRx.mine(db, u.id)): cfg = {**cfg, "buttons": BRx.merged(cfg.get("buttons"), own_b)}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.
@@ -361,7 +368,9 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
     ul = R.user_layer(db, u.id)
     ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
-    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver), f"user:{u.id}"]
+    spec = (R._expand(ls.get("base") or {}).get("features") or {}).get("rulePrecedence", R.BASE["features"].get("rulePrecedence")) is True
+    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver,
+                                  state=(getattr(u, "state", "") or "").strip().lower().replace(" ", "-")[:40], spec=spec), f"user:{u.id}"]
     decided = "default"
     for k in keys:
         if k not in ls: continue

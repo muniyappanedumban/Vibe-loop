@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -10,7 +11,7 @@ import { Icon } from './Icon';
 export function ReportFlag({ id, type = 'item', mine, children }: { id: string; type?: 'item' | 'ask' | 'service'; mine?: boolean; children?: React.ReactNode }) {
   const nav = useNavigation<any>();
   if (mine) return <>{children}</>;
-  const flag = <Pressable accessibilityRole="button" accessibilityLabel={$t("app.components.ReportFlag.report", "Report")} hitSlop={14} onPress={() => nav.navigate('SpeakUp', { target: { type, id } })} style={{ padding: 4, alignSelf: 'center' }}>
+  const flag = <Pressable accessibilityRole="button" accessibilityLabel={$t("app.components.ReportFlag.report", "Report")} hitSlop={14} onPress={() => nav.navigate('SpeakUp', { target: { type, id } })} style={{ padding: vsp(4), alignSelf: 'center' }}>
     <Icon name="flag" size={16} color={C.inkSoft} /></Pressable>;
   return children ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{children}{flag}</View> : flag;
 }

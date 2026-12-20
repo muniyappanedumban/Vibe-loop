@@ -21,8 +21,10 @@ export function GameRewards() {
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [nr, setNr] = useState({ id: '', type: 'badge' as Reward['type'], name: '', rupees: '', stock: '' });
   const [nw, setNw] = useState({ uid: '', competition: '', game: '', rank: '1', evidence: '' });
-  const [legal, setLegal] = useState({ reference: '', note: '' });
+  const [legal, setLegal] = useState({ reference: '', note: '' }); const [off, setOff] = useState(false);
   const load = useCallback(async () => {
+    try { if (!(await api<{ money: boolean }>('/admin/money/settings')).money) { setOff(true); return; } } catch { /* settings unreadable for this role: try the page as before */ }      // the switch first: no money call while money is off
+    setOff(false);
     const may = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && e.status === 403) return null; throw e; });      // a part this role may not read isn't shown
     try {
       setOv(await may(api<Overview>('/admin/r78/overview')));
@@ -39,6 +41,7 @@ export function GameRewards() {
       ...(nr.type === 'cash' ? { amount: Math.round(Number(nr.rupees) * 100) } : {}), ...(nr.stock ? { stock: Number(nr.stock) } : {}) };
     return run(() => api(`/admin/r78/rewards/${encodeURIComponent(body.id)}`, { method: 'PUT', body }), `${body.name} saved`);
   };
+  if (off) return <Card title="Game rewards"><p className="muted">Money is off. Turn it on in <a className="link" href="#/money">Money switches</a> to see cash rewards and winners.</p></Card>;
   return (
     <div className="grid">
       {msg ? <p className="small" role="status">{msg}</p> : null}

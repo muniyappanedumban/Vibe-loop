@@ -6,7 +6,7 @@ One desk, read-only except one DRAFT action:
                            requests logged, RAJI integrations waiting for a provider, Studio jobs waiting for an engine, open Shield alerts,
                            support tickets that came through RAJI), numbers (Promotion Centre serves/seen/skipped today and this week, the
                            paid ads network's active campaigns and verified spend, lead responses, RAJI plans by tier) and rule-based
-                           suggestions; `summary` from the self-hosted model when rji_models serverOn (labelled, never acts).
+                           suggestions; `ahead` what RAJI sees coming (raji_ahead.py, None = off); `summary` from the self-hosted model when rji_models serverOn (labelled, never acts).
   POST /admin/rji/desk/promotion-draft   {idea, brandId, format, surfaces, states?, districts?, skippable, maxSec, startAt?, endAt?}
                            → RAJI drafts title and text (rji_content.draft) and creates a Promotion DRAFT through promotions.create: the same
                            review, approval and reach rules; nothing goes live from here. The admin's own "ads" are the Promotion Centre:
@@ -23,6 +23,7 @@ from .config_resolver import BASE, resolve
 from .db import get_db
 from .feature_registry import META
 from .perms import perm
+from .raji_ahead import ahead
 from .security import audit
 
 BASE["features"].setdefault("rjiAdmin", False); META["rjiAdmin"] = ("core", "vibeloop-rji", "normal", ["rji"])
@@ -111,7 +112,7 @@ def desk(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
     n = numbers(db); q = queues(db); s = suggestions(n, q)
     live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
     sections = [{"key": k, "name": v, "on": live.get(k) is True, "page": PAGES.get(k, "switches")} for k, v in [("rji", "RAJI (master)"), *ENGINES.items(), ("rjiAdmin", "RAJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
-    return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
+    return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s), "ahead": ahead(db), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
             "rules": ["Read-only: every change is a click on the page it links to.", "Admin promotions are free and counted by the server; no advertiser money is involved.",
                       "No targeting by mobile number; State and district come from the profile or PIN."]}
 

@@ -1,6 +1,6 @@
 // Face lenses (features.faceLenses + features.faceLens_<id>, strict OFF). Pure: which lenses are offered, and where a lens sits
 // on a face the phone found. The face finder itself is a package the owner still has to approve (tab vibeloop4); see FaceLensLayer.
-export const LENSES = ['shades', 'crown', 'catEars', 'bindi', 'moustache', 'halo', 'flowerCrown', 'stars'] as const;
+export const LENSES = ['shades', 'crown', 'catEars', 'bindi', 'moustache', 'halo', 'flowerCrown', 'stars', 'laceMask', 'sugarSkull', 'roseCrown', 'tiger'] as const;
 export type LensId = typeof LENSES[number];
 export type Pt = { x: number; y: number };
 /** A face as the detector reports it, in screen points: its box, and the eyes, nose and mouth when it found them. */
@@ -10,7 +10,8 @@ export type Spot = { x: number; y: number; width: number; height: number; rotate
 /** Lenses the admin offers: the main switch AND the lens's own switch, both exactly true. */
 /** Each tint's own admin switch, written out so the switch scanner (test_dead_switches) sees every one read. */
 const SWITCH: Record<LensId, string> = { shades: 'faceLens_shades', crown: 'faceLens_crown', catEars: 'faceLens_catEars', bindi: 'faceLens_bindi',
-  moustache: 'faceLens_moustache', halo: 'faceLens_halo', flowerCrown: 'faceLens_flowerCrown', stars: 'faceLens_stars' };
+  moustache: 'faceLens_moustache', halo: 'faceLens_halo', flowerCrown: 'faceLens_flowerCrown', stars: 'faceLens_stars',
+  laceMask: 'faceLens_laceMask', sugarSkull: 'faceLens_sugarSkull', roseCrown: 'faceLens_roseCrown', tiger: 'faceLens_tiger' };
 export function offered(features: unknown): LensId[] {
   const f = (features ?? {}) as Record<string, unknown>;
   return f.faceLenses === true ? LENSES.filter(l => f[SWITCH[l]] === true) : [];
@@ -34,6 +35,10 @@ export function place(lens: LensId, f: Face): Spot {
     case 'catEars': return box({ x: top.x, y: top.y - h * 0.08 }, w * 1.1, h * 0.4);
     case 'halo': return box({ x: top.x, y: top.y - h * 0.22 }, w * 0.9, h * 0.18);
     case 'stars': return box({ x: top.x, y: top.y - h * 0.15 }, w * 1.3, h * 0.45);
+    // 3D-look masks (owner 20 Dec): they sit on the eyes or cover the face, turn with the head and grow with it
+    case 'laceMask': return box({ x: eyes.x, y: eyes.y - eyeGap * 0.08 }, eyeGap * 2.6, eyeGap * 1.15);
+    case 'sugarSkull': case 'tiger': return box({ x: f.x + w / 2, y: f.y + h / 2 }, w * 1.04, h * 1.04);
+    case 'roseCrown': return box({ x: top.x, y: top.y - h * 0.1 }, w * 1.15, h * 0.42);
   }
 }
 

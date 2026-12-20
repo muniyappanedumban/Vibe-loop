@@ -14,7 +14,7 @@ test('an icon button is 44pt and always named', () => {
   assert.match(ui, /accessibilityLabel=\{badge \? `\$\{label\}, \$\{badge\} new` : label\}/);
 });
 test('a chip grows with the font size and a long label stays on one line inside it', () => {
-  assert.match(chip, /maxFontSizeMultiplier=\{1\.4\} numberOfLines=\{1\} style=\{\{ flexShrink: 1,/);
+  assert.match(chip, /maxFontSizeMultiplier=\{1\.4\} numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.75\} style=\{\{ flexShrink: 1,/);
   assert.match(ui, /chip: \{[^}]*maxWidth: '100%'/);
 });
 test('the search screens use only named controls (Chip, IconBtn, Row), never a bare Pressable', () => {

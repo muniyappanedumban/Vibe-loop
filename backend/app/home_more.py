@@ -27,7 +27,7 @@ from .shop_times import TIMES, rule
 BK, ST, OFFS, G_ = S.ShopBooking, S.ShopStore, "homeoff", "Home services"; router = H.router
 TIMES.update({"homeNowMin": (60, 15, 240, "min", "“Now” means it can begin within", G_), "homeAnswerMin": (5, 1, 60, "min", "A helper answers an urgent or replacement request within", G_), "homeAnswerH": (12, 1, 72, "hours", "A helper answers a usual request within", G_),
               "homeAskMost": (5, 1, 20, "count", "Helpers asked at the same time", G_), "homeReplaceMost": (3, 1, 10, "count", "Rounds of asking before we say nobody is free", G_), "homeReplaceKm": (15, 1, 100, "count", "Kilometres: we look for another helper up to", G_), "homeReplaceAsk": (1, 0, 1, "yes", "The customer says yes to another helper first", G_),
-              "homeArriveM": (300, 50, 5000, "count", "Metres: “at the door” is right within", G_), "homeKmh": (20, 5, 80, "count", "Kilometres an hour, for “about … minutes”", G_), "homeWarnCount": (3, 1, 50, "count", "Staff look at a helper after this many visits called off", G_), "homeWarnDays": (30, 7, 365, "days", "…within", G_),
+              "homeArriveM": (300, 50, 5000, "count", "Metres: “at the door” is right within", G_), "homeKmh": (20, 5, 80, "count", "Kilometres an hour, for “about … minutes”", G_), "homeWarnCount": (3, 1, 50, "count", "Staff look at a helper or a customer after this many visits called off", G_), "homeWarnDays": (30, 7, 365, "days", "…within", G_),
               "homeCostsMost": (10, 1, 50, "count", "Costs and receipts in one visit", G_)})
 # never through an errand, whatever the admin adds: the law or the owner's rule
 BAN = ("alcohol", "beer", "wine", "whisky", "whiskey", "rum", "vodka", "brandy", "liquor", "toddy", "daru", "sharab", "cigarette", "cigarettes", "cigar", "beedi", "bidi", "tobacco", "gutka", "gutkha", "khaini", "pan masala", "hookah", "vape", "e-cigarette", "ganja", "charas", "cannabis", "weed", "cocaine", "heroin", "drugs",
@@ -267,6 +267,19 @@ def noted(db: Session, s: ST, r: BK, why: str, emergency: bool) -> None:
     if c >= n and c % n == 0:
         point_out(db, "store", s.id, "other", f"{c} visits called off by the helper in {rule(db, 'homeWarnDays', s)} days, emergencies not counted", order=r.id)
         tell(db, s.owner_id, "Several visits were called off", "Customers had to look for somebody else. A person at LoopVib looks at it. Was it an emergency? Write to us and say so.", "HomeSetup", s.id)
+
+def called_off(db: Session, since: int, uid: str | None = None, *more) -> dict[str, dict[str, BK]]:
+    """Visits customers called off after the helper's yes and before it began; several days at once are one. From the time itself on it may be the helper who is late: not counted."""
+    out: dict = {}
+    for r in db.scalars(select(BK).join(ST, ST.id == BK.store_id).where(BK.state == "cancelled", BK.state_at > since, BK.from_at > BK.state_at, BK.data["home"]["off"].as_string() == "customer", BK.data["home"]["was"].as_string() == "yes", *([BK.user_id == uid] if uid else []), *more).order_by(BK.state_at)):
+        out.setdefault(r.user_id, {})[f"{H.h_of(r).get('group') or r.id}:{r.state_at}"] = r
+    return out
+
+def noted_customer(db: Session, s: ST, r: BK) -> None:
+    """The same for a customer: counted for staff; nothing is taken and nobody is stopped by a machine."""
+    from .shop_cases import point_out
+    days, n = rule(db, "homeWarnDays", s), rule(db, "homeWarnCount", s); l = called_off(db, M.now_ms() - days * B.DAY, r.user_id).get(r.user_id) or {}
+    if H.h_of(r).get("was") == "yes" and len(l) >= n and len(l) % n == 0: point_out(db, "buyer", r.user_id, "other", f"{len(l)} visits called off by the customer in {days} days", order=r.id)
 
 
 # ---------------------------------------------------------------- steps of a visit

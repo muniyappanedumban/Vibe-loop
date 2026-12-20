@@ -50,6 +50,10 @@ def test_export_cut_and_convert_make_real_files(client, riya):
     probe = subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                             os.path.join(media_dir(), client.get(f"/studio/jobs/{jobs[1]}", headers=riya).json()["out"].split("/")[-1])], capture_output=True, text=True).stdout
     assert 1.5 <= float(probe.strip()) <= 2.6                         # the cut is the asked 2 seconds
+    for jid in jobs[:2]:      # Creative Studio (owner 19 Dec): the sound must still be in the exported and the cut video
+        f = os.path.join(media_dir(), client.get(f"/studio/jobs/{jid}", headers=riya).json()["out"].split("/")[-1])
+        a = subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", f], capture_output=True, text=True).stdout
+        assert "audio" in a, f"no sound in {jid}"
 
 
 def test_a_playlist_dressed_as_a_video_is_never_followed():

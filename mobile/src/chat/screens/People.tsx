@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
 import { MoodByHand } from '../MoodByHand';
 import { useSkyline } from '../../theme/skylineHooks';
@@ -89,7 +90,7 @@ function FriendsFull({ navigation }: any) {
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
       {besties.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.besties", "Besties")}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.md }} style={{ marginBottom: 14 }}>
-          {besties.map(f => <Pressable accessibilityRole="button" key={f.id} onPress={() => chat.newConv([f.id]).then(c => navigation.navigate('ChatRoom', { id: c.id }))} style={{ alignItems: 'center', width: 64 }}><CAvatar name={f.name} h={f.hue} size={54} ring online /><Text style={[ct.small, { marginTop: S.xs }]} numberOfLines={1}>{f.name.split(' ')[0]}</Text></Pressable>)}
+          {besties.map(f => <Pressable accessibilityRole="button" key={f.id} onPress={() => chat.newConv([f.id]).then(c => navigation.navigate('ChatRoom', { id: c.id }))} style={{ alignItems: 'center', width: 64 }}><CAvatar name={f.name} h={f.hue} size={54} ring online /><Text style={[ct.small, { marginTop: S.xs }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.name.split(' ')[0]}</Text></Pressable>)}
         </ScrollView></>) : null}
       {st.incoming.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.requests", "Requests ·")} {st.incoming.length}</Text>
         {st.incoming.map(r => (
@@ -101,10 +102,10 @@ function FriendsFull({ navigation }: any) {
       {st.outgoing.length ? <Text style={[ct.small, { marginVertical: 6 }]}>{$t("app.chat.screens.People.waiting_on", "Waiting on:")} {st.outgoing.map(o => o.to.handle).join(', ')}</Text> : null}
       <Fx on={moAccept} kind="pop" changesOnly trigger={acceptN}><Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.all_friends", "All friends ·")} {st.friends.length}</Text></Fx>
       <Fx on={moSquad} kind="rise" changesOnly trigger={st.friends.length}>{st.friends.map(f => (<Leaving key={f.id} going={going.has(f.id)}>
-        <CCard style={{ marginBottom: S.sm, padding: 10 }}>
+        <CCard style={{ marginBottom: S.sm, padding: vsp(10) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={f.name} h={f.hue} size={46} uri={f.avatar} online={!!f.lastSeen && Date.now() - f.lastSeen < 120_000} />
-            <View style={{ flex: 1 }}><Text style={ct.h3}>{f.name}{f.flame ? ` · flame ${f.flame}d` : ''} {f.close ? '· Inner Circle' : ''}</Text><Text style={ct.small} numberOfLines={1}>{f.moodDrop?.text ? `Mood: ${f.moodDrop.text} · ` : ''}{f.handle}{f.bio ? ` · ${f.bio}` : ''}</Text></View>
+            <View style={{ flex: 1 }}><Text style={ct.h3}>{f.name}{f.flame ? ` · flame ${f.flame}d` : ''} {f.close ? '· Inner Circle' : ''}</Text><Text style={ct.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.moodDrop?.text ? `Mood: ${f.moodDrop.text} · ` : ''}{f.handle}{f.bio ? ` · ${f.bio}` : ''}</Text></View>
             <Pressable accessibilityRole="button" onPress={() => run(chat.ping(f.id, 64, 'wave'), `Waved at ${f.name.split(' ')[0]}`)} accessibilityLabel={`Wave at ${f.name}`} style={s.mini}><ChatIcon name="wave" size={18} color={CC.teal} /></Pressable>
             <Pressable accessibilityRole="button" onPress={() => run(chat.ping(f.id, 17, 'heart'), 'Heart Ping sent')} accessibilityLabel={`Heart ping ${f.name}`} style={s.mini}><ChatIcon name="heart" size={18} color={CC.coral} /></Pressable>
             <Pressable accessibilityRole="button" onPress={() => chat.newConv([f.id]).then(c => navigation.navigate('ChatRoom', { id: c.id })).catch(e => show(e.message, true))} accessibilityLabel={`Message ${f.name}`} style={s.mini}><ChatIcon name="chats" size={18} color={CC.ink} /></Pressable>
@@ -132,7 +133,7 @@ export function MyCodeFull({ top }: { top?: React.ReactNode }) {
       {top ?? <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />}
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
-        <Text style={{ color: ink, fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
+        <Text style={{ color: ink, fontWeight: '700', fontSize: vfs(22), marginTop: 10 }}>{me?.name}</Text>
         <Text style={{ color: ink, fontWeight: '700' }}>{handle}</Text>
         <Ev motionKey="hush.id_card" kind="pop"><View style={s.qr}><QRCode value={link} size={180} color="#0B1F24" backgroundColor="#fff" /></View></Ev>
         <Text style={{ color: ink, fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
@@ -178,9 +179,9 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
     <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={v.pending ? (v.failed ? 'Mood failed to send' : 'Mood sending when online') : undefined} style={{ width: '48%' }}>
       <View style={[s.tile, { backgroundColor: v.bg ?? CC.teal }]}>
         {v.media ? <MoodThumb uri={v.media.url} kind={v.media.kind} /> : null}
-        {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: R.sm, padding: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
-        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: fg, fontWeight: '700', fontSize: 17 }} numberOfLines={5}>{v.text}</Text>}
-        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: fg, fontWeight: '700', fontSize: 12, flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: fg, fontSize: 10, fontWeight: '700' }}>{left}h · {audienceName(v.audience)}</Text></View>
+        {v.pending ? <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: R.sm, padding: vsp(6) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(11) }}>{v.failed ? `Failed · ${v.failed}` : v.progress ? `Uploading ${Math.round(v.progress * 100)}%` : 'Waiting to post…'}</Text></View> : null}
+        {v.media ? (v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13), position: 'absolute', left: 10, right: 10, bottom: 40, textShadowColor: '#000', textShadowRadius: 6 }} numberOfLines={2}>{v.text}</Text> : null) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={70} /> : <Text style={{ color: fg, fontWeight: '700', fontSize: vfs(17) }} numberOfLines={5}>{v.text}</Text>}
+        <View style={{ position: 'absolute', left: 10, bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}><CAvatar name={by.name} h={by.hue} size={24} /><Text style={{ color: fg, fontWeight: '700', fontSize: vfs(12), flex: 1 }} numberOfLines={1}>{by.name}</Text><Text style={{ color: fg, fontSize: vfs(10), fontWeight: '700' }}>{left}h · {audienceName(v.audience)}</Text></View>
       </View>
     </Pressable>
   );
@@ -215,7 +216,7 @@ export function StatusCompose({ navigation }: any) {
         <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")} maxLength={300} />
       </>) : (<>
       {kind === 'text' ? <TalkCardButton onText={t => setText(x => (x ? x + ' ' : '') + t)} /> : null}
-      <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || (simple ? $t("app.chat.screens.People.type_something", "Type something") : 'Type your Vibe…')}</Text>}</View></Mo>
+      <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: vfs(24), textAlign: 'center' }}>{text || (simple ? $t("app.chat.screens.People.type_something", "Type something") : 'Type your Vibe…')}</Text>}</View></Mo>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.md }}>{BGS.map(b => <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: bg === b }} onPress={() => setBg(b)} accessibilityLabel={`${$t("app.lib.colourName.background", "Background colour")}: ${colourName(b)}`} hitSlop={4} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
       {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={simple ? $t("app.chat.screens.People.type_something", "Type something") : $t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{BUBBLE_CATEGORIES.map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -229,7 +230,7 @@ export function StatusCompose({ navigation }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>{picker === 'only' ? 'Only these people see it' : 'Hide this Mood from'}</Text>
         {squad.length ? squad.map(f => { const list = picker === 'only' ? pickedIds : hideIds; const on = list.includes(f.id); const set = picker === 'only' ? setPickedIds : setHideIds;
           return <Pressable key={f.id} onPress={() => set(on ? list.filter(x => x !== f.id) : [...list, f.id])} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: S.sm }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-            <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{f.name}</Text>
+            <CAvatar name={f.name} h={f.hue ?? 190} size={32} /><Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{f.name}</Text>
             <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: on ? CC.teal : CC.line, backgroundColor: on ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View>
           </Pressable>; }) : <Text style={ct.small}>{$t("app.chat.screens.People.add_friends_to_your_squad_first", "Add friends to your Squad first.")}</Text>}
         <CBtn small kind="ghost" title={$t("app.chat.screens.People.done", "Done")} style={{ marginTop: S.sm }} onPress={() => setPicker(null)} />
@@ -339,7 +340,7 @@ export function TownRoom({ route, navigation }: any) {
       {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
-        <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
+        <Pressable accessibilityRole="button" key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}><CAvatar name={by.name} h={by.hue} size={34} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{by.name} <Text style={ct.small}>{when(m.at)}</Text></Text><Text style={{ fontWeight: '500', marginTop: 2, color: CC.ink }}>{m.text}</Text></View><ReportFlag id={`hoodmsg:${m.id}`} mine={typeof m.from === 'string'} /></View></Pressable>); })}
       {!msgs.length ? <Text style={ct.small}>{$t("app.chat.screens.People.no_messages_in_this_channel_yet", "No messages in this channel yet.")}</Text> : null}
       {t.role && perms?.canPost === false ? <Text style={[ct.small, { marginTop: 10 }]}>{$t('app.chat.screens.People.only_picked_post', 'Only the admins and people they pick can post here.')}</Text> : t.role ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={`Message #${t.channels.find(c => c.id === ch)?.name ?? ''}`} value={txt} onChangeText={setTxt} /></View><CBtn title={$t("app.chat.screens.People.send", "Send")} icon="send" style={{ height: 50 }} onPress={() => ch && txt.trim() && chat.townSend(id, ch, txt.trim()).then(() => setTxt('')).catch(e => show(e.message, true))} /></View> : null}
@@ -402,7 +403,7 @@ function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: bool
     <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.People.join_requests", "Join requests ·")} {rows.length}</Text>
     {rows.map(r => <View key={r.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: S.sm, borderTopWidth: 1, borderTopColor: CC.line }}>
       <CAvatar name={r.user.name} h={r.user.hue ?? 190} size={34} />
-      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 15 }]} numberOfLines={1}>{r.user.name}</Text><Text style={ct.small} numberOfLines={2}>{r.note || r.user.handle}</Text></View>
+      <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{r.user.name}</Text><Text style={ct.small} numberOfLines={2}>{r.note || r.user.handle}</Text></View>
       <CBtn small title={$t("app.chat.screens.People.approve", "Approve")} onPress={() => decide(r.user.id, 'approve')} /><CBtn small kind="ghost" title={$t("app.chat.screens.People.decline", "Decline")} onPress={() => decide(r.user.id, 'reject')} />
     </View>)}
   </CCard>);
@@ -424,7 +425,7 @@ function HoodMembers({ tid, myRole, show, perms, reloadPerms }: { tid: string; m
         <View key={m.user.id} style={{ paddingVertical: S.sm, borderTopWidth: 1, borderTopColor: CC.line, marginTop: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <CAvatar name={m.user.name} h={m.user.hue ?? 190} size={34} />
-            <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: 14 }]} numberOfLines={1}>{m.user.name}{m.me ? ' (you)' : ''}</Text><Text style={ct.small}>{m.user.handle} · {m.role}</Text></View>
+            <View style={{ flex: 1 }}><Text style={[ct.h3, { fontSize: vfs(14) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.user.name}{m.me ? ' (you)' : ''}</Text><Text style={ct.small}>{m.user.handle} · {m.role}</Text></View>
             {m.role === 'owner' ? <ChatIcon name="crown" size={16} color="#C98A00" /> : null}
             <HoodBadges tid={tid} uid={m.user.id} />
           </View>
@@ -438,17 +439,17 @@ function HoodMembers({ tid, myRole, show, perms, reloadPerms }: { tid: string; m
         </View>); }) : null}
       {open && data?.nextOffset ? <CBtn small kind="ghost" title={$t("app.chat.screens.People.more_members", "More members")} style={{ marginTop: S.sm }} onPress={() => load(data.nextOffset!)} /> : null}
       {open && mine >= 1 && bans.length ? <View style={{ marginTop: S.md }}><Text style={[ct.tiny, { marginBottom: S.xs }]}>{$t("app.chat.screens.People.banned", "BANNED ·")} {bans.length}</Text>
-        {bans.map(b => <View key={b.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-          <Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{b.user.name} <Text style={ct.small}>{b.reason}</Text></Text>
+        {bans.map(b => <View key={b.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(6) }}>
+          <Text style={[ct.h3, { flex: 1, fontSize: vfs(14) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{b.user.name} <Text style={ct.small}>{b.reason}</Text></Text>
           <CBtn small kind="ghost" title={$t("app.chat.screens.People.unban", "Unban")} onPress={() => call('DELETE', `/towns/${tid}/bans/${b.user.id}`).then(() => { show('Unbanned — they can join again'); loadBans(); }).catch(e => show(e.message, true))} /></View>)}</View> : null}
     </CCard>
   );
 }
 const make_s = () => StyleSheet.create({
   mini: { width: 36, height: 36, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
-  card: { borderRadius: 30, padding: 22, alignItems: 'center' }, qr: { marginTop: S.lg, padding: 14, backgroundColor: '#fff', borderRadius: R.lg },
-  tile: { height: 200, borderRadius: R.lg, padding: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  preview: { height: 240, borderRadius: 26, alignItems: 'center', justifyContent: 'center', padding: 20 },
+  card: { borderRadius: 30, padding: vsp(22), alignItems: 'center' }, qr: { marginTop: S.lg, padding: vsp(14), backgroundColor: '#fff', borderRadius: R.lg },
+  tile: { height: 200, borderRadius: R.lg, padding: vsp(14), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  preview: { height: 240, borderRadius: 26, alignItems: 'center', justifyContent: 'center', padding: vsp(20) },
   moji: { padding: S.xs, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', backgroundColor: CC.surface },
   townIcon: { width: 50, height: 50, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
 });

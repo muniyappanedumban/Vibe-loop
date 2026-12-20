@@ -1,6 +1,7 @@
 // RAJI Duet controls for a 1:1 Hush chat (owner 13 Dec, behind features.rji + rjiTools + rjiDuet, all OFF by default).
 // DuetToggle sits in the chat's settings; DuetAsk sits above the message box and shows only once both people turned Duet on.
 // RAJI never reads the chat: only the question typed here is sent, and the answer goes into the chat only when I tap Post.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { Text, View } from 'react-native';
@@ -43,7 +44,7 @@ export function DuetAsk({ c, post }: { c: { id: string; group?: boolean }; post:
     call<{ available: boolean; text: string | null; note: string | null }>('POST', `${path(c.id)}/ask`, { q: asked })
       .then(r => (r.available && r.text ? setAns({ q: asked, text: r.text }) : setNote(r.note ?? 'RAJI could not answer right now.'))).catch(e => setNote(e?.message ?? 'RAJI could not answer right now.')).finally(() => setBusy(false)); };
   const send = () => { if (!ans) return; setBusy(true); post(duetPost(ans.q, ans.text)).then(() => { setAns(null); setQ(''); setOpen(false); }).catch(e => setNote(e?.message ?? 'Not sent')).finally(() => setBusy(false)); };
-  return <View style={{ borderWidth: 1, borderColor: k.line, borderRadius: 16, padding: 10, marginBottom: 6, gap: 6 }}>
+  return <View style={{ borderWidth: 1, borderColor: k.line, borderRadius: 16, padding: vsp(10), marginBottom: 6, gap: 6 }}>
     <Text style={[ct.tiny, { color: k.soft }]}>{c.group ? "RAJI" : "RAJI DUET"}</Text>
     <CInput label="Ask RAJI" value={q} onChangeText={setQ} maxLength={DUET_Q_MAX} multiline placeholder={c.group ? $t("app.chat.Duet.group_ph", "Type a question for the group") : "Type a question for both of you"} />
     <Text style={[ct.small, { color: k.soft }]}>{DUET_PRIVACY}</Text>

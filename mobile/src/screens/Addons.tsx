@@ -1,3 +1,5 @@
+import { vfs, vsp } from '../theme/tokens';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { niceDay } from '../lib/niceDay';
 import { ModuleLinks } from './LoopPosts';
 import { noGreen, skyTint } from '../theme/skylineTheme';
@@ -38,7 +40,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Addons.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const addon = (path: string) => { const a = (useConfig.getState().cfg as any).addons; const [m, k] = path.split('.'); return a?.[m]?.[k] !== false; };
 const extra = (e: { route: string; flag?: string }) => { const c = useConfig.getState().cfg as any; return extraShown(e, c.addons, c.features); };
 const money = (minor: number, cur: string) => `${cur === 'INR' ? '₹' : cur + ' '}${(minor / 100).toFixed(2)}`;
@@ -167,10 +169,10 @@ function PactsScreen({ route }: any) {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
-      {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+      {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(8) }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
         <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.text}</Text>
-        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")}><Text style={{ color: C.inkSoft, fontSize: 18 }}>×</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => act(p, { remove: i.id })} accessibilityLabel={$t("app.screens.Addons.remove_item", "Remove item")}><Text style={{ color: C.inkSoft, fontSize: vfs(18) }}>×</Text></Pressable>
       </Pressable>)}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
         <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>

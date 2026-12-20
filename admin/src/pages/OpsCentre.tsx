@@ -2,6 +2,7 @@
    Compliance (EM-02-029, /admin/compliance/overview) · Vibe Pulse (EM-22, /admin/pulse/overview) ·
    Creator desk (EM-02-019, /admin/creators) · Hood management (EM-02-020, /admin/towns/{id} + rules/remove/transfer).
    Each tab handles loading / error / empty through Gate; actions confirm and ask for a reason. */
+import { noted } from '../noted';
 import { HoodSponsors } from './OldWishes';
 import { ask } from '../Ask';
 import { useState } from 'react';
@@ -37,7 +38,7 @@ function LegalRulesCard() {
   const flip = async (k: string, v: boolean) => {
     const reason = v ? '' : (await ask(`Why turn off "${k}"? (10+ characters)`)) ?? '';
     if (!v && reason.trim().length < 10) return;
-    try { await api('/admin/legal/rules', { method: 'PUT', body: { rules: { [k]: v }, reason } }); setMsg('Saved.'); r.reload?.(); }
+    try { await api('/admin/legal/rules', { method: 'PUT', body: { rules: { [k]: v }, reason } }); setMsg('Saved successfully.'); r.reload?.(); }
     catch (e: any) { setMsg(String(e?.message ?? e)); }
   };
   const add = async () => {
@@ -138,8 +139,8 @@ const at = (x: number | null) => x ? new Date(x).toLocaleString('en-IN', { timeZ
 /** Every automatic job in one list (backend/app/job_control.py; switch jobsDesk, OFF). What protects people, the law or money can't be switched off. */
 function AutoJobs() {
   const { Card, Gate, Pill } = KIT; const r = useApi<{ on: boolean; items: Job[] }>('/admin/auto-jobs'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const act = async (j: Job, what: 'on' | 'off' | 'run') => { const reason = await ask(`${what === 'run' ? 'Run now' : what === 'on' ? 'Switch on' : 'Switch off'}: ${j.name}. Why? (kept in the audit log)`); if (!reason || reason.trim().length < 3) return; const b = reason.trim().slice(0, 300);
-    setBusy(true); try { await (what === 'run' ? api(`/admin/auto-jobs/${j.id}/run`, { method: 'POST', body: { reason: b } }) : api(`/admin/auto-jobs/${j.id}`, { method: 'PUT', body: { on: what === 'on', reason: b } })); setMsg(what === 'run' ? `${j.name}: starts within 10 seconds` : 'Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const act = async (j: Job, what: 'on' | 'off' | 'run') => { const reason = await (what === 'run' ? ask : noted)(`${what === 'run' ? 'Run now' : what === 'on' ? 'Switch on' : 'Switch off'}: ${j.name}. Why? (kept in the audit log)`); if (!reason || reason.trim().length < 3) return; const b = reason.trim().slice(0, 300);
+    setBusy(true); try { await (what === 'run' ? api(`/admin/auto-jobs/${j.id}/run`, { method: 'POST', body: { reason: b } }) : api(`/admin/auto-jobs/${j.id}`, { method: 'PUT', body: { on: what === 'on', reason: b } })); setMsg(what === 'run' ? `${j.name}: starts within 10 seconds` : 'Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Automatic jobs" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (jobsDesk)'}</Pill>}><Gate rs={[r]}>{() => <>
     <p className="small muted">A job that is off keeps its work and goes on when you switch it on again.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl stack"><thead><tr><th>Job</th><th>Last sign of life</th><th>Last fault</th><th>State</th><th /></tr></thead><tbody>{r.data!.items.map(j => <tr key={j.id}>
@@ -156,7 +157,7 @@ type CampaignRules = { review: boolean; maxOpen: number; ratingDays: number; num
 function BrandCampaigns() {
   const { Card, Pill } = KIT; const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const r = useApi<Campaign[]>(`/admin/briefs${status ? `?status=${status}` : ''}`); const rules = useApi<CampaignRules>('/admin/briefs/settings'); const v = f ?? rules.data;
-  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved'); setF(null); r.reload(); rules.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved successfully.'); setF(null); r.reload(); rules.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const act = async (c: Campaign, what: 'allow' | 'refuse' | 'remove') => { const reason = await ask(`${what === 'allow' ? 'Allow' : what === 'refuse' ? 'Refuse' : 'Remove'} “${c.title}”. Why?${what === 'allow' ? ' (kept in the audit log)' : ' The brand reads this.'}`); if (!reason || reason.trim().length < 5) return;
     run(() => api(`/admin/briefs/${c.id}/${what}`, { method: 'POST', body: { reason: reason.trim().slice(0, 300) } })); };
   const saveRules = async () => { const reason = await ask('Why this change? (kept in the audit log)'); if (!v || !reason || reason.trim().length < 5) return;

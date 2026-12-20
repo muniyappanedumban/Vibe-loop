@@ -135,7 +135,7 @@ def seen_csv(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     d = seen(pid, 0, 1, a, db); f = io.StringIO(); w = csv.writer(f); w.writerow(["Part", "Name", "Views", "People"])
     w.writerow(["All", "", d["views"], d["people"]])
     w.writerow(["Swiped", "", d["swipes"], d["swiped"]]); w.writerow(["Installed after a tap", "", "", d["installedAfter"]])
-    w.writerow(["Stayed after a tap", "", "", d["visited"]]); w.writerow(["Business account within 7 days of a tap", "", "", d["businessAfter"]]); w.writerow(["Website taps", "", d["siteTaps"], ""]); w.writerow(["Website sign-ups after a tap", "", d["siteSignups"], ""])
+    w.writerow(["Stayed after a tap", "", "", d["visited"]]); w.writerow(["Business account within 7 days of a tap", "", "", d["businessAfter"]]); w.writerow(["Website views", "", d["siteViews"], ""]); w.writerow(["Website taps", "", d["siteTaps"], ""]); w.writerow(["Website sign-ups after a tap", "", d["siteSignups"], ""])
     for part, key in (("Place", "byPlace"), ("Device", "byPlatform"), ("Zone", "byZone"), ("State", "byState"), ("District", "byDistrict")):
         for x in d[key]: w.writerow([part, csv_safe(x["name"] or "Not known"), x["views"], x["people"]])
     for x in d["perDay"]: w.writerow(["Day", x["day"], x["views"], x["people"]])

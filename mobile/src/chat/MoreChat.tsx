@@ -1,4 +1,5 @@
 // Owner 16 Dec ("OK all", the 16 parts page): four more chat parts, each behind its own switch (OFF) and each person's own off. Server: more_chat.py; plain rules: lib/moreParts.ts.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
@@ -54,14 +55,14 @@ export function AllFiles({ navigation }: any) {
       return <Pressable key={x.id} onPress={() => show1(x)} onLongPress={() => setPick(p => p ?? [x.id])} accessibilityRole={pick ? 'checkbox' : 'imagebutton'} accessibilityState={pick ? { checked: !!got } : undefined} accessibilityLabel={`${vid ? $t('app.chat.MoreChat.a_video', 'Video') : $t('app.chat.MoreChat.a_photo', 'Photo')}, ${x.chat}, ${when(x.at)}`}
         style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: CC.tealSoft }}>
         {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A1D2B' }}><ChatIcon name="video" size={26} color="#fff" /></View> : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
-        {a.size ? <Text style={{ position: 'absolute', left: 5, bottom: 5, color: '#fff', backgroundColor: 'rgba(0,0,0,.62)', borderRadius: 7, overflow: 'hidden', paddingHorizontal: 6, paddingVertical: 1, fontSize: 11, fontWeight: '700' }}>{sizeText(a.size)}</Text> : null}
+        {a.size ? <Text style={{ position: 'absolute', left: 5, bottom: 5, color: '#fff', backgroundColor: 'rgba(0,0,0,.62)', borderRadius: 7, overflow: 'hidden', paddingHorizontal: vsp(6), paddingVertical: vsp(1), fontSize: vfs(11), fontWeight: '700' }}>{sizeText(a.size)}</Text> : null}
         {pick ? <View style={{ position: 'absolute', right: 5, top: 5, width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#fff', backgroundColor: got ? CC.teal : 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }}>{got ? <ChatIcon name="check" size={14} color="#fff" /> : null}</View> : null}</Pressable>; })}</View>
       : items?.length ? <CCard>{items.map(x => <CRow key={x.id} icon={kind === 'links' ? 'link' : 'folder'} title={(x.links?.[0] ?? x.attachment?.name ?? $t('app.chat.MoreChat.a_file', 'File')).replace(/^https?:\/\//, '')} sub={[x.chat, sizeText(x.attachment?.size), when(x.at)].filter(Boolean).join(' · ')}
         right={pick ? <CToggle value={pick.includes(x.id)} onChange={() => tap(x)} label={$t('app.chat.MoreChat.choose', 'Choose')} /> : undefined} onPress={() => show1(x)} />)}</CCard> : null}
     {items && !items.length && !err ? <Text style={[ct.small, { marginTop: 10 }]}>{q ? $t('app.chat.MoreChat.nothing_found', 'Nothing found.') : $t('app.chat.MoreChat.nothing', 'Nothing here yet.')}</Text> : null}
     <Text style={[ct.small, { marginTop: 16 }]}>{$t('app.chat.MoreChat.not_here', 'Locked chats, photos that open once and end-to-end encrypted messages are not shown here.')}</Text>
   </CScreen>
-    {pick?.length ? <View style={{ padding: 14, backgroundColor: CC.surface, borderTopWidth: 1, borderColor: CC.line, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[ct.h3, { flex: 1 }]} accessibilityLiveRegion="polite">{[String(pick.length), sizeText(sumSize(items ?? [], pick))].filter(Boolean).join(' · ')}</Text>
+    {pick?.length ? <View style={{ padding: vsp(14), backgroundColor: CC.surface, borderTopWidth: 1, borderColor: CC.line, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[ct.h3, { flex: 1 }]} accessibilityLiveRegion="polite">{[String(pick.length), sizeText(sumSize(items ?? [], pick))].filter(Boolean).join(' · ')}</Text>
       <CBtn small icon="trash" title={$t('app.chat.MoreChat.delete_for_me', 'Delete for me')} disabled={busy} onPress={drop} /></View> : null}
     {viewer}{toast}</View>;
 }
@@ -76,7 +77,7 @@ export function PrivateRow({ c, show }: { c: Conv; show: Show }) {
 }
 export function PrivateNote({ c }: { c: Conv }) {
   if (!keptPrivate(c)) return null;
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.tealSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 10 }}><ChatIcon name="shield" size={17} color={CC.teal} />
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.tealSoft, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(9), marginBottom: 10 }}><ChatIcon name="shield" size={17} color={CC.teal} />
     <Text style={[ct.small, { flex: 1, color: CC.ink }]}>{$t('app.chat.MoreChat.private_note', 'This chat is kept private. LoopVib can’t stop someone from taking a photo of the screen.')}</Text></View>;
 }
 
@@ -88,7 +89,7 @@ export function MessageKeyCard({ show }: { show: Show }) {
   const act = (m: 'PUT' | 'DELETE', said: string) => { if (busy) return; setBusy(true); call<{ code: string | null }>(m, '/me/message-key').then(r => { setCode(r.code); show(said); }).catch((e: any) => show(e.message, true)).finally(() => setBusy(false)); };
   return <CCard style={{ marginBottom: 12 }}>
     <CRow icon="key" title={$t('app.chat.MoreChat.key', 'Key for first messages')} sub={$t('app.chat.MoreChat.key_sub', 'A stranger needs your 4 digits before a first message. Friends and people you follow never need them.')} right={<CToggle value={!!code} onChange={x => act(x ? 'PUT' : 'DELETE', x ? $t('app.chat.MoreChat.key_on', 'Your key is ready') : $t('app.chat.MoreChat.key_off', 'Nobody needs a key now'))} label={$t('app.chat.MoreChat.key', 'Key for first messages')} />} />
-    {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}><Text accessibilityLabel={code.split('').join(' ')} style={{ fontSize: 30, letterSpacing: 8, fontWeight: '700', color: CC.ink, flex: 1 }}>{code}</Text>
+    {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}><Text accessibilityLabel={code.split('').join(' ')} style={{ fontSize: vfs(30), letterSpacing: 8, fontWeight: '700', color: CC.ink, flex: 1 }}>{code}</Text>
       <CBtn small kind="ghost" title={$t('app.chat.MoreChat.new_key', 'New key')} disabled={busy} onPress={() => act('PUT', $t('app.chat.MoreChat.new_key_done', 'New key. People you already talk to stay.'))} /></View> : null}
     {code ? <Text style={ct.small}>{$t('app.chat.MoreChat.key_tell', 'Give it with your @ID to people you want to hear from. After a few wrong keys a person has to wait a day.')}</Text> : null}</CCard>;
 }
@@ -100,10 +101,10 @@ export function KeyHost() {
   if (!uid) return null;
   const end = (ok: boolean) => { useKeyAsk.setState({ uid: null, done: null }); done?.(ok); };
   const go = () => { if (busy || v.length !== 4) return; setBusy(true); setErr(''); call('POST', `/people/${encodeURIComponent(uid)}/message-key`, { code: v }).then(() => end(true)).catch((e: any) => { setErr(e.message); setV(''); }).finally(() => setBusy(false)); };
-  return <MoModal transparent animationType="fade" visible onRequestClose={() => end(false)}><View style={{ flex: 1, backgroundColor: 'rgba(8,10,20,.6)', justifyContent: 'center', padding: 22 }}>
+  return <MoModal transparent animationType="fade" visible onRequestClose={() => end(false)}><View style={{ flex: 1, backgroundColor: 'rgba(8,10,20,.6)', justifyContent: 'center', padding: vsp(22) }}>
     <CCard style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}><Text style={ct.h3} accessibilityRole="header">{$t('app.chat.MoreChat.ask_key', 'This person asks for a key')}</Text>
       <Text style={[ct.small, { marginVertical: 8 }]}>{$t('app.chat.MoreChat.ask_key_sub', 'Type the 4 digits they gave you. You need them only once.')}</Text>
-      <CInput value={v} onChangeText={t => setV(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} onSubmitEditing={go} accessibilityLabel={$t('app.chat.MoreChat.four_digits', '4 digits')} placeholder="0000" style={{ textAlign: 'center', fontSize: 26, letterSpacing: 10 }} />
+      <CInput value={v} onChangeText={t => setV(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} onSubmitEditing={go} accessibilityLabel={$t('app.chat.MoreChat.four_digits', '4 digits')} placeholder="0000" style={{ textAlign: 'center', fontSize: vfs(26), letterSpacing: 10 }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginBottom: 8 }]} accessibilityLiveRegion="polite">{err}</Text> : null}
       <CBtn title={$t('app.chat.MoreChat.go_on', 'Go on')} disabled={busy || v.length !== 4} onPress={go} /><CBtn kind="ghost" title={$t('app.chat.MoreChat.close', 'Close')} onPress={() => end(false)} style={{ marginTop: 8 }} /></CCard></View></MoModal>;
 }
@@ -131,8 +132,8 @@ export function ListenBar({ c, show }: { c: Conv; show: Show }) {
     {hear && now?.url ? <Sound url={now.url} v={v} skew={skew} onOver={() => act('next', { song: v.i })} /> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       {now?.coverUrl ? <Image source={{ uri: absUrl(now.coverUrl) }} style={{ width: 46, height: 46, borderRadius: 12 }} /> : <View style={{ width: 46, height: 46, borderRadius: 12, backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" size={22} color={CC.teal} /></View>}
-      <Pressable style={{ flex: 1, minHeight: 44, justifyContent: 'center' }} onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }}><Text style={ct.h3} numberOfLines={1}>{now?.title ?? $t('app.chat.MoreChat.song_gone', 'This song is no longer here')}</Text>
-        <Text style={ct.small} numberOfLines={1}>{names ? $t('app.chat.MoreChat.listening', '{names} listening').replace('{names}', names) : $t('app.chat.MoreChat.together', 'Listen together')}</Text></Pressable>
+      <Pressable style={{ flex: 1, minHeight: 44, justifyContent: 'center' }} onPress={() => setMore(!more)} accessibilityRole="button" accessibilityState={{ expanded: more }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{now?.title ?? $t('app.chat.MoreChat.song_gone', 'This song is no longer here')}</Text>
+        <Text style={ct.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{names ? $t('app.chat.MoreChat.listening', '{names} listening').replace('{names}', names) : $t('app.chat.MoreChat.together', 'Listen together')}</Text></Pressable>
       {hear ? <><CIconBtn size={44} name={v.playing ? 'pause' : 'play'} label={v.playing ? $t('app.chat.MoreChat.pause', 'Pause for everyone') : $t('app.chat.MoreChat.play', 'Play for everyone')} onPress={() => act(v.playing ? 'pause' : 'play')} /><CIconBtn size={44} name="forward" label={$t('app.chat.MoreChat.next', 'Next song')} onPress={() => act('next', { song: v.i })} /></>
         : <CBtn small title={$t('app.chat.MoreChat.join', 'Join')} onPress={() => act('join').then(r => { if (r) setHear(true); })} />}</View>
     {more ? <View style={{ marginTop: 8 }}>{v.items?.map((x, n) => <CRow key={`${x.id}${n}`} icon={n === v.i ? 'play' : 'speaker'} title={x.title ?? $t('app.chat.MoreChat.song_gone', 'This song is no longer here')} sub={x.artist ?? undefined} right={x.by && n !== v.i ? <CIconBtn size={44} name="close" label={$t('app.chat.MoreChat.take_out', 'Take this song out')} onPress={() => act('remove', { song: n })} /> : undefined} />)}

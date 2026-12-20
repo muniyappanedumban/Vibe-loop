@@ -11,6 +11,8 @@ paths = [
   '''backend/tests/test_v3\.py''',
   # Fake API keys in two connector tests ("test-key-1234567890", "kid_1", "s3cret"): never real credentials.
   '''backend/tests/test_onetap_partner\.py''',
+  # A fake MSG91 key in an older version of a masking test (since replaced by a FAKE constant): never a real credential.
+  '''backend/tests/test_audit20_vl3\.py''',
   '''backend/tests/test_connect_custom\.py''',
   # Fake idempotency keys ('pay_fedcba9876543210') in the checkout state-machine tests (task/checkout-logic-dendo-80).
   '''mobile/test/checkout\.test\.ts''',

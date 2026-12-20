@@ -1,4 +1,6 @@
+import { vfs, vsp } from '../theme/tokens';
 import { adButtonArt } from '../lib/adButton';
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { Seals } from './Seals';
@@ -59,7 +61,8 @@ const event = (ad: Ad, type: AdEvent) => { used.add(ad); if (ad.campaignId) sent
 const FRESH_MS = 50 * 60_000;
 
 /** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
-export function useAd(place: Place) {
+/** near: the post shown just before the ad; the server reads its topic so a business's "never next to" topics are kept (ads_reach). */
+export function useAd(place: Place, near?: string) {
   const on = useMoney('ads', null); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null); const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!ad) return; const at = Date.now();
@@ -69,9 +72,9 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${near ? `&near=${encodeURIComponent(near)}` : ''}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
-  }, [on, mod, place, again]);
+  }, [on, mod, place, again, near]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
 }
 
@@ -138,18 +141,18 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   const [pick, setPick] = useState(false);   // owner 15 Dec: pick one of nine reasons; staff see it in the moderation desk
   const report = (code: string, words: string) => { setNo(null); setPick(false); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, `Ad report: ${words}`, setReported, setNo, code); };
   const close = () => { if (ad.campaignId && (ad as any).token) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type: 'close', token: (ad as any).token }).catch(() => {}); setOpen(null); onHide(); };   // not a click, not "not interested"
-  const reasons = (ink: string) => pick && reported === 'idle' ? AD_REPORT_REASONS.map(([k, w]) => <Pressable key={k} onPress={() => report(k, w)} style={[st.row, { paddingLeft: 40 }]} accessibilityRole="button"><Text style={[st.rowT, { color: ink }]}>{$t(`app.components.Sponsored.report_${k}`, w)}</Text></Pressable>) : null;
+  const reasons = (ink: string) => pick && reported === 'idle' ? AD_REPORT_REASONS.map(([k, w]) => <Pressable key={k} onPress={() => report(k, w)} style={[st.row, { paddingLeft: vsp(40) }]} accessibilityRole="button"><Text style={[st.rowT, { color: ink }]}>{$t(`app.components.Sponsored.report_${k}`, w)}</Text></Pressable>) : null;
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
     <View style={{ borderTopWidth: 1, borderBottomWidth: 1, borderColor: K.line, backgroundColor: K.bg }}>
-      {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
-      {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+      {open === 'why' ? <View style={{ paddingHorizontal: vsp(12) }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
+      {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: vsp(12) }]}>{why ?? 'Loading…'}</Text> : (<>
         <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
         <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
         <Pressable onPress={close} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.close_ad", "Close for now")}</Text></Pressable>
         <Pressable onPress={() => setPick(x => !x)} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>{reasons(K.ink)}
-        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
+        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: vsp(12) }]}>{no}</Text> : null}
       </>)}
     </View>) : null;
   return (
@@ -157,13 +160,13 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
       <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>
       {open ? (
         <View style={[st.menu, dark && { backgroundColor: 'rgba(14,24,56,.92)', borderColor: 'transparent' }]}>
-          {open === 'why' ? <View style={{ paddingHorizontal: 12 }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
-          {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
+          {open === 'why' ? <View style={{ paddingHorizontal: vsp(12) }}><MomentArt motionKey="both.moment_adsloc_35" size={28} /></View> : null}
+          {open === 'why' ? <Text style={[T.small, { color: fg, padding: vsp(12) }]}>{why ?? 'Loading…'}</Text> : (<>
             <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
             <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
             <Pressable onPress={close} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.close_ad", "Close for now")}</Text></Pressable>
         <Pressable onPress={() => setPick(x => !x)} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>{reasons(fg)}
-        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
+        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: vsp(12) }]}>{no}</Text> : null}
           </>)}
         </View>) : null}
     </View>
@@ -171,11 +174,11 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 }
 
 /** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
-export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' | 'settings' }) {
+export function SponsoredCard({ place, near }: { place: 'feed' | 'explore' | 'search' | 'settings'; near?: string }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
   const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
-  const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
+  const ad0 = useAd(place, near); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   const fold = useLeave('both.moment_adsloc_36'); const away = () => { fold.leave('ad', () => setGone(true)); };
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
@@ -184,17 +187,17 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
   const clip = abs(adMedia(ad, 'video')?.url); const img = abs(cover?.url ?? ad.mediaUrl); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
     <View ref={ev.box} collapsable={false}><Leaving going={fold.going.has('ad')}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: vsp(12) }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
         <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Fx on={moLabel} kind="shimmer"><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Fx></View>
         <AdMenu ad={ad} place={place} onHide={away} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={away} part="panel" state={menu} />
       {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /></Ev> : null}
-      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
-      <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
-        {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
-        {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
+      {snd ? <View style={{ paddingHorizontal: vsp(12) }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
+      <View style={[{ padding: vsp(12) }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
+        {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: vfs(20) }]}>{ad.title}</Text> : null}
+        {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: vfs(15) }]}>{ad.body}</Text> : null}
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
         {cards && (cr as any)?.event && (cr as any).id ? <AdEventJoin id={(cr as any).id} /> : null}
         {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
@@ -218,11 +221,11 @@ export function SponsoredPage({ ad, place, height, onHide, onDone, active = true
       {pages ? null : <View pointerEvents="none" style={st.scrim} />}
       <View style={{ position: 'absolute', top: 56, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={[st.logo, { backgroundColor: 'rgba(255,255,255,.15)' }]}><Icon name="shop" size={16} color="#fff" /></View>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: vfs(11), letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
         <AdMenu ad={ad} place={place} onHide={onHide} dark />
       </View>
-      <View style={{ padding: 20, paddingBottom: 120, gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
-        {ad.title ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{ad.title}</Text> : null}
+      <View style={{ padding: vsp(20), paddingBottom: vsp(120), gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
+        {ad.title ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{ad.title}</Text> : null}
         {ad.body ? <Text style={{ color: 'rgba(255,255,255,.9)' }}>{ad.body}</Text> : null}
         {go ? <Btn small title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={go.press} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={{ color: 'rgba(255,255,255,.9)' }}>{go.under}</Text> : null}
@@ -246,20 +249,20 @@ function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; heig
     <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; go(x < 120); }}
       accessibilityRole="button" accessibilityLabel={`${word}. ${$t("app.components.Sponsored.next_page", "Next page")}`} accessibilityActions={[{ name: 'previous', label: $t("app.components.Sponsored.previous_page", "Previous page") }]} onAccessibilityAction={() => go(true)} />
     <View pointerEvents="none" style={{ position: 'absolute', top: 44, left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
-    {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 18, textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
+    {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: vfs(18), textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
   </View>;
 }
 
 /** Text-ad templates (server TEXT_STYLES; same names as the Ads Manager website). */
 export const TEXT_LOOK: Record<string, { bg: string; fg: string; bar?: string }> = {
   classic: { bg: C.bg, fg: C.ink }, bold: { bg: '#111111', fg: '#ffffff' }, spotlight: { bg: '#6D28D9', fg: '#ffffff' }, minimal: { bg: 'transparent', fg: C.ink },
-  announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, bar: '#059669' }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
+  announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, get bar() { return noGreen('#059669'); } }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
 };
 const st = liveSheet(() => StyleSheet.create({
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, height: 120, backgroundColor: 'rgba(0,0,0,.62)' },   // the label is readable on any picture
   logo: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
   menu: { position: 'absolute', right: 0, top: 26, width: 230, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, zIndex: 20, elevation: 8, shadowColor: '#0E1838', shadowOpacity: 0.15, shadowRadius: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, rowT: { fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: vsp(12), paddingVertical: vsp(11) }, rowT: { fontWeight: '700' },
 }));
 
 /** A Hush sponsored row (chat list, Moods, Channels): compact, in the Hush look, always labelled Sponsored with the
@@ -291,9 +294,9 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
 }
 const hst = liveSheet(() => StyleSheet.create({
   wrap: { borderWidth: 1, borderColor: CC.line, borderRadius: 14, marginVertical: 6, overflow: 'hidden', backgroundColor: CC.surface },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(10) },
   thumb: { width: 44, height: 44, borderRadius: 10 }, blank: { backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4, color: CC.inkSoft }, title: { fontWeight: '700', color: CC.ink }, body: { fontSize: 13, color: CC.inkSoft },
-  cta: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: CC.line }, ctaT: { fontWeight: '700', color: CC.ink, fontSize: 13 },
+  label: { fontSize: vfs(11), fontWeight: '700', letterSpacing: 0.4, color: CC.inkSoft }, title: { fontWeight: '700', color: CC.ink }, body: { fontSize: vfs(13), color: CC.inkSoft },
+  cta: { paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1, borderColor: CC.line }, ctaT: { fontWeight: '700', color: CC.ink, fontSize: vfs(13) },
 }));
 

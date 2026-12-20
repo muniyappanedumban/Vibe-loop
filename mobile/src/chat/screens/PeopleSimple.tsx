@@ -102,7 +102,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
         {body}</>} />
     </CScreen>
       {pal ? <View accessibilityViewIsModal style={{ position: 'absolute', left: 14, right: 14, bottom: 110 }}><CCard>
-        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{pal.name}</Text>
+        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{pal.name}</Text>
         {acts.map(([i, l, act]) => <CRow key={l} icon={i} title={l} onPress={() => { setMenu(null); act(); }} />)}
         <CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setMenu(null)} />
       </CCard></View> : null}

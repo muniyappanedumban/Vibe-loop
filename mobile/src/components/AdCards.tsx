@@ -1,4 +1,5 @@
 // The cards of a carousel ad, and the time and place of an event ad.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -15,14 +16,14 @@ const W = 248, GAP = 10;
 export function AdCards({ cards, on, file, click, onEnd }: { cards: AdCard[]; on: boolean; file: (u: string) => string | null; click: () => void; onEnd: () => void }) {
   const [at, setAt] = useState(0); const first = cards.findIndex(c => c.video);
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={W + GAP} decelerationRate="fast" scrollEventThrottle={64} style={{ flexGrow: 0 }}
-    contentContainerStyle={{ gap: GAP, paddingHorizontal: 12 }} onScroll={e => setAt(cardAt(e.nativeEvent.contentOffset.x, W + GAP, cards.length))}>
+    contentContainerStyle={{ gap: GAP, paddingHorizontal: vsp(12) }} onScroll={e => setAt(cardAt(e.nativeEvent.contentOffset.x, W + GAP, cards.length))}>
     {cards.map((c, i) => {
       const uri = file(c.url) ?? undefined; const name = c.title || `${$t("app.components.AdCards.card", "Card")} ${i + 1} / ${cards.length}`;
       const open = () => { if (c.link) { click(); Linking.openURL(c.link).catch(() => {}); } };
       return <View key={i} style={{ width: W, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: C.line, backgroundColor: C.surface }}>
         {c.video ? <VideoClip uri={uri!} h={W} localSound active={on && i === at} onEnd={i === first ? onEnd : undefined} />
           : <Pressable onPress={open} disabled={!c.link} accessibilityRole={c.link ? 'link' : 'image'} accessibilityLabel={name}><Image source={{ uri }} style={{ width: W, height: W }} resizeMode="cover" /></Pressable>}
-        {c.title || (c.video && c.link) ? <Pressable onPress={open} disabled={!c.link} accessibilityRole={c.link ? 'link' : 'text'} style={{ minHeight: 48, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {c.title || (c.video && c.link) ? <Pressable onPress={open} disabled={!c.link} accessibilityRole={c.link ? 'link' : 'text'} style={{ minHeight: 48, padding: vsp(10), flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.small, { flex: 1, color: C.ink, fontWeight: '700' }]} numberOfLines={2}>{c.title || $t("app.components.AdCards.open", "Open page")}</Text>{c.link ? <Icon name="link" size={16} color={C.violet} /> : null}</Pressable> : null}
       </View>;
     })}

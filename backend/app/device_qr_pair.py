@@ -27,7 +27,7 @@ from .security import current_sid, current_user, audit
 BASE["features"].setdefault("qrPair", False); META["qrPair"] = ("both", "vibeloop9", "security", [])
 # Owner 15 Dec: after the scan the phone shows a random 6-digit code that the computer must type (qrPairCode, OFF).
 BASE["features"].setdefault("qrPairCode", False); META["qrPairCode"] = ("both", "vibeloop2", "security", [])
-# Owner 15 Dec: LoopVib on a wide browser looks like WhatsApp Web (rail + list beside the open chat). App-only look, OFF.
+# Owner 15 Dec: LoopVib on a wide browser looks like a desktop chat app (rail + list beside the open chat). App-only look, OFF.
 BASE["features"].setdefault("webDesk", False); META["webDesk"] = ("both", "vibeloop2", "normal", [])
 CODE_TRIES = 5
 router = APIRouter()

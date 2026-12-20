@@ -72,7 +72,7 @@ test('Control Room menu and Ads Manager are grouped; the main button is fixed at
   for (const r of ['SpeakUp', 'Trust', 'Copyright', 'PrivacyDashboard', 'Accounts']) assert.match(hub, new RegExp(`keep\\('${r}'\\)`), r);
   assert.ok(isSafety('SettingsHub', 'help-safety') && isSafety('SettingsHub', 'settings'));
   const b = __RFS('src/screens/Business.tsx', 'utf8');
-  assert.match(b, /<\/Screen>\{a \? <FixedFooter><Btn title="New campaign"/);
+  assert.match(b, /<\/Screen>\{a \? <FixedFooter><CDock on="home" newLabel="New campaign" onNew=\{\(\) => navigation\.navigate\('BusinessCampaignNew'\)\}/);      // the C look (owner 19 Dec): the main button sits in the fixed dock
   assert.match(__RFS('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,1300}kb \? 10 : floats \? Math\.max\(ins\.bottom, 14\) \+ 66 \+ 28 : Math\.max\(ins\.bottom, 10\)/);
 });
 import { seeReduce } from '../src/lib/sectionsOpen';

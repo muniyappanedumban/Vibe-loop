@@ -1,3 +1,5 @@
+import { vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { OnMap } from '../../components/OnMap';
 import { SkyGlyph } from '../../components/SkyGlyph';
@@ -30,8 +32,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B13.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -106,7 +108,7 @@ export function CuriousQuestion({ route, navigation }: any) {
           onPress={() => run(() => call('POST', `/addons/b13/questions/${id}/answer`, { text: txt.trim() }).then(() => setTxt('')), 'Answer saved')} />
       </Card> : <Card style={{ marginTop: S.md }}><Empty text="Tap “Pick best” on the answer that helped you most — its author earns points." /></Card>}
       <CollapsibleSection screen="CuriousQuestion" id="answers" index={0} title={$t("app.screens.extras.B13.answers", "Answers")}><Card>
-        {(d.list ?? []).map(a => <View key={a.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        {(d.list ?? []).map(a => <View key={a.id} style={{ paddingVertical: vsp(10), borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[T.tiny, { flex: 1 }]}>{a.user?.name ?? 'Someone'}{a.mine ? ' (you)' : ''} · {ago(a.at)}</Text>
             {a.best ? <Tag label={$t("app.screens.extras.B13.best_answer", "BEST ANSWER")} color={C.money} bg={C.moneySoft} /> : null}
@@ -209,7 +211,7 @@ export function WanderListEdit({ route, navigation }: any) {
       <Field label={$t("app.screens.extras.B13.about_this_list_optional", "About this list (optional)")} value={f.blurb} onChangeText={v => setF({ ...f, blurb: v })} maxLength={300} multiline placeholder={$t("app.screens.extras.B13.best_done_on_foot_before_11am", "Best done on foot before 11am")} />
     </Card>
     <CollapsibleSection screen="WanderListEdit" id="stops" index={0} title={`Stops (${stops.length})`}><Card>
-      {stops.map((x, i) => <View key={`${i}-${x.name}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      {stops.map((x, i) => <View key={`${i}-${x.name}`} style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={T.body}>{i + 1}. {x.name}{x.gemId ? <> <SkyGlyph name="star" off="★" tone="accent" /></> : ''}</Text>
         {x.area || x.note ? <Text style={T.small}>{[x.area, x.note].filter(Boolean).join(' · ')}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -286,7 +288,7 @@ export function TongueSwap({ navigation }: any) {
       </View>
     </Card>}
     {d.incoming.length ? <CollapsibleSection screen="TongueSwap" id="requests-for-you" index={0} title={$t("app.screens.extras.B13.requests_for_you", "Requests for you")}><Card>
-      {d.incoming.map(r => <View key={r.id} style={{ paddingVertical: 8 }}>
+      {d.incoming.map(r => <View key={r.id} style={{ paddingVertical: vsp(8) }}>
         <Row icon="users" title={r.user?.name ?? 'Someone'} sub={`${r.message || 'Wants to swap languages'} · ${ago(r.at)}`} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn small title={$t("app.screens.extras.B13.accept", "Accept")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: true }), 'New buddy!')} />
@@ -382,7 +384,7 @@ export function LendAHandNeed({ route, navigation }: any) {
         </>}
       </Card> : <>
         <CollapsibleSection screen="LendAHandNeed" id="volunteers" index={0} title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
-          {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: 6 }}>
+          {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: vsp(6) }}>
             <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
             {s.status !== 'declined' || !d.full ? <View style={{ flexDirection: 'row', gap: 8 }}>
               {s.status !== 'confirmed' ? <Btn small title={$t("app.screens.extras.B13.confirm", "Confirm")} style={{ flex: 1 }} disabled={busy || d.full} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: true }), 'Confirmed')} /> : null}

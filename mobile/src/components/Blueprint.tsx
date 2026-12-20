@@ -2,6 +2,7 @@
 // built-in UI with sections from a fixed list of 11 components and typed props. No remote code, no HTML; actions only
 // navigate to app screens or open https links. Without a layout (or with features.blueprint off) the built-in screen
 // shows. The last good layout per screen is cached so a bad network or a failed fetch never blanks a screen.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource, showUrl } from '../lib/showUrl';
 import React, { useEffect, useState } from 'react';
@@ -49,7 +50,7 @@ function CarouselBlock({ source, title, navigation }: { source: string; title?: 
   return (
     <View style={{ marginBottom: 10 }}>
       {title ? <Text style={[T.h3, { marginBottom: 6 }]}>{title}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>{items.map(i => <Pressable key={i.id} onPress={i.go} accessibilityRole="button" style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, backgroundColor: C.surface, marginRight: 8 }}><Text style={T.small}>{i.label}</Text></Pressable>)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>{items.map(i => <Pressable key={i.id} onPress={i.go} accessibilityRole="button" style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(10), borderRadius: 14, backgroundColor: C.surface, marginRight: 8 }}><Text style={T.small}>{i.label}</Text></Pressable>)}</ScrollView>
     </View>
   );
 }
@@ -80,7 +81,7 @@ function StoryCardB({ userHandle, navigation }: any) {
   if (!u?.id) return null;
   return <Pressable accessibilityRole="button" accessibilityLabel={`Open ${u.name || u.handle}'s profile`} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} style={{ alignItems: 'center', marginBottom: 8, width: 72 }}>
     <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>{(u.name || '?')[0]}</Text></View>
-    <Text style={T.small} numberOfLines={1}>{u.handle}</Text></Pressable>;
+    <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{u.handle}</Text></Pressable>;
 }
 // No brand or job screen is registered yet, so these two show the facts and can't be tapped.
 function BusinessCardB({ brandId }: any) {
@@ -99,7 +100,7 @@ function GridB({ source, columns = 2, navigation }: any) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { call<any>('GET', `/feed?mode=${mode}`).then(r => setItems((r.items ?? r ?? []).slice(0, n * 3))).catch(() => setItems([])); }, [mode, n]);
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{items.map(p =>
-    <Pressable key={p.id} accessibilityRole="button" onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: `${100 / n - 2}%` as any, aspectRatio: 1, borderRadius: 12, backgroundColor: C.surface, padding: 6 }}><Text style={T.small} numberOfLines={4}>{p.text}</Text></Pressable>)}</View>;
+    <Pressable key={p.id} accessibilityRole="button" onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: `${100 / n - 2}%` as any, aspectRatio: 1, borderRadius: 12, backgroundColor: C.surface, padding: vsp(6) }}><Text style={T.small} numberOfLines={4}>{p.text}</Text></Pressable>)}</View>;
 }
 function VideoB({ src, caption, autoplay }: any) {
   const uri = media(src);
@@ -122,7 +123,7 @@ function ChoiceB({ options, max }: { options: any[]; max: number }) {
   const opts = (options ?? []).slice(0, max);
   const [a, setA] = useState(0);
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>{opts.map((o: any, i: number) =>
-    <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: a === i }} onPress={() => setA(i)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: 6, backgroundColor: a === i ? C.violet : C.surface }}>
+    <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: a === i }} onPress={() => setA(i)} style={{ paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 999, marginRight: 6, backgroundColor: a === i ? C.violet : C.surface }}>
       <Text style={[T.small, { color: a === i ? '#fff' : C.ink }]}>{typeof o === 'string' ? o : o.label}</Text></Pressable>)}</ScrollView>;
 }
 function DialogB({ p, navigation }: any) {
@@ -139,7 +140,7 @@ function LeadFormB({ formId, navigation }: any) {
   return <Card style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LeadFormFill', { code: formId })}><Row icon="send" title={f.name || 'Form'} sub={f.purpose || 'Tap to fill in'} /></Card>;
 }
 function SearchBarB({ placeholder, scope, navigation }: any) {
-  return <Pressable accessibilityRole="search" onPress={() => navigation.navigate('Search', scope ? { scope } : {})} style={{ borderRadius: 14, backgroundColor: C.surface, padding: 12, marginBottom: 10 }}><Text style={[T.small, { color: C.inkSoft }]}>{placeholder || 'Search'}</Text></Pressable>;
+  return <Pressable accessibilityRole="search" onPress={() => navigation.navigate('Search', scope ? { scope } : {})} style={{ borderRadius: 14, backgroundColor: C.surface, padding: vsp(12), marginBottom: 10 }}><Text style={[T.small, { color: C.inkSoft }]}>{placeholder || 'Search'}</Text></Pressable>;
 }
 
 export function BlueprintScreen({ layout, navigation, onRetry }: { layout: Layout; navigation: any; onRetry?: () => void }) {
@@ -154,7 +155,7 @@ export function BlueprintScreen({ layout, navigation, onRetry }: { layout: Layou
         switch (s.component) {
           case 'header': return <Header key={s.id} title={String(p.title ?? '')} sub={p.subtitle} />;
           case 'banner': { const bg = ({ success: C.mint, warning: C.tangerine, brand: C.violet } as any)[p.tone] ?? C.violetSoft; return (
-            <Pressable key={s.id} onPress={act(p.action, navigation)} disabled={!p.action} style={{ borderRadius: 18, padding: 16, marginBottom: 10, backgroundColor: bg }} accessibilityRole={p.action ? 'button' : undefined}>
+            <Pressable key={s.id} onPress={act(p.action, navigation)} disabled={!p.action} style={{ borderRadius: 18, padding: vsp(16), marginBottom: 10, backgroundColor: bg }} accessibilityRole={p.action ? 'button' : undefined}>
               {p.image ? <Image source={{ uri: abs(p.image) }} style={{ height: 120, borderRadius: 12, marginBottom: 8 }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
               <Text style={[T.h3, { color: p.tone === 'brand' ? '#fff' : C.ink }]}>{p.title}</Text>{p.body ? <Text style={[T.small, { color: p.tone === 'brand' ? '#fff' : C.ink }]}>{p.body}</Text> : null}
             </Pressable>); }
@@ -186,8 +187,8 @@ export function BlueprintScreen({ layout, navigation, onRetry }: { layout: Layou
           case 'tabs': return <ChoiceB key={s.id} options={p.options} max={6} />;
           case 'footer': return <Text key={s.id} style={[T.small, { textAlign: 'center', color: C.inkSoft, marginVertical: 12 }]}>{p.text}</Text>;
           case 'bottomSheet': case 'dialog': return <DialogB key={s.id} p={p} navigation={navigation} />;
-          case 'toast': return <View key={s.id} style={{ borderRadius: 12, padding: 10, marginBottom: 8, backgroundColor: TONE[p.tone] ?? C.violetSoft }}><Text style={T.small}>{p.text}</Text></View>;
-          case 'badge': return <View key={s.id} style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginBottom: 8, backgroundColor: TONE[p.tone] ?? C.violetSoft }}><Text style={T.small}>{p.text}</Text></View>;
+          case 'toast': return <View key={s.id} style={{ borderRadius: 12, padding: vsp(10), marginBottom: 8, backgroundColor: TONE[p.tone] ?? C.violetSoft }}><Text style={T.small}>{p.text}</Text></View>;
+          case 'badge': return <View key={s.id} style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: vsp(10), paddingVertical: vsp(3), marginBottom: 8, backgroundColor: TONE[p.tone] ?? C.violetSoft }}><Text style={T.small}>{p.text}</Text></View>;
           case 'progress': { const v = Math.max(0, Math.min(100, Number(p.value) || 0)); return <View key={s.id} style={{ marginBottom: 10 }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: v }}>{p.label ? <Text style={T.small}>{p.label}</Text> : null}<View style={{ height: 8, borderRadius: 4, backgroundColor: C.line }}><View style={{ width: `${v}%`, height: 8, borderRadius: 4, backgroundColor: C.violet }} /></View></View>; }
           case 'leadForm': return <LeadFormB key={s.id} formId={p.formId} navigation={navigation} />;
           case 'expandable': return <ExpandB key={s.id} {...p} />;

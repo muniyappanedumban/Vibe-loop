@@ -17,7 +17,7 @@ const TONE: Record<string, string> = { high: 'red', medium: 'amber', low: 'gray'
 function Limits({ can }: { can: boolean }) {
   const { Gate, Toggle } = KIT; const r = useApi<Settings>('/admin/risk/settings');
   const [edit, setEdit] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const put = async (body: Settings) => { setBusy(true); setMsg(''); try { await api('/admin/risk/settings', { method: 'PUT', body }); setEdit({}); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const put = async (body: Settings) => { setBusy(true); setMsg(''); try { await api('/admin/risk/settings', { method: 'PUT', body }); setEdit({}); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Gate rs={[r]}>{() => { const s = r.data!; return <div className="mt">
     {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day'], ['couponCheck', 'Check coupons for several accounts on one device'], ['failedCheck', 'Check for many payments that didn’t go through']] as const).map(([k, l]) =>
       <div key={k} className="row" style={{ marginBottom: 8 }}><Toggle label={l} on={!!s[k]} disabled={busy || !can} onClick={() => put({ [k]: !s[k] })} /><span className="small">{l}</span></div>)}
@@ -36,7 +36,7 @@ export function RiskFlags() {
   const go = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()); list.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const scan = () => go(async () => { const r = await api<{ newFlags?: number }>('/admin/risk/scan', { method: 'POST' }); return `Checked: ${r.newFlags ?? 0} new`; });
   const decide = async (f: Flag) => { if (act === 'suspend' && !await sure(`Suspend ${f.subjectHandle ?? 'this account'}?`)) return;
-    void go(async () => { await api(`/admin/risk/flags/${encodeURIComponent(f.id)}/resolve`, { method: 'POST', body: { action: act, note: note.trim() } }); setOpen(null); setNote(''); return 'Saved'; }); };
+    void go(async () => { await api(`/admin/risk/flags/${encodeURIComponent(f.id)}/resolve`, { method: 'POST', body: { action: act, note: note.trim() } }); setOpen(null); setNote(''); return 'Saved successfully.'; }); };
   return <Card title="Fraud warnings" extra={<div className="row">
     {sum.data ? <>{(['high', 'medium', 'low'] as const).map(s => sum.data!.open[s] ? <Pill key={s} tone={TONE[s]}>{sum.data!.open[s]} {s}</Pill> : null)}<span className="small muted">{sum.data.payoutHolds} payout hold{sum.data.payoutHolds === 1 ? '' : 's'}</span></> : null}
     {can ? <button className="btn sm" disabled={busy} onClick={scan}>Check now</button> : null}

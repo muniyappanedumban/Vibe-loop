@@ -1,5 +1,6 @@
 // During a call, for one person and for groups (owner, 15 Dec; backend call_extras.py, all OFF): messages to everyone or one person with small text
 // over the call, emoji that fit the call, the caller's name said aloud, and moving rings and buttons. The one place for these: both call pages use it.
+import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -50,7 +51,7 @@ export function CallRings({ on, size = 110, children }: { on: boolean; size?: nu
 function Fly({ emoji, left, still, done }: { emoji: string; left: number; still: boolean; done: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (still) { const t = setTimeout(done, 1500); return () => clearTimeout(t); } const a = Animated.timing(v, { toValue: 1, duration: DUR.breath, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }); a.start(({ finished }) => { if (finished) done(); }); return () => a.stop(); }, []);
-  return <Animated.Text style={{ position: 'absolute', bottom: 210, left: `${left}%`, fontSize: 38, opacity: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -300] }) }] }}>{emoji}</Animated.Text>;
+  return <Animated.Text style={{ position: 'absolute', bottom: 210, left: `${left}%`, fontSize: vfs(38), opacity: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -300] }) }] }}>{emoji}</Animated.Text>;
 }
 
 type P = { id: string; name: string };
@@ -93,16 +94,16 @@ export function CallExtrasLayer({ callId, live, group, people, host, feel: feel0
           <CallPress onPress={send} accessibilityRole="button" accessibilityLabel={$t('app.CallExtras.send', 'Send')} style={s.send}><ChatIcon name="send" size={20} color="#2A2080" /></CallPress></View></View> : null}
       {open === 'emoji' ? <View style={s.sheet}>
         {!group || host ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{FEELS.map(([k, l]) => <Pressable key={k} onPress={() => pick(k)} accessibilityRole="button" accessibilityState={{ selected: feel === k }} style={[s.chip, feel === k && s.on]}><Text style={[s.chipT, feel === k && s.onT]}>{$t('app.CallExtras.feel_' + k, l)}</Text></Pressable>)}</View> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around' }}>{set.map(e => <CallPress key={e} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`${$t('app.CallExtras.send', 'Send')} ${e}`} style={s.emo}><Text style={{ fontSize: 28, color: '#fff' }}>{e}</Text></CallPress>)}</View></View> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around' }}>{set.map(e => <CallPress key={e} onPress={() => react(e)} accessibilityRole="button" accessibilityLabel={`${$t('app.CallExtras.send', 'Send')} ${e}`} style={s.emo}><Text style={{ fontSize: vfs(28), color: '#fff' }}>{e}</Text></CallPress>)}</View></View> : null}
       {note ? <Text style={[s.text, { textAlign: 'center' }]} accessibilityLiveRegion="polite">{note}</Text> : null}
       <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
         {x.chat ? <CallPress onPress={() => show('chat')} accessibilityRole="button" accessibilityState={{ expanded: open === 'chat' }} accessibilityLabel={$t('app.CallExtras.open_chat', 'Messages in this call')} style={[s.pill, open === 'chat' && s.on]}><ChatIcon name="chats" size={18} color={open === 'chat' ? '#2A2080' : '#fff'} /><Text style={[s.chipT, open === 'chat' && s.onT]}>{$t('app.CallExtras.chat', 'Chat')}</Text></CallPress> : null}
-        {x.emoji ? <CallPress onPress={() => show('emoji')} accessibilityRole="button" accessibilityState={{ expanded: open === 'emoji' }} accessibilityLabel={$t('app.CallExtras.open_emoji', 'Emoji in this call')} style={[s.pill, open === 'emoji' && s.on]}><Text style={{ fontSize: 16, color: '#fff' }}>{set[0]}</Text><Text style={[s.chipT, open === 'emoji' && s.onT]}>{$t('app.CallExtras.emoji', 'Emoji')}</Text></CallPress> : null}
+        {x.emoji ? <CallPress onPress={() => show('emoji')} accessibilityRole="button" accessibilityState={{ expanded: open === 'emoji' }} accessibilityLabel={$t('app.CallExtras.open_emoji', 'Emoji in this call')} style={[s.pill, open === 'emoji' && s.on]}><Text style={{ fontSize: vfs(16), color: '#fff' }}>{set[0]}</Text><Text style={[s.chipT, open === 'emoji' && s.onT]}>{$t('app.CallExtras.emoji', 'Emoji')}</Text></CallPress> : null}
       </View></View></View>;
 }
 const s = liveSheet(() => StyleSheet.create({
-  cap: { alignSelf: 'flex-start', maxWidth: '86%', backgroundColor: 'rgba(12,14,36,.82)', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }, small: { color: '#C9C6F5', fontSize: 13, fontWeight: '600' }, text: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  sheet: { backgroundColor: 'rgba(23,19,59,.95)', borderRadius: 20, padding: 12, gap: 10 }, chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 99, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' }, chipT: { color: '#fff', fontWeight: '700', fontSize: 14 }, on: { backgroundColor: '#fff' }, onT: { color: '#2A2080' },
-  input: { flex: 1, minWidth: 0, height: 46, borderRadius: 23, backgroundColor: '#fff', color: '#0D1A40', paddingHorizontal: 16, fontSize: 16 }, send: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  emo: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: 'rgba(255,255,255,.18)' },
+  cap: { alignSelf: 'flex-start', maxWidth: '86%', backgroundColor: 'rgba(12,14,36,.82)', borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(8) }, small: { color: '#C9C6F5', fontSize: vfs(13), fontWeight: '600' }, text: { color: '#fff', fontSize: vfs(15), fontWeight: '600' },
+  sheet: { backgroundColor: 'rgba(23,19,59,.95)', borderRadius: 20, padding: vsp(12), gap: 10 }, chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 99, paddingHorizontal: vsp(14), minHeight: 40, justifyContent: 'center' }, chipT: { color: '#fff', fontWeight: '700', fontSize: vfs(14) }, on: { backgroundColor: '#fff' }, onT: { color: '#2A2080' },
+  input: { flex: 1, minWidth: 0, height: 46, borderRadius: 23, backgroundColor: '#fff', color: '#0D1A40', paddingHorizontal: vsp(16), fontSize: vfs(16) }, send: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  emo: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }, pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, borderRadius: 22, paddingHorizontal: vsp(16), backgroundColor: 'rgba(255,255,255,.18)' },
 }));

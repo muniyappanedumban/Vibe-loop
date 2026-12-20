@@ -25,7 +25,7 @@ export function StoreRules() {
   if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
   if (!r.data) return <Card title="App store or our own payment"><p className="muted">Loading…</p></Card>;
   const on = d.enabled ?? r.data.enabled, rules = { ...r.data.rules, ...d.rules };
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/money/billing-rules', { method: 'PUT', body: { ...d, reason: why.trim() } }); setD({ rules: {} }); setWhy(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/money/billing-rules', { method: 'PUT', body: { ...d, reason: why.trim() } }); setD({ rules: {} }); setWhy(''); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="App store or our own payment">
     <p className="muted small">Apple and Google ask that some digital items are paid through their store. {r.data.storeBillingBuilt ? '' : 'Store payment is not built yet, so an item set to "App store" cannot be bought while these rules are on.'}</p>
     <label className="row"><input type="checkbox" checked={on} onChange={e => setD({ ...d, enabled: e.target.checked })} /> Use these rules</label>

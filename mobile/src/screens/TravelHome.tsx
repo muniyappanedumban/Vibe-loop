@@ -1,5 +1,8 @@
 // Travel home (owner 14 Dec 2026; off). Big buttons for what the admin opened, a search by city, town, village or PIN code,
 // and All India > state > district > town. It never asks for the person's place: every way in works without location.
+import { TourSpot } from '../components/Tour';
+import { vsp } from '../theme/tokens';
+import { WarmHeader, useWarm } from '../components/WarmLook';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -16,6 +19,7 @@ import { Crumb, HOME_ICON, HomeInfo, VILLAGE_ZOOM, Village, browseUrl, crumbLine
 const K = 'app.screens.TravelHome.';
 type Browse = { level: 'states' | 'districts' | 'towns'; items: any[] };
 export function TravelHome({ route, navigation }: any) {
+  const warm = useWarm();
   const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelHome', side);
   const [info, setInfo] = useState<HomeInfo | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
@@ -32,15 +36,15 @@ export function TravelHome({ route, navigation }: any) {
   const find = () => { if (!findable(q) || finding || !info?.search) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(q.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />
+    {warm ? <WarmHeader kind="travel" label={$t('app.warm.travel', 'Travel · plan a trip')} title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} /> : <Header title={$t(K + 'title', "Travel")} sub={info ? `${info.mapName} · ${$t(K + 'sub', "Pick what you need. No location needed.")}` : undefined} />}
     <LoadState loading={!info && !err} err={err} onRetry={load} />
     {info ? <>
       {mapOn && info.streets ? <PlaceFind side={side} at={null} ask={!!info.ask} onPick={(f: Found) => navigation.navigate('CityMap', { side, lat: f.lat, lng: f.lng, zoom: VILLAGE_ZOOM, place: f })} onErr={m => show(m, 'err')} />
       : mapOn ? <View style={{ marginBottom: S.md }}>
-        <Field placeholder={info.search ? $t(K + 'find', "City, town, village or PIN code") : $t(K + 'find_city', "City")} value={q} onChangeText={(v: string) => { setQ(v); setFound(null); }} onSubmitEditing={find} returnKeyType="search" />
+        <TourSpot id="travel.plan"><Field placeholder={info.search ? $t(K + 'find', "City, town, village or PIN code") : $t(K + 'find_city', "City")} value={q} onChangeText={(v: string) => { setQ(v); setFound(null); }} onSubmitEditing={find} returnKeyType="search" /></TourSpot>
         {cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{cities.map(c => <Chip key={c.area} icon="pin" label={c.area} onPress={() => navigation.navigate('TravelGuide', { area: c.area, side })} />)}</View> : null}
         {info.search && findable(q) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t(K + 'find_go', "Find")} disabled={finding} onPress={find} /> : null}
-        {found ? found.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => toMap(v.lat, v.lng)} />)}</Card>
+        {found ? found.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => toMap(v.lat, v.lng)} />)}</Card>
           : <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'find_none', "Not in the list. Try the PIN code, or pick the state below.")}</Text> : null}
       </View> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
@@ -59,7 +63,7 @@ export function TravelHome({ route, navigation }: any) {
             {crumb.state ? <Chip icon="back" label={$t(K + 'all_india', "All India")} onPress={() => setCrumb({})} /> : null}
             {crumb.district ? <Chip icon="back" label={crumb.state!.name} onPress={() => setCrumb({ state: crumb.state })} /> : null}</View>}
         {crumb && !list ? <Text style={T.small}>…</Text> : null}
-        {crumb && list ? list.items.length ? <Card style={{ paddingVertical: 4 }}>
+        {crumb && list ? list.items.length ? <Card style={{ paddingVertical: vsp(4) }}>
           {list.level === 'states' ? list.items.map(s => <Row key={s.code} icon="globe" title={s.name} onPress={() => setCrumb({ state: s })} />) : null}
           {list.level === 'districts' ? list.items.map(d => <Row key={d.id} icon="layers" title={d.name} onPress={() => setCrumb({ state: crumb.state, district: d })} />) : null}
           {list.level === 'towns' ? list.items.map(p => <Row key={p.pin} icon="pin" title={p.name} sub={p.pin} onPress={() => toMap(p.lat, p.lng)} />) : null}

@@ -4,7 +4,8 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, Row, Screen, Section, Tag, useToast } from '../components/UI';
+import { Btn, Chip, Field, Header, Row, Screen, Section, Tag, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 

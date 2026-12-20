@@ -1,9 +1,11 @@
 // Small-shop ads in the app: the four-step easy ad, and the ad's state with Hold / Run again (contract v1; every part OFF until the admin opens it).
 // It saves an ordinary campaign draft: review, price, wallet and reports are the ones every campaign has.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T, C } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
+import { Btn, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { LocationPicker } from '../components/LocationPicker';
 import { MediaTray } from '../components/MediaTray';
 import { AreaPick } from '../components/AreaPick';
@@ -56,7 +58,7 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
   };
   const send = async () => { if (busy || !saved) return; setBusy(true); setRefused(''); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { setRefused(x.message); } finally { setBusy(false); } };
   const next = () => { if (no) return setTried(true); setTried(false); if (step === 2) check(); else setStep(step + 1); };
-  const names = STEPS(), q = saved?.quote, sum = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { width: 80 }]}>{a}</Text><Text style={[T.body, { flex: 1, textAlign: 'right' }]}>{b}</Text></View>;
+  const names = STEPS(), q = saved?.quote, sum = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { width: 80 }]}>{a}</Text><Text style={[T.body, { flex: 1, textAlign: 'right' }]}>{b}</Text></View>;
   if (biz !== 'ok') return <Screen><Header title={$t(K + 'easy', 'Easy ad')} />{biz === null ? <LoadState loading /> : biz === 'none' ? <Card><Text style={T.h3}>{$t(K + 'first', 'First, your business')}</Text><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'first_sub', 'Tell us the name of your shop once. Then an ad takes four steps.')}</Text>
     <Btn style={{ marginTop: S.md }} title={$t(K + 'set_up', 'Add my business')} icon="shop" onPress={() => navigation.replace('Business')} /></Card> : <LoadState err={biz} onRetry={loadBiz} />}</Screen>;
   return <View style={{ flex: 1 }}><Screen>

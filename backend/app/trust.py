@@ -23,10 +23,10 @@ import hashlib, hmac, os, re, secrets, struct, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, update
+from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
 from .db import get_db
-from . import models as M
+from . import models as M, paper_log as PL
 from . import crypto_store as C
 from .security import current_user, audit
 from .perms import perm
@@ -59,7 +59,7 @@ DEFAULT = {
     "consentKeepDays": 1095, "docFileKeepDays": 30, "sealGraceDays": 0, "viewAlarmPerDay": 50, "notice": "v1",
     "notices": {"v1": "LoopVib uses the documents you choose only for this check. Staff open them only with a recorded reason. "
                       "Pictures are deleted 30 days after the decision; you can withdraw before the decision."},
-    "rules": {p: {} for p in PURPOSES},
+    "rules": {p: {} for p in PURPOSES}, "checkPapers": {},      # checkPapers: {check: {paper: needed | optional}}; a paper given for a check is needed unless it says optional
     "seals": {t: {"enabled": t == "teacher", "glow": True, "hush": True, "ads": False} for t in SEAL_TYPES},      # teacher: its own switch teacherCheck decides
     "lengths": {"1": True, "3": True, "6": True, "12": True},
     # R129: certificates per profession — {id: {label, enabled, items: {doc or check kind: needed|optional|off}}}; shown only to that profession
@@ -148,6 +148,7 @@ def require(db: Session, u: M.User, purpose: str, item: str, side: str = "glow")
 
 
 # ---------------------------------------------------------------- files: strip, encrypt, store
+ACTIVE = re.compile(rb"/JavaScript|/Launch\b|/EmbeddedFile|/RichMedia")      # what a paper never needs. Not a virus scanner: LoopVib has none
 def _sniff(head: bytes) -> str | None:
     return next((m for sig, m in MIMES.items() if head.startswith(sig)), None)
 
@@ -191,12 +192,15 @@ def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("trust_
     if len(data) > MAX_FILE: raise HTTPException(413, "At most 10 MB per file")
     mime = _sniff(data[:8])
     if not mime: raise HTTPException(400, "Only JPEG, PNG or PDF")
-    sealed = C.fernet().encrypt(strip_meta(data, mime)); del data       # encrypted in memory: the clear bytes never touch the disk
+    if mime == "application/pdf" and ACTIVE.search(data): raise HTTPException(400, "This PDF has a program or another file inside. Save it again as a plain PDF, or send a photo")
+    from .config import PII_INDEX_KEY
+    clean = strip_meta(data, mime); fp = hmac.new(PII_INDEX_KEY.encode(), b"vl-file:" + clean, hashlib.sha256).hexdigest()[:32]      # the same file on two accounts (paper_log); the file can't be read out of it
+    sealed = C.fernet().encrypt(clean); del data, clean       # encrypted in memory: the clear bytes never touch the disk
     os.makedirs(BLOB_DIR, mode=0o700, exist_ok=True)
     name = secrets.token_hex(16)
     fd = os.open(_blob_path(name), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as f: f.write(sealed)
-    db.merge(M.KV(ns="trust_blob", key=name, value={"uid": u.id, "mime": mime, "at": M.now_ms()})); db.commit()
+    db.merge(M.KV(ns="trust_blob", key=name, value={"uid": u.id, "mime": mime, "fp": fp, "at": M.now_ms()})); db.commit()
     return {"fileId": name}
 
 
@@ -273,11 +277,12 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     bad = set(b.fields) - FIELDS.get(b.kind, {"legalName"})
     if bad: raise HTTPException(400, f"Not asked for: {', '.join(sorted(bad))}")
     if any(re.search(r"\d{12}", v or "") for v in b.fields.values()): raise HTTPException(422, "No 12-digit numbers in these fields")
+    from .paper_log import add as log_add, seen_file
     files = []
     for f in b.files:
         r = db.get(M.KV, ("trust_blob", f)) if re.fullmatch(r"[a-f0-9]{32}", f) else None
         if not r or r.value.get("uid") != u.id: raise HTTPException(404, "File not found")
-        files.append({"blob": f, "mime": r.value["mime"]}); db.delete(r)
+        files.append({"blob": f, "mime": r.value["mime"], "fp": r.value.get("fp")}); seen_file(db, u.id, r.value.get("fp")); db.delete(r)
     import json
     now = M.now_ms()
     d = TrustDoc(user_id=u.id, kind=b.kind, number_enc=C.encrypt(number) if number else None, number_bidx=_bidx(b.kind, number) if number else None,
@@ -289,6 +294,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         db.flush()
     db.add(d); db.flush(); _again_fee(db, u, d, b.payFee); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
     from . import trust_auto; trust_auto.decide(db, u, d, number, b.fields)   # owner 12 Dec: genuine proof opens by itself (trustAutoDecide, OFF)
+    if d.status in ("accepted", "reupload"): log_add(db, None, "trust", "paper", d.user_id, "yes" if d.status == "accepted" else "again", ref=d.id, kind=d.kind, reason=d.reason or "")
     if d.status != "added": audit(db, "system", f"trust.doc.auto.{d.status}", f"{d.id} {d.reason or ''}"[:200])
     db.commit(); return doc_json(d)
 
@@ -530,8 +536,8 @@ def refund_seal(db: Session, order_id: str) -> None:
 def _not_own(a: M.User, uid: str) -> None:
     if a.id == uid: raise HTTPException(403, "Not your own: another person decides it")
 
-def _staff_doc(d: TrustDoc, also: int = 0) -> dict:
-    return {**doc_json(d), "userId": d.user_id, "seen": d.version, **({"alsoOn": also} if d.number_bidx else {})}
+def _staff_doc(d: TrustDoc, also: int = 0, same: int = 0) -> dict:
+    return {**doc_json(d), "userId": d.user_id, "seen": d.version, **({"alsoOn": also} if d.number_bidx else {}), "sameFile": same}
 
 @router.get("/admin/trust/queue")
 def queue(kind: str | None = None, after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -550,7 +556,7 @@ def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF),
     bidx = [d.number_bidx for d in rows if d.number_bidx]
     counts = dict(db.execute(select(TrustDoc.number_bidx, func.count(func.distinct(TrustDoc.user_id))).where(TrustDoc.number_bidx.in_(bidx), TrustDoc.status != "withdrawn").group_by(TrustDoc.number_bidx),
                              execution_options={"everywhere": True}).all()) if bidx else {}      # a count only: the same document used in another state is a sign of fraud
-    return [_staff_doc(d, max(0, counts.get(d.number_bidx, 1) - 1)) for d in rows]
+    return [_staff_doc(d, max(0, counts.get(d.number_bidx, 1) - 1), PL.also_file(db, d)) for d in rows]
 
 class ReasonIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 
@@ -576,12 +582,14 @@ def view_file(did: str, n: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Ses
         with open(_blob_path(f["blob"]), "rb") as fh: data = C.fernet().decrypt(fh.read())
     except FileNotFoundError: raise HTTPException(410, "This picture was deleted (retention)")
     audit(db, a.handle, "trust.doc.view", f"{did} file={n} reason={b.reason.strip()[:200]}")
+    PL.add(db, a, "trust", "opened", d.user_id, "opened", ref=did, kind=d.kind, remark=b.reason)
     _count_view(db, a)      # alert_sink.current_alerts asks over_view_limit()
     db.commit()
     return Response(content=data, media_type=f["mime"], headers={"X-Content-Type-Options": "nosniff", "Content-Disposition": f'attachment; filename="{did}-{n}"', "Cache-Control": "no-store"})
 
 class DocDecideIn(BaseModel):
     action: Literal["accept", "refuse", "reupload"]; reason: str = Field(default="", max_length=300); due: int | None = Field(default=None, ge=0); seen: int = Field(ge=1)
+    remark: str = Field(default="", max_length=500)      # for our team only, kept with the decision
     ours: bool = False      # the mistake was ours: doesn't count as a try
     code: Literal["unmasked_aadhaar"] | None = None   # vibeloop1: a full Aadhaar number on the picture → refused and the file deleted NOW
 
@@ -610,6 +618,7 @@ def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session
         if d.kind != "aadhaar" or b.action != "refuse": raise HTTPException(400, "unmasked_aadhaar is a refusal of an Aadhaar document")
         b.reason = UNMASKED
     if b.action != "accept" and not b.reason.strip(): raise HTTPException(400, "Tell the person why")
+    must = PL.needed(db, cfg(db), d)
     now = M.now_ms(); d.status = {"accept": "accepted", "refuse": "refused", "reupload": "reupload"}[b.action]
     d.reason, d.reupload_due, d.decided_at, d.version = b.reason.strip(), b.due if b.action == "reupload" else None, now, d.version + 1
     was = d.decided_by; d.decided_by = a.id
@@ -624,6 +633,7 @@ def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session
     if b.code == "unmasked_aadhaar": _purge_now(d)
     db.add(M.Notice(user_id=d.user_id, kind="account", title={"accept": "Document accepted", "refuse": "Document not accepted", "reupload": "Please upload the document again"}[b.action],
                     body=b.reason.strip()[:300], route="Badges"))
+    PL.add(db, a, "trust", "paper", d.user_id, {"accept": "yes", "refuse": "no", "reupload": "again"}[b.action], ref=did, kind=d.kind, needed=must, reason=b.reason, remark=b.remark)
     audit(db, a.handle, f"trust.doc.{b.action}", f"{did} {b.reason.strip()[:120]}"); db.commit(); return _staff_doc(d)
 
 def first_yes(k: TrustCheck) -> str | None:
@@ -631,7 +641,7 @@ def first_yes(k: TrustCheck) -> str | None:
     p = (k.decided_by or "").split(":"); return p[1] if k.status == "in_review" and len(p) == 3 and p[0] == "first" and p[2] == str(k.version) else None
 
 class CheckDecideIn(BaseModel):
-    action: Literal["approve", "refuse", "unable"]; reason: str = Field(default="", max_length=300); seen: int = Field(ge=1)
+    action: Literal["approve", "refuse", "unable"]; reason: str = Field(default="", max_length=300); remark: str = Field(default="", max_length=500); seen: int = Field(ge=1)
 
 @router.post("/admin/trust/checks/{cid}/decide")
 def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -641,11 +651,15 @@ def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Ses
     if k.status != "in_review": raise HTTPException(409, f"Only a check in review can be decided (this one is {k.status})")
     if b.seen != k.version: raise HTTPException(409, "The check changed, reload")
     if b.action != "approve" and not b.reason.strip(): raise HTTPException(400, "Tell the person why")
+    if b.action == "approve":
+        PL.may_finish(db, a)
+        if (miss := PL.missing(db, cfg(db), k)): raise HTTPException(409, "Not yet. These papers are needed and not accepted: " + ", ".join(x.replace("_", " ") for x in miss))
     if b.action == "approve" and (cfg(db)["seals"].get(k.kind) or {}).get("two"):
         f = first_yes(k)
         if f == a.id: raise HTTPException(409, "You approved this. Somebody else has to approve it too.")
         if not f:
             k.version += 1; k.decided_by = f"first:{a.id}:{k.version}"
+            PL.add(db, a, "trust", "final", k.user_id, "first yes", ref=cid, kind=k.kind, reason=b.reason, remark=b.remark)
             audit(db, a.handle, "trust.check.first_yes", f"{cid} {k.kind}"); db.commit(); return {**check_json(k), "userId": k.user_id, "seen": k.version, "first": "you"}
     if b.action == "approve":
         now = M.now_ms(); k.status, k.reason, k.decided_at, k.version, k.decided_by = "approved", "", now, k.version + 1, a.handle
@@ -661,6 +675,7 @@ def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Ses
         k.decided_by = a.handle; _close(db, k, {"refuse": "refused", "unable": "unable"}[b.action], b.reason.strip())
     db.add(M.Notice(user_id=k.user_id, kind="account", title={"approve": "Check approved", "refuse": "Check not approved", "unable": "We couldn't do this check (refunded)"}[b.action],
                     body=b.reason.strip()[:300], route="Badges"))   # never a staff name
+    PL.add(db, a, "trust", "final", k.user_id, {"approve": "yes", "refuse": "no", "unable": "unable"}[b.action], ref=cid, kind=k.kind, reason=b.reason, remark=b.remark)
     audit(db, a.handle, f"trust.check.{b.action}", f"{cid} {k.kind} {b.reason.strip()[:120]}"); db.commit()
     return {**check_json(k), "userId": k.user_id, "seen": k.version}
 
@@ -670,6 +685,25 @@ def reverify(cid: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = De
     if not k or k.status != "approved": raise HTTPException(404, "Only an approved check can be checked again")
     _not_own(a, k.user_id); k.status, k.version = "in_review", k.version + 1   # the seal stays until the new decision
     audit(db, a.handle, "trust.check.reverify", f"{cid} {b.reason.strip()[:120]}"); db.commit(); return {**check_json(k), "seen": k.version}
+
+SEAL_SOON = 30      # days before the end that count as "ends soon"
+
+@router.get("/admin/trust/seals")
+def staff_seals(show: Literal["all", "on", "soon", "ended", "taken"] = "all", after: str | None = Query(None, max_length=80), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Every mark in one list: on, ends soon, ended, taken away, and whether its time was paid. Paying adds time to a mark; it never makes one."""
+    now, grace = M.now_ms(), int(cfg(db)["sealGraceDays"]) * DAY; end, soon = now - grace, now + SEAL_SOON * DAY; S = TrustSeal
+    live = (S.status == "active") & (S.until.is_(None) | (S.until > end))
+    q = select(S, M.User.handle).join(M.User, M.User.id == S.user_id)
+    if show == "on": q = q.where(live)
+    if show == "soon": q = q.where(live, S.until < soon)
+    if show == "ended": q = q.where(or_(S.status == "lapsed", (S.status == "active") & (S.until <= end)))
+    if show == "taken": q = q.where(S.status == "revoked")
+    if after: u, _, t = after.rpartition(":"); q = q.where(or_(S.user_id > u, (S.user_id == u) & (S.type > t)))
+    xs = db.execute(q.order_by(S.user_id, S.type).limit(51)).all(); more, xs = len(xs) > 50, xs[:50]
+    paid = {(o.user_id, o.type) for o in db.scalars(select(TrustSealOrder).where(TrustSealOrder.user_id.in_([s.user_id for s, _ in xs]), TrustSealOrder.refunded == False))} if xs else set()  # noqa: E712
+    state = lambda s: "taken" if s.status == "revoked" else "ended" if not _live(s, now, grace) else "soon" if s.until and s.until < soon else "on"
+    return {"items": [{"userId": s.user_id, "handle": h, "type": s.type, "state": state(s), "from": s.from_at, "until": s.until, "paid": (s.user_id, s.type) in paid, "reason": s.revoked_reason or None} for s, h in xs],
+            "next": f"{xs[-1][0].user_id}:{xs[-1][0].type}" if more else None}
 
 @router.post("/admin/trust/seals/{uid}/{t}/revoke")
 def revoke(uid: str, t: str, b: ReasonIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -692,7 +726,7 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
     bad = set(b) - (set(DEFAULT) - {"notices"}) - {"notices"}
     if bad: raise HTTPException(400, f"Unknown settings: {', '.join(sorted(bad))}")
     _put_checks(db, b, cur, new)
-    if _needed(cur) - _needed(new):
+    if _needed(cur) - _needed(new) or any(w == "optional" and PL.level(cur, k, d) == "needed" for k, v in new["checkPapers"].items() for d, w in v.items()):
         from .settings_guard import need; need(db, a, "users.write", "Asking people for fewer checks")
     newly = _put_papers(db, b, cur, new)
     if (pending := _retention_gate(db, a, b, cur, new)) is not None: return pending
@@ -716,6 +750,10 @@ def _put_checks(db: Session, b: dict, cur: dict, new: dict) -> None:
     if "seals" in b:
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
         new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads", "two")}} for t, w in b["seals"].items()}}
+    if "checkPapers" in b:
+        v = b["checkPapers"]; ok = isinstance(v, dict) and not set(v) - set(CHECK_KINDS) and all(isinstance(w, dict) and not set(w) - set(DOC_KINDS) and set(w.values()) <= {"needed", "optional"} for w in v.values())
+        if not ok: raise HTTPException(400, "For each check: papers that are needed or optional")
+        new["checkPapers"] = {**cur["checkPapers"], **v}
     if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
 
 

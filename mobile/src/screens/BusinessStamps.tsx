@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { Btn, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 
 const K = 'app.screens.BusinessStamps.';

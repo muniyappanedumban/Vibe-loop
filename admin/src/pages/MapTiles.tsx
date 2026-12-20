@@ -34,8 +34,8 @@ export function MapTilesCard() {
       <label htmlFor="mt-credit">Credit line</label><input id="mt-credit" value={credit} onChange={e => setCredit(e.target.value)} placeholder="© the map provider's name" maxLength={120} />
     </div>
     <p className="muted small">The map name shows on every map in the app, here and on the Ads website. The credit line shows beside it here and on the Ads website, and behind a small "i" on the phone map. It can't be hidden: the map data's licence asks for it.</p>
-    <div className="row"><button type="button" className="btn sm" disabled={busy || !r.data || name.trim() === (saved.name ?? '')} onClick={() => put({ ...saved, name: name.trim() }, 'Map name saved')}>Save name</button></div>
-    <div className="row mt"><button type="button" className="btn sm prism" disabled={busy || !dirty || !!why} onClick={() => put({ ...saved, url: url.trim(), credit: credit.trim() }, 'Map address saved')}>Save address</button>
+    <div className="row"><button type="button" className="btn sm" disabled={busy || !r.data || name.trim() === (saved.name ?? '')} onClick={() => put({ ...saved, name: name.trim() }, 'Saved successfully.')}>Save name</button></div>
+    <div className="row mt"><button type="button" className="btn sm prism" disabled={busy || !dirty || !!why} onClick={() => put({ ...saved, url: url.trim(), credit: credit.trim() }, 'Saved successfully.')}>Save address</button>
       {url.trim() && why ? <span className="small" role="alert">{why}</span> : null}{msg ? <span className="small" role="status">{msg}</span> : null}</div>
   </Card>;
 }

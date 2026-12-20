@@ -1,5 +1,6 @@
 // CAT10K M054.A09: "How is LoopVib for you?" — shows only when the server says it's due (not in your first 2 weeks,
 // at most every 90 days, per app). "Not now" counts as an answer so it doesn't nag.
+import { vsp } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput } from 'react-native';
@@ -22,7 +23,7 @@ export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
         <Pressable key={n} onPress={() => setScore(n)} accessibilityRole="radio" accessibilityState={{ selected: score === n }} accessibilityLabel={`${n} out of 5`}
           style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? on : off }}>
           <Text style={{ color: score === n ? (sky ? sky.c.onAccent : '#fff') : ink, fontWeight: '700' }}>{n}</Text></Pressable>)}</View>
-      {score ? <TextInput value={note} onChangeText={setNote} maxLength={600} placeholder="Anything we should fix or keep? (optional)" style={{ borderWidth: 1, borderColor: sky ? sky.c.line : C.line, borderRadius: 10, padding: 8, marginBottom: 8, color: ink }} /> : null}
+      {score ? <TextInput value={note} onChangeText={setNote} maxLength={600} placeholder="Anything we should fix or keep? (optional)" style={{ borderWidth: 1, borderColor: sky ? sky.c.line : C.line, borderRadius: 10, padding: vsp(8), marginBottom: 8, color: ink }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Btn small title="Send" disabled={!score} onPress={() => send(score)} /><Btn small kind="ghost" title="Not now" onPress={() => send(null)} /></View>
     </Card>

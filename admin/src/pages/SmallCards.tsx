@@ -26,7 +26,7 @@ export function CheerReports({ can }: { can: boolean }) {
 type Day = { day: string; name: string; hex: string; own: boolean };
 export function ColourDays({ can }: { can: boolean }) {
   const { Card } = KIT; const r = useApi<Day[]>('/admin/colorday'); const { busy, run, said } = useRun(r.reload); const [f, setF] = useState<Day | null>(null);
-  const put = (body: object) => run(async () => { await api('/admin/colorday', { method: 'PATCH', body }); setF(null); return 'Saved'; });
+  const put = (body: object) => run(async () => { await api('/admin/colorday', { method: 'PATCH', body }); setF(null); return 'Saved successfully.'; });
   return <Card title="Colour of the day"><p className="note">Days you don’t set follow the built-in order.</p>{said}<Got r={r}>{d => <table className="stack"><tbody>{d.map(x => <tr key={x.day}>
     <td><div className="row"><span aria-hidden style={{ width: 22, height: 22, borderRadius: 11, background: x.hex, border: '1px solid var(--line)' }} /><b>{x.name}</b><span className="small muted">{new Date(x.day + 'T12:00:00Z').toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
       {f?.day === x.day ? <div className="row mt"><input aria-label="Name of the colour" maxLength={30} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /><input aria-label="Colour" type="color" style={{ width: 56, padding: 4 }} value={f.hex} onChange={e => setF({ ...f, hex: e.target.value })} />
@@ -72,7 +72,7 @@ export function PersonGroups() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [p, setP] = useState<Groups | null>(null); const [add, setAdd] = useState('');
   const path = (uid: string) => `/admin/access/people/${encodeURIComponent(uid)}/groups`;
   const save = (groups: string[]) => run(async () => { if (!p) return; const reason = await why('Why do their groups change?', 5); if (!reason) return;
-    setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, was: p.groups, reason } })); setAdd(''); return 'Saved'; });
+    setP(await api<Groups>(path(p.userId), { method: 'PUT', body: { groups, was: p.groups, reason } })); setAdd(''); return 'Saved successfully.'; });
   const name = add.trim().toLowerCase().replace(/\s+/g, '-');
   return <Card title="Groups of one person"><p className="note">An access rule for a group counts for everyone in it. Put somebody in a profession’s group only after their papers were checked.</p>{said}
     <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Person id for groups" placeholder="Person id" maxLength={40} value={id} onChange={e => { setId(e.target.value); setP(null); }} />

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { glowShown, hushShown } from '../lib/sides';
 import { Ev } from '../lib/motionEvent';
 import { OffNote } from '../components/OffNote';
@@ -58,8 +59,8 @@ export function Passport() {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  card: { marginTop: S.md, borderRadius: 28, backgroundColor: '#0E1838', padding: 22, gap: 8, borderTopWidth: 8 },
-  brand: { color: '#fff', fontSize: 20, fontWeight: '800' }, soft: { color: '#C9CEE0', fontSize: 13, lineHeight: 19 }, name: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 28 },
-  big: { color: '#fff', fontSize: 26, fontWeight: '800' }, stats: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 8 },
-  qr: { alignSelf: 'flex-end', backgroundColor: '#fff', padding: 8, borderRadius: 10 }, note: { color: '#C9CEE0', fontSize: 11 },
+  card: { marginTop: S.md, borderRadius: 28, backgroundColor: '#0E1838', padding: vsp(22), gap: 8, borderTopWidth: 8 },
+  brand: { color: '#fff', fontSize: vfs(20), fontWeight: '800' }, soft: { color: '#C9CEE0', fontSize: vfs(13), lineHeight: 19 }, name: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 28 },
+  big: { color: '#fff', fontSize: vfs(26), fontWeight: '800' }, stats: { color: '#fff', fontSize: vfs(14), fontWeight: '700', marginTop: 8 },
+  qr: { alignSelf: 'flex-end', backgroundColor: '#fff', padding: vsp(8), borderRadius: 10 }, note: { color: '#C9CEE0', fontSize: vfs(11) },
 }));

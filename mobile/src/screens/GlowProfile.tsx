@@ -1,3 +1,5 @@
+import { vsp } from '../theme/tokens';
+import { ProfileNotesPref } from '../components/ProfileNote';
 import { StoryCommentsChoice } from '../components/StoryMore';
 import { OffNote } from '../components/OffNote';
 import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
@@ -21,7 +23,7 @@ function Grid({ items }: { items: Tile[] }) {
   const nav = useNavigation<any>();
   return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
     {items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1 }}>
-      <Card style={{ flex: 1, padding: 6 }}>
+      <Card style={{ flex: 1, padding: vsp(6) }}>
         <Text style={T.small} numberOfLines={4}>{p.text || p.kind}</Text>
         {p.scheduled ? <Text style={T.small}>{$t("app.screens.GlowProfile.scheduled", "Scheduled")}</Text> : p.pinned ? <Text style={T.small}>{$t("app.screens.GlowProfile.pinned", "Pinned")}</Text> : null}
       </Card></Pressable>)}
@@ -87,6 +89,7 @@ export function ProfileOptions() {
         <Chip label={$t("app.screens.GlowProfile.layout_featured", "Pinned first")} active={layout === 'featured'} onPress={() => pick('featured')} />
       </View></Card> : null}
     {metricsOn ? <Card>
+      <ProfileNotesPref Row={Row} Toggle={Toggle} />
       <Row icon="eye" title={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} right={<Toggle value={!!p.hideViews} onChange={v => setPrivacy('hideViews', v)} label={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} />} />
       <Row icon="send" title={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} right={<Toggle value={!!p.hideShares} onChange={v => setPrivacy('hideShares', v)} label={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} />} />
       <Row icon="chat" title={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} right={<Toggle value={!!p.hideCommentCount} onChange={v => setPrivacy('hideCommentCount', v)} label={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} />} />

@@ -1,5 +1,6 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
+import { WarmHeader, useWarm } from '../components/WarmLook';
 import { OnMap } from '../components/OnMap';
 import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
@@ -39,10 +40,10 @@ export function Jobs({ navigation }: any) {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); const p = new URLSearchParams(); if (q.trim()) p.set('q', q.trim()); if (mode) p.set('mode', mode); if (type) p.set('type', type); if (state.trim()) p.set('state', state.trim());
     call<any>('GET', `/hiring/jobs?${p}`).then(r => setRows(r.items)).catch(e => setErr(e.message)); };
-  useEffect(load, [mode, type]);
+  useEffect(load, [mode, type]); const warm = useWarm();
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Jobs" sub="Verified employers · never pay to apply" />
+      {warm ? <WarmHeader kind="jobs" label={$t('app.warm.jobs', 'Jobs · work near you')} title="Jobs" sub="Verified employers · never pay to apply" /> : <Header title="Jobs" sub="Verified employers · never pay to apply" />}
       <Field placeholder="Search jobs" value={q} onChangeText={setQ} onEndEditing={load} returnKeyType="search" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}><View style={{ flexDirection: 'row', gap: 6 }}>
         {Object.entries(MODES).map(([k, v]) => <Chip key={k} label={v} active={mode === k} onPress={() => setMode(mode === k ? null : k)} />)}

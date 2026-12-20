@@ -1,10 +1,10 @@
 /* Ad zones and app installs on the Ads pricing page (register of 14 Dec: the server had both, no page did).
    Zones (ad_zone_rules.py, features.adZones): a place with its own rules: what may be shown there, when and how often. A zone is switched off, never deleted.
    Installs (installtrack.py, features.installTrack): what the apps' own servers reported, counts only. */
+import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
-import { ask } from '../Ask';
 import { areaText, bodyOf, CLASSES, dayStart, dayText, districtText, emptyZone, formOf, idFor, PLACES, STAGES, type ZoneForm, type ZoneRule } from '../adZoneForm';
 
 type Named = { code: string; name: string }; type District = { id: string; name: string };
@@ -22,10 +22,10 @@ export function AdZoneRules() {
   const names = new Map(states.map(s => [s.code, s.name]));
   const send = async (f: ZoneForm, id: string, question: string) => {
     const b = bodyOf(f); if (typeof b === 'string') { setMsg(b); return; }
-    const reason = (await ask(question))?.trim(); if (reason == null) return;
+    const reason = (await noted(question))?.trim(); if (reason == null) return;
     if (reason.length < 10) { setMsg('Write a reason of at least 10 letters.'); return; }
     setBusy(true); setMsg(null);
-    try { await api(`/admin/adzones/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...b, reason } }); setForm(null); setMsg('Saved.'); await load(); }
+    try { await api(`/admin/adzones/${encodeURIComponent(id)}`, { method: 'PUT', body: { ...b, reason } }); setForm(null); setMsg('Saved successfully.'); await load(); }
     catch (e) { setMsg(msgOf(e)); } finally { setBusy(false); }
   };
   return <Card title="Ad zones" extra={d ? <Pill tone={d.on ? 'mint' : 'amber'}>{d.on ? 'ON' : 'OFF'}</Pill> : undefined}>

@@ -1,5 +1,6 @@
 // Pro camera view over the Make camera (features.proCamera, OFF): grid, level, light graph, sound level and, on iPhone, focus that stays where it is.
 // Nothing is kept: the light graph looks at a tiny picture and deletes it, the sound is only measured before recording.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -7,7 +8,7 @@ import { readPhoto } from '../lib/glBake';
 import { isLevel, lightGraph, lightWord, loud, soundWord, tilt } from '../lib/proCamera';
 import { Icon } from './Icon';
 
-const K = 'app.components.ProView.'; const ink = { color: '#fff', fontSize: 12, fontWeight: '700' } as const;
+const K = 'app.components.ProView.'; const ink = { color: '#fff', fontSize: vfs(12), fontWeight: '700' } as const;
 let Motion: any = null; try { Motion = Platform.OS === 'web' ? null : require('expo-sensors').DeviceMotion; } catch { /* not in this build */ }
 let Au: any = null; try { Au = Platform.OS === 'web' ? null : require('expo-audio'); } catch { /* not in this build */ }
 type Light = { bars: number[]; word: 'bright' | 'dark' | 'good' };
@@ -44,4 +45,4 @@ export function ProView({ pro, box }: { pro: Pro; box: { x: number; y: number; w
       {pro.video && !pro.recording && Au ? <Sound /> : null}
       {Platform.OS === 'ios' ? <Pressable onPress={() => pro.setHeld(!pro.held)} accessibilityRole="switch" accessibilityState={{ checked: pro.held }} style={x.box}><Text style={[ink, pro.held && { color: '#FFD54A' }]}>{pro.held ? $t(K + 'held', 'Focus is held') : $t(K + 'hold', 'Hold the focus')}</Text></Pressable> : null}</View></>;
 }
-const x = { box: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, alignSelf: 'flex-start' } } as const;
+const x = { box: { backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 10, paddingHorizontal: vsp(10), paddingVertical: vsp(7), alignSelf: 'flex-start' } } as const;

@@ -17,7 +17,15 @@ NS, KEY, ALL = "shop", "times", "IN"
 TIMES: dict[str, tuple] = {
     "answerQuickMin": (5, 1, 120, "min", "Store answers a Quick order", "Orders"), "answerStandardH": (24, 1, 168, "hours", "Store answers other orders", "Orders"), "holdMin": (10, 1, 60, "min", "Product is held on the pay page", "Orders"),
     "reportDays": (7, 1, 90, "days", "Buyer reports a problem within", "Orders"), "problemAnswerH": (24, 1, 168, "hours", "Store answers a problem", "Orders"), "backInStockDays": (60, 1, 365, "days", "“Tell me when it is back” ends after", "Orders"),
+    "slotMin": (60, 15, 240, "min", "Length of one delivery slot", "Grocery"), "slotFirst": (8 * 60, 0, 1439, "clock", "First delivery slot starts", "Grocery"), "slotLast": (21 * 60, 0, 1439, "clock", "Last delivery slot starts", "Grocery"),
+    "slotDays": (2, 0, 14, "days", "Slots shown ahead", "Grocery"), "missSimilar": (1, 0, 1, "yes", "If missing: buyer may ask for a similar product", "Grocery"), "missCall": (1, 0, 1, "yes", "If missing: buyer may ask for a call", "Grocery"), "missRemove": (1, 0, 1, "yes", "If missing: buyer may ask to leave it out", "Grocery"),
+    "giftMin": (100, 10, 10_000, "count", "Smallest gift card (₹)", "Gifts"), "giftMax": (5000, 100, 100_000, "count", "Largest gift card (₹)", "Gifts"),
+    "giftDays": (365, 30, 3650, "days", "A gift card lasts", "Gifts"), "giftPerDay": (5, 1, 50, "count", "Gift cards one person may send a day", "Gifts"),
+    "returnDays": (7, 0, 60, "days", "Return without a fault within (when the product doesn't say)", "Orders"),
+    "cartRemindH": (6, 1, 72, "hours", "Cart reminder after", "Orders"),
     "cartMost": (50, 5, 200, "count", "Different products in one cart", "Orders"), "codeTries": (5, 3, 10, "count", "Wrong codes before staff must help", "Orders"), "checkProducts": (1, 0, 1, "yes", "Staff check every new product first", "Orders"),
+    "tip1": (20, 1, 2000, "count", "Thank-you choice 1 (₹)", "Delivery"), "tip2": (30, 1, 2000, "count", "Thank-you choice 2 (₹)", "Delivery"), "tip3": (50, 1, 2000, "count", "Thank-you choice 3 (₹)", "Delivery"), "tip4": (100, 1, 2000, "count", "Thank-you choice 4 (₹)", "Delivery"),   # shopDriverTips (19 Dec)
+    "doorPhoto": (0, 0, 1, "yes", "Photo at the door is needed (proof of delivery)", "Delivery"),
     "jobAnswerSec": (30, 10, 300, "sec", "Delivery person answers a job", "Delivery"), "doorWaitMin": (5, 1, 60, "min", "Delivery person waits at the door", "Delivery"),
     "sendWithinH": (2, 1, 168, "hours", "Parcel is sent within", "Courier and post"), "sendLast": (18 * 60, 0, 1439, "clock", "Last sending time of the day", "Courier and post"), "sendNext": (11 * 60, 0, 1439, "clock", "After that, next working day by", "Courier and post"),
     "sendRemindMin": (30, 5, 720, "min", "RAJI reminds the store before", "Courier and post"), "courierLookMin": (30, 30, 1440, "min", "Look for new courier steps at most every", "Courier and post"),

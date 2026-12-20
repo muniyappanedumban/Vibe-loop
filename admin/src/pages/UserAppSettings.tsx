@@ -73,7 +73,7 @@ function DefaultLanguage() {
   if (!langs.data) return null;
   return <div className="frow" data-setting="languages.default"><div className="grow"><b>Language the app starts in</b><small style={{ display: 'block' }}>For the whole app. Saved at once and kept in the history.</small>{msg && <small style={{ display: 'block' }}>{msg}</small>}</div>
     <KIT.Pill tone="gray">whole app</KIT.Pill>
-    <select aria-label="Default language" value={langs.data.default} onChange={ev => api('/admin/languages', { method: 'PUT', body: { ...langs.data, default: ev.target.value } }).then(() => { setMsg('Saved.'); langs.reload(); }, e => setMsg((e as Error).message))}>
+    <select aria-label="Default language" value={langs.data.default} onChange={ev => api('/admin/languages', { method: 'PUT', body: { ...langs.data, default: ev.target.value } }).then(() => { setMsg('Saved successfully.'); langs.reload(); }, e => setMsg((e as Error).message))}>
       {langs.data.available.map(l => <option key={l} value={l}>{l}</option>)}</select></div>;
 }
 

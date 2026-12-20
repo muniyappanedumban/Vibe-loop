@@ -90,6 +90,7 @@ RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill
            ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
            ("/admin/travel/suggestions/", "sid", lambda: (__import__("app.travel", fromlist=["TravelSuggestion"]).TravelSuggestion, "user_id")),      # a place somebody sent: not decided by the sender
            ("/admin/travel/listings/", "lid", lambda: (__import__("app.models_mobility", fromlist=["TravelListing"]).TravelListing, "owner_id")),
+           ("/admin/shop/dispatch/", "jid", lambda: (__import__("app.models_shop_drivers", fromlist=["ShopJob"]).ShopJob, "buyer_id")),      # a delivery moved by the desk: its buyer (shop_dispatch.py)
            ("/admin/shop-vehicles/", "vid", lambda: (__import__("app.shop_vehicles", fromlist=["ShopVehicle"]).ShopVehicle, "owner_id")),      # the shop's owner
            ("/admin/hood-sponsors/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # the business that asks
            ("/admin/message-plans/", "owner", lambda: (M.User, "id")),      # the business's owner

@@ -1,5 +1,6 @@
 // Create: add text, our drawings and a place to a photo or Blink (filters part 2). Off unless features.lookRecipes. Everything is a button, so
 // it works without dragging and with a screen reader.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -35,7 +36,7 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color, u
       <View style={row}><Btn small kind="ghost" icon="plus" title={$t("app.components.LayerEditor.add_text", "Add text")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5, ...(color ? { color } : {}) })} />
         {teenPublic ? null : <Btn small kind="ghost" icon="pin" title={$t("app.components.LayerEditor.add_as_place", "Add as place")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place', ...(color ? { color } : {}) })} />}</View>
       <Text style={T.small}>{$t("app.components.LayerEditor.a_place_is_the_town_or_district_you_writ", "A place is the town or district you write here. Your location isn’t read.")}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: vsp(8) }}>
         {ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${a}`} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><CanvasArt art={a} size={40} /></Pressable>)}
       </ScrollView>
       {styles.list ? <MoreStickers list={styles.list} add={add} /> : null}

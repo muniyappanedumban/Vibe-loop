@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
@@ -48,6 +49,6 @@ export function DualCamera({ navigation }: any) {
 }
 const st = liveSheet(() => StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' },
-  say: { color: '#fff', fontWeight: '700', textAlign: 'center', backgroundColor: 'rgba(0,0,0,.5)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, overflow: 'hidden' },
+  say: { color: '#fff', fontWeight: '700', textAlign: 'center', backgroundColor: 'rgba(0,0,0,.5)', paddingHorizontal: vsp(14), paddingVertical: vsp(8), borderRadius: 14, overflow: 'hidden' },
   shutter: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#fff', borderWidth: 6, borderColor: 'rgba(255,255,255,.45)' },
 }));

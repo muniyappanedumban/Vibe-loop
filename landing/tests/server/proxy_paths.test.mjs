@@ -28,3 +28,9 @@ test('shared links, profiles, invites and the app-link files go to the member pa
   for (const p of ['/p/cm_mxnuxtj10s6bbws', '/p/abc/captions.vtt', '/@riya.makes', '/qr/abcdefghij12', '/embed/p/abc', '/player.js', '/media/f62e19cf261856906c5a66a2.jpg', '/hls/f62e19cf2618/720.m3u8', '/hls/f62e19cf2618/720_001.ts', '/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) assert.ok(memberPath(p), p);
   for (const p of ['/p/', '/p/a/b', '/p/../me', '/@', '/@a/b', '/qr/short', '/media/', '/media/../me', '/media/magic-edit/price', '/media/magic/filters', '/hls/a/../b.ts', '/.well-known/other', '/me', '/admin', '/_site/p/a', '/sitemap.xml']) assert.equal(memberPath(p), false, p);
 });
+
+test('the footer store links file passes through (GET only)', async () => {
+  const m = await import('../../server/index.mjs');
+  assert.equal(m.proxied('GET', '/_site/apps.json'), true);
+  assert.equal(m.proxied('POST', '/_site/apps.json'), false);
+});

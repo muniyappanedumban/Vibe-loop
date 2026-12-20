@@ -9,7 +9,7 @@ export const CC = {
   /** Always-dark surface; stays dark in Dark appearance. */
   night: '#0C1E28',
 };
-export const AQUA = ['#1E4C80', '#0E7C86'] as const;
+export const AQUA = ['#6A4DFF', '#22145E'] as const;   // round D: Hush violet, no teal
 /** L1268 Mood Bubble (features.moodBubble, OFF): the colours of the moods a person may pick in one chat (server: mood_bubble.MOODS). */
 export const MOOD_BUBBLES: Record<string, [string, string]> = {
   calm: ['#3A7BD5', '#00A3B4'], happy: ['#F7B500', '#FF8A00'], love: ['#FF5A8A', '#C2185B'], focused: ['#5B4BDB', '#7B5CFF'], celebrate: ['#FF6A00', '#EE0979'], low: ['#5D6D7E', '#34495E'],

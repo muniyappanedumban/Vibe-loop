@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { noted } from '../noted';
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
 import { MorningNote } from './MorningNote';
@@ -21,7 +22,6 @@ import RajiSourcesCard from './RajiSourcesCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
-import { ask } from '../Ask';
 import { KIT } from '../App';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
@@ -33,7 +33,7 @@ type VoiceCfg = { wakeModel?: { version: string; files: unknown[] }; wakeFetch?:
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
 type Desk = { sections: { key: string; name: string; on: boolean; page: string }[]; queues: { what: string; n: number; page: string }[]; numbers: Record<string, any>; suggestions: string[];
-  summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
+  summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[]; ahead?: { kind: string; text: string; why: string; page: string }[] | null };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
@@ -75,10 +75,10 @@ export function RjiAi() {
   const isOn = (k: string) => !!ov && (k === 'rji' ? ov.on : (ov.engines[k] ?? ov.parts?.[k]) === true);
   /** The same server call as the Switch desk: a reason, the history, and a second person where the rule asks for one. */
   const turn = async (k: string, name: string) => {
-    const on = !isOn(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
+    const on = !isOn(k); const why = await noted(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
     if (why === null) return; if (why.trim().length < 5) { setMsg('Not changed: write a reason of 5 characters or more.'); return; }
     setBusy(true); setMsg(null);
-    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setMsg(`${name} is now ${on ? 'ON' : 'OFF'}.`); }
+    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setMsg(`Saved successfully. ${name} is now ${on ? 'ON' : 'OFF'}.`); }
     catch (e) { setMsg(e instanceof ApprovalPending ? `${name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
     finally { await load(); setBusy(false); }
   };
@@ -249,6 +249,10 @@ export function RjiAi() {
         <table className="tbl"><tbody>{desk.queues.map(q => <tr key={q.what}><td>{q.what}</td><td><b>{q.n}</b></td><td><a className="chip" href={'#' + q.page}>Take me there</a></td></tr>)}</tbody></table>
         <p className="muted">{desk.rules.join(' ')}</p>
       </Card>
+      {desk.ahead && <Card title="RAJI looks ahead" extra={<Pill tone="gray">read-only</Pill>}>
+        {desk.ahead.length ? <table className="tbl"><tbody>{desk.ahead.map(x => <tr key={x.text}><td><b>{x.text}</b><p className="muted" style={{ margin: 0 }}>{x.why}</p></td><td><a className="chip" href={'#' + x.page}>Take me there</a></td></tr>)}</tbody></table>
+          : <p className="muted">Nothing unusual is coming. No plan ends in the next 7 days.</p>}
+      </Card>}
       <Card title="Your promotions (free, to everyone or by State / district), measured by the server">
         <div className="kpis">{Object.entries(desk.numbers.promotions.today as Record<string, number>).map(([k, v]) => <Kpi key={k} label={`${k} today`} value={String(v)} />)}<Kpi label="Live" value={String(desk.numbers.promotions.live)} /><Kpi label="People reached, 7 days" value={String(desk.numbers.promotions.week.peopleReached)} /></div>
         {desk.numbers.paidAds && <p className="muted">Paid network: {desk.numbers.paidAds.active} active, {desk.numbers.paidAds.pendingReview} in review, ₹{(desk.numbers.paidAds.spentPaise / 100).toLocaleString('en-IN')} verified spend. {desk.numbers.paidAds.note}</p>}

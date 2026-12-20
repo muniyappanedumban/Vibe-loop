@@ -75,7 +75,7 @@ def need(db: Session, u: M.User) -> None:
 def mine(s: S.ShopStore) -> dict:
     v = (s.settings or {}).get("home") or {}
     return {"on": v.get("on") is True, "kinds": v.get("kinds") or [], "sex": v.get("sex"), "languages": v.get("languages") or [], "since": v.get("since"), "km": v.get("km"), "far": v.get("far"), "rates": v.get("rates") or {}, "wait": v.get("wait"), "offers": v.get("offers") is True,
-            "pause": v.get("pause") or 0, "mostDay": v.get("mostDay"), "wish": v.get("wish"), "food": v.get("food") or [], "ahead": v.get("ahead") or 30, "changeHours": v.get("changeHours", 2), "closed": v.get("closed") or []}
+            "pause": v.get("pause") or 0, "mostDay": v.get("mostDay"), "wish": v.get("wish"), "food": v.get("food") or [], "ahead": v.get("ahead") or 30, "changeHours": v.get("changeHours", 2), "closed": v.get("closed") or [], "places": v.get("places") or []}
 
 def rates(k: dict, h: dict, kid: str) -> dict:
     """{by: paise} that count for this helper and this kind: the admin's price when there is one price for all."""
@@ -107,7 +107,7 @@ def _done(db: Session, ids: list[str]) -> dict[str, int]: return dict(db.execute
 def card(db: Session, s: S.ShopStore, ks: dict, kid: str | None, stars: dict, done: dict, km: float | None = None) -> dict:
     h = mine(s); st = stars.get(s.id); ids = [i for i in h["kinds"] if i in ks and ks[i]["on"] and ks[i]["side"] == s.kind]
     r = rates(ks[kid], h, kid) if kid in ids else {}; by = next((b for b in BYS if b in r), None)
-    return {"id": s.id, "name": s.name, "side": s.kind, "picture": s.logo, "town": s.town, "km": km, "sex": h["sex"], "languages": h["languages"], "since": h["since"], "kinds": [{"id": i, "name": ks[i]["name"]} for i in ids], "food": h["food"],
+    return {"id": s.id, "name": s.name, "side": s.kind, "picture": s.logo, "town": s.town, "km": km, "sex": h["sex"], "languages": h["languages"], "since": h["since"], "kinds": [{"id": i, "name": ks[i]["name"]} for i in ids], "food": h["food"], "places": h["places"],
             "stars": st[0] if st else None, "reviews": st[1] if st else 0, "done": done.get(s.id, 0), "from": {"by": by, "price": r[by]} if by else None, "checked": s.decided_at is not None}
 
 
@@ -119,7 +119,7 @@ def start(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "mine": [{"id": s.id, "name": s.name, "state": s.state, "side": s.kind, "on": mine(s)["on"]} for s in own]}
 
 @router.get("/home/helpers")
-def helpers(kind: str = Query(max_length=40), pin: str = Query("", max_length=6), lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), wish: Literal["", "woman", "man"] = "", language: str = Query("", max_length=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def helpers(kind: str = Query(max_length=40), pin: str = Query("", max_length=6), lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), wish: Literal["", "woman", "man"] = "", language: str = Query("", max_length=20), place: str = Query("", max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     ks = kinds(db); k = ks.get(kind)
     if not k or not k["on"] or not _may(db, u, PART[k["side"]]): raise HTTPException(404, "Not available")
     ST = S.ShopStore; q = select(ST).where(ST.state == "open", ST.kind == k["side"], ST.owner_id != u.id, ST.settings["home"]["on"].as_boolean().is_(True)); at = B.where_pin(db, pin) if re.fullmatch(r"\d{6}", pin) else {}
@@ -135,7 +135,8 @@ def helpers(kind: str = Query(max_length=40), pin: str = Query("", max_length=6)
         found.append((s, km))
     ids = [s.id for s, _ in found]; st, dn = _stars(db, ids), _done(db, ids); w = wish if wish and _may(db, u, EXTRA["wish"]) else ""
     out = [card(db, s, ks, kind, st, dn, km) for s, km in found]
-    out.sort(key=lambda c: (bool(w) and c["sex"] != w, bool(language) and language not in c["languages"], c["km"] if c["km"] is not None else 999, -(c["stars"] or 0), c["name"]))      # a wish only orders the list
+    pl = place.strip().lower()
+    out.sort(key=lambda c: (bool(w) and c["sex"] != w, bool(pl) and not any(pl in x.lower() or x.lower() in pl for x in c["places"]), bool(language) and language not in c["languages"], c["km"] if c["km"] is not None else 999, -(c["stars"] or 0), c["name"]))      # a wish only orders the list
     return {"items": out[:100], "wish": bool(w)}
 
 @router.get("/home/helpers/{sid}")
@@ -151,7 +152,7 @@ def one_helper(sid: str, u: M.User = Depends(current_user), db: Session = Depend
 class HomeIn(BaseModel):
     on: bool; kinds: list[str] = Field(max_length=40); sex: Literal["woman", "man"] | None = None; languages: list[Literal[LANGS]] = Field(default_factory=list, max_length=13); since: int | None = Field(None, ge=1950, le=2100); km: int | None = Field(None, ge=1, le=100); far: int | None = Field(None, ge=1, le=500)
     rates: dict[str, dict[Literal[RATES], int | None]] = Field(default_factory=dict, max_length=40); offers: bool = False; pause: int = Field(0, ge=0, le=240); mostDay: int | None = Field(None, ge=1, le=12); wish: Literal["woman", "man"] | None = None
-    food: list[Literal["veg", "egg", "nonveg", "jain", "south", "north"]] = Field(default_factory=list, max_length=6); ahead: int = Field(30, ge=1, le=180); changeHours: int = Field(2, ge=0, le=72); closed: list[date] = Field(default_factory=list, max_length=60)
+    food: list[Literal["veg", "egg", "nonveg", "jain", "south", "north"]] = Field(default_factory=list, max_length=6); ahead: int = Field(30, ge=1, le=180); places: list[str] = Field(default_factory=list, max_length=12); changeHours: int = Field(2, ge=0, le=72); closed: list[date] = Field(default_factory=list, max_length=60)
 
 def _page(db: Session, u: M.User, s: S.ShopStore) -> dict:
     ks = kinds(db); return {"store": {"id": s.id, "name": s.name, "state": s.state, "side": s.kind}, **mine(s), "open": opened(db, u, s), "hours": bool(s.hours and any(s.hours.values())), "languagesAll": LANGS, "check": bool(rule(db, "homePriceCheck", s)), "talk": opened(db, u, s, "offers"), "wishes": opened(db, u, s, "wish"), "farOpen": opened(db, u, s, "far"),
@@ -169,6 +170,8 @@ def put_page(sid: str, b: HomeIn, u: M.User = Depends(WRITE), db: Session = Depe
     if not is_home(s): raise HTTPException(404, "Not found")
     if b.on and not opened(db, u, s): raise HTTPException(404, "Not available")
     ids = list(dict.fromkeys(b.kinds))
+    b.places = list(dict.fromkeys(x.strip()[:60] for x in b.places if x.strip()))      # places a guide shows (temple, fort, falls); words only, guides only
+    if s.kind != "home_guide": b.places = []
     if b.far and (not b.km or b.far <= b.km): raise HTTPException(422, "The farthest distance is more than the usual one")
     if any(i not in ks or ks[i]["side"] != s.kind for i in ids): raise HTTPException(422, "Choose from the list")
     new = {}
@@ -462,7 +465,8 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         ring.stop(db, f"home-{head.id}")
         for x in (g if step == "no" or b.all else [r]):
             if x.state not in K.LIVE or h_of(x).get("step") == "started" or (x is not r and x.from_at <= now): continue
-            put(x, was=x.state); x.state, x.state_at, x.why, x.code = to, now, note or None, None; after(db, x, to, store)
+            put(x, was=x.state, off="helper" if store else "customer"); x.state, x.state_at, x.why, x.code = to, now, note or None, None; after(db, x, to, store)
+        if not store and step == "cancel": db.flush(); HX.noted_customer(db, s, r)
         other({"no": f"{s.name} can't come", "cancelled": f"{s.name} called off the visit" if store else "A visit was called off", "missed": f"{s.name} noted that nobody was at home"}[to], note)
         if to == "missed" or to == "cancelled": _fees(db, r, s)
     elif step in ("way", "here", "start"):

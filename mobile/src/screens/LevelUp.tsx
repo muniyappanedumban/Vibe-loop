@@ -1,4 +1,5 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
+import { vfs, vsp } from '../theme/tokens';
 import { glowShown, hushShown, routeShown } from '../lib/sides';
 import { noGreen, sparkOnHero } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
@@ -33,13 +34,13 @@ export function Learn({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons", "Short lessons · tap Try it to open the real feature")} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <Ev motionKey="both.r72_shared_lesson_progress_dots" kind="pop" trigger={done}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text></Ev>
+        <Ev motionKey="both.r72_shared_lesson_progress_dots" kind="pop" trigger={done}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text></Ev>
         <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={sparkOnHero(C.lime)} bg="rgba(255,255,255,0.3)" /></View>
       </LinearGradient>
       {tracks.map(tr => (
         <Section key={tr} title={tr}>
           {LESSONS.filter(l => l.track === tr).map(l => { const on = st.lessons.includes(l.id); return (
-            <Card key={l.id} style={{ marginBottom: 8, padding: 10 }}>
+            <Card key={l.id} style={{ marginBottom: 8, padding: vsp(10) }}>
               <Row icon={l.icon as any} tint={on ? noGreen('#0D795C') : C.violet} title={l.t} sub={`${l.d} \u00b7 ${l.mins} min`} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {l.route ? <Btn small title={$t("app.screens.LevelUp.try_it", "Try it")} icon="play" style={{ flex: 1 }} onPress={() => navigation.navigate(l.route!, l.params)} /> : null}
@@ -50,4 +51,4 @@ export function Learn({ navigation }: any) {
     </Screen>
   );
 }
-const s = liveSheet(() => StyleSheet.create({ hero: { borderRadius: 24, padding: 20, marginBottom: 16 } }));
+const s = liveSheet(() => StyleSheet.create({ hero: { borderRadius: 24, padding: vsp(20), marginBottom: 16 } }));

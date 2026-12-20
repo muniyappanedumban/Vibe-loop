@@ -1,5 +1,6 @@
 // Choose people from the phone's contacts: one, several or all, by name or number (features.contactsPicker, OFF; all at once: contactsPickAll, OFF).
 // The contacts are read after a tap and the phone's own question. Names never leave the phone; only the ticked numbers go to the one look-up.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
@@ -36,13 +37,13 @@ export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** 
   const shown = useMemo(() => look(list ?? [], q), [list, q]); const nums = chosen(ticks); const people = Object.keys(ticks).length; const every = allTicked(ticks, shown); const over = nums.length > most;
   const item = ({ item: c }: { item: Entry }) => { const had = ticks[c.id] ?? []; const full = had.length === c.numbers.length; const many = c.numbers.length > 1;
     return <View style={{ borderBottomWidth: 1, borderBottomColor: C.line }}>
-      <Pressable onPress={() => setTicks(t => tick(t, c))} accessibilityRole="checkbox" accessibilityState={{ checked: full ? true : had.length ? 'mixed' : false }} accessibilityLabel={`${c.name}, ${c.numbers.map(showNumber).join(', ')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 8 }}>
+      <Pressable onPress={() => setTicks(t => tick(t, c))} accessibilityRole="checkbox" accessibilityState={{ checked: full ? true : had.length ? 'mixed' : false }} accessibilityLabel={`${c.name}, ${c.numbers.map(showNumber).join(', ')}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: vsp(8) }}>
         <Avatar name={c.name} size={42} hue={(c.name.charCodeAt(0) * 37) % 360} />
-        <View style={{ flex: 1 }}><Text numberOfLines={1} style={T.h3}>{c.name}</Text><Text numberOfLines={1} style={T.small}>{many ? $t(K + 'numbers_n', '{n} numbers').replace('{n}', String(c.numbers.length)) : showNumber(c.numbers[0])}</Text></View>
+        <View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.h3}>{c.name}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.small}>{many ? $t(K + 'numbers_n', '{n} numbers').replace('{n}', String(c.numbers.length)) : showNumber(c.numbers[0])}</Text></View>
         <Box on={full} some={had.length > 0 && !full} />
       </Pressable>
-      {many && had.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: 54, paddingBottom: 10 }}>{c.numbers.map(n => { const on = had.includes(n);
-        return <Pressable key={n} onPress={() => setTicks(t => tickNumber(t, c, n))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={showNumber(n)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1.5, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violetSoft : 'transparent' }}>
+      {many && had.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingLeft: vsp(54), paddingBottom: vsp(10) }}>{c.numbers.map(n => { const on = had.includes(n);
+        return <Pressable key={n} onPress={() => setTicks(t => tickNumber(t, c, n))} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={showNumber(n)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: vsp(14), borderRadius: R.pill, borderWidth: 1.5, borderColor: on ? C.violet : C.line, backgroundColor: on ? C.violetSoft : 'transparent' }}>
           <Text style={[T.small, { color: on ? C.violet : C.inkSoft, fontWeight: '700' }]}>{showNumber(n)}</Text></Pressable>; })}</View> : null}
     </View>; };
   const search = $t(K + 'search', 'Search a name or number');
@@ -53,8 +54,8 @@ export function ContactPicker({ first = '', most, busy, onFind, onBack }: { /** 
   return <View style={{ flex: 1 }}><Screen scroll={false} bottom={0}>
     <Header title={$t(K + 'title', 'Choose from contacts')} sub={$t(K + 'sub', 'Names stay on this phone. Only the numbers you tick are looked up.')} onBack={onBack} />
     {wait ?? <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: 14 }}>
-        <Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={search} accessibilityLabel={search} placeholderTextColor={C.inkSoft} autoCorrect={false} maxLength={40} style={[T.body, { flex: 1, paddingVertical: 10 }]} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, paddingHorizontal: vsp(14) }}>
+        <Icon name="search" size={18} color={C.inkSoft} /><TextInput value={q} onChangeText={setQ} placeholder={search} accessibilityLabel={search} placeholderTextColor={C.inkSoft} autoCorrect={false} maxLength={40} style={[T.body, { flex: 1, paddingVertical: vsp(10) }]} />
         {q ? <Pressable onPress={() => setQ('')} hitSlop={12} accessibilityRole="button" accessibilityLabel={$t(K + 'clear', 'Clear the search')}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}<SpeakToSearch onWords={setQ} /></View>
       {part ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'part', 'Your phone shares only the contacts you allowed. You can allow more in phone settings.')}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 }}>

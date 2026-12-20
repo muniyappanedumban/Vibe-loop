@@ -40,7 +40,7 @@ def test_watch_party(client, riya):
         w1.receive_json(); wr.receive_json()
         wr.send_json({"type": "party.start", "convId": "cv_u1", "postId": pid})
         assert recv_until(wr, "party.state")["state"]["postId"] == pid
-        assert recv_until(w1, "party.start")["state"]["mediaUrl"] == v["url"]
+        st = recv_until(w1, "party.start")["state"]; assert st["mediaUrl"] == v["url"] and st["playing"] is True      # it plays from the start, for both
         wr.send_json({"type": "party.sync", "convId": "cv_u1", "playing": True, "pos": 4.5})
         e = recv_until(w1, "party.sync"); assert e["state"]["playing"] and 4.5 <= e["state"]["pos"] < 60
         w1.send_json({"type": "party.react", "convId": "cv_u1", "moji": 42}); assert recv_until(wr, "party.react")["moji"] == 42

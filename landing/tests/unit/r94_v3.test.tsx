@@ -3,12 +3,13 @@ import e2eSource from '../e2e/run.mjs?raw';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRoutes } from '../../src/App';
+import { _setAnswered } from '../../src/lib/siteLook';
 import routes from '../../src/content/routes.json';
 
 const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><AppRoutes /></MemoryRouter>);
 
 describe('R94 web lane', () => {
-  beforeAll(() => { window.scrollTo = () => {}; window.matchMedia = (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList; });
+  beforeAll(() => { _setAnswered(true); window.scrollTo = () => {}; window.matchMedia = (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList; });
 
   it('B5: separate Log in to Hush and Log in to Glow pages, one shared account, each linking to the other', () => {
     for (const [space, other] of [['hush', 'Glow'], ['glow', 'Hush']] as const) {

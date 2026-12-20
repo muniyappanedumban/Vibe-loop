@@ -17,6 +17,7 @@ PUBLIC = {
     "POST /business-api/messages", "GET /business-api/messages/{mid}", "GET /business-api/templates", "GET /business-api/webhook",      # Business API (bizApi, OFF): a hashed key we issued, checked on every call
     "POST /auth/qr-pair/code",      # owner 15 Dec: the 6 numbers after the QR scan; otp_verify limit, secret compared, five wrong tries end it
     "GET /_site/apps.json",      # store links + sister apps for the marketing footer; public data staff set in App Family
+    "GET /t/{token}", "POST /t/{token}",      # an order's tracking link (track_links.py, trackLinks OFF): a random token the buyer made, ends by itself, can be taken back, optional password (pbkdf2, compared), IP limit, 404 for every failure; no phone, address, code or place
     "GET /q/{code}",      # ad QR scan (routes_ad_qr): a printed code opened by anyone's camera; only a redirect to the campaign destination, or 404
     "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
     "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
@@ -33,6 +34,7 @@ PUBLIC = {
     "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /public/taglines",      # owner 19 Dec: website/store taglines only, read-only, nothing about the visitor; {"on": false} while features.taglines is off (app_taglines)
     "POST /public/site/visit",      # website page opens: site name and path only, nothing about the visitor; counted only while features.siteVisits is on; per-IP limit (routes_site_visits)
     "GET /public/help/ask", "GET /public/help/ask/status", "POST /public/help/ask/vote",      # owner 4 Dec: the website help box, answers from published help only, nothing about the asker; 404 while off; per-IP limit (public_help_ask)
     "GET /public/ads/library",      # gap L1552: ads shown in the last 90 days, ranges only, adults-only and restricted ones left out; 404 while off; per-IP limit (routes_ad_measure)
@@ -55,6 +57,7 @@ PUBLIC = {
     "GET /text-styles/files/{key}.ttf",      # the bundled open-licence fonts, the same file for everybody; never a person's own font
     "GET /_site/ad-library",      # gap L1552: the public Ad Library page, not found while off
     "GET /_site/b/{oid}",
+    "GET /_site/b/{oid}/ad/{cid}",      # a running campaign's website page (business_site.py, 2173b31da): bizWebPage + adsManager OFF = not found; only staff-approved, running, not adults-only ads of a public business; noindex
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/c/{name}",
@@ -114,7 +117,7 @@ PUBLIC = {
     "GET /pages",
     "GET /pages/{slug}",
     "GET /promos",
-    "GET /pay/back/{oid}",
+    "GET /pay/back/{oid}", "POST /pay/back/{oid}",
     "GET /pay/document/{oid}",
     "GET /pay/go/{oid}",
     "GET /sandbox/pay/{oid}",
@@ -166,6 +169,9 @@ PUBLIC = {
     "POST /webhooks/phonepe",
     "POST /webhooks/razorpay",
     "POST /webhooks/razorpayx",
+    "POST /hooks/msg91/dlr",      # MSG91's delivery reports (smsTrack, OFF): no sign-in, checked against the admin's token, refused without one; matches only by MSG91's request id
+    "GET /developers",      # devDocs (OFF = not found): the business API reference page, route names and webhook event names only, every value escaped
+    "GET /auth/signups",      # sign-ups open or shut (smsTrack, OFF): the same answer for everybody, never about a number
     "WS /ws",
 }
 AUTH = {"current_user", "current_user_any", "signed_in", "optional_user", "_viewer_id"}

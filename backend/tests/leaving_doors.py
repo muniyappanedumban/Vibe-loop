@@ -80,6 +80,19 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "quotations (biz_quotes.py, vibeloop4, bizQuotes OFF): a message in a 1:1 chat both are already in (get_conv), through the ordinary send_into checks": ["POST /conv/{cid}/quotes", "POST /quotes/{qid}/answer"],
+    "customer lists (ads_reach.py, vibeloop4, adsCustomerList OFF): users are read only to match hashes; the business gets a count (none under the minimum), never a person": ["POST /business/audience-lists"],
+    "Clear chat (chat_story_extras.py, vibeloop4, clearChat OFF): only marks the caller's own copy as cleared after get_conv checks membership; it returns no person and sends no message": ["POST /conv/{cid}/clear"],
+    "split orders (shop_order_split.py, vibeloop5): the only names are of products in the caller's own order part (buyer or that store's people); nobody's person name": ["GET /shop/orders/{oid}/parts/{pid}/ships", "POST /shop/orders/{oid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/lines/{lid}/cancel", "POST /shop/stores/{sid}/parts/{pid}/split"],
+    "suppliers (shop_supply.py, vibeloop8): names and phones of a store's own suppliers, typed by that store's managers, shown only to its stock people": ["PUT /shop/stores/{sid}/suppliers"],
+    "loyalty points (shop_loyalty.py, vibeloop10): the only name is the store's own, on the caller's own points line; a store that left or is closed gets 404": ["POST /shop/points/spend", "GET /shop/points/stores"],
+    "secret chat (secret_chat.py, vibeloop10): get_conv lets only the two members in; the only name is the caller's own, in the chat's own system line": ["PUT /conv/{cid}/secret"],
+    "ride share link (track_links.py, vibeloop10, trackLinks OFF): lift_more.share_view answers only the rider, with the driver's first name and car, never a phone, plate or address": ["POST /lift/rides/{rid}/links", "GET /lift/rides/{rid}/links", "DELETE /lift/rides/{rid}/links/{token}"],
+    "tracking link (track_links.py, vibeloop10, trackLinks OFF): only the driver's first name while bringing it, on a link the buyer made; ends with the buyer's account or the switch": ["POST /t/{token}"],
+    "RAJI in Hush (raji_hush.py, vibeloop10): cards come only from search_all finders, each with away_sql and its own visibility rule": ["POST /rji/hush/find"],
+    "a post card for a story (reposts.py, vibeloop2): the author is named only through card_post, which refuses a removed, private, blocked, 18+ or early post and one whose author turned reposts off": ["GET /sparks/cards/{pid}"],
+    "a business's own website page (biz_webpage.py, vibeloop9): the name is a campaign's, its own ad, not a person's; only the business signed in reads it": [
+        "DELETE /org/web-page/send", "GET /org/web-page", "POST /org/web-page/again/{n}", "POST /org/web-page/send", "PUT /org/web-page"],
     "my own payments and their bills (transactions.py, vibeloop9): the one name is the caller's own, on their own bill; somebody else's id gets 404": ["GET /me/transactions/{tid}", "GET /me/transactions/{tid}/file"],
     "home services, vibeloop8: a helper is a store named by its own name, and helper() refuses one whose owner is gone, suspended or has blocked the person (seller_gone); the customer is named only by shop_book.view, after gone_for, and never in a request": [
         "GET /home/bookings/{bid}", "GET /home/bookings/{bid}/pass", "GET /home/bookings/{bid}/receipt", "GET /home/helpers", "GET /home/helpers/{sid}", "GET /home/now", "GET /home/start", "GET /home/stores/{sid}", "POST /home/any", "POST /home/any/price", "POST /home/bookings/{bid}/{step}", "POST /home/helpers/{sid}/book", "POST /home/requests/{bid}/{word}", "PUT /home/stores/{sid}"],
@@ -162,7 +175,7 @@ KEPT = {
         "POST /ent/payments/{pid}/pay",      # create_order: the caller's own order
     ],
     "an ad is charged and the company's budget may reach its limit (enterprise_budgets._alert): the notice to the company names its own brand or branch; the answer to the caller says nothing of it": [
-        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
+        "GET /ads/slot", "GET /feed/v2", "GET /pay/back/{oid}", "POST /pay/back/{oid}", "POST /ads/creatives/{crid}/event-join", "POST /ads/campaigns/{cid}/event", "POST /ads/creatives/{crid}/lead", "POST /boosts/seen", "POST /business/campaigns/{cid}/billing-events/{eid}/dispute",
         "POST /business/promo", "POST /me/orders/{oid}/check", "POST /sandbox/pay/{oid}",
     ],
     "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [
@@ -471,7 +484,7 @@ KEPT = {
     "A guest's answer to a 3D invitation, read by vibeloop1 (story3d.reply): the guest gets back their own typed name's thank-you; story3d._card gives nothing when the sender is gone": ["POST /_site/invitation/{token}/reply"],
     "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
     "Lift, read by vibeloop9 (16 Dec; tests/test_lift_leaving.py). Search, the answers of drivers and the requests a driver sees ask lift._hidden first (leaving, stopped or blocked is left out). An order shows its two sides to each other while it runs, because both must know who comes; when it is over lift._left takes name, picture, plate and account away from somebody who is gone. The tips page asks _hidden": [
-        "GET /lift", "PUT /lift/me", "POST /lift/search", "GET /lift/work", "POST /lift/orders", "GET /lift/orders", "GET /lift/orders/{oid}", "POST /lift/orders/{oid}/cancel", "POST /lift/orders/{oid}/not-there", "POST /lift/orders/{oid}/pick", "POST /lift/orders/{oid}/step", "POST /lift/trips/{tid}/{what}", "GET /lift-tips/{about}/{bid}", "POST /lift-tips/{about}/{bid}"],
+        "GET /lift", "PUT /lift/me", "POST /lift/search", "GET /lift/work", "POST /lift/orders", "GET /lift/orders", "GET /lift/orders/{oid}", "POST /lift/orders/{oid}/cancel", "POST /lift/orders/{oid}/not-there", "POST /lift/orders/{oid}/pick", "POST /lift/orders/{oid}/step", "POST /lift/trips/{tid}/{what}", "POST /lift/orders/{oid}/package", "POST /lift/orders/{oid}/stops", "POST /lift/orders/{oid}/for", "GET /lift-tips/{about}/{bid}", "POST /lift-tips/{about}/{bid}"],
     "Lift, read by vibeloop9. A driver's own vehicles with the vehicle's name, and the pay page of one's own fee: no other person": [
         "GET /lift/vehicles", "POST /lift/vehicles", "PUT /lift/vehicles/{vid}", "POST /lift/vehicles/{vid}/send", "POST /lift/fees/{fid}/pay", "POST /lift/vehicles/{vid}/fee"],
     "Help in danger, read by vibeloop9 (tests/test_lift_leaving.py). Trusted people, who asks me, who is coming and drivers nearby go through help_now._seen (gone_for). Only the one who asks for help is always shown to the people who were told, while it runs: in danger is in danger. After it, gone_for": [

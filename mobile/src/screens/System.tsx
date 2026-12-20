@@ -1,4 +1,6 @@
+import { vfs, vsp } from '../theme/tokens';
 import { useSimple } from '../lib/simple';
+import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { pageSideOpen } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
@@ -7,7 +9,7 @@ import { SkylinePills } from '../components/SkylinePills';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
-import { useSwitch } from '../lib/config';
+import { useFeature, useSwitch } from '../lib/config';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
@@ -21,9 +23,10 @@ import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useRef, useState } from 'react';
 import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable, Linking, Platform } from 'react-native';
+import { View, Text, Pressable, Linking, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
@@ -54,16 +57,21 @@ export const quietWords = (q: { on: boolean; from: number; to: number } | null |
 function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
   const [q, setQ] = useState<{ on: boolean; from: number; to: number } | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
   useEffect(() => { if (online()) hushSettings<any>().then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
+  const sky = useSkyline('glow');
   if (!q) return null;
   const flip = (v: boolean) => { setBusy(true); patchHush<any>({ quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
-  return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)}
-    right={<Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>} /></Card>;
+  const sw = <Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>;
+  // redesign 19 Dec (page D-settings): a violet card that deepens to night when on; the plain row stays when the new look is off
+  if (sky) return <View style={{ marginBottom: S.md, borderRadius: 20, padding: vsp(16), flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: q.on ? '#3B2FB8' : '#6A4DFF' }}>
+    <Icon name="clock" color="#fff" /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(15) }}>{$t("app.screens.System.quiet_hours", "Quiet hours")}</Text><Text style={{ color: '#fff', opacity: 0.85, fontSize: vfs(12) }}>{quietWords(q)}</Text></View>{sw}</View>;
+  return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)} right={sw} /></Card>;
 }
 export function Notifications({ navigation }: any) {
+  const compact = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs (lookCompact OFF = today)
   const tintOf = (k: string) => { const t = (KIND[k] ?? KIND.system).tint; return sky && t === C.tangerine ? sky.c.accent : t; };   // Skyline: the navy tangerine token vanished on dark/glass rows
   const sky = useSkyline('glow');      // R190 Skyline Activity: gradient filter pills and plain rows with a divider; null (switch OFF) = today's chips and cards
-  const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: 10, paddingHorizontal: 8, elevation: 0, shadowOpacity: 0,      // a flat row: Android drew the card's shadow inside it
-    ...(unread ? { borderLeftWidth: 3, borderLeftColor: sky.c.accent, paddingLeft: 9 } : {}) } : null;      // unread: an accent bar, not a border
+  const skyRow = (unread: boolean) => sky ? { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: 1, borderColor: sky.c.line, borderRadius: 0, marginBottom: 0, paddingVertical: vsp(10), paddingHorizontal: vsp(8), elevation: 0, shadowOpacity: 0,      // a flat row: Android drew the card's shadow inside it
+    ...(unread ? { borderLeftWidth: 3, borderLeftColor: sky.c.accent, paddingLeft: vsp(9) } : {}) } : null;      // unread: an accent bar, not a border
   useLiveSync();
   const st = useStore(); const soc = useSocial();
   const moNew = useMotion('both.new_notice'); const moSweep = useMotion('both.mark_all_read'); const moDone = useMotion('both.notice_action_done');
@@ -88,23 +96,25 @@ export function Notifications({ navigation }: any) {
   const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
+      <SkyTop title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
       <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} wrap />
+        : compact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginBottom: S.md, flexGrow: 0 }} accessibilityRole="tablist">{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: f === k }} onPress={() => setF(k)}
+            style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', backgroundColor: f === k ? C.violet : C.surface, borderWidth: 1, borderColor: f === k ? C.violet : C.line }}><Text style={{ fontSize: 13, fontWeight: '700', color: f === k ? '#fff' : C.inkSoft }}>{k[0].toUpperCase() + k.slice(1)}</Text></Pressable>)}</ScrollView>
         : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>}
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
       <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}
       {groups.map((g, gi) => <React.Fragment key={'grp' + g[0].id}>{dayHead(g, gi)}{g.length >= 3 && !openG[g[0].id] ? (
         <Fx key={'g' + g[0].id} on={moStack} kind="pop" trigger={g.length}><Pressable onPress={() => setOpenG(o => ({ ...o, [g[0].id]: true }))} accessibilityRole="button" accessibilityLabel={`${g.length} ${g[0].kind} ${sky ? 'notifications' : 'pings'}, tap to expand`} style={{ marginBottom: sky ? 0 : 14 }}>
           {sky ? null : <View style={{ position: 'absolute', left: 12, right: 12, top: 8, height: '100%', borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: 0.6 }} />}
-          <Card style={[{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }, ...(sky ? [skyRow(g.some(n => !n.read))!] : [])]}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={tintOf(g[0].kind)} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : sky ? 'notifications' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
+          <Card style={[{ padding: vsp(6), paddingHorizontal: vsp(12), borderColor: g.some(n => !n.read) ? C.violet : C.line }, ...(sky ? [skyRow(g.some(n => !n.read))!] : [])]}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={tintOf(g[0].kind)} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : sky ? 'notifications' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
-        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (opens(n)) openNotice(navigation, n as any); }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 12 }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: vsp(6), paddingHorizontal: vsp(12), borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (opens(n)) openNotice(navigation, n as any); }}>
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body ? n.body + ' · ' : ''}${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{(n as any).why && names.includes('RajiAsk') ? <Pressable onPress={() => navigation.navigate('RajiAsk', { why: (n as any).why })} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t('app.screens.System.why_this', 'Why did I get this?')}><Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(12) }}>{$t('app.screens.System.why', 'Why?')}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
         </Card></Fx>
       ))}</React.Fragment>)}
       </Fx>
@@ -187,7 +197,7 @@ export function Settings({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
+        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><SkyTop title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
@@ -208,7 +218,7 @@ export function Settings({ route, navigation }: any) {
             <Row icon="close" tint={C.danger} title={$t("app.screens.System.delete_account", "Delete account")} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
         </Grp> : null}
-        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
+        {show_('privacy') ? <TourSpot id="settings.privacy"><Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
           <LocationChoiceCard />
           {ai.ai.state !== 'none' ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title="AI features" sub={aiSays} right={ai.ai.state === 'on' || ai.ai.state === 'off' ? <Toggle value={ai.ai.state === 'on'} onChange={setAi} label="AI features" /> : ai.ai.state === 'unknown' ? <View style={{ gap: 6 }}><Btn small kind="ghost" title="Read again" onPress={ai.load} /><Btn small kind="ghost" title="Switch off" disabled={ai.busy} onPress={() => setAi(false)} /></View> : undefined} /></Card> : null}
@@ -222,14 +232,16 @@ export function Settings({ route, navigation }: any) {
             {trustOn ? <Row icon="shield" title="Trust & seals" sub="Optional. Your seals, checks and documents" onPress={() => navigation.navigate('MyTrust')} /> : null}
             <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
             {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
-            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            {sec ? <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} /> : null}{/* redesign 19 Dec: shown once in the full list (Account has it) */}
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} />
+            {sec ? <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} /> : null}
           </Card>
-        </Grp> : null}
+        </Grp></TourSpot> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
+          <QuietHoursRow show={show} />
           <PushPrefsCard />
           <PushBundles />
+          <OtherNotifs navigation={navigation} />
         </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>
@@ -258,4 +270,11 @@ export function Settings({ route, navigation }: any) {
       {toast}
     </View>
   );
+}
+
+/** Redesign 19 Dec: notification settings in one place. Hush keeps its own page; here it is a link (shown only when the admin has it on). */
+function OtherNotifs({ navigation }: any) {
+  const hushOn = useConfig(c => (c.cfg.features as any).hushSettings !== false);
+  if (!hushOn) return null;
+  return <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.System.hush_notifications", "Hush notifications")} sub={$t("app.screens.System.hush_notifications_sub", "Previews, who wrote, quiet hours, pause")} onPress={() => navigation.navigate('HushNotifications')} /></Card>;
 }

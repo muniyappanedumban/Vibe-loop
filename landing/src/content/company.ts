@@ -17,6 +17,12 @@ export const COMPANY = {
  *  the law asks for a named officer — change here if someone else is appointed. */
 export const GRIEVANCE = { name: 'Muniyappan Edumban', title: 'Grievance Officer' };
 
+/** Owner, 17 Dec 2026: "A Product of Dendo" beside the logo. It replaces the R111 rule for these words only; scripts/check-brand.mjs allows exactly them. Admin > Websites can change both lines. */
+export const MAKER = 'A product of DENDO';
+/** Owner 19 Dec: the second brand line. */
+export const MADE_IN = 'Made in India · Crafted in Dharmapuri';
+export const TAGLINE = 'Post loud. Talk quiet. Stay in the loop.';
+
 export type StoreLink = { store: 'Google Play' | 'App Store'; href: string };
 export type Product = { id: string; name: string; logo: string; logoBg: string; kind: string; summary: string; points: string[]; links: StoreLink[] };
 

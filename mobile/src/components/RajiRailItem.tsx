@@ -1,5 +1,6 @@
-// RAJI 1.0 (owner 15 Dec): on a computer, RAJI sits at the foot of the left rail in Glow and Hush, like WhatsApp Web.
+// RAJI 1.0 (owner 15 Dec): on a computer, RAJI sits at the foot of the left rail in Glow and Hush, like a desktop chat app.
 // Shown only while both RAJI switches (raji01 and rji) are on; opens the existing RajiAsk screen. Nothing new on phones.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
@@ -20,12 +21,12 @@ export function RajiRailItem({ navigation }: { navigation: any }) {
   return (<View style={st.foot}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => desk ? toggle() : (navigation.getParent?.()?.getParent?.() ?? navigation.getParent?.() ?? navigation).navigate('RajiAsk')} style={st.item}>
       <Icon name="spark" size={22} color={C.violet} />
-      <Text numberOfLines={1} style={st.label}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={st.label}>{label}</Text>
     </Pressable></View>);
 }
 
 const st = liveSheet(() => StyleSheet.create({
-  foot: { marginTop: 'auto', paddingBottom: 16 },
+  foot: { marginTop: 'auto', paddingBottom: vsp(16) },
   item: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontSize: 11, fontWeight: '700', color: C.violet },
+  label: { fontSize: vfs(11), fontWeight: '700', color: C.violet },
 }));

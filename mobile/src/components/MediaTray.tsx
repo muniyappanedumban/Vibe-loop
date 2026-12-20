@@ -1,6 +1,7 @@
 // V7-MEDIA tray: the picked photos/videos before publish. Thumbnails with order numbers, video length, per-item upload
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useFeature } from '../lib/config';
 import { slotAfterDrag } from '../lib/touchLayers';
 import { liveSheet } from '../theme/liveSheet';
@@ -54,7 +55,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
     </Pressable>);
   return (
     <View>
-      <ScrollView horizontal scrollEnabled={!drag} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
+      <ScrollView horizontal scrollEnabled={!drag} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: vsp(4) }}>
         {tray.items.map((it, i) => (
           <View key={it.id} style={[{ width: size }, dragOn && drag?.id === it.id ? { transform: [{ translateX: drag.dx }], zIndex: 2, opacity: 0.9 } : null]} {...(dragOn ? pans(it.id, i).panHandlers : null)}>
             {dragOn && i === 0 && tray.items.length > 1 ? <Text style={[st.mini, { color: k.brand, fontWeight: '800', marginBottom: 2 }]}>{$t('app.components.MediaTray.cover', 'Cover')}</Text> : null}
@@ -98,22 +99,22 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
 
 const st = liveSheet(() => StyleSheet.create({
   thumb: { borderRadius: 16, overflow: 'hidden', borderWidth: 1.5, backgroundColor: '#E8EAF1' },
-  badge: { position: 'absolute', top: 6, left: 6, minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  badgeT: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  dur: { position: 'absolute', right: 6, bottom: 6, color: '#fff', fontSize: 11, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.55)', paddingHorizontal: 5, borderRadius: 6, overflow: 'hidden' },
+  badge: { position: 'absolute', top: 6, left: 6, minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(5) },
+  badgeT: { color: '#fff', fontSize: vfs(11), fontWeight: '700' },
+  dur: { position: 'absolute', right: 6, bottom: 6, color: '#fff', fontSize: vfs(11), fontWeight: '700', backgroundColor: 'rgba(0,0,0,.55)', paddingHorizontal: vsp(5), borderRadius: 6, overflow: 'hidden' },
   progWrap: { position: 'absolute', left: 6, right: 6, bottom: 6, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.6)', overflow: 'hidden' },
   prog: { height: 5, borderRadius: 3 },
   edited: { position: 'absolute', bottom: 6, left: 6, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   ok: { position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   failed: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(217,59,76,.72)', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  failedT: { color: '#fff', fontWeight: '700', fontSize: 12 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingHorizontal: 6 },
+  failedT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingHorizontal: vsp(6) },
   arrow: { minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
-  mini: { fontSize: 18, fontWeight: '700', lineHeight: 18 },
+  mini: { fontSize: vfs(18), fontWeight: '700', lineHeight: 18 },
   add: { borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
-  addT: { fontSize: 12, fontWeight: '700' },
+  addT: { fontSize: vfs(12), fontWeight: '700' },
   menu: { flexDirection: 'row', gap: 8, marginTop: 10 },
   opt: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 14, borderWidth: 1 },
-  optT: { fontWeight: '700', fontSize: 14 },
-  hint: { fontSize: 12, marginTop: 6, fontWeight: '500' },
+  optT: { fontWeight: '700', fontSize: vfs(14) },
+  hint: { fontSize: vfs(12), marginTop: 6, fontWeight: '500' },
 }));

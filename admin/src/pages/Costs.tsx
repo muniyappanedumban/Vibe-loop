@@ -28,7 +28,7 @@ export function Costs() {
   const set = (i: number, r: Partial<Row>) => setRows(rows.map((x, n) => n === i ? { ...x, ...r } : x));
   const save = async () => { setBusy(true); setMsg(null); try {
     await api(`/admin/costs/${month}`, { method: 'PUT', body: { v, budget: budget ? Math.round(Number(budget) * 100) : null, bills: rows.filter(r => r.service.trim()).map(r => ({ service: r.service, amount: Math.round(Number(r.rupees || 0) * 100) })) } });
-    setMsg('Saved'); await load(month); await loadMargin(month); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    setMsg('Saved successfully.'); await load(month); await loadMargin(month); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <>
     <Card title="Bills of a month">
       <p className="muted small">Type in what each supplier charged. Nothing is read from a supplier’s account and nothing is paid from here.</p>

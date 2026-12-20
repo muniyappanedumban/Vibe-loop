@@ -23,6 +23,11 @@
  "myDayHead": {"name": "RAJI: Empty my head", "purpose": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.", "category": "future", "place": "My Day", "status": "development"},
  "myDayEnergy": {"name": "RAJI: Plan by energy", "purpose": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.", "category": "future", "place": "My Day", "status": "development"},
  "myDayBrief": {"name": "RAJI: Morning brief", "purpose": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.", "category": "future", "place": "My Day", "status": "development"},
+ "shopLoyalty": {"name": "Shop: Loyalty points", "purpose": "Buyers earn points on delivered orders and spend them at stores that take points.", "category": "future", "place": "Shop", "status": "development"},
+ "secretChat": {"name": "Hush: Secret chat", "purpose": "A chat of two where messages leave the server once delivered, with a timer and no forwarding.", "category": "future", "place": "Hush", "status": "development"},
+ "rajiHush": {"name": "RAJI: Find inside Hush", "purpose": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards.", "category": "future", "place": "RAJI", "status": "development"},
+ "searchMore": {"name": "Search: helpers and my orders", "purpose": "One search also finds home helpers and your own shop orders.", "category": "future", "place": "Search", "status": "development"},
+ "rajiAhead": {"name": "RAJI: Looks ahead for staff", "purpose": "The RAJI desk shows staff what is coming: plans that end, days that were unusual, and States where more people join.", "category": "future", "place": "RAJI", "status": "development"},
  "rajiParts": {"name": "RAJI: Help with the new parts", "purpose": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.", "category": "future", "place": "RAJI", "status": "development"},
  "rajiOwnTasks": {"name": "RAJI: Tasks in own words", "purpose": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.", "category": "future", "place": "RAJI", "status": "development"},
  "photoLight": {"name": "Light and colour for photos", "purpose": "Sliders for exposure, contrast, highlights, shadows and warmth. The photo is worked on only on the person's own phone.", "category": "future", "place": "LoopVib", "status": "development"},
@@ -5014,5 +5019,28 @@
     "category": "future",
     "place": "Earnings",
     "status": "development"
-  }
+  },
+  "trackLinks": {
+    "name": "Order tracking links",
+    "purpose": "Let someone follow an order without signing in",
+    "category": "utility",
+    "place": "Shop",
+    "status": "development"
+  },
+  "dispatchPlus": {
+    "name": "Dispatch desk",
+    "purpose": "Nearest driver, reassign, batches, manual assign",
+    "category": "utility",
+    "place": "Admin",
+    "status": "development"
+  },
+  "lookCompact": {
+    "name": "Compact look",
+    "purpose": "Smaller cards, pill tabs and one ask bar",
+    "category": "utility",
+    "place": "Look",
+    "status": "development"
+  },
+  "designSizes": {"name": "Design sizes", "purpose": "One design as post, story, square or cover", "category": "utility", "place": "Design", "status": "development"},
+  "myButtons": {"name": "My buttons", "purpose": "Each person hides buttons they never use; must-haves stay", "category": "utility", "place": "Settings", "status": "development"}
 }

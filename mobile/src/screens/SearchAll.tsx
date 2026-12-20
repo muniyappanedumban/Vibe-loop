@@ -1,6 +1,7 @@
 // R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
 // Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
+import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
 import { glowShown } from '../lib/sides';
 import React, { useEffect, useRef, useState } from 'react';
@@ -92,7 +93,7 @@ export function SearchAll({ navigation, route }: any) {
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t(K + 'title', 'Search')} />
+      <SkyTop title={$t(K + 'title', 'Search')} />
       <View style={sk ? sk.bar : undefined}>{sk ? <Icon name="search" size={18} color={sk.icon} /> : null}
       <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
         accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>

@@ -1,4 +1,5 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle } from '../lib/payShown';
 import { t as $t, useConfig } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -42,7 +43,7 @@ function PlanBody({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <MoneyHead />
-      {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : !s || !w ? (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ListLoading style={{ marginTop: 24 }} /> : !s || !w ? (<>
         <Text style={T.body}>{$t("app.screens.MyPlan.you_have_no_plan_everything_you_use_now_", "You have no plan. Everything you use now is free.")}</Text>
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
         <PaySaved show={show} />

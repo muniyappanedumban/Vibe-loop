@@ -24,12 +24,12 @@ from .pay_orders import PayError
 from .security import audit, current_user, current_user_any
 
 SWITCH = {"join": "joinFee", "second": "joinSecond", "creator": "joinEditions", "brand": "joinEditions"}
-NAME = {"join": "Joining fee", "second": "Another account", "creator": "Creator edition", "brand": "Brand edition"}
+NAME = {"join": "Verification amount", "second": "Verification for another account", "creator": "Creator edition", "brand": "Brand edition"}
 CODE = {"join": "join.joining_fee", "second": "join.another_account", "creator": "join.creator_edition", "brand": "join.brand_edition"}
 KINDS = {"join": "join_fee", "second": "join_second", "creator": "edition_fee", "brand": "edition_fee"}      # what the order is called in the books
 for _k in ("joinFee", "joinSecond", "joinEditions", "joinCoupons"): BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop5", "high", [])
 NS, TEXTS = "join", ("subscription-policy", "refund-policy")
-WAIT = "Pay the joining fee to open your account"
+WAIT = "Pay the verification amount to open your account"
 router = APIRouter(tags=["join"])
 
 class Say(PayError):
@@ -329,6 +329,11 @@ def _money_back(db: Session, o: M.Order, why: str) -> None:
     from .pay_orders import alert
     alert(db, o, why)
 
+def _tell(db: Session, uid: str, key: str, route: str) -> None:
+    """In the app (and by push, like every notice). The words are the admin's (notice words). E-mail goes by pay_notices; nothing goes by SMS."""
+    from .notice_words import say
+    title, body = say(db, key); db.add(M.Notice(user_id=uid, kind="account", title=title, body=body, route=route))
+
 def on_paid(db: Session, o: M.Order) -> None:
     """From mark_paid only, under the order's lock: the gateway has told the server. The second message of one payment never gets here."""
     if o.kind == "edition_fee":
@@ -337,9 +342,9 @@ def on_paid(db: Session, o: M.Order) -> None:
         else: _money_back(db, o, "An edition was paid that nobody gives here")
         return
     r = kv_lock(db, NS, o.user_id); v = dict(r.value); now = M.now_ms()
-    if v.get("state") != "wait": _money_back(db, o, "The joining fee was paid, but this account was open already"); return
+    if v.get("state") != "wait": _money_back(db, o, "The verification amount was paid, but this account was open already"); return
     r.value = {**v, "state": "open", "why": "paid", "kind": "second" if o.kind == "join_second" else "join", "order": o.id, "amount": o.amount, "openAt": now}
-    db.add(M.Notice(user_id=o.user_id, kind="account", title="Welcome to LoopVib", body="Your payment is confirmed and your account is open.", route="Home"))
+    _tell(db, o.user_id, "join.paid", "Home")
     audit(db, "system", "join.open", f"{o.user_id} paid {o.id}")
 
 def money_gone(db: Session, o: M.Order) -> None:
@@ -390,7 +395,7 @@ def totals(db: Session, a: int, b: int) -> dict:
     return {**out, "waiting": int(db.scalar(select(func.count()).where(M.KV.ns == NS, _mode("state") == "wait")) or 0)}
 
 @router.get("/admin/join")
-def desk(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+def desk(a: M.User = Depends(perm("joining.read")), db: Session = Depends(get_db)):
     from . import price_book as PB
     from .config_resolver import resolve
     PB.ensure(db); f = resolve(db, None)["features"]; ks = []
@@ -429,7 +434,7 @@ def put_settings(b: SettingsIn, a: M.User = Depends(perm("finance")), db: Sessio
 class PlaceOkIn(BaseModel): ok: bool; reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/join/people/{uid}/place")
-def place_ok(uid: str, b: PlaceOkIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+def place_ok(uid: str, b: PlaceOkIn, a: M.User = Depends(perm("joining.write")), db: Session = Depends(get_db)):
     """No: the person says the place again; nothing is paid meanwhile."""
     u = db.get(M.User, uid); r = kv_lock(db, NS, uid) if u and uid not in OURS and db.get(M.KV, (NS, uid)) else None
     if not r or _val(r).get("state") != "wait" or a.id == uid: db.rollback(); raise HTTPException(404, "This account isn't waiting")
@@ -437,10 +442,10 @@ def place_ok(uid: str, b: PlaceOkIn, a: M.User = Depends(perm("finance")), db: S
     if b.ok: v["placeOk"] = True
     else: v.pop("place", None); v.pop("placeOk", None)
     r.value = v; audit(db, a.handle, "join.place_ok" if b.ok else "join.place_no", f"{uid} {b.reason}"[:300])
-    db.add(M.Notice(user_id=uid, kind="account", title="Your place is checked" if b.ok else "Please say your place again", body="You can go on now." if b.ok else "We couldn't confirm it.", route="JoinFee")); db.commit(); return {"id": uid, "ok": b.ok}
+    _tell(db, uid, "join.place_ok" if b.ok else "join.place_no", "JoinFee"); db.commit(); return {"id": uid, "ok": b.ok}
 
 @router.get("/admin/join/people")
-def people(show: Literal["wait", "refunded", "place", "all"] = "wait", q: str = Query("", max_length=60), after: str | None = Query(None, max_length=80), a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+def people(show: Literal["wait", "refunded", "place", "all"] = "wait", q: str = Query("", max_length=60), after: str | None = Query(None, max_length=80), a: M.User = Depends(perm("joining.read")), db: Session = Depends(get_db)):
     s = select(M.KV, M.User).join(M.User, M.User.id == M.KV.key).where(M.KV.ns == NS)
     if show == "wait": s = s.where(_mode("state") == "wait")
     if show == "refunded": s = s.where(_mode("back").is_not(None))
@@ -448,12 +453,12 @@ def people(show: Literal["wait", "refunded", "place", "all"] = "wait", q: str = 
     if show == "place": s = s.where(M.KV.key.in_([x.id for x in _to_check(db, 500)]))
     if after: s = s.where(M.KV.key > after)
     xs = db.execute(s.order_by(M.KV.key).limit(51)).all()
-    return {"items": [{"id": u.id, "handle": u.handle, "state": r.value["state"], "why": r.value.get("why"), "kind": r.value.get("kind"), "place": r.value.get("place"), "orderId": r.value.get("order"), "amount": r.value.get("amount"), "refundedAt": r.value.get("back"), "at": r.value.get("at")} for r, u in xs[:50]], "next": xs[49][1].id if len(xs) > 50 else None}
+    return {"items": [{"id": u.id, "handle": u.handle, "state": r.value["state"], "why": r.value.get("why"), "kind": r.value.get("kind"), "place": r.value.get("place"), "orderId": r.value.get("order"), "amount": r.value.get("amount"), "refundedAt": r.value.get("back"), "at": r.value.get("at"), "openAt": r.value.get("openAt")} for r, u in xs[:50]], "next": xs[49][1].id if len(xs) > 50 else None}
 
 class DecideIn(BaseModel): to: Literal["open", "wait"]; reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/join/people/{uid}")
-def decide(uid: str, b: DecideIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+def decide(uid: str, b: DecideIn, a: M.User = Depends(perm("joining.write")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid); r = db.get(M.KV, (NS, uid))
     if not u or not r or uid in OURS: raise HTTPException(404, "This account was never asked to pay")
     if a.id == uid: raise HTTPException(403, "Somebody else decides about your own account")
@@ -464,7 +469,7 @@ def decide(uid: str, b: DecideIn, a: M.User = Depends(perm("finance")), db: Sess
         v = {k: x for k, x in v.items() if k not in ("why", "order", "amount", "openAt", "back")} | {"state": "wait"}
     else: v |= {"state": "open", "why": "staff", "openAt": M.now_ms()}
     r.value = v; audit(db, a.handle, f"join.{b.to}", f"{uid} {b.reason}"[:300])
-    db.add(M.Notice(user_id=uid, kind="account", title="Your account is open" if b.to == "open" else "Your joining fee went back", body="You can start now." if b.to == "open" else "Pay it again to go on using your account.", route="Home" if b.to == "open" else "JoinFee")); db.commit()
+    _tell(db, uid, "join.open" if b.to == "open" else "join.back", "Home" if b.to == "open" else "JoinFee"); db.commit()
     _open.pop(uid, None); return {"id": uid, "state": v["state"], "why": v.get("why")}
 
 from . import makerchecker as _MC  # noqa: E402

@@ -2,6 +2,8 @@
 // with the card shadow; each tab an icon (22) over a bold 10 px label, accent when chosen, the soft ink otherwise; Create is a
 // raised 50x50 gradient tile (radius 18, lifted 18 px). Used by the existing tab bars only while features.skyline is ON;
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
+import { TourSpot } from '../components/Tour';
+import { vfs, vsp } from '../theme/tokens';
 import { skyName } from '../lib/lexicon';
 import { GlassBlur } from '../theme/GlassBlur';
 import { Ev } from '../lib/motionEvent';
@@ -12,6 +14,10 @@ import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, IconName } from '../components/Icon';
+import { BrandRing } from '../components/BrandMark';
+/** Round D nav icons by place (route key): one icon family, nothing borrowed from another app. */
+const OWN_ICON: Record<string, IconName> = { home: 'home', watch: 'play', me: 'user', talks: 'chat', moods: 'wave', calls: 'mic', Home: 'home', Feed: 'home', Motion: 'play', Watch: 'play', Flicks: 'play', Profile: 'user', Me: 'user', Talks: 'chat', Chats: 'chat', Chat: 'chat', Moods: 'spark', Calls: 'mic', Circle: 'users', Explore: 'compass', Search: 'search', Shop: 'shop', Notifications: 'bell' };
+const ownIcon = (k: string): IconName => OWN_ICON[k] ?? OWN_ICON[k.replace(/Tab$/, '')] ?? 'spark';
 import type { useSkyline } from '../theme/skylineHooks';
 
 export type SkyTab = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void; centre?: boolean;
@@ -19,20 +25,21 @@ export type SkyTab = { key: string; name: string; label: string; icon: IconName;
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 
 /** LoopVib places (features.ownNames, OFF): words only in a floating pill, and one button of its own beside it, right or left as the person chose. */
-export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: string; label: string; focused: boolean; badge?: number; onPress: () => void }[]; make: { label: string; onPress: () => void }; left?: boolean }) {
+export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: string; label: string; focused: boolean; badge?: number; onPress: () => void; icon?: IconName; /** a module's own icon drawing */ iconEl?: (color: string, size: number) => React.ReactNode }[]; make: { label: string; onPress: () => void; icon?: IconName }; left?: boolean }) {
   const ins = useSafeAreaInsets(); const { c, glass, radius, shadow, font } = sky; const band = ins.bottom > 20 ? ins.bottom : 0;
   const panel = glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
   return (<>
     {band ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: c.bg }} /> : null}
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14), flexDirection: left ? 'row-reverse' : 'row', justifyContent: 'center', gap: 10 }]}>
-      <View style={[st.own, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
-        {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
-        {items.map(t => <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={[st.ownItem, { borderRadius: radius.hero - 6 }, t.focused ? { backgroundColor: c.accent } : null]}>
-          <Text maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: 14, fontWeight: '800', fontFamily: font.body, color: t.focused ? c.onAccent : c.ink }}>{t.label}</Text>
-          {t.badge ? <View style={[st.badge, { top: 2, right: 2, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>)}
+      {/* Round D (owner 19 Dec): a slim pill with an icon and a small word per place, the chosen one in a blue circle; Make is a blue round button with the Sun ring */}
+      <View style={[st.own, { borderRadius: 30 }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
+        {items.map(t => { const tint = t.focused ? c.onAccent : c.inkSoft; return <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.badge ? `${t.label}, ${t.badge}` : t.label} style={st.ownItem}>
+          <View style={[st.ownDot, t.focused ? { backgroundColor: c.accent } : null]}>{t.iconEl ? t.iconEl(tint, 20) : <Icon name={t.icon ?? ownIcon(t.key)} size={20} color={tint} />}</View>
+          {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}{/* owner 19 Dec: icons only; the word is the accessibility name */}
+          {t.badge ? <View style={[st.badge, { top: 0, right: 6, backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}</Pressable>; })}
       </View>
-      <Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, { borderRadius: radius.hero - 4 }, sky.mode === 'light' ? shadow.cta : null]}>
-        <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ fontSize: 14, fontWeight: '800', fontFamily: font.body, color: c.onAccent }}>{make.label}</Text></LinearGradient></Pressable>
+      <TourSpot id="glow.make"><Pressable onPress={make.onPress} accessibilityRole="button" accessibilityLabel={make.label}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.ownMake, sky.mode === 'light' ? shadow.cta : null]}>
+        {make.icon ? <Icon name={make.icon} size={26} color={c.onAccent} /> : <BrandRing size={30} />}</LinearGradient></Pressable></TourSpot>
     </View>
   </>);
 }
@@ -63,7 +70,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
               {t.iconEl ? t.iconEl(tint, 22) : <Icon name={t.icon} size={22} color={tint} stroke={2} />}
               {t.badge ? <View style={[st.badge, { backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}
             </View>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }, t.focused ? st.lblOn : null]}>{say(t.label)}</Text>
+            {t.focused ? <View style={[st.ownMark, { backgroundColor: c.accent }]} /> : null}
           </Pressable>
         ); })}
       </View>
@@ -73,13 +80,16 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
 
 const st = liveSheet(() => StyleSheet.create({
   wrap: { position: 'absolute', left: 14, right: 14 },
-  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6, width: '100%', maxWidth: 692, alignSelf: 'center' },
-  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 46, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' }, ownMake: { minWidth: 84, maxWidth: 130, height: 56, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: vsp(10), paddingHorizontal: vsp(6), width: '100%', maxWidth: 692, alignSelf: 'center' },
+  own: { flex: 1, maxWidth: 420, flexDirection: 'row', alignItems: 'center', padding: 5 }, ownItem: { flex: 1, minHeight: 48, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, ownMark: { width: 14, height: 3, borderRadius: 2, marginTop: 3 }, ownDot: { width: 40, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }, ownMake: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', minWidth: 56, maxWidth: 56 },
   item: { alignItems: 'center', gap: 3, minWidth: 48, minHeight: 44, justifyContent: 'center' },
-  lbl: { fontSize: 10, fontWeight: '600' }, lblOn: { fontWeight: '800' },
-  pill: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
+  lbl: { fontSize: vfs(10), fontWeight: '600' }, lblOn: { fontWeight: '800' },
+  pill: { paddingHorizontal: vsp(14), paddingVertical: vsp(4), borderRadius: 14, borderWidth: 1, borderColor: 'transparent' },
   centreWrap: { marginTop: -18, minWidth: 50, alignItems: 'center' },
-  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
-  badgeT: { fontSize: 10, fontWeight: '800' },
+  badge: { position: 'absolute', top: -4, right: -10, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: vsp(4), alignItems: 'center', justifyContent: 'center' },
+  badgeT: { fontSize: vfs(10), fontWeight: '800' },
   centre: { width: 50, height: 50, alignItems: 'center', justifyContent: 'center' },
 }));
+
+/** Room under a page for the floating bar (phone round 1, 19 Dec): the bar's height, its lift off the edge and a little air, so the last card is never under it. */
+export function useBarSpace(): number { const ins = useSafeAreaInsets(); return 58 + Math.max(ins.bottom, 14) + 16; }

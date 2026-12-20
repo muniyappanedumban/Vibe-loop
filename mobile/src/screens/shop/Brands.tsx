@@ -1,4 +1,5 @@
 // The shop: other brands, a link and a promotion, nothing else (shopBrands, OFF). No install, no orders, no counting of either.
+import { vsp } from '../../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
@@ -40,5 +41,5 @@ export function ShopBrandChoice() {
   if (!on) return <Off title={$t('app.shop.brands', 'Brands')} />;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.my_choice', 'My choice')} />{state}
     {d ? <><Card><ToggleRow label={$t('app.shop.brand_show', 'Show me brands')} value={d.show} onChange={x => set({ show: x })} />{d.show ? <ToggleRow label={$t('app.shop.brand_pick', 'Pick them for me, from what I looked at here')} value={d.pick} onChange={x => set({ pick: x })} /> : null}<Text style={T.small}>{$t('app.shop.brand_private', 'A brand only sees how many people came, never who.')}</Text></Card>
-      {d.hidden.length ? <><Text style={head()}>{$t('app.shop.brand_hidden', 'Hidden brands')}</Text><Card style={{ paddingVertical: 4 }}>{d.hidden.map(h => <Row key={h.id} title={h.name} right={<Chip label={$t('app.shop.brand_back', 'Show again')} onPress={() => set({ unhide: h.id })} />} />)}</Card></> : null}</> : null}</ShopPage>;
+      {d.hidden.length ? <><Text style={head()}>{$t('app.shop.brand_hidden', 'Hidden brands')}</Text><Card style={{ paddingVertical: vsp(4) }}>{d.hidden.map(h => <Row key={h.id} title={h.name} right={<Chip label={$t('app.shop.brand_back', 'Show again')} onPress={() => set({ unhide: h.id })} />} />)}</Card></> : null}</> : null}</ShopPage>;
 }

@@ -4,7 +4,7 @@
 import { Ev } from '../lib/motionEvent';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, useWindowDimensions } from 'react-native';
+import { Platform, View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -18,15 +18,18 @@ import { TemplatePicker } from '../components/TemplatePicker';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
 
+type SizeKey = 'post' | 'story' | 'square' | 'cover';
+const SIZES: Record<SizeKey, { width: number; height: number }> = { post: { width: 1080, height: 1350 }, story: { width: 1080, height: 1920 }, square: { width: 1080, height: 1080 }, cover: { width: 1600, height: 900 } };
+const SIZE_NAMES: [SizeKey | '', string][] = [['', 'As designed'], ['post', 'Post'], ['story', 'Story'], ['square', 'Square'], ['cover', 'Cover']];
 const K = 'app.screens.DesignMaker.';
-export function DesignMaker({ route }: any) {
+export function DesignMaker({ route, navigation }: any) {
   const two = useSwitch('sideBySide'), order = KIND_ORDER.filter(x => x !== 'compare' || two); const start: DesignKind = order.includes(route?.params?.kind) ? route.params.kind : 'resume';
   const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState<string>(route?.params?.template?.t?.look ?? 'sky');
   const [v, setV] = useState<Record<string, string>>(route?.params?.values ?? {}); const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
-  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(false);      // a ready-made design (designLibrary); null = the four plain kinds
+  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(!!route?.params?.find);      // a ready-made design (designLibrary); null = the four plain kinds
   const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
   const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
   const another = () => { counted.current = false; idem.current = newIdem(); setAsk(null); };
@@ -35,11 +38,18 @@ export function DesignMaker({ route }: any) {
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto(m.uri); } catch (e: any) { show(e.message, 'err'); } };
   const ok = tpl ? templateReady(tpl.set, v, !!photo) : ready(kind, v, !!photo);
   // The first save of a design counts it. Past the free ones the server answers with the price; nothing is paid until the person taps the price.
+  const sizesOn = useSwitch('designSizes');
+  const [size, setSize] = useState<SizeKey | ''>(route?.params?.size ?? '');
+  const share = async () => { if (busy || !ok || !size) return; setBusy(true);      // one editor for every size: straight into Create as a Post, Story or Blink
+    try { const px = SIZES[size]; const png = (await sheet.current!.png(px.width, px.height)).replace(/\s/g, '').replace(/^data:image\/png;base64,/, ''); let uri = `data:image/png;base64,${png}`;
+      if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.cache, `design-${Date.now()}.png`); await f.write(png, { encoding: 'base64' }); uri = f.uri; }
+      navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'image/png', kind: 'image', name: 'design.png', ...px }], ...(size === 'story' ? { mode: 'story' } : {}) } }, { pop: true });
+    } catch (e: any) { show(e?.message ?? 'Not ready. Please try again.', 'err'); } finally { setBusy(false); } };
   const save = async (as: 'png' | 'pdf', payPaise?: number) => {
     if (busy || !ok) return; want.current = as; setBusy(true);
     try {
       if (!counted.current) { const now = await call<any>('POST', '/maker/use', { tool: 'design', idem: idem.current, ...(payPaise ? { payPaise } : {}) }); setSt(s => (s ? { ...s, design: now } : s)); counted.current = true; setAsk(null); }
-      const px = tpl ? templatePixels(tpl.set) : pixels(kind); const png = await sheet.current!.png(px.width, px.height); const name = tpl ? templateFile(tpl.set, v) : fileName(kind, v);
+      const px = size ? SIZES[size] : tpl ? templatePixels(tpl.set) : pixels(kind); const png = await sheet.current!.png(px.width, px.height); const name = tpl ? templateFile(tpl.set, v) : fileName(kind, v);
       if (as === 'png') { if (await savePng(png, name)) show($t(K + 'saved_png', 'Picture saved')); return; }
       const r = await call<{ pdf: string }>('POST', '/maker/design/pdf', { kind: part, png: png.replace(/\s/g, '') }, 30000);
       if (await saveFile(r.pdf, name, 'pdf', 'application/pdf')) show($t(K + 'saved_pdf', 'PDF saved'));
@@ -53,7 +63,7 @@ export function DesignMaker({ route }: any) {
   if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Design maker')} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><Text style={T.small}>{$t(K + 'off', "The design maker isn't available right now.")}</Text></Screen>;
   const shown = Math.min(width - S.lg * 2, 420); const may = counted.current || canMake(mine);
-  if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker onPick={pickTpl} /></Screen>;
+  if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker first={route?.params?.find} onPick={pickTpl} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Design maker')} sub={$t(K + 'sub', 'Your words, made into a design. Save it as a picture or a PDF.')} />
     {st?.library ? <View style={{ marginBottom: S.md }}>
@@ -66,10 +76,12 @@ export function DesignMaker({ route }: any) {
     {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Ev key={l.key} motionKey="glow.r132_studio_graphics_theme" kind="slide" when={look === l.key} trigger={look === l.key}><Chip label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} /></Ev>)}</View>
-    <Card style={{ padding: 0, overflow: 'hidden', alignSelf: 'center' }}><DesignSheet ref={sheet} ops={ops} w={k.w} h={k.h} shown={shown} photoUri={photo} /></Card>
+    {sizesOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>{SIZE_NAMES.map(([k2, l]) => <Chip key={k2 || 'own'} label={$t(K + 'size_' + (k2 || 'own'), l)} active={size === k2} onPress={() => setSize(k2)} />)}</View> : null}
+    <Card style={{ padding: 0, overflow: 'hidden', alignSelf: 'center' }}><DesignSheet ref={sheet} ops={ops} w={k.w} h={k.h} shown={shown} photoUri={photo} frame={size ? { w: SIZES[size].width, h: SIZES[size].height, bg: lookOf(look).bg } : undefined} /></Card>
     <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted.current ? $t(K + 'counted', 'This design is counted. Change it and save again as often as you like.') : leftLine(mine)}</Text>
     {!ok ? <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{k.photo && !photo ? $t(K + 'need_photo', 'Add your photo and the big line first.') : $t(K + 'need_words', 'Fill in the first line to save.')}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+      {sizesOn && size && size !== 'cover' ? <Btn kind="ink" icon="send" title={size === 'story' ? $t(K + 'to_story', 'Use as a story') : $t(K + 'to_post', 'Use in a post')} disabled={busy || !ok} onPress={share} /> : null}
       <Btn title={busy && want.current === 'png' ? '…' : $t(K + 'save_png', 'Save picture')} icon="image" disabled={busy || !ok || !may || !!ask || (!counted.current && !online())} onPress={() => save('png')} />
       <Btn kind="ink" title={busy && want.current === 'pdf' ? '…' : $t(K + 'save_pdf', 'Save PDF')} icon="download" disabled={busy || !ok || !may || !!ask || !online()} onPress={() => save('pdf')} /></View>
     {ask ? <View style={{ marginTop: S.md }} accessibilityLiveRegion="polite">

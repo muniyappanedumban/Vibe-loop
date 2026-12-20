@@ -1,5 +1,6 @@
 // The @ID field (owner, 12 Dec), one for sign-up's last step and for "New @ID" in settings: says at once whether the @ID is free
 // (GET /handles/check), offers three free ones when it is taken, shows the allowed characters, and a "Random ID" button (GET /handles/random).
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
@@ -49,11 +50,11 @@ export function HandlePicker({ value, onChange, onState, look, autoFocus }: { va
 
 const s = liveSheet(() => StyleSheet.create({
   box: { flexDirection: 'row', alignItems: 'center', borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, gap: 2 },
-  at: { fontSize: 18, fontWeight: '700' },
-  input: { flex: 1, fontSize: 18, fontWeight: '600', paddingVertical: S.sm },
-  small: { fontSize: 13, lineHeight: 18 },
+  at: { fontSize: vfs(18), fontWeight: '700' },
+  input: { flex: 1, fontSize: vfs(18), fontWeight: '600', paddingVertical: S.sm },
+  small: { fontSize: vfs(13), lineHeight: 18 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: S.md, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  chipT: { fontSize: 14, fontWeight: '700' },
+  chipT: { fontSize: vfs(14), fontWeight: '700' },
   random: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.sm, borderWidth: 1, borderRadius: R.md, minHeight: 48 },
 }));

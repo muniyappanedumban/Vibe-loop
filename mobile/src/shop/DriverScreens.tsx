@@ -1,5 +1,7 @@
+import { withParams } from '../components/RouteGuard';
 // Delivery people of the shop (server shop_drivers.py; shop, shopDrivers, OFF): joining and papers, the day's jobs, nobody at home, the money of the day, safety.
 // Papers go through the trust vault (MyTrustDoc). Nothing here takes money. 112 is the phone's own call.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +33,7 @@ const K = 'app.shop.Driver.';
 export const useDriverOn = () => useConfig(x => (x.cfg.features as any).shop === true && (x.cfg.features as any).shopDrivers === true);
 /** One driver account for all work: joining and the day are also there where only lifts are on. */
 const useLiftOn = () => useConfig(x => (x.cfg.features as any).lift === true);
-const WHEEL = (v: Me['vehicle']) => (v === 'four' ? $t(K + 'four', 'Car or van') : v === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler'));
+const WHEEL = (v: Me['vehicle']) => (v === 'truck' ? $t(K + 'truck', 'Mini truck') : v === 'four' ? $t(K + 'four', 'Car or van') : v === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler'));
 const usePhotoOn = () => useConfig(x => (x.cfg.features as any).orderProof === true);
 const useMapOn = () => useConfig(x => (x.cfg.features as any).shopLiveMap === true);
 const useAids = () => useConfig(x => (x.cfg.features as any).driverAids === true);
@@ -58,6 +60,7 @@ const tileOf = (p: Paper): Tile => { const soon = p.state === 'accepted' && p.un
   return { what: p.kind, name: PAPER[p.kind].name, note: PAPER[p.kind].why, need: 'must', state: soon ? 'again' : ({ missing: 'add', added: 'checking', renewing: 'checking', accepted: 'right', again: 'wrong', ended: 'ended' } as const)[p.state],
     reason: soon ? $t(K + 'ends_soon', 'It ends on {d}. Add the new one, the old one counts until then.').replace('{d}', day(p.until!)) : p.reason, ends: p.until ? day(p.until) : null, asks: ['photo', 'number', ...(p.kind === 'vehicle_papers' ? [] : ['ends' as const])] }; };
 export function DriverJoin({ navigation }: any) {
+  const xl = useSwitch('parcelXL');
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null);
   useEffect(() => { if (me && !f) setF({ pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) }); }, [me]);
@@ -87,7 +90,7 @@ export function DriverJoin({ navigation }: any) {
       {me.state === 'open' || me.state === 'paused' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'to_work', 'My work today')} onPress={() => navigation.navigate('DriverWork')} /> : null}</Card> : null}
     {closed ? null : <>
       <Card style={gap}><Text style={T.h3}>{$t(K + 'you', 'You and your vehicle')}</Text>
-        <View style={[wrap, { marginTop: S.sm }]}>{(['two', 'three', 'four'] as const).map(k => <Chip key={k} label={WHEEL(k)} active={me.vehicle === k} onPress={() => (free ? put({ vehicle: k }) : show($t(K + 'checked', 'Staff checked this. Ask them to change it.'), 'err'))} />)}</View>
+        <View style={[wrap, { marginTop: S.sm }]}>{(['two', 'three', 'four', ...(xl ? ['truck'] as const : [])] as const).map(k => <Chip key={k} label={WHEEL(k)} active={me.vehicle === k} onPress={() => (free ? put({ vehicle: k }) : show($t(K + 'checked', 'Staff checked this. Ask them to change it.'), 'err'))} />)}</View>
         <Text style={[T.small, { marginTop: S.md, marginBottom: 6 }]}>{$t(K + 'works', 'Work I want')}</Text>
         <View style={wrap}>{WORKS.map(([k, n]) => <Chip key={k} label={$t(K + 'work_' + k, n)} active={me.works.includes(k)} onPress={() => { if (busy) return; const w = me.works.includes(k) ? me.works.filter(x => x !== k) : [...me.works, k]; put({ works: w }); }} />)}</View>
         {me.state === 'open' && me.works.some(w => !me.allowed.includes(w)) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'not_allowed', 'Staff opened for you: {w}').replace('{w}', WORKS.filter(([k]) => me.allowed.includes(k)).map(x => x[1]).join(', '))}</Text> : null}
@@ -157,7 +160,7 @@ function AppCard({ a, busy, step }: { a: AppJob; busy: boolean; step: (a: AppJob
 }
 
 // ------------------------------------------------------------------ one job
-export function DriverJob({ navigation, route }: any) {
+function DriverJobBody({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const d = useDrive(), account = useSession(s => s.activeId), jobs = d.of === account ? d.jobs : null; const { toast, show } = useToast(); const [busy, setBusy] = useState(false), [code, setCode] = useState(''), [cash, setCash] = useState(false), [late, setLate] = useState(false), [why, setWhy] = useState('traffic'), [done, setDone] = useState<Job | null>(null), [now, setNow] = useState(Date.now());
   useEffect(() => { loadJobs().catch(() => {}); const t = setInterval(() => setNow(Date.now()), 1000), l = setInterval(() => { if (AppState.currentState === 'active') loadJobs().catch(() => {}); }, 15_000); return () => { clearInterval(t); clearInterval(l); }; }, [id]);
   const photoOn = usePhotoOn(), [shot, setShot] = useState<{ at: string; url: string } | null>(null);
@@ -272,5 +275,7 @@ export function DriverPlaceHost() {
       try { const at: At | null = await here(); if (!at || !live) { if (live) setSends(false); return; } let any = false; for (const id of ids.split(',')) { const r = await call<{ live: boolean }>('PUT', id, at).catch(() => null); if (r?.live) any = true; } if (live) setSends(any); } finally { busy = false; } };
     send(); const t = setInterval(send, 20_000); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { live = false; clearInterval(t); a.remove(); }; }, [on, ids]);
   if (!on || !ids || !sends) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}><View style={{ backgroundColor: '#6a4dff', borderRadius: 22, paddingHorizontal: vsp(14), paddingVertical: vsp(6), maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
 }
+/** Opened without the id it shows (old link, stale back stack): says so with a way back, never loads for ever. */
+export const DriverJob = withParams(DriverJobBody, ['id'], 'Delivery job');

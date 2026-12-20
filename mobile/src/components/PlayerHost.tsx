@@ -1,5 +1,6 @@
 // The media player everywhere (lib/playingNow holds the queue; owner approved 15 Dec): the whole page, and the small bar while other pages are used.
 // One expo-video player for both, so the sound never breaks between them. Sound choices are SoundControls', captions and sizes are lib/stream's.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -115,7 +116,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   if (!open) return inFull(route) ? null : <View style={[st.mini, chat ? { top: safe.top + 64 } : { bottom: safe.bottom + 84 }, { backgroundColor: C.surface, borderColor: C.line }]}>
     <Pressable onPress={() => set({ open: true })} accessibilityRole="button" accessibilityLabel={L.open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
       <View style={[st.pic, chat && { width: 128, height: 76 }]}>{it.kind === 'video' ? <VideoView player={player} style={st.whole} nativeControls={false} contentFit="cover" /> : <Icon name="wave" size={22} color="#fff" />}</View>
-      <View style={{ flex: 1 }}><Text numberOfLines={1} style={[T.body, { fontWeight: '700' }]}>{it.title || $t(K + 'untitled', 'Video')}</Text><Text style={T.small}>{clock(t)}{len ? ' / ' + clock(len) : ''}</Text></View></Pressable>
+      <View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.body, { fontWeight: '700' }]}>{it.title || $t(K + 'untitled', 'Video')}</Text><Text style={T.small}>{clock(t)}{len ? ' / ' + clock(len) : ''}</Text></View></Pressable>
     <Round name={playing ? 'pause' : 'play'} label={playing ? L.pause : L.play} color={C.ink} onPress={() => set({ playing: !playing })} /><Round name="close" label={L.close} color={C.ink} onPress={end} />
   </View>;
 
@@ -130,7 +131,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
       <Touch locked={locked} onMid={c.tapPause && prefs.tapPause ? () => { set({ playing: !usePlaying.getState().playing }); setBars(true); } : undefined} onTap={() => setBars(b => !b)} onSkip={by => seek(at.current.t + by)} onShade={setShade} shade={shade} onVol={setVol} vol={vol} />
       <Level shade={shade} vol={vol} />
       {locked ? (shown ? <View style={[st.top, { paddingTop: safe.top + S.sm }]}><View style={{ flex: 1 }} /><Round name="lock" label={$t(K + 'unlock', 'Unlock the controls')} onPress={() => setLocked(false)} /></View> : null) : shown ? <>
-        <View style={[st.top, { paddingTop: safe.top + S.sm }]}><Round name="back" label={L.small} onPress={() => set({ open: false })} /><Text numberOfLines={1} style={[st.txt, { flex: 1, fontSize: 16 }]}>{it.title || $t(K + 'untitled', 'Video')}</Text>
+        <View style={[st.top, { paddingTop: safe.top + S.sm }]}><Round name="back" label={L.small} onPress={() => set({ open: false })} /><Text numberOfLines={1} style={[st.txt, { flex: 1, fontSize: vfs(16) }]}>{it.title || $t(K + 'untitled', 'Video')}</Text>
           <Round name="lock" label={$t(K + 'lock', 'Lock the controls')} onPress={() => setLocked(true)} /><Round name="close" label={L.close} onPress={end} /></View>
         {bad ? <View style={st.mid}><View style={{ alignItems: 'center', gap: S.md, padding: S.lg }}><Text accessibilityRole="alert" style={[st.txt, { textAlign: 'center' }]}>{it.phone ? $t(K + 'bad_phone', 'This file can\'t be opened. It may have been moved, or this phone can\'t play its type.') : $t(K + 'bad', 'This video can\'t play right now.')}</Text>
             <Btn title={$t(K + 'again', 'Try again')} onPress={() => { setBad(false); try { void player.replaceAsync(source(it, url, bg)).then(() => { player.currentTime = at.current.t; if (playing) player.play(); }); } catch {} }} /></View></View>
@@ -155,7 +156,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
-        {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
+        {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}
     </View>
   </MoModal>;
@@ -189,10 +190,10 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 }
 const st = liveSheet(() => StyleSheet.create({
   whole: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },      // a browser's <video> keeps its own size unless it is given one
-  mini: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, padding: 8, elevation: 8, shadowColor: '#14286E', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
+  mini: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, padding: vsp(8), elevation: 8, shadowColor: '#14286E', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   pic: { width: 72, height: 46, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0C1638', alignItems: 'center', justifyContent: 'center' },
-  top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: 'rgba(0,0,0,0.45)' },
+  top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: vsp(12), paddingBottom: vsp(10), backgroundColor: 'rgba(0,0,0,0.45)' },
   mid: { position: 'absolute', left: 0, right: 0, top: '42%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingTop: 6, gap: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
-  pill: { minHeight: 44, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: vsp(12), paddingTop: vsp(6), gap: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
+  pill: { minHeight: 44, paddingHorizontal: vsp(14), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
 }));

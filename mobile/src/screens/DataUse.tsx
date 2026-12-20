@@ -1,6 +1,7 @@
 // "What uses your data" (proposals P04 + P20): the optional features in this app, whether they're on for you, and
 // where their data lives — only on this phone, or on LoopVib's servers. Read-only facts with links to the real
 // switches; it adds no toggles of its own (roadmap rule: no fake controls).
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -39,7 +40,7 @@ export function DataUse({ navigation }: any) {
       {(['device', 'server'] as const).map(w => (
         <Card key={w} style={{ marginBottom: 12 }}>
           <Text style={T.h3} accessibilityRole="header">{WHERE[w]}</Text>
-          {items.filter(i => i.where === w).map(i => <View key={i.t} style={{ paddingVertical: 6 }}>
+          {items.filter(i => i.where === w).map(i => <View key={i.t} style={{ paddingVertical: vsp(6) }}>
             <Row icon={w === 'device' ? 'lock' : 'globe'} title={i.t} sub={i.what} onPress={i.route ? () => navigation.navigate(i.route) : undefined}
               right={i.on === null ? undefined : <Tag label={i.on ? 'On' : 'Off'} color={i.on ? C.violet : C.inkSoft} />} />
           </View>)}

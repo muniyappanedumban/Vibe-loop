@@ -2,7 +2,7 @@
 // Everything is drawn on this phone (lib/photoLooks, lib/glBake): the photo is not sent anywhere. One finished photo counts once, like a design.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -13,6 +13,7 @@ import { MakerStatus, canMake, leftLine } from '../lib/maker';
 import { BAKE_MOST, FRAG, ONE_MAX, SHEET, SHEET_PX, TWO_MAX, Theme, ThemeRow, openThemes, photoFile, photoOps, strokes } from '../lib/photoLooks';
 import { bakeFrag } from '../lib/glBake';
 
+const MOVES: [string, string][] = [['back', 'Draw back'], ['in', 'Come closer'], ['left', 'Pan left'], ['right', 'Pan right'], ['up', 'Rise'], ['down', 'Fall'], ['orbit', 'Circle'], ['fade', 'Fade in and out']];
 const K = 'app.screens.PhotoMaker.';
 type Pic = { uri: string; w: number; h: number }; type Info = { status: MakerStatus; themes: ThemeRow[]; quotes: string[]; video?: boolean };
 const STRONG = [['soft', 0.15, 'Soft'], ['medium', 0.5, 'Medium'], ['strong', 0.9, 'Strong']] as const;
@@ -30,8 +31,9 @@ export function PhotoMaker({ navigation, route }: any) {
       .catch(e => { if (me === job.current) show(e?.message ?? 'Not made. Please try another photo.', 'err'); }); }, [id]);
   const themes = openThemes(d?.themes); const th = themes.find(t => t.key === k); const ready = !!pic && made?.of === id;
   const ops = useMemo(() => photoOps(k, one, two, $t(K + 'happy_birthday', 'Happy birthday')), [k, one, two]);
-  const { busy, ask, counted, save: keep, reset, price } = useMakerSave({ tool: 'photo', pdfKind: 'look', file: () => photoFile(k), px: SHEET_PX, sheet, navigation, show, onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
+  const { busy, ask, counted, save: keep, reset, price } = useMakerSave({ tool: 'photo', pdfKind: 'look', file: () => photoFile(k), px: SHEET_PX, sheet, navigation, show, move: () => mv, onStatus: s => setD(x => (x ? { ...x, status: s } : x)) });
   const pick = async (from: 'gallery' | 'camera') => { try { const m = await pickMedia(from, 'images'); if (m) { setPic({ uri: m.uri, w: m.width || 1200, h: m.height || 1500 }); reset(); done.current.clear(); } } catch (e: any) { show(e.message, 'err'); } };
+  const [mv, setMv] = useState('back');
   const save = (as: SaveAs) => { if (ready) keep(as); };
   const title = $t(K + 'title', 'Photo Maker');
   if (off || (d && !d.status.on)) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "Photo Maker isn't available right now.")}</Text></Screen>;
@@ -49,7 +51,8 @@ export function PhotoMaker({ navigation, route }: any) {
       {k === 'quote' && d.quotes.length ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'ready', 'Or use one of ours')}</Text><View style={[row, { marginBottom: S.md }]}>{d.quotes.slice(0, 12).map(q => <Chip key={q} label={q} active={one === q} onPress={() => { setOne(q); setTwo(''); }} />)}</View></> : null}
       {frag ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'strength', 'Strength')}</Text><View style={[row, { marginBottom: S.md }]}>{STRONG.map(([n, v, l]) => <Chip key={n} label={$t(`${K}s_${n}`, l)} active={power === v} onPress={() => setPower(v)} />)}</View></> : null}
       <View style={row}><Btn title={busy === 'png' ? '…' : $t(K + 'save', 'Save picture')} icon="download" disabled={!go} onPress={() => save('png')} /><Btn kind="ink" title={busy === 'post' ? '…' : $t(K + 'post', 'Use in a post')} icon="plus" disabled={!go} onPress={() => save('post')} /><Btn kind="ghost" title={busy === 'pdf' ? '…' : $t(K + 'pdf', 'Save PDF')} disabled={!go || !online()} onPress={() => save('pdf')} />{d?.video ? <Btn kind="ghost" title={busy === 'video' ? '…' : $t(K + 'video', 'Save short video')} disabled={!go || !online()} onPress={() => save('video')} /> : null}</View>
-      {d?.video ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'video_note', 'The video slowly draws back from your finished picture; nothing in the photo moves by itself. Our server makes it and keeps no copy.')}</Text> : null}
+      {d?.video ? <><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'video_note2', 'Pick how the video moves over your picture. Nothing in the photo moves by itself. Our server makes it and keeps no copy.')}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>{MOVES.map(([k, l]) => <Chip key={k} label={$t(K + 'move_' + k, l)} active={mv === k} onPress={() => setMv(k)} />)}</ScrollView></> : null}
       <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted ? $t(K + 'counted', 'This photo is counted. Change the look and save again as often as you like.') : leftLine(d.status)}</Text>
       {price}
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t(K + 'note', 'Use your own photo, or one you may use. Saving as a PDF sends the finished picture to make the page; it is not kept.')}</Text>

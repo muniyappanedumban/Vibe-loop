@@ -38,13 +38,13 @@
   {
     "path": "/features/raji",
     "title": "RAJI — your personal agent, 24/7 | LoopVib",
-    "description": "RAJI is the assistant inside LoopVib: reminders, writing help, translation and answers, by typing or speaking. Being switched on step by step.",
+    "description": "RAJI is the assistant inside LoopVib: reminders, writing help, translation and answers, by typing or speaking. Not on for everyone yet.",
     "index": true
   },
   {
     "path": "/features/my-day",
     "title": "My Day — walks, food, habits and reminders | LoopVib",
-    "description": "My Day keeps your walks, food, habits and reminders on one page. Your notes stay on your phone. Being switched on step by step.",
+    "description": "My Day keeps your walks, food, habits and reminders on one page. Your notes stay on your phone. Not on for everyone yet.",
     "index": true
   },
   {
@@ -110,7 +110,7 @@
   {
     "path": "/features/shop",
     "title": "VIBE STORE — shops near you, inside LoopVib",
-    "description": "VIBE STORE is the Shop in LoopVib: products, food and shops near you, one cart for several stores, and an order you can follow. Being switched on step by step.",
+    "description": "VIBE STORE is the Shop in LoopVib: products, food and shops near you, one cart for several stores, and an order you can follow. Not on for everyone yet.",
     "index": true
   },
   {
@@ -122,13 +122,13 @@
   {
     "path": "/features/lift",
     "title": "Lift — share a bike, auto or car ride | LoopVib",
-    "description": "Lift brings together people who drive somewhere and people who need to get there. How it works, who can drive and how to stay safe. Being switched on step by step.",
+    "description": "Lift brings together people who drive somewhere and people who need to get there. How it works, who can drive and how to stay safe. Not on for everyone yet.",
     "index": true
   },
   {
     "path": "/features/vibe-map",
     "title": "VibeMap — a map of India inside LoopVib",
-    "description": "VibeMap shows public places in India inside LoopVib and can keep a city on your phone for when there is no internet. Being switched on step by step.",
+    "description": "VibeMap shows public places in India inside LoopVib and can keep a city on your phone for when there is no internet. Not on for everyone yet.",
     "index": true
   },
   {
@@ -243,6 +243,12 @@
     "path": "/safety",
     "title": "Safety and privacy on LoopVib — your controls",
     "description": "How LoopVib keeps you safe: who can see and write to you, blocking and reporting, two-step sign-in, your data, and the numbers to call in danger.",
+    "index": true
+  },
+  {
+    "path": "/download",
+    "title": "Download LoopVib for Android",
+    "description": "Get the LoopVib app for Android phones: how to install the file safely, and how to check it is ours.",
     "index": true
   },
   {

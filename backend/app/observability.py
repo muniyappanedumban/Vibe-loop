@@ -91,7 +91,7 @@ def p95(rows: list[dict]) -> int | None:
 
 
 def capture(source: str, message: str, stack: str = "", **meta):
-    item = {"at": M.now_ms(), "source": source, "message": scrub(message, 300), "stack": scrub(stack, 4000),
+    item = {"id": os.urandom(5).hex(), "at": M.now_ms(), "source": source, "message": scrub(message, 300), "stack": scrub(stack, 4000),
             **{k: scrub(str(v), 120) for k, v in meta.items() if v is not None}}
     r = _redis()
     if r is not None:
@@ -126,7 +126,7 @@ def grouped(items: list[dict]) -> list[dict]:
         last = next((ln.strip() for ln in reversed((e.get("stack") or "").splitlines()) if "File " in ln or ln.strip().startswith("at ")), "")
         k = (e["source"], _VARIES.sub("#", e["message"].splitlines()[0] if e["message"] else ""), re.sub(r"[:,]? ?(line )?\d+(:\d+)?", "", last))
         g = out.setdefault(k, {"count": 0, "source": e["source"], "message": e["message"], "where": e.get("path") or e.get("route"), "last": e["at"]})
-        g["count"] += 1; g["first"] = e["at"]
+        g["count"] += 1; g["first"] = e["at"]; g.setdefault("items", []).append(e); g["key"] = k
     return sorted(out.values(), key=lambda g: (-g["count"], -g["last"]))
 
 
@@ -143,7 +143,7 @@ class MetricsMiddleware:
         try:
             await self.app(scope, receive, wrapped)
         except Exception as e:
-            rid = dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")[:32]
+            rid = scope.get("vl_rid") or dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")[:32]
             capture("api", f"{type(e).__name__}: {e}", "".join(traceback.format_exception(e)[-6:]), path=_plain(scope), method=scope.get("method"), rid=rid)
             raise
         finally:
@@ -170,7 +170,7 @@ def install(app):
 
 
 class ClientErr(BaseModel):
-    source: Literal["mobile", "admin", "web"]
+    source: Literal["mobile", "admin", "web", "website"]
     message: str = Field(min_length=1, max_length=2000)
     stack: str | None = Field(None, max_length=20000)
     route: str | None = Field(None, max_length=200)
@@ -231,7 +231,7 @@ def crash_free(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
 def client_error(b: ClientErr, req: Request):
     from .ratelimit import limiter, client_ip
     if limiter.hit(f"cerr:ip:{client_ip(req)}", 30, 600): raise HTTPException(429, "Too many error reports")
-    item = capture(b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
+    item = capture("web" if b.source == "mobile" and (b.platform or "").startswith("web") else b.source, b.message, b.stack or "", route=b.route, version=b.appVersion, platform=b.platform, fatal=b.fatal)
     if b.fatal and b.sessionId and not limiter.hit(f"ccrash:id:{b.sessionId}", 1, 86400): _bump("crashed")   # one crash per session
     if SENTRY:
         try:
@@ -249,7 +249,7 @@ def alerts(rows: list[dict], vit: dict | None = None) -> list[dict]:
     def a(key, ok, sev, title, detail, runbook): out.append({"key": key, "firing": not ok, "severity": sev, "title": title, "detail": detail, "runbook": runbook})
     a("http_5xx", not (n5 >= 50 and e5 / n5 > 0.02), "high", "Server errors > 2 % (5 min)", f"{e5}/{n5} requests", "RUNBOOK §3 Bad deploy / Outage")
     a("latency_p95", not (p is not None and p > 1500), "medium", "p95 latency > 1.5 s (5 min)", f"p95 ≈ {p} ms" if p else "no traffic", "SCALING §2b")
-    crash = [e for e in recent(200) if e["source"] in ("mobile", "admin", "web") and e["at"] > M.now_ms() - 15 * 60_000]
+    crash = [e for e in recent(200) if e["source"] in ("mobile", "admin", "web", "website") and e["at"] > M.now_ms() - 15 * 60_000]
     a("client_crashes", len(crash) < 20, "medium", "Client crash burst (≥ 20 in 15 min)", f"{len(crash)} reports", "RUNBOOK §2 Every incident")
     if vit:
         push = vit.get("push") or {}
@@ -280,11 +280,13 @@ def admin_observability(staff: M.User = Depends(perm("ops.read"))):
     return {"sentry": SENTRY, "release": os.environ.get("GIT_SHA") or None,
             "lastHour": {"requests": tot, "e5": sum(r.get("e5", 0) for r in rows), "e4": sum(r.get("e4", 0) for r in rows), "p95ms": p95(rows)},
             "series": [{"minute": r["minute"], "n": r.get("n", 0), "e5": r.get("e5", 0)} for r in rows],
-            "alerts": [shown(a, full) for a in now], "errors": (errs := recent(RING_MAX))[:50], "groups": grouped(errs)[:30]}
+            "alerts": [shown(a, full) for a in now], "errors": (errs := recent(RING_MAX))[:50], "groups": [{k: v for k, v in g.items() if k not in ("items", "key")} for g in grouped(errs)[:30]]}
 
 
 from . import alert_sink as _AS  # noqa: E402  ENT-09 /metrics + alert webhook
 router.include_router(_AS.router)
+from . import error_desk as _ED  # noqa: E402
+router.include_router(_ED.router)      # faults kept in the database: search, solved, note
 
 # ---------- EM-25-029 availability (target 99.9 % per month) ----------
 # Server-side view: share of API requests that did not fail with 5xx, rolled up per IST day from the per-minute counters

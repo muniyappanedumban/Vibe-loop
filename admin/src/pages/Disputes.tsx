@@ -2,7 +2,7 @@
    GET /admin/money/disputes, /{id}; POST /{id}/link, /{id}/resolve; GET /admin/money/orders?q= (exact id, provider reference, payer or creator).
    Ending the payout hold by hand (POST /admin/ledger/holds) always needs a second person: `ApprovalPending` from api() says it was sent to them. */
 import { useState } from 'react';
-import { KIT } from '../App';
+import { KIT, Who } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
 
 type Order = { id: string; userId: string; creatorId: string | null; kind: string; amount: number; currency: string; provider: string; providerRef: string | null; status: string; at: number };
@@ -66,7 +66,7 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
       <tr><td>Amount</td><td>{d.amount ? money(d.amount) : 'The gateway gave none'}</td></tr>
       <tr><td>Opened</td><td>{when(d.at)} IST · {age(d.at)} ago</td></tr>
       {waits(d) ? <tr><td>The bank decided</td><td><b>{d.outcome}</b>, waits for {d.status === 'unmatched' ? 'its order' : d.amount ? 'the order’s payment to be confirmed' : 'an amount'}</td></tr> : null}
-      <tr><td>Order</td><td>{d.order ? <><span className="mono">{d.order.id}</span> · {money(d.order.amount)} · {d.order.kind} · {d.order.status} · {when(d.order.at)} IST<br /><small className="muted">payer {d.order.userId} · {d.order.provider} {d.order.providerRef ?? ''}</small></> : 'Not linked'}</td></tr>
+      <tr><td>Order</td><td>{d.order ? <><span className="mono">{d.order.id}</span> · <Who id={d.order.userId}>buyer</Who> · {money(d.order.amount)} · {d.order.kind} · {d.order.status} · {when(d.order.at)} IST<br /><small className="muted">payer {d.order.userId} · {d.order.provider} {d.order.providerRef ?? ''}</small></> : 'Not linked'}</td></tr>
       <tr><td>Creator</td><td>{d.creator ? `${d.creator.handle}${d.hold ? ` · payouts held: ${d.hold.reason} (${d.hold.by})` : ' · payouts not held'}` : '—'}</td></tr>
     </tbody></table>
     {live && !canWrite ? <p className="note">Read only for you.</p> : null}

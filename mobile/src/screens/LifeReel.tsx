@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { hushShown } from '../lib/sides';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
@@ -69,7 +70,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   </> });
   if (g.topDrop) cards.push({ key: 'top', colors: ['#111A55', '#CF2F73'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.top_drop", "TOP DROP")}</Text>
-    <Text style={[st.big, { fontSize: 24 }]} numberOfLines={5}>“{g.topDrop.text || 'A photo post'}”</Text>
+    <Text style={[st.big, { fontSize: vfs(24) }]} numberOfLines={5}>“{g.topDrop.text || 'A photo post'}”</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 14 }}><CountUp value={g.topDrop.reactions ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.reactions", "reactions")}</Text></View>
     {g.topTags?.length ? <Text style={[st.sub, { marginTop: 10 }]}>{g.topTags.map((t: string) => (t.startsWith('#') ? t : '#' + t)).join('  ')}</Text> : null}
   </> });
@@ -164,12 +165,12 @@ export function LifeReel({ navigation, route }: any) {
 }
 
 const st = liveSheet(() => StyleSheet.create({
-  card: { minHeight: 420, borderRadius: 28, padding: 24, justifyContent: 'space-between' },
-  kicker: { color: 'rgba(255,255,255,.75)', fontWeight: '700', fontSize: 12, letterSpacing: 1.2, marginTop: 14, marginBottom: 6 },
-  big: { color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -0.6 }, huge: { color: '#fff', fontWeight: '700', fontSize: 56, letterSpacing: -1.5 },
-  sub: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: 15 }, line: { color: '#fff', fontWeight: '600', fontSize: 16, marginTop: 6 },
-  statRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.18)' },
-  statL: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: 15 }, statV: { color: '#fff', fontWeight: '700', fontSize: 26 },
-  barN: { color: '#fff', fontWeight: '700', fontSize: 11 }, barM: { color: 'rgba(255,255,255,.8)', fontWeight: '600', fontSize: 10 },
-  credit: { color: 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '600', marginTop: 18 },
+  card: { minHeight: 420, borderRadius: 28, padding: vsp(24), justifyContent: 'space-between' },
+  kicker: { color: 'rgba(255,255,255,.75)', fontWeight: '700', fontSize: vfs(12), letterSpacing: 1.2, marginTop: 14, marginBottom: 6 },
+  big: { color: '#fff', fontWeight: '700', fontSize: vfs(30), letterSpacing: -0.6 }, huge: { color: '#fff', fontWeight: '700', fontSize: vfs(56), letterSpacing: -1.5 },
+  sub: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: vfs(15) }, line: { color: '#fff', fontWeight: '600', fontSize: vfs(16), marginTop: 6 },
+  statRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingVertical: vsp(8), borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.18)' },
+  statL: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: vfs(15) }, statV: { color: '#fff', fontWeight: '700', fontSize: vfs(26) },
+  barN: { color: '#fff', fontWeight: '700', fontSize: vfs(11) }, barM: { color: 'rgba(255,255,255,.8)', fontWeight: '600', fontSize: vfs(10) },
+  credit: { color: 'rgba(255,255,255,.6)', fontSize: vfs(11), fontWeight: '600', marginTop: 18 },
 }));

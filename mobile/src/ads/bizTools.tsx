@@ -1,9 +1,12 @@
 // Four tools for a business (owner's yes 16 Dec, drawn in LoopVib before we build): festival planner, offer maker, reach estimate, two versions.
 // Each shows only while the admin has it on for this person. They make ordinary posts, stories and ad drafts: no second kind of anything.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
+import { mediaUri } from '../components/AudioPlayer';
 import { S, T, C } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { Btn, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { CanvasText } from '../components/CanvasText';
 import { Media } from '../components/Lens';
 import { moduleCall, online, useSession } from '../lib/api';
@@ -35,8 +38,18 @@ export function BizToolsCard({ navigation }: { navigation: any }) {
 function PhotoBox({ photo, onPick, lens, children, h = 320, quiet }: { /** the photo can be left out */ quiet?: boolean; photo: Photo | null; onPick: (p: Photo) => void; lens?: string; children?: React.ReactNode; h?: number }) {
   const [err, setErr] = useState<string | null>(null);
   const pick = async () => { setErr(null); try { const m = await pickMedia('gallery', 'images'); if (m) onPick({ uri: m.uri, mime: m.mime, name: m.name }); } catch (e: any) { setErr(e.message); } };
+  const studioOn = useFeature('studioJobs');
+  const fromStudio = async () => { setErr(null);      // Creative Studio (owner 19 Dec): a picture made in Studio, without saving it to the phone first
+    try { const js = (await call<{ items: { id: string; status: string; out?: string }[] }>('GET', '/studio/jobs')).items.filter(j => j.status === 'done' && /\.(png|jpe?g|webp)$/i.test(j.out ?? ''));
+      if (!js.length) { setErr($t(K + 'studio_none', 'No finished pictures in your Studio yet.')); return; }
+      const one = await call<{ view?: string | null; out?: string }>('GET', `/studio/jobs/${encodeURIComponent(js[0].id)}`); const ext = (one.out ?? '').split('.').pop() ?? 'png';
+      if (!one.view) { setErr($t(K + 'studio_wait', 'That picture is still being checked. Try again in a minute.')); return; }
+      const name = `studio-${js[0].id}.${ext}`; let uri = mediaUri(one.view);
+      if (Platform.OS !== 'web') { const F: any = await import('expo-file-system/legacy'); const r = await F.downloadAsync(uri, `${F.cacheDirectory}${name}`); if (r.status !== 200) throw new Error('That picture could not be opened. Try again.'); uri = r.uri; }
+      onPick({ uri, mime: ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg', name });
+    } catch (e: any) { setErr(e?.message ?? 'Not loaded'); } };
   return <>{photo ? <Card style={{ padding: 0, overflow: 'hidden' }}><Media uri={photo.uri} hue={30} lens={lens === 'none' ? undefined : lens} h={h}>{children}</Media></Card> : null}
-    <Btn small={!!photo} kind={photo || quiet ? 'ghost' : 'prism'} icon="image" style={{ marginTop: photo ? 6 : 0, alignSelf: photo ? 'flex-end' : 'stretch' }} title={photo ? $t(K + 'change', 'Change photo') : quiet ? $t(K + 'add_opt', 'Add a photo (optional)') : $t(K + 'add', 'Add your photo')} onPress={pick} /><Alert text={err} /></>;
+    <Btn small={!!photo} kind={photo || quiet ? 'ghost' : 'prism'} icon="image" style={{ marginTop: photo ? 6 : 0, alignSelf: photo ? 'flex-end' : 'stretch' }} title={photo ? $t(K + 'change', 'Change photo') : quiet ? $t(K + 'add_opt', 'Add a photo (optional)') : $t(K + 'add', 'Add your photo')} onPress={pick} />{studioOn ? <Btn small kind="ghost" icon="layers" style={{ marginTop: 6, alignSelf: 'flex-end' }} title={$t(K + 'from_studio', 'Use my latest Studio picture')} onPress={fromStudio} /> : null}<Alert text={err} /></>;
 }
 
 // ---------------- offer maker ----------------
@@ -118,7 +131,7 @@ function OnePlan({ f, navigation, easy, onBack }: { f: Festival; navigation: any
 export function ReachCard({ body }: { body: Record<string, unknown> | null }) {
   const on = useAdOptions()?.on.reach === true, key = body ? JSON.stringify(body) : ''; const [r, setR] = useState<Reach | null>(null), [err, setErr] = useState(false);
   useEffect(() => { setErr(false); if (!on || !key) return setR(null); let live = true; const h = setTimeout(() => call<Reach>('POST', '/business/campaigns/reach', JSON.parse(key)).then(x => { if (live) setR(x); }, () => { if (live) { setR(null); setErr(true); } }), 600); return () => { live = false; clearTimeout(h); }; }, [on, key]);
-  if (!on || !key) return null; const line = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
+  if (!on || !key) return null; const line = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { flex: 1 }]}>{a}</Text><Text style={T.body}>{b}</Text></View>;
   return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'how_many', 'How many may see it?')}</Text>
     {!r ? <Text style={T.small}>{err ? $t(K + 'reach_err', 'The estimate couldn’t be read. You can go on without it.') : $t(K + 'reach_wait', 'Working it out…')}</Text> : <View accessibilityLiveRegion="polite">
       {peopleText(r) ? line($t(K + 'people', 'People who may see it'), peopleText(r)!) : <Text style={[T.small, { marginTop: 4 }]}>{noReach(r.why)}</Text>}

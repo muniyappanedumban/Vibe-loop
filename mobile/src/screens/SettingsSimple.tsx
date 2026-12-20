@@ -5,13 +5,15 @@ import { t as $t } from '../lib/config';
 import React, { useMemo } from 'react';
 import { Text } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Row } from '../components/UI';
+import { Screen, Header, Row } from '../components/UI';
+import { Card } from '../components/CompactCard';
+import { call } from '../lib/api';
 import { SettingsFinder, SETTINGS_INDEX } from './SettingsFinder';
 import { simpleGroups } from '../lib/settingsSimple';
 import { openEntry } from '../lib/settingsSearch';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { tabAlias } from '../lib/tabs';
-import { useConfig } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { MoreTools } from '../components/MoreTools';
 import { CScreen, CHeader, CCard, CRow, ct } from '../chat/ui';
 import { SkySide } from '../theme/skylineHooks';
@@ -49,9 +51,30 @@ export function SettingsSimple({ navigation, side = 'glow' }: { navigation: any;
       </Card>)}
       <Card style={{ marginBottom: 12 }}>
         <Row icon="bulb" title={helpT} onPress={() => navigation.navigate('ContentHub')} />
+        <TourAgain />
+        <TaglinesMine />
         <Row icon="gear" title={allT} sub={allSub} onPress={all} />
       </Card>
       <MoreTools />
     </Screen>
   );
+}
+
+// 19 Dec taglines (features.taglines, OFF): the person's own off for every LoopVib line.
+function TaglinesMine() {
+  const on = useFeature('taglines'); const [off, setOff] = React.useState<boolean | null>(null);
+  React.useEffect(() => { if (on) call<{ off: boolean }>('GET', '/me/taglines').then(x => setOff(x.off)).catch(() => {}); }, [on]);
+  if (!on || off === null) return null;
+  return <Row icon="spark" title={off ? $t('app.screens.SettingsSimple.taglines_on', 'Show LoopVib lines') : $t('app.screens.SettingsSimple.taglines_off', 'Hide LoopVib lines')} onPress={() => call<{ off: boolean }>('PUT', '/me/taglines', { off: !off }).then(x => setOff(x.off)).catch(() => {})} />;
+}
+
+// 19 Dec tours (features.appTour, OFF): show every tour once more, or keep them off for me.
+function TourAgain() {
+  const on = useFeature('appTour'); const [off, setOff] = React.useState<boolean | null>(null); const [said, setSaid] = React.useState('');
+  React.useEffect(() => { if (on) call<{ off: boolean }>('GET', '/me/tours').then(x => setOff(x.off)).catch(() => {}); }, [on]);
+  if (!on || off === null) return null;
+  return <>
+    <Row icon="play" title={$t('app.screens.SettingsSimple.tour_again', 'Show the tours again')} sub={said || undefined} onPress={() => call('POST', '/me/tours/again').then(() => { setOff(false); setSaid($t('app.screens.SettingsSimple.tour_again_done', 'Each part shows its tour on your next visit.')); }).catch(() => {})} />
+    <Row icon="close" title={off ? $t('app.screens.SettingsSimple.tour_on', 'Turn tours on') : $t('app.screens.SettingsSimple.tour_off', 'Turn tours off')} onPress={() => call('PUT', '/me/tours', { off: !off }).then(x => setOff(x.off)).catch(() => {})} />
+  </>;
 }

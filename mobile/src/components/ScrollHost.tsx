@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { partOf } from '../theme/designs';
 import { reduceMotion, Fx, useMotion } from '../lib/motion';
 /** hold: the page stays still while a finger works on something in it (TouchLayers). */
-type Host = { reveal: (v: View | null) => void; hold?: (on: boolean) => void } | null;
+type Host = { reveal: (v: View | null) => void; hold?: (on: boolean) => void; focus?: (v: View | null) => void } | null;      // focus: a typed-in box comes above the keyboard
 export const ScrollHostCtx = React.createContext<Host>(null);
 import { showTopButton } from './ScrollHostLogic';
 export { showTopButton };
@@ -21,6 +21,9 @@ export function useScrollHost(onScrollExtra?: (e: any) => void) {
     const s = scroll.current; const i = inner.current; if (!v || !s || !i) return;
     // after the open layout settles; its title stays under the phone's clock, not behind it
     setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - top.current - 12), animated: !reduceMotion() }), () => {}); } catch {} }, 60);
+  }, focus: (v) => {      // after the keyboard is up: the box sits in the top third, over the keyboard
+    const s = scroll.current; const i = inner.current; if (!v || !s || !i) return;
+    setTimeout(() => { try { (v as any).measureLayout(i, (_x: number, y: number) => s.scrollTo({ y: Math.max(0, y - top.current - 96), animated: !reduceMotion() }), () => {}); } catch {} }, 280);
   } }), []);
   // Live look change: the page is drawn again, and opens where it was scrolled to.
   const routeKey = (React.useContext(NavigationRouteContext) as any)?.key as string | undefined;

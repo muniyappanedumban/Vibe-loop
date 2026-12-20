@@ -21,7 +21,7 @@ export function OnboardingArtPage() {
       let url = d.url.trim();
       if (d.file) url = (await uploadFile(d.file)).url;
       await api('/admin/onboarding/art', { method: 'PUT', body: { [step]: { url, alt: d.alt.trim() } } });
-      setDraft(x => { const n = { ...x }; delete n[step]; return n; }); setMsg(`Saved ${step}`); r.reload();
+      setDraft(x => { const n = { ...x }; delete n[step]; return n; }); setMsg('Saved successfully.'); r.reload();
     } catch (e: any) { setMsg(e?.message ?? 'Could not save'); } finally { setBusy(''); }
   };
   const clear = async (step: string) => {

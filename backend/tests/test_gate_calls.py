@@ -201,6 +201,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         from app import brand_books as BB
         with SessionLocal() as db: BB._write(db, db.get(Brand, bb), BB.book(db, db.get(Brand, bb), lock=True), BB.RowsIn(**one), "a", db.get(_Mo.User, "u5")); e = db.scalar(_sel(MoneyEntry.id).order_by(MoneyEntry.at.desc()).limit(1))
         assert client.post(f"/admin/brand-books/{bb}/rows/{e}/void", headers=admin, json={"reason": "gate calls"}).status_code == 202
+    with monkeypatch.context() as mp:      # a permanent suspension (account_life): always a second person
+        mp.setitem(BASE["features"], "accountLife", True); cache.clear()
+        assert client.post("/admin/users/u4/life", headers=admin, json={"to": "suspended_perm", "reason": "gate calls"}).status_code == 202
     cache.clear()
     assert TARGETS - set(asked) == set()
 

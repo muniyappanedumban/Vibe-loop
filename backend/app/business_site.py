@@ -93,6 +93,27 @@ def business(oid: str, req: Request, db: Session = Depends(get_db)):
     out = S.page(req, f'{c["name"]} · LoopVib', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
     out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour
 
+def ad_pages(db: Session, oid: str, now: int) -> list[A.Campaign]:
+    """Campaigns that may have a page of their own: staff said yes, they run now, and they aren't for adults only (nobody's age is known on the website)."""
+    if resolve(db, None)["features"].get("adsManager") is not True: return []
+    xs = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == oid, A.Campaign.status.in_(("approved", "active")), A.Campaign.start_at <= now, A.Campaign.end_at > now).order_by(A.Campaign.start_at.desc()).limit(50))
+    return [c for c in xs if not (c.targeting or {}).get("adultsOnly") and ((c.creative or {}).get("title") or (c.creative or {}).get("body"))]
+
+@S.router.get("/b/{oid}/ad/{cid}", response_class=HTMLResponse)
+def ad_page(oid: str, cid: str, req: Request, db: Session = Depends(get_db)):
+    """The website page of one campaign (module 58): the words and picture staff have seen, marked as an ad, with the business behind it. Gone when the campaign stops. Not for search engines."""
+    from . import biz_webpage as W
+    if not on(db) or not W.on(db): return S.not_found(req)
+    oid, w = W.public(db, oid)
+    r = db.execute(businesses("").where(A.Advertiser.id == oid)).first() if w and mine(db, oid)["on"] else None
+    c = next((x for x in ad_pages(db, oid, M.now_ms()) if x.id == cid), None) if r else None
+    if not c: return S.not_found(req)
+    E = S.E; v = c.creative or {}; name = r[0].business_name; title = v.get("title") or name; back = f"/b/{w.get('word') or oid}"; base = S.cfg(req)["base"]; img = v.get("mediaUrl") or ""; img = img if img.startswith("/media/") else ""; url = v.get("url") or ""
+    body = f'<p class="muted">Ad · {E(name)} · Verified business</p><h1>{E(title)}</h1>' + (f'<img src="{E(img)}" alt="{E(title)}" style="width:100%;max-height:420px;object-fit:cover;border-radius:20px">' if img else "") \
+        + "".join(f"<p>{E(x.strip())}</p>" for x in (v.get("body") or "").split("\n") if x.strip()) + (f'<p><a rel="sponsored nofollow noopener" href="{E(url)}">{E(v.get("cta") or "Open the website")}</a></p>' if url.startswith("https://") else "") \
+        + f'<p><a href="{E(base + back)}">More about {E(name)}</a></p>'
+    out = S.page(req, f"{title} · {name}", (v.get("body") or title)[:200], body, f"{back}/ad/{c.id}", index=False, og_image=base + img if img else None); out.headers["Cache-Control"] = "public, max-age=60"; return out
+
 def _day(ms: int) -> str:
     from datetime import datetime, timedelta, timezone
     d = datetime.fromtimestamp(ms / 1000, timezone(timedelta(hours=5, minutes=30))); return f"{d.day} {d:%b %Y}, {d:%H:%M}"

@@ -74,6 +74,7 @@ def clear_mood(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def admin_user_detail(uid: str, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
+    from .routes_security import looked; looked(db, a, "users.view", uid)
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     p = prof(u)
     from .auth_otp import mask_phone

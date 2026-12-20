@@ -16,7 +16,7 @@ OWN = {t: cols.split() for t, cols in {
     "lift_vehicles": "id kind name colour seats photos helmets works per_km parcel_kg state reason opened_at sent_at decided_at at", "lift_trips": "id vehicle_id state from_name from_lat from_lng to_name to_lat to_lng km leave_at seats per_km parcels women at",
     "lift_answers": "id order_id vehicle_id state price at answered_at", "lift_fees": "id kind order_id vehicle_id amount gst state why at state_at",
     "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
-    "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_tells": "store_id product_id variant_id until at", "shop_banners": "id slot_id kind_id words area store_id from_at until_at unit price in_plan pay_state paid_at state reason decided_at at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
+    "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_price_watch": "product_id below at", "shop_tells": "store_id product_id variant_id until at", "shop_banners": "id slot_id kind_id words area store_id from_at until_at unit price in_plan pay_state paid_at state reason decided_at at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
     "shop_own_links": "app wanted tell state roles store_id joined_at at", "shop_own_jobs": "app ref side kind state total store_id answer_by at updated_at",
     "shop_prints": "id store_id job lines total paper binding cover note state state_at why at",
     "shop_drivers": "state vehicle works allowed pin town state_code km store_id on_since reason sent_at decided_at at",
@@ -226,7 +226,7 @@ DROP = {t: cols.split() for t, cols in {
     "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
     "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
-    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
+    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_price_watch": "id user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
     "travel_requests": "user_id key org_id item_id cancel_hours code tries", "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
     "shop_drivers": "user_id lat lng helper_enc version",
     "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts

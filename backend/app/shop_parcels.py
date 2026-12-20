@@ -25,14 +25,19 @@ from .security import current_user
 
 router = APIRouter(tags=["shop-parcels"]); NS = "shopparcel"; WRITE = write_limit("shop")
 B.NUMBERS.update({"parcelTwoKg": (10, 1, 50, "Parcels: most kilograms on a two-wheeler"), "parcelThreeKg": (50, 1, 500, "Parcels: most kilograms on a three-wheeler"), "parcelPostKg": (30, 1, 100, "Parcels: most kilograms by courier or post"), "parcelKm": (15, 1, 100, "Parcels: how far a LoopVib driver brings one, in km"),
-                  "parcelOpen": (5, 1, 50, "Parcels: how many one person has on the way at once")})
+                  "parcelFourKg": (750, 50, 2000, "Parcels XL: most kilograms in a small goods van"), "parcelTruckKg": (2000, 100, 10000, "Parcels XL: most kilograms in a mini truck"), "parcelOpen": (5, 1, 50, "Parcels: how many one person has on the way at once")})
 SIZES = ("letter", "small", "medium", "large"); END = ("got", "back", "cancelled")
+EXTRA: list = []      # f(db, u, g, size) -> paise added to a driver's price (shop_parcel_more: the admin's price per size)
+CHECK: list = []      # f(db, u, g, book) before a parcel is booked: raises (shop_parcel_more: forbidden things, declared value)
+SHOW: list = []       # f(db, value) -> dict merged into the sender's view
+DESK_MORE: list = []  # f(db, admin, rid, action, reason, values) -> dict | None: more desk actions (shop_parcel_more: claims)
+BOOKED: list = []     # f(db, u, g, book, value) -> dict merged into the parcel (shop_parcel_more: the pick-up code)
 
 class Place(BaseModel): name: str = Field("", max_length=60); phone: str = Field("", pattern=r"^(\+?[0-9 ]{10,15})?$"); address: str = Field("", max_length=240); pin: str = Field(pattern=r"^[1-9]\d{5}$")
 class Ask(BaseModel):
-    frm: Place = Field(alias="from"); to: Place; size: Literal["letter", "small", "medium", "large"]; grams: int = Field(ge=1, le=500_000); fragile: bool = False; what: str = Field("", max_length=80); storeId: str | None = Field(None, max_length=40)
+    frm: Place = Field(alias="from"); to: Place; size: Literal["letter", "small", "medium", "large"]; grams: int = Field(ge=1, le=10_000_000); fragile: bool = False; what: str = Field("", max_length=80); storeId: str | None = Field(None, max_length=40)
 class Book(Ask):
-    key: str = Field(pattern=r"^[a-z0-9]{12,32}$"); way: str = Field(min_length=1, max_length=60); pricePaise: int | None = Field(None, ge=0); pickUp: bool = False; counter: str = Field("", max_length=160); counterPin: str = Field("", pattern=r"^([1-9]\d{5})?$"); allowed: bool = False
+    key: str = Field(pattern=r"^[a-z0-9]{12,32}$"); way: str = Field(min_length=1, max_length=60); pricePaise: int | None = Field(None, ge=0); valuePaise: int | None = Field(None, ge=0, le=10_000_000); pickUp: bool = False; counter: str = Field("", max_length=160); counterPin: str = Field("", pattern=r"^([1-9]\d{5})?$"); allowed: bool = False
 
 
 # ---------------------------------------------------------------- the ways
@@ -44,16 +49,19 @@ def _need(db: Session, u: M.User, g: GeoPin) -> None:
     if not _open(db, u, "shopParcels", g): raise HTTPException(404, "Parcels are not open here yet")
 def _n(db: Session, name: str, g: GeoPin) -> int: return B.rule(db, name, place={"state": g.state_code, "district": g.district_id})
 
-def _price(db: Session, u: M.User, g: GeoPin, metres: int, grams: int) -> tuple[int | None, int]:
+def _price(db: Session, u: M.User, g: GeoPin, metres: int, grams: int, size: str = "small") -> tuple[int | None, int]:
     """(what the sender pays, the GST inside)."""
     x = SM.line(B.fee_rules(db), "delivery", {"person": u.id, "state": g.state_code, "city": g.district_id, "pin": g.pin, "service": "quick", "category": "parcels"}, M.now_ms(), metres=metres, grams=grams)
-    return (None, 0) if not x or x.get("notSet") else (x["gross"], x["tax"])
+    return (None, 0) if not x or x.get("notSet") else (x["gross"] + sum(f(db, u, g, size) for f in EXTRA), x["tax"])
 def _vehicle(grams: int, size: str, two: int) -> str | None: return "three" if size == "large" or grams > two * 1000 else None
 def _by_driver(db: Session, u: M.User, a: GeoPin, b: GeoPin, q: Ask, kind: str = "driver") -> dict:
     """One LoopVib driver (or a store's own person) from a to b. why = what stops it now."""
-    km = B.km(a.lat, a.lng, b.lat, b.lng); own = kind == "own"; v = _vehicle(q.grams, q.size, _n(db, "parcelTwoKg", a)); most = _n(db, "parcelKm", a); price, tax = (0, 0) if own else _price(db, u, a, round((km or 0) * 1000), q.grams)
+    km = B.km(a.lat, a.lng, b.lat, b.lng); own = kind == "own"; v = _vehicle(q.grams, q.size, _n(db, "parcelTwoKg", a)); heavy = _n(db, "parcelThreeKg", a)
+    if q.grams > heavy * 1000 and _open(db, u, "parcelXL", a):      # micro to XL (owner 19 Dec): a van, then a mini truck, each up to the admin's kilograms
+        v, heavy = ("four", _n(db, "parcelFourKg", a)) if q.grams <= _n(db, "parcelFourKg", a) * 1000 else ("truck", _n(db, "parcelTruckKg", a))
+    most = _n(db, "parcelKm", a); price, tax = (0, 0) if own else _price(db, u, a, round((km or 0) * 1000), q.grams, q.size)
     free = D.free_drivers(db, a.lat, a.lng, a.pin, "parcels", q.storeId, own, v) if km is not None and km <= most and _open(db, u, "shopDrivers", a) else []; free = [x for x in free if x != u.id]
-    why = "We can't measure the way" if km is None else "Too far for a driver" if km > most else f"Up to {_n(db, 'parcelThreeKg', a)} kg" if q.grams > _n(db, "parcelThreeKg", a) * 1000 else "No price yet" if price is None else "Nobody is free now" if not free else None
+    why = "We can't measure the way" if km is None else "Too far for a driver" if km > most else f"Up to {heavy} kg" if q.grams > heavy * 1000 else "No price yet" if price is None else "Nobody is free now" if not free else None
     return {"id": kind, "name": "Own person" if own else "LoopVib driver", "free": len(free), "km": km, "days": None, "pricePaise": price, "page": None, "ready": why is None, "why": why, "vehicle": v, "tax": tax}
 
 def ways(db: Session, u: M.User, q: Ask) -> list[dict]:
@@ -88,7 +96,7 @@ def view(db: Session, r: M.KV) -> dict:
     v = r.value; pid = r.key.split(":", 1)[1]; b = B.unseal(v["body"]) if v.get("body") else {}; j = job_of(db, pid)
     return {"id": pid, "at": v["at"], "state": v["state"], "way": v["way"], "name": v["name"], "courier": v["courier"], "size": v["size"], "grams": v["grams"], "fragile": v["fragile"], "what": b.get("what", ""), "from": b.get("from"), "to": b.get("to"), "counter": b.get("counter") or None,
             "pricePaise": v["price"], "number": b.get("number"), "page": b.get("page"), "sentAt": v.get("sentAt"), "days": v.get("days"), "steps": [{"to": s["to"], "at": s["at"]} for s in v["steps"]], "job": {"state": j.state} if j else None,
-            "canCancel": v["state"] == "booked" and (not j or j.state in ("open", "taken")), "canSend": v["courier"] and v["state"] in ("booked", "counter", "sent"), "canGot": v["courier"] and v["state"] == "sent", "canAgain": v["state"] in END and bool(b)}
+            "canCancel": v["state"] == "booked" and (not j or j.state in ("open", "taken")), "canSend": v["courier"] and v["state"] in ("booked", "counter", "sent"), "canGot": v["courier"] and v["state"] == "sent", "canAgain": v["state"] in END and bool(b), **{k: x for f in SHOW for k, x in f(db, v).items()}}
 def _to(v: dict, to: str) -> dict: return {**v, "state": to, "steps": [*v["steps"], {"to": to, "at": M.now_ms()}], **({"overAt": M.now_ms()} if to in END else {})}
 
 @router.post("/shop/parcels")
@@ -99,7 +107,9 @@ def book(b: Book, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     for p, who in ((b.frm, "From"), (b.to, "To")):
         if len(p.name.strip()) < 2 or len(p.address.strip()) < 5 or len(re.sub(r"\D", "", p.phone)) < 10: raise HTTPException(422, f"{who}: name, phone and address")
     if not b.what.strip(): raise HTTPException(422, "Write what is inside")
-    a = _pin(db, b.frm.pin); db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())      # two bookings at once count together
+    a = _pin(db, b.frm.pin)
+    for f in CHECK: f(db, u, a, b)
+    db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())      # two bookings at once count together
     run = sum(1 for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS, M.KV.key.startswith(u.id + ":", autoescape=True))) if v.get("state") and v["state"] not in END)
     if run >= _n(db, "parcelOpen", a): raise HTTPException(409, f"You have {run} on the way. Wait until one has arrived")
     w = next((x for x in ways(db, u, b) if x["id"] == b.way), None); courier = b.way not in ("own", "driver"); price = None; job = None; tax = 0
@@ -119,7 +129,9 @@ def book(b: Book, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
         job = dict(order_ref=pid, pay_paise=pay, work="parcels", from_name=f"Parcel, {a.office}", from_addr="", from_pin=a.pin, from_at=(a.lat, a.lng), to_area=f"{c.office} {c.pin}", to_at=(c.lat, c.lng), store_id=b.storeId if b.way == "own" else None, own_only=b.way == "own", vehicle=w2["vehicle"], sender_id=u.id, buyer_id=u.id, cash_paise=price or 0,
                    to={"name": w["name"] if courier else b.to.name.strip(), "address": b.counter.strip() if courier else f"{b.to.address.strip()}, {b.to.pin}, {b.to.phone}", "from": f"{b.frm.name.strip()}, {b.frm.address.strip()}, {b.frm.pin}, {b.frm.phone}", "wishes": {"call": True}, "counter": courier, "note": ", ".join(x for x in (b.what.strip(), f"{b.grams / 1000:g} kg", "can break" if b.fragile else "") if x)})
     body = {"from": b.frm.model_dump(), "to": b.to.model_dump(), "what": b.what.strip(), "counter": b.counter.strip() if courier else "", "storeId": b.storeId}; now = M.now_ms()
-    r.value = {"state": "booked", "at": now, "way": b.way, "name": w["name"], "courier": courier, "size": b.size, "grams": b.grams, "fragile": b.fragile, "price": price, "tax": tax, "days": w["days"], "place": [a.state_code, a.district_id], "steps": [{"to": "booked", "at": now}], "body": B.seal(body)}; db.flush()
+    r.value = {"state": "booked", "at": now, "way": b.way, "name": w["name"], "courier": courier, "size": b.size, "grams": b.grams, "fragile": b.fragile, "price": price, "tax": tax, "days": w["days"], "place": [a.state_code, a.district_id], "steps": [{"to": "booked", "at": now}], "body": B.seal(body)}
+    for f in BOOKED: r.value = {**r.value, **f(db, u, a, b, r.value)}
+    db.flush()
     if job: D.make_job(db, **job)
     out = view(db, r); db.commit(); return out
 
@@ -195,9 +207,11 @@ def desk_one(db: Session, a: M.User, rid: str) -> dict | None:
     if not v or not v.get("state"): return None
     j = job_of(db, rid.split(":", 1)[1]); stop = v["state"] == "booked" and (not j or j.state in ("open", "taken"))
     return {"title": f"Parcel {rid[-8:].upper()}", "tags": [STATES[v["state"]]], "place": {"state": v["place"][0], "district": v["place"][1]}, "facts": [["By", "", v["name"]], ["Size", "can break" if v["fragile"] else "", f"{v['size'].capitalize()}, {v['grams'] / 1000:g} kg"], ["Driver", "", {"open": "Nobody yet"}.get(j.state, j.state.replace("_", " ").capitalize()) if j else "None"]],
-            "table": {"head": ["Step", "When"], "rows": [{"id": str(i), "cells": [STATES[s["to"]], {"at": s["at"]}]} for i, s in enumerate(v["steps"])]}, "actions": [{"key": "cancel", "name": "Cancel it"}] if stop else []}
+            "table": {"head": ["Step", "When"], "rows": [{"id": str(i), "cells": [STATES[s["to"]], {"at": s["at"]}]} for i, s in enumerate(v["steps"])]}, "actions": ([{"key": "cancel", "name": "Cancel it"}] if stop else []) + ([{"key": "claim_yes", "name": f"Claim: yes ({v['claim']['what']})", "values": [{"key": "paise", "name": "Amount in paise", "most": v["claim"].get("upToPaise") or 0}]}, {"key": "claim_no", "name": "Claim: no"}] if (v.get("claim") or {}).get("state") == "open" else [])}
 @SA.act("parcels")
 def desk_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    for f in DESK_MORE:
+        if (x := f(db, a, rid, action, reason, values)) is not None: return x
     uid, pid = rid.split(":", 1); j = db.scalar(select(ShopJob).where(ShopJob.order_ref == pid).with_for_update().execution_options(populate_existing=True)); r = kv_lock(db, NS, rid)
     if action != "cancel" or r.value.get("state") != "booked" or j and j.state not in ("open", "taken"): raise HTTPException(409, "Not possible now")
     if j: D.cancel_job(db, pid)

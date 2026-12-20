@@ -1,5 +1,6 @@
 // My Day (server: my_day.py). Switches per part, who gets each part, prices and the plan, and the recipes.
 // Health data stays on people's phones: nothing on this page shows a person's steps, food, sleep or mood.
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
@@ -17,16 +18,16 @@ function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: s
   const center = useApi<Center>('/admin/features/center'); const [busy, setBusy] = useState(false);
   const isOn = (k: string) => !!center.data?.items.find(i => i.id === k)?.switchOn;
   const turn = async (k: string, name: string, on: boolean) => {
-    const r = await why(`Turn ${name} ${on ? 'ON' : 'OFF'} for everyone?`); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
+    const r = await noted(`Turn ${name} ${on ? 'ON' : 'OFF'} for everyone`); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
     setBusy(true);
-    try { await api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on, reason: r.trim() } }); say('Saved.'); }
+    try { await api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on, reason: r.trim() } }); say('Saved successfully.'); }
     catch (e) { say(e instanceof ApprovalPending ? 'Sent. A second person must approve it in Approvals.' : `Not saved: ${(e as Error).message}`); }
     finally { setBusy(false); center.reload(); }
   };
   const save = async (id: string, p: Partial<Part>, words: string) => {
     const r = await why(`${PART_NAMES[id][0]}: ${words}`); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
     setBusy(true);
-    try { await api('/admin/myday/parts', { method: 'PUT', body: { parts: { [id]: p }, reason: r.trim() } }); say('Saved.'); reload(); }
+    try { await api('/admin/myday/parts', { method: 'PUT', body: { parts: { [id]: p }, reason: r.trim() } }); say('Saved successfully.'); reload(); }
     catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   const page = isOn(d.switches.myDay);
@@ -57,7 +58,7 @@ function Prices({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: 
   const send = async (body: object, words: string) => {
     const r = await why(words); if (!okReason(r)) { say('Nothing changed: a reason of 5 letters or more is needed.'); return; }
     setBusy(true);
-    try { await api('/admin/myday/prices', { method: 'PUT', body: { ...body, reason: r.trim() } }); say('Saved.'); reload(); }
+    try { await api('/admin/myday/prices', { method: 'PUT', body: { ...body, reason: r.trim() } }); say('Saved successfully.'); reload(); }
     catch (e) { say(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); }
   };
   const savePlan = () => {

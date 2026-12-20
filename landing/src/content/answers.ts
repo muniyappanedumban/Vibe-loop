@@ -6,7 +6,7 @@ import { featureBySlug } from './features';
 export type QA = { q: string; a: string };
 export type Answer = { ask: string; short: string; faq: QA[] };
 
-const reach = (name: string): QA => ({ q: `Why can't I see ${name} in my app?`, a: `LoopVib switches new parts on step by step. If ${name} isn't in your app yet, it has not reached you. Keep the app up to date; you don't need to do anything else.` });
+const reach = (name: string): QA => ({ q: `Why can't I see ${name} in my app?`, a: `LoopVib switches new parts on for some people first. If ${name} isn't in your app yet, it has not reached you. Keep the app up to date; you don't need to do anything else.` });
 
 export const ANSWERS: Record<string, Answer> = {
   '/': {
@@ -104,7 +104,7 @@ export const ANSWERS: Record<string, Answer> = {
       { q: 'Can a small local shop use it?', a: 'Yes. Local groups, places on posts and adverts for one district or PIN code are made for exactly that.' },
       { q: 'Can several people look after one business?', a: 'Yes. In Ads Manager you invite colleagues and give each one a role.' },
       { q: 'Can I keep my private life apart?', a: 'Yes. With Facets, customers see your work face and friends see the rest.' },
-      { q: 'Can I write to my customers in Hush?', a: 'Only to people who said yes or wrote to you first. Checked businesses can connect their own system with the Business Messaging API, which is opened step by step.' },
+      { q: 'Can I write to my customers in Hush?', a: 'Only to people who said yes or wrote to you first. Checked businesses can connect their own system with the Business Messaging API, which is open to some businesses so far.' },
       { q: 'Who helps me if I get stuck?', a: 'Our team. Write to us on the contact page and choose business.' },
     ],
   },

@@ -2,7 +2,8 @@
 // domains, which wait for the owner. Usage: node scripts/check-brand.mjs [dist dir]  (exit 1 with every hit listed)
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-const ALLOW = [/support@dendo\.store/gi, /[a-z0-9.-]*\.?dendoadd\.in/gi];
+// Owner, 17 Dec 2026: the line "A Product of Dendo" is shown beside the logo. Exactly these words, nothing else with the name.
+const ALLOW = [/A Product of Dendo/gi, /support@dendo\.store/gi, /[a-z0-9.-]*\.?dendoadd\.in/gi];
 export function brandHits(dir) {
   const hits = [];
   const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) { walk(p); continue; }

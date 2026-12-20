@@ -6,7 +6,7 @@ import type { Look, Op } from './designKinds';
 export type LField = { key: string; label: string; max: number; lines?: number; hint?: string };
 export type LSet = { name: string; w: number; h: number; need: string; photo: boolean; fields: LField[] };
 export type Step = (string | number)[];
-export type Template = { id: string; set: string; name: string; look: string; ops: Step[] };
+export type Template = { id: string; set: string; name: string; look: string; ops: Step[]; lang?: string; say?: Record<string, string>; saved?: boolean };
 type V = Record<string, string | undefined>;
 
 const role = (k: unknown, L: Look): string => ({ bg: L.bg, ink: L.ink, soft: L.soft, accent: L.accent, onAccent: L.onAccent } as Record<string, string>)[String(k)] ?? L.ink;
@@ -54,5 +54,6 @@ export function drawTemplate(t: Template, set: LSet, v: V, L: Look, samples = fa
 export const templateReady = (set: LSet, v: V, hasPhoto: boolean) => (v[set.need] ?? '').trim().length >= 2 && (!set.photo || hasPhoto);
 export const templatePixels = (set: LSet) => ({ width: set.w * 3, height: set.h * 3 });      // 1080 wide or more: good for a status and for print
 export const templateFile = (set: LSet, v: V) => `${set.name}-${(v[set.need] ?? '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 30) || 'design'}`.replace(/\s+/g, '-').toLowerCase();
-export type Page = { items: Template[]; total: number; next: number | null; sets: Record<string, LSet>; ideas: string[] };
-export const pagePath = (kind: string, q: string, start: number) => `/maker/templates?start=${start}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`;
+export type Page = { items: Template[]; total: number; next: number | null; sets: Record<string, LSet>; ideas: string[]; langs?: string[]; count?: Record<string, number> };
+export const pagePath = (kind: string, q: string, start: number, lang = '', only = '') => `/maker/templates?start=${start}${only ? `&only=${only}` : ''}${kind ? `&kind=${encodeURIComponent(kind)}` : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}${lang ? `&lang=${lang}` : ''}`;
+export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்' };

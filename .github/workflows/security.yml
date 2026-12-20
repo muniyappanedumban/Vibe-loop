@@ -37,7 +37,30 @@ jobs:
             --json --quiet --exclude node_modules --exclude '*.lock' \
             backend/app admin/src web/src mobile/src landing/src > semgrep.json || true
           test -s semgrep.json
+      - name: VibeLoop's own rules (report only until the first run is reviewed)
+        run: |
+          semgrep scan --metrics=off --config .github/semgrep/vibeloop.yml --quiet --exclude node_modules \
+            backend/app admin/src web/src mobile/src || true
       - name: The gate itself works (self-test)
         run: python .github/semgrep/test_new_only.py
       - name: Only new findings fail
         run: python .github/semgrep/new_only.py semgrep.json .github/semgrep/baseline.json
+
+  # Owner 19 Dec security master command: Trivy (free, Apache-2.0) adds what gitleaks/pip-audit/npm audit/CodeQL/Semgrep don't:
+  # Dockerfile and config checks across the repo and a software bill of materials (CycloneDX) kept as a build file.
+  # Fails only on CRITICAL problems that already have a fix, so a new advisory without a fix doesn't block work.
+  trivy:
+    name: Trivy (config + SBOM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Config and dependency scan
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:0.58.1 fs /repo --scanners vuln,misconfig \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 --skip-dirs /repo/node_modules --no-progress
+      - name: Software bill of materials
+        run: |
+          docker run --rm -v "$PWD:/repo" aquasec/trivy:0.58.1 fs /repo --format cyclonedx --output /repo/sbom.cdx.json --no-progress
+      - uses: actions/upload-artifact@v7
+        with: { name: sbom, path: sbom.cdx.json, retention-days: 30 }

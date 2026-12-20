@@ -1,4 +1,5 @@
 // A film on the TV from the player (owner, 15 Dec; playerTv OFF): the list of TVs, and the phone as the remote. The TV plays the file itself; this phone is silent meanwhile.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useRef } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -51,7 +52,7 @@ export function TvList({ done }: { done: () => void }) {
 export function TvRemote({ device, onBack, onNext }: { device: string; onBack: () => void; onNext?: () => void }) {
   const { state, position, length } = useTv(); const runs = state === 'playing' || state === 'loading'; const to = (x: number) => tvSeek(Math.max(0, Math.min(length || x, x))); const white = { color: '#fff', fontWeight: '700' as const, textAlign: 'center' as const };
   return <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#0A1230', alignItems: 'center', justifyContent: 'center', gap: S.md, padding: S.lg }}>
-    <Text accessibilityRole="header" style={[white, { fontSize: 18 }]}>{$t(K + 'on', 'Playing on {tv}').replace('{tv}', device)}</Text>
+    <Text accessibilityRole="header" style={[white, { fontSize: vfs(18) }]}>{$t(K + 'on', 'Playing on {tv}').replace('{tv}', device)}</Text>
     <Text accessibilityLiveRegion="polite" style={white}>{state === 'error' ? $t(K + 'bad', 'The TV can\'t play this one.') : state === 'loading' ? $t(K + 'starting', 'Starting…') : `${clock(position)}${length ? ' / ' + clock(length) : ''}`}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Round text="−10" label={$t(K + 'back10', 'Back 10 seconds')} onPress={() => to(position - 10)} />
       <Round big name={runs ? 'pause' : 'play'} label={runs ? $t(K + 'pause', 'Pause') : $t(K + 'play', 'Play')} onPress={() => runs ? tvPause() : usePlaying.setState({ playing: true })} />

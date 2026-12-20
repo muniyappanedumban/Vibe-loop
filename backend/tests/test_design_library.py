@@ -18,12 +18,14 @@ def test_off_by_default(client, riya):
 
 def test_pages_kinds_search(client, riya, on):
     assert client.get("/maker", headers=riya).json()["library"] is True
-    p = client.get("/maker/templates", headers=riya).json(); assert len(p["items"]) == 12 and p["total"] == len(L.ALL) >= 200 and len({t["set"] for t in p["items"]}) == len(L.SETS)
+    p = client.get("/maker/templates", headers=riya).json(); assert len(p["items"]) == 12 and p["total"] == len(L.ALL) >= 200 and len({t["set"] for t in p["items"]}) == min(12, len(L.SETS))
     seen, at = set(), 0
     while at is not None: p = client.get(f"/maker/templates?start={at}", headers=riya).json(); seen |= {t["id"] for t in p["items"]}; at = p["next"]
     assert seen == L.IDS
     p = client.get("/maker/templates?kind=festival&q=Diwali LAMP", headers=riya).json(); assert p["total"] >= 1 and all(t["set"] == "festival" for t in p["items"])
     p = client.get("/maker/templates?q=zzzz", headers=riya).json(); assert p["total"] == 0 and p["next"] is None
+    p = client.get("/maker/templates?kind=resume&lang=ta", headers=riya).json(); assert p["total"] >= 21 and all(t["lang"] == "ta" and t["say"]["title"] for t in p["items"]) and len(p["items"]) == 12
+    assert p["count"]["designs"] >= 800 and p["count"]["languages"] == 3 and client.get("/maker/templates?lang=xx", headers=riya).json()["total"] == 0
 
 def test_admin_hides_and_shows_one(client, riya, admin, on):
     one = "invite-01"; n = client.get("/maker/templates?kind=invite", headers=riya).json()["total"]
@@ -35,11 +37,14 @@ def test_admin_hides_and_shows_one(client, riya, admin, on):
     assert client.get("/maker/templates?kind=invite", headers=riya).json()["total"] == n
 
 def test_the_designs_really_differ():
-    """Colour never makes a new design: inside a kind no two have the same places for the words and the picture, and no two use the same drawing."""
+    """Colour or language never makes a new design: inside a kind no two have the same places for the words together with the same drawing,
+    and inside one round no arrangement and no drawing is used twice."""
     assert len(L.IDS) == len(L.ALL) and len({t["name"] for t in L.ALL if t["set"] == "invite"}) == sum(t["set"] == "invite" for t in L.ALL)
     for k, s in L.SETS.items():
-        rows = [t for t in L.ALL if t["set"] == k]; places = [json.dumps([o[:6] for o in t["ops"] if o[0] in ("t", "l")]) for t in rows]; assert len(set(places)) == len(rows), k
-        if not s["photo"]: assert len({t["name"].split(",")[0] for t in rows}) == len(rows), k
+        rows = [t for t in L.ALL if t["set"] == k]; pairs = [json.dumps([t["name"].split(",")[0]] + [o[:6] for o in t["ops"] if o[0] in ("t", "l")]) for t in rows]; assert len(set(pairs)) == len(rows), k
+        for r in {t["id"][:-2] for t in rows}:
+            one = [t for t in rows if t["id"][:-2] == r]; assert len({json.dumps([o[:6] for o in t["ops"] if o[0] in ("t", "l")]) for t in one}) == len(one), r
+            if not s["photo"]: assert len({t["name"].split(",")[0] for t in one}) == len(one), r
         assert s["need"] in {f["key"] for f in s["fields"]} and k in L.K.PAGES_MM and abs(s["mm"][0] / s["mm"][1] - s["w"] / s["h"]) < .02, k
 
 def test_every_step_is_one_the_app_can_draw():
@@ -54,3 +59,25 @@ def test_every_step_is_one_the_app_can_draw():
             if o[0] == "c": assert o[4] in colours
         assert used == keys, t["id"]      # every field the person fills in is drawn
         assert any(o[0] == "f" for o in t["ops"]) == s["photo"], t["id"]
+
+def test_kind_off_saved_recent(client, riya, admin, on):
+    """Creative Studio (owner 19 Dec): a whole kind off from admin; ♡ saved and Recent per person, newest first."""
+    assert client.put("/admin/maker/sets", headers=riya, json={"set": "menu", "on": False}).status_code == 403
+    assert client.put("/admin/maker/sets", headers=admin, json={"set": "nope", "on": False}).status_code == 422
+    assert client.put("/admin/maker/sets", headers=admin, json={"set": "menu", "on": False}).json()["setsOff"] == ["menu"]
+    r = client.get("/maker/templates?kind=menu", headers=riya).json(); assert r["total"] == 0 and "menu" not in r["sets"]
+    client.put("/admin/maker/sets", headers=admin, json={"set": "menu", "on": True})
+    assert client.get("/maker/templates?kind=menu", headers=riya).json()["total"] > 0
+    assert client.post("/maker/templates/nope/save", headers=riya, json={"on": True}).status_code == 404
+    for t in ("menu-01", "resume-02"): assert client.post(f"/maker/templates/{t}/save", headers=riya, json={"on": True}).json()["saved"]
+    s = client.get("/maker/templates?only=saved", headers=riya).json(); assert [x["id"] for x in s["items"]] == ["resume-02", "menu-01"] and s["items"][0]["saved"]
+    client.post("/maker/templates/menu-01/save", headers=riya, json={"on": False})
+    assert [x["id"] for x in client.get("/maker/templates?only=saved", headers=riya).json()["items"]] == ["resume-02"]
+    client.post("/maker/templates/menu-01/used", headers=riya); client.post("/maker/templates/invite-03/used", headers=riya)
+    assert [x["id"] for x in client.get("/maker/templates?only=recent", headers=riya).json()["items"]] == ["invite-03", "menu-01"]
+
+def test_tamil_nadu_festival_collections(client, riya, on):
+    """Creative Studio (owner 19 Dec): festival chips each open real designs (Deepavali, Pongal, Puthandu, Karthigai, Navaratri, Vinayagar, Ramzan)."""
+    r = client.get("/maker/templates", headers=riya).json()
+    for w in ("deepavali", "pongal", "puthandu", "karthigai", "navaratri", "vinayagar", "ramzan"):
+        assert w in r["ideas"], w; assert client.get(f"/maker/templates?q={w}", headers=riya).json()["total"] >= 8, w

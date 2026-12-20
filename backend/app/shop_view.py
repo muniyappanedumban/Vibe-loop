@@ -47,6 +47,12 @@ class Look:
         from . import shop_more as MR
         self.own = MR.own(self.db)
         if any(self.on(k, s) for s in {s.id: s for _, _, s in rows}.values() for k in MR.PARTS): self.more |= MR.rows(self.db, ids)
+        from . import shop_flash as F
+        if not hasattr(self, "_flash"): self._flash = {}
+        self._fstore = {**getattr(self, "_fstore", {}), **{p.id: s for _, p, s in rows}}
+        flashing = any(self.on("shopFlash", s) for s in {s.id: s for _, _, s in rows}.values())
+        got = F.rows(self.db, ids) if flashing else {}
+        self._flash |= {i: F.shown(got.get(i), self.now) for i in ids}      # one read for the whole page, none when the switch is off
         for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
         if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
         if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))
@@ -62,10 +68,28 @@ class Look:
         """One piece with GST inside. None: the store hasn't set it."""
         n = v.price if v and v.price is not None else p.price or None
         if n is None: return None
+        if (f := self.flash(i, p)) and f["price"] < n: return self.gross(i, f["price"])      # a flash sale beats every other price while it lasts
         if self.on("shopBulk"):
             for b in sorted(i.bulk or [], key=lambda b: b["from"]):
                 if qty >= b["from"] and b["price"] < n: n = b["price"]
         return self.gross(i, n)
+    def flash(self, i: I, p: M.Product) -> dict | None:
+        from . import shop_flash as F
+        if not hasattr(self, "_flash"): self._flash: dict = {}
+        if p.id not in self._flash:
+            if not self.on("shopFlash"): return None      # switched off: not even read
+            self._flash[p.id] = F.shown(F.rows(self.db, [p.id]).get(p.id), self.now)
+        s = getattr(self, "_fstore", {}).get(p.id)
+        return self._flash[p.id] if self._flash[p.id] and self.on("shopFlash", s or self.db.get(S.ShopStore, i.store_id)) else None
+    def store_stars(self, s: S.ShopStore) -> dict | None:
+        """vl6 19 Dec: the store's own stars for buyers, from the same counts as each product's (only shown with reviews on). One read per page."""
+        if not self.on("shopReviews", s): return None
+        if not hasattr(self, "_sstars"): self._sstars: dict = {}
+        if s.id not in self._sstars:
+            ids = [s.id] + [x for x in getattr(self, "_fstore", {}) and {v.id for v in self._fstore.values()} if x != s.id]
+            got = {r[0]: (r[1], r[2]) for r in self.db.execute(select(I.store_id, func.sum(I.stars_sum), func.sum(I.stars_n)).where(I.store_id.in_(ids)).group_by(I.store_id))}
+            for k in ids: self._sstars[k] = got.get(k)
+        r = self._sstars.get(s.id); return {"stars": round(r[0] / r[1], 1), "count": int(r[1])} if r and r[1] else None
     def gross(self, i: I, n: int | None) -> int | None: return None if n is None else n if i.gst_included else n + half_up(n * self.bps(i), 10_000)
     def was(self, i: I, p: M.Product, v: S.ShopVariant | None, now: int | None) -> int | None:
         w = self.gross(i, v.was if v and v.was is not None else i.was); return w if w and now is not None and w > now else None
@@ -120,9 +144,10 @@ class Look:
     def card(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         ws = self.ways(i, s); ow = self.order_ways(i, s); left = self.left(i); price = self.price(i, p)
         quick = any(w["id"] == "quick" and w["open"] for w in ws) and left != 0 and "loopvib" in ow; way = "quick" if quick else "online" if ow == ["outside"] else "standard"
-        return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True, "ours": s.id in self.own}, "wait": self.wait(i, s), "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
+        return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "flash": self.flash(i, p), "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True, "ours": s.id in self.own, "stars": self.store_stars(s)}, "wait": self.wait(i, s), "storeOpen": (o := B.open_now(s, self.now))["open"], "opensAt": self.clock(o["opensAt"], True) if o["opensAt"] else None, "tell": p.id in self.told, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
                 "way": way, "reach": "Today" if quick else self.days(s) if way == "standard" else None, "stock": left, "stars": round(i.stars_sum / i.stars_n, 1) if i.stars_n and self.on("shopReviews") else None, "reviews": i.stars_n if self.on("shopReviews") else 0,
-                "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished}
+                "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished,
+                **({k: (self.more.get(p.id) or {}).get(k) for k in ("section", "veg")} if self.more and self.on("shopMenu", s) else {"section": None, "veg": None})}
     def full(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
         from .shop_more import seen
         c = {**self.card(i, p, s), **seen(self, i, s)}; combo = []

@@ -98,6 +98,7 @@ def ruling(db: Session, u: M.User, feature: str, mode: str = "glow") -> AccessGr
     now = M.now_ms()
     rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), AccessGrant.start_at <= now,
                                                 or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now), AccessGrant.mode.in_((mode, "both")), _theirs(db, u))).all(); rows = _in(db, u.id, list(rows))
+    from .access_uses import left_only; rows = left_only(db, u.id, feature, rows)      # a gift that is used up says nothing any more
     if not rows: return None
     best = min(LEVEL[r.subject] for r in rows); top = [r for r in rows if LEVEL[r.subject] == best]
     return next((r for r in top if r.model == "denied"), None) or max(top, key=lambda r: r.at)
@@ -116,7 +117,7 @@ def touched(db: Session, u: M.User) -> set[str]:
 
 def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> dict:
     out = lambda allowed, layer, why, **k: {"feature": feature, "allowed": allowed, "layer": layer, "why": why, "model": k.get("model"),
-                                           "parts": k.get("parts"), "price": k.get("price"), "endsAt": k.get("endsAt"), "pref": k.get("pref")}
+                                           "parts": k.get("parts"), "price": k.get("price"), "endsAt": k.get("endsAt"), "pref": k.get("pref"), **({"left": k["left"]} if k.get("left") is not None else {})}
     if not u: return out(False, 1, "legal")
     from .adult import is_known_adult
     if u.suspended or (u.settings or {}).get("deletedAt") or (feature in ADULT_ONLY and not is_known_adult(u)): return out(False, 1, "legal")
@@ -134,7 +135,9 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
         price = _price(db, u, decided) if decided and decided.price_code else None
         return out(False, 4, "not_entitled", model="paid" if decided else None, price=price, pref=pref)
     if pref is False: return out(False, 5, "pref_off", model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=False)
-    return out(res["allowed"], res["layer"], res["why"], model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=pref)
+    from .access_uses import COUNTED, left
+    n = left(db, u.id, decided.id) if res["why"] == "granted" and feature in COUNTED else None
+    return out(res["allowed"], res["layer"], res["why"], model=res["model"], parts=res["parts"], endsAt=res["endsAt"], pref=pref, left=n)
 
 
 def kept(db: Session, u: M.User, feature: str, mode: str) -> dict | None:
@@ -203,6 +206,7 @@ class GrantIn(BaseModel):
     model: Literal["free", "paid", "partial", "denied"]; parts: list[str] | None = Field(default=None, max_length=20)
     startAt: int | None = None; endAt: int | None = None; renew: Literal["none", "auto_with_consent"] = "none"
     priceCode: str | None = Field(default=None, max_length=80); reason: str = Field(min_length=5, max_length=300)
+    uses: int | None = Field(default=None, ge=1, le=1000)      # access_uses: how many times each person may use it; none = as often as they like
 
 
 @router.post("/admin/access/grants")
@@ -211,6 +215,8 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     now = M.now_ms(); start = b.startAt or now
     if b.endAt is not None and b.endAt <= start: raise HTTPException(400, "The end must be after the start")
     if b.model == "partial" and not b.parts: raise HTTPException(400, "A partial grant names its parts")
+    from .access_uses import CAPS, COUNTED
+    if b.uses and (b.model != "free" or b.feature not in COUNTED): raise HTTPException(400, "A number of times works only for a free gift of: " + ", ".join(COUNTED.values()))
     if b.model == "paid" and not b.priceCode: raise HTTPException(400, "A paid grant names its price (price book code)")
     if b.subject == "group":
         from .people_groups import valid
@@ -219,10 +225,16 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     may_give(db, a, b.feature, "free" if b.model == "denied" else b.model, req)      # a refusal can take away what somebody pays for
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
                     end_at=b.endAt, renew=b.renew, price_code=b.priceCode, reason=b.reason.strip(), by_admin=a.id)
-    db.add(g); audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model} {b.reason[:120]}"); db.commit()
+    db.add(g); db.flush()
+    if b.uses: db.add(M.KV(ns=CAPS, key=g.id, value={"max": b.uses}))
+    audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model}{f' {b.uses} times' if b.uses else ''} {b.reason[:120]}"); db.commit()
     from .feature_center import forget; forget(b.subjectId)      # a group or zone follows within half a minute
-    return _gj(g)
+    return {**_gj(g), "uses": b.uses}
 
+
+def _gjs(db: Session, rows) -> list[dict]:
+    from .access_uses import COUNTED, caps
+    rows = list(rows); c = caps(db, [g.id for g in rows if g.feature in COUNTED]); return [{**_gj(g), "uses": c.get(g.id)} for g in rows]
 
 def _gj(g: AccessGrant) -> dict:
     return {"id": g.id, "subject": g.subject, "subjectId": g.subject_id, "feature": g.feature, "mode": g.mode, "model": g.model, "parts": g.parts,
@@ -236,7 +248,7 @@ def list_grants(subjectId: str | None = Query(default=None, max_length=60), feat
     q = select(AccessGrant).order_by(AccessGrant.at.desc()).limit(500)
     if subjectId: q = q.where(AccessGrant.subject_id == subjectId)
     if feature: q = q.where(AccessGrant.feature == feature)
-    return {"items": [_gj(g) for g in db.scalars(q)]}
+    return {"items": _gjs(db, db.scalars(q))}
 
 
 class EndIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
@@ -264,7 +276,7 @@ def card(feature: str, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
     rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now)).order_by(AccessGrant.at.desc()).limit(100)).all()
     return {**FC.about(feature, rule), "on": on(db, None, feature) is True if feature in BASE["features"] else None, "alwaysOn": FC.essential(feature), "limits": rule.get("limits") or {}, "rule": bool(rule),
             "times": [{k: s.get(k) for k in ("on", "startAt", "endAt", "zones")} for s in FS.items(db) if s.get("feature") == feature and (s.get("endAt") or 2**62) > now],
-            "asked": AR.policy(db, feature).model_dump(), "grants": [_gj(g) for g in rows]}
+            "asked": AR.policy(db, feature).model_dump(), "grants": _gjs(db, rows)}
 
 
 @router.get("/admin/access/explain")

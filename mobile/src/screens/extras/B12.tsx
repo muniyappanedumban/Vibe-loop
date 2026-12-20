@@ -1,4 +1,5 @@
 import { niceDay } from '../../lib/niceDay';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { PetCareEntry } from '../PetCare';
 import { PetPlanEntry } from '../PetPlan';
 import { t as $t } from '../../lib/config';
@@ -13,6 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { TourSpot } from '../../components/Tour';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
@@ -32,8 +34,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B12.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
   ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
@@ -167,7 +169,7 @@ export function PetCorner({ navigation }: any) {
           <View style={{ marginTop: 8 }}><Photo url={d.petOfWeek.mediaUrl} h={180} label={d.petOfWeek.name} /></View></>
           : <Empty text="No Glows this week yet — Glow a pet to crown one." />}
       </Card>
-      <Section title={$t("app.screens.extras.B12.your_pets", "Your pets")} action={adding ? 'Close' : '+ Add pet'} onAction={() => setAdding(!adding)}><Card>
+      <TourSpot id="pets.pet"><Section title={$t("app.screens.extras.B12.your_pets", "Your pets")} action={adding ? 'Close' : '+ Add pet'} onAction={() => setAdding(!adding)}><Card>
         {d.mine.map(p => <Row key={p.id} icon="heart" title={p.name} sub={`${cap(p.species)} · ${p.followers} Fans · ${p.likes} Glows`} onPress={() => open(p)} />)}
         {!d.mine.length && !adding ? <Empty text="Add your pet's profile so friends can follow along." /> : null}
         {adding ? <View style={{ marginTop: 8 }}>
@@ -179,7 +181,7 @@ export function PetCorner({ navigation }: any) {
           <Btn title={busy ? 'Saving…' : 'Create profile'} disabled={busy || !f.name.trim()}
             onPress={() => run(() => call('POST', '/addons/b12/pets', { name: f.name.trim(), species: f.species, bio: f.bio.trim(), mediaUrl: photo }).then(() => { setF({ name: '', species: 'dog', bio: '' }); setPhoto(null); setAdding(false); }), 'Pet added')} />
         </View> : null}
-      </Card></Section>
+      </Card></Section></TourSpot>
       <Chips>
         <Chip label={$t("app.screens.extras.B12.following", "Following")} icon="heart" active={fol} onPress={() => setFol(!fol)} />
         <Chip label={$t("app.screens.extras.B12.all", "All")} active={!sp} onPress={() => setSp(null)} />

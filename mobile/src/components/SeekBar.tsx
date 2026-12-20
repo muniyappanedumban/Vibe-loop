@@ -1,4 +1,5 @@
 // Play/pause, a draggable bar and the time, for VideoClip's `seek` mode. All of its state lives here, so clips without it pay nothing.
+import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -52,7 +53,7 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
 }
 const x = liveSheet(() => StyleSheet.create({
   row: { position: 'absolute', left: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 10, direction: 'ltr' },
-  play: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }, pt: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  hit: { flex: 1, height: 44, justifyContent: 'center' }, track: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)', overflow: 'hidden' }, fill: { height: 4, backgroundColor: '#fff' },
-  knob: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, backgroundColor: '#fff' }, time: { color: '#fff', fontWeight: '700', fontSize: 12, minWidth: 78, textAlign: 'right', textShadowColor: '#000', textShadowRadius: 4 },
+  play: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }, pt: { color: '#fff', fontSize: vfs(14), fontWeight: '800' },
+  hit: { flex: 1, height: 44, justifyContent: 'center' }, track: { height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', overflow: 'hidden' }, fill: { height: 3, backgroundColor: '#FFB21E' },
+  knob: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, backgroundColor: '#FFB21E' }, time: { color: '#fff', fontWeight: '700', fontSize: vfs(12), minWidth: 78, textAlign: 'right', textShadowColor: '#000', textShadowRadius: 4 },
 }));

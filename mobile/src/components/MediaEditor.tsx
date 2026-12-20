@@ -1,5 +1,6 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
+import { vfs } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { MoModal } from '../lib/motion';
@@ -122,7 +123,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
             {beautyOn && it?.file.kind === 'image' && it.file.width && it.file.height ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
               {BEAUTY_LOOKS.map(b => <Chip key={b.key} label={baking === b.key ? 'Applying…' : b.name} active={baking === b.key} onPress={() => { if (baking) return; setBaking(b.key); setBakeErr(null);
                 bakeBeauty(it.file.uri, it.file.width!, it.file.height!, b.key).then(f => onBaked!(it.id, f)).catch((x: any) => setBakeErr(x?.message ?? 'That look did not work on this phone')).finally(() => setBaking(null)); }} />)}
-              {bakeErr ? <Text style={{ color: '#E5484D', fontSize: 12, width: '100%' }}>{bakeErr}</Text> : null}
+              {bakeErr ? <Text style={{ color: '#E5484D', fontSize: vfs(12), width: '100%' }}>{bakeErr}</Text> : null}
             </View> : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.md, flexGrow: 0 }}>
               {filters.map(l => (
@@ -170,25 +171,25 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
 
 const st = liveSheet(() => StyleSheet.create({
   preset: { paddingHorizontal: S.md, paddingVertical: S.sm, borderRadius: 999, borderWidth: 1.5, borderColor: C.line },
-  presetT: { fontSize: 12, fontWeight: '700', color: C.ink }, presetHint: { fontSize: 11, color: C.inkSoft },
+  presetT: { fontSize: vfs(12), fontWeight: '700', color: C.ink }, presetHint: { fontSize: vfs(11), color: C.inkSoft },
   wrap: { flex: 1, backgroundColor: '#0B1022' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: S.lg, marginBottom: S.sm },
-  topBtn: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: 16 }, title: { color: '#fff', fontWeight: '700', fontSize: 17 },
-  done: { paddingHorizontal: S.lg, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }, doneT: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  topBtn: { color: 'rgba(255,255,255,.85)', fontWeight: '600', fontSize: vfs(16) }, title: { color: '#fff', fontWeight: '700', fontSize: vfs(17) },
+  done: { paddingHorizontal: S.lg, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' }, doneT: { color: '#fff', fontWeight: '700', fontSize: vfs(15) },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: S.lg },
   grid: { position: 'absolute', backgroundColor: 'rgba(255,255,255,.35)' },
-  hint: { color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: S.sm },
+  hint: { color: 'rgba(255,255,255,.6)', fontSize: vfs(12), marginTop: S.sm },
   mini: { width: 52, height: 52, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', padding: 0, overflow: 'hidden' },
   panel: { backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: S.lg, marginHorizontal: 0 },
   size: { alignItems: 'center', justifyContent: 'center', gap: S.xs, minWidth: 74, height: 64, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: S.sm },
-  sizeBox: { borderWidth: 2, borderRadius: 3 }, sizeT: { fontSize: 12, fontWeight: '700', color: C.ink },
+  sizeBox: { borderWidth: 2, borderRadius: 3 }, sizeT: { fontSize: vfs(12), fontWeight: '700', color: C.ink },
   tools: { flexDirection: 'row', gap: S.sm, marginTop: S.md },
   tool: { flex: 1, minHeight: 48, borderRadius: 14, backgroundColor: C.track, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  toolT: { fontSize: 11, fontWeight: '700', color: C.ink },
+  toolT: { fontSize: vfs(11), fontWeight: '700', color: C.ink },
   fThumb: { borderRadius: 14, borderWidth: 2.5, borderColor: 'transparent', overflow: 'hidden' },
-  fName: { fontSize: 11, fontWeight: '600', color: C.inkSoft, marginTop: S.xs },
+  fName: { fontSize: vfs(11), fontWeight: '600', color: C.inkSoft, marginTop: S.xs },
   lightRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md },
-  lightV: { fontSize: 22, fontWeight: '700', color: C.ink, minWidth: 56, textAlign: 'center' },
+  lightV: { fontSize: vfs(22), fontWeight: '700', color: C.ink, minWidth: 56, textAlign: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: S.lg, marginTop: S.md },
   allRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44 },
   check: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },

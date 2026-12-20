@@ -200,7 +200,9 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     d = b.model_dump(exclude_unset=True, by_alias=True); look = new; old = p.price
     if d.get("name") and d["name"].strip() != p.title: p.title = d["name"].strip(); look = True
     if d.get("about") is not None: p.desc = d["about"].strip()
-    if "price" in d: p.price = d["price"] or 0
+    if "price" in d:
+        p.price = d["price"] or 0
+        if not new: from .shop_prices import noted; noted(db, p, old)   # gap part 11: price history and alerts (OFF)
     if "kindId" in d and d["kindId"] != i.kind_id:
         if d["kindId"] and not ((k := db.get(S.ShopKind, d["kindId"])) and k.active): raise HTTPException(422, "Choose a kind from the list")
         i.kind_id = d["kindId"]; look = True
@@ -347,13 +349,13 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     b = db.get(M.User, o.buyer_id); ls = list(db.scalars(select(LN).where(LN.part_id == p.id).order_by(LN.id))); off = p.state in S.OVER; a = B.unseal(o.address) if not off and full else {}
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
-           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
+           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "missing": dict((p.quote or {}).get("missing") or {}), "ifMissing": (p.quote or {}).get("ifMissing"), "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
     if full:
         from .shop_order_times import for_store
         out |= for_store(db, me, o, p, s)
-        out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
+        out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "ifMissing": (p.quote or {}).get("ifMissing"), "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
-                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
+                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r), "comesBack": _back(db, r.id)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
     return out
 
 @router.get("/shop/stores/{sid}/orders")
@@ -384,6 +386,9 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     if p.state == to: return part_json(db, o, p, s, u, True)      # the same tap again
     if to not in next_of(o, p, s) and to != "cancelled": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
     if to == "packed" and not b.media: raise HTTPException(422, "Add a photo of the packed order")
+    if to == "packed":
+        from .shop_quick import waiting
+        if waiting(p): raise HTTPException(409, "Wait for the buyer's answer about the swap")
     if to == "delivered":
         from .shop_order_times import needs
         sealed = p.collect_code if p.service == "collect" else p.door_code; n = needs(p)
@@ -406,4 +411,8 @@ def answer(sid: str, pid: str, rid: str, b: AnswerIn, u: M.User = Depends(WRITE)
     r.state, r.answer = "agreed" if b.agree else "refused", b.text.strip(); audit(db, u.handle, "shop.problem", f"{rid} {r.state}"); B.tell(db, o.buyer_id, "The store answered your report", f"{o.number}: {b.text.strip()}", "ShopOrder", o.id)
     for f in ON_PROBLEM: f(db, o, p, r)
     db.flush(); out = part_json(db, o, p, s, u, True); db.commit(); return out
+def _back(db: Session, rid: str):
+    from .shop_supply import return_of
+    return return_of(db, rid)
+
 ON_PROBLEM: list = []      # vibeloop5: f(db, order, part, problem) after a yes or no, in the same transaction

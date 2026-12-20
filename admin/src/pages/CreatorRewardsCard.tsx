@@ -18,7 +18,7 @@ export function CreatorRewardsCard() {
   const d = draft ?? r.data; const ids = (['levels', 'milestones', 'seasons'] as Part[]).flatMap(p => d[p].map(x => x.id));
   const put = (p: Part, i: number, x: Partial<Item>) => setDraft({ ...d, [p]: d[p].map((o, n) => n === i ? { ...o, ...x } : o) });
   const run = async (f: () => Promise<unknown>, said: string) => { setBusy(true); setMsg(''); try { const a = await f() as { approvalRequired?: boolean } | undefined; setMsg(a?.approvalRequired ? 'Sent to a second person. Nothing changes until they say yes.' : said); setDraft(null); setReason(''); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const save = () => run(() => api('/admin/creator-rewards', { method: 'PUT', body: { levels: d.levels, milestones: d.milestones, seasons: d.seasons, reason: reason.trim() } }), 'Saved');
+  const save = () => run(() => api('/admin/creator-rewards', { method: 'PUT', body: { levels: d.levels, milestones: d.milestones, seasons: d.seasons, reason: reason.trim() } }), 'Saved successfully.');
   const num = (label: string, v: number | undefined, set: (n: number) => void, min = 0) => <label className="small">{label} <input className="narrow" type="number" min={min} value={v ?? 0} onChange={e => set(Math.max(min, Math.floor(Number(e.target.value) || 0)))} /></label>;
   return <Card title="Creator rewards">
     <p className="muted">Only checked views and minutes count. An amount is optional: without one the person gets the recognition only. Nothing is paid from here.</p>

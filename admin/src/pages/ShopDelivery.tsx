@@ -14,7 +14,7 @@ export function ShopDelivery() {
     const bad = x.kycRequired && !x.kycKinds.length;
     const save = async () => { setBusy(true); setMsg('');
       try { await api('/admin/shop-shipping/settings', { method: 'PUT', body: { kycRequired: x.kycRequired, kycKinds: x.kycKinds, addressChangeUntil: x.addressChangeUntil, couriers: courierText.split('\n').map(s => s.trim()).filter(Boolean) } });
-        setE({}); setMsg('Saved'); r.reload(); } catch (err) { setMsg((err as Error).message); } finally { setBusy(false); } };
+        setE({}); setMsg('Saved successfully.'); r.reload(); } catch (err) { setMsg((err as Error).message); } finally { setBusy(false); } };
     return <Card title="Shop delivery">
       <p className="small">Delivery of physical goods ordered in a chat. Turn it on or off with the switch "Shop delivery" (shopShipping) in the feature centre.</p>
       <div className="row mt"><Toggle on={x.kycRequired} onClick={() => setE({ ...e, kycRequired: !x.kycRequired })} label="Seller KYC" /><span className="small">A shop ships only after one of these proofs is accepted in Trust</span></div>

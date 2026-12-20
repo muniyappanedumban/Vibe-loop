@@ -33,7 +33,7 @@ function People({ lv, changed }: { lv: Levels; changed: () => void }) {
   const { Card } = KIT; const [show, setShow] = useState('asked'), [find, setFind] = useState(''), [who, setWho] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const r = useApi<{ items: Edition[] }>(`/admin/special?show=${show}${who ? `&who=${encodeURIComponent(who)}` : ''}`); const on = lv.items.filter(l => l.on);
   const [f, setF] = useState({ who: '', level: '', kind: '', start: '', end: '', brands: '', contact: '', goalWhat: 'orders', goalN: '' }); const level = on.find(l => l.id === f.level);
-  const run = async (fn: () => Promise<unknown>, done = 'Saved') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); r.reload(); changed(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<unknown>, done = 'Saved successfully.') => { if (busy) return false; setBusy(true); try { await fn(); setMsg(done); r.reload(); changed(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
   const give = async () => { const reason = await why(`Why does ${f.who} get ${level?.name}? (kept in the audit log)`); if (!reason) return;
     if (await run(() => api('/admin/special', { method: 'POST', body: { who: f.who.trim(), level: f.level, kind: f.kind || level!.kinds[0], end: dayMs(f.end, true), ...(f.start ? { start: dayMs(f.start) } : {}), brands: listOf(f.brands), ...(f.contact.trim() ? { contact: f.contact.trim() } : {}), ...(Number(f.goalN) > 0 ? { goalWhat: f.goalWhat, goalN: Number(f.goalN) } : {}), reason } }), 'Invited. They answer in the app.')) { setF({ ...f, who: '', brands: '' }); setShow('invited'); } };
   return <>
@@ -84,7 +84,7 @@ function Person({ x, busy, run }: { x: Edition; busy: boolean; run: (fn: () => P
 function LevelsCard({ lv, reload }: { lv: Levels; reload: () => void }) {
   const { Card, Pill } = KIT; const [draft, setDraft] = useState<Level[] | null>(null), [at, setAt] = useState<number | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''); const xs = draft ?? lv.items;
   const set = (i: number, p: Partial<Level>) => setDraft(xs.map((x, k) => (k === i ? { ...x, ...p } : x))); const flip = (of: string[], k: string) => (of.includes(k) ? of.filter(x => x !== k) : [...of, k]);
-  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved'); setDraft(null); setAt(null); reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved successfully.'); setDraft(null); setAt(null); reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const save = async () => { const reason = await why('Why this change? (kept in the audit log)'); if (reason) run(() => api('/admin/special/levels', { method: 'PUT', body: { items: xs.map(({ people: _, ...x }) => x), reason } })); };
   const starter = async () => { const reason = await why('Add the seven starter names? They come switched off and without benefits. Why?'); if (reason) run(() => api('/admin/special/levels/starter', { method: 'POST', body: { reason } })); };
   const e = at === null ? null : xs[at];

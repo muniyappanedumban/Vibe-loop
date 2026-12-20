@@ -1,5 +1,5 @@
 """What each kind of account gets, on one page for staff (owner, 17 Dec, joining and fees). It only reads: the switches, the price book, the plans and the special levels decide; nothing is kept here.
-  GET /admin/account-kinds   (finance.read) -> {items: [{id, name, starts, opens: [], ends, on, page}]}"""
+  GET /admin/account-kinds   (joining.read) -> {items: [{id, name, starts, opens: [], ends, on, page}]}"""
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -18,9 +18,9 @@ def rows(db: Session) -> list[dict]:
     from .special_accounts import KEY, levels
     f = resolve(db)["features"]; on = lambda k: f.get(k) is True      # noqa: E731
     fee = lambda k, t: "They sign up and prove the phone number. " + (f"Then {t}, once." if on(k) else "No fee now.")      # noqa: E731
-    out = [{"id": "first", "name": "First account", "starts": fee("joinFee", "the joining fee"), "opens": ["Home, chats, posts and everything that needs no plan"], "ends": "Never. A later price or switch doesn't close it.", "on": True, "page": "joinfees"},
+    out = [{"id": "first", "name": "First account", "starts": fee("joinFee", "the verification amount"), "opens": ["Home, chats, posts and everything that needs no plan"], "ends": "Never. A later price or switch doesn't close it.", "on": True, "page": "joinfees"},
            {"id": "second", "name": "Another account", "starts": fee("joinSecond", "the fee for another account"), "opens": ["The same as a first account"], "ends": "Never.", "on": True, "page": "joinfees"},
-           {"id": "young", "name": "Under 18", "starts": "They sign up. No joining fee.", "opens": ["What is safe for their age"], "ends": "The rules for grown-ups start at 18.", "on": True, "page": "safetydesk"}]
+           {"id": "young", "name": "Under 18", "starts": "They sign up. No verification amount.", "opens": ["What is safe for their age"], "ends": "The rules for grown-ups start at 18.", "on": True, "page": "safetydesk"}]
     checks = db.scalars(select(PriceItem.code).where(PriceItem.active.is_(True), (PriceItem.code.like("badges.%") | PriceItem.code.like("trust.%")))).all()
     out.append({"id": "verified", "name": "Verified", "starts": "They ask, staff check the papers. " + ("Some checks cost something; the money is for the check, not for a yes." if checks else "The check is free now."),
                 "opens": ["The mark on their profile"], "ends": "On the last day of the mark, or when staff take it away.", "on": True, "page": "trustdesk"})
@@ -39,4 +39,4 @@ def rows(db: Session) -> list[dict]:
 
 
 @router.get("/admin/account-kinds")
-def kinds(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)): return {"items": rows(db)}
+def kinds(a: M.User = Depends(perm("joining.read")), db: Session = Depends(get_db)): return {"items": rows(db)}

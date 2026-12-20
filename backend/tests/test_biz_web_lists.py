@@ -47,6 +47,23 @@ def test_only_a_checked_version_is_public(client, admin, shop, on):
     assert client.post(f"/admin/business-pages/{shop}/stop", headers=admin, json={"reason": "The picture isn't yours"}).status_code == 200 and see().status_code == 404
     v = client.get("/org/web-page", headers=h).json(); assert v["state"] == "refused" and v["live"] is None and not v["shown"] and v["draft"]["about"].startswith("A new text")
 
+def test_a_campaign_has_a_page_while_it_runs(client, admin, shop, on, monkeypatch):
+    h = owner(client); monkeypatch.setitem(R.BASE["features"], "adsManager", True); cache.clear(); see = lambda i, k="kaapi-kadai": client.get(f"/_site/b/{k}/ad/{i}", headers={"user-agent": "Mozilla/5.0"})      # noqa: E731
+    def ad(**x):
+        with SessionLocal() as db:
+            c = A.Campaign(**{**dict(advertiser_id=shop, name="Monsoon", budget=100_000, status="active", start_at=M.now_ms() - 1000, end_at=M.now_ms() + 3_600_000, targeting={}, creative={"title": "Hot <i>filter</i> coffee", "body": "All week", "url": "javascript:alert(1)"}), **x}); db.add(c); db.commit(); return c.id
+    a, adults, draft, over = ad(), ad(targeting={"adultsOnly": True}), ad(status="pending"), ad(end_at=M.now_ms() - 1)
+    try:
+        assert see(a, shop).status_code == 404      # no checked page of the business yet
+        client.put("/org/public-page", headers=h, json={"on": True, "about": ""}); client.put("/org/web-page", headers=h, json=PAGE); client.post("/org/web-page/send", headers=h, json={}); assert client.post(f"/admin/business-pages/{shop}", headers=admin, json={"yes": True}).status_code == 200
+        r = see(a); assert r.status_code == 200 and "&lt;i&gt;filter" in r.text and "Ad · Kaapi Kadai" in r.text and "javascript:" not in r.text and 'content="noindex' in r.text
+        assert [see(x).status_code for x in (adults, draft, over, "cmp_none")] == [404] * 4
+        assert [x["path"] for x in client.get("/org/web-page", headers=h).json()["ads"]] == [f"/b/kaapi-kadai/ad/{a}"]
+        with SessionLocal() as db: db.get(A.Campaign, a).status = "paused"; db.commit()
+        assert see(a).status_code == 404
+    finally:
+        with SessionLocal() as db: db.query(A.Campaign).filter(A.Campaign.id.in_((a, adults, draft, over))).delete(synchronize_session=False); db.commit()
+
 def test_the_lists_are_the_business_own(client, riya, shop, on):
     h = owner(client); put = lambda p, **x: client.put(p, headers=h, json=x)      # noqa: E731
     assert put("/org/suppliers", name="Bean House", phone="12").status_code == 422 and put("/org/suppliers", name="Bean House", gstin="12").status_code == 422

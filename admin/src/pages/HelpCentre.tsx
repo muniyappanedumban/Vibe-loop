@@ -39,7 +39,7 @@ function Hours({ go }: { go: Go }) {
       <p className="note">Days: mon…sun · times HH:MM in the time zone below. Groups <code>departments / langs / states / cities</code> override the default; <code>holidays</code> [{'{'}date, name, kind{'}'}], <code>special</code> [{'{'}date, open, close, note{'}'}], <code>closure</code> {'{'}from, to, message{'}'}.</p>
       <textarea rows={18} style={{ width: '100%', fontFamily: 'monospace' }} value={text ?? JSON.stringify(h.data, null, 2)} onChange={e => setText(e.target.value)} />
       <button className="btn prism" disabled={text == null} onClick={() => { let body: unknown; try { body = JSON.parse(text!); } catch { return void go(() => Promise.reject(new Error('That isn’t valid JSON')), ''); }
-        go(() => api('/admin/support/hours', { method: 'PUT', body }), 'Schedule saved', () => { setText(null); h.reload(); av.reload(); }); }}>Save schedule</button>
+        go(() => api('/admin/support/hours', { method: 'PUT', body }), 'Saved successfully.', () => { setText(null); h.reload(); av.reload(); }); }}>Save schedule</button>
     </Card></>; }}</Gate>;
 }
 
@@ -51,10 +51,10 @@ function Content({ go }: { go: Go }) {
     <Card title="Categories"><p className="note">One per line, in display order: <code>id, Name, தமிழ் name (optional)</code></p>
       <textarea rows={8} style={{ width: '100%' }} value={cats ?? c.data!.map(x => [x.id, x.name, x.names?.ta ?? ''].join(', ').replace(/, $/, '')).join('\n')} onChange={e => setCats(e.target.value)} />
       <button className="btn prism" disabled={cats == null} onClick={() => go(() => api('/admin/help/categories', { method: 'PUT', body: cats!.split('\n').filter(l => l.trim()).map(l => {
-        const [id, name, ta] = l.split(',').map(s => s.trim()); return { id, name, names: ta ? { ta } : {} }; }) }), 'Categories saved', () => { setCats(null); c.reload(); })}>Save</button></Card>
+        const [id, name, ta] = l.split(',').map(s => s.trim()); return { id, name, names: ta ? { ta } : {} }; }) }), 'Saved successfully.', () => { setCats(null); c.reload(); })}>Save</button></Card>
     <Card title="Welcome message">
       {(['en', 'ta', 'hi'] as const).map(l => <div key={l} className="row"><label style={{ width: 40 }}>{l}</label><input style={{ flex: 1 }} maxLength={300} value={w[l]} onChange={e => setW({ ...w, [l]: e.target.value })} /></div>)}
-      <button className="btn prism" disabled={!w.en.trim()} onClick={() => go(() => api('/admin/help/welcome', { method: 'PUT', body: Object.fromEntries(Object.entries(w).filter(([, v]) => v.trim())) }), 'Welcome saved')}>Save</button></Card>
+      <button className="btn prism" disabled={!w.en.trim()} onClick={() => go(() => api('/admin/help/welcome', { method: 'PUT', body: Object.fromEntries(Object.entries(w).filter(([, v]) => v.trim())) }), 'Saved successfully.')}>Save</button></Card>
   </>}</Gate>;
 }
 
@@ -69,7 +69,7 @@ function Contacts({ go }: { go: Go }) {
           {(['email', 'phone', 'url', 'hours'] as const).map(f => <td key={f}><input value={(v[k]?.[f] as string) ?? ''} onChange={e => set(k, f, e.target.value)} /></td>)}
           <td><input type="checkbox" checked={!!v[k]?.verified} onChange={e => set(k, 'verified', e.target.checked)} /></td></tr>)}
       </tbody></table>
-      <button className="btn prism" disabled={!edit} onClick={() => go(() => api('/admin/support/contacts', { method: 'PUT', body: Object.fromEntries(Object.entries(v).filter(([, x]) => x && (x.email || x.phone || x.url))) }), 'Contacts saved', () => { setEdit(null); r.reload(); })}>Save</button>
+      <button className="btn prism" disabled={!edit} onClick={() => go(() => api('/admin/support/contacts', { method: 'PUT', body: Object.fromEntries(Object.entries(v).filter(([, x]) => x && (x.email || x.phone || x.url))) }), 'Saved successfully.', () => { setEdit(null); r.reload(); })}>Save</button>
     </Card>; }}</Gate>;
 }
 

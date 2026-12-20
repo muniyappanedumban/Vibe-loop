@@ -158,3 +158,64 @@
 :root[data-skyline][data-theme="dark"] .btn--prism { --btn-ink: #0c1638; }   /* white on the light dark-mode gradient was 2.4:1 */
 :root[data-skyline] [style*="#0f5f6e" i] { --tile: #5a55e0 !important; --tile-ink: #ffffff !important; }
 :root[data-skyline] [style*="#ddf8ef" i] { --tile: #dce8ff !important; --tile-ink: #1f4fd6 !important; }
+
+/* Round E (owner 19 Dec: "DESIGN APPROVED — START DEVELOPMENT"): the approved look for every page of the website, light and dark.
+   It is the Skyline look made the default, in the C style: Sun-in-a-ring blue, violet and sun gold, no green, big round cards, bold serif titles. */
+:root {
+  --vl-violet: #2f6bff; --vl-violet-2: #7c5cff; --vl-violet-deep: #1f4fd6; --vl-lavender: #a58bff;
+  --vl-lime: #6fa8ff; --vl-mint: #6fa8ff; --vl-glow: #2f6bff; --vl-hush: #5a55e0;
+  --vl-prism: linear-gradient(135deg, #2f6bff 0%, #7c5cff 100%);
+  --c-success: #1f4fd6; --c-info: #2f6bff;
+  --bg: #eaf2ff; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #dce8ff;
+  --ink: #0e1c44; --ink-2: #24356b; --ink-soft: #46557f; --line: #cbdaf6; --line-strong: #a9c0ee;
+  --accent: #1f4fd6; --accent-ink: #ffffff; --accent-soft: #dce8ff; --focus: #2f6bff;
+  --night: #0c1638; --night-2: #16245a; --night-ink: #eef3ff; --night-soft: #aebde8;
+  --font: "Plus Jakarta Sans", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --track-tight: -0.01em; --lh-tight: 1.2;
+  --r-sm: 11px; --r-md: 16px; --r-lg: 22px; --r-xl: 26px;
+  --shadow-md: 0 6px 18px rgb(20 40 110 / 0.08); --shadow-lg: 0 10px 24px rgb(47 107 255 / 0.28);
+}
+:root[data-theme="dark"] {
+  --bg: #0c1638; --bg-elev: #16245a; --surface: #16245a; --surface-2: #1f2f6e;
+  --ink: #eef3ff; --ink-2: #d5def8; --ink-soft: #aebde8; --line: #2b3f84; --line-strong: #3b52a3;
+  --accent: #6fa8ff; --accent-ink: #0c1638; --accent-soft: #1f2f6e; --focus: #6fa8ff;
+  --c-success: #6fa8ff; --c-info: #6fa8ff;
+  --vl-prism: linear-gradient(135deg, #6fa8ff 0%, #a58bff 100%);
+  --shadow-md: none; --shadow-lg: none;
+}
+@media (prefers-reduced-motion: no-preference) { :root .hero h1 .prism-text { background-image: linear-gradient(90deg, #6fa8ff 0%, #6fa8ff 40%, #e6efff 50%, #a58bff 60%, #a58bff 100%); } }   /* the clip to text is set only there (global.css); with Reduce Motion the words keep their plain colour */
+:root .pg-runner { filter: drop-shadow(0 0 6px #6fa8ff); }
+:root .pg-chip-t { fill: #6fa8ff; }
+:root [fill="#d4ff3f" i], :root [fill="#2bd9a8" i] { fill: #6fa8ff; }
+:root [stroke="#d4ff3f" i], :root [stroke="#2bd9a8" i] { stroke: #6fa8ff; }
+:root [stop-color="#d4ff3f" i], :root [stop-color="#2bd9a8" i] { stop-color: #6fa8ff; }
+:root [style*="#2bd9a8" i], :root [style*="#d4ff3f" i] { --tile: #2f6bff !important; --tile-ink: #ffffff !important; }
+:root [style*="43 217 168"], :root [style*="15 95 110"], :root [style*="34 185 140"] { --spot-tint: rgb(47 107 255 / 0.22) !important; }
+:root [stroke*="43 217 168"] { stroke: rgb(111 168 255 / 0.35); }
+:root .shot-glow { background: radial-gradient(closest-side, rgb(47 107 255 / 0.35), rgb(124 92 255 / 0.12) 60%, transparent 75%); }
+:root .hero::before { background: radial-gradient(closest-side, rgb(47 107 255 / 0.6), transparent 70%), radial-gradient(closest-side at 70% 65%, rgb(124 92 255 / 0.3), transparent 70%); }
+:root .cta-band::before { background: radial-gradient(60% 90% at 20% 0%, rgb(47 107 255 / 0.6), transparent 70%), radial-gradient(60% 90% at 85% 100%, rgb(124 92 255 / 0.35), transparent 70%); }
+:root .steps li::before { box-shadow: 0 0 0 1px rgb(111 168 255 / 0.4); }
+:root[data-theme="dark"] .steps li::before { background: rgb(111 168 255 / 0.14); }
+:root .chapters li::before { background: rgb(111 168 255 / 0.14); border-color: rgb(111 168 255 / 0.45); }
+:root .shot-stage::after { border-color: rgb(124 92 255 / 0.3); }
+:root .btn--prism:hover { box-shadow: 0 14px 36px -10px rgb(47 107 255 / 0.9), 0 0 0 3px rgb(111 168 255 / 0.4); }
+:root .pg-chip { fill: rgb(111 168 255 / 0.14); stroke: rgb(111 168 255 / 0.6); }
+:root .pg-ring--2 { stroke: rgb(124 92 255 / 0.5); }
+:root .org__prod:hover, :root .org__prod:focus-visible { border-color: rgb(111 168 255 / 0.6); }
+:root[data-theme="dark"] .btn--prism { --btn-ink: #0c1638; }   /* white on the light dark-mode gradient was 2.4:1 */
+:root [style*="#0f5f6e" i] { --tile: #5a55e0 !important; --tile-ink: #ffffff !important; }
+:root [style*="#ddf8ef" i] { --tile: #dce8ff !important; --tile-ink: #1f4fd6 !important; }
+:root { --bg: #f3f6ff; --ink: #0e1838; --ink-soft: #5b6690; --line: #e3e8f7; --night: #0e1838; --night-2: #1a1550; --vl-lime: #ffb21e; --vl-amber: #ffb21e;
+  --vl-prism: linear-gradient(160deg, #2f6bff 0%, #6a4dff 70%, #1a1550 100%); --font-title: Fraunces, Georgia, "Times New Roman", serif; --r-lg: 22px; }
+:root[data-theme="dark"] { --bg: #0b1022; --bg-elev: #151c36; --surface: #151c36; --surface-2: #1c2547; --ink: #eef2ff; --ink-soft: #9aa6d1; --line: #232c50; --accent: #6f9bff; --accent-ink: #0b1022; }
+h1, h2, .brand__name, .section-head h2 { font-family: var(--font-title); font-weight: 900; letter-spacing: -0.02em; }
+.brand__name b { color: inherit; }
+
+/* Round E, tighter (owner 19 Dec: text, padding and spacing were too big; match the app's scale). */
+:root { --fs-body: 0.9375rem; --fs-label: 0.8125rem; --fs-caption: 0.75rem; --fs-lead: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --fs-h3: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem); --fs-h2: clamp(1.5rem, 1.25rem + 1.2vw, 2.25rem); --fs-h1: clamp(2rem, 1.45rem + 2.6vw, 3.5rem);
+  --s-5: 1.25rem; --s-6: 1.75rem; --s-7: 2.5rem; --s-8: 3rem; --s-9: 4.5rem; --section-y: clamp(2.5rem, 2rem + 2.5vw, 4.5rem); }
+.card__icon, .parts__link .card__icon { color: #fff; background: linear-gradient(160deg, #2f6bff, #6a4dff) !important; }
+:root .hero h1 { font-size: clamp(2rem, 1.5rem + 2.2vw, 3.25rem); }
+:root .hero p, :root .hero .lead { font-size: var(--fs-lead); }

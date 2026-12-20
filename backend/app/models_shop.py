@@ -294,3 +294,10 @@ class ShopOwnJob(Base):
     app: Mapped[str] = mapped_column(String(40)); ref: Mapped[str] = mapped_column(String(80)); side: Mapped[str] = mapped_column(String(8)); kind: Mapped[str] = mapped_column(String(8)); state: Mapped[str] = mapped_column(String(10), default="new"); asking: Mapped[str] = _words(10)
     version: Mapped[int] = mapped_column(Integer, default=0); total: Mapped[int | None] = _paise(); body: Mapped[str | None] = mapped_column(Text, nullable=True); answer_by: Mapped[int | None] = _when(); at: Mapped[int] = _at(); updated_at: Mapped[int] = _at()
     __table_args__ = (UniqueConstraint("link_id", "side", "ref", name="uq_shop_own_job_once"), Index("ix_shop_own_jobs_store", "store_id", "state", "at"), Index("ix_shop_own_jobs_person", "user_id", "side", "state", "at"))
+
+class ShopPriceWatch(Base):
+    """Gap part 11 priceHistory (features.priceHistory, OFF): a person's price alert; the history itself is ShopPrice. Tell me once when this costs `below` or less. Goes when told."""
+    __tablename__ = "shop_price_watch"
+    id: Mapped[str] = _id("spw"); user_id: Mapped[str] = _user(); product_id: Mapped[str] = mapped_column(ForeignKey("store_products.id"), index=True)
+    below: Mapped[int] = mapped_column(Integer); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (UniqueConstraint("user_id", "product_id", name="uq_shop_price_watch"),)

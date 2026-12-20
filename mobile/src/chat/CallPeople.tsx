@@ -1,4 +1,5 @@
 // Who is on the call, and bringing another person in (preview screens 3, 35, 36; callAddPeople, OFF). The server checks everything again (call_parts.py, group_call_rooms.py).
+import { vfs, vsp } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -10,7 +11,7 @@ import { ChatIcon, type ChatIconName } from './ChatIcon';
 export type Seat = { id: string; name: string; hue?: number; note: string; muted?: boolean; camOff?: boolean; video?: boolean };
 const Small = ({ title, onPress, main, busy }: { title: string; onPress: () => void; main?: boolean; busy?: boolean }) => <Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={[st.small, main && { backgroundColor: '#fff' }]}>{busy ? <ActivityIndicator color={main ? '#1F5CFF' : '#fff'} /> : <Text style={{ color: main ? '#1F5CFF' : '#fff', fontWeight: '800' }}>{title}</Text>}</Pressable>;
 const Sheet = ({ title, onClose, right, children }: { title: string; onClose: () => void; right?: React.ReactNode; children: React.ReactNode }) => <View style={st.sheet} accessibilityViewIsModal>
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}><Text accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '800' }}>{title}</Text>{right}<IconBtn icon="close" label={$t('app.chat.CallParts.close', 'Close')} onPress={onClose} /></View>{children}</View>;
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}><Text accessibilityRole="header" style={{ flex: 1, color: '#fff', fontSize: vfs(18), fontWeight: '800' }}>{title}</Text>{right}<IconBtn icon="close" label={$t('app.chat.CallParts.close', 'Close')} onPress={onClose} /></View>{children}</View>;
 const IconBtn = ({ icon, label, onPress }: { icon: ChatIconName; label: string; onPress: () => void }) => <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={st.icon}><ChatIcon name={icon} size={20} color="#fff" /></Pressable>;
 
 /** Pick a friend to bring in. `not`: whoever is on the call already. */
@@ -45,8 +46,8 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
   </Sheet>;
 }
 const st = liveSheet(() => StyleSheet.create({
-  sheet: { position: 'absolute', left: 10, right: 10, bottom: 18, zIndex: 8, maxHeight: '78%', borderRadius: 26, padding: 16, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }, name: { color: '#fff', fontWeight: '700', fontSize: 16, flexGrow: 1, flexShrink: 1 }, note: { color: 'rgba(255,255,255,.82)', fontSize: 14 }, head: { color: '#fff', fontWeight: '800', marginTop: 10 }, err: { color: '#FFC9C9', fontWeight: '700', marginBottom: 6 },
-  small: { minHeight: 44, minWidth: 64, borderRadius: 22, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' }, icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' },
-  find: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, marginBottom: 8, color: '#fff', backgroundColor: 'rgba(255,255,255,.16)', fontSize: 16 },
+  sheet: { position: 'absolute', left: 10, right: 10, bottom: 18, zIndex: 8, maxHeight: '78%', borderRadius: 26, padding: vsp(16), backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }, name: { color: '#fff', fontWeight: '700', fontSize: vfs(16), flexGrow: 1, flexShrink: 1 }, note: { color: 'rgba(255,255,255,.82)', fontSize: vfs(14) }, head: { color: '#fff', fontWeight: '800', marginTop: 10 }, err: { color: '#FFC9C9', fontWeight: '700', marginBottom: 6 },
+  small: { minHeight: 44, minWidth: 64, borderRadius: 22, paddingHorizontal: vsp(16), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' }, icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' },
+  find: { minHeight: 46, borderRadius: 16, paddingHorizontal: vsp(14), marginBottom: 8, color: '#fff', backgroundColor: 'rgba(255,255,255,.16)', fontSize: vfs(16) },
 }));

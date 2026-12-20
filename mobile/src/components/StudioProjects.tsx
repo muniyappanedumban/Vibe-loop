@@ -1,4 +1,5 @@
 // R135 §3: Join clips projects that are kept on the server and open on any phone (features.studioJobs and Draftbox; OFF).
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Card, Btn, Field } from './UI';
@@ -57,7 +58,7 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
     {newer ? <View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.StudioProjects.changed", "This project was changed on another phone.")}</Text><View style={row}>
       <Btn small title={$t("app.components.StudioProjects.open_newer", "Open the newer one")} disabled={busy} onPress={() => open(newer)} />
       <Btn small kind="ghost" title={$t("app.components.StudioProjects.keep_mine", "Keep mine instead")} disabled={busy} onPress={() => save(true)} /></View></View> : null}
-    {items ? (items.length ? items.map(p => <View key={p.id} style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}>
+    {items ? (items.length ? items.map(p => <View key={p.id} style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) }}>
       <Text style={T.body}>{p.title || $t("app.components.StudioProjects.no_name", "No name")}</Text>
       {ask?.p.id === p.id ? <View><Text style={[T.small, { marginTop: 4 }]}>{ask.kind === 'delete' ? $t("app.components.StudioProjects.delete_sure", "Delete this project? It can't be brought back. Your videos stay.") : $t("app.components.StudioProjects.open_sure", "Open it? What you haven't saved here is lost.")}</Text><View style={row}>
         <Btn small kind={ask.kind === 'delete' ? 'danger' : 'prism'} title={ask.kind === 'delete' ? $t("app.components.StudioProjects.delete", "Delete") : $t("app.components.StudioProjects.open", "Open")} disabled={busy} onPress={() => (ask.kind === 'delete' ? del(p) : open(p))} />

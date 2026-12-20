@@ -1,8 +1,9 @@
+import { MissingParam } from '../components/RouteGuard';
 // The store's own side: what its pages share. A phone shows one page at a time; from 960 wide the store's menu stays on the left (the same pages, no second app).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Header, LoadState, Screen } from '../components/UI';
+import { Header, LoadState, Screen, FooterHost } from '../components/UI';
 import { Icon, type IconName } from '../components/Icon';
 import { scope, same } from '../lib/accountScope';
 import { online } from '../lib/api';
@@ -50,7 +51,9 @@ export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x
 /** Every page of one store. `page`: its route, to mark it in the menu. */
 export function Frame({ id, page, store, title, sub, right, children, footer }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
   const nav = useNavigation<any>(); const wide = useWindowDimensions().width >= WIDE; const doors = useDoors(store);
-  const body = <View style={{ flex: 1 }}><Screen><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</View>;
+  if (!id) return <MissingParam navigation={nav} what={title} />;   // opened without a store id: say so with a way back, never load for ever
+  const inner = <><Screen><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</>;   // redesign 19 Dec: with a footer the keyboard lifts the footer too (FooterHost), not only the page
+  const body = footer ? <FooterHost>{inner}</FooterHost> : <View style={{ flex: 1 }}>{inner}</View>;
   if (!wide) return body;
   const line = (to: string, icon: IconName, name: string) => { const on = to === page; return <Pressable key={to} accessibilityRole="link" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav.navigate(to, doorTo(to, id))} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.md, backgroundColor: on ? C.violetSoft : 'transparent' }}><Icon name={icon} size={18} color={on ? C.violet : C.inkSoft} /><Text style={[T.body, { fontWeight: on ? '700' : '500' }]}>{name}</Text></Pressable>; };
   return <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>

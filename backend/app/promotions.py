@@ -275,7 +275,8 @@ def list_p(status: str | None = None, brandId: str | None = None, a: M.User = De
     q = select(Promotion).order_by(Promotion.updated_at.desc()).limit(500)
     if brandId: q = q.where(Promotion.brand_id == brandId)
     from .make_send import binned; away = binned(db)
-    rows = [pj(p, a) for p in db.scalars(q) if p.id not in away]
+    from .promo_link_check import bad; dead = bad(db)
+    rows = [{**pj(p, a), **({"linkProblem": w} if (w := dead(p)) else {})} for p in db.scalars(q) if p.id not in away]
     return [r for r in rows if not status or r["status"] == status]
 
 @router.post("/admin/promotions")
@@ -486,10 +487,11 @@ def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), pl
 
 def item_json(db: Session, p: Promotion, br: Brand, u: M.User) -> dict:
     from .promo_report import words
+    from . import promo_link_check as _PLC      # a button whose page is gone is left out
     w = words(p, (u.profile or {}).get("lang") or "en"); label = LABEL[p.klass]
     return {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
-                     "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
+                     "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": None if _PLC.bad(db)(p) else w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
@@ -516,9 +518,16 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
         br = db.get(Brand, p.brand_id)
         if br and br.status == "active" and may_run(db, p, _bc): ok.append((p, br))
     if not ok: return {"item": None}
-    p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
-    return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text, **({"note": p.style["note"]} if (p.style or {}).get("note") else {}),
-                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None, "format": p.format, "media": p.media, "frames": [f for f in (p.style or {}).get("frames") or [] if not f.get("ctaUrl") or f["ctaUrl"].startswith("https://")]}}
+    from .promo_link_check import bad
+    dead = bad(db); ok.sort(key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); items = [_mirrored(p, br, dead(p)) for p, br in ok[:MOST_ITEMS]]
+    return {"item": items[0], "items": items}      # items: every one that is on, in the order staff gave (owner 17 Dec); item stays for the apps that show one
+
+MOST_ITEMS = 30
+def _mirrored(p: Promotion, br: Brand, dead: str | None) -> dict:
+    """What a public page gets. A dead or refused address: the banner stays, nothing to tap."""
+    label = LABEL[p.klass]
+    return {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text, **({"note": p.style["note"]} if (p.style or {}).get("note") else {}),
+                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta and not dead else None, "format": p.format, "media": p.media, "frames": [f for f in (p.style or {}).get("frames") or [] if not f.get("ctaUrl") or f["ctaUrl"].startswith("https://")]}
 
 @router.get("/inapp/messages")
 def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", pattern="^(glow|hush)$"), deviceId: str = Query("", max_length=64),

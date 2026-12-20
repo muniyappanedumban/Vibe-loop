@@ -213,7 +213,7 @@ def team(brand: str | None = None, state: str | None = None, q: str = Query("", 
     s = select(Employee, M.User).join(M.User, M.User.id == Employee.user_id).order_by(Employee.at.desc(), Employee.id).offset(after).limit(51)
     if brand: s = s.where(Employee.brand == brand)
     s = s.where(Employee.state == state) if state else s.where(Employee.state != "taken_back")
-    if q.strip(): s = s.where(M.User.name.icontains(q.strip(), autoescape=True) | M.User.handle.icontains(q.strip(), autoescape=True) | (Employee.number == q.strip()))
+    if q.strip(): s = s.where(M.User.name.icontains(q.strip(), autoescape=True) | M.User.handle.icontains(q.strip(), autoescape=True) | (Employee.number == q.strip()) | (Employee.id == q.strip()))
     rows = db.execute(s).all(); counts = {f"{b}.{st}": n for b, st, n in db.execute(select(Employee.brand, Employee.state, func.count()).group_by(Employee.brand, Employee.state))}
     waiting = db.scalar(select(func.count()).select_from(WorkRecord).where(WorkRecord.kind.in_(ASKED), WorkRecord.state == "open"))
     return {"brands": brands(), "words": WORDS, "counts": counts, "waiting": waiting, "items": [person_json(db, e, u) for e, u in rows[:50]], "next": after + 50 if len(rows) > 50 else None}

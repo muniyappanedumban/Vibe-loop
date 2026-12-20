@@ -8,7 +8,7 @@ in the app build, the app says lenses aren't available on this phone even with t
 from .config_resolver import BASE
 from .feature_registry import META
 
-LENSES = ("shades", "crown", "catEars", "bindi", "moustache", "halo", "flowerCrown", "stars")
+LENSES = ("shades", "crown", "catEars", "bindi", "moustache", "halo", "flowerCrown", "stars", "laceMask", "sugarSkull", "roseCrown", "tiger")      # last four: 3D-look masks (owner 20 Dec)
 
 BASE["features"].setdefault("faceLenses", False)
 META["faceLenses"] = ("glow", "vibeloop6", "normal", [])

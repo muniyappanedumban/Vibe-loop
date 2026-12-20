@@ -90,3 +90,25 @@ def test_only_a_library_sound_goes_under_the_video(client, riya, on, monkeypatch
         got = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", str(f)], capture_output=True, text=True, timeout=30).stdout
         assert "audio" in got and 3.5 <= float(got.strip().splitlines()[-1]) <= 4.6, got      # the 1-second sound is repeated to the length of the slides, not longer
     on(off=("sounds",)); assert client.post("/maker/story/video", headers=riya, json={**body, "sound": "snd_lib_t"}).status_code == 404
+
+def test_photo_moves_and_library_sound(client, riya, on, monkeypatch, tmp_path):
+    """Creative Studio (owner 19 Dec): every move makes a real video of the asked length; a library sound stays in the file."""
+    from app.db import SessionLocal
+    from app.models_sounds import Sound
+    from app.render import FFMPEG, FFPROBE
+    if not (FFMPEG and FFPROBE): pytest.skip("no ffmpeg on this machine")
+    wav = tmp_path / "tone.wav"; subprocess.run([FFMPEG, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(wav)], check=True, capture_output=True, timeout=60)
+    monkeypatch.setattr("app.render.path_of", lambda url: str(wav) if url.endswith("tone.wav") else None)
+    monkeypatch.setattr("app.rights.usable_ids", lambda db, kind: {"snd_lib_m"})
+    with SessionLocal() as db: db.merge(Sound(id="snd_lib_m", title="Morning", artist="LoopVib", url="/media/tone.wav", duration_sec=1, source="library", status="active", created_by="usr_riya")); db.commit()
+    on(); [monkeypatch.setitem(BASE["features"], k, True) for k in ("photoVideo", "photoMaker")]
+    body = {"png": png((37, 99, 235, 255)), "sec": 3}
+    assert client.post("/maker/photo/video", headers=riya, json={**body, "move": "spin"}).status_code == 422
+    def probe(j):
+        f = tmp_path / "o.mp4"; f.write_bytes(base64.b64decode(j["mp4"]))
+        return subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", str(f)], capture_output=True, text=True, timeout=30).stdout
+    for m in ("back", "in", "left", "right", "up", "down", "orbit", "fade"):
+        r = client.post("/maker/photo/video", headers=riya, json={**body, "move": m}); assert r.status_code == 200, (m, r.text)
+        got = probe(r.json()); assert "audio" not in got and 2.5 <= float(got.strip().splitlines()[-1]) <= 3.5, (m, got)
+    r = client.post("/maker/photo/video", headers=riya, json={**body, "move": "orbit", "sound": "snd_lib_m"}).json()
+    assert r["sound"] is True and r["soundCredit"]["id"] == "snd_lib_m"; got = probe(r); assert "audio" in got and 2.5 <= float(got.strip().splitlines()[-1]) <= 3.6, got

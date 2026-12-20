@@ -106,9 +106,31 @@ function BizAskPay({ cid, onClose }: { cid: string; onClose: () => void }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={$t('app.chat.Upi.send', 'Send request')} disabled={busy || !paise} onPress={send} /><CBtn small kind="ghost" title={$t('app.chat.Upi.close', 'Close')} onPress={onClose} /></View>
   </CCard>;
 }
+/** features.bizQuotes (OFF): a priced quotation with GST, sent as a card in this chat (server biz_quotes.py). */
+function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
+  const [lines, setLines] = useState([{ title: '', qty: '1', price: '' }]); const [gst, setGst] = useState(0); const [days, setDays] = useState('7'); const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const ok = lines.filter(l => l.title.trim() && Number(l.qty) >= 1 && paiseOf(l.price) != null);
+  const set = (i: number, k: 'title' | 'qty' | 'price', v: string) => setLines(lines.map((l, j) => j === i ? { ...l, [k]: v } : l));
+  const send = () => { if (busy || !ok.length) return; setBusy(true); setErr('');
+    call('POST', `/conv/${cid}/quotes`, { lines: ok.map(l => ({ title: l.title.trim(), qty: Number(l.qty), paise: paiseOf(l.price) })), gstPct: gst, validDays: Math.max(1, Math.min(60, Number(days) || 7)), note: note.trim() })
+      .then(onClose).catch(e => setErr(failed(e))).finally(() => setBusy(false)); };
+  return <CCard style={{ marginTop: S.sm, gap: S.sm }}>
+    {lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', gap: S.sm }}>
+      <View style={{ flex: 3 }}><CInput label={$t('app.chat.BizQuote.item', 'Item')} value={l.title} onChangeText={v => set(i, 'title', v)} maxLength={80} /></View>
+      <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizQuote.qty', 'Qty')} keyboardType="number-pad" value={l.qty} onChangeText={v => set(i, 'qty', v)} maxLength={6} /></View>
+      <View style={{ flex: 2 }}><CInput label={$t('app.chat.BizQuote.price', 'Price ₹ each')} keyboardType="decimal-pad" value={l.price} onChangeText={v => set(i, 'price', v)} maxLength={10} /></View></View>)}
+    {lines.length < 30 ? <CChip label={$t('app.chat.BizQuote.add', 'Add a line')} onPress={() => setLines([...lines, { title: '', qty: '1', price: '' }])} /> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{[0, 5, 12, 18, 28].map(g => <CChip key={g} active={gst === g} label={`GST ${g}%`} onPress={() => setGst(g)} />)}</View>
+    <CInput label={$t('app.chat.BizQuote.days', 'Valid for days')} keyboardType="number-pad" value={days} onChangeText={setDays} maxLength={2} />
+    <CInput label={$t('app.chat.BizQuote.note', 'Note (optional)')} value={note} onChangeText={setNote} maxLength={300} />
+    {err ? <Text style={ct.small}>{err}</Text> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={$t('app.chat.BizQuote.send', 'Send quotation')} disabled={busy || !ok.length} onPress={send} /><CBtn small kind="ghost" title={$t('app.chat.Upi.close', 'Close')} onPress={onClose} /></View>
+  </CCard>;
+}
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan');
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay'), useOn('bizQuotes')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan'); const quotes = useOn('bizQuotes'); const [quote, setQuote] = useState(false);
   const payNow = usePayShown('shop'); const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
@@ -126,7 +148,9 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {tags.map(l => <CChip key={l.id} active label={l.name} onPress={() => setPick(v => !v)} />)}
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
       {mine?.pay && payNow ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
+      {mine && quotes ? <CChip label={$t('app.chat.BizBar.quote', 'Send a quotation')} active={quote} onPress={() => setQuote(v => !v)} /> : null}
     </ScrollView>
+    {quote && mine && quotes ? <BizQuote cid={convId} onClose={() => setQuote(false)} /> : null}
     {ask && mine?.pay && payNow ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;

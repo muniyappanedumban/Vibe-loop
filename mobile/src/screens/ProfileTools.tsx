@@ -1,5 +1,6 @@
 // Simple mode: everything that used to sit on Home and Profile besides stories, posts, Edit and Share. Nothing is removed: the same
 // screens, behind the same switches, in one place. Profile > Tools opens it.
+import { vsp } from '../theme/tokens';
 import React from 'react';
 import { t as $t, useConfig, useSwitch, useFeature } from '../lib/config';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
@@ -32,8 +33,8 @@ export function ProfileTools({ navigation }: any) {
     [true, $t('app.screens.ProfileTools.extras', 'More in Glow'), 'layers', 'GlowExtras'],
   ];
   return <Screen><Header title={$t('app.screens.ProfileTools.title', 'Tools')} sub={$t('app.screens.ProfileTools.sub', 'Business, creating and extras')} />
-    {placed.length ? <Card style={{ paddingVertical: 4, marginBottom: S.md }}>{placed.map(x => <Row key={x.route} icon={x.icon as IconName} title={x.title} onPress={() => navigation.navigate(x.route)} />)}</Card> : null}
-    <Card style={{ paddingVertical: 4 }}>{rows.filter(r => r[0] && sectionOn(r[3], f) && show(r[3])).map(([, title, icon, to, params]) => <Row key={to} icon={icon} title={title} onPress={() => navigation.navigate(to, params)} />)}
+    {placed.length ? <Card style={{ paddingVertical: vsp(4), marginBottom: S.md }}>{placed.map(x => <Row key={x.route} icon={x.icon as IconName} title={x.title} onPress={() => navigation.navigate(x.route)} />)}</Card> : null}
+    <Card style={{ paddingVertical: vsp(4) }}>{rows.filter(r => r[0] && sectionOn(r[3], f) && show(r[3])).map(([, title, icon, to, params]) => <Row key={to} icon={icon} title={title} onPress={() => navigation.navigate(to, params)} />)}
       {simple && !more ? <Row icon="layers" title={$t('app.screens.ProfileTools.more', 'More')} onPress={() => setMore(true)} /> : null}</Card>
     <Section title={$t('app.screens.ProfileTools.all', 'All sections')}><MeSectionCards module="social" navigation={navigation} skip={PLACED_ROUTES} /></Section>
   </Screen>;

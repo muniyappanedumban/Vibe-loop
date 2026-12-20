@@ -33,7 +33,7 @@ function Encryption() { const { Card } = KIT; const r = useApi<Pii>('/admin/secu
     <p>{left ? `${d.emailMissing} addresses and ${d.phoneMissing} numbers aren’t encrypted yet.` : 'All are encrypted.'} {d.verified ? 'Checked by the owner.' : 'Not checked by the owner yet.'} {d.lookupsUseIndex ? 'Sign-in uses the encrypted ones.' : 'Sign-in still uses the plain ones.'}</p>
     {d.job.state ? <p className="small">Encrypting: {d.job.state} {d.job.error}</p> : null}
     <div className="row"><button className="btn sm" disabled={busy || !left || d.job.state === 'running'} onClick={() => go('', undefined, 'Started')}>Encrypt the rest</button>
-      {d.verified ? <button className="btn sm ghost" disabled={busy} onClick={() => go('/verify', { on: false }, 'Saved')}>Back to the plain ones</button> : <button className="btn sm ghost" disabled={busy || !!left} onClick={() => go('/verify', { on: true }, 'Saved')}>I checked it: the switch may take effect</button>}</div></>}
+      {d.verified ? <button className="btn sm ghost" disabled={busy} onClick={() => go('/verify', { on: false }, 'Saved successfully.')}>Back to the plain ones</button> : <button className="btn sm ghost" disabled={busy || !!left} onClick={() => go('/verify', { on: true }, 'Saved successfully.')}>I checked it: the switch may take effect</button>}</div></>}
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>; }
 const OwnerOnly = () => (getUser()?.role === 'owner' ? <Encryption /> : null);
 

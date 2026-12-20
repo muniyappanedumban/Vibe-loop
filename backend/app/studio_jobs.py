@@ -204,7 +204,10 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), kv_ms("at") > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) + len(runs) > c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
-    sid = "ss_" + secrets.token_hex(6) if len(runs) > 1 else None; jobs = [_add(db, u, b, {**r, **({"set": sid} if sid else {})}, mark) for r in runs]; db.commit()
+    sid = "ss_" + secrets.token_hex(6) if len(runs) > 1 else None; jobs = [_add(db, u, b, {**r, **({"set": sid} if sid else {})}, mark) for r in runs]
+    from .access_uses import for_film
+    if b.type in MARKED and (g := for_film(db, u, b.quality, mark.get("why") == "your plan includes no watermark")): db.flush(); r = db.get(M.KV, (NS, jobs[0]["id"])); r.value = {**r.value, "uses": g}
+    db.commit()
     return _out(jobs[0])
 
 
@@ -267,6 +270,8 @@ def _requeue_lost(db: Session):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
         r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
+        if fail:
+            from .access_uses import settle; settle(db, r)
         if fail and str(r.value.get("type")).startswith("magic_"): lost.append(dict(r.value))
         if fail: db.add(M.Notice(user_id=r.value["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
     db.commit()
@@ -300,6 +305,8 @@ def run_once(db: Session, limit: int = 4) -> int:
             import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
         r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
         if r and r.value.get("status") == "running" and r.value.get("startedAt") == j["startedAt"]: r.value = {**r.value, **upd}; n += upd["status"] == "done"      # taken up again meanwhile: the newer run counts
+        if r:
+            from .access_uses import settle; settle(db, r)
         if r and j.get("type") == "project" and r.value.get("status") in ("done", "failed", "cancelled"):
             from .studio_project import DOC
             if x := db.get(M.KV, (DOC, j["id"])): db.delete(x)

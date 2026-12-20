@@ -1,4 +1,5 @@
 // Used by lifts, parcels and the shop, on the person's, the driver's and the store's pages: when it happens, and the order's number to copy. Nothing is drawn while the part is off (times is null).
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -11,7 +12,7 @@ import { timeRows, type Times } from '../lib/orderTimes';
 const when = (at: number) => (new Date(at).toDateString() === new Date().toDateString() ? clockTime(at) : `${date(at, { weekday: 'short', day: 'numeric', month: 'short' })}, ${clockTime(at)}`);
 export function OrderTimes({ times, names, style }: { times: Times; names: Record<string, string>; style?: StyleProp<ViewStyle> }) {
   const rows = timeRows(times, names, when, $t); if (!rows.length) return null;
-  return <Card style={style as ViewStyle}>{rows.map(r => <View key={r.key} accessible accessibilityLabel={[r.name, r.text, r.late].filter(Boolean).join(', ')} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: 5 }}>
+  return <Card style={style as ViewStyle}>{rows.map(r => <View key={r.key} accessible accessibilityLabel={[r.name, r.text, r.late].filter(Boolean).join(', ')} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(5) }}>
     <Text style={[T.body, { flex: 1 }]}>{r.name}</Text><View style={{ alignItems: 'flex-end' }}><Text style={[T.body, { fontWeight: r.done ? '700' : '500', color: C.ink }]}>{r.text}</Text>{r.late ? <Text style={[T.small, { color: C.danger }]}>{r.late}</Text> : null}</View></View>)}</Card>;
 }
 /** Press to copy. The number is also what our team asks for. */

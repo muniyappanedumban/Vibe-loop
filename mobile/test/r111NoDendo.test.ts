@@ -3,7 +3,7 @@
 // and the Expo account owner in app.json (the EAS build account; kept per R111a, vibeloop1 2 Dec: changing it breaks EAS builds).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs'; import { join } from 'node:path';
 const root = new URL('../', import.meta.url).pathname;
-const ALLOW = [/support@dendo\.store/gi, /'dendo\.store'/g, /[a-z.-]*\.dendoadd\.in/gi, /"owner": "dendo2462"/g];   // Expo account, kept per R111a
+const ALLOW = [/support@dendo\.store/gi, /'dendo\.store'/g, /[a-z.-]*\.dendoadd\.in/gi, /"owner": "dendo2462"/g, /A product of DENDO/g];   // Expo account, kept per R111a; brand line: redesign 19 Dec
 // 16 Dec: the owner approved a page for our own app of that name (features.ownApps, OFF). Only its package names and its App Family id, and only in the files of that page;
 // its visible name still comes from the server.
 const OWN = new Set(['plugins/withSisterApps.js', 'src/lib/sisterApps.ts', 'src/lib/ownApps.ts', 'src/own/door.ts', 'src/screens/OwnApp.tsx', 'src/screens/OwnPeople.tsx']);

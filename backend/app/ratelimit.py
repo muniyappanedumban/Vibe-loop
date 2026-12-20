@@ -95,7 +95,8 @@ def _deny(retry: int):
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
 DAILY = {"otp_send": 20, "contact_match": 5, "chosen_number": 30, "contact_match_ip": 2000, "contact_search": 30}      # per IP high: mobile networks put many people behind one
-NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
+NET_DAILY = {"otp_send_sms": 20000, "otp_send_email": 50000}      # a day; only a guard against a flood of paid SMS. A carrier puts thousands of people behind one address,
+DAILY.update({"otp_send_sms": 10, "otp_send_email": 20})      # so the real cap is per phone number or address of mail (owner 19 Dec)
 def net(ip: str) -> str:
     """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
     try: a = ipaddress.ip_address(ip)
@@ -311,6 +312,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "story3d_guest": (60, 3600),    # POST /invitation/{token}/reply and /report: guests of one house or hall behind one address
     "web_promo":    (120, 60),      # GET /public/promos/web: the public site asks once a page load
     "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
+    "track_link":   (60, 60),       # GET/POST /t/{token}: an order's tracking link (track_links.py); passwords can't be tried in bulk
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 

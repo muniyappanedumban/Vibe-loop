@@ -136,10 +136,13 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
     if not attempt: return None
     res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
+    if channel == "sms":
+        from . import sms_track; sms_track.record(db, OTP_ID.get(), target, res)
     if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", one_line(channel), one_line(mask_any("phone" if channel == "sms" else "email", target)), one_line(res.get("message")), one_line(res.get("refused") or ""))
     if channel == "sms": _sms_health(bool(res.get("ok")))
     return bool(res.get("ok"))
 
+NOT_ARRIVED = "Didn't get it? Try again, or use email."      # 20 Dec: shown after the wait when MSG91 took the SMS but nothing came
 SMS_FAIL = "We couldn't send the SMS just now. Try again in a minute, or sign in with your email code or Google."
 SMS_DAY_FULL = "SMS codes are used up for today. Sign in with your email code or Google, or try again tomorrow."
 FAIL_ALERT = 5      # failed SMS in ten minutes before staff are told in the error log (once per ten minutes)
@@ -175,13 +178,14 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
     who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
-    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
+    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", *to, ip=ip)
     if channel == "sms": sms_total(db)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
-        for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
-                                                          M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel)):
-            old.used_at = M.now_ms()
+        # 20 Dec (SMS audit cause 2): a late SMS must still work after a resend, so the newest earlier code stays live until its own end; only older ones close
+        olds = db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
+                                                     M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel).order_by(M.OtpRequest.at.desc())).all()
+        for old in olds[LIVE_CODES - 1:]: old.used_at = M.now_ms()
         r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose, target=target[:200])
         db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code)
         audit(db, u.handle, f"auth.otp_send.{channel}", f"{purpose} → {mask_any('phone' if channel == 'sms' else 'email', target)}")
@@ -189,14 +193,18 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     from .config import DEMO_OTP as _demo
+    OTP_ID.set(r.id if u else None)
     sent = deliver(db, channel, target, u.name, code) if u else None
     # A failed SMS is said, not hidden (14 Dec: the person read "sent" and waited). The same for a number without an account while SMS is failing.
     if channel == "sms" and not _demo and (sent is False or (u is None and sms_failing())): raise HTTPException(503, SMS_FAIL, headers={"Retry-After": "60"})
-    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
+    out = {"sent": True, "channel": channel, **({"notArrived": NOT_ARRIVED} if channel == "sms" else {}), "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
+import contextvars
+OTP_ID: contextvars.ContextVar = contextvars.ContextVar("otp_id", default=None)      # the request row a send belongs to, for sms_track (deliver's signature stays as it was)
+LIVE_CODES = 2       # 20 Dec: the newest code and the one before it both work until their own end
 WRONG_AN_HOUR = 15     # audit 12 Dec: wrong codes per account in an hour, across every code it asked for (a new code used to start the count again)
 
 def locked(db: Session, uid: str) -> bool:
@@ -209,15 +217,21 @@ def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: 
     enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
     if locked(db, u.id): raise HTTPException(429, "Too many wrong codes. Try again in an hour.", headers={"Retry-After": "3600"})
-    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
-                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1).with_for_update().execution_options(populate_existing=True))  # noqa: E711   two guesses at once count as two
-    if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
-    if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
+    live = db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
+                                                 M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(LIVE_CODES).with_for_update().execution_options(populate_existing=True)).all()  # noqa: E711   two guesses at once count as two
+    live = [x for x in live if not x.used_at and x.expires_at >= M.now_ms()]      # the newest code and the one before it (a late SMS after a resend), each until its own end
+    if not live: raise bad
+    r = live[0]
+    if sum(x.attempts for x in live) >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")      # tries are counted across the live codes together
     code = (code or "").strip()
-    if not (len(code) == 6 and code.isdigit() and hmac.compare_digest(otp_hash(r.id, code), r.code_hash)):
+    hit = next((x for x in live if len(code) == 6 and code.isdigit() and hmac.compare_digest(otp_hash(x.id, code), x.code_hash)), None)
+    if not hit:
         r.attempts += 1; db.commit()
-        if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
+        if sum(x.attempts for x in live) >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
         raise bad
+    for x in live:
+        if x is not hit: x.used_at = M.now_ms()      # one code signs in; the other closes with it
+    r = hit
     r.used_at, r.verified = M.now_ms(), True
     audit(db, u.handle, f"auth.otp_verified.{channel}", purpose)
     return r
@@ -451,11 +465,14 @@ def phone_first_start(b: PhoneFirstIn, req: Request, db: Session = Depends(get_d
     if acct and not idle: return RI.otp_request(RI.OtpReqIn(identifier=phone), req, db)      # it has an account: its sign-in code, as before
     ip = client_ip(req)
     # Sign-ups shut, or the number is held by a sign-up that proved it this week: the same answer and no SMS, as for any number that can't be told about
-    open_ = not kill_on(db, "signups") and setting(db, "access.signupOpen") and (idle or free_phone_from_pending(db, phone, take=False))
-    if not open_: return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
+    shut = kill_on(db, "signups") or not setting(db, "access.signupOpen")
+    open_ = not shut and (idle or free_phone_from_pending(db, phone, take=False))
+    if not open_:
+        from . import sms_track; sms_track.skipped(db, "signups_shut" if shut else "held")      # 20 Dec (live logs): counted for staff, never per number
+        return issue(db, None, channel="sms", purpose=PRE, target=phone, identifier=phone, ip=ip)
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
-    try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", ip=ip)
+    try: enforce("register", f"tel:{phone}", ip=ip); enforce("otp_request", phone, ip=ip); enforce_daily("otp_send", phone); enforce_daily("otp_send_sms", phone, ip=ip)
     except HTTPException: RI.log_limited(db, phone, ip); raise
     if (wait := _pre_wait(db, phone)) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     sms_total(db)

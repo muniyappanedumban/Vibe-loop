@@ -1,4 +1,4 @@
-"""Owner GO 15 Dec: every notification looks like LoopVib (original logo), says where it is from, and works like WhatsApp/Instagram.
+"""Owner GO 15 Dec: every notification looks like LoopVib (original logo), says where it is from, and works as people know it.
 features.notifyLook (OFF) + admin settings notify.* + the person's own settings.notifyLook. Nothing here runs while the feature is off:
 push._deliver then sends exactly what it sent before. Forced pushes (security, safety alarms) are never shaped or dropped here.
 The logo itself is the app icon (app.json notification icon, next native build); the in-app banner draws the same logo from data.tile."""

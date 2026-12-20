@@ -1,4 +1,5 @@
 // Passkeys (features.passkeys, OFF; server passkeys.py): list, add, remove. Adding works in a browser only (lib/passkeys).
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
@@ -26,7 +27,7 @@ function Page() {
     <Screen>
       <Header title={$t("app.screens.Passkeys.title", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} />
       {err ? <Card><Text style={T.body} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Passkeys.again", "Try again")} onPress={load} style={{ marginTop: 10 }} /></Card>
-        : !items ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />
+        : !items ? <ListLoading style={{ marginTop: 30 }} />
         : <Card>
           {!items.length ? <Text style={T.body}>{$t("app.screens.Passkeys.none", "You have no passkeys.")}</Text> : null}
           {items.map(k => <React.Fragment key={k.id}>

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import { DesignTabBar, barFor } from './DesignTabBar';
 import { liveSheet } from '../theme/liveSheet';
@@ -62,7 +63,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
               <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={21} state={focused ? 'active' : undefined}><Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} /></MarkOr>
-              {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
+              {null}
             </Pressable>
           );
         })}
@@ -71,17 +72,17 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
-  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: 11, fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingTop: vsp(8) },
+  dockItem: { flex: 1, alignItems: 'center', gap: 3 }, dockLbl: { fontSize: vfs(11), fontWeight: '700', color: C.inkSoft }, dockDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: C.violet },
   dockOrb: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.night, borderRadius: 999, padding: 7, width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
-  item: { height: 50, minWidth: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 12 },
-  itemOn: { backgroundColor: C.lime, paddingHorizontal: 16 },
-  lbl: { color: C.ink, fontWeight: '700', fontSize: 13, maxWidth: 72 },
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.night, borderRadius: 999, padding: vsp(7), width: '100%', maxWidth: 420, shadowColor: '#0E1838', shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 12 },
+  item: { height: 50, minWidth: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: vsp(12) },
+  itemOn: { backgroundColor: C.lime, paddingHorizontal: vsp(16) },
+  lbl: { color: C.ink, fontWeight: '700', fontSize: vfs(13), maxWidth: 72 },
   // Small phones (< 380dp wide, e.g. 320–360dp Androids): tighter pills so all five tabs fit inside the bar.
-  wrapC: { left: 10, right: 10 }, itemC: { minWidth: 44, height: 46, paddingHorizontal: 10, gap: 5 }, itemOnC: { paddingHorizontal: 12 },
-  lblC: { fontSize: 12, maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },
+  wrapC: { left: 10, right: 10 }, itemC: { minWidth: 44, height: 46, paddingHorizontal: vsp(10), gap: 5 }, itemOnC: { paddingHorizontal: vsp(12) },
+  lblC: { fontSize: vfs(12), maxWidth: 56 }, orbWrapC: { marginTop: -22 }, orbC: { width: 56, height: 56, borderRadius: 28, borderWidth: 4 },
   orbWrap: { marginTop: -26 },
   orb: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', borderWidth: 5, borderColor: C.bg },
 }));

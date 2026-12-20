@@ -23,7 +23,7 @@ const page = await desktop.newPage();
 await check('J1 home explains LoopVib and where it is made', async () => {
   await page.goto(base + '/');
   assert(await page.locator('.hero').innerText().then(t => t.includes('LoopVib puts both sides')), 'hero does not explain LoopVib');
-  assert(await page.locator('.pill').getByText('Crafted in Dharmapuri, Tamil Nadu').isVisible(), 'made-in line missing');
+  assert(await page.locator('.pill').getByText('Made in India · Crafted in Dharmapuri').isVisible(), 'made-in line missing');
   assert(await page.locator('footer').getByText(/© \d{4} LoopVib\./).isVisible(), 'footer brand line missing');
 });
 

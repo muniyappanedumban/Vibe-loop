@@ -2,6 +2,7 @@
 // server); it never marks anything paid — the server does that only from the verified provider webhook.
 // Steps: 1 amount → 2 "Pay with UPI app" (opens the secure checkout, which offers UPI apps first, then cards/netbanking)
 // or open the same payment page on another phone (the QR holds payUrl, a web link, not a UPI QR) → 3 the app waits for the server to confirm.
+import { vfs, vsp } from '../theme/tokens';
 import { payTitle } from '../lib/payShown';
 import { openPaymentResult } from '../lib/payResult';
 import { t as $t } from '../lib/config';
@@ -44,8 +45,8 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
 }
 const s = liveSheet(() => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 30 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: vsp(20), paddingBottom: vsp(30) },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 12 },
-  amount: { fontSize: 30, fontWeight: '800', color: C.ink, marginTop: 4 },
-  qr: { alignSelf: 'center', marginTop: 8, padding: 8, backgroundColor: '#fff', borderRadius: 12 },
+  amount: { fontSize: vfs(30), fontWeight: '800', color: C.ink, marginTop: 4 },
+  qr: { alignSelf: 'center', marginTop: 8, padding: vsp(8), backgroundColor: '#fff', borderRadius: 12 },
 }));

@@ -38,7 +38,7 @@ for _k, _p in (("shop", []), ("shopDrivers", ["shop", "trustVault"]), ("shopLive
     BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop6" if _k != "shop" else "vibeloop4", "normal", _p))
 router = APIRouter(tags=["shop-drivers"])
 MIN, DAY, IST = 60_000, 86_400_000, timezone(timedelta(hours=5, minutes=30))
-SPEED = {"two": 22, "three": 18, "four": 20}      # km an hour in a town, for "about": always said as an estimate
+SPEED = {"two": 22, "three": 18, "four": 20, "truck": 16}      # km an hour in a town, for "about": always said as an estimate
 IDS = ("aadhaar", "pan", "voter_id", "passport")
 OK = ("accepted", "renewing")
 NAMES = {"driving_licence": "Driving licence", "vehicle_papers": "Vehicle papers", "vehicle_insurance": "Insurance", "vehicle_photos": "Vehicle photos", "identity": "Proof of who they are", "bank": "Bank account or UPI"}
@@ -50,6 +50,7 @@ def _part(db: Session, j: ShopJob, old: str):
     from .shop_orders import on_job
     on_job(db, j, old)
 BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the store: raises when the store's code is wrong (shop_order_times.py)
+BEFORE_DROP: list = []      # f(db, job, driver) before "delivered": raises when a needed proof is missing (shop_parcel_more)
 MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
 
@@ -68,7 +69,7 @@ def _need(db: Session, u: M.User, join: bool = False):
 def _lifts(db: Session, u: M.User) -> bool:
     from .lift import on as lifts
     return lifts(db, u)
-def carries(have: str, want: str | None) -> bool: return not want or have == want or have == "four" and want == "three"      # what fits an auto fits a car or van
+def carries(have: str, want: str | None) -> bool: return not want or have == want or have in ("four", "truck") and want == "three" or have == "truck" and want == "four"      # what fits an auto fits a car or van
 
 def _places(db: Session, u: M.User) -> bool:
     from .location_gate import allowed
@@ -333,6 +334,14 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
         if j.tries >= 5 and not yes: raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff.")
         if not yes and (not b.code or not secrets.compare_digest(b.code, C.decrypt(j.code_enc) or "")):
             j.tries += 1; db.commit(); raise HTTPException(400, "That is not the code")
+        from . import models_shop as S, shop_base as B
+        part = db.get(S.ShopOrderPart, j.order_ref)      # proof of delivery (owner 19 Dec): the admin may need the door photo (shop_proof) besides the code
+        st = db.get(S.ShopStore, part.store_id) if part is not None else None
+        opened = part is not None and bool(j.to_enc) and (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}).get("openBox") is True and B.on(db, db.get(M.User, j.buyer_id), "shopOpenBox", st)      # open-box delivery: opened and shown at the door, on a photo
+        if part is not None and (B.rule(db, "doorPhoto", st) == 1 and B.on(db, u, "shopDoorPhoto", st) or opened) \
+                and not db.scalar(select(S.ShopProof.id).where(S.ShopProof.part_id == part.id, S.ShopProof.step == "delivered", S.ShopProof.by_id == u.id).limit(1)):
+            raise HTTPException(422, "Open the box with the buyer and take a photo first" if opened else "Take a photo of the hand-over first")
+        for f in BEFORE_DROP: f(db, j, u)
     if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
     _step(db, j, b.to, "driver")
     say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]
@@ -453,7 +462,7 @@ def _of(db: Session, ref: str, u: M.User, lock: bool = False) -> ShopJob:
     if not j: raise HTTPException(404, "Not found")
     return j
 
-class Wishes(BaseModel): leave: bool = False; noBell: bool = False; call: bool = False; noBag: bool = False; landmark: str = Field(default="", max_length=120)
+class Wishes(BaseModel): leave: bool = False; noBell: bool = False; call: bool = False; noBag: bool = False; openBox: bool = False; landmark: str = Field(default="", max_length=120)
 
 @router.get("/shop-jobs/of/{ref}")
 def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -469,6 +478,10 @@ def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get
 @router.put("/shop-jobs/of/{ref}/wishes")
 def wishes(ref: str, b: Wishes, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
     j = _of(db, ref, u, True)
+    if b.openBox:
+        from . import models_shop as S, shop_base as B
+        p = db.get(S.ShopOrderPart, j.order_ref)
+        if not p or not B.on(db, u, "shopOpenBox", db.get(S.ShopStore, p.store_id)): raise HTTPException(404, "Open-box delivery is not available")
     if j.state not in ("open", "taken", "picked") or not j.to_enc: raise HTTPException(409, "It is too late to change this")
     j.to_enc = C.encrypt(json.dumps({**json.loads(C.decrypt(j.to_enc)), "wishes": b.model_dump()})); db.commit(); return b.model_dump()
 
@@ -503,13 +516,16 @@ def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDr
     if not d: raise HTTPException(404, "Not found")
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
     if d.state not in CAN[action]: raise HTTPException(409, "Not possible now")
+    from . import paper_log as PL
     if action == "open":
+        PL.may_finish(db, a)
         try: from .shop_cases import stopped      # vibeloop9: what two people decided, one can't undo
         except ImportError: stopped = None
         if stopped and stopped(db, "driver", uid): raise HTTPException(409, "Two people of our staff stopped this account. Only they can open it again, under Warnings")
         if bad := [p["kind"] for p in papers(db, uid, cfg(db)["papers"]) if p["state"] not in OK]: raise HTTPException(409, "Accept every paper first: " + ", ".join(NAMES[k] for k in bad))
         d.allowed = [w for w in WORKS if w in (d.allowed or d.works)] or list(d.works)
     d.state = {"open": "open", "refuse": "refused", "pause": "paused"}[action]; d.reason = "" if action == "open" else reason[:300]; d.decided_at = M.now_ms(); d.version += 1
+    PL.add(db, a, "driver", "final", uid, {"open": "yes", "refuse": "no", "pause": "paused"}[action], ref=uid, kind="driver", reason=d.reason, remark=reason)
     if d.state != "open" and d.on_since is not None: _off(db, d)
     title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused"}[action]
     db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork")); return d

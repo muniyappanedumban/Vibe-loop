@@ -33,7 +33,7 @@ export function WorldWindow({ navigation, home }: { navigation: any; home?: stri
         {d.posts.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>
           {d.posts.map((p: any) => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.components.WorldWindow.drop", "Drop")} onPress={() => navigation.navigate('Comments', { id: p.id })} style={{ width: 110 }}>
             <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={140} radius={8} />
-            {p.text ? <Text numberOfLines={1} style={[T.tiny, { marginTop: 4, color: C.ink }]}>{p.text}</Text> : null}</Pressable>)}
+            {p.text ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[T.tiny, { marginTop: 4, color: C.ink }]}>{p.text}</Text> : null}</Pressable>)}
         </ScrollView> : null}
       </> : null}
   </View>;

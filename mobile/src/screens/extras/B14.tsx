@@ -1,5 +1,7 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { ListLoading, EmptyNote } from '../../components/ListStates';
+import { vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
@@ -25,7 +27,7 @@ function useLoad<X>(path: string | null, needConv = true): [X | null, string | n
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B14.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
   (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; });
@@ -78,7 +80,7 @@ export function HushNightOwl({ navigation }: any) {
         <Text style={T.body}>{dg.held} {$t("app.screens.extras.B14.alert", "alert")}{dg.held === 1 ? '' : 's'} {$t("app.screens.extras.B14.held", "held ·")} {dg.messages} {$t("app.screens.extras.B14.message", "message")}{dg.messages === 1 ? '' : 's'}</Text>
         <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
         {dg.convs.filter(c => shown(c.convId)).map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8), borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
           <Icon name={c.group ? 'users' : 'chat'} size={16} color={C.violet} />
           <Text style={[T.body, { flex: 1, marginLeft: 8 }]} numberOfLines={1}>{c.title}</Text><Tag label={String(c.count)} />
         </Pressable>)}
@@ -155,10 +157,10 @@ function HushShopListScreen({ route }: any) {
             <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
           </View>
           {!i.bought ? <>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: vsp(6) }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: vsp(6) }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
           </> : null}
-          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: vsp(6) }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>
       </Card>)}
       {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}

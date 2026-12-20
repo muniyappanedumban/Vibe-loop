@@ -112,7 +112,7 @@ def test_a_design_becomes_a_one_page_pdf_and_only_a_real_picture_is_taken(client
     assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": "!" * 200}).status_code == 422
     big = io.BytesIO(); Image.new("RGB", (K.SIDE_MAX + 1, 60), "white").save(big, "PNG")
     assert client.post("/maker/design/pdf", headers=riya, json={"kind": "card", "png": base64.b64encode(big.getvalue()).decode()}).status_code == 422
-    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "poster", "png": png}).status_code == 422
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "nope", "png": png}).status_code == 422      # an unknown size; "poster" is a real kind since the design library (design_library adds every set to PAGES_MM)
     assert client.put("/admin/maker/switch", headers=admin, json={"key": "designMaker", "on": False}).status_code == 200; cache.clear()
     assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png}).status_code == 403
 

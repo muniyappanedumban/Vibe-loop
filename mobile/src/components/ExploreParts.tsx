@@ -4,6 +4,7 @@
 // description (exploreAltText), reactions (exploreReactions), save to a Save Stack (exploreSaveToCollection), translation
 // (exploreTranslate, also needs features.translation) and, on your own Drop, its reach after publish (exploreOwnStats).
 // exploreSuggestions: people to follow, from GET /onboarding/suggestions; "Not now" hides one on this phone, Shuffle reorders.
+import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
@@ -34,7 +35,7 @@ export function TileExtras({ p }: { p: Post }) {
   if (!collab && !(capOn && text)) return null;
   const long = text.length > LONG;
   return (
-    <View style={{ paddingHorizontal: 2, paddingTop: 4 }}>
+    <View style={{ paddingHorizontal: vsp(2), paddingTop: vsp(4) }}>
       {collab ? <Mo motionKey="glow.r72_glow_feed_collab_avatars_merge" style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
         <View accessible accessibilityLabel={$t("app.components.ExploreParts.collab_by", "By {a} and {b}").replace('{a}', c.handle).replace('{b}', String(p.collab))} style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Avatar name={c.name} hue={c.hue} size={18} /><View style={{ marginLeft: -6 }}><Avatar name={String(p.collab)} hue={(c.hue + 120) % 360} size={18} /></View>
@@ -44,7 +45,7 @@ export function TileExtras({ p }: { p: Post }) {
         <Text style={[T.small, { color: C.ink }]} numberOfLines={open ? undefined : 2}>{text}</Text>
         {long && !open ? <Mo motionKey="glow.r72_glow_feed_long_caption_fade_mask" style={s.fadeWrap}>
           <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.fade} />
-          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={6} style={{ backgroundColor: C.bg, paddingLeft: 2 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
+          <Pressable onPress={() => setOpen(true)} accessibilityRole="button" hitSlop={6} style={{ backgroundColor: C.bg, paddingLeft: vsp(2) }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.ExploreParts.more", "more")}</Text></Pressable>
         </Mo> : null}
       </View> : null}
     </View>
@@ -127,7 +128,7 @@ export function ExploreSuggestions({ navigation }: { navigation: any }) {
           {shown.map(x => <View key={x.user.id} style={s.card}>{/* R72: useLeave('glow.r72_glow_feed_swipe_to_dismiss_suggestion') (vl4-r72) when joined */}
             <Pressable onPress={() => navigation.navigate('CreatorProfile', { id: x.user.id })} accessibilityRole="button" style={{ alignItems: 'center' }}>
               <Avatar name={x.user.name} hue={x.user.hue ?? 260} size={48} uri={x.user.avatar ? mediaUri(x.user.avatar) : null} />
-              <Text style={[T.small, { fontWeight: '700', color: C.ink, marginTop: 4 }]} numberOfLines={1}>{x.user.name}</Text>
+              <Text style={[T.small, { fontWeight: '700', color: C.ink, marginTop: 4 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.user.name}</Text>
               <Text style={T.tiny} numberOfLines={1}>{x.reason}</Text>
             </Pressable>
             <Btn small title={followLabel(so, x.user.id)} onPress={() => so.follow(x.user.id)} />
@@ -144,8 +145,8 @@ const s = liveSheet(() => StyleSheet.create({
   fade: { width: 36, height: 18 },
   backdrop: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { position: 'absolute', left: 16, right: 16, top: 70, bottom: 70, backgroundColor: C.bg, borderRadius: 20, overflow: 'hidden' },
-  alt: { backgroundColor: C.surface, borderRadius: 12, padding: 10, gap: 2 },
+  alt: { backgroundColor: C.surface, borderRadius: 12, padding: vsp(10), gap: 2 },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  moji: { padding: 4, borderRadius: 12 },
-  card: { width: 140, padding: 10, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center', gap: 6 },
+  moji: { padding: vsp(4), borderRadius: 12 },
+  card: { width: 140, padding: vsp(10), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center', gap: 6 },
 }));

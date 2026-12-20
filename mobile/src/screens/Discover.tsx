@@ -1,4 +1,5 @@
-import { t as $t } from '../lib/config';
+import { vsp } from '../theme/tokens';
+import { t as $t, useFeature } from '../lib/config';
 import { FindDoors } from '../components/OwnLook';
 import { useOwn, useOwnWord } from '../lib/own';
 import { useSimple } from '../lib/simple';
@@ -41,6 +42,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
 
 export function Explore({ navigation }: any) {
+  const lookC = useFeature('lookCompact');      // 19 Dec compact look: 2 px grid gaps (lookCompact OFF = today)
   const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
   const own = useOwn(), word = useOwnWord();   // LoopVib names and places (OFF)
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
@@ -113,7 +115,7 @@ export function Explore({ navigation }: any) {
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
-      <View style={s.grid} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+      <View style={[s.grid, lookC && { gap: 2 }]} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
           <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Mo motionKey="glow.r72_glow_feed_card_tilt_on_scroll" trigger={tilt}><Mo motionKey="glow.r72_discover_search_explore_tile_hover_lift" trigger={lift.id === p.id ? lift.n : 0}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} onLongPress={peekOn ? () => { setLift(l => ({ id: p.id, n: l.n + 1 })); setPeek(p); } : undefined} accessibilityLabel={p.text}>
             <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
@@ -128,7 +130,7 @@ export function Explore({ navigation }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, marginBottom: S.md },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 48, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: vsp(14), marginBottom: S.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 }, cell: { width: '32.6%' }, big: { width: '65.6%' },
-  badge: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 8, padding: 3 },
+  badge: { position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 8, padding: vsp(3) },
 }));

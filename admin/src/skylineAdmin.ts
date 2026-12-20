@@ -18,14 +18,14 @@ const GLOWS: Record<SkyMod, readonly (readonly [string, number, number])[]> = {
 };
 export const SKY: Record<SkyMod, Record<SkyMode, Look>> = {
   glow: {
-    light: { bg: '#EAF2FF', surface: '#FFFFFF', ink: '#0E1C44', inkSoft: '#46557F', line: '#CBDAF6', accent: '#2F6BFF', grad: ['#2F6BFF', '#7C5CFF'] },
-    dark: { bg: '#0C1638', surface: '#16245A', ink: '#EEF3FF', inkSoft: '#AEBDE8', line: '#2B3F84', accent: '#6FA8FF', grad: ['#6FA8FF', '#A58BFF'] },
-    glass: { bg: GLASS_BASE, surface: 'rgba(255,255,255,0.13)', ink: '#FFFFFF', inkSoft: 'rgba(255,255,255,0.80)', line: 'rgba(255,255,255,0.24)', accent: '#D6E4FF', grad: ['#6FA8FF', '#A58BFF'] },
+    light: { bg: '#F3F6FF', surface: '#FFFFFF', ink: '#0E1838', inkSoft: '#4A557E', line: '#E3E8F7', accent: '#2F6BFF', grad: ['#2F6BFF', '#6A4DFF'] },
+    dark: { bg: '#0B1022', surface: '#151C36', ink: '#EEF2FF', inkSoft: '#9AA6D1', line: '#232C50', accent: '#7FA2FF', grad: ['#5A8BFF', '#8A72FF'] },
+    glass: { bg: GLASS_BASE, surface: 'rgba(255,255,255,0.13)', ink: '#FFFFFF', inkSoft: 'rgba(255,255,255,0.80)', line: 'rgba(255,255,255,0.24)', accent: '#D6E4FF', grad: ['#5A8BFF', '#8A72FF'] },
   },
   hush: {
-    light: { bg: '#EEEFFB', surface: '#FFFFFF', ink: '#151938', inkSoft: '#4B5078', line: '#D0D1EE', accent: '#5A55E0', grad: ['#5A55E0', '#C04BD6'] },
-    dark: { bg: '#0C0E24', surface: '#171A3C', ink: '#ECEDFF', inkSoft: '#AAB0DA', line: '#2D3263', accent: '#9C99FF', grad: ['#9C99FF', '#E08BF0'] },
-    glass: { bg: GLASS_BASE, surface: 'rgba(255,255,255,0.13)', ink: '#FFFFFF', inkSoft: 'rgba(255,255,255,0.80)', line: 'rgba(255,255,255,0.24)', accent: '#E4E2FF', grad: ['#9C99FF', '#E08BF0'] },
+    light: { bg: '#F2F0FF', surface: '#FFFFFF', ink: '#130F33', inkSoft: '#4E4A78', line: '#DDD7F7', accent: '#6A4DFF', grad: ['#6A4DFF', '#2F6BFF'] },
+    dark: { bg: '#0B0820', surface: '#17123A', ink: '#EEEBFF', inkSoft: '#ABA4DA', line: '#2E2766', accent: '#A38FFF', grad: ['#8A72FF', '#5A8BFF'] },
+    glass: { bg: GLASS_BASE, surface: 'rgba(255,255,255,0.13)', ink: '#FFFFFF', inkSoft: 'rgba(255,255,255,0.80)', line: 'rgba(255,255,255,0.24)', accent: '#E4E2FF', grad: ['#8A72FF', '#5A8BFF'] },
   },
 };
 

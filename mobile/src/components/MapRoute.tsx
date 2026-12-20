@@ -1,5 +1,6 @@
 // The way to a place, inside the map (owner yes 14 Dec 2026; off). Start: the person's own place, asked for only on their tap, or the middle of the map.
 // The two points go to our own server for the answer and are not kept. No traffic: the card says so.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -47,7 +48,7 @@ export function RoutePanel({ side, to, middle, myPlace, onWay, onCost }: { side:
     </View>
     {ways && ways.length > 1 && !busy ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{ways.map((x, i) => <Chip key={i} label={`${$t(K + 'way', "Way")} ${i + 1} · ${minutes(x.min)}`} active={i === n} onPress={() => { setN(i); setAll(false); onWay(x); }} />)}</View> : null}
     {w && !busy ? <View style={{ marginTop: S.sm }}>
-      {(all ? w.steps : w.steps.slice(0, 6)).map((s, i) => <View key={i} style={{ flexDirection: 'row', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+      {(all ? w.steps : w.steps.slice(0, 6)).map((s, i) => <View key={i} style={{ flexDirection: 'row', gap: 10, paddingVertical: vsp(8), borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
         <Text accessible={false} style={[T.h3, { width: 22, textAlign: 'center', color: C.violet }]}>{SIGN[s.turn] ?? '↑'}</Text><Text style={[T.body, { flex: 1 }]}>{s.text}</Text>{s.m ? <Text style={T.small}>{metres(s.m)}</Text> : null}</View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
         {w.steps.length > 6 ? <Btn small kind="ghost" title={all ? $t(K + 'less', "Show fewer turns") : `${$t(K + 'more', "Show all turns")} (${w.steps.length})`} onPress={() => setAll(!all)} /> : null}

@@ -1,5 +1,6 @@
 // A warning, money taken off or a stop in the shop: what happened, the proof, and "my side" (server: backend/app/shop_cases.py).
 // Never behind the shop's switch: somebody who was warned can always read it and answer. A person decides, never a machine.
+import { vfs, vsp } from '../../theme/tokens';
 import React, { useCallback, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -15,7 +16,7 @@ import { mediaUri } from '../../lib/mediaUri';
 
 const failed = (e: any): string => e?.message ?? $t('app.shop.failed', 'That didn’t work. Try again.');
 const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
-const ink = { color: C.ink }; const head = { color: C.ink, fontWeight: '700' as const, fontSize: 16 };
+const ink = { color: C.ink }; const head = { color: C.ink, fontWeight: '700' as const, fontSize: vfs(16) };
 const titleOf = (c: One) => ({ warning: $t('app.shop.case.warning', 'A warning'), hide: $t('app.shop.case.hide', 'Taken out of the shop'), money: c.state === 'decided' ? $t('app.shop.case.money', 'Money taken off') : $t('app.shop.case.money_ask', 'Money may be taken off'), block: c.state === 'decided' ? $t('app.shop.case.block', 'Account stopped') : $t('app.shop.case.block_ask', 'Account may be stopped') })[c.kind];
 const nowText = (c: One, n: CaseNow) => ({
   answer: $t('app.shop.case.n_answer', 'You can tell your side until {d}').replace('{d}', c.answerBy ? date(c.answerBy) : ''), late: $t('app.shop.case.n_late', 'Your time to answer has passed. You can still write until a person decides'),
@@ -39,7 +40,7 @@ export function ShopCases({ navigation }: any) {
   const { d, load, state } = useGet<{ items: One[] }>('/shop/cases'); const now = Date.now();
   return <Screen onRefresh={load}><Header title={$t('app.shop.case.list', 'Warnings in the shop')} sub={$t('app.shop.case.list_sub', 'What happened, and your side')} />{state}
     {d && !d.items.length ? <LoadState empty={$t('app.shop.case.none', 'Nothing here. No warnings.')} /> : null}
-    {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{casesInOrder(d.items, now).map(c => <Row key={c.id} icon={c.kind === 'warning' ? 'flag' : 'shield'} title={`${titleOf(c)}: ${c.mistake}`} sub={`${c.name}. ${nowText(c, caseNow(c, now))}`} onPress={() => navigation.navigate('ShopCase', { id: c.id })} />)}</Card> : null}
+    {d?.items.length ? <Card style={{ paddingVertical: vsp(4) }}>{casesInOrder(d.items, now).map(c => <Row key={c.id} icon={c.kind === 'warning' ? 'flag' : 'shield'} title={`${titleOf(c)}: ${c.mistake}`} sub={`${c.name}. ${nowText(c, caseNow(c, now))}`} onPress={() => navigation.navigate('ShopCase', { id: c.id })} />)}</Card> : null}
   </Screen>;
 }
 
@@ -67,7 +68,7 @@ export function ShopCase({ route }: any) {
     {d ? <>
       <Card style={{ gap: S.sm, marginBottom: S.md }}><Text style={head}>{d.mistake}</Text><Text style={ink}>{d.reason}</Text>
         {d.kind === 'warning' && d.number && d.state !== 'dropped' ? <Text style={T.small}>{$t('app.shop.case.number', 'Warning {a} of {b}').replace('{a}', String(d.number)).replace('{b}', String(d.of))}</Text> : null}
-        {d.penalty ? <Text style={{ color: C.ink, fontWeight: '800', fontSize: 22 }}>{inr(d.penalty)}</Text> : null}
+        {d.penalty ? <Text style={{ color: C.ink, fontWeight: '800', fontSize: vfs(22) }}>{inr(d.penalty)}</Text> : null}
         <Text style={T.small}>{dateTime(d.at)}</Text></Card>
       <Card style={{ gap: S.xs, marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={head}>{nowText(d, caseNow(d, Date.now()))}</Text>{meansText(d) ? <Text style={ink}>{meansText(d)}</Text> : null}{said.map((x, i) => <Text key={i} style={ink}>{x.why}</Text>)}</Card>
       {d.proof.length || d.more ? <Card style={{ gap: S.sm, marginBottom: S.md }}><Text style={head}>{$t('app.shop.case.proof', 'Photos of that order')}</Text>{d.proof.length ? <Photos urls={d.proof} /> : null}{d.more ? <Text style={T.small}>{$t('app.shop.case.more', 'Photos only our team can see: {n}').replace('{n}', String(d.more))}</Text> : null}</Card> : null}

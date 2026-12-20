@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
@@ -59,8 +60,8 @@ export function EditProfile({ navigation, route }: any) {
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline (the preview's Edit profile): rounded 48 fields with plain labels and the gradient Save; null (switch OFF) = today
-  const fs = sky ? { labelPlain: true, labelStyle: { fontSize: 12, fontWeight: '600' as const, color: sky.c.inkSoft, letterSpacing: 0 },
-    style: { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: sky.c.line, backgroundColor: sky.c.surface, color: sky.c.ink, paddingHorizontal: 14, fontSize: 15 } } : {};
+  const fs = sky ? { labelPlain: true, labelStyle: { fontSize: vfs(12), fontWeight: '600' as const, color: sky.c.inkSoft, letterSpacing: 0 },
+    style: { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: sky.c.line, backgroundColor: sky.c.surface, color: sky.c.ink, paddingHorizontal: vsp(14), fontSize: vfs(15) } } : {};
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(), loopPass = useSwitch('loopPassport'); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
@@ -97,7 +98,7 @@ export function EditProfile({ navigation, route }: any) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={sky ? undefined : which === 'chat' ? 'Your Hush face' : 'Your Glow face'}
         right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={10}>
-          <Text style={{ color: sky.c.accent, fontSize: 15, fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
+          <Text style={{ color: sky.c.accent, fontSize: vfs(15), fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
       {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
         style={{ alignSelf: 'center', marginVertical: 12 }}>
         <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social'] ?? undefined} />
@@ -109,7 +110,7 @@ export function EditProfile({ navigation, route }: any) {
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
       <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.EditProfile.add_a_cover_photo_optional", "Add a cover photo (optional)")}</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove_cover", "Remove cover")} icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
-      <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: vsp(12) }}>
         {(['social', 'chat'] as const).map(m => (
           <Pressable accessibilityRole="button" key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityHint={$t("app.screens.EditProfile.choose_a_new_photo", "Choose a new photo")}>
             <View>
@@ -171,7 +172,7 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
-    {sky ? null : <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
+    {sky ? null : <View style={{ paddingHorizontal: S.lg, paddingTop: vsp(8), paddingBottom: vsp(16) + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
       <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save_profile", "Save profile")} icon="check" disabled={busy} onPress={save} /></Pop>
     </View>}{toast}</KeyboardAvoidingView>
   );

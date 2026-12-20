@@ -23,6 +23,8 @@ from . import promo_plus as _PPL  # noqa: E402  owner 15 Dec: publish-own (mount
 from . import promo_report as _PRP  # noqa: E402  goal, words, templates, summary, file
 router.include_router(_PRP.router)
 router.include_router(_PPL.router)
+from . import promo_link_check as _PLC  # noqa: E402  owner 17 Dec: does the page a banner opens still exist (before /{pid}/{action})
+router.include_router(_PLC.router)
 router.include_router(_PROMO.router)
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read

@@ -1,4 +1,5 @@
 // Keyword → emoji/icon suggestions from our own libraries (VibeMoji for Glow, BubbleMoji + Hush IconKit for chat).
+import { vsp } from '../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { catalogOn, itemId } from '../lib/catalog10k';
@@ -37,7 +38,7 @@ export function SuggestBar(p: { text: string; kind: 'vibe' | 'bubble'; onPick?: 
 function TypedBar({ text, kind, onPick, f }: { text: string; kind: 'vibe' | 'bubble'; onPick?: (id: number) => void; f: F }) {
   const all = useMojiItems(kind === 'bubble'); const words = useMojiWords(); const admin = useMemo(() => adminWords(words), [words]); const my = useMyMojiKeys(); const on = feature('emojiSuggest');
   const list = useMemo(() => { if (!on || f.open) return []; const mine = [...my.recent, ...my.favs]; if (text.trim()) return suggestMoji(text, all, { admin, mine }); return all.filter(m => mine.includes(m.key)).sort((a, b) => mine.indexOf(a.key) - mine.indexOf(b.key)).slice(0, 12); }, [on, f.open, text, all, admin, my]);
-  return <><MojiPreview text={text} />{list.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={{ flexGrow: 0, marginBottom: 6 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
+  return <><MojiPreview text={text} />{list.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={{ flexGrow: 0, marginBottom: 6 }} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(4) }}>
     {list.map(m => { const alone = onPick && m.pack === kind ? () => { rememberSticker(kind, m.id); onPick(m.id); } : undefined;
       return <Pressable key={m.key} onPress={() => f.putMoji(m)} onLongPress={alone} accessibilityRole="button" accessibilityLabel={$t('app.components.SuggestBar.add', 'Add {name}').replace('{name}', m.name)}
         accessibilityHint={alone ? $t('app.components.SuggestBar.hold', 'Hold to send it alone') : undefined} accessibilityActions={alone ? [{ name: 'longpress' }] : undefined} onAccessibilityAction={alone}
@@ -52,8 +53,8 @@ function StickerBar({ text, kind, onPick: pick }: { text: string; kind: 'vibe' |
   if (!ids.length) return null;
   return (
     <View style={{ marginBottom: 6 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
-        {ids.map(id => <Pressable accessibilityRole="button" key={id} onPress={() => onPick(id)} accessibilityLabel={`Send emoji ${id}`} style={{ padding: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.04)' }}>{kind === 'vibe' ? <VibeMoji id={id} size={30} /> : <BubbleMoji id={id} size={30} />}</Pressable>)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(4) }}>
+        {ids.map(id => <Pressable accessibilityRole="button" key={id} onPress={() => onPick(id)} accessibilityLabel={`Send emoji ${id}`} style={{ padding: vsp(3), borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.04)' }}>{kind === 'vibe' ? <VibeMoji id={id} size={30} /> : <BubbleMoji id={id} size={30} />}</Pressable>)}
       </ScrollView>
     </View>
   );

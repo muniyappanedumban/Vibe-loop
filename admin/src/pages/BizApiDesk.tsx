@@ -13,7 +13,7 @@ const str = (n: number | null) => n == null ? '' : String(n);
 export function BizApiDesk() {
   const { Card, Toggle, Pill } = KIT; const v = useApi<View>('/admin/biz-api');
   const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState(false), [edit, setEdit] = useState<Record<string, string>>({});
-  const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); setMsg('Saved.'); v.reload(); } catch (e) { setMsg(e instanceof ApprovalPending ? e.message : `Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); setMsg('Saved successfully.'); v.reload(); } catch (e) { setMsg(e instanceof ApprovalPending ? e.message : `Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
   if (v.error) return <Card title="Business API"><p className="muted">Could not be read: {v.error}</p></Card>;
   if (!v.data) return <Card title="Business API"><p className="muted">Loading…</p></Card>;
   const s = v.data.settings, f = { perKeyDay: edit.perKeyDay ?? String(s.perKeyDay), perMinute: edit.perMinute ?? String(s.perMinute), keysPerOrg: edit.keysPerOrg ?? String(s.keysPerOrg), msgPaise: edit.msgPaise ?? str(s.msgPaise), monthPaise: edit.monthPaise ?? str(s.monthPaise), slowReports: edit.slowReports ?? String(s.slowReports ?? 3), slowPerMinute: edit.slowPerMinute ?? String(s.slowPerMinute ?? 5) };

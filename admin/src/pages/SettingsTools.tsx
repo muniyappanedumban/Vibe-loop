@@ -3,10 +3,10 @@
    2. The control tree: module → features, read-only                   GET /admin/config/tree
    3. A change saved as a draft, reviewed, then published with a reason PUT …/draft · POST …/publish, for everyone, one person,
       a role, a city or a kind of phone (a person's own layer can only switch things off). */
+import { noted } from '../noted';
 import { useEffect, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { ask } from '../Ask';
 import { was, withTag } from '../settingsTag';
 import { WHO, DEVICES, layerKey, withSwitch, changes, say, personProblem, type Layer, type WhoKind } from '../settingsTools';
 
@@ -94,7 +94,7 @@ function DraftPublish() {
   const act = async (f: () => Promise<string>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); } };
   const saveDraft = () => act(async () => { await api(`/admin/config/${encodeURIComponent(key!)}/draft`, { method: 'PUT', body: draft }); setSaved(JSON.stringify(draft)); return 'Draft saved. Nothing is live yet.'; });
   const publish = async () => {
-    const r = (await ask('Reason for this change (kept in Change history)') ?? '').trim();
+    const r = await noted('a draft of settings was published');
     if (r.length < 5) { setMsg('Not published: a reason of at least 5 characters is needed.'); return; }
     act(async () => {
       const a = await api<{ ok?: boolean; version?: number }>(`/admin/config/${encodeURIComponent(key!)}/publish` + was(live), { method: 'POST', body: { reason: r } });

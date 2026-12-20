@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { Lx } from '../lib/lexicon';
 // LoopVib signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
 //  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
@@ -48,7 +49,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.components.Signature.streamdial", "Streamdial")} /></Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>{$t("app.components.Signature.choose_what_you_see", "· choose what you see")}</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.components.Signature.streamdial", "Streamdial")} /></Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{$t("app.components.Signature.choose_what_you_see", "· choose what you see")}</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
@@ -78,7 +79,7 @@ export function MoodAvatar({ userId, name, hue, size = 36, uri }: { userId?: str
   useEffect(() => { if (on) load(); }, [on]);
   const color = on ? ringColor(ring) : null;
   if (!color) return <Avatar name={name} hue={hue} size={size} uri={uri} />;
-  return <View style={{ padding: 2, borderRadius: size, borderWidth: 2.5, borderColor: color }} accessibilityRole="image" accessibilityLabel={`${name} has a live Mood`}><Avatar name={name} hue={hue} size={size - 9} uri={uri} /></View>;
+  return <View style={{ padding: vsp(2), borderRadius: size, borderWidth: 2.5, borderColor: color }} accessibilityRole="image" accessibilityLabel={`${name} has a live Mood`}><Avatar name={name} hue={hue} size={size - 9} uri={uri} /></View>;
 }
 
 // ---------- Echo ----------
@@ -100,13 +101,13 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <Icon name="mic" size={18} color={C.violet} />
         <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.Signature.echoes", "Echoes ·")} {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
         {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.Signature.hold_to_record_an_echo", "Hold to record an Echo")}
-          style={{ paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ paddingHorizontal: vsp(14), minHeight: 44, borderRadius: 22, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
-          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: vfs(12), color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
           {chains ? <Pressable accessibilityRole="button" onPress={() => nav.navigate('EchoChain', { id: e.id })} hitSlop={14} accessibilityLabel={$t("app.components.Signature.echo_chain", "Replies to this Echo")}><Icon name="chevron" size={16} color={C.inkSoft} /></Pressable> : null}
           {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={14} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
@@ -120,10 +121,10 @@ export function CanvasAudio({ url, title }: { url: string; title?: string }) {
   const pct = st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0;
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: R.md, backgroundColor: C.night }}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 10, padding: vsp(10), borderRadius: R.md, backgroundColor: C.night }}>
       <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }}><Icon name={st.playing ? 'pause' : 'play'} size={16} color={onSpark(C.ink)} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }} numberOfLines={1}>{title || 'Canvas audio'}</Text>
         <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 6 }}><View style={{ width: `${pct}%`, height: 3, borderRadius: 2, backgroundColor: C.lime }} /></View>
       </View>
       <Icon name="music" size={16} color="rgba(255,255,255,.7)" />

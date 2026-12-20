@@ -1,5 +1,6 @@
 // Your algorithm (features.myAlgorithm, OFF; owner 13 Dec): topics to see more or less of in Glow's For you and Flicks, with the person's own on/off.
 // An addition: switched off, or with nothing chosen, the feed is ranked as always. Server: GET/PUT/DELETE /me/algorithm.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -32,7 +33,7 @@ export function MyAlgorithm({ navigation }: any) {
     keep(() => call<Algo>('PUT', '/me/algorithm', pick(mine, t.id, to)));
   };
   const line = (t: Topic) => (
-    <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, minHeight: 52, paddingVertical: 4 }}>
+    <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, minHeight: 52, paddingVertical: vsp(4) }}>
       <Text style={[T.body, { flex: 1, minWidth: 110 }]}>{t.name}</Text>
       {(['more', 'less'] as const).map(k => <Chip key={k} label={k === 'more' ? $t("app.screens.MyAlgorithm.more", "More") : $t("app.screens.MyAlgorithm.less", "Less")} active={a[k].includes(t.id)} onPress={() => set(t, k)} />)}
     </View>);

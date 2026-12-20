@@ -69,6 +69,27 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopHomePause": ("Pause the work", "The helper can note a break during the visit.", "Home services"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
+    "shopSlots": ("Delivery slots", "Orders for later choose one of the slots set under All times (Grocery).", "Ways to buy"),
+    "shopCartRemind": ("Cart reminder", "Once, for a cart left waiting, only to people who turned it on.", "Ways to buy"),
+    "shopDriverTips": ("Thank-you to the delivery person", "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none.", "Ways to buy"),
+    "shopDoorPhoto": ("Photo at the door", "Proof of delivery: when the admin rule says so, the delivery person must take the door photo before the code closes the order.", "Ways to buy"),
+    "shopReturns": ("Returns without a fault", "Changed my mind or wrong size: within the product's return days, never for a product without return.", "Ways to buy"),
+    "shopHubs": ("Quick-delivery hubs", "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs.", "Who sells"),
+    "shopSuppliers": ("Suppliers and stock orders", "A store keeps its suppliers, orders stock from them and counts what came in.", "Who sells"),
+    "shopReturnPickup": ("Return pickup and restock", "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine.", "Ways to buy"),
+    "shopGifts": ("Gift cards", "Buy shop credit for yourself or send it to someone. It pays shop orders.", "Ways to buy"),
+    "parcelProof": ("Parcel proof", "A pick-up code, photos at pick-up and at the door, and who took it.", "Ways to deliver"),
+    "parcelSize": ("Parcel size and value", "Declared value, things that can't be sent, and the admin's price per size.", "Ways to deliver"),
+    "parcelReturns": ("Parcel returns", "Try again another day, back to the sender, and a claim when it was lost or broken.", "Ways to deliver"),
+    "parcelXL": ("Parcels XL", "Heavy parcels in a small goods van or a mini truck, up to the admin's kilograms.", "Ways to deliver"),
+    "shopOpenBox": ("Open-box delivery", "The buyer asks the driver to open the box at the door; a photo is taken before the code.", "Ways to deliver"),
+    "shopGiftWrap": ("Gift wrap and note", "The buyer asks the store to wrap it, adds a note and asks for no price slip.", "Ways to buy"),
+    "shopWeighed": ("Sold by weight", "A loose product is weighed before packing; less than ordered goes back to the buyer, more is never charged.", "Ways to buy"),
+    "shopBestBefore": ("Best-before dates", "A store adds the best-before date; buyers see it and a short-date sign.", "Ways to buy"),
+    "shopCakeDays": ("Cake days", "A cake is ordered for a day; the store's daily limit and how far ahead are checked.", "Ways to buy"),
+    "shopRuleDesk": ("Fee rule desk", "Clashing fee rules, try a fee, a store's money check and delivery earnings.", "Ways to buy"),
+    "orderSplit": ("Split orders", "Take some products out of an order, or a store sends some later in a second packet.", "Ways to buy"),
+    "shopIfMissing": ("If something is missing", "The buyer says what the store does: a similar product, call me, or leave it out.", "Ways to buy"),
     "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
@@ -76,6 +97,9 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
     "shopPriceDrop": ("Price drop messages", "A message when something on a person's wish list gets cheaper.", "Ways to buy"),
+    "dineIn": ("Table booking", "A store that serves food shows \"Book a table\" for its bookings (shopBookings): time, people and a note; the store says yes or no.", "Ways to buy"),
+    "quickStore": ("Missing items and swaps", "A store marks a line it can't find; by the buyer's choice it offers something similar for the price paid, or the line goes to money back.", "Ways to buy"),
+    "priceHistory": ("Price history and alerts", "A product's real price over 90 days, and a message once when it reaches the price a person chose.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
@@ -130,6 +154,11 @@ class Where:
         narrow = {d.split(":")[0] for d in self.districts}; whole = [s for s in self.states if s not in narrow]
         return or_(state_col.in_(whole), district_col.in_(self.districts))
 
+
+
+def person(u, fallback: str = "Not there") -> dict | str:
+    """A cell naming a person: the admin page links it to that person's one page (S20). CSV files get the name only."""
+    return {"person": u.id, "name": f"{u.name} {u.handle}"} if u else fallback
 
 def where_of(db: Session, a: M.User) -> Where:
     if a.role == "owner": return Where()
@@ -271,6 +300,7 @@ def file(key: str, request: Request, q: str = Query("", max_length=80), state: s
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if state and not (w.covers(state) or any(x.startswith(state + ":") for x in w.districts)): raise HTTPException(403, "Your access doesn't cover this place")
     def word(c) -> str:
+        if isinstance(c, dict) and "person" in c: return str(c.get("name") or "")
         if isinstance(c, dict): c = f"{c['paise'] / 100:.2f}" if "paise" in c else f"{datetime.fromtimestamp(c['at'] / 1000, timezone(timedelta(hours=5, minutes=30))):%Y-%m-%d %H:%M}" if c.get("at") is not None else "Not set"
         return {True: "On", False: "Off", None: ""}[c] if c is None or isinstance(c, bool) else str(c)
     lines: list = []; after, n = "", 0

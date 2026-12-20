@@ -1,6 +1,7 @@
 // appLayoutV2 (owner order, 8 Dec): the Hush bottom bar with five tabs, Chats / Updates / Calls / Communities / You.
 // Shown only while features.appLayoutV2 is ON (default OFF); with it OFF the existing ChatTabBar is drawn, as before.
 // Each tab opens an existing screen (see hushTabs.ts). Colours and type come from the theme tokens.
+import { vfs } from '../theme/tokens';
 import React from 'react';
 import { RajiRailItem } from '../components/RajiRailItem';
 import { liveSheet } from '../theme/liveSheet';
@@ -13,6 +14,7 @@ import { pressTab } from '../navigation/tabPress';
 import { tabAlias } from '../lib/tabs';
 import { useOwnLook, useOwnWord } from '../lib/own';
 import { OWN_HUSH, placeFor } from '../lib/ownLook';
+import { TourSpot } from '../components/Tour';
 import { OwnBar, SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { ChatIcon, ChatIconName } from './ChatIcon';
@@ -42,18 +44,23 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
   const sky = useSkyline('hush'); const strings = useStrings();
   const unread = useInboxUnread('hush');
   const go = (t: HushTab) => pressTab(state, navigation, at(t.route), () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(at(t.route)));
-  if (rail) return (   /* owner 15 Dec: on a wide browser the sections sit in a rail on the left, like WhatsApp Web (webDesk) */
+  if (rail) return (   /* owner 15 Dec: on a wide browser the sections sit in a rail on the left, like a desktop chat app (webDesk) */
     <View style={st.rail} accessibilityRole="tablist">
       {HUSH_TABS.map(t => { const on = t.key === current.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
           <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />
-          <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
           {t.key === 'chats' && unread ? <View style={st.dot} /> : null}
         </Pressable>); })}
       <RajiRailItem navigation={navigation} />
     </View>);
+  // owner 19 Dec: Hush's nav is the icon-only OwnBar with Hush's own icons; New chat is the round button.
+  if (sky) return <OwnBar sky={sky} make={{ label: strings['app.components.OwnLook.new'] ?? 'New', onPress: () => navigation.navigate('NewChat') }}
+    items={HUSH_TABS.map(t => ({ key: t.key, focused: t.key === current.key, badge: t.key === 'chats' ? unread : 0, onPress: () => go(t),
+      label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label,
+      iconEl: (color: string, size: number) => { const ic = <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />; return t.key === 'calls' ? <TourSpot id="hush.call">{ic}</TourSpot> : ic; } }))} />;
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
-    badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
+    badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => { const ic = <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />; return t.key === 'calls' ? <TourSpot id="hush.call">{ic}</TourSpot> : ic; }, onPress: () => go(t) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {HUSH_TABS.map(t => {
@@ -76,6 +83,6 @@ const st = liveSheet(() => StyleSheet.create({
   label: { ...T.small },
   rail: { width: 92, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: S.md, gap: 6, alignItems: 'center' },
   railItem: { width: 84, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  railLabel: { fontSize: 11, fontWeight: '700' },
+  railLabel: { fontSize: vfs(11), fontWeight: '700' },
   dot: { position: 'absolute', top: 8, right: 14, width: 8, height: 8, borderRadius: 4, backgroundColor: C.violet },
 }));

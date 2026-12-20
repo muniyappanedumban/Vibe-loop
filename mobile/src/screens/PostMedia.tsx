@@ -1,9 +1,10 @@
+import { vfs, vsp } from '../theme/tokens';
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
 import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
-import { PhotoTags, Reposts } from '../components/PostR72';
+import { PhotoTags, Reposts } from '../components/PostR72'; import { ShareToStory } from '../components/PostCard';
 import { FriendPhotos } from './MoreParts'; import { PostSelfie } from '../components/PostSelfie';
 import { VoiceWait } from '../components/VoiceFx';
 import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
@@ -80,7 +81,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
           </View>))}
       </ScrollView>
       {items.length > 1 ? (<>
-        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
+        <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{idx + 1}/{items.length}</Text></View>
         <View style={st.dots} pointerEvents="none">{items.map((_, i) => <Ev key={i} motionKey="glow.carousel_dots" kind="pop" when={i === idx} trigger={idx}><View style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} /></Ev>)}</View>
       </>) : null}
     </View>
@@ -94,7 +95,7 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
     const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
     return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
-      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, fontWeight: '800', fontSize: 13 }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
+      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(8), paddingVertical: vsp(3), borderRadius: 8, fontWeight: '800', fontSize: vfs(13) }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
   }
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
@@ -145,6 +146,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
           <Reposts p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <ShareToStory p={p} navigation={navigation} />}
           {p.scheduled ? null : <FriendPhotos postId={p.id} show={show} />}
           <PostSelfie postId={p.id} mine={!!p.mine} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
@@ -183,7 +185,7 @@ function CaptionsCard({ postId }: { postId: string }) {
         <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
           <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (sec)")} value={r.at} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => edit(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
-          <Btn small kind="ghost" title="✕" onPress={() => edit(x => x.filter((_, j) => j !== i))} />
+          <Btn small kind="ghost" iconOnly icon="close" title={$t('app.common.remove', 'Remove')} onPress={() => edit(x => x.filter((_, j) => j !== i))} />
         </View>))}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => edit(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
@@ -210,7 +212,7 @@ function CaptionTracksCard({ postId }: { postId: string }) {
     <Card style={{ marginTop: 4 }}>
       <Text style={T.h3}>{$t('app.screens.PostMedia.tracks_title', 'Captions in other languages')}</Text>
       <Text style={T.small}>{$t('app.screens.PostMedia.tracks_sub', 'People whose app is in that language see your line with the original under it. Check every line, then save.')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{TRACK_LANGS.map(([k, n]) => <Chip key={k} label={tracks[k] ? `${n} ✓` : n} active={lang === k} onPress={() => setLang(k)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{TRACK_LANGS.map(([k, n]) => <Chip key={k} label={n} icon={tracks[k] ? 'check' : undefined} active={lang === k} onPress={() => setLang(k)} />)}</View>
       {t?.machine ? <Text style={[T.small, { marginTop: 8 }]}>{$t('app.screens.PostMedia.tracks_machine', 'Made by a machine. Not shown to anyone until you save it.')}</Text> : null}
       {rows.map((r, i) => <View key={i} style={{ marginTop: 8 }}><Field label={`${r.at}s`} value={r.text} maxLength={80} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} /></View>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
@@ -400,7 +402,7 @@ export function Scheduled({ navigation }: any) {
 const st = liveSheet(() => StyleSheet.create({
   dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
-  count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: vsp(9), paddingVertical: vsp(3), borderRadius: 999 },
 }));
 
 /** CAT10K M051.A02: pick which moment of your video is the cover in grids and previews. */
