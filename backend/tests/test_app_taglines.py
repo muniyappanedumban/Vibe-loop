@@ -10,7 +10,7 @@ def test_off_by_default(client, riya):
 def test_on_own_off_and_public(client, riya, sw):
     sw("taglines")
     t = client.get("/taglines", headers=riya).json()
-    assert t["on"] and t["lines"]["splash"][0] == "Loop in. Vibe out." and t["lines"]["m.lift"] == ["Ride together. Save together."]
+    assert t["on"] and t["lines"]["splash"][0] == "India's own super app" and t["lines"]["m.lift"] == ["Ride together. Save together."]
     p = client.get("/public/taglines?place=website").json()
     assert p["on"] and p["lines"]["ta"] == p["lines"]["en"] and "indiaFlag" in p["icons"]
     assert client.get("/public/taglines?place=splash").status_code == 404
