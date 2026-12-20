@@ -33,3 +33,9 @@ test('VibeMap: straight-line distance is right (Banashankari to Jayanagar about 
   assert.match(dirLink(12.9, 77.5, 'x', false), /maps\/dir\/\?api=1&destination=12\.9,77\.5$/);
   const t = src('screens/Travel.tsx'); assert.match(t, /from_me/); assert.match(t, /me=\{me\}/);
 });
+test('post OPEN MAP opens our CityMap (hidden when travelMap is off), never Google', () => {
+  const s = src('screens/Social.tsx'); assert.ok(!s.includes('google.com/maps')); assert.match(s, /useTravelOn\('travelMap', 'glow'\); if \(!on\) return null/); assert.match(s, /navigate\('CityMap', \{ side: 'glow', lat, lng \}\)/);
+});
+test('Videos: the hidden control bar does not redraw every half second (screen can go idle)', () => {
+  const v = src('components/VideoControls.tsx'); assert.match(v, /if \(seen\.current\) setT\(e\.currentTime\)/); assert.match(v, /seen\.current = shown \|\| !!inline/);
+});
