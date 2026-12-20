@@ -44,21 +44,22 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
   </>);
 }
 
-export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
+const VIDEO_BAR = { backgroundColor: 'rgba(8,10,18,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' };
+export function SkylineTabBar({ sky, items, onVideo }: { sky: Sky; items: SkyTab[]; /** owner 20 Dec: over the full-screen player the bar is dark and see-through */ onVideo?: boolean }) {
   const [make, setMake] = React.useState(0);      // glow.make_button
   const str = useStrings(); const say = (l: string) => { const n = skyName(l); return str[`name.${n}`] ?? n; };   // plain name, translated when the pack has it
-  const ins = useSafeAreaInsets(); const { c, glass, radius, shadow, font } = sky;
-  const panel = glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
+  const ins = useSafeAreaInsets(); const { c, radius, shadow, font } = sky; const glass = onVideo ? null : sky.glass;   // the dark player bar has no frost
+  const panel = onVideo ? VIDEO_BAR : glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
   // Android with the three system buttons (seen on a Galaxy S23, 14 Dec): the page scrolled on under the floating bar and its chips showed
   // behind the phone's own buttons. A strip of the page colour covers that band; with swipe navigation the band is thin and stays as it was.
   const band = ins.bottom > 20 ? ins.bottom : 0;
   return (<>
-    {band ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: c.bg }} /> : null}
+    {band ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: band, backgroundColor: onVideo ? '#000' : c.bg }} /> : null}
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14) }]}>
       <View style={[st.bar, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {/* Glass on phones: a blur of the page behind the bar, over a veil of the base colour, so a row scrolling under it never reads through the labels (a build without expo-blur keeps the veil). The layer clips itself; the bar does not, so the centre button can rise above it. */}
         {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
-        {items.map(t => { const tint = !t.focused ? c.inkSoft : glass ? c.onAccent : c.accent; /* glass: the chosen tab is a filled pill like a chosen chip; two light tints on frost looked the same */ return t.centre ? (
+        {items.map(t => { const tint = onVideo ? (t.focused ? '#fff' : 'rgba(255,255,255,0.72)') : !t.focused ? c.inkSoft : glass ? c.onAccent : c.accent; /* glass: the chosen tab is a filled pill like a chosen chip; two light tints on frost looked the same */ return t.centre ? (
           <Pressable key={t.key} onPress={() => { setMake(n => n + 1); t.onPress(); }} accessibilityRole="button" accessibilityLabel={say(t.label)} style={st.centreWrap}>
             <Ev motionKey="glow.make_button" kind="pop" when={make > 0} trigger={make}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
               <Icon name="plus" size={24} color={c.onAccent} stroke={2.2} />
@@ -66,7 +67,7 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
           </Pressable>
         ) : (
           <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={say(t.label)} style={st.item}>
-            <View style={[st.pill, t.focused ? { backgroundColor: glass ? c.accent : c.surface2, borderColor: 'transparent' } : null]}>
+            <View style={[st.pill, t.focused ? { backgroundColor: glass ? c.accent : c.surface2, borderColor: 'transparent' } : null, t.focused && onVideo ? { backgroundColor: 'rgba(255,255,255,0.18)' } : null]}>
               {t.iconEl ? t.iconEl(tint, 22) : <Icon name={t.icon} size={22} color={tint} stroke={2} />}
               {t.badge ? <View style={[st.badge, { backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}
             </View>

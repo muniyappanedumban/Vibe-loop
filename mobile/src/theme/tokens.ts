@@ -65,3 +65,6 @@ export const vsp = (n: number) => Math.round(n * SIZE_SCALE.space);
 /** Owner 19 Dec night, the compact look (.coord/REDESIGN_19DEC.md last section): one place for card padding, row gaps, list rows,
  *  the post/video action row, line icons and the counts beside them. Used only where features.lookCompact is on (one switch, OFF). */
 export const LOOK = { page: '#F6F4FF', shadowOpacity: 0.05, cardPad: 12, rowGap: 8, listRow: 56, actionRow: 38, icon: 24, count: 12, cardRadius: 18, border: 1 } as const;
+
+/** A tap target of at least 44 by 44 (owner 20 Dec: small taps on the phone). */
+export const TAP44 = { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' } as const;

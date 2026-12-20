@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../theme/tokens';
+import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { glowShown, hushShown } from '../lib/sides';
 import { PromoSlot } from '../components/PromoSlot';
 import { SpeakToSearch } from '../components/SpeakToSearch';
@@ -109,9 +109,9 @@ export function Search({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Connect.seek", "Seek")} sub={k ? `${count} results for “${q}”` : ['People', ...(glowShown() ? ['posts'] : []), ...(hushShown() ? ['local groups', 'messages'] : []), 'VibeMoji'].join(', ')} />
-      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search LoopVib")} placeholderTextColor={C.inkSoft} style={[{ flex: 1, fontSize: vfs(16), fontWeight: '600', color: C.ink }, sky ? ({ outlineStyle: 'none' } as any) : null]} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}<SpeakToSearch onWords={setQ} /></Fx>
-      {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
-        <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
+      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search LoopVib")} placeholderTextColor={C.inkSoft} style={[{ flex: 1, fontSize: vfs(16), fontWeight: '600', color: C.ink }, sky ? ({ outlineStyle: 'none' } as any) : null]} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} style={TAP44} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}<SpeakToSearch onWords={setQ} /></Fx>
+      {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+        <Icon name="star" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? 'Saved, tap to remove' : 'Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
       {k ? <Tip id="search-save" text="Search for something often? Save it — saved searches show up here next time." /> : null}
       {k && filtOn && !v3 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>{([['', 'All'], ['people', 'People'], ['posts', 'Posts'], ['tags', 'Hashtags'], ['hoods', 'Local groups'], ['loops', 'Test groups']] as const).map(([kk, l]) => <Chip key={kk || 'all'} label={l} active={only === kk} onPress={() => setOnly(kk)} />)}</ScrollView> : null}

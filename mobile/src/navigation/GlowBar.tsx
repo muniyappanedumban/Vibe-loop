@@ -38,7 +38,7 @@ export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigat
 </Pressable>); })}
       <RajiRailItem navigation={navigation} />
     </View>);
-  if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} />;
+  if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} onVideo={cur.key === 'videos'} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {SIMPLE_GLOW.map(t => { const on = t.key === cur.key; return (
@@ -56,7 +56,7 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
   const open = (t: typeof GLOW_TABS[number]) => (t.space === 'chat' ? switchModule(navigation, 'chat', { screen: t.route }) : pressTab(state, navigation, t.route, () => navigation.navigate(t.route)));
   // R190 full rebuild: while Skyline is ON the five-tab layout draws the same floating bar as the classic one (icons, raised Create).
   if (sky) return <SkylineTabBar sky={sky} items={tabs.map(t => ({ key: t.key, name: t.route, label: t.label, icon: SKY_ICON[t.key], focused: t.key === current.key, centre: t.key === 'create',
-    onPress: () => open(t) }))} />;
+    onPress: () => open(t) }))} onVideo={current.key === 'videos'} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
       {tabs.map(t => {
