@@ -445,19 +445,25 @@ function HomeBg() {
   return v.startsWith('personal:') ? <Wallpaper mod="social" value={v} url={v.slice(9)} /> : <Wallpaper mod="social" value={v} />;
 }
 /** R110 layouts: the Tiles design draws the Glow feed as a two-column grid of square tiles (photo or words); a tap opens the Drop. */
+/** vl1/vl3 20 Dec (first-scroll jank): a grid tile draws its picture only near the screen; the first 8 draw at once, the rest once their place is known */
+function TileMedia({ near, id, first, children }: { near?: ReturnType<typeof nearScreen>; id: string; first: boolean; children: React.ReactNode }) {
+  const show = React.useSyncExternalStore(near ? near.sub : NOSUB, () => !near ? true : near.boxes[id] ? near.close(id) : first, () => true);
+  return show ? <>{children}</> : <View style={{ flex: 1, backgroundColor: C.surface }} />;
+}
+const NOSUB = () => () => {}; const NEAR_OF = new WeakMap<object, ReturnType<typeof nearScreen>>();   // the grid finds its feed's watcher from the boxes it already gets
 function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; navigation: any; cuAt: number; catchUp: React.ReactNode; boxes: React.MutableRefObject<Record<string, { y: number; h: number }>> }) {
   // Same events as today's list (vibeloop6 read): view pings (each tile's box, offset by the grid's own place on the screen),
   // the catch-up line before the first older Drop, and the in-feed promo/ad slots after the 1st and 3rd Drop, full width.
   const blocked = useSocial(x => x.blocked);   // blocked people's tiles are not drawn; the slots stay, so the catch-up line and ads keep their places (as PostCard does)
   // The full-width slots come after a whole row of drawn tiles, so they never leave a hole beside a tile.
   const drawn = posts.filter(p => !isGone(blocked, p)); const row = (n: number) => (drawn[n] ?? drawn[drawn.length - 1] ?? posts[0])?.id; const promoAt = row(1), adAt = posts.length > 2 ? row(3) : null;
-  const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
+  const near = NEAR_OF.get(boxes.current); const gy = React.useRef(0); const at = React.useRef<Record<string, { y: number; h: number }>>({});
   const push = () => { for (const [id, b] of Object.entries(at.current)) boxes.current[id] = { y: gy.current + b.y, h: b.h }; };
   return <View onLayout={e => { gy.current = e.nativeEvent.layout.y; push(); }} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'space-between' }} accessibilityRole="list">
     {posts.map((p, i) => { const c = creator(p.by, p.authors); const m0 = p.media?.[0] as any; const uri = mediaUri(p.mediaUrl ?? (typeof m0 === 'string' ? m0 : m0?.url) ?? null);
       return <React.Fragment key={p.id}>{i === cuAt ? <View style={{ width: '100%' }}>{catchUp}</View> : null}{isGone(blocked, p) ? null : <Pressable onLayout={e => { at.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; push(); }} onPress={() => navigation.navigate('PostDetail', { id: p.id })} accessibilityRole="button" accessibilityLabel={`${c.name}: ${p.text ?? ''}`}
         style={{ width: '47%', aspectRatio: 1, borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface }}>
-        {uri ? <Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
+        {uri ? <TileMedia near={near} id={p.id} first={i < 8}><Media uri={uri} hue={p.hue} lens={lensOf(p)} h={400} /></TileMedia> : <View style={{ flex: 1, padding: S.md, justifyContent: 'center' }}><Text style={[T.h3, { color: C.ink }]} numberOfLines={5}><MojiInline s={p.text ?? ''} /></Text></View>}
         {uri ? <LinearGradient pointerEvents="none" colors={['rgba(5,8,26,0)', 'rgba(5,8,26,0.8)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: vsp(10), paddingTop: vsp(28) }}>
           <Text style={{ color: '#fff', fontWeight: '800' }} numberOfLines={1}>{c.name}</Text>{p.text ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: vfs(12) }} numberOfLines={1}><MojiInline s={p.text} size={12} /></Text> : null}</LinearGradient> : null}
         {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={{ position: 'absolute', top: 8, right: 8 }}><Icon name="play" size={16} color="#fff" /></View> : null}
@@ -513,7 +519,7 @@ export function Home({ navigation }: any) {
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message, closed: e?.status === 403 }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
-  const [near] = useState(() => nearScreen(Dimensions.get('window').height)); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
+  const [near] = useState(() => { const n = nearScreen(Dimensions.get('window').height); NEAR_OF.set(n.boxes, n); return n; }); const boxes = React.useRef(near.boxes); const seen = React.useRef<Set<string>>(new Set());
   useEffect(() => { const a = navigation?.addListener?.('focus', () => near.look(true)); const b = navigation?.addListener?.('blur', () => near.look(false)); return () => { a?.(); b?.(); }; }, [navigation]);
   const onScrollY = (y: number, vh: number) => {
     near.scroll(y, vh);
