@@ -170,6 +170,7 @@ PUBLIC = {
     "POST /webhooks/razorpay",
     "POST /webhooks/razorpayx",
     "POST /hooks/msg91/dlr",      # MSG91's delivery reports (smsTrack, OFF): no sign-in, checked against the admin's token, refused without one; matches only by MSG91's request id
+    "GET /developers",      # devDocs (OFF = not found): the business API reference page, route names and webhook event names only, every value escaped
     "GET /auth/signups",      # sign-ups open or shut (smsTrack, OFF): the same answer for everybody, never about a number
     "WS /ws",
 }
