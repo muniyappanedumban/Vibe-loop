@@ -424,6 +424,7 @@ img, svg, video, canvas { max-width: 100%; }
 .menubtn, .scrim { display: none; }
 .toptitle { min-width: 0; }
 .toptitle h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1280px) { .toptitle h1 { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; } }      /* deep test 20 Dec: long page names were cut at 1024 (21 pages) */
 .content { width: 100%; padding-inline: clamp(12px, 3vw, 36px); }
 .top { gap: 12px; padding-inline: clamp(12px, 3vw, 36px); }
 .card { min-width: 0; padding: clamp(14px, 2.2vw, 22px); }
