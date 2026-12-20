@@ -233,7 +233,7 @@ def _autocaps(db: Session, posts: list) -> set:
     return {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
 
 
-def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
+def preload_posts(db: Session, posts: list, me: M.User | None = None, known: tuple | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1.
     Split into one helper per part (complexity backlog, no change in behaviour); the order stays: the comments are read before
     the people who wrote them are loaded."""
@@ -254,11 +254,14 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
         out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
     out["away"].load(uids)
-    if me is not None: out["authors"] = authors_for(db, uids, me, out["away"])
+    if me is not None:
+        if known:      # (labels, ids already asked) from the caller: only the people not asked yet cost a query (boot: Blink and post authors in one)
+            got, asked = known; out["authors"] = {**{i: got[i] for i in uids if i in got}, **authors_for(db, set(uids) - set(asked), me, out["away"])}
+        else: out["authors"] = authors_for(db, uids, me, out["away"])
     return out
 
-def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
-    pre = preload_posts(db, posts, me); return [post_json(db, p, me, pre) for p in posts]
+def posts_json(db: Session, posts: list, me: M.User, known: tuple | None = None) -> list[dict]:
+    pre = preload_posts(db, posts, me, known); return [post_json(db, p, me, pre) for p in posts]
 
 def creator_json(u: M.User, followers: int, friends: set | None = None) -> dict:
     from .v2common import glow_photo, last_seen_for, mood_drop
