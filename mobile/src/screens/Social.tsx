@@ -613,6 +613,7 @@ export function Home({ navigation }: any) {
   /* owner fault 14 Dec: the bar is measured, so the Glow/Hush switch keeps its width at 320 and 360 (lib/topFit) */
   const searchBtn = skyHome ? 0 : 1; const need = msgBtn + searchBtn + menuN;
   const ours = !simpleShell && topFit(winW, 20, need + 1, 640).shown === need + 1;
+  const lookTop = useFeature('lookCompact');
   const fit = topFit(winW, 20, need + (ours ? 1 : 0), 640);
   return (
     <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} glassUnder onRefresh={online() ? () => fetchTab(null) : undefined}>
@@ -626,7 +627,7 @@ export function Home({ navigation }: any) {
         {ours ? (simpleShell ? null : <OurAppsTopButton />) : null}{/* Simple LoopVib: one header: me, the Glow/Hush switch, the bell */}
         {skyHome ? null : <SearchEntry navigation={navigation} from="home" />}
         {simpleShell && msgsOn ? <IconBtn name="chat" label={$t("app.screens.Social.messages", "Messages")} badge={glowMsgs ? msgUnread : both['chat']} onPress={() => glowMsgs ? navigation.navigate('GlowMessages') : switchModule(navigation, 'chat')} /> : null}{/* Simple LoopVib, owner 13 Dec: Glow's own door to messages, with the unread count, beside the bell */}
-        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={fit.shown - msgBtn - searchBtn} />
+        <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={lookTop ? 1 : fit.shown - msgBtn - searchBtn} />{/* owner 21 Dec, compact look: logo + two icons (search, menu with the alerts count) */}
         </TopBtnCap.Provider>
       </View>
       <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
