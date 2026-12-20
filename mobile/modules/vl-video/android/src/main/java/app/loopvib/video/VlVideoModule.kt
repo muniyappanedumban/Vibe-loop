@@ -32,7 +32,7 @@ class VlVideoModule : Module() {
       Handler(Looper.getMainLooper()).post {     // media3 wants a Looper thread
         try {
           val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(src)))
-            .setEffects(Effects(listOf(), listOf(Presentation.createForShortSide(short))))
+            .setEffects(Effects(listOf(), listOf(Presentation.createForWidthAndHeight(maxSide, maxSide, Presentation.LAYOUT_SCALE_TO_FIT))))
             .build()
           val t = Transformer.Builder(ctx)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
