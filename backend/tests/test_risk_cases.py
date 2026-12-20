@@ -1,5 +1,4 @@
 """Fraud case desk (riskCases, OFF): OFF = 404; take, notes, release; a decided flag cannot be taken."""
-from app import models as M
 from app.cache import cache
 from app.config_resolver import BASE
 from app.db import SessionLocal
