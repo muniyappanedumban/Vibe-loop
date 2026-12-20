@@ -66,7 +66,7 @@ export function CScreen({ children, scroll = true, grow, bottom = 120, onRefresh
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */
 type TopProps = { title: string; sub?: string; right?: React.ReactNode; onTitleLongPress?: () => void };
-export function CTop(p: TopProps) { const night = useNight(); return night ? <NightBand title={p.title} sub={p.sub} right={p.right} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />; }
+export function CTop(p: TopProps) { const night = useNight(); return night ? <NightBand title={p.title} sub={p.sub} right={<><DSwitch active="chat" dark />{p.right}</>} logo onLongPress={p.onTitleLongPress} /> : <CTopClassic {...p} />; }
 function CTopClassic({ title, sub, right, onTitleLongPress }: TopProps) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const nav = useNavigation<any>(); const me = useSession(x => x.accounts.find(a => a.id === x.activeId));
