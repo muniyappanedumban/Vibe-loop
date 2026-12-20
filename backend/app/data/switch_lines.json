@@ -905,6 +905,10 @@
     "name": "Open big photos safely",
     "line": "On Android, a very big photo is made smaller while it is read, so the app stays open. Off uses the older way."
   },
+  "videoShrink": {
+    "name": "Smaller videos before sending",
+    "line": "On Android, a big video is made smaller on the phone before it is sent, so it uses less data. Off sends it as picked."
+  },
   "chatPhotos": {
     "name": "Photos in chats",
     "line": "People can send photos in chats."
