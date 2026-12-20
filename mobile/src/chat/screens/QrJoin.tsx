@@ -36,7 +36,7 @@ export function QrScan({ navigation, route, top }: any) {
     try {
       const r = await call<any>('POST', `/qr/scan/${tok}`, { acceptRules: rules, note: note.trim() || null });
       if (r.joined) { show(`You joined ${pv.target.name}`); if (pv.target.kind === 'group') { await chat.loadAll(); navigation.replace('ChatRoom', { id: pv.target.id }); } else navigation.replace('TownRoom', { id: pv.target.id }); }
-      else { show('Request sent — an admin will let you in'); navigation.goBack(); }
+      else { show($t('app.chat.screens.QrJoin.request_sent_an_admin_will_let', 'Request sent — an admin will let you in')); navigation.goBack(); }
     } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
   return (

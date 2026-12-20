@@ -208,7 +208,7 @@ export function HushPrivacy({ navigation }: any) {
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
         {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(6) }}>
           <Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
-          <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? 'Not changed. Please try again.', true))} /></View>)}
+          <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? $t('app.chat.screens.HushSettings.not_changed_please_try_again', 'Not changed. Please try again.'), true))} /></View>)}
       </CCard> : null}
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>{$t("app.chat.screens.HushSettings.hidden_vault", "Hidden Vault")}</Text><Text style={ct.small}>{$t("app.chat.screens.HushSettings.pin_locked_chats_decoy_pin_tip_long_pres", "PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.")}</Text></View></CCard> : null}
@@ -337,7 +337,7 @@ export function HushChats({ navigation }: any) {
       if (await saveText(json, `hush-export-${new Date().toISOString().slice(0, 10)}`, 'json')) show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
+  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show($t('app.chat.screens.HushSettings.offline_cache_cleared_chats_re', 'Offline cache cleared — chats reload from the server')); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
@@ -388,7 +388,7 @@ export function HushArchive({ navigation }: any) {
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   usePulled(load);
   useFocusEffect(load);
-  const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show('Moved back to Chats'); }).catch(e => show(e.message, true));
+  const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show($t('app.chat.screens.HushSettings.moved_back_to_chats', 'Moved back to Chats')); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />

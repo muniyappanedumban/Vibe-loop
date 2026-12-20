@@ -220,7 +220,7 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
   const tmplOn = useConfig(x => (x.cfg.features as any).roomTemplates === true); const [busy, setBusy] = useState(false);
   const fromTemplate = (template: string) => { setBusy(true); call<any>('POST', `/conv/${cid}/rooms/template`, { template }).then(r => { show(r.rooms.length ? `${$t("app.chat.screens.GroupInfo.rooms_made", "Rooms made:")} ${r.rooms.map((x: any) => x.title).join(', ')}` : $t("app.chat.screens.GroupInfo.rooms_there", "These rooms are already there.")); load(); chat.loadAll(); }).catch(e => show(e.message, true)).finally(() => setBusy(false)); };
   const [sure, setSure] = useState<string | null>(null);   // removing someone takes a second tap
-  const removeOutsider = (path: string) => call('DELETE', path).then(() => { show('Removed from the room'); load(); }).catch(e => show(e.message, true)).finally(() => setSure(null));
+  const removeOutsider = (path: string) => call('DELETE', path).then(() => { show($t('app.chat.screens.GroupInfo.removed_from_the_room', 'Removed from the room')); load(); }).catch(e => show(e.message, true)).finally(() => setSure(null));
   if (!rooms.length && !admin) return null;
   return (
     <CCard style={{ marginBottom: 10 }}>
@@ -268,7 +268,7 @@ function GroupReports({ id, count }: { id: string; count: number }) {
       {!rows ? (err ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text>) : !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.nothing_to_review", "Nothing to review.")}</Text> : rows.map(r => (
         <View key={r.id} style={{ paddingVertical: vsp(6) }}>
           <Text style={ct.small}>{r.reason.replace('_', ' ')}{r.count > 1 ? ` · ${r.count} reports` : ''}</Text>
-          <Text style={{ color: CC.ink }} numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? 'Message no longer available'}</Text>
+          <Text style={{ color: CC.ink }} numberOfLines={3}>{r.message?.deleted ? 'Already removed' : r.message?.text ?? $t('app.chat.screens.GroupInfo.message_no_longer_available', 'Message no longer available')}</Text>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><CChip label={$t("app.chat.screens.GroupInfo.remove_message", "Remove message")} onPress={() => resolve(r.id, 'remove')} /><CChip label={$t("app.chat.screens.GroupInfo.keep", "Keep")} onPress={() => resolve(r.id, 'dismiss')} /></View>
         </View>))}
     </CCard>

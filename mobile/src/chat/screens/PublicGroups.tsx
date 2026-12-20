@@ -14,11 +14,11 @@ export function PublicGroups({ navigation }: any) {
   const on = useConfig(x => publicGroupsOn(x.cfg.features)); const { toast, show } = useCToast();
   const [q, setQ] = useState(''); const [cat, setCat] = useState<string | null>(null); const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<string | null>(null); const [asked, setAsked] = useState<string[]>([]);
   const load = (before?: string | null) => call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)
-    .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? 'Could not load', true));
+    .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? $t('app.chat.screens.PublicGroups.could_not_load', 'Could not load'), true));
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by LoopVib.")}</Text></CScreen>;
-  const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show('Asked the admins to let you in'); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? 'Could not join', true));
+  const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show($t('app.chat.screens.PublicGroups.asked_the_admins_to_let_you_in', 'Asked the admins to let you in')); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? $t('app.chat.screens.PublicGroups.could_not_join', 'Could not join'), true));
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />
     <CInput label={$t("app.chat.screens.PublicGroups.search", "Search")} value={q} onChangeText={setQ} placeholder={$t("app.chat.screens.PublicGroups.name_or_what_it_s_about", "Name or what it's about")} maxLength={60} />

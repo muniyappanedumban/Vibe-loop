@@ -41,7 +41,7 @@ function RjiReplyIdea({ heard }: { heard: string }) {
     <Pressable hitSlop={8} accessibilityRole="button" onPress={() => Clipboard.setStringAsync(idea).then(() => setNote('Copied. Paste it in the message box and send it yourself.'))}><Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 2 }}>Copy</Text></Pressable>
     {note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</View>;
   return <Pressable disabled={busy} hitSlop={8} accessibilityRole="button" onPress={() => { setBusy(true); setNote(null);
-    call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? 'RAJI could not write a reply right now.')).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
+    call<{ available: boolean; text: string | null; note: string | null }>('POST', '/rji/assist', { kind: 'reply', text: heard.slice(0, 4000) }).then(r => r.available && r.text ? setIdea(r.text) : setNote(r.note ?? $t('app.chat.MsgExtras.raji_could_not_write_a_reply_r', 'RAJI could not write a reply right now.'))).catch(e => setNote(e.message)).finally(() => setBusy(false)); }}>
     <Text style={{ fontSize: vfs(11), fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Thinking…' : 'Ask RAJI for a reply idea'}</Text>{note ? <Text style={{ fontSize: vfs(10), color: CC.teal }}>{note}</Text> : null}</Pressable>;
 }
 

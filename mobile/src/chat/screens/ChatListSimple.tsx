@@ -120,7 +120,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
           <CRow icon="folder" title={kept.length ? `${$t(K + 'archived', 'Archived')} · ${kept.length}` : $t(K + 'archived', 'Archived')} onPress={() => { setMore(false); setView('archived'); }} />
         </CCard> : null}
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text accessibilityRole="alert" style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text>
-          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
+          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? $t('app.chat.screens.ChatListSimple.couldn_t_load_chats', 'Couldn’t load chats') }))} /></View> : null}
         {top ? <TalkFaces rows={top.faces} marked={marked} onOpen={open} onHold={setMenu} onAdd={write} /> : null}
         {!back && !q && asks.length ? <CCard style={{ marginBottom: S.md, paddingVertical: S.xs }}><CRow icon="shield" title={asksName} sub={own ? (asks.length === 1 ? $t('app.components.OwnLook.one_hello', '1 person wants to talk') : $t('app.components.OwnLook.n_hello', '{n} people want to talk').replace('{n}', String(asks.length))) : asks.slice(0, 2).map(c => c.title).join(', ')} onPress={() => setView('requests')}
           right={<Text style={{ fontWeight: '700', color: CC.ink }}>{asks.length}</Text>} /></CCard> : null}

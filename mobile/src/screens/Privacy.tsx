@@ -51,9 +51,9 @@ export function DeleteAccount({ navigation }: any) {
   // The server may not let people delete it themselves (admin switch, staff accounts): then the LoopVib team does it.
   const requestDeletion = () => {
     if (busy || !confirmsHandle(confirm, handle)) return;
-    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the LoopVib team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
+    setBusy(true); call('POST', '/privacy/deletion').then(() => { show($t('app.screens.Privacy.deletion_request_sent_to_the_l', 'Deletion request sent to the LoopVib team')); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
   };
-  const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show('Deletion cancelled — welcome back'); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show($t('app.screens.Privacy.deletion_cancelled_welcome_bac', 'Deletion cancelled — welcome back')); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
