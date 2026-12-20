@@ -228,7 +228,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState(''); const mf = useMojiField(cm, setCm);
   const mv = useMediaViewer('glow'); const nv = useViewer(); const nvOn = useViewerOn(); const slide = React.useRef(0); const playHere = active && !mv.isOpen && !nv.isOpen;
-  const openAuthor = () => p.by === 'me' ? navigation.navigate('Main', { screen: tabAlias('Profile') }) : navigation.navigate('CreatorProfile', { id: p.by });
+  const openAuthor = () => { if (p.by !== 'me') return navigation.navigate('CreatorProfile', { id: p.by }); const names: string[] = navigation.getState?.()?.routeNames ?? []; const a = tabAlias('Profile'); navigation.navigate('Main', { screen: names.length && !names.includes(a) ? 'Profile' : a }); };   // vl2 20 Dec: a renamed tab missing from the simple bar made the tap dead
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
   // Inline feedback for Pin / poll vote (failures are surfaced, not swallowed); a pending vote blocks double taps.

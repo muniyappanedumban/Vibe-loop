@@ -79,7 +79,7 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */
 export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(0.55)).current;
-  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm]);
+  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })]), { iterations: 8 }); loop.start(); return () => loop.stop(); }, [rm]);   // owner 20 Dec: a few beats, never endless (battery, and the phone can rest)
   return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
 }
 /** A card-shaped skeleton for feeds and lists. */
@@ -96,7 +96,7 @@ export function SkeletonCard({ media = true }: { media?: boolean }) {
 /** Gentle repeating pulse (e.g. an unseen story ring). */
 export function Pulse({ children, active = true, style }: { children: React.ReactNode; active?: boolean; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(1)).current;
-  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm, active]);
+  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })]), { iterations: 3 }); loop.start(); return () => loop.stop(); }, [rm, active]);
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 
@@ -188,7 +188,7 @@ export function Fx({ on, kind, trigger, loop, changesOnly = false, children, sty
     v.setValue(0);
     const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: ms.speed, bounciness: kind === 'stamp' ? Math.min(6, ms.bounce) : ms.bounce })
       : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : ms.ms ?? DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
-    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
+    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })]), { iterations: 3 }); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
   // Same element type when off: switching View ↔ Animated.View would unmount the children (videos restart, inputs lose focus).
