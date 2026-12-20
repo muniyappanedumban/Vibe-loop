@@ -15,7 +15,7 @@ export function Recall({ navigation }: any) {
   const load = () => { if (!online()) return setErr('Sign in to see what you viewed.'); setErr(null); call<any[]>('GET', '/me/recently-viewed').then(setRows).catch(e => setErr(e.message)); };
   usePulled(() => load());
   useEffect(load, []);
-  const clear = () => call('DELETE', '/me/recently-viewed').then(() => { setRows([]); show('Cleared'); }).catch(e => show(e.message, 'err'));
+  const clear = () => call('DELETE', '/me/recently-viewed').then(() => { setRows([]); show($t('app.screens.Recall.cleared', 'Cleared')); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Recall.recall", "Recall")} sub={$t("app.screens.Recall.drops_you_viewed_recently_only_you_see_t", "Drops you viewed recently · only you see this")} />

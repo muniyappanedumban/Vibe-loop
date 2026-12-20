@@ -77,9 +77,9 @@ export function SignInLegacy({ navigation, route }: any) {
 
   const send = async () => {
     sess.setApiUrl(url);
-    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
-    if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
-    else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
+    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show($t('app.screens.SignIn.add_your_display_name', 'Add your display name'), 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show($t('app.screens.SignIn.add_an_email_for_codes_recover', 'Add an email for codes & recovery'), 'err'); }
+    if (tab === 'up' && !validPhone(phone)) return show($t('app.screens.SignIn.add_your_10_digit_mobile_numbe', 'Add your 10-digit mobile number'), 'err');
+    else if (tab === 'in' && ident.trim().length < 3) return show($t('app.screens.SignIn.enter_your_phone_number_email_', 'Enter your phone number, email or @ID'), 'err');
     setBusy(true); setRefused(null);
     try {
       if (tab === 'up') {
@@ -114,7 +114,7 @@ export function SignInLegacy({ navigation, route }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { if (!in_) setBusy(false); }
   };
   const resend2 = async (ch: 'email' | 'sms') => {
-    try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show('New code sent'); }
+    try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show($t('app.screens.SignIn.new_code_sent', 'New code sent')); }
     catch (e: any) { show(e.message, 'err'); if (e?.retryAfter) ch === 'sms' ? setPWait(e.retryAfter) : setEWait(e.retryAfter); }
   };
   // Only accounts that have a password (there is no way to set one in the app); two-factor is still asked
@@ -137,7 +137,7 @@ export function SignInLegacy({ navigation, route }: any) {
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setDCode(''); } finally { setBusy(false); }
   };
   const startApprove = async () => {
-    if (dHandle.trim().length < 2) return show('Enter your @ID', 'err');
+    if (dHandle.trim().length < 2) return show($t('app.screens.SignIn.enter_your_id', 'Enter your @ID'), 'err');
     setBusy(true);
     try { const a = await startDeviceApprove(dHandle.startsWith('@') ? dHandle : '@' + dHandle); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending' }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
@@ -166,7 +166,7 @@ export function SignInLegacy({ navigation, route }: any) {
     navigation.reset({ index: routes.length - 1, routes });
   };
   const verify2 = async () => {
-    const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show('Enter the 6-digit code or a recovery code', 'err');
+    const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show($t('app.screens.SignIn.enter_the_6_digit_code_or_a_re', 'Enter the 6-digit code or a recovery code'), 'err');
     setBusy(true);
     try { await verifyMfa(mfaTicket, c); goHome(); }
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setMfaCode(''); if (e instanceof ApiError && e.status === 401) setStep('id'); } finally { setBusy(false); }
