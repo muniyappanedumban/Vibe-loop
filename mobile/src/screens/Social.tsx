@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../theme/tokens';
+import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { TourSpot } from '../components/Tour';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { SideTiles } from '../components/SideTiles';
@@ -302,8 +302,8 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Text style={T.small} numberOfLines={2}>{(p as any).sponsored ? `${(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')} · ` : ''}{p.audience === 'chosen' ? `${$t("app.screens.Studio.chosen", "Chosen people")} · ` : ''}{p.place ? `${p.place} · ` : ''}{ago(p.at)}{mediaUpdatedLabel((p as any).canvas) ? ` · ${$t("app.r187.media_updated", "Media updated")}` : ''}{p.mood ? ` · ${moodLabel(moods, p.mood)}` : ''}{p.aiMade ? ` · ${$t("app.screens.Social.ai_made", "Made with AI")}` : ''}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
-        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
-        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.post_options", "Post options")}><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><MarkOr id="VL_SOCIAL_MORE" size={20}><Icon name="more" size={20} color={C.inkSoft} /></MarkOr></Fx></Pressable>
+        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")} style={TAP44}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
+        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.post_options", "Post options")} style={TAP44}><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><MarkOr id="VL_SOCIAL_MORE" size={20}><Icon name="more" size={20} color={C.inkSoft} /></MarkOr></Fx></Pressable>
       </View>
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
@@ -417,7 +417,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {p.sound && !hides('sound') ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'chosen' ? <Tag label={$t("app.screens.Social.chosen_people", "CHOSEN PEOPLE")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
           {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color={noGreen('#0D795C')} bg={noGreenSoft(C.mintSoft)} /> : null}
-          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
+          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link" style={TAP44}><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
         </View>) : null}
       <PlaceStrip p={p} navigation={navigation} />
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
@@ -430,7 +430,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
         <TextInput keyboardAppearance={keyboardLook('social')} value={toBox(cm)} onChangeText={v => setCm(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor={C.inkSoft} style={s.cIn} />
         <MojiKeyButton f={mf} />
-        <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")} style={TAP44}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
       <MojiKeyboard f={mf} /></>}
     </Card>

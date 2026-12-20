@@ -1,4 +1,4 @@
-import { vfs, vsp } from '../theme/tokens';
+import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
@@ -62,7 +62,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const sh = useScrollHost(extra);
   const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
-  const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
+  const inner = <View ref={sh.inner} collapsable={false} style={[sky && { width: '100%', maxWidth: 640, alignSelf: 'center' }, { paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: inTabs ? Math.max(bottom, 58 + Math.max(ins.bottom, 14) + 28) : bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, sky ? { width: '100%', maxWidth: 720, alignSelf: 'center' } : null, style]}>{children}</View>;   /* R190: Skyline pages keep a readable width on tablets */
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
@@ -266,7 +266,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
     <View style={{ marginTop: sky.space.xxl }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: sky.space.md, marginBottom: sky.space.md }}>
         <Text style={[sky.type.h3, { flex: 1, color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }]}>{typeof title === "string" ? lexText(title) : title}</Text>
-        {action ? <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{action}</Text></Pressable> : null}
+        {action ? <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={TAP44}><Text style={[sky.type.label, { color: sky.c.accent, fontWeight: '700', fontFamily: sky.font.body }]}>{action}</Text></Pressable> : null}
       </View>
       {children}
     </View>
@@ -275,7 +275,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
         <Text style={[T.h3, { flex: 1 }]}>{typeof title === "string" ? lexText(title) : title}</Text>
-        {action ? <Pressable accessibilityRole="button" onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(13) }}>{action}</Text></Pressable> : null}
+        {action ? <Pressable accessibilityRole="button" onPress={onAction} style={TAP44}><Text style={{ color: C.violet, fontWeight: '700', fontSize: vfs(13) }}>{action}</Text></Pressable> : null}
       </View>
       {children}
     </View>
