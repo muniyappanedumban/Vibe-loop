@@ -10,6 +10,8 @@ import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
 import { postOnce } from '../lib/postOnce';
+import { useAltOn } from '../components/AltTexts';
+import { ALT_MAX } from '../lib/imageAlt';
 
 const MAX = 40;  // backend sticker value limit
 const COLORS = ['#FFFFFF', '#FFE14D', '#7CF5C8'];
@@ -17,6 +19,7 @@ const COLORS = ['#FFFFFF', '#FFE14D', '#7CF5C8'];
 export function MemeMaker({ navigation }: any) {
   const [photo, setPhoto] = useState<{ uri: string; mime: string; name: string; w: number; h: number } | null>(null);
   const [top, setTop] = useState(''); const [bottom, setBottom] = useState(''); const [color, setColor] = useState(COLORS[0]);
+  const altOn = useAltOn(); const [alt, setAlt] = useState('');
   const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const stickers: CanvasSticker[] = [
     ...(top.trim() ? [{ kind: 'text' as const, value: top.trim().toUpperCase(), x: 0.5, y: 0.09, scale: 1.3, color }] : []),
@@ -27,7 +30,7 @@ export function MemeMaker({ navigation }: any) {
     if (!photo) return; setBusy(true);
     try {
       const up = await uploadMedia(photo.uri, photo.mime, photo.name);
-      await postOnce({ kind: 'photo', text: [top, bottom].filter(x => x.trim()).join(' / ').slice(0, 200), mediaUrl: up.url, mood: 'Funny', interest: 'Comedy' }, `meme ${photo.uri} ${top} ${bottom}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
+      await postOnce({ kind: 'photo', text: [top, bottom].filter(x => x.trim()).join(' / ').slice(0, 200), mediaUrl: up.url, ...(altOn && alt.trim() ? { media: [{ url: up.url, alt: alt.trim() }] } : {}), mood: 'Funny', interest: 'Comedy' }, `meme ${photo.uri} ${top} ${bottom}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
       show('Meme posted'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
@@ -43,6 +46,7 @@ export function MemeMaker({ navigation }: any) {
       <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.when_the_chai_is_just_right", "WHEN THE CHAI IS JUST RIGHT")} />
       <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.and_the_biscuit_doesn_t_break", "AND THE BISCUIT DOESN'T BREAK")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>
+      {photo && altOn ? <Field label={$t("app.components.AltTexts.add", "Describe your pictures")} value={alt} onChangeText={setAlt} maxLength={ALT_MAX} multiline placeholder={$t("app.components.AltTexts.why", "Optional. People who use a screen reader hear this.")} /> : null}
       <Btn title={busy ? 'Posting…' : 'Post meme'} icon="send" disabled={busy || !photo || !online() || (!top.trim() && !bottom.trim())} onPress={post} />
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.MemeMaker.use_your_own_photos_memes_of_real_people", "Use your own photos. Memes of real people need their consent; film stills and other apps' content aren't allowed.")}</Text>
     </Screen>{toast}</View>
