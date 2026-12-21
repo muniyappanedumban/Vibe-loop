@@ -101,6 +101,10 @@ async function withSealedSender(convId: string) {
   useChat.setState(s => { const have = new Set((s.msgs[convId] ?? []).map(m => m.id)); const add = rows.filter(r => !have.has(r.id)); return add.length ? { msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []), ...add].sort((a, b) => a.at - b.at) } } : {}; });
   decryptAll(convId, rows);
 }
+// owner 22 Dec, speed: a text shows at once with a "sending" tick (pending); the list refresh after the send replaces it with the stored copy (same id)
+const draftMsg = (convId: string, mid: string, b: { text: string; kind?: string; sendAt?: number; replyTo?: string }) => { if ((b.kind && b.kind !== 'text') || b.sendAt) return;
+  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []).filter(m => m.id !== mid), { id: mid, convId, from: 'me', text: b.text, kind: 'text', at: Date.now(), pending: true, replyTo: b.replyTo } as any] } })); };
+const undraftMsg = (convId: string, mid?: string) => { if (mid) useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).filter(m => !(m.id === mid && m.pending)) } })); };
 const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
 export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;
 const set = useChat.setState; const get = useChat.getState;
@@ -218,8 +222,9 @@ export const chat = {
     if (ahead.some(i => i.body.text === body.text && Date.now() - i.at < TAP_MS)) return;   // a double tap
     if (!file && !ahead.length) {
       const { sendAt: _at, ...words } = body;
-      try { await once(sendKey(convId, words), mid => call('POST', `/conv/${convId}/messages`, { ...body, id: mid }), () => afterSend(convId)); return; }
-      catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } id = e.sendId ?? id; }   // queued under the id that may already have arrived
+      let sent: string | undefined;
+      try { await once(sendKey(convId, words), mid => { sent = mid; draftMsg(convId, mid, body); return call('POST', `/conv/${convId}/messages`, { ...body, id: mid }); }, async () => { afterSend(convId).catch(() => {}); }); return; }
+      catch (e: any) { undraftMsg(convId, sent); if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } id = e.sendId ?? id; }   // queued under the id that may already have arrived
     }
     const full = { ...body, id };
     enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
