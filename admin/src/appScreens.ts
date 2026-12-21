@@ -50,7 +50,7 @@ export const APP_SCREENS: string[] = [
   'LoopSession', 'LoopSessions', 'LoopTools', 'Loops', 'LostFoundBoard', 'LoveTrail', 'LunchWeek', 'Main', 'MakeCamera', 'MakerLink',
   'Marketplace', 'Me', 'MeSection', 'MediaKit', 'MediaLibrary', 'Meeting', 'MeetingNew', 'MeetingNotes', 'MeetingView', 'Meetings',
   'MeetupBoard', 'Memberships', 'MemeMaker', 'Memory', 'MemoryJar', 'MemoryLane', 'MentorMatch', 'MentorNotes', 'MessagePlans',
-  'MicroChallenge', 'MicroChallenges', 'MoneyBill', 'MoneyBillEdit', 'MoneyBillLook', 'MoneyBills', 'MoneyBook', 'MoneyPeople',
+  'MicroChallenge', 'MicroChallenges', 'MoneyBill', 'MoneyBillEdit', 'MoneyBillLook', 'MoneyBills', 'MyWallet', 'MoneyBook', 'MoneyPeople',
   'MoneySetup', 'MoodDrop', 'MoodSettings', 'MoodWeather', 'MoodboardPins', 'MostLists', 'Motion', 'MoveChats', 'MyAccess', 'MyAlgorithm',
   'MyApplications', 'MyBills', 'MyCode', 'MyData', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayBrief', 'MyDayCalendar',
   'MyDayEnergy', 'MyDayFood', 'MyDayFriend', 'MyDayHabits', 'MyDayHead', 'MyDayJars', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick',

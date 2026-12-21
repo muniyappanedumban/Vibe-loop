@@ -113,7 +113,7 @@ def counter_qr(sid: str, amount: int = Query(ge=100, le=10_000_000), u: M.User =
     _on(db, u, "counterQr")
     from urllib.parse import quote
     from . import pay_direct, models_shop as S
-    s = db.get(S.ShopStore, sid)
+    s = db.scalar(select(S.ShopStore).where(S.ShopStore.owner_id == u.id).order_by(S.ShopStore.id).limit(1)) if sid == "mine" else db.get(S.ShopStore, sid)
     if not s or s.owner_id != u.id: raise HTTPException(404, "No such store")
     vpa = pay_direct.seller_vpa(db, s)
     if not vpa: raise HTTPException(409, "Add the store's UPI ID first")

@@ -154,6 +154,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'MoneySetup', folder: '64y-money-setup' },
   { name: 'MoneyPeople', folder: '64y-money-people' },
   { name: 'MoneyBills', folder: '64y-money-bills' },
+  { name: 'MyWallet', folder: '64y-my-wallet' },
   { name: 'MoneyBill', folder: '64y-money-bill' },
   { name: 'MoneyBillEdit', folder: '64y-money-bill-edit' },
   { name: 'MoneyBillLook', folder: '64y-money-bill-look' },
