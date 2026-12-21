@@ -44,6 +44,9 @@ def _kv(db: Session, ns: str, key: str):
 # ---------------- pieces the existing pages call (each returns "" while its switch is off)
 def chapters(db: Session, p: M.Post) -> str:
     rows = [(int(c.get("at") or 0), str(c.get("title") or "")[:60]) for c in ((p.edit or {}).get("chapters") or []) if isinstance(c, dict) and c.get("title")]
+    if not rows and on(db, "studioChapters"):      # vl2's Creator Studio chapters (studio_chapters.py, KV "chapters"; its switch too)
+        r = db.get(M.KV, ("chapters", p.id))
+        rows = [(int(c.get("at") or 0), str(c.get("name") or "")[:60]) for c in (((r.value if r else None) or {}).get("items") or []) if isinstance(c, dict) and c.get("name")]
     if not rows or not on(db, "siteChapters"): return ""
     t = lambda s: f"{s // 60}:{s % 60:02d}"      # noqa: E731
     return '<nav class="vs-chap" aria-label="Chapters">' + "".join(f'<button type="button" data-at="{a}"><b>{t(a)}</b> {E(n)}</button>' for a, n in sorted(rows)) + "</nav>"
