@@ -1,3 +1,4 @@
+import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { TourSpot } from '../components/Tour';
 import { payTitle, usePayShown } from '../lib/payShown';
@@ -493,6 +494,7 @@ function Placed({ near, id, children }: { near: ReturnType<typeof nearScreen>; i
 export function Home({ navigation }: any) {
   const winW = useWindowDimensions().width;
   useLiveSync();
+  bootMark('homeRender'); if (useSocial.getState().posts.length) bootMark('feedPosts');
   const stPosts = useSocial(x => x.posts), stFollowing = useSocial(x => x.following), stBlocked = useSocial(x => x.blocked); const st = React.useMemo(() => ({ posts: stPosts, following: stFollowing, blocked: stBlocked }), [stPosts, stFollowing, stBlocked]);   // speed: Home redraws only for posts, follows and blocks, not every like or view
   const tr = useT(); const simple = useSimple();   // simple mode: stories and posts, nothing else; the rest is in Profile > Tools
   const own = useOwn();   // LoopVib names and places (OFF): greeting, story tiles, catch me up, one large picture and two beside it

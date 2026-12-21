@@ -287,6 +287,7 @@ export const STACK_SCREENS = Object.keys(STACK);
 startParity(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
+import { bootMark } from './src/lib/bootMarks';
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 // RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
 setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
@@ -346,6 +347,7 @@ const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', Cha
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  bootMark('appRender');
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
