@@ -4586,5 +4586,8 @@
   "myDayStudy": {"name": "Study planner to the exam", "line": "My Day: study planner to the exam. Off as shipped."},
   "myDayBudget": {"name": "Spend limit for today", "line": "My Day: spend limit for today. Off as shipped."},
   "myDayWeekend": {"name": "Weekend planner", "line": "My Day: weekend planner. Off as shipped."},
-  "myDayCommute": {"name": "Leave-by time", "line": "My Day: leave-by time. Off as shipped."}
+  "myDayCommute": {"name": "Leave-by time", "line": "My Day: leave-by time. Off as shipped."},
+  "contentKeywords": {"name": "Keywords for each public post", "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."},
+  "keywordSuggest": {"name": "Keyword and title help before posting", "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."},
+  "keywordSignal": {"name": "Keywords as a search and feed signal", "line": "Search and the feed may use how well a post's keywords match. Off as shipped."}
 }
