@@ -18280,5 +18280,18 @@
   "app.chat.MsgExtras.open_file": "Open file?",
   "app.chat.MsgExtras.open": "Open",
   "app.chat.MsgExtras.raji_says": "RAJI Shield",
-  "app.chat.screens.Chats.likely_spam": "Likely spam"
+  "app.chat.screens.Chats.likely_spam": "Likely spam",
+  "app.chat.NextParts.happy": "Happy {name}!",
+  "app.chat.NextParts.coming": "Coming up",
+  "app.chat.NextParts.exam": "Exam weeks in your state until {d}. Good luck!",
+  "app.chat.NextParts.no_fest": "Hide festivals",
+  "app.chat.NextParts.no_exam": "Not for me",
+  "app.chat.NextParts.not_saved": "Not saved. Try again.",
+  "app.chat.NextParts.mark": "Mark as family",
+  "app.chat.NextParts.family": "Family check-in",
+  "app.chat.NextParts.q_home": "Home",
+  "app.chat.NextParts.q_school": "At school",
+  "app.chat.NextParts.q_work": "At work",
+  "app.chat.NextParts.q_safe": "Safe",
+  "app.chat.NextParts.q_late": "Running late"
 }
