@@ -4651,6 +4651,18 @@
     "line": "Shop team gives deliveries to the nearest free driver, moves a job before pickup and sends one store's orders together.",
     "name": "Shop: Dispatch desk"
   },
+  "travelPhrases": {
+    "name": "Language card",
+    "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."
+  },
+  "travelGems": {
+    "name": "Hidden gems",
+    "line": "Good places near you that few people have saved yet, from our own map."
+  },
+  "travelReelPlan": {
+    "name": "Plan from a post",
+    "line": "The places named in a post become stops of your trip. Only our own map is read."
+  },
   "travelTickets": {
     "name": "My tickets",
     "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
@@ -5422,6 +5434,14 @@
     "name": "People's map marks",
     "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny.",
     "ready": false
+  },
+  "groupsNearMe": {
+    "name": "Groups near me",
+    "line": "A public group can name its state and city, and people can find groups of their own place."
+  },
+  "routeStoryVideo": {
+    "name": "Trip story video",
+    "line": "Save a trip story as a short video file. Our server draws it from your own posts; nothing is paid."
   },
   "routeStory": {
     "name": "Trip story maker",

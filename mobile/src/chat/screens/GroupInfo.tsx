@@ -38,6 +38,7 @@ type G = { id: string; title: string; members: Member[]; memberCount?: number; m
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
+  const nearOn = useConfig(x => (x.cfg.features as any)?.groupsNearMe === true); const [pst, setPst] = useState(''); const [pcity, setPcity] = useState('');   // groups near me (21 Dec, OFF)
   const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);
   const kindsOn = useConfig(x => (x.cfg.features as any).groupKinds === true);
   const hypeOn = useConfig(x => (x.cfg.features as any).hypeCircle === true && (x.cfg.features as any).post2chat === true);   // L731 Hype Circle (OFF)
@@ -96,6 +97,8 @@ function GroupInfoScreen({ navigation, route }: any) {
             {pubOn ? <CChip label={LABEL_GROUP} active={g.visibility === 'public'} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: g.category ?? 'other' }), 'Anyone can find it now')} /> : null}
           </View>
           {g.visibility === 'public' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={g.category === c} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: c }))} />)}</View> : null}
+          {g.visibility === 'public' && nearOn ? <View><CInput label={$t('app.chat.screens.GroupInfo.state', 'State code (e.g. TN)')} value={pst} onChangeText={setPst} maxLength={2} /><CInput label={$t('app.chat.screens.GroupInfo.city', 'City')} value={pcity} onChangeText={setPcity} maxLength={40} />
+            <CBtn small title={$t('app.chat.screens.GroupInfo.save_place', 'Save the place')} disabled={busy || pst.trim().length !== 2} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: g.category, state: pst.trim(), ...(pcity.trim() ? { city: pcity.trim() } : {}) }))} /></View> : null}
         </View> : null}
       </CCard> : g.purpose || g.rules ? <CCard style={{ marginBottom: 10 }}>{g.purpose ? <Text style={ct.small}>{g.purpose}</Text> : null}{g.rules ? <><Text style={[ct.h3, { marginTop: 6 }]}>{$t("app.chat.screens.GroupInfo.house_rules", "House rules")}</Text><Text style={ct.small}>{g.rules}</Text></> : null}</CCard> : null}
       {!admin && teamOn && g.onlyAdminsMedia ? <Text style={[ct.small, { marginBottom: 10 }]}>{$t("app.chat.screens.GroupInfo.captains_share_media", "Only captains can share photos and videos here.")}</Text> : null}

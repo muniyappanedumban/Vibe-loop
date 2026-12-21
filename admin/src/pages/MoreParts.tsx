@@ -50,3 +50,20 @@ export function HelperSkillsSeen() {
     {msg ? <p role="status">{msg}</p> : null}
   </Card>;
 }
+
+// Language card (travelPhrases, OFF): staff type a state's everyday words; one a line: English | local words | how to say it.
+export function TravelPhrases() {
+  const { Card } = KIT; const [state, setState] = useState(''), [text, setText] = useState(''), [msg, setMsg] = useState<string | null>(null);
+  const path = () => `/admin/travel/phrases/${encodeURIComponent(state.trim())}`;
+  const load = async () => { try { const r = await api<{ phrases: { en: string; local: string; say: string }[] }>(path()); setText(r.phrases.map(p => `${p.en} | ${p.local} | ${p.say}`).join('\n')); setMsg(null); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => {
+    const phrases = text.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0] && x[1]).map(([en, local, say = '']) => ({ en: en.slice(0, 80), local: local.slice(0, 120), say: say.slice(0, 120) }));
+    try { await api(path(), { method: 'PUT', body: { phrases } }); setMsg(`Saved successfully: ${phrases.length} lines.`); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); }
+  };
+  return <Card title="Language card (travel)">
+    <p className="muted">One line each: English | local words | how to say it. People see these only when “Language card” is on.</p>
+    <input aria-label="State" placeholder="Tamil Nadu" value={state} onChange={e => setState(e.target.value)} /> <button disabled={!state.trim()} onClick={load}>Load</button>
+    <textarea aria-label="Phrases" rows={8} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} />
+    <button disabled={!state.trim()} onClick={save}>Save</button>{msg ? <p className="muted">{msg}</p> : null}
+  </Card>;
+}

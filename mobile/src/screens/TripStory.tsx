@@ -5,7 +5,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { call } from '../lib/api';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { saveFile } from '../lib/savePng';
 import { mediaUri } from '../lib/mediaUri';
 import { useReduceMotion } from '../lib/motion';
 import { T } from '../theme/tokens';
@@ -106,6 +107,10 @@ export function TripStory({ navigation, route }: any) {
   const up = (i: number) => { if (!i) return; const o = [...order]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setOrder(o); load(o); };
   const post = () => { setBusy(true); call<{ id: string }>('POST', '/me/route-story', body()).then(r => { show($t('app.screens.TripStory.posted', 'Your trip story is posted')); navigation.navigate('PostDetail', { id: r.id }); })
     .catch(e => show(e?.message ?? 'Not posted', 'err')).finally(() => setBusy(false)); };
+  // Trip story as a video file (routeStoryVideo, OFF): our server draws it from the person's own posts and gives back an mp4 to keep.
+  const video = useSwitch('routeStoryVideo');
+  const saveVideo = () => { setBusy(true); call<{ mp4: string; left: number }>('POST', '/me/route-story/video', body(), 240000).then(async r => { if (await saveFile(r.mp4, 'trip-story', 'mp4', 'video/mp4')) show($t('app.screens.TripStory.saved', 'Video saved')); })
+    .catch(e => show(e?.message ?? 'The video was not made', 'err')).finally(() => setBusy(false)); };
   return (
     <Screen><Header title={$t('app.screens.TripStory.title', 'Trip story')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
@@ -120,6 +125,7 @@ export function TripStory({ navigation, route }: any) {
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.hide', 'Leave this stop out')} onPress={() => drop(s.id)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><Icon name="close" size={20} /></Pressable>
         </View>)}
         {ts ? <Btn title={$t('app.screens.TripStory.post', 'Post trip story')} icon="send" disabled={busy} onPress={post} /> : null}
+        {ts && video ? <Btn kind="ghost" title={$t('app.screens.TripStory.video', 'Save as video')} icon="download" disabled={busy} onPress={saveVideo} /> : null}
       </ScrollView>{toast}
     </Screen>
   );

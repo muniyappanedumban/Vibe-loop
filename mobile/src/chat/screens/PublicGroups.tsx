@@ -13,15 +13,17 @@ type Item = { id: string; title: string; purpose?: string; category?: string; si
 export function PublicGroups({ navigation }: any) {
   const on = useConfig(x => publicGroupsOn(x.cfg.features)); const { toast, show } = useCToast();
   const [q, setQ] = useState(''); const [cat, setCat] = useState<string | null>(null); const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<string | null>(null); const [asked, setAsked] = useState<string[]>([]);
-  const load = (before?: string | null) => call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)
+  const near = useConfig(x => (x.cfg.features as any)?.groupsNearMe === true); const [st, setSt] = useState(''); const [city, setCity] = useState('');   // groups near me (21 Dec, OFF)
+  const load = (before?: string | null) => call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${near && st.trim().length === 2 ? `&state=${st.trim()}` : ''}${near && city.trim() ? `&city=${encodeURIComponent(city.trim())}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)
     .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? $t('app.chat.screens.PublicGroups.could_not_load', 'Could not load'), true));
   usePulled(() => { if (on) load(); });
-  useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat]);
+  useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat, st, city]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by LoopVib.")}</Text></CScreen>;
   const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show($t('app.chat.screens.PublicGroups.asked_the_admins_to_let_you_in', 'Asked the admins to let you in')); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? $t('app.chat.screens.PublicGroups.could_not_join', 'Could not join'), true));
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />
     <CInput label={$t("app.chat.screens.PublicGroups.search", "Search")} value={q} onChangeText={setQ} placeholder={$t("app.chat.screens.PublicGroups.name_or_what_it_s_about", "Name or what it's about")} maxLength={60} />
+    {near ? <View style={{ flexDirection: 'row', gap: 6 }}><View style={{ width: 90 }}><CInput label={$t("app.chat.screens.PublicGroups.state", "State")} value={st} onChangeText={setSt} placeholder="TN" maxLength={2} /></View><View style={{ flex: 1 }}><CInput label={$t("app.chat.screens.PublicGroups.city", "City")} value={city} onChangeText={setCity} maxLength={40} /></View></View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
       <CChip label={$t("app.chat.screens.PublicGroups.all", "All")} active={!cat} onPress={() => setCat(null)} />{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
     </View>
