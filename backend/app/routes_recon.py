@@ -442,6 +442,10 @@ def recon_loop(stop: threading.Event, every_sec: int = 600):
             deferral.release_due(db); db.commit()  # LS-5: earn subscription revenue day by day
         except Exception: log.exception("deferred revenue release failed"); db.rollback()
         try:
+            from . import affiliate_payout
+            affiliate_payout.settle_job(db)  # vl5: affiliate commissions, only while features.affiliatePayout is on
+        except Exception: log.exception("affiliate settle failed"); db.rollback()
+        try:
             from . import settlements
             if _settle_due(db): settlements.sync(db); db.commit()  # LS-7: gateway settlements, once a day
         except Exception: log.exception("gateway settlements failed"); db.rollback()
