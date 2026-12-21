@@ -36,3 +36,12 @@ def test_specific_rule_discount_and_locked_price(client, admin, riya, monkeypatc
     assert b"usr_riya" not in client.get("/admin/leads/revenue?fmt=csv", headers=admin).content
     monkeypatch.setitem(BASE["features"], "leadPriceRules", False)
     assert client.get(f"/admin/leads/price-quote/{f['id']}", headers=admin).json()["pricePaise"] == 500   # switch off: one price
+
+
+def test_my_purchases_and_raji_summary(client, admin, riya):
+    assert client.get("/me/leads/purchases", headers=riya).status_code == 404           # billing off: hidden
+    aid = advertiser(5000); f, code = setup(client, admin, riya); billing(client, admin, price=500)
+    assert answer(client, code["web"], 1).json()["submitted"]
+    r = client.get("/me/leads/purchases", headers=riya).json()
+    assert r["items"][0]["kind"] == "lead" and r["items"][0]["amount"] == -500 and r["items"][0]["formId"] == f["id"]
+    assert r["summary"]["leads"] == 1 and r["summary"]["spentPaise"] == 500
