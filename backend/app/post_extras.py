@@ -37,6 +37,7 @@ def shown(db: Session, me: M.User | None, p: M.Post, x: dict | None) -> dict:
         out["captionLangs"] = sorted(x["captions"])
     if x.get("layout") == "beforeAfter" and _on(db, me, "beforeAfter") and len(p.media or []) == 2: out["layout"] = "beforeAfter"
     if x.get("frame") and _on(db, me, "festivalFrame"): out["frame"] = x["frame"]
+    if x.get("place") and _on(db, me, "placeCard"): out["place"] = x["place"]      # vl5 profile_post_more.put_place
     return out
 
 def festival_now(db: Session, u: M.User) -> dict | None:

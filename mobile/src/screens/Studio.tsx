@@ -64,6 +64,7 @@ import { MoodPick } from '../components/MoodPick';
 import { useMoods } from '../lib/useMoods';
 import { moodFor } from '../lib/moodList';
 import { AltTexts, useAltOn } from '../components/AltTexts';
+import { DraftTools } from '../components/ProfilePostMore';
 import { anyAlt, moved, newMedia, type Alts } from '../lib/imageAlt';
 import { EditedMedia } from '../components/EditedMedia';
 import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationPicker';
@@ -485,6 +486,7 @@ export function NewPost({ navigation, route }: any) {
               </View> : null}
               {frame ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><DualPhoto labels={nowThenOn && frame !== 'corner' ? [ntA, ntB] : null} layout={frame} items={tray.items.map(x => ({ url: x.file.uri }))} lens={drawn} place={place} hue={hue} photos={darkroomOn ? tray.apiEdits() : null} h={330} /></View> : null}</View> : null}
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
+            {mode === 'post' ? <DraftTools text={text} media={tray.items.length} alts={Object.values(alts ?? {}).map(String)} show={show} /> : null}
             <MovingChoice file={first?.file} onChange={m => first && tray.replace(first.id, { ...first.file, moving: m })} />
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && audience !== 'chosen' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice story live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}

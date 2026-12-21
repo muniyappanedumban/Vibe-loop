@@ -4091,6 +4091,34 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
+  "introVideo": {
+    "name": "Profile: hello video",
+    "line": "A short hello video at the top of a profile, uploaded in LoopVib."
+  },
+  "guestbook": {
+    "name": "Profile: guestbook",
+    "line": "Visitors leave a one-line note; the owner approves each before anyone sees it."
+  },
+  "pinnedQ": {
+    "name": "Profile: pinned question",
+    "line": "A question at the top of a profile; followers answer and the owner can hide answers."
+  },
+  "verifiedPlace": {
+    "name": "Profile: checked place badge",
+    "line": "A business profile shows a badge when its map place claim was checked."
+  },
+  "crowdVote": {
+    "name": "Posting: let followers choose",
+    "line": "Followers vote between two drafts for a day; only the author sees the result."
+  },
+  "draftCheck": {
+    "name": "Posting: draft tips",
+    "line": "Plain tips on a draft before posting, like a missing photo description. Never stops a post."
+  },
+  "placeCard": {
+    "name": "Posting: place card",
+    "line": "A post shows a card of a VibeMap place the author picked."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."

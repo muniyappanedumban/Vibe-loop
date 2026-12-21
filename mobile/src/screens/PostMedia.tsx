@@ -1,4 +1,5 @@
 import { PostExtras } from '../components/PostExtras';
+import { PlaceCardPick } from '../components/ProfilePostMore';
 import { vfs, vsp } from '../theme/tokens';
 import { useSession } from '../lib/api';
 import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
@@ -341,6 +342,7 @@ export function EditPost({ navigation, route }: any) {
             </View>
           </Card> : null}
           <PostExtras post={p} />
+          <PlaceCardPick post={p} show={show} />
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
         </>)}
       </Screen>
