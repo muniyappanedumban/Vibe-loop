@@ -19,8 +19,9 @@ import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { MoneyHead, moneyPage, useMoneyTab } from '../components/MoneyTabs';
 import { call, online } from '../lib/api';
 import { AccountAccess } from '../components/AccountAccess';
+import { CancelPay, DirectPay, PayProblem, type Direct } from '../components/DirectPay';
 
-type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
+type Order = { direct?: Direct; canCancel?: boolean; id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string; /** the page of the same order, and who still has to say yes */ open?: { route: string; params: Record<string, string>; waits: 'store' | 'driver' | 'helper' | 'creator' | null } | null };
 
@@ -96,6 +97,7 @@ export function PaymentResult({ route, navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Payments.payment", "Payment")} />
       {toast}
+      {o.direct ? <DirectPay orderId={id} d={o.direct} onDone={load} show={show} /> : null}
       <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24) }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
@@ -132,6 +134,7 @@ export function PaymentResult({ route, navigation }: any) {
         <Row icon="chat" title={$t('app.screens.Payments.write_us', 'Write to our team')} sub={$t('app.screens.Payments.write_us_sub', 'A person answers here in the app')} onPress={() => navigation.navigate('ContactSupport', { subject: `${$t('app.screens.Payments.payment', 'Payment')} ${o.id}` })} />
         <Row icon="send" title={$t("app.screens.Payments.help_with_this_payment", "Help with this payment")} sub={o.support ?? $t('app.screens.Payments.email_support', 'Email support')} onPress={() => Linking.openURL(`mailto:${o.support ?? 'support@dendo.store'}?subject=${encodeURIComponent(`Payment ${o.id}`)}`)} />
       </Card>
+      {o.canCancel || o.direct ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{o.canCancel ? <CancelPay orderId={id} onDone={load} show={show} /> : null}{o.direct ? <PayProblem orderId={id} show={show} /> : null}</View> : null}
     </Screen>
   );
 }

@@ -1,0 +1,67 @@
+// Pay to the company's UPI ID (owner 21 Dec; backend pay_direct.py, payDirectUpi OFF): open the person's own UPI app or show the QR,
+// then type the 12-digit UTR the UPI app shows. Our team checks it against the bank; nothing here says "paid".
+// Also: cancel a payment that isn't paid, and tell us about a problem with a UPI payment (company or store).
+import React, { useState } from 'react';
+import { Linking, Text, TextInput, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { Btn, Card } from './UI';
+import { C, S, T } from '../theme/tokens';
+import { call } from '../lib/api';
+import { t as $t } from '../lib/config';
+
+export type Direct = { intent?: string; upiId?: string; amount?: number; utr?: string | null };
+type Show = (m: string, k?: 'ok' | 'err') => void;
+const K = 'app.directPay.';
+
+export function DirectPay({ orderId, d, onDone, show }: { orderId: string; d: Direct; onDone: () => void; show: Show }) {
+  const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (!/^\d{12}$/.test(utr)) return show($t(K + 'twelve', 'A UTR is 12 digits'), 'err');
+    setBusy(true); try { await call('POST', `/me/orders/${encodeURIComponent(orderId)}/utr`, { utr }); show($t(K + 'sent', 'Sent. Our team checks it with the bank'), 'ok'); onDone(); }
+    catch (e: any) { show(e?.message ?? 'Something went wrong', 'err'); } finally { setBusy(false); }
+  };
+  if (d.utr) return <Card><Text style={T.body}>{d.utr === 'waiting' ? $t(K + 'checking', 'We have your UTR and are checking it with the bank.') : d.utr === 'refused' ? $t(K + 'refused', 'We could not find this payment. Check the UTR in your UPI app, or tell us below.') : $t(K + 'done', 'Checked.')}</Text></Card>;
+  if (!d.intent) return null;
+  return <Card>
+    <Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'title', 'Pay with your UPI app')}</Text>
+    <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.upiId ?? '')}</Text>
+    <Btn title={$t(K + 'open', 'Open my UPI app')} disabled={busy} onPress={() => { void Linking.openURL(d.intent!).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />
+    <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent} size={168} /></View>
+    <Text style={T.small}>{$t(K + 'utr_line', 'After paying, type the 12-digit UTR (reference) your UPI app shows')}</Text>
+    <TextInput value={utr} onChangeText={v => setUtr(v.replace(/\D/g, '').slice(0, 12))} keyboardType="number-pad" maxLength={12} placeholder="123456789012" placeholderTextColor={C.inkSoft}
+      accessibilityLabel={$t(K + 'utr', 'UTR')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 44 }} />
+    <Btn title={$t(K + 'send', 'Send UTR')} disabled={busy || utr.length !== 12} onPress={() => { void send(); }} />
+  </Card>;
+}
+
+export function CancelPay({ orderId, onDone, show }: { orderId: string; onDone: () => void; show: Show }) {
+  const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false);
+  return <Btn small kind={sure ? 'danger' : 'ghost'} disabled={busy} title={sure ? $t(K + 'cancel_yes', 'Yes, cancel this payment') : $t(K + 'cancel', 'Cancel this payment')}
+    onPress={() => { if (!sure) return setSure(true); setBusy(true); call('POST', `/me/orders/${encodeURIComponent(orderId)}/cancel`, {}).then(() => { show($t(K + 'cancelled', 'Cancelled. Nothing more can be paid on it'), 'ok'); onDone(); }, e => show(e?.message ?? 'Something went wrong', 'err')).finally(() => setBusy(false)); }} />;
+}
+
+const WHAT: [string, string][] = [['paid_not_seen', 'I paid and it isn\'t shown'], ['no_refund', 'The store hasn\'t given my money back'], ['wrong_amount', 'I paid a different amount']];
+export function PayProblem({ orderId, show }: { orderId: string; show: Show }) {
+  const [open, setOpen] = useState(false); const [what, setWhat] = useState('paid_not_seen'); const [text, setText] = useState(''); const [busy, setBusy] = useState(false);
+  if (!open) return <Btn small kind="ghost" title={$t(K + 'problem', 'A problem with this UPI payment?')} onPress={() => setOpen(true)} />;
+  return <Card>
+    {WHAT.map(([k, n]) => <Btn key={k} small kind={what === k ? 'ink' : 'ghost'} title={$t(K + k, n)} onPress={() => setWhat(k)} style={{ marginBottom: S.xs }} />)}
+    <TextInput value={text} onChangeText={setText} multiline maxLength={500} placeholder={$t(K + 'tell', 'What happened? Time, amount, UTR')} placeholderTextColor={C.inkSoft}
+      style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 72 }} accessibilityLabel={$t(K + 'tell_label', 'What happened')} />
+    <Btn title={$t(K + 'tell_send', 'Send to our team')} disabled={busy || text.trim().length < 5} onPress={() => { setBusy(true); call('POST', '/me/pay-problems', { orderId, what, text: text.trim() }).then(() => { setOpen(false); show($t(K + 'told', 'Sent. We answer in your notices'), 'ok'); }, e => show(e?.message ?? 'Something went wrong', 'err')).finally(() => setBusy(false)); }} />
+  </Card>;
+}
+
+/** A shop order paid straight to the store's own UPI ID (pay way seller_upi): the money goes to the store; refunds come from the store. */
+export function SellerPay({ orderId, show }: { orderId: string; show: Show }) {
+  const [d, setD] = useState<{ intent: string; store: string; note: string } | null>(null); const [busy, setBusy] = useState(false);
+  const load = () => { setBusy(true); call<{ intent: string; store: string; note: string }>('GET', `/shop/orders/${encodeURIComponent(orderId)}/seller-upi`).then(setD, e => show(e?.message ?? 'Something went wrong', 'err')).finally(() => setBusy(false)); };
+  if (!d) return <Btn title={$t(K + 'seller_open', 'Pay the store by UPI')} disabled={busy} onPress={load} />;
+  return <Card>
+    <Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'seller_title', 'Pay {s} with your UPI app').replace('{s}', d.store)}</Text>
+    <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'seller_note', 'This money goes straight to the store. Refunds come from the store; we keep the record and step in if it doesn\'t.')}</Text>
+    <Btn title={$t(K + 'open', 'Open my UPI app')} onPress={() => { void Linking.openURL(d.intent).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />
+    <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent} size={168} /></View>
+    <PayProblem orderId={orderId} show={show} />
+  </Card>;
+}
