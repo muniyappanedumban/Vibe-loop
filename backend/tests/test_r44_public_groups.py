@@ -136,3 +136,18 @@ def test_a_group_note_is_marked_in_the_chat_list(client, riya, monkeypatch):
     row = lambda: next(c for c in client.get("/conv", headers=riya).json() if c["id"] == cid)["last"]
     assert row()["kind"] == "system"
     assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "hello all"}).status_code == 200 and "kind" not in row()
+
+
+def test_groups_near_me(client, riya, monkeypatch):
+    """21 Dec (vibeloop8): groupsNearMe OFF refuses a place; on, discover filters by state and city."""
+    monkeypatch.setitem(BASE["features"], "publicGroups", True)
+    salem, other = a_group(client, riya, "Salem walkers"), a_group(client, riya, "Madurai walkers")
+    put = lambda cid, **p: client.put(f"/conv/{cid}/visibility", headers=riya, json={"visibility": "public", "category": "sports", **p})
+    assert put(salem, state="TN", city="Salem").status_code == 403
+    u5 = login(client, "u5@demo.vibeloop.app")
+    assert client.get("/groups/discover?state=TN", headers=u5).status_code == 403
+    monkeypatch.setitem(BASE["features"], "groupsNearMe", True)
+    assert put(salem, state="tn", city="  Salem ").status_code == 200 and put(other, state="TN", city="Madurai").status_code == 200
+    got = client.get("/groups/discover?q=walkers&state=TN&city=salem", headers=u5).json()["items"]
+    assert [g["id"] for g in got] == [salem] and got[0]["place"] == {"state": "TN", "city": "salem"}
+    assert {g["id"] for g in client.get("/groups/discover?q=walkers&state=TN", headers=u5).json()["items"]} == {salem, other}

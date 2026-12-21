@@ -18,7 +18,7 @@ import { Mine, Side, TravelItem, TravelView, dirLink, far, kmBetween, mapLink, s
 
 type At = { lat: number; lng: number } | null;
 /** The phone's own place, asked only when the person taps "From me"; kept in memory only, never sent. */
-async function myPlace(): Promise<At> { const L = require('expo-location'); if (!(await askPlace(L)).granted) return null;
+export async function myPlace(): Promise<At> { const L = require('expo-location'); if (!(await askPlace(L)).granted) return null;
   const k = (await L.getLastKnownPositionAsync({ maxAge: 120000 })) ?? (await L.getCurrentPositionAsync({ accuracy: L.Accuracy.Balanced })); return k ? { lat: k.coords.latitude, lng: k.coords.longitude } : null; }
 
 export const ICON: Record<string, IconName> = { travelSights: 'camera', travelStays: 'home', travelFood: 'heart', travelWays: 'compass', travelHelp: 'shield' };
