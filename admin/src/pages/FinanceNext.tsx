@@ -66,6 +66,17 @@ export function FinanceNext({ write }: { write: boolean }) {
     <Read<{ items: { code: string; words: string; rateBps: number }[] }> title="HSN / SAC codes" path="/gst/codes">{(d, reload) => <>
       <Table rows={d.items} empty="No codes yet." cols={[['Code', x => x.code], ['Words', x => x.words], ['Rate %', x => x.rateBps / 100]]} />
       {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('List of {"code","words","rateBps"}', d.items); if (v) send('/admin/gst/codes', 'PUT', { codes: v }, reload, setMsg); }}>Edit</button> : null}</>}</Read>
+    <Read<{ on: boolean; rules: { id: string; match: Record<string, string>; pricePaise: number; discountBps: number; validFrom: number | null; validTo: number | null; active: boolean }[]; gstNote: string }> title="Lead prices" path="/admin/leads/price-rules"
+      note="Most specific rule wins (business > group > state > category > type). A lead keeps the price it was charged.">{(d, reload) => <>
+      {!d.on ? <p className="muted small">Switch leadPriceRules is off: every lead uses the one lead price.</p> : null}
+      <Table rows={d.rules} empty="No rules: the one lead price applies." cols={[['For', x => Object.entries(x.match).map(([k, v]) => `${k} ${v}`).join(', ') || 'everyone'], ['Price', x => rs(x.pricePaise)],
+        ['Discount', x => x.discountBps ? `${x.discountBps / 100}%` : '—'], ['Dates', x => `${x.validFrom ? new Date(x.validFrom).toLocaleDateString('en-IN') : '…'} – ${x.validTo ? new Date(x.validTo).toLocaleDateString('en-IN') : '…'}`], ['On', x => x.active ? 'yes' : 'no']]} />
+      <p className="small muted">{d.gstNote}</p>
+      {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('Rules: list of {"match":{"template"|"category"|"groupId"|"state"|"ownerId": "…"},"pricePaise","discountBps","validFrom","validTo","active"}', d.rules); if (v) send('/admin/leads/price-rules', 'PUT', { rules: v }, reload, setMsg); }}>Edit rules</button> : null}</>}</Read>
+    <Read<{ bySource: Record<string, { leads: number; paise: number; refunded: number }>; total: { leads: number; paise: number; refunded: number } }> title="Lead revenue (30 days)" path="/admin/leads/revenue?days=30">{d => <>
+      <Table rows={Object.entries(d.bySource)} empty="No paid leads in 30 days." cols={[['Source', ([k]) => k], ['Leads', ([, v]) => v.leads], ['Taken', ([, v]) => rs(v.paise)], ['Refunded', ([, v]) => rs(v.refunded)]]} />
+      <p className="small">Total {rs(d.total.paise)} from {d.total.leads} leads.</p>
+      <div className="row wrap">{(['csv', 'xlsx', 'pdf'] as const).map(f => <button key={f} className="btn sm ghost" onClick={() => downloadCsv(`/admin/leads/revenue?days=30&fmt=${f}`, `lead-revenue.${f}`).catch(e => setMsg((e as Error).message))}>{f.toUpperCase()}</button>)}</div></>}</Read>
     <KIT.Card title="Files for the CA">
       <p className="small muted">E-invoice pack (B2B, upload through the IRP yourself) and the whole financial year in one zip. Each download is in the action log.</p>
       <div className="row wrap">
