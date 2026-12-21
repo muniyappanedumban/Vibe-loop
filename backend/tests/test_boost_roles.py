@@ -203,6 +203,8 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
     "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
     "shop_store_tools.py:today /shop/stores/{sid}/today",
+    # vibeloop5, 21 Dec: counter QR; "mine" = the asker's own store, else the store must be the asker's (owner_id check), switch counterQr OFF
+    "money_next.py:counter_qr /shop/stores/{sid}/counter-qr",
     # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
     "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
     # read by vibeloop4, 17 Dec: shop_base.store_of with the "accounts" role first
