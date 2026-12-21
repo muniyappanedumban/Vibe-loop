@@ -83,6 +83,8 @@ PUBLIC = {
     "GET /_site/robots.txt",
     "GET /_site/safety",
     "GET /_site/search",
+    "GET /_site/videos",      # Glow on the web: goes to /watch
+    "GET /_site/flicks",      # short videos one per screen (publicSite.discover, OFF)
     "GET /_site/sitemap.xml",
     "GET /_site/trending",
     "GET /_site/watch",

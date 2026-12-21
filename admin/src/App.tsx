@@ -36,7 +36,6 @@ import { SwitchDesk } from './pages/SwitchDesk';
 import { A11yDesk } from './pages/A11yDesk';
 import { PlaceLaunch } from './pages/PlaceLaunch';
 import { CommsCalendar } from './pages/CommsCalendar';
-import { MoneyBrief } from './pages/MoneyBrief';
 import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
@@ -317,7 +316,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['a11y', 'Accessibility'],
   ['placelaunch', 'City and state launch'],
   ['commscal', 'Messages calendar'],
-  ['moneybrief', 'RAJI money brief'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
   ['simpleplaces', 'Simple app: Home and Tools'],
@@ -456,7 +454,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   a11y: 'config.read',
   placelaunch: 'config.read',
   commscal: 'content.read',
-  moneybrief: 'finance.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
@@ -2278,7 +2275,8 @@ function CountriesPage() {
   }}</Gate>;
 }
 
-const PLACES = ['feed', 'explore', 'settings'];      // the server refuses any other, e.g. the old chat_list
+const PLACES = ['feed', 'explore', 'settings', 'site_watch', 'site_trending', 'site_categories', 'site_communities'];      // site: our own ads on the public video website (vl9 21 Dec), only ads the admin ticks      // the server refuses any other, e.g. the old chat_list
+const PLACE_NAME: Record<string, string> = { feed: 'Home feed', explore: 'Explore', settings: 'End of settings', site_watch: 'Website: Watch', site_trending: 'Website: Trending', site_categories: 'Website: Categories', site_communities: 'Website: Communities' };
 function BoostsPage() {
   const cfgOk = useMay()('config.read'); const ads = useApi<AdRow[]>('/admin/ads');
   const sl = useApi<AdSlabs>('/admin/ads/slabs');
@@ -2298,7 +2296,7 @@ function BoostsPage() {
         <table><thead><tr><th>Slab</th><th>Boosts</th><th>Places</th><th>Every N posts</th></tr></thead><tbody>
           {slabs.data.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
             <td><Toggle label={`Boosts for ${s.name}`} on={v.enabled} onClick={() => sset(s.key, { enabled: !v.enabled })} /></td>
-            <td><div className="row">{PLACES.map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{p}</button>; })}</div></td>
+            <td><div className="row">{PLACES.filter(p => !p.startsWith('site_')).map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
             <td><input type="number" min={3} max={50} aria-label="frequency" value={v.frequency} onChange={e => sset(s.key, { frequency: Math.trunc(+e.target.value) })} /></td></tr>; })}
         </tbody></table>
         <SaveBar careful was={sl.data} now={ds} dirty={sdirty} busy={busy} msg="Saved for each creator tier and kept in Change history." onDiscard={() => setDs(clone2(sl.data!))} onSave={() => run(() => api('/admin/ads/slabs', { method: 'PUT', body: ds }), 'Saved successfully.', sl.reload)} label="Save slabs" />
@@ -2310,7 +2308,7 @@ function BoostsPage() {
             <td><input aria-label="title" value={a.title} onChange={e => set(i, { title: e.target.value })} /><input aria-label="body" value={a.body} onChange={e => set(i, { body: e.target.value })} />{a.demo && <Demo />}</td>
             <td><input aria-label="sponsor" value={a.sponsor} onChange={e => set(i, { sponsor: e.target.value })} /></td>
             <td><input aria-label="cta" value={a.cta} onChange={e => set(i, { cta: e.target.value })} /><input className="mono" aria-label="url" value={a.url} onChange={e => set(i, { url: e.target.value })} /></td>
-            <td><div className="chips">{PLACES.map(p => { const on = a.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set(i, { places: on ? a.places.filter(x => x !== p) : [...a.places, p] })}>{p}</button>; })}</div></td>
+            <td><div className="chips">{PLACES.map(p => { const on = a.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set(i, { places: on ? a.places.filter(x => x !== p) : [...a.places, p] })}>{PLACE_NAME[p] ?? p}</button>; })}</div></td>
             <td className="muted">{a.impressions ?? 0}</td>
             <td><Toggle label="Active" on={a.active} onClick={() => set(i, { active: !a.active })} /></td>
             <td className="r"><button className="iconbtn sm" aria-label="Delete ad" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></td></tr>)}
@@ -3316,7 +3314,6 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   a11y: A11yDesk,
   placelaunch: PlaceLaunch,
   commscal: CommsCalendar,
-  moneybrief: MoneyBrief,
   settingstools: SettingsTools,
   enterprise: Enterprise,
   simpleplaces: () => <><SimplePlaces /><ModuleRules /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,

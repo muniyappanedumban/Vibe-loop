@@ -33,7 +33,7 @@
 	@glow expression `"{$GLOW_HOST}" != "" && {http.request.host} == "{$GLOW_HOST}"`
 	handle @glow {
 		@ghome path /
-		rewrite @ghome /_site/videos
+		rewrite @ghome /_site/watch
 		@gpage not path /_site/* /media/*
 		rewrite @gpage /_site{uri}
 		reverse_proxy api:8000

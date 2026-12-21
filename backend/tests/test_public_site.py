@@ -140,21 +140,9 @@ def test_store_links_and_other_apps_come_from_app_family_admin(client):
     cache.delete("site_family")
 
 
-def test_glow_videos_page(client, riya, monkeypatch):
-    """glowWeb (OFF): public videos and photos grid; only creators who chose search engines; the creator page shows a video's picture."""
-    from app.config_resolver import BASE
-    from app.cache import cache
-    from app import config
-    assert client.get("/_site/videos").status_code == 404
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "glowWeb", True); cache.clear()
-    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "sunset ride"}).json()["id"]
-    db = SessionLocal(); p = db.get(M.Post, pid); r = db.get(M.User, p.author_id)
-    p.media_url, p.media_kind, p.media = "/media/v9.mp4", "video", [{"url": "/media/v9.mp4", "kind": "video", "poster": "/media/v9_poster.jpg"}]
-    r.social = {**(r.social or {}), "privacy": {**((r.social or {}).get("privacy") or {}), "searchEngines": False}}; db.commit()
-    assert "sunset ride" not in client.get("/_site/videos").text                      # not chosen: stays out
-    r.social = {**r.social, "privacy": {**r.social["privacy"], "searchEngines": True}}; db.commit(); h = r.handle.lstrip("@"); db.close()
-    v = client.get("/_site/videos").text; assert "sunset ride" in v and "/media/v9_poster.jpg" in v and f"/p/{pid}" in v
-    assert "/media/v9_poster.jpg" in client.get(f"/_site/@{h}").text
+def test_glow_videos_is_the_watch_page(client, riya):
+    """/videos is not a second list: it goes to /watch. The creator page shows a video's picture."""
+    r = client.get("/_site/videos", follow_redirects=False); assert r.status_code == 301 and r.headers["location"].endswith("/watch")
 
 
 def test_glow_host_links_stay_on_its_own_address(client, monkeypatch):
@@ -165,7 +153,7 @@ def test_glow_host_links_stay_on_its_own_address(client, monkeypatch):
     assert "glow.example.in" not in client.get("/_site/about").text
     for f in ("production", "staging"):
         c = (pathlib.Path(__file__).resolve().parents[2] / "deploy" / f / "Caddyfile").read_text()
-        assert "{$GLOW_HOST}" in c and "rewrite @ghome /_site/videos" in c and c.count("{") == c.count("}")
+        assert "{$GLOW_HOST}" in c and "rewrite @ghome /_site/watch" in c and c.count("{") == c.count("}")
 
 
 def test_glow_topics_and_more_like_this(client, riya, monkeypatch):
@@ -181,6 +169,4 @@ def test_glow_topics_and_more_like_this(client, riya, monkeypatch):
         p = db.get(M.Post, pid); p.media_url, p.media_kind, p.tags = f"/media/{pid}.jpg", "image", tags
         u = db.get(M.User, p.author_id); u.social = {**(u.social or {}), "privacy": {**((u.social or {}).get("privacy") or {}), "searchEngines": True}}
     db.commit(); db.close()
-    v = client.get("/_site/videos?tag=cricket").text; assert "cricket one" in v and "cricket two" in v and "cooking" not in v
-    assert "#cricket" in client.get("/_site/videos").text
     w = client.get(f"/_site/p/{ids[0]}").text; assert "More like this" in w and f"/p/{ids[1]}" in w and f"/p/{ids[2]}" not in w

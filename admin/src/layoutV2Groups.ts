@@ -102,7 +102,6 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   a11y: 'App',
   placelaunch: 'App',
   commscal: 'App',
-  moneybrief: 'People',
   settingstools: 'App',
   gamerewards: 'People',
   competitions: 'App',

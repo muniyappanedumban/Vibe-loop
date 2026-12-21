@@ -13,6 +13,7 @@ from .db import get_db
 from .feature_registry import META
 from .perms import perm
 
+BASE["features"].setdefault("rajiSpendGuard", False); META["rajiSpendGuard"] = ("core", "vibeloop10", "high", ["rji"])   # per-task spending limit (owner via vibeloop4, 21 Dec)
 BASE["features"].setdefault("rajiPayHelp", False); META["rajiPayHelp"] = ("core", "vibeloop10", "high", ["rji"])
 router = APIRouter(tags=["rji"])
 STATE = {"pending": "waiting for the payment check", "paid": "confirmed by our payment check", "failed": "not completed",
@@ -71,3 +72,50 @@ def summary(db: Session = Depends(get_db), staff: M.User = Depends(perm("finance
     from .pay_direct import checks, problems
     w = checks("waiting", staff, db)["items"]; p = problems("open", staff, db)["items"]
     return {"utrWaiting": len(w), "problemsOpen": len(p), "say": f"{len(w)} UPI references wait for a person; {len(p)} payment problems are open. Decisions stay with staff.", "readOnly": True}
+
+
+# ---------- spending guard (owner via vibeloop4, 21 Dec; features.rajiSpendGuard OFF). The person sets a one-time limit for ONE RAJI task;
+# RAJI checks every amount against it BEFORE any order is made through routes_money.create_order (vibeloop5's only door), and asks
+# again when more is needed. The person still pays in their own app; RAJI never marks anything paid. Admin's ceiling: money_limits rajiTaskMax (paise).
+GUARD = "rjiSpend"
+
+
+def _guard_on(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    from .rji_ai import on_for
+    if not on_for(db, u) or feature(db, u, "rajiSpendGuard") is not True: raise HTTPException(404, "Not available")
+
+
+class LimitIn(BaseModel): confirm: bool = False; task: str = Field(min_length=2, max_length=60, pattern=r"^[\w .-]+$"); maxPaise: int = Field(ge=100, le=10_000_000)
+
+
+@router.put("/rji/spend-limit")
+def set_limit(b: LimitIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _guard_on(db, u); _sure(b.confirm)
+    from .kvutil import kv_lock
+    from .money_limits import get as lim
+    top = lim(db, "rajiTaskMax")
+    if b.maxPaise > top: raise HTTPException(422, f"The most RAJI may spend on one task is ₹{top / 100:,.0f}.")
+    row = kv_lock(db, GUARD, u.id, {}); v = dict(row.value or {}); v[b.task] = {"max": b.maxPaise, "used": 0, "at": M.now_ms()}; row.value = v; db.commit()
+    return {"task": b.task, "maxPaise": b.maxPaise, "say": f"RAJI may spend up to ₹{b.maxPaise / 100:,.2f} on “{b.task}”, once. You still pay in your own app."}
+
+
+@router.get("/rji/spend-limit")
+def my_limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _guard_on(db, u); r = db.get(M.KV, (GUARD, u.id)); return {"limits": (r.value if r else None) or {}}
+
+
+@router.delete("/rji/spend-limit/{task}")
+def drop_limit(task: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _guard_on(db, u)
+    from .kvutil import kv_lock
+    row = kv_lock(db, GUARD, u.id, {}); v = dict(row.value or {}); v.pop(task, None); row.value = v; db.commit(); return {"ok": True}
+
+
+def within(db: Session, u: M.User, task: str, paise: int) -> bool:
+    """Call before RAJI asks routes_money.create_order. True only when this amount fits what is left of the person's limit; it is then
+    counted as used. False means: stop and ask the person again."""
+    from .kvutil import kv_lock
+    row = kv_lock(db, GUARD, u.id, {}); v = dict(row.value or {}); t = v.get(task)
+    if not t or paise <= 0 or t["used"] + paise > t["max"]: return False
+    v[task] = {**t, "used": t["used"] + paise}; row.value = v; db.flush(); return True

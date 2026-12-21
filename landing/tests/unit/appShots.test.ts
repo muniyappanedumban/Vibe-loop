@@ -33,8 +33,8 @@ describe('store links', () => {
     for (const bad of ['http://play.google.com/store/apps', 'https://play.google.com.evil.in/x', 'https://evil.in/play.google.com/', 'javascript:alert(1)', '', null, 5])
       expect(storeLink(bad, 'play.google.com')).toBe('');
   });
-  it('with no saved link the site says the stores are not open yet', () => {
-    expect(storeState(null).any).toBe(false);
+  it('with no saved link the site links LoopVib\'s own Google Play page (owner 21 Dec)', () => {
+    expect(storeState(null)).toMatchObject({ any: true, play: 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile', appStore: '' });
     expect(storeState({ stores: { play: 'https://play.google.com/store/apps/details?id=x', appStore: '' } } as never)).toMatchObject({ any: true, appStore: '' });
   });
 });

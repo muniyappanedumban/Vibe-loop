@@ -14,3 +14,21 @@ def test_pay_help(client, riya, admin, monkeypatch):
     s = client.get("/admin/rji/pay-summary", headers=admin)
     if s.status_code == 200: assert s.json()["readOnly"] and "paid" not in s.json()["say"].replace("payment", "")
     assert client.get("/admin/rji/pay-summary", headers=riya).status_code in (401, 403, 404)
+
+
+def test_spend_guard(client, riya, monkeypatch):
+    from app import models as M
+    from app.db import SessionLocal
+    from app.rji_pay_help import within
+    assert client.put("/rji/spend-limit", json={"confirm": True, "task": "groceries", "maxPaise": 50000}, headers=riya).status_code == 404
+    for k in ("rajiSpendGuard", "rji"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    r = client.put("/rji/spend-limit", json={"task": "groceries", "maxPaise": 50000}, headers=riya)
+    if r.status_code == 404: return            # the person's own RAJI is off in this setup: nothing more to check here
+    assert r.status_code == 409
+    assert client.put("/rji/spend-limit", json={"confirm": True, "task": "groceries", "maxPaise": 99_999_999}, headers=riya).status_code == 422
+    assert client.put("/rji/spend-limit", json={"confirm": True, "task": "groceries", "maxPaise": 50000}, headers=riya).status_code == 200
+    uid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        u = db.get(M.User, uid); assert within(db, u, "groceries", 30000) and not within(db, u, "groceries", 30000) and within(db, u, "groceries", 20000)
+        assert not within(db, u, "other", 1); db.rollback()

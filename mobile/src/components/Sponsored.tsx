@@ -40,7 +40,7 @@ import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
-export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
+export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | 'video_pre' | 'video_post' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
 /** The nine reasons (server: ad_view_rules.AD_REPORT_CODES). */
 export const AD_REPORT_REASONS: [string, string][] = [['misleading', 'Misleading'], ['scam', 'Scam or suspicious link'], ['unsuitable', 'Not suitable'], ['harmful', 'Harmful'], ['impersonation', 'Pretends to be someone else'], ['fake_offer', 'Fake offer'], ['wrong_info', 'Wrong product details'], ['privacy', 'Privacy worry'], ['other', 'Something else']];
@@ -300,3 +300,30 @@ const hst = liveSheet(() => StyleSheet.create({
   cta: { paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 999, borderWidth: 1, borderColor: CC.line }, ctaT: { fontWeight: '700', color: CC.ink, fontSize: vfs(13) },
 }));
 
+
+/** vl9 21 Dec: a short ad before a long video ("video_pre"), only while the admin has that place open in the ad policy (OFF).
+ * Video ads only; "Skip" after 5 s; the post's own video starts when the ad ends or is skipped. No ad: nothing is drawn. */
+export const SKIP_AFTER_S = 5;
+export function PreRollAd({ near, h, onDone, place = 'video_pre' }: { near?: string; h: number; onDone: () => void; /** video_post: after the video ends */ place?: 'video_pre' | 'video_post' }) {
+  const ad = useAd(place, near); const clip = ad ? adMedia(ad, 'video') : undefined;
+  const ev = useAdEvents(ad, !!clip); const go = useAdButton(ad, ev.click); const [left, setLeft] = useState(SKIP_AFTER_S);
+  const done = useRef(onDone); done.current = onDone;
+  useEffect(() => { if (ad !== null && !clip) done.current(); }, [ad, clip]);
+  useEffect(() => { if (!clip) return; const t = setInterval(() => setLeft(n => (n > 0 ? n - 1 : 0)), 1000); return () => clearInterval(t); }, [clip]);
+  if (!ad || !clip) return null;
+  const finish = (skipped: boolean) => { if (skipped) ev.leave(); else ev.end(); done.current(); };
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', zIndex: 5 }]}>
+      <VideoClip uri={abs(clip.url)!} h={h} sound active onEnd={() => finish(false)} />
+      <View style={{ position: 'absolute', left: 10, bottom: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <Text accessibilityRole="text" style={{ backgroundColor: '#FFD400', color: '#000', fontWeight: '800', fontSize: vfs(12), paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>{$t("app.components.Sponsored.ad_tag", "Ad")}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', maxWidth: 180 }}>{ad.sponsor || ad.label || 'Sponsored'}</Text>
+        {go ? <Btn small title={go.title} disabled={go.busy} onPress={go.press} /> : null}
+      </View>
+      <Pressable disabled={left > 0} onPress={() => finish(true)} accessibilityRole="button" accessibilityLabel={left > 0 ? `Skip in ${left}` : 'Skip ad'} hitSlop={12}
+        style={{ position: 'absolute', right: 10, bottom: 12, minHeight: 36, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0,0,0,.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)' }}>
+        <Text style={{ color: '#fff', fontWeight: '700' }}>{left > 0 ? $t("app.components.Sponsored.skip_in", "Skip in {n}").replace("{n}", String(left)) : $t("app.components.Sponsored.skip_ad", "Skip ad ›")}</Text>
+      </Pressable>
+    </View>
+  );
+}

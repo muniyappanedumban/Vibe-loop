@@ -5,15 +5,15 @@ Admin control is the existing Feature Center (on/off, per person, per state/zone
 RAJI 1.0 may only SUGGEST these (rji_suggest=True), never switch one on.
 (n, key or None, module, lane, extends)"""
 IDEAS = [
-    (1, "bestMoment", "glow", "vibeloop3", ""), (2, "mapMemories", "glow", "vibeloop3", ""), (3, None, "glow", "vibeloop3", "hushToGlow #368"),
-    (4, "adTips", "ads", "vibeloop4", ""), (5, "shopNearMe", "glow", "vibeloop3", ""), (6, None, "party", "vibeloop7", "clear_sound.py"),
+    (1, None, "glow", "vibeloop3", "Studio cover picker (coverAt) + Talk Card caption + Magic filters; no made-up AI pick"), (2, "mapMemories", "glow", "vibeloop3", ""), (3, None, "glow", "vibeloop3", "hushToGlow #368"),
+    (4, "adTips", "ads", "vibeloop4", ""), (5, None, "glow", "vibeloop3", "Social OpenMapTag -> CityMap at the post place (shops near it)"), (6, None, "party", "vibeloop7", "clear_sound.py"),
     (7, None, "core", "vibeloop3", "low_battery.py"), (8, None, "glow", "vibeloop3", "vibe_capsule.py + vibe_capsule_place.py"), (9, None, "glow", "vibeloop3", "user_app FEED_TABS mood"),
     (10, None, "glow", "vibeloop3", "VoiceBits TalkCardButton in Studio caption"), (11, None, "rji", "vibeloop10", "rji_assist.py reply (rjiAssist)"), (12, "tripStory", "glow", "vibeloop3", ""),
     (13, "familyCircle", "hush", "vibeloop6", ""), (14, "boostPost", "ads", "vibeloop4", ""), (15, "shopCounter", "hush", "vibeloop8", ""),
     (16, "creatorSplit", "money", "vibeloop7", ""), (17, None, "glow", "vibeloop3", "regional_trends.py"), (18, None, "admin", "vibeloop3", "feature_registry.py"),
     (19, "healthBoard", "admin", "vibeloop3", ""), (20, None, "rji", "vibeloop10", "my_day.py planner (myDayPlanner)"), (21, "billReader", "rji", "vibeloop10", ""),
     (22, None, "party", "vibeloop10", "routes_micro.py quiz"), (23, None, "rji", "vibeloop10", "rji_translate.py (rjiTranslate)"), (24, "walkUnlock", "map", "vibeloop3", ""),
-    (25, "safeRoute", "map", "vibeloop3", ""), (26, None, "map", "vibeloop3", "place_blinks.py (placeBlinks)"), (27, None, "hush", "vibeloop3", "lostFound"),
+    (25, None, "map", "vibeloop3", "dropped: owner OK 21 Dec, no free route engine"), (26, None, "map", "vibeloop3", "place_blinks.py (placeBlinks)"), (27, None, "hush", "vibeloop3", "lostFound"),
     (28, "splitBill", "money", "vibeloop4", ""), (29, None, "hush", "vibeloop6", "live_location.py"), (30, "callBoard", "hush", "vibeloop6", ""),
     (31, "multiStop", "lift", "vibeloop8", ""), (32, "groupBuy", "money", "vibeloop8", ""), (33, None, "shop", "vibeloop8", "trust_score.py"),
     (34, None, "glow", "vibeloop7", "remix"), (35, None, "glow", "vibeloop7", "3D story maker"), (36, "creatorMap", "glow", "vibeloop7", ""),

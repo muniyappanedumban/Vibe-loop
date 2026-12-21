@@ -1853,8 +1853,10 @@ from . import launch_control as _launch; app.include_router(_launch.router)  # L
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import place_launch as _place_launch; app.include_router(_place_launch.router)  # city and state launch checklist (owner audit 20 Dec), features.placeLaunch OFF
-from . import rji_money_brief as _rmb; app.include_router(_rmb.router)  # idea 13 RAJI money brief (features.rajiMoneyBrief, OFF)
 from . import rji_pay_help as _rph; app.include_router(_rph.router)  # RAJI help with payments (features.rajiPayHelp, OFF)
+from . import raji_box as _rbox; app.include_router(_rbox.router)  # RAJI own computer: switch + admin only (features.rajiOwnComputer, OFF)
+from . import rji_reel_cart as _rrc; app.include_router(_rrc.router)  # RAJI reel to shopping list (features.rajiReelCart, OFF)
+from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
@@ -1944,3 +1946,5 @@ from . import user360 as _user360; app.include_router(_user360.router)  # S20 on
 from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
 from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.router)  # next phase #24: shop offers that open on arrival (vibeloop3, OFF)
+from . import map_notes as _map_notes; app.include_router(_map_notes.router)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
+from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)

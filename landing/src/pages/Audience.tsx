@@ -20,6 +20,14 @@ function ItemGrid({ items: all }: { items: Item[] }) {
 export const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
 export function Creators() {
+  const look = useSiteLook();
+  const earn: Item[] = [
+    ...(payShown(look, 'tip') ? [{ icon: 'spark', title: 'Tips', body: 'Fans can send you a tip on a post or video, and you can set a goal they can see.' }] : []),
+    ...(payShown(look, 'membership') ? [{ icon: 'people', title: 'Memberships', body: 'Offer members-only posts and videos at a price you choose, by the month or longer.' }] : []),
+    ...(payShown(look, 'gift') ? [{ icon: 'glow', title: 'Gifts', body: 'Fans can send gifts while they watch, and give a membership to a friend.' }] : []),
+    ...(payShown(look, 'early') ? [{ icon: 'blinks', title: 'Early access', body: 'Let fans see a new video before everyone else.' }] : []),
+    ...(payShown(look, 'brief') ? [{ icon: 'store', title: 'Brand work', body: 'Show your own rate card, answer brand requests with a quotation and agree the terms in the app.' }] : []),
+  ];
   return (
     <>
       <Crumbs trail={[{ label: 'Creators' }]} />
@@ -51,6 +59,15 @@ export function Creators() {
           ]} />
         </div>
       </section>
+      {earn.length > 0 ? (
+      <section className="section" aria-labelledby="earn">
+        <div className="container">
+          <H2 id="earn">Post videos and earn</H2>
+          <ItemGrid items={earn} />
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Payments go through a licensed payment provider, and your money reaches your bank account in rupees.</p>
+        </div>
+      </section>
+      ) : null}
       <section className="section section--alt" aria-labelledby="promise">
         <div className="container container--narrow stack">
           <H2 id="promise">Our promise to creators</H2>

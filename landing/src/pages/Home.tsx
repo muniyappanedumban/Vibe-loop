@@ -6,13 +6,14 @@ import { ArrowLink, CtaBand, CtaLink, Faq, tileStyle } from '../components/ui';
 import { AppPhone } from '../components/ThemedTour';
 import { ShortAnswer } from '../components/Answers';
 import { MapGraphic } from '../components/MapGraphic';
-import { StoreBadges } from '../components/StoreBadges';
+import { StoreBadges, storeState } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
 import { say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteTagline } from '../components/SiteTagline';
+import { WatchStrip } from '../components/WatchStrip';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 
@@ -61,6 +62,7 @@ export default function Home() {
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
+              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
             </div>
           </div>
           <div>
@@ -75,6 +77,7 @@ export default function Home() {
       </section>
 
       <ShortAnswer path="/" />
+      <WatchStrip />
 
       {/* E. Ecosystem */}
       <section className="section" aria-labelledby="eco-title">

@@ -334,3 +334,67 @@ def get_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depend
     sing = r.value.get("sing")
     if not sing: return {"title": "", "lines": [], "now": None}
     return {**sing, "now": now_line(sing["lines"], shown(r.value).get("pos", 0.0))}
+
+
+# ---------- idea 22 (owner yes 21 Dec): RAJI quiz host. In a party, RAJI makes a quiz from the video's captions ----------
+# No model and no spend: each question is a caption line with one word taken out, and the choices are that word plus three
+# other words from the same captions. Gated by partyJoin and the host's RAJI (rji, the person's own switch); nothing new to switch.
+import random as _rnd
+import re as _re
+_WORD = _re.compile(r"[^\W\d_]{4,}", _re.U)
+
+
+def quiz_from(caps: list[dict], count: int = 5, seed: int | None = None) -> list[dict]:
+    """Pure, for tests. Questions only from lines with a long enough word; fewer when the captions are short."""
+    rnd = _rnd.Random(seed); lines = [c.get("text", "") for c in caps if len(_WORD.findall(c.get("text", ""))) >= 2]
+    pool = list(dict.fromkeys(w for t in lines for w in _WORD.findall(t)))
+    out = []
+    for t in rnd.sample(lines, min(count, len(lines))):
+        ans = max(_WORD.findall(t), key=len); others = [w for w in pool if w.lower() != ans.lower()]
+        if len(others) < 3: continue
+        opts = rnd.sample(others, 3) + [ans]; rnd.shuffle(opts)
+        out.append({"q": t.replace(ans, "____", 1)[:200], "options": opts, "right": opts.index(ans)})
+    return out
+
+
+class QuizIn(BaseModel): postId: str = Field(min_length=3, max_length=40); count: int = Field(5, ge=1, le=10)
+class AnswerIn(BaseModel): q: int = Field(ge=0, le=9); option: int = Field(ge=0, le=3)
+
+
+def _quiz_on(db: Session, u: M.User) -> None:
+    from .rji_ai import on_for
+    need(db, u, "partyJoin")
+    if not on_for(db, u): raise HTTPException(404, "RAJI is off")
+
+
+@router.post("/conv/{cid}/party/quiz")
+def make_quiz(cid: str, b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _quiz_on(db, u); c, r = _host(db, u, cid)
+    from .captions import _video_post
+    caps = (_video_post(db, b.postId, u).edit or {}).get("captions") or []
+    qs = quiz_from(caps, b.count)
+    if not qs: raise HTTPException(422, "This video has too few captions for a quiz. Add captions first.")
+    st = _set(db, r, quiz={"post": b.postId, "qs": qs, "answers": {}})
+    _tell(db, c, st, {"type": "party.quiz", "convId": c.id, "questions": [{"q": x["q"], "options": x["options"]} for x in qs]})
+    return {"questions": len(qs), "by": "RAJI"}
+
+
+@router.post("/conv/{cid}/party/quiz/answer")
+def answer_quiz(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or u.id not in members(db, c, r.value): raise HTTPException(404, "No watch-party in this chat")
+    qz = r.value.get("quiz") or {}
+    if b.q >= len(qz.get("qs") or []): raise HTTPException(404, "No such question")
+    mine = dict((qz.get("answers") or {}).get(u.id) or {})
+    if str(b.q) in mine: raise HTTPException(409, "You already answered")
+    mine[str(b.q)] = b.option; qz = {**qz, "answers": {**(qz.get("answers") or {}), u.id: mine}}; _set(db, r, quiz=qz)
+    return {"right": qz["qs"][b.q]["right"] == b.option}
+
+
+@router.get("/conv/{cid}/party/quiz/scores")
+def quiz_scores(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or u.id not in members(db, c, r.value): raise HTTPException(404, "No watch-party in this chat")
+    qz = r.value.get("quiz") or {}; qs = qz.get("qs") or []
+    pts = {uid: sum(1 for k, v in a.items() if int(k) < len(qs) and qs[int(k)]["right"] == v) for uid, a in (qz.get("answers") or {}).items()}
+    return {"questions": len(qs), "scores": sorted(({"userId": k, "points": v} for k, v in pts.items()), key=lambda x: -x["points"])}

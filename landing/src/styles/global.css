@@ -90,9 +90,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .site-header[data-scrolled="true"] { border-bottom-color: var(--line); }
 .site-header__bar { display: flex; align-items: center; gap: var(--s-4); height: var(--header-h); }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; text-decoration: none; border-radius: 10px; }
-.brand img { width: 34px; height: 34px; border-radius: 10px; }
+.brand img { width: 36px; height: 36px; flex: none; }
 .brand__name { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.03em; line-height: 1; }
-.brand__name b { font-weight: inherit; color: var(--accent); }
+.brand__name b { font-weight: inherit; background: linear-gradient(135deg,#2F6BFF,#7C5CFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="dark"] .brand__name b, :root[data-theme="glass"] .brand__name b { background-image: linear-gradient(135deg,#7FA4FF,#A993FF); }
 .brand__maker { display: block; margin-top: 3px; font-size: 0.72rem; line-height: 1.2; color: var(--ink-soft); white-space: nowrap; }
 .banners { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--s-4); list-style: none; margin: 0; padding: 0; }
 .banners__one { display: flex; flex-direction: column; gap: var(--s-2); }
@@ -623,3 +624,7 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 /* Taglines on the website (19 Dec): shown only when the admin's taglines switch is on */
 .site-tagline { display: flex; align-items: center; gap: .6rem; margin: .75rem 0 0; font-weight: 700; letter-spacing: .01em; color: var(--sun, #ffb21e); }
 .site-tagline__marks { display: inline-flex; gap: .35rem; color: currentColor; }
+
+.watch-strip__chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; margin-top: var(--s-4); }
+.watch-strip__chips a { flex: none; padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.watch-strip__chips a:first-child { background: #1B2A7A; color: #fff; }
