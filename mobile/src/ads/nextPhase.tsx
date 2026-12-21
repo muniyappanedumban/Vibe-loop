@@ -165,10 +165,13 @@ export function SavingsGoals() {
 /** On the Ads home: yesterday's numbers to Hush (adDailyHush) and giving ad balance to a partner (adCreditGift). Hidden when OFF. */
 export function AdsExtras() {
   const on = { adDailyHush: useSwitch('adDailyHush'), adCreditGift: useSwitch('adCreditGift') };
+  const [daily, setDaily] = useState<boolean | null>(null);
+  useEffect(() => { if (on.adDailyHush) call<{ on: boolean }>('GET', '/business/ads/yesterday/daily').then(x => setDaily(x.on), () => setDaily(null)); }, [on.adDailyHush]);
   const [msg, setMsg] = useState<string | null>(null); const [to, setTo] = useState(''); const [amt, setAmt] = useState(''); const [hits, setHits] = useState<{ id: string; name: string }[]>([]);
   if (!on.adDailyHush && !on.adCreditGift) return null;
   return <Card style={{ marginTop: S.md, gap: S.sm }}>
     {on.adDailyHush ? <Btn small kind="ghost" title={$t(K + 'to_hush', "Send yesterday's numbers to Hush")} onPress={() => call<any>('POST', '/business/ads/yesterday/hush').then(x => setMsg(x.text), e => setMsg(said(e)))} /> : null}
+    {on.adDailyHush && daily !== null ? <Chip label={$t(K + 'daily', 'Send it every morning at 9')} active={daily} onPress={() => call<{ on: boolean }>('PUT', '/business/ads/yesterday/daily', { on: !daily }).then(x => setDaily(x.on), e => setMsg(said(e)))} /> : null}
     {on.adCreditGift ? <><Text style={T.h3}>{$t(K + 'gift', 'Give ad balance to a partner')}</Text>
       <Field label={$t(K + 'gift_to', 'Search the business')} value={to} onChangeText={v => { setTo(v); if (v.trim().length >= 2) call<any>('GET', `/ads/rivals?q=${enc(v.trim())}`).then(x => setHits(x.items ?? []), () => setHits([])); }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{hits.map(h => <Chip key={h.id} label={h.name} active={to === h.id} onPress={() => setTo(h.id)} />)}</View>

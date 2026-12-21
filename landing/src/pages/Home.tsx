@@ -14,6 +14,7 @@ import { say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteTagline } from '../components/SiteTagline';
 import { WatchStrip } from '../components/WatchStrip';
+import { SiteAd } from '../components/SiteAd';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 import { LangPicker, PeopleCount } from '../components/SiteExtras';
@@ -79,6 +80,7 @@ export default function Home() {
 
       <ShortAnswer path="/" />
       <WatchStrip />
+      <SiteAd />
 
       {/* E. Ecosystem */}
       <section className="section" aria-labelledby="eco-title">

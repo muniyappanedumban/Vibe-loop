@@ -7,14 +7,14 @@ The claimed owner (the business behind an approved claim) writes; everybody with
   placeBusy      POST /places/{pid}/here; GET /places/{pid}/busy           "busy" / "usual" / "quiet" from the last hour's taps (counts only)
   placeQA        POST /places/{pid}/questions {text}; POST .../questions/{qid}/answer {text} (owner); GET /places/{pid}/questions
   placeAccess    PUT /places/{pid}/access {parking, ramp, lift, toilet, note}
-  placeMenu      PUT /places/{pid}/menu {items:[{name, price}]}             the price board (the app may read a photo on the phone)
+  placeMenu      PUT /places/{pid}/menu {items:[{name, price}]}; POST /places/{pid}/menu/read (photo -> lines to check, free reader)
   placeOffers    PUT /places/{pid}/offer {text, until}; GET /places/offers?district=   offers of claimed places, not expired
   placeBadges    GET /places/{pid}/badges                                   claimed, GST on file, visited by staff (admin marks)
   placeTips      POST /places/{pid}/tips {text}; GET /places/{pid}/tips    short tips by people (words checked; staff can hide)
   townPages      GET /town-pages/{district}                                      the district's places by kind, claimed count, offers
 Admin: POST /admin/places/{pid}/visited (marketing.write), DELETE /admin/places/{pid}/tips/{tid} (moderation)."""
 import secrets
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -149,6 +149,23 @@ class MenuIn(BaseModel): items: list[MenuItem] = Field(default_factory=list, max
 def set_menu(pid: str, b: MenuIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _owner(db, u, pid, "placeMenu"); items = [{"name": _words(i.name), "price": i.price} for i in b.items]
     kv_put(db, NS, "menu:" + pid, {"items": items, "at": M.now_ms()}); db.commit(); return {"items": items}
+
+
+@router.post("/places/{pid}/menu/read")
+async def read_menu(pid: str, photo: UploadFile = File(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A photo of the price board becomes lines to check (our own free reader, read_text.py); nothing is saved until the owner saves."""
+    _owner(db, u, pid, "placeMenu")
+    raw = await photo.read(6_000_001)
+    if len(raw) > 6_000_000: raise HTTPException(413, "The photo is too big")
+    from .read_text import words
+    t = words(raw)
+    if t is None: return {"items": [], "note": "We can't read photos right now. Type the prices in."}
+    import re
+    items = []
+    for line in t.splitlines():
+        m = re.match(r"^\s*(.{2,60}?)[\s.:\-–₹Rs]*?(\d{1,6}(?:[.,]\d{1,2})?)\s*/?-?\s*$", line)
+        if m and re.search(r"[A-Za-z\u0900-\u0DFF]", m.group(1)): items.append({"name": m.group(1).strip(" .:-"), "price": round(float(m.group(2).replace(",", ".")) * 100)})
+    return {"items": items[:200], "note": "Check each line before you save."}
 
 
 @router.get("/places/{pid}/menu")

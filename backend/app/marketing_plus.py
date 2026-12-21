@@ -87,7 +87,16 @@ def _conv(db: Session, cid: str | None = None, adv: str | None = None, event: st
 
 
 # ---------------------------------------------------------------- hooks used by next_ads / ads_plus / routes_ad_measure
+def _uses(o: dict) -> set[str]:
+    return {k for k, on in (("mkAttribution", o.get("holdoutPct")), ("mkRetention", o.get("repeatOnly")), ("mkOptimise", o.get("optFactor"))) if on}
+
+
 def keep_more(db: Session, u: M.User, c: A.Campaign, o: dict) -> str | None:
+    caps = cfg(db)["caps"]
+    if (cap := min((int(caps[k]) for k in _uses(o) if caps.get(k)), default=0)):      # admin budget cap: the campaign's spend today
+        from .next_ads import _ist
+        spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == _ist(M.now_ms()))) or 0
+        if spent >= cap: return "mkCap"
     if o.get("holdoutPct") and allowed(db, u, "mkAttribution", c) and in_holdout(c.id, u.id, int(o["holdoutPct"])): return "holdout"
     if o.get("repeatOnly") and allowed(db, u, "mkRetention", c) and u.id not in repeat_buyers(db, c.advertiser_id): return "repeatOnly"
     return None
@@ -232,7 +241,7 @@ def events(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "mkEvents"); a = _adv(db, u); from .routes_ad_measure import _keys
     items = _kv(db, "ev:" + a.id).get("items") or []; pid = (_keys(db, a.id) or {}).get("pixel", "<pixel id>")
     snippet = ("<script>(function(){var r=" + repr([[i["name"], "/thanks"] for i in items][:1] or [["custom", "/thanks"]]).replace("'", '"') +
-               ";r.forEach(function(x){if(location.pathname.indexOf(x[1])===0){new Image().src='https://api.loopvib.com/measure/px.gif?p=" + str(pid) +
+               ";r.forEach(function(x){if(location.pathname.indexOf(x[1])===0){new Image().src='" + (__import__("app.config", fromlist=["PUBLIC_API_URL"]).PUBLIC_API_URL or "https://api.loopvib.com") + "/measure/px.gif?p=" + str(pid) +
                "&e='+x[0]+'&eid='+Date.now()+Math.random().toString(36).slice(2)+'&vlclid='+(new URLSearchParams(location.search).get('vlclid')||'')}})})();</script>")
     return {"items": items, "snippet": snippet, "note": "Put the snippet on your site and change /thanks to the page where the event happens."}
 

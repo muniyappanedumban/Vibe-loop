@@ -123,18 +123,58 @@ def rivals(q: str = Query(min_length=2, max_length=60), u: M.User = Depends(curr
     return {"items": [{"id": i, "name": n} for i, n in rows]}
 
 
-@router.post("/business/ads/yesterday/hush")
-def yesterday_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Yesterday's numbers of all the person's campaigns, sent to themself in Hush (their own notes chat)."""
-    if not _on(db, u, "adDailyHush"): raise HTTPException(404, "Not available")
+def _yesterday(db: Session, u: M.User) -> str:
     from .activity import today
     day = today(M.now_ms() - 86_400_000)
     ids = select(A.Campaign.id).join(A.Advertiser, A.Advertiser.id == A.Campaign.advertiser_id).where(A.Advertiser.owner_id == u.id)
     row = db.execute(select(func.coalesce(func.sum(A.AdEvent.cost), 0), func.count().filter(A.AdEvent.kind == "impression"), func.count().filter(A.AdEvent.kind == "click"))
                      .where(A.AdEvent.campaign_id.in_(ids), A.AdEvent.day == day)).one()
     text = f"Ads on {day}: spent ₹{int(row[0]) / 100:,.2f}, {row[1]} views, {row[2]} clicks."
-    db.add(M.Notice(user_id=u.id, module="chat", kind="business", title="Yesterday's ads", body=text[:200], route="Business", params={})); db.commit()
-    return {"sent": True, "text": text}
+    db.add(M.Notice(user_id=u.id, module="chat", kind="business", title="Yesterday's ads", body=text[:200], route="Business", params={}))
+    return text
+
+
+@router.post("/business/ads/yesterday/hush")
+def yesterday_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Yesterday's numbers of all the person's campaigns, as a Hush notice to them, now."""
+    if not _on(db, u, "adDailyHush"): raise HTTPException(404, "Not available")
+    text = _yesterday(db, u); db.commit(); return {"sent": True, "text": text}
+
+
+class DailyIn(BaseModel): on: bool
+
+
+@router.get("/business/ads/yesterday/daily")
+def daily_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not _on(db, u, "adDailyHush"): raise HTTPException(404, "Not available")
+    return {"on": bool(_kv(db, NS, "daily:" + u.id).get("on"))}
+
+
+@router.put("/business/ads/yesterday/daily")
+def daily_put(b: DailyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every morning at 9 (India time), by itself, while the person keeps it on and the switch is on."""
+    if not _on(db, u, "adDailyHush"): raise HTTPException(404, "Not available")
+    kv_put(db, NS, "daily:" + u.id, {"on": b.on}); db.commit(); return {"on": b.on}
+
+
+def daily_loop(stop):
+    """Checks every 10 minutes; after 09:00 India time sends once a day to everybody who turned it on."""
+    from .db import SessionLocal
+    from .activity import today
+    import datetime as dt
+    while not stop.wait(600):
+        try:
+            now = M.now_ms(); ist = dt.datetime.utcfromtimestamp(now / 1000) + dt.timedelta(hours=5, minutes=30)
+            if ist.hour < 9: continue
+            with SessionLocal() as db:
+                d = today(now)
+                for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("daily:%")).limit(5000)).all():
+                    v = dict(r.value or {})
+                    if not v.get("on") or v.get("sent") == d: continue
+                    u = db.get(M.User, r.key[6:])
+                    if u and _on(db, u, "adDailyHush"): _yesterday(db, u)
+                    v["sent"] = d; r.value = v; db.commit()
+        except Exception: pass      # the next round tries again
 
 
 class GiftIn(BaseModel): to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); note: str = Field("", max_length=120)

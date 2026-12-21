@@ -2,7 +2,9 @@
 // placeTips, townPages, all OFF). Each part asks the server and hides itself when its switch is off (404). Only the business that claimed
 // a place may change it; the server says so (403) and the edit part then hides.
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import { pickMedia } from '../lib/media';
+import { useSession } from '../lib/api';
 import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { call } from '../lib/api';
@@ -57,6 +59,7 @@ function OwnerEdit({ pid, done }: { pid: string; done: () => void }) {
     <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/holidays`, { days: days.split(',').map(x => toIsoDate(x.trim())).filter(Boolean) }))} />
     <View style={wrap}>{(['parking', 'ramp', 'lift', 'toilet'] as const).map(k => <Chip key={k} label={$t(K + k, k)} active={acc[k]} onPress={() => setAcc({ ...acc, [k]: !acc[k] })} />)}</View>
     <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/access`, acc))} />
+    <Btn small kind="ghost" title={$t(K + 'read_board', 'Read a photo of the price board')} onPress={() => void readBoard(pid).then(x => { if (x.items.length) setMenu(x.items.map(i => `${i.name}, ${i.price / 100}`).join('\n')); setMsg(x.note); }, er => setMsg(er instanceof Error ? er.message : String(er)))} />
     <Field label={$t(K + 'menu_lines', 'Prices, one per line: name, rupees')} value={menu} onChangeText={setMenu} multiline />
     <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/menu`, { items: menu.split('\n').map(l => l.split(',')).filter(x => x.length >= 2 && x[0].trim()).map(x => ({ name: x[0].trim(), price: Math.round(Number(x[x.length - 1]) * 100) || 0 })) }))} />
     <Field label={$t(K + 'offer', 'An offer (shown in the district)')} value={offer} onChangeText={setOffer} maxLength={140} />
@@ -64,6 +67,16 @@ function OwnerEdit({ pid, done }: { pid: string; done: () => void }) {
     <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={offer.trim().length < 3} onPress={() => run(call('PUT', `${p}/offer`, { text: offer.trim(), until: Date.now() + Number(od) * 86_400_000 }))} />
     {msg ? <Text style={T.small}>{msg}</Text> : null}
   </View>;
+}
+
+/** placeMenu: one photo of the board to the server's own free reader; the lines come back to check, nothing is saved yet. */
+async function readBoard(pid: string): Promise<{ items: { name: string; price: number }[]; note: string }> {
+  const f = await pickMedia('camera', 'images'); if (!f) return { items: [], note: '' };
+  const { apiUrl, token } = useSession.getState(); const body = new FormData();
+  if (Platform.OS === 'web') body.append('photo', await (await fetch(f.uri)).blob(), 'board.jpg'); else body.append('photo', { uri: f.uri, name: 'board.jpg', type: 'image/jpeg' } as any);
+  const r = await fetch(`${apiUrl}/places/${e(pid)}/menu/read`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(typeof d?.detail === 'string' ? d.detail : $t(K + 'read_fail', 'The photo could not be read. Type the prices in.'));
+  return d;
 }
 
 /** Above the list when a district is chosen: its places by kind and the offers there (townPages, placeOffers). */
