@@ -1535,6 +1535,18 @@
     "name": "Festival frame",
     "line": "Posts can wear the border of the festival live in the author's state."
   },
+  "lookIcons": {
+    "name": "Icon weight",
+    "line": "People can pick thin, regular or bold icons in their look settings."
+  },
+  "lookCorners": {
+    "name": "Corner style",
+    "line": "People can pick round or square corners on cards and buttons."
+  },
+  "lookColourSafe": {
+    "name": "Colour-safe colours",
+    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."

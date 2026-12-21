@@ -710,7 +710,7 @@
   "app.screens.GlowLists.desi_vibes": "Desi Vibes",
   "app.screens.GlowLists.emoji_sub": "Find Drops that use an emoji",
   "app.screens.GlowLists.emoji_title": "Search by emoji",
-  "app.screens.GlowLists.festival_flow": "Festival Flow",
+  "app.screens.GlowLists.festival_flow": "Festival Flow", "app.screens.Extras.icon_weight": "Icon weight", "app.screens.Extras.thin": "Thin", "app.screens.Extras.regular": "Regular", "app.screens.Extras.bold": "Bold", "app.screens.Extras.corners": "Corners", "app.screens.Extras.round": "Round", "app.screens.Extras.square": "Square", "app.screens.Extras.colour_safe": "Colour-safe colours, easier for colour-blind people",
   "app.components.PostExtras.title": "More for this post",
   "app.components.PostExtras.caps": "Caption in more languages. Each person sees their own.",
   "app.components.PostExtras.cap_hint": "Write the caption, or let RAJI draft it",
