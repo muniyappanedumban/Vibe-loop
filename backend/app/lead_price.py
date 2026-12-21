@@ -21,7 +21,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .perms import perm
-from .security import audit
+from .security import audit, current_user
 
 BASE["features"].setdefault("leadPriceRules", False); META.setdefault("leadPriceRules", ("glow", "vibeloop5", "normal", ["leadForms"]))
 router = APIRouter(tags=["lead-billing"])
@@ -150,3 +150,37 @@ def get_revenue(days: int = Query(30, ge=1, le=366), fmt: str = Query("json", pa
     else:
         data, ct = LB.export_bytes(fmt, "Lead revenue", head, rows)
     return Response(data, media_type=ct, headers={"Content-Disposition": f'attachment; filename="lead-revenue-{time.strftime("%Y%m%d")}.{fmt}"'})
+
+
+# ---------------------------------------------------------------- the buyer's own lead purchases
+def purchases(db: Session, uid: str, limit: int = 100) -> list[dict]:
+    """The business's own lead charges and refunds, newest first, read from its ad wallet (what was really taken)."""
+    from . import models_ads as A
+    from .routes_leadforms import LeadForm, LeadResponse
+    aid = db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == uid))
+    if not aid: return []
+    W = A.AdWalletEntry
+    es = list(db.scalars(select(W).where(W.advertiser_id == aid, or_(W.idem.like("lead:%"), W.idem.like("leadrefund:%"), W.idem.like("leaddep:%")))
+                         .order_by(W.at.desc()).limit(limit)))
+    rids = {e.idem.split(":", 1)[1] for e in es if not e.idem.startswith("leaddep:")}
+    fid = {r.id: r.form_id for r in db.scalars(select(LeadResponse).where(LeadResponse.id.in_(rids)))} if rids else {}
+    fids = set(fid.values()) | {e.idem.split(":", 1)[1] for e in es if e.idem.startswith("leaddep:")}
+    names = {f.id: f.name for f in db.scalars(select(LeadForm).where(LeadForm.id.in_(fids)))} if fids else {}
+    out = []
+    for e in es:
+        k, ref = e.idem.split(":", 1); f = ref if k == "leaddep" else fid.get(ref)
+        out.append({"at": e.at, "kind": {"lead": "lead", "leadrefund": "refund", "leaddep": "deposit"}[k], "amount": e.amount,
+                    "formId": f, "form": names.get(f, ""), "leadId": None if k == "leaddep" else ref})
+    return out
+
+def spend_summary(db: Session, uid: str, days: int = 30) -> dict:
+    """Read-only, for RAJI (vl10): leads bought, paise spent and refunded in the last `days`. Never answers or names."""
+    since = M.now_ms() - days * 86_400_000; xs = [x for x in purchases(db, uid, 1000) if x["at"] >= since]
+    return {"days": days, "leads": sum(x["kind"] == "lead" for x in xs), "spentPaise": -sum(x["amount"] for x in xs if x["kind"] != "refund"),
+            "refundedPaise": sum(x["amount"] for x in xs if x["kind"] == "refund")}
+
+@router.get("/me/leads/purchases")
+def my_purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import lead_billing as LB
+    if not on(db) and not LB.billing_on(db): raise HTTPException(404, "Not available")
+    return {"items": purchases(db, u.id), "summary": spend_summary(db, u.id)}
