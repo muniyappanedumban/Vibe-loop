@@ -1849,6 +1849,7 @@ from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
 from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)
+from . import next_shop as _next_shop; app.include_router(_next_shop.router)  # next phase shop lane: starter list, helper record, trusted nearby, group buy (all OFF)
 from . import module_rules as _module_rules; app.include_router(_module_rules.router)  # rules, names, icons, hours of modules and sections (moduleRules, OFF)
 from . import shop_parcel_more as _shop_parcel_more; app.include_router(_shop_parcel_more.router)  # parcel proof, size, returns (parcelProof/Size/Returns, OFF)
 from . import shop_gift_wrap as _shop_gift_wrap; app.include_router(_shop_gift_wrap.router)  # gift wrap and note (shopGiftWrap, OFF)
