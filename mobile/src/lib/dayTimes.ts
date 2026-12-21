@@ -8,7 +8,7 @@ const RAHU_PART = [8, 2, 7, 5, 6, 4, 3];      // Sunday..Saturday: which eighth 
 
 /** Midnight-to-midnight search for `day` (local date) at lat/lng. Missing entries: the sun never reaches that angle that day. */
 export function dayTimes(day: Date, lat: number, lng: number, asrFactor: 1 | 2 = 1): DayTimes {
-  const o = new Observer(lat, lng, 0); const start = MakeTime(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, 0, 0));
+  const o = new Observer(lat, lng, 0); const start = MakeTime(new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()) - lng / 15 * 3_600_000));   // midnight at the place (sun time), whatever the phone's time zone
   const d = (t: any) => (t ? (t.date as Date) : undefined);
   const sunrise = d(SearchRiseSet(Body.Sun, o, +1, start, 1)); const sunset = d(SearchRiseSet(Body.Sun, o, -1, start, 1));
   const noon = d(SearchHourAngle(Body.Sun, o, 0, start, +1)?.time);
