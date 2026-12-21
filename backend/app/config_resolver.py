@@ -932,7 +932,7 @@ def _person_cached(db: Session, user, k: tuple, compute):
     ttl = min(PERSON_TTL, CONFIG_CACHE_TTL_SEC)
     if ttl <= 0: return compute()
     import time
-    row = json.dumps({c.name: getattr(user, c.name, None) for c in user.__table__.columns if not c.name.startswith("last_") and c.name != "updated_at"}, sort_keys=True, default=str) if user else ""
+    row = json.dumps({c.key: getattr(user, c.key, None) for c in user.__table__.columns if not c.key.startswith("last_") and c.key != "updated_at"}, sort_keys=True, default=str) if user else ""
     full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row)
     now = time.monotonic(); hit = _PERSON.get(full)
     if hit and hit[0] > now: return hit[1]
