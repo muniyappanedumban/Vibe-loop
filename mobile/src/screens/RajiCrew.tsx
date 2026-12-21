@@ -77,7 +77,7 @@ export function RajiCrew() {
       <Field label={tr('res_l', 'For example: bakery in Salem')} value={q} onChangeText={setQ} />
       <Btn title={tr('find', 'Find top 5')} disabled={busy || q.trim().length < 2} onPress={() => run(call<Found>('GET', `/raji/research?q=${encodeURIComponent(q.trim())}&limit=5`).then(setFound))} />
       {found ? <><Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{found.found} {tr('open', 'open shops found')} · {found.rankedBy}</Text>
-        {found.items.map((x, i) => <Row key={x.storeId} title={`${i + 1} · ${x.name}`} sub={`${x.town}${x.stars ? ` · ${x.stars} ★` : ''} · ${x.sold} ${tr('sold', 'sold')}`} />)}</> : null}
+        {found.items.map((x, i) => <Row key={x.storeId} title={`${i + 1} · ${x.name}`} sub={`${x.town}${x.stars ? ` · ${x.stars} ${tr('stars', 'stars')}` : ''} · ${x.sold} ${tr('sold', 'sold')}`} />)}</> : null}
     </Card> : null}
     {toast}
   </Screen>;
