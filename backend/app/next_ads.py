@@ -19,7 +19,7 @@ It extends routes_advertisers.slot (one check per candidate) and ads_auction.run
   GET|PUT /business/campaigns/{cid}/next     the advertiser's own choices for one campaign
   GET     /business/campaigns/{cid}/footfall
   GET|PUT /admin/ads/next                    {elections:[{state, from, to, source}], weather:{state: kind}, packs:[{id, name, states, langs}],
-                                              festivalFactor, reason}   ads.read / ads.write, audited
+                                              festivalFactor, reason}   marketing.read / marketing.write, audited
   GET     /ads/packs                         the pack names an advertiser may pick"""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -133,11 +133,11 @@ class CfgIn(BaseModel):
 
 
 @router.get("/admin/ads/next")
-def admin_get(a: M.User = Depends(perm("ads.read")), db: Session = Depends(get_db)): return cfg(db)
+def admin_get(a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)): return cfg(db)
 
 
 @router.put("/admin/ads/next")
-def admin_put(b: CfgIn, a: M.User = Depends(perm("ads.write")), db: Session = Depends(get_db)):
+def admin_put(b: CfgIn, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
     from .geo_india import STATES
     ok = {s[0] for s in STATES}
     bad = [s for s in [*(e.state.upper() for e in b.elections), *(k.upper() for k in b.weather), *(s.upper() for p in b.packs for s in p.states)] if s not in ok]
