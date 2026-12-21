@@ -45,6 +45,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
+from .leaving import gone_for
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -121,7 +122,7 @@ def _book(kind: str):
     def book_list(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         s = B.store_of(db, u, sid, "orders"); _shop(db, u, part, s); v = _val(db, ns, s.id); out = []
         for bid, rows in v.items():
-            p = db.get(M.User, bid); out.append({"buyer": bid, "name": p.name if p else "Left LoopVib", "open": _sum(v, bid), "last": rows[-1]["at"] if rows else None})
+            p = db.get(M.User, bid); out.append({"buyer": bid, "name": "Left LoopVib" if gone_for(u, p) else p.name, "open": _sum(v, bid), "last": rows[-1]["at"] if rows else None})
         out.sort(key=lambda x: -abs(x["open"]))
         hint = None
         if kind == "khata" and (due := [x for x in out if x["open"] > 0]): hint = f"{len(due)} buyers have something open. A polite reminder: \"Namaste, a gentle note from {s.name}: {_rs(due[0]['open'])} is open in our book. Pay when convenient.\""
@@ -220,7 +221,8 @@ def try_answer(sid: str, tid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: 
         x = v.get(tid)
         if not x or x["state"] != "asked": raise HTTPException(404, "Not found")
         x.update(state="yes" if b.yes else "no", note=b.note); return x["by"]
-    who = _put(db, "shop_try", s.id, f); F.tell(db, who, s.name, "Yes, the try at home is on" if b.yes else "The store can't do this try at home", s.id, "ShopStorePage"); db.commit(); return {"state": "yes" if b.yes else "no"}
+    who = _put(db, "shop_try", s.id, f)
+    if not gone_for(None, db.get(M.User, who)): F.tell(db, who, s.name, "Yes, the try at home is on" if b.yes else "The store can't do this try at home", s.id, "ShopStorePage"); db.commit(); return {"state": "yes" if b.yes else "no"}
 
 class SizesIn(BaseModel): sizes: dict[str, str] = Field(max_length=len(SIZES))
 @router.get("/shop/me/sizes")
@@ -243,7 +245,7 @@ def wish_share(off: bool = False, u: M.User = Depends(WRITE), db: Session = Depe
 @router.get("/shop/wishes/{token}")
 def wish_open(token: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _shop(db, u, "wishShare"); who = _val(db, "shop_wishtoken", token[:40]).get("user"); p = db.get(M.User, who) if who else None
-    if not p or p.suspended: raise HTTPException(404, "This link has ended")
+    if gone_for(u, p): raise HTTPException(404, "This link has ended")      # leaving, erased, suspended or blocked: the list is gone with them
     from .shop_view import many
     ids = list(db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == p.id).limit(100)))
     return {"name": p.name, "items": [{"id": r[0].product_id, "name": r[1].title, "price": r[1].price} for r in many(db, u, ids)]}
@@ -306,7 +308,7 @@ def makers(state: str = Query("", pattern=r"^([A-Z]{2})?$"), u: M.User = Depends
     _shop(db, u, "makerCorner"); from .shop_view import visible
     q = select(S.ShopStore).join(M.User, M.User.id == S.ShopStore.owner_id).where(*visible(u)[2:], S.ShopStore.settings["maker"]["on"].as_string() == "true")
     if state: q = q.where(S.ShopStore.state_code == state)
-    out = [{"id": s.id, "name": s.name, "town": s.town, "logo": s.logo, "craft": (s.settings or {}).get("maker", {}).get("craft", "")} for s in db.scalars(q.limit(100)) if B.on(db, u, "makerCorner", s)]
+    out = [{"id": s.id, "name": s.name, "town": s.town, "logo": s.logo, "craft": (s.settings or {}).get("maker", {}).get("craft", "")} for s in db.scalars(q.limit(100)) if B.on(db, u, "makerCorner", s) and not B.seller_gone(db, u, s)]
     return {"items": out}
 
 
@@ -405,10 +407,10 @@ def green(state: str | None = ST2, u: M.User = Depends(current_user), db: Sessio
 
 
 # ---------------------------------------------------------------- home services
-def _helper(db: Session, sid: str) -> S.ShopStore:
+def _helper(db: Session, sid: str, u: M.User | None = None) -> S.ShopStore:
     from .home_services import is_home
     s = _store(db, sid)
-    if not is_home(s): raise HTTPException(404, "Not found")
+    if not is_home(s) or (u is not None and B.seller_gone(db, u, s)): raise HTTPException(404, "Not found")      # a helper who is leaving, erased or blocked: the same 404
     return s
 def _side(db: Session, u: M.User, s: S.ShopStore) -> str:
     """'helper' for the helper, 'customer' for somebody who booked them; anybody else gets the same 404."""
@@ -424,25 +426,25 @@ def _bk(db: Session, u: M.User, bid: str, part: str):
 class DayIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); came: bool
 @router.get("/home/helpers/{sid}/days")
 def days(sid: str, month: str = Query(pattern=r"^\d{4}-\d{2}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeDays", s)
+    s = _helper(db, sid, u); _home(db, u, "homeDays", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     v = {k: x for k, x in _val(db, "home_days", f"{s.id}:{u.id}").items() if k.startswith(month)}
     came = sum(1 for x in v.values() if x); return {"days": v, "came": came, "missed": len(v) - came, "raji": f"{month}: came {came} days, missed {len(v) - came}."}
 @router.post("/home/helpers/{sid}/days")
 def day_put(sid: str, b: DayIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeDays", s)
+    s = _helper(db, sid, u); _home(db, u, "homeDays", s)
     if _side(db, u, s) != "customer" or b.day > _today(): raise HTTPException(422, "Only today or before")
     _put(db, "home_days", f"{s.id}:{u.id}", lambda v: v.__setitem__(b.day, b.came)); db.commit(); return {"ok": True}
 
 class LeaveIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); why: str = Field("", max_length=160)
 @router.get("/home/helpers/{sid}/leave")
 def leave(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeLeave", s); side = _side(db, u, s); v = _val(db, "home_leave", s.id)
+    s = _helper(db, sid, u); _home(db, u, "homeLeave", s); side = _side(db, u, s); v = _val(db, "home_leave", s.id)
     rows = [{"id": k, "day": x["day"], "why": x["why"], "answers": len(x.get("answers", {})), "mine": x.get("answers", {}).get(u.id)} for k, x in v.items() if x["day"] >= _today()]
     return {"items": sorted(rows, key=lambda x: x["day"]), "side": side, "raji": "Another helper can come that day: look in Home services." if rows and side == "customer" else None}
 @router.post("/home/helpers/{sid}/leave")
 def leave_ask(sid: str, b: LeaveIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeLeave", s)
+    s = _helper(db, sid, u); _home(db, u, "homeLeave", s)
     if _side(db, u, s) != "helper" or b.day < _today(): raise HTTPException(422, "Choose a day from today")
     lid = _new()
     def f(v):
@@ -453,7 +455,7 @@ def leave_ask(sid: str, b: LeaveIn, u: M.User = Depends(WRITE), db: Session = De
     db.commit(); return {"id": lid}
 @router.post("/home/helpers/{sid}/leave/{lid}/answer")
 def leave_answer(sid: str, lid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeLeave", s)
+    s = _helper(db, sid, u); _home(db, u, "homeLeave", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     def f(v):
         if lid not in v: raise HTTPException(404, "Not found")
@@ -464,15 +466,15 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 class MenuIn(BaseModel): days: dict[str, list[str]] = Field(max_length=7); diet: str = Field("", max_length=60)
 @router.get("/home/helpers/{sid}/menu")
 def menu(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeMenu", s); side = _side(db, u, s)
+    s = _helper(db, sid, u); _home(db, u, "homeMenu", s); side = _side(db, u, s)
     key = f"{s.id}:{u.id}" if side == "customer" else None
-    if side == "helper": return {"items": [{"customer": (p.name if (p := db.get(M.User, k.split(":")[1])) else ""), **x} for k, x in _menus(db, s.id)], "side": side}
+    if side == "helper": return {"items": [{"customer": "" if gone_for(u, p := db.get(M.User, k.split(":")[1])) else p.name, **x} for k, x in _menus(db, s.id)], "side": side}
     v = _val(db, "home_menu", key); empty = [d for d in DAYS if not v.get("days", {}).get(d)]
     return {"menu": v, "side": side, "raji": f"{len(empty)} days have no dish yet. Seasonal: lighter dishes in summer, more greens in winter." if empty else None}
 def _menus(db: Session, sid: str): return [(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "home_menu", M.KV.key.like(f"{sid}:%")).limit(100))]
 @router.put("/home/helpers/{sid}/menu")
 def menu_put(sid: str, b: MenuIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeMenu", s)
+    s = _helper(db, sid, u); _home(db, u, "homeMenu", s)
     if _side(db, u, s) != "customer" or any(d not in DAYS or len(x) > 6 or any(len(i) > 60 for i in x) for d, x in b.days.items()): raise HTTPException(422, "Up to 6 dishes a day")
     r = kv_lock(db, "home_menu", f"{s.id}:{u.id}", {}); r.value = b.model_dump(); db.commit(); return {"menu": r.value}
 
@@ -481,12 +483,12 @@ class NeedsIn(BaseModel):
     items: list[str] = Field(min_length=1, max_length=30); booking: str = Field(min_length=1, max_length=40)
 @router.get("/home/helpers/{sid}/needs")
 def needs(sid: str, customer: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeNeeds", s); side = _side(db, u, s)
+    s = _helper(db, sid, u); _home(db, u, "homeNeeds", s); side = _side(db, u, s)
     who = u.id if side == "customer" else customer
     return {"items": _val(db, "home_needs", f"{s.id}:{who}").get("items", []), "side": side}
 @router.post("/home/helpers/{sid}/needs")
 def needs_add(sid: str, b: NeedsIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeNeeds", s)
+    s = _helper(db, sid, u); _home(db, u, "homeNeeds", s)
     bk = db.get(S.ShopBooking, b.booking)
     if _side(db, u, s) != "helper" or not bk or bk.store_id != s.id or not bk.user_id: raise HTTPException(404, "Not found")
     b.customer = bk.user_id
@@ -499,7 +501,7 @@ def needs_add(sid: str, b: NeedsIn, u: M.User = Depends(WRITE), db: Session = De
 @router.post("/home/helpers/{sid}/needs/approve")
 def needs_approve(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The customer takes the list; the app sends it to a store's List to cart (shopListMatch), where every line is checked before buying."""
-    s = _helper(db, sid); _home(db, u, "homeNeeds", s)
+    s = _helper(db, sid, u); _home(db, u, "homeNeeds", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     out = _put(db, "home_needs", f"{s.id}:{u.id}", lambda v: v.pop("items", [])); db.commit(); return {"lines": out}
 
@@ -507,11 +509,11 @@ SKILL = re.compile(r"^[\w ,.&'-]{2,40}$")
 class SkillsIn(BaseModel): skills: list[str] = Field(max_length=12)
 @router.get("/home/helpers/{sid}/skills")
 def skills(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeSkills", s); v = _val(db, "home_skills", s.id)
+    s = _helper(db, sid, u); _home(db, u, "homeSkills", s); v = _val(db, "home_skills", s.id)
     return {"items": [{"name": k, "seen": k in v.get("seen", [])} for k in v.get("said", [])], "raji": "\"Seen\" means LoopVib staff checked it; the others are in the helper's own words."}
 @router.put("/home/helpers/{sid}/skills")
 def skills_put(sid: str, b: SkillsIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeSkills", s)
+    s = _helper(db, sid, u); _home(db, u, "homeSkills", s)
     if s.owner_id != u.id or any(not SKILL.match(x) for x in b.skills): raise HTTPException(422, "Short skill names only")
     def f(v): v["said"] = list(dict.fromkeys(x.strip() for x in b.skills)); v["seen"] = [x for x in v.get("seen", []) if x in v["said"]]
     _put(db, "home_skills", s.id, f); db.commit(); return {"ok": True}
@@ -552,7 +554,7 @@ def checklist_tick(bid: str, i: int, u: M.User = Depends(WRITE), db: Session = D
 
 @router.get("/home/helpers/{sid}/card")
 def card(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeCard", s)
+    s = _helper(db, sid, u); _home(db, u, "homeCard", s)
     from .home_services import _done, mine
     h = mine(s); paper_ok = not (s.settings or {}).get("paperEnded")
     return {"name": s.name, "picture": s.logo, "town": s.town, "since": h["since"], "kinds": h["kinds"], "languages": h["languages"], "done": _done(db, [s.id]).get(s.id, 0),
@@ -561,12 +563,12 @@ def card(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 class GiftIn(BaseModel): what: str = Field(min_length=2, max_length=80); day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 @router.get("/home/helpers/{sid}/gifts")
 def gifts(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeGifts", s)
+    s = _helper(db, sid, u); _home(db, u, "homeGifts", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     return {"items": _val(db, "home_gifts", f"{s.id}:{u.id}").get("items", []), "raji": "Pongal, Onam, Diwali and Eid are common times for a festival gift."}
 @router.post("/home/helpers/{sid}/gifts")
 def gift_add(sid: str, b: GiftIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _helper(db, sid); _home(db, u, "homeGifts", s)
+    s = _helper(db, sid, u); _home(db, u, "homeGifts", s)
     if _side(db, u, s) != "customer": raise HTTPException(404, "Not found")
     def f(v): it = v.setdefault("items", []); it.append(b.model_dump()); del it[:-50]
     _put(db, "home_gifts", f"{s.id}:{u.id}", f); db.commit(); return {"ok": True}

@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "vl8 parts (more_parts.py, 21 Dec, all OFF): looks and makers read products and stores through shop_view.many / visible (away_sql) and seller_gone; a helper's card and grocery list go through _helper, which asks seller_gone (leaving, erased, suspended or blocked: the same 404); the list holds item words, no person": ["POST /shop/me/looks", "GET /shop/makers", "GET /home/helpers/{sid}/needs", "GET /home/helpers/{sid}/card"],
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
     "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
