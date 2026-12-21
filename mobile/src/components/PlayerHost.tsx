@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
+import { PostChapters } from './PostChapters';
 import { isVideoUrl } from '../lib/uploads';
 import { flash } from '../lib/flash';
 import { clipSource } from '../lib/showUrl';
@@ -160,6 +161,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
+        {it.post && !it.hush && it.kind === 'video' ? <PostChapters id={it.post} mine={false} video onJump={x => { seek(x); setSheet(null); }} /> : null}{/* vl2's chapters (studioChapters OFF): tap to jump */}
         <MoreLike post={it.hush ? undefined : it.post} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} />
         {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}

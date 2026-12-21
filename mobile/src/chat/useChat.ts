@@ -187,6 +187,7 @@ export const chat = {
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
   async sendEncrypted(convId: string, peerId: string, text: string, { sendId, ...meta }: { replyTo?: string; sendAt?: number; viewOnce?: boolean; sendId?: string } = {}) {
+    import('../lib/safeWord').then(m => m.checkSafeWord(text)).catch(() => {});   // owner 21 Dec: safe word (on the phone only)
     if (feature('sealedSender') && !meta.replyTo && !meta.sendAt && !meta.viewOnce && (await (await import('./sealedSender')).sendSealedSender(peerId, text))) { await withSealedSender(convId); return { keyChanged: false } as any; }   // L1514: without my name, when I hold their key
     const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** features.e2eeMedia: photos/videos sealed on this phone, their keys inside one encrypted message. Needs the network: nothing waits in the outbox with a key in it. */
@@ -210,6 +211,7 @@ export const chat = {
   async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number; look?: { lens?: string | null; layers?: any[] } | null }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[]; pics?: (string | null)[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean; selfie?: boolean; round?: boolean }, file?: UploadFile, told = false) {
+    if (body.text) import('../lib/safeWord').then(m => m.checkSafeWord(body.text)).catch(() => {});
     const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here
     let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
     const ahead = file || body.sendAt ? [] : textsWaiting(useOutbox.getState().items, mine.account, `/conv/${convId}/messages`);   // earlier words still wait: this goes behind them

@@ -29,6 +29,7 @@ import { Moods } from './pages/Moods';
 import { Breaches } from './pages/Breaches';
 import { Commission } from './pages/Commission';
 import { FamilyRules, MemberFamily } from './pages/FamilyParts';
+import { MemberSafety } from './pages/MemberSafety';
 import { Zones } from './pages/Zones';
 import { Bills, PersonBilling } from './pages/PersonBilling';
 import { ModuleStats } from './pages/ModuleStats';
@@ -2662,6 +2663,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
       <MemberSecurity id={m.id} />
       <MemberAccountMode id={m.id} />
       <MemberFamily id={m.id} />
+      <MemberSafety id={m.id} />
       <MemberBilling key={m.id} id={m.id} />
     </>}
   </aside></div>;
