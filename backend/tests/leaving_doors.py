@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "claim a place by SMS code (places_next.py, vibeloop4, placeClaimSms OFF): the person claims for their own checked business; the answer is only {claimed: true}, nobody else is named": ["POST /business-list/{pid}/sms-check"],
     "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],
     "Trusted contacts (trusted_contacts.py, vibeloop3, trustedContacts OFF): a person who lost their account named you as a trusted contact; you see only their name and handle to say yes or no, for 7 days": ["GET /me/vouch-asks"],
     "LoopVib Sites contact form (sites_manager.py, vibeloop9, sitesForms OFF): the visitor types their own name and contact to write to the site's maker; it goes to that maker only and is kept 180 days": ["POST /_site/s/{slug}/form"],

@@ -49,7 +49,9 @@ def referral(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     by: dict[str, dict] = {}
     for r in rows:
         b = by.setdefault(r.value["by"], {"joined": 0, "given": 0}); b["joined"] += 1; b["given"] += 1 if r.value.get("given") else 0
-    names = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(list(by)))).all()} if by else {}
+    from .leaving import gone_for
+    names = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_(list(by)))).all() if not gone_for(u, x)} if by else {}
+    by = {k: v for k, v in by.items() if k in names}      # somebody who left, is leaving or is suspended is not named
     return {**{"on": False, "offer": "", "reward": ""}, **_v(db, REF, f"cfg:{adv.id}"), "people": [{"id": k, "handle": names.get(k, ""), **v} for k, v in sorted(by.items(), key=lambda x: -x[1]["joined"])]}
 
 
