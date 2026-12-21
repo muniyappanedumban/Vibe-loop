@@ -27,7 +27,7 @@ def test_capabilities_honest_status(client, riya, admin, on):
     assert items["sceneDetect"]["status"] == "ready"          # ffmpeg is here
     assert items["objectTags"]["status"] == "waiting_model"      # no image model installed -> never faked
     assert items["upscale"]["status"] == "off"                # not enabled
-    assert len(items) == 15
+    assert len(items) == 16
 
 
 def test_admin_rejects_bad_keys(client, admin, on):
@@ -86,3 +86,15 @@ def test_a_picture_is_described_by_what_is_measured_only(client, riya, admin, on
     client.put("/rji/settings", headers=riya, json={"switches": {"pictures": False}}); assert say().status_code == 403
     client.put("/rji/settings", headers=riya, json={"switches": {"pictures": True}}); assert say().status_code == 200
     assert say().status_code == 429      # three a day, set by the admin
+
+
+def test_food_guess_waits_then_names(client, riya, admin, on, monkeypatch, tmp_path):
+    from app import rji_vision
+    send = lambda: client.post("/rji/vision/food", headers=riya, files={"file": ("f.png", _pic("green"), "image/png")})
+    assert send().status_code == 404                      # off
+    on(); client.put("/admin/rji/vision", headers=admin, json={"features": {"foodGuess": True}})
+    assert send().status_code == 409                      # no engine registered yet
+    b = tmp_path / "py"; m = tmp_path / "food"; b.write_text("x"); m.mkdir()
+    client.put("/admin/rji/vision", headers=admin, json={"engines": {"vision-model": {"bin": str(b), "model": str(m)}}})
+    monkeypatch.setattr(rji_vision, "guess_food", lambda *a, **k: [{"dish": "masala dosa", "sure": 0.91}])
+    r = send(); assert r.status_code == 200 and r.json()["guesses"][0]["dish"] == "masala dosa"
