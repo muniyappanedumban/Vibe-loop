@@ -18301,5 +18301,13 @@
   "app.chat.NextParts.agenda_hint": "Up to 3 points, one per line",
   "app.chat.NextParts.agenda_save": "Save points",
   "app.chat.NextParts.agenda_edit": "Change points",
-  "app.chat.NextParts.agenda_add": "Add call points"
+  "app.chat.NextParts.agenda_add": "Add call points",
+  "app.chat.vault.hush": "Hush",
+  "app.chat.vault.go_back": "Go back",
+  "app.chat.vault.try_again": "Try again",
+  "app.chat.vault.reset_vault": "Reset vault",
+  "app.chat.vault.load_my_chats": "Load my chats",
+  "app.chat.vault.start_my_own_vault": "Start my own vault",
+  "app.chat.vault.this_vault_is_mine": "This vault is mine",
+  "app.chat.vault.on_this_phone_only": "On this phone only"
 }
