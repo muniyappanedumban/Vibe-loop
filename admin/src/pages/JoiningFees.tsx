@@ -7,6 +7,7 @@ import { ask } from '../Ask';
 import { LISTS, nowWords, placeWords, rupee, toPaise, troubles, type Health, type Kind, type Msg, type Places } from '../joinModel';
 import { PayReady } from './PayReady';
 import { PayProblems, PayWays, UtrChecks } from './PayWays';
+import { FinanceNext } from './FinanceNext';
 import { MoneyPauses } from './RefundRequests';
 import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
 
@@ -24,7 +25,7 @@ export function JoiningFees() {
   const { Card } = KIT; const j = useApi<Join>('/admin/join'); const kinds = useApi<{ items: Row[] }>('/admin/account-kinds');
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const money = perms.includes('finance.read'), joining = perms.includes('joining.write'); const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
-    {money ? <><PayReady /><PayTroubles /><MoneyPauses /><PayWays write={perms.includes('finance')} /><UtrChecks write={perms.includes('finance')} /><PayProblems write={perms.includes('finance')} /></> : null}
+    {money ? <><PayReady /><PayTroubles /><MoneyPauses /><PayWays write={perms.includes('finance')} /><UtrChecks write={perms.includes('finance')} /><PayProblems write={perms.includes('finance')} /><FinanceNext write={perms.includes('finance')} /></> : null}
     <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
     {more ? <>
     {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
