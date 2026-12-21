@@ -4552,7 +4552,7 @@
   "affiliateUpiDirect": {"name": "Promote link paid by UPI", "line": "The seller pays the creator's share straight from their own UPI app. LoopVib holds no money.", "ready": false},
   "glowWeb": {"name": "Glow videos on the website", "line": "A public page of Glow videos and photos. Only creators who chose to be found by search engines.", "ready": false},
   "madeInDharmapuri": {"name": "Made in Dharmapuri", "line": "A monthly local-business story on the website, chosen by staff.", "ready": false},
-  "tripStory": {"name": "Trip story", "line": "Shared live location turns into a map story after arrival. Next phase.", "ready": false},
+  "tripStory": {"name": "Trip story", "line": "Your posts with a place from one trip, in order on a map, as a story you can share. Next phase.", "ready": false},
   "villageListing": {"name": "Small shops on the map", "line": "Small shops listed free on the map. Next phase.", "ready": false},
   "walkUnlock": {"name": "Walk-and-unlock offers", "line": "Shop offers that open only on arrival at the shop. Next phase.", "ready": false},
   "weatherAds": {"name": "Weather and time ads", "line": "An ad shows only in set weather or hours. Next phase.", "ready": false},
