@@ -1854,6 +1854,7 @@ from . import place_launch as _place_launch; app.include_router(_place_launch.ro
 from . import rji_pay_help as _rph; app.include_router(_rph.router)  # RAJI help with payments (features.rajiPayHelp, OFF)
 from . import raji_box as _rbox; app.include_router(_rbox.router)  # RAJI own computer: switch + admin only (features.rajiOwnComputer, OFF)
 from . import rji_reel_cart as _rrc; app.include_router(_rrc.router)  # RAJI reel to shopping list (features.rajiReelCart, OFF)
+from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
