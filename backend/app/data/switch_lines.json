@@ -1523,6 +1523,18 @@
     "name": "Videos page looks",
     "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
   },
+  "captionLangs": {
+    "name": "Captions in more languages",
+    "line": "Authors add the caption in more languages; each viewer sees their own language."
+  },
+  "beforeAfter": {
+    "name": "Before and after posts",
+    "line": "A two-photo post shown as one picture with a line to drag between before and after."
+  },
+  "festivalFrame": {
+    "name": "Festival frame",
+    "line": "Posts can wear the border of the festival live in the author's state."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."

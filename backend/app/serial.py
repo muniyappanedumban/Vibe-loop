@@ -101,6 +101,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     if a := (pre.get("answers") or {}).get(p.id): d["answering"] = a      # the comment this video answers (commentVideoAnswer, OFF)
     if p.id in (pre.get("sponsored") or {}): d["sponsored"], d["sponsoredBy"] = True, pre["sponsored"][p.id]      # handed in for a brand: always said, whatever the post's own words say
     if a := (pre.get("paths") or {}).get(p.id): d["paths"] = a      # what the viewer can choose next (loopPaths, OFF)
+    if x := (pre.get("extras") or {}).get(p.id):
+        from .post_extras import shown as _pxs; d.update(_pxs(db, me, p, x))
     from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
     urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
     d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
@@ -243,6 +245,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None, known: tup
     from .social_extras import answers; out["answers"] = answers(db, ids, out["away"])
     from .brand_campaigns import sponsored; out["sponsored"] = sponsored(db, ids)
     from .loop_paths import choices; out["paths"] = choices(db, ids, me)
+    from .post_extras import extras as _px; out["extras"] = _px(db, ids)      # captions in more languages, before/after, festival frame (all OFF)
     out["reacts"] = _reacts(db, ids)
     out["hide"], out["hidem"] = _author_flags(db, posts)
     out["comments"], out["ccount"] = _inline_comments(db, ids, me)
