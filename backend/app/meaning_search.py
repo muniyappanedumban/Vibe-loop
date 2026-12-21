@@ -42,7 +42,8 @@ def rerank(db: Session, u, q: str, out: dict) -> dict:
     from .realtime import feature
     res = out.get("results") or []
     idx = [i for i, x in enumerate(res) if x.get("type") == "posts"]
-    if len(idx) < 2 or feature(db, u, "meaningSearch") is not True: return out
+    from .ai_stop import own_off, stopped
+    if len(idx) < 2 or feature(db, u, "meaningSearch") is not True or stopped(db) or (u is not None and own_off(u)): return out
     cfg = config(db)
     if not ready(cfg): return out
     idx = idx[: int(cfg["most"])]; rows = [res[i] for i in idx]; w = float(cfg["weight"])
