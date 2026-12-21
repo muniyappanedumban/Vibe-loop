@@ -942,7 +942,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
   const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup') && payShown(c, 'ad_topup')).catch(() => false), []).data === true;   // 12 Dec sweep
-  const [gstin, setGstin] = useState<string | null>(null);
+  const [gstin, setGstin] = useState<string | null>(null); const [cap, setCap] = useState<string | null>(null);
   // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while LoopVib has adCoupons on. Owner only on the server (biz_access).
   const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
   const [code, setCode] = useState(''); const promo = useAction(); const [gotPromo, setGotPromo] = useState<number | null>(null);
@@ -985,11 +985,12 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <AutoTopup min={adv.policy?.minTopup ?? 50000} pay={topupOn} />
       <Gate q={b}>{bd => (
         <form className="card" onSubmit={e => { e.preventDefault(); save.run(async () => {
-          b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: bd.spendLimitMonth ?? null,
+          b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: cap == null ? bd.spendLimitMonth ?? null : cap.trim() === '' ? null : Math.round(Number(cap) * 100),
             rechargeOn: false, rechargeBelow: 0, rechargeAmount: 0 } }));
         }); }}>
-          <h2>Tax details</h2>
+          <h2>Tax details and spend cap</h2>
           <Field label="GSTIN (optional)" hint="Add it to get GST tax invoices with input credit."><input value={gstin ?? bd.gstin ?? ''} onChange={e => setGstin(e.target.value.toUpperCase())} maxLength={15} /></Field>
+          <Field label="Monthly spend cap (₹, optional)" hint="Ads pause for the rest of the month once this much is spent. Leave empty for no cap."><input type="number" min={0} step="1" value={cap ?? (bd.spendLimitMonth != null ? String(bd.spendLimitMonth / 100) : '')} onChange={e => setCap(e.target.value)} /></Field>
           <FormError err={save.err} />
           <button className="btn" disabled={save.busy}>{save.busy ? 'Saving…' : 'Save'}</button>
         </form>
