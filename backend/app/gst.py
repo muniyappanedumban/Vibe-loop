@@ -92,16 +92,18 @@ def state_of_user(u: M.User | None, fallback: str) -> str:
     return STATE_BY_NAME.get(st, st if st.isdigit() and len(st) == 2 else fallback)
 
 def snapshot(db: Session, source: str, ref: str, gross: int, party_id: str | None, *, buyer_gstin: str | None = None,
-             buyer_state: str | None = None, test_mode: bool = False) -> TaxSnapshot | None:
+             buyer_state: str | None = None, test_mode: bool = False, category: str | None = None) -> TaxSnapshot | None:
     """Idempotent per ref. Returns None when GST is off or the snapshot exists."""
     if not on(db) or db.scalar(select(TaxSnapshot.id).where(TaxSnapshot.ref == ref)): return None
     s = settings(db)
     pos = (buyer_gstin[:2] if buyer_gstin and len(buyer_gstin) == 15 else None) or buyer_state or s["stateCode"]
-    taxable, tax = split_inclusive(gross, s["rateBps"])
+    from .tax_rules import rate_for
+    rate = rate_for(db, category); rate = s["rateBps"] if rate is None else rate      # finance's rate for this kind (tax rules), else the one GST rate
+    taxable, tax = split_inclusive(gross, rate)
     if pos == s["stateCode"]: cgst = tax // 2; sgst = tax - cgst; igst = 0
     else: cgst = sgst = 0; igst = tax
     t = TaxSnapshot(source=source, ref=ref[:80], party_id=party_id, buyer_gstin=buyer_gstin or None, place_of_supply=pos, gross=gross, taxable=taxable,
-                    rate_bps=s["rateBps"], cgst=cgst, sgst=sgst, igst=igst, test_mode=test_mode)
+                    rate_bps=rate, cgst=cgst, sgst=sgst, igst=igst, test_mode=test_mode)
     db.add(t); db.flush(); keep_seller(db, t.ref)
     from .gst_series import assign; assign(db, t.ref, "inv", t.at or M.now_ms(), test_mode)   # R82: OFF until the owner turns numbering on
     return t
