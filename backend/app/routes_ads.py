@@ -24,9 +24,10 @@ def ad_slabs(db: Session) -> dict:
 
 @router.get("/ads/slot")
 def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "video_pre", "video_post", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
-         form: Literal["mobile", "tablet", "computer"] | None = None, near: str | None = Query(None, max_length=40),
+         form: Literal["mobile", "tablet", "computer"] | None = None, near: str | None = Query(None, max_length=40), q: str | None = Query(None, max_length=80),
          u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app_version: str = Header(default="")):
     if near and (np := db.get(M.Post, near)) is not None and np.audience == "public" and not np.hidden: db.info["slot_topic"] = (np.interest or "").lower() or None      # the post just before: "never next to" topics (ads_reach)
+    db.info["slot_query"] = (q or "").strip().lower()[:80] or None if place == "search" else None      # adKeywords: this request only, never stored; organic results never see it
     db.info["ad_form"] = form      # the kind of device, for this request only (ad_people)
     db.info["app_version"] = x_app_version[:20] or None   # R114 port: app-version targeting (ad_targeting)
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)

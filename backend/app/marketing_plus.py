@@ -12,7 +12,7 @@ Never: ads in Hush chats, Hush messages for targeting, paid tools.
   mkAttribution GET /business/measure/attribution?model=first|last|linear|decay; GET /business/campaigns/{cid}/utm; holdout via campaign choice
   mkRaji       GET /business/ads/advice                                    RAJI's plain suggestions from the numbers (rules, no paid model)
   mkSeo        GET /seo/business-sitemap.xml, /seo/llms.txt, /seo/business/{oid}.json   public business pages for search and AI assistants
-  mkLanding    GET/PUT /business/campaigns/{cid}/landing-page; GET /l/{cid} (public)   a simple page tied to a campaign and a lead form
+  mkLanding    GET/PUT /business/campaigns/{cid}/landing-page; GET /landing/{cid} (public)   a simple page tied to a campaign and a lead form
   mkRetention  campaign choice repeatOnly: only people who ordered twice or more from the advertiser's own stores; GET /business/ads/repeat
   mkMetrics    GET /business/ads/metrics?days=                             CTR, CPC, CPM, CPA, ROAS, CAC, LTV (LTV labelled as an estimate)
   mkFatigue    GET /business/campaigns/{cid}/fatigue                       CTR by how many times a person saw the ad
@@ -113,7 +113,7 @@ def repeat_buyers(db: Session, adv_id: str) -> set[str]:
     from .models_shop import ShopOrder, ShopOrderPart, ShopStore
     owner = db.scalar(select(A.Advertiser.owner_id).where(A.Advertiser.id == adv_id))
     rows = db.execute(select(ShopOrder.buyer_id).join(ShopOrderPart, ShopOrderPart.order_id == ShopOrder.id).join(ShopStore, ShopStore.id == ShopOrderPart.store_id)
-                      .where(ShopStore.owner_id == owner, ShopOrderPart.status == "delivered").group_by(ShopOrder.buyer_id).having(func.count(func.distinct(ShopOrder.id)) >= 2)).all()
+                      .where(ShopStore.owner_id == owner, ShopOrderPart.state == "delivered").group_by(ShopOrder.buyer_id).having(func.count(func.distinct(ShopOrder.id)) >= 2)).all()
     return {r[0] for r in rows}
 
 
@@ -354,7 +354,7 @@ def land_mine(cid: str, u: M.User = Depends(current_user), db: Session = Depends
     _camp(db, u, cid, "mkLanding"); return _kv(db, "land:" + cid) or None
 
 
-@router.get("/l/{cid}")
+@router.get("/landing/{cid}")
 def land_get(cid: str, db: Session = Depends(get_db)):
     """Public: the campaign's page, only while the switch is on and the campaign runs."""
     c = db.get(A.Campaign, cid); v = _kv(db, "land:" + cid)

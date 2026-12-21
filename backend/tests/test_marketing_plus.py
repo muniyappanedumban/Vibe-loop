@@ -24,10 +24,10 @@ def test_marketing_plus(client, admin, riya):
     assert "utm_source=loopvib" in client.get("/business/campaigns/na_c/utm?url=https://shop.example.in/x", headers=riya).json()["url"]
     assert client.get("/business/ads/advice", headers=riya).json()["from"] == "RAJI"
     assert client.put("/business/campaigns/na_c/landing-page", headers=riya, json={"title": "Diwali box", "body": "Sweets"}).status_code == 200
-    assert client.get("/l/na_c").json()["label"] == "Sponsored"
+    assert client.get("/landing/na_c").json()["label"] == "Sponsored"
     assert client.get("/business/ads/repeat", headers=riya).json()["repeatBuyers"] == 0
     assert client.get("/seo/llms.txt").status_code == 200
-    client.put("/business/campaigns/na_c/next", headers=riya, json={"holdoutPct": 50})
+    r = client.put("/business/campaigns/na_c/next", headers=riya, json={"holdoutPct": 50}); assert r.status_code == 200 and r.json().get("holdoutPct") == 50, r.text
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); c = db.get(A.Campaign, "na_c")
         assert (NA.keep(db, u, c, M.now_ms()) == "holdout") == in_holdout("na_c", "usr_riya", 50)
