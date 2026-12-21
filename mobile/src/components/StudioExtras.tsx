@@ -70,3 +70,20 @@ export function StudioFinish({ p, edit, lim, v, onChange, show, onBusy }: { p: E
     <Text style={[T.h3, { marginTop: 14, marginBottom: 6 }]}>{w('kind', 'File kind')}</Text><Choices options={(lim.formats ?? ['mp4']).map(x => ({ key: x, label: x === 'webm' ? 'WebM' : x.toUpperCase() }))} value={v.format} onChange={x => onChange({ ...v, format: x })} />
     <Text style={[T.small, { marginTop: 8 }]}>{v.format === 'webm' ? w('k_webm', 'WebM is for websites. Some iPhones can’t play it.') : v.format === 'mov' ? w('k_mov', 'MOV is for other editing programs.') : w('k_mp4', 'MP4 plays everywhere.')}</Text></Card>;
 }
+
+/** Charts in videos (owner 21 Dec; features.studioCharts OFF): a bar chart card from the creator's own numbers, drawn by the server (studio_render.chart_pic). */
+export const isChart = (i: E.Item) => i.layer?.kind === 'chart';
+export function StudioChart({ p, t, all, edit, open }: { p: E.Project; t: number; all: number; edit: Edit; open: boolean }) {
+  const [title, setTitle] = useState(''); const [rows, setRows] = useState('');
+  const xs = E.items(p, 'overlay').filter(isChart); if (!open && !xs.length) return null;
+  const bars = rows.split('\n').map(r => r.split(/[:=,]/)).filter(r => r.length >= 2 && r[0].trim() && isFinite(Number(r[1]))).slice(0, 8).map(r => ({ label: r[0].trim().slice(0, 24), value: Math.max(0, Number(r[1])) }));
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('chart', 'Chart')}</Text>
+    {open ? <><Field label={w('chart_title', 'Title (optional)')} value={title} onChangeText={setTitle} maxLength={50} />
+      <Field label={w('chart_rows', 'One bar a line, e.g. Mon: 12')} value={rows} onChangeText={setRows} multiline />
+      <Btn small icon="plus" title={w('put_chart', 'Put the chart on')} disabled={!bars.length || t >= all - 0.2} onPress={() => { edit(q => E.addItem(q, 'overlay', { at: t, until: Math.min(all, t + 5), layer: { kind: 'chart', value: title.trim(), bars, color: BARS[0], y: 0.3, scale: 1 } })); setTitle(''); setRows(''); }} /></> : null}
+    {xs.map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 12, paddingTop: vsp(8) }}><Text style={T.body}>{x.layer.value || w('chart', 'Chart')} · {(x.layer.bars ?? []).length} {w('bars_n', 'bars')}  <Text style={T.small}>{E.clock(x.at)}</Text></Text>
+      <LevelBar label={w('height', 'Top to bottom')} value={Math.round((x.layer.y ?? 0.3) * 100)} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, y: v / 100 } }), 'cy' + x.id)} />
+      <Colours label={w('colour', 'Colour')} all={BARS} value={x.layer.color} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, color: v } }))} />
+      <View style={[wrap, { marginTop: 8 }]}><Btn small kind="ghost" title={w('start', 'Start here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { at: t }))} /><Btn small kind="ghost" title={w('end', 'End here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { until: t }))} /><Btn small kind="ghost" icon="trash" title={w('out', 'Take out')} onPress={() => edit(q => E.dropItem(q, 'overlay', x.id))} /></View></View>)}
+  </Card>;
+}

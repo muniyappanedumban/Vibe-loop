@@ -13,6 +13,7 @@ import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
+import RajiCrewCard from './RajiCrewCard';
 import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
@@ -171,6 +172,7 @@ export function RjiAi() {
         </tbody></table></>}
     </Card>}
     {tab === 'Overview' && <RajiLabelCard />}
+    {tab === 'Overview' && <RajiCrewCard />}
     {tab === 'Models' && <PaidAiCard />}
     {tab === 'Models' && <RjiModelRollbackCard onDone={() => run(async () => setModels(await api<Models>('/admin/rji/models')))} />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>

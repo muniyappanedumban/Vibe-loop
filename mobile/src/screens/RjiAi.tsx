@@ -20,6 +20,7 @@ import { useRajiHere } from '../lib/rajiHere';
 import { useSimple } from '../lib/simple';
 import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
+import { RajiCrewEntry } from './RajiCrew';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
 import { RajiOwnWords } from '../components/RajiOwnWords';
@@ -278,7 +279,7 @@ export function RjiSettings({ navigation }: any) {
         {adsOn && f('rjiAds') ? <Row title={$t('app.screens.RjiSettings.ads', 'Advertising assistant')} sub={$t('app.screens.RjiSettings.adssub', 'Draft campaigns, read verified ad numbers')} onPress={() => navigation.navigate('RjiAds')} /> : null}
         {f('rjiIntegrations') ? <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'LoopVib messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} /> : null}
         <RjiCreateEntry navigation={navigation} />
-        <RjiOutreachEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
+        <RjiOutreachEntry navigation={navigation} /><RajiCrewEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
         <RjiLeadsCard />
         <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}

@@ -251,6 +251,8 @@ Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, Travel
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RajiCrew } from "../RajiCrew";
+Object.assign(ADDON_SCREENS, { RajiCrew })      // RAJI skills, crew, LoopVib research (owner 21 Dec, all OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
 import { RajiFolders } from '../RajiFolders';

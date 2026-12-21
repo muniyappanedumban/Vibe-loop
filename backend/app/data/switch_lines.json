@@ -2215,6 +2215,7 @@
     "name": "RAJI document summary",
     "line": "People can paste a document's text and get a summary and its key lines from RAJI."
   },
+  "studioCharts": {"name": "Charts in videos", "line": "Creators add a bar chart card to a video from their own numbers."},
   "rajiSkills": {"name": "RAJI skills", "line": "Ready skills and the person's own: find on LoopVib, write a draft, plan, remind."},
   "rajiSkillMaker": {"name": "RAJI skill maker", "line": "RAJI turns one sentence into a skill the person can check and save."},
   "rajiCrew": {"name": "RAJI crew", "line": "Research, sales, writing and planner helpers work on one goal in one thread."},

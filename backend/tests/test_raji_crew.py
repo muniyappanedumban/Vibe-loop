@@ -54,3 +54,12 @@ def test_adminides_and_needs_permission(client, riya, admin, on, monkeypatch):
     st = [{"do": "research", "arg": "x"}]
     assert client.put("/raji/skills", headers=riya, json={"name": "one", "steps": st}).status_code == 200
     assert client.put("/raji/skills", headers=riya, json={"name": "two", "steps": st}).status_code == 429
+
+def test_chart_card_draws_own_numbers_and_is_off():
+    from app import studio_render as R
+    assert BASE["features"]["studioCharts"] is False and R.charts_on() is False
+    assert R.chart_pic({"kind": "chart", "bars": []}, 1080, 1920) is None
+    t = R.chart_pic({"kind": "chart", "value": "Sales this week", "bars": [{"label": "Mon", "value": 12}, {"label": "Tue", "value": 30.5}]}, 1080, 1920)
+    if t is None: pytest.skip("no font on this machine")
+    im, x, y, how = t
+    assert im.width < 1080 and 0 <= y <= 1920 - im.height and how == "left" and im.getbbox()
