@@ -317,7 +317,7 @@ export function PreRollAd({ near, h, onDone, place = 'video_pre' }: { near?: str
       <VideoClip uri={abs(clip.url)!} h={h} sound active onEnd={() => finish(false)} />
       <View style={{ position: 'absolute', left: 10, bottom: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Text accessibilityRole="text" style={{ backgroundColor: '#FFD400', color: '#000', fontWeight: '800', fontSize: vfs(12), paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>{$t("app.components.Sponsored.ad_tag", "Ad")}</Text>
-        <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', maxWidth: 180 }}>{ad.sponsor || ad.label || 'Sponsored'}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', maxWidth: 180 }}>{ad.sponsor || ad.label || 'Sponsored'}</Text>
         {go ? <Btn small title={go.title} disabled={go.busy} onPress={go.press} /> : null}
       </View>
       <Pressable disabled={left > 0} onPress={() => finish(true)} accessibilityRole="button" accessibilityLabel={left > 0 ? `Skip in ${left}` : 'Skip ad'} hitSlop={12}
