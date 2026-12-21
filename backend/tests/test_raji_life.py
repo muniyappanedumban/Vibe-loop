@@ -19,3 +19,11 @@ def test_all_off(client, riya):
     assert all(BASE["features"][k] is False for k in R.KEYS)
     assert client.post("/rji/life/errands", json={"text": "buy milk"}, headers=riya).status_code == 404
     assert client.post("/rji/life/gifts", json={"likes": ["books"], "budget": 50000}, headers=riya).status_code == 404
+
+def test_gifts_runs_when_on(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    for k in ("rji", "raji01", "rajiGifts", "shop"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    r = client.post("/rji/life/gifts", json={"likes": ["books"], "budget": 50000}, headers=riya)
+    assert r.status_code == 200, r.text; assert "gifts" in r.json()

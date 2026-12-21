@@ -78,7 +78,7 @@ def gifts(b: GiftIn, u: M.User = Depends(current_user), db: Session = Depends(ge
     B.need(db, u); L, _a = _look(db, u); out, seen = [], set()
     for w in [re.sub(r"[^\w ]", "", x).strip().lower()[:30] for x in b.likes]:
         if not w: continue
-        rows = [tuple(r) for r in db.execute(V.base().where(*V.visible(u), S.ShopItem.find.like(f"%{w}%"), S.ShopItem.price <= b.budget).order_by(S.ShopItem.price.desc()).limit(3))]
+        rows = [tuple(r) for r in db.execute(V.base().where(*V.visible(u), S.ShopItem.find.like(f"%{w}%"), M.Product.price <= b.budget).order_by(M.Product.price.desc()).limit(3))]
         for c in _cards(db, L, rows) or []:
             if c and c.get("id") not in seen and len(out) < 3: seen.add(c.get("id")); out.append({"for": w, "product": c, "why": f"They like {w}, and it is within your budget."})
     return {"gifts": out, "say": "Here are gifts within your budget." if out else "I found nothing within that budget. Try other likes or a bigger budget.", "addsNothing": True}
