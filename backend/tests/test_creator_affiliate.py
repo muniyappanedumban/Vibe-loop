@@ -65,3 +65,21 @@ def test_commission_needs_a_second_person(client, admin, riya, on):
     assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=admin, json={}).status_code in (400, 403, 409)      # not the asker
     assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=finance_staff(client), json={}).json()["status"] == "executed"
     assert client.get("/admin/affiliate/settings", headers=admin).json()["percent"] == 8
+
+
+def test_upi_direct_seller_pays_creator(client, riya, on, monkeypatch):
+    """Idea 11: seller pays the creator by UPI directly; LoopVib only shows the amount and keeps what the seller typed."""
+    assert client.get("/affiliate/owed", headers=riya).status_code == 404                                  # affiliateUpiDirect is off
+    monkeypatch.setitem(BASE["features"], "affiliateUpiDirect", True)
+    pid = product(); meera, rohan = login(client, "u3@demo.vibeloop.app"), login(client, "u5@demo.vibeloop.app")
+    client.post(f"/affiliate/products/{pid}", headers=riya, json={"on": True}); code = client.post("/affiliate/links", headers=meera, json={"productId": pid}).json()["code"]
+    client.post("/affiliate/open", headers=rohan, json={"code": code}); order("u5", pid)
+    assert client.put("/affiliate/upi", headers=meera, json={"upiId": "not a vpa"}).status_code == 400
+    assert client.put("/affiliate/upi", headers=meera, json={"upiId": "meera@okbank"}).json()["upiId"] == "meera@okbank"
+    x = client.get("/affiliate/owed", headers=riya).json()["items"][0]
+    assert (x["commission"], x["left"], x["upiId"]) == (2500, 2500, "meera@okbank") and x["pay"].startswith("upi://pay?pa=meera%40okbank") and "am=25.00" in x["pay"]
+    assert client.post(f"/affiliate/owed/{code}/paid", headers=meera, json={"amount": 2500}).status_code == 404   # only the seller
+    assert client.post(f"/affiliate/owed/{code}/paid", headers=riya, json={"amount": 2500, "utr": "12"}).status_code == 400
+    assert client.post(f"/affiliate/owed/{code}/paid", headers=riya, json={"amount": 2500, "utr": "123456789012"}).json()["paid"] == 2500
+    x = client.get("/affiliate/owed", headers=riya).json()["items"][0]; assert (x["left"], x["pay"]) == (0, None)
+    assert client.get("/affiliate/links", headers=meera).json()["items"][0]["sellerNotedPaid"] == 2500
