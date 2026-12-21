@@ -64,6 +64,7 @@ export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err
 
 /** What you bought or claimed (GET /me/purchases). */
 export function Purchases({ navigation }: any) {
+  const walletOn = useWalletOn();
   const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
   usePulled(() => load());
@@ -78,6 +79,7 @@ export function Purchases({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
       <Btn kind="ghost" title={$t("app.screens.Money2.my_refund_requests", "My refund requests")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
+      {walletOn ? <Btn kind="ghost" icon="book" title={$t("app.screens.Money2.money_tools", "My money tools")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('MyWallet')} /> : null}
     </Screen>{toast}</View>
   );
 }
@@ -303,3 +305,6 @@ function PayLabel() {
   const sky = useSkyline('glow');
   return <Text style={T.tiny}>{sky ? $t("app.screens.Money2.pay_securely_sky", "Pay securely") : $t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text>;
 }
+
+const WALLET_KEYS = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'];
+function useWalletOn() { return WALLET_KEYS.map(k => useSwitch(k)).some(Boolean); }      // vl5 next phase: the link shows once any tool is on

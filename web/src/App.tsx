@@ -1,15 +1,12 @@
 import { AskRajiPage, useAskRaji } from './askRaji';
-import { SupportMail } from './supportMail';
 import { applyButtons } from './buttonsOff';
-import { Levels } from './levels';
 import { payShown } from './payShown';
 import { AdsPlanPage, needsPlan, useAdsPlan } from './adsPlan';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
 import { autosaveOn, dropDrafts } from './draftModel';
 import { Keeping } from './kept';
-import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { pageOn, PAGE_KEYS } from './roleMenu';
@@ -18,42 +15,50 @@ import { Company, CompanyRequest } from './company';
 import { companyOn, requestOn, type Me as CompanyMe } from './companyModel';
 import { plannerOn } from './planModel';
 import { useRoute } from './router';
-import { FestivalPlanner, OfferMaker } from './adTools';
 import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
 import { SiteBanner, SiteFooter, SiteMaker, SiteMenu, useSiteLook } from './siteLook';
-import { AdLibrary, Measure } from './measure';
-import { AdPictures } from './adPictures';
 import { adLibraryOn, measureOn } from './measureModel';
-import { AbTests, PolicyCentre } from './portal';
 import { portalOn } from './portalModel';
-import { TicketView } from './support';
-import { AiInsights } from './ai';
 import { aiOn } from './aiModel';
 import { applyMotion, watchScroll } from './motion/runtime';
 import { learnOn } from './learnModel';
 import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
-import { Logo } from './brand';
 import { magicOn } from './magicModel';
-import { SiteCheck } from './SiteCheck';
-import { MyWeek, Notices } from './same';
 import { same } from './sameModel';
 import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
-import { EasyAd } from './shop';
 import { Developers, DevShell } from './devPage';
 import { devOn, devPart, onDevSite } from './devModel';
-import { WebPromo } from './webPromo';
 import { grouped, type Item } from './navGroups';
 import { ModePick } from './looks';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
 } from './pages';
+// Speed (vl9, 21 Dec): pages load when opened.
+const SupportMail = lazy(() => import('./supportMail').then(m => ({ default: m.SupportMail })));
+const Levels = lazy(() => import('./levels').then(m => ({ default: m.Levels })));
+import { Grievance } from './grievance';
+const FestivalPlanner = lazy(() => import('./adTools').then(m => ({ default: m.FestivalPlanner })));
+const OfferMaker = lazy(() => import('./adTools').then(m => ({ default: m.OfferMaker })));
+const AdLibrary = lazy(() => import('./measure').then(m => ({ default: m.AdLibrary })));
+const Measure = lazy(() => import('./measure').then(m => ({ default: m.Measure })));
+const AdPictures = lazy(() => import('./adPictures').then(m => ({ default: m.AdPictures })));
+const AbTests = lazy(() => import('./portal').then(m => ({ default: m.AbTests })));
+const PolicyCentre = lazy(() => import('./portal').then(m => ({ default: m.PolicyCentre })));
+const TicketView = lazy(() => import('./support').then(m => ({ default: m.TicketView })));
+const AiInsights = lazy(() => import('./ai').then(m => ({ default: m.AiInsights })));
+const Logo = lazy(() => import('./brand').then(m => ({ default: m.Logo })));
+const SiteCheck = lazy(() => import('./SiteCheck').then(m => ({ default: m.SiteCheck })));
+const MyWeek = lazy(() => import('./same').then(m => ({ default: m.MyWeek })));
+const Notices = lazy(() => import('./same').then(m => ({ default: m.Notices })));
+const EasyAd = lazy(() => import('./shop').then(m => ({ default: m.EasyAd })));
+import { WebPromo } from './webPromo';
 
 // Vibe Reach spec §05 navigation (owner 28 Nov); secondary pages are linked under 'More'.
 const NAV = [['/', 'Overview'], ['/campaigns', 'Campaigns'], ['/create', 'Create'], ['/library', 'Creatives'], ['/audiences', 'Audiences'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/billing', 'Billing'], ['/team', 'Team'], ['/settings', 'Settings'], ['/support', 'Helpdesk']] as const;
@@ -151,7 +156,7 @@ function Workspace() {
     else body = <><Dashboard adv={adv} /><div className="page"><WebPromo place="adsmgr" /></div></>;
   }
   const site = useSiteLook();   // C/79
-  body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;
+  body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} /><Suspense fallback={<Loading rows={4} label="Loading" />}>{body}</Suspense><SiteFooter look={site} /></Keeping.Provider>;
   // owner 15 Dec, point 67: the developer website has its own frame, so it also opens while the Ads Manager is switched off (bizApi, OFF)
   if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} part={devPart(route, f)} f={f} business={acc.data?.businessName} signOut={signOut}>
     {cfg.loading ? <Loading rows={4} label="Loading your business account" /> : acc.data && mayOpen(acc.data.can, '/developers') ? <Developers key={devPart(route, f)} adv={acc.data} f={f} part={devPart(route, f)} /> : body}<Grievance /></DevShell>;

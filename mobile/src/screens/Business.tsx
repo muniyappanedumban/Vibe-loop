@@ -8,6 +8,7 @@ import { usePayShown } from '../lib/payShown';
 import { VerifyCard } from '../components/VerifyCard';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
+import { AdsExtras, BusinessMarketing, CampaignMarketing, CampaignNext, LeadPlusPart } from '../ads/nextPhase';
 import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -132,7 +133,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="cash" title={$t("app.screens.Business.billing_invoices", "Billing & invoices")} sub={$t("app.screens.Business.gst_details_spend_limit_auto_recharge_ta", "GST details, spend limit, auto-recharge, tax invoices")} onPress={() => navigation.navigate('BusinessBilling')} />
           <Row icon="users" title={$t("app.screens.Business.leads", "Leads")} sub={$t("app.screens.Business.people_who_filled_your_lead_forms", "People who filled your lead forms")} onPress={() => navigation.navigate('BusinessLeads')} />
-        </Card>
+        </Card><AdsExtras /><BusinessMarketing />
         </CollapsibleSection>
       </>)}
     </Screen>{a ? <FixedFooter><CDock on="home" newLabel={$t("app.screens.Business.new_campaign", "New campaign")} onNew={() => navigation.navigate('BusinessCampaignNew')} items={[
@@ -151,7 +152,7 @@ const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech'
 /** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
 export function BusinessCampaignNew(p: any) { return <NeedsAdsPlan navigation={p.navigation}><CampaignNew {...p} /></NeedsAdsPlan>; }
 function CampaignNew(p: any) {
-  const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
+  const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind || p.route?.params?.url);
   if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
   return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} start={p.route?.params?.easy} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
 }
@@ -173,7 +174,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const bundlesOn = useSwitch('adBundles'); const bundles = useLoad<{ items: AdBundle[] }>(bundlesOn ? '/business/ad-bundles' : null);      // staff's ready choices: places, days and one price
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
-  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState<string>(typeof pre.url === 'string' ? pre.url : ''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
   // R153: 'Customer enquiries' (a message or a form) and where the ad runs. Both OFF until an admin switches them on.
   const forms = useConfig(x => (x.cfg.features as any).adLeadForm === true), asks = useConfig(x => (x.cfg.features as any).adEnquiries === true) && !(acct.d?.policy?.goalsOff ?? []).includes('leads'), placed = useConfig(x => (x.cfg.features as any).adArea === true);
   const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';
@@ -371,7 +372,7 @@ export function BusinessCampaign({ route, navigation }: any) {
         </Card>
         {id ? <CampaignLevels id={id} budget={c.budget} ended={['cancelled', 'completed'].includes(c.status)} /> : null}
         {id && ['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={id} /> : null}
-        {id ? <CampaignMore key={`${id}${c.status}`} c={c} navigation={navigation} onChanged={() => { r.reload(); parts.reload(); }} /> : null}
+        {id ? <CampaignMore key={`${id}${c.status}`} c={c} navigation={navigation} onChanged={() => { r.reload(); parts.reload(); }} /> : null}{id ? <CampaignNext cid={id} /> : null}{id ? <CampaignMarketing cid={id} /> : null}
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
@@ -447,7 +448,7 @@ export function BusinessLeads({ navigation }: any) {
       {!noAccount(l.err) ? <OutreachLeads /> : null}
       {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <LoadError msg={l.err.msg} onRetry={l.reload} /> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>{$t("app.screens.Business.no_leads_yet_add_a_lead_form_to_a_creati", "No leads yet. Add a lead form to a creative to collect them.")}</Text></Card> :
         l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}<LeadChatBtn lid={x.id} /></Card>)}
-      {l.d ? <FormGroups /> : null}
+      {l.d ? <FormGroups /> : null}{l.d ? <LeadPlusPart /> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Business.lead_details_are_stored_encrypted_every_", "Lead details are stored encrypted. Every time you open this list it’s recorded.")}</Text>
     </Screen>
   );

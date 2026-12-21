@@ -5,7 +5,7 @@
 import { Appearance, Platform, DevSettings } from 'react-native';
 import { cleanFont, fontStyle, type FontId } from './fonts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { C, T } from './tokens';
+import { C, R, T } from './tokens';
 import { isMode, inWindow, startMode, darkNow, inForce, applyChoice, startPair } from './appearanceRules';
 import { CC } from '../chat/theme';
 
@@ -141,13 +141,13 @@ function applyNow() {
 // modules load (index.ts), saved on the device, changing one reloads the app once. System font scaling still applies
 // on top (React Native Text honours the OS setting); this is an extra in-app step for people who want bigger text.
 export type TextSize = 's' | 'm' | 'l' | 'xl';
-export type A11y = { text: TextSize; contrast: boolean };
+export type A11y = { text: TextSize; contrast: boolean; icons?: 'thin' | 'regular' | 'bold'; corners?: 'round' | 'square'; colours?: 'normal' | 'safe' };   // owner 21 Dec looks: icon weight, corner style, colour-safe (each its own switch, OFF)
 const A11Y_KEY = 'vl.a11y';
 let a11y: A11y = { text: 'm', contrast: false };
 const SCALE: Record<TextSize, number> = { s: 0.9, m: 1, l: 1.15, xl: 1.3 };
 
 export async function loadA11y(): Promise<A11y> {
-  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast }; } catch {}
+  try { const v = JSON.parse((await AsyncStorage.getItem(A11Y_KEY)) || 'null'); if (v && SCALE[v.text as TextSize]) a11y = { text: v.text, contrast: !!v.contrast, icons: v.icons, corners: v.corners, colours: v.colours }; } catch {}
   return a11y;
 }
 export const a11yPrefs = () => a11y;
@@ -157,6 +157,9 @@ export function applyA11y(a: A11y = a11y) {
   const f = SCALE[a.text] ?? 1;
   (globalThis as any).__fz = f === 1 ? undefined : (n: number, limit: number) => (n <= limit ? Math.round(n * f) : n);   // sizes written inline (scripts/babel-text-size.js)
   if (f !== 1) for (const k of Object.keys(T) as (keyof typeof T)[]) { const t = T[k] as any; t.fontSize = Math.round(t.fontSize * f); if (t.lineHeight) t.lineHeight = Math.round(t.lineHeight * f); }
+  (globalThis as any).__iconStroke = a.icons === 'thin' ? 1.4 : a.icons === 'bold' ? 2.6 : undefined;
+  if (a.corners === 'square') Object.assign(R, { sm: 4, md: 6, lg: 8 });
+  if (a.colours === 'safe') Object.assign(C, { violet: '#0072B2', pink: '#56B4E9', tangerine: '#E69F00', danger: '#D55E00' });      // Okabe-Ito: told apart by most colour-blind people
   if (a.contrast) {
     const dark = isDark();
     // Stronger text and borders: secondary text becomes near-primary, lines become visible, brand text darkens/lightens.
@@ -178,7 +181,7 @@ export function allowFont(on: boolean) { if (fontOff === !on) return; fontOff = 
 export async function setFont(next: FontId) { if (next === font) return; font = next; fontOff = false; wearFont(); await keepFont(); await restartToApply(); }
 
 export async function setA11y(next: A11y, restart = true) {
-  if (next.text === a11y.text && next.contrast === a11y.contrast) return; a11y = next;
+  if (next.text === a11y.text && next.contrast === a11y.contrast && next.icons === a11y.icons && next.corners === a11y.corners && next.colours === a11y.colours) return; a11y = next;
   await AsyncStorage.setItem(A11Y_KEY, JSON.stringify(next)); if (!restart) return;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   try { await require('../lib/resumeScreen').keepForLookChange(); } catch {} try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch {} }

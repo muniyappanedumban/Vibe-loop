@@ -282,6 +282,36 @@
     "index": true
   },
   {
+    "path": "/compare",
+    "title": "What makes LoopVib different",
+    "description": "How LoopVib works differently: chats and posts in one app, your own feed choices, made for India, visible safety and your data kept yours.",
+    "index": true
+  },
+  {
+    "path": "/press",
+    "title": "LoopVib press kit",
+    "description": "The LoopVib logo, a short description of LoopVib and how to reach the team for press.",
+    "index": true
+  },
+  {
+    "path": "/status",
+    "title": "LoopVib status",
+    "description": "Check from your browser whether the LoopVib service is working right now.",
+    "index": true
+  },
+  {
+    "path": "/accessibility",
+    "title": "Accessibility on LoopVib",
+    "description": "Plain Mode, text size, read aloud, captions, voice search and calmer motion: how LoopVib works for everyone.",
+    "index": true
+  },
+  {
+    "path": "/partners",
+    "title": "Partner with LoopVib",
+    "description": "Colleges, shops, groups and NGOs: work with LoopVib on pages, events and community drives.",
+    "index": true
+  },
+  {
     "path": "/privacy",
     "title": "Privacy policy — LoopVib",
     "description": "LoopVib privacy policy: what we collect, how we use it, who can see what, and your rights.",

@@ -121,3 +121,11 @@ def test_each_engine_switch_closes_only_its_own_parts(client, riya, on, monkeypa
 def test_call_translation_has_its_own_switch(client, admin, on):
     on("rjiOnCall"); sw = lambda: client.get("/admin/rji/call", headers=admin).json()["switches"]
     assert sw()["rjiCallTranslate"] is False; on("rjiCallTranslate"); assert sw()["rjiCallTranslate"] is True
+
+
+def test_more_ideas_honest_when_little_data(client, riya):
+    from app.db import SessionLocal
+    from app import rji_extra as X, models as M
+    with SessionLocal() as db:
+        uid = db.scalar(__import__("sqlalchemy").select(M.User.id).limit(1))
+        assert X.more_ideas(db, uid, M.now_ms(), []) == []

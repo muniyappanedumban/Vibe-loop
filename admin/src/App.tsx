@@ -4,149 +4,49 @@ import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emo
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
-import { ConnectionsDesk } from './pages/ConnectionsDesk';
 import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
-import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
 import { Blueprint } from './pages/Blueprint';
 import { ParentSwitch } from './pages/ParentSwitch';
-import { KycDesk } from './pages/KycDesk';
-import { AppFamily } from './pages/AppFamily';
-import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
 import { ContentApprovals } from './pages/ContentApprovals';
-import { SettingsApprovals } from './pages/SettingsApprovals';
-import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
-import { WorkPricing } from './pages/WorkPricing';
-import { AdsPricing } from './pages/AdsPricing';
-import { GamesDesk } from './pages/GamesDesk';
-import { LearnRouteDesk } from './pages/LearnRouteDesk';
-import { ExperimentLog } from './pages/ExperimentLog';
-import { ShopDelivery } from './pages/ShopDelivery';
-import { ShopDispatch } from './pages/ShopDispatch';
-import { EarlyAccess } from './pages/EarlyAccess';
-import { SmartFilters } from './pages/SmartFilters';
-import { FilterManager } from './pages/FilterManager';
-import { SwitchDesk } from './pages/SwitchDesk';
-import { A11yDesk } from './pages/A11yDesk';
-import { PlaceLaunch } from './pages/PlaceLaunch';
-import { CommsCalendar } from './pages/CommsCalendar';
-import { LaunchControl } from './pages/LaunchControl';
-import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
-import { PeopleDesk } from './pages/PeopleDesk';
-import { ShopDesk } from './pages/ShopDesk';
-import { ShopStarter } from './pages/ShopStarter';
+import { HelperSkillsSeen, LiftQueuePlaces } from './pages/MoreParts';
 import { exactHref, type ExactItem } from './exact';
-import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
-import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
 import { Internships } from './pages/Internships';
 import { AcademyLessons } from './pages/AcademyLessons';
 import { ProfessionPrices } from './pages/ProfessionPrices';
 import { EarnSwitches } from './pages/EarnSwitches';
-import { FeatureSchedules } from './pages/FeatureSchedules';
-import { GlowDiscovery } from './pages/GlowDiscovery';
 import { Moods } from './pages/Moods';
-import { StaffAccess } from './pages/StaffAccess';
-import { OwnRoles } from './pages/OwnRoles';
-import { LeadsDesk } from './pages/LeadsDesk';
-import { TrustDesk } from './pages/TrustDesk';
-import { EmergencyDesk } from './pages/EmergencyDesk';
-import { LawfulRequests } from './pages/LawfulRequests';
-import { SafetyDesk } from './pages/SafetyDesk';
-import { ChildSafety } from './pages/ChildSafety';
 import { Breaches } from './pages/Breaches';
-import { SafetyTools } from './pages/SafetyTools';
-import { WordRules } from './pages/WordRules';
-import { OpenWork } from './pages/OpenWork';
-import { AccountTools } from './pages/AccountTools';
 import { Commission } from './pages/Commission';
-import { SystemCheck } from './pages/SystemCheck';
-import { FestivalThemes } from './pages/FestivalThemes';
-import { NoticeWords } from './pages/NoticeWords';
 import { FamilyRules, MemberFamily } from './pages/FamilyParts';
 import { Zones } from './pages/Zones';
 import { Bills, PersonBilling } from './pages/PersonBilling';
-import { Coupons } from './pages/Coupons';
-import { Costs } from './pages/Costs';
-import { AiModels } from './pages/AiModels';
-import { SettingsHealth } from './pages/SettingsHealth';
 import { ModuleStats } from './pages/ModuleStats';
-import { CallsDesk } from './pages/CallsDesk';
-import { SafetyRules } from './pages/SafetyRules';
-import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
-import { TaxDesk } from './pages/TaxDesk';
-import { AccessDesk } from './pages/AccessDesk';
-import { SpecialDesk } from './pages/SpecialDesk';
-import { TeamDesk } from './pages/TeamDesk';
 import { BrandFigures } from './pages/BrandFigures';
-import { RjiAi } from './pages/RjiAi';
-import { JoiningFees } from './pages/JoiningFees';
-import { PublicWebsite } from './pages/PublicWebsite';
-import { ProfessionCertificates } from './pages/ProfessionCertificates';
-import { StudioAdmin } from './pages/StudioAdmin';
-import { ControlTower } from './pages/ControlTower';
-import { PostDesk } from './pages/PostDesk';
-import { SettingsRegistry } from './pages/SettingsRegistry';
-import { OneTapDesk } from './pages/OneTapDesk';
-import { ThemeModeration } from './pages/ThemeModeration';
-import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
-import { PromotionCentre } from './pages/PromotionCentre';
-import { HelpCentre } from './pages/HelpCentre';
-import { SupportDesk } from './pages/SupportDesk';
-import { CompliancePage, PulsePage, CreatorDeskPage, HoodDeskPage } from './pages/OpsCentre';
-import { MediaPresets } from './pages/MediaPresets';
-import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
-import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
-import { IdeaBoard } from './pages/IdeaBoard';
-import { LegalDesk } from './pages/LegalDesk';
-import { CompanyLegal } from './pages/CompanyLegal';
 import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
-import { AddonDesk } from './pages/AddonDesk';
-import { DisputesPage } from './pages/Disputes';
-import { GeoIndia } from './pages/GeoIndia';
-import { PayMethods } from './pages/PayMethods';
-import { BadgeDesk } from './pages/BadgeDesk';
-import { GlowTools } from './pages/GlowTools';
-import { MotionGraphics } from './pages/MotionGraphics';
-import { VibeMarks } from './pages/VibeMarks';
-import { StickerPacks } from './pages/StickerPacks';
-import { HookTemplatesPage } from './pages/HookTemplates';
 import { MoneyCurrencies, RefundRequests } from './pages/RefundRequests';
 import { PlaceLanguages, PlacePayoutShares } from './pages/PlaceRules';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
-import { AppearancePage } from './pages/Appearance';
-import { RegionalTrends } from './pages/RegionalTrends';
-import { FeedSearch } from './pages/FeedSearch';
-import { RightsRegistry } from './pages/RightsRegistry';
-import { UploadRights } from './pages/UploadRights';
-import { AdsDesk } from './pages/AdsDesk';
-import { BizApiDesk } from './pages/BizApiDesk';
-import { PromoLinks } from './pages/PromoLinks';
-import { AssessmentItems } from './pages/AssessmentItems';
 import { RefundTools } from './pages/StaffTools';
-import { ReachOverview } from './pages/ReachOverview';
-import { CreatorRewardsCard } from './pages/CreatorRewardsCard';   // REST_23 V: levels, milestones, seasons
-import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { IncomeDesk } from './pages/IncomeDesk';
-import { BrandBooks } from './pages/BrandBooks';
-import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
 import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
-import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import { STAFF_ROLES } from './store';
@@ -165,48 +65,155 @@ import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
 import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
-import { MediaCdn } from './pages/MediaCdn';
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
 import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
-import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
-import { SectionsPage } from './pages/Sections';
-import { BiPage } from './pages/BiPage';
-import { SoundsPage } from './pages/Sounds';
-import { PinningPage } from './pages/Pinning';
-import { PhonesTriedPage } from './pages/PhonesTried';
-import { WordCardsPage } from './pages/WordCards';
-import { CampusCollegesPage } from './pages/CampusColleges';
-import { MatchVibesPage } from './pages/MatchVibes';
-import { MomentsSettingsPage } from './pages/MomentsSettings';
-import { OnboardingArtPage } from './pages/OnboardingArt';
-import { GifReviewPage } from './pages/GifReview';
-import { ConnectPage } from './pages/ConnectPage';
 import { StaffGoogleButton } from './pages/StaffGoogle';
-import { StatusNoticesPage } from './pages/StatusNotices';
-import { AppFeedbackPage } from './pages/AppFeedback';
-import { EarnBooksPage } from './pages/EarnBooks';
-import { ChannelsPage } from './pages/Channels';
-import { LocationPage } from './pages/Location';
-import { TravelPage } from './pages/Travel';
-import { MakerPage } from './pages/Maker';
-import { VitalsPage } from './pages/Vitals';
-import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
-import { PriceComparePage } from './pages/PriceCompare';
-import { MarketingPlansPage } from './pages/MarketingPlans';
 import { MainSwitches } from './pages/MainSwitches';
-import { SettingsTools } from './pages/SettingsTools';
 import { Enterprise } from './pages/Enterprise';
-import { SimplePlaces } from './pages/SimplePlaces';
-import { ModuleRules } from './pages/ModuleRules';
 import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
+// Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
+const ConnectionsDesk = lazy(() => import('./pages/ConnectionsDesk').then(m => ({ default: m.ConnectionsDesk })));
+const KycDesk = lazy(() => import('./pages/KycDesk').then(m => ({ default: m.KycDesk })));
+const AppFamily = lazy(() => import('./pages/AppFamily').then(m => ({ default: m.AppFamily })));
+const WorkDesk = lazy(() => import('./pages/WorkDesk').then(m => ({ default: m.WorkDesk })));
+const SettingsApprovals = lazy(() => import('./pages/SettingsApprovals').then(m => ({ default: m.SettingsApprovals })));
+const TxMonitor = lazy(() => import('./pages/TxMonitor').then(m => ({ default: m.TxMonitor })));
+const WorkPricing = lazy(() => import('./pages/WorkPricing').then(m => ({ default: m.WorkPricing })));
+const AdsPricing = lazy(() => import('./pages/AdsPricing').then(m => ({ default: m.AdsPricing })));
+const GamesDesk = lazy(() => import('./pages/GamesDesk').then(m => ({ default: m.GamesDesk })));
+const LearnRouteDesk = lazy(() => import('./pages/LearnRouteDesk').then(m => ({ default: m.LearnRouteDesk })));
+const ExperimentLog = lazy(() => import('./pages/ExperimentLog').then(m => ({ default: m.ExperimentLog })));
+const ShopDelivery = lazy(() => import('./pages/ShopDelivery').then(m => ({ default: m.ShopDelivery })));
+const ShopDispatch = lazy(() => import('./pages/ShopDispatch').then(m => ({ default: m.ShopDispatch })));
+const EarlyAccess = lazy(() => import('./pages/EarlyAccess').then(m => ({ default: m.EarlyAccess })));
+const SmartFilters = lazy(() => import('./pages/SmartFilters').then(m => ({ default: m.SmartFilters })));
+const FilterManager = lazy(() => import('./pages/FilterManager').then(m => ({ default: m.FilterManager })));
+const SwitchDesk = lazy(() => import('./pages/SwitchDesk').then(m => ({ default: m.SwitchDesk })));
+const A11yDesk = lazy(() => import('./pages/A11yDesk').then(m => ({ default: m.A11yDesk })));
+const PlaceLaunch = lazy(() => import('./pages/PlaceLaunch').then(m => ({ default: m.PlaceLaunch })));
+const CommsCalendar = lazy(() => import('./pages/CommsCalendar').then(m => ({ default: m.CommsCalendar })));
+const LaunchControl = lazy(() => import('./pages/LaunchControl').then(m => ({ default: m.LaunchControl })));
+const MyDayPage = lazy(() => import('./pages/MyDay').then(m => ({ default: m.MyDayPage })));
+const PeopleDesk = lazy(() => import('./pages/PeopleDesk').then(m => ({ default: m.PeopleDesk })));
+const ShopDesk = lazy(() => import('./pages/ShopDesk').then(m => ({ default: m.ShopDesk })));
+const ShopStarter = lazy(() => import('./pages/ShopStarter').then(m => ({ default: m.ShopStarter })));
+const DailyChecksPage = lazy(() => import('./pages/DailyChecks').then(m => ({ default: m.DailyChecksPage })));
+const GameRewards = lazy(() => import('./pages/GameRewards').then(m => ({ default: m.GameRewards })));
+const FeatureSchedules = lazy(() => import('./pages/FeatureSchedules').then(m => ({ default: m.FeatureSchedules })));
+const GlowDiscovery = lazy(() => import('./pages/GlowDiscovery').then(m => ({ default: m.GlowDiscovery })));
+const StaffAccess = lazy(() => import('./pages/StaffAccess').then(m => ({ default: m.StaffAccess })));
+const OwnRoles = lazy(() => import('./pages/OwnRoles').then(m => ({ default: m.OwnRoles })));
+const LeadsDesk = lazy(() => import('./pages/LeadsDesk').then(m => ({ default: m.LeadsDesk })));
+const TrustDesk = lazy(() => import('./pages/TrustDesk').then(m => ({ default: m.TrustDesk })));
+const EmergencyDesk = lazy(() => import('./pages/EmergencyDesk').then(m => ({ default: m.EmergencyDesk })));
+const LawfulRequests = lazy(() => import('./pages/LawfulRequests').then(m => ({ default: m.LawfulRequests })));
+const SafetyDesk = lazy(() => import('./pages/SafetyDesk').then(m => ({ default: m.SafetyDesk })));
+const ChildSafety = lazy(() => import('./pages/ChildSafety').then(m => ({ default: m.ChildSafety })));
+const SafetyTools = lazy(() => import('./pages/SafetyTools').then(m => ({ default: m.SafetyTools })));
+const WordRules = lazy(() => import('./pages/WordRules').then(m => ({ default: m.WordRules })));
+const OpenWork = lazy(() => import('./pages/OpenWork').then(m => ({ default: m.OpenWork })));
+const AccountTools = lazy(() => import('./pages/AccountTools').then(m => ({ default: m.AccountTools })));
+const SystemCheck = lazy(() => import('./pages/SystemCheck').then(m => ({ default: m.SystemCheck })));
+const FestivalThemes = lazy(() => import('./pages/FestivalThemes').then(m => ({ default: m.FestivalThemes })));
+const NoticeWords = lazy(() => import('./pages/NoticeWords').then(m => ({ default: m.NoticeWords })));
+const Coupons = lazy(() => import('./pages/Coupons').then(m => ({ default: m.Coupons })));
+const Costs = lazy(() => import('./pages/Costs').then(m => ({ default: m.Costs })));
+const AiModels = lazy(() => import('./pages/AiModels').then(m => ({ default: m.AiModels })));
+const SettingsHealth = lazy(() => import('./pages/SettingsHealth').then(m => ({ default: m.SettingsHealth })));
+const CallsDesk = lazy(() => import('./pages/CallsDesk').then(m => ({ default: m.CallsDesk })));
+const SafetyRules = lazy(() => import('./pages/SafetyRules').then(m => ({ default: m.SafetyRules })));
+const SubscriptionsDesk = lazy(() => import('./pages/SubscriptionsDesk').then(m => ({ default: m.SubscriptionsDesk })));
+const TaxDesk = lazy(() => import('./pages/TaxDesk').then(m => ({ default: m.TaxDesk })));
+const AccessDesk = lazy(() => import('./pages/AccessDesk').then(m => ({ default: m.AccessDesk })));
+const SpecialDesk = lazy(() => import('./pages/SpecialDesk').then(m => ({ default: m.SpecialDesk })));
+const TeamDesk = lazy(() => import('./pages/TeamDesk').then(m => ({ default: m.TeamDesk })));
+const RjiAi = lazy(() => import('./pages/RjiAi').then(m => ({ default: m.RjiAi })));
+const JoiningFees = lazy(() => import('./pages/JoiningFees').then(m => ({ default: m.JoiningFees })));
+const PublicWebsite = lazy(() => import('./pages/PublicWebsite').then(m => ({ default: m.PublicWebsite })));
+const ProfessionCertificates = lazy(() => import('./pages/ProfessionCertificates').then(m => ({ default: m.ProfessionCertificates })));
+const StudioAdmin = lazy(() => import('./pages/StudioAdmin').then(m => ({ default: m.StudioAdmin })));
+const ControlTower = lazy(() => import('./pages/ControlTower').then(m => ({ default: m.ControlTower })));
+const PostDesk = lazy(() => import('./pages/PostDesk').then(m => ({ default: m.PostDesk })));
+const SettingsRegistry = lazy(() => import('./pages/SettingsRegistry').then(m => ({ default: m.SettingsRegistry })));
+const OneTapDesk = lazy(() => import('./pages/OneTapDesk').then(m => ({ default: m.OneTapDesk })));
+const ThemeModeration = lazy(() => import('./pages/ThemeModeration').then(m => ({ default: m.ThemeModeration })));
+const PrivacyControls = lazy(() => import('./pages/PrivacyControls').then(m => ({ default: m.PrivacyControls })));
+const PromotionCentre = lazy(() => import('./pages/PromotionCentre').then(m => ({ default: m.PromotionCentre })));
+const HelpCentre = lazy(() => import('./pages/HelpCentre').then(m => ({ default: m.HelpCentre })));
+const SupportDesk = lazy(() => import('./pages/SupportDesk').then(m => ({ default: m.SupportDesk })));
+const CompliancePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CompliancePage })));
+const PulsePage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.PulsePage })));
+const CreatorDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.CreatorDeskPage })));
+const HoodDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default: m.HoodDeskPage })));
+const MediaPresets = lazy(() => import('./pages/MediaPresets').then(m => ({ default: m.MediaPresets })));
+const Catalog10k = lazy(() => import('./pages/Catalog10k').then(m => ({ default: m.Catalog10k })));
+const GrievanceDesk = lazy(() => import('./pages/GrievanceDesk').then(m => ({ default: m.GrievanceDesk })));
+const IdeaBoard = lazy(() => import('./pages/IdeaBoard').then(m => ({ default: m.IdeaBoard })));
+const LegalDesk = lazy(() => import('./pages/LegalDesk').then(m => ({ default: m.LegalDesk })));
+const CompanyLegal = lazy(() => import('./pages/CompanyLegal').then(m => ({ default: m.CompanyLegal })));
+const AddonDesk = lazy(() => import('./pages/AddonDesk').then(m => ({ default: m.AddonDesk })));
+const DisputesPage = lazy(() => import('./pages/Disputes').then(m => ({ default: m.DisputesPage })));
+const GeoIndia = lazy(() => import('./pages/GeoIndia').then(m => ({ default: m.GeoIndia })));
+const PayMethods = lazy(() => import('./pages/PayMethods').then(m => ({ default: m.PayMethods })));
+const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m.BadgeDesk })));
+const GlowTools = lazy(() => import('./pages/GlowTools').then(m => ({ default: m.GlowTools })));
+const MotionGraphics = lazy(() => import('./pages/MotionGraphics').then(m => ({ default: m.MotionGraphics })));
+const VibeMarks = lazy(() => import('./pages/VibeMarks').then(m => ({ default: m.VibeMarks })));
+const StickerPacks = lazy(() => import('./pages/StickerPacks').then(m => ({ default: m.StickerPacks })));
+const HookTemplatesPage = lazy(() => import('./pages/HookTemplates').then(m => ({ default: m.HookTemplatesPage })));
+const AppearancePage = lazy(() => import('./pages/Appearance').then(m => ({ default: m.AppearancePage })));
+const RegionalTrends = lazy(() => import('./pages/RegionalTrends').then(m => ({ default: m.RegionalTrends })));
+const FeedSearch = lazy(() => import('./pages/FeedSearch').then(m => ({ default: m.FeedSearch })));
+const RightsRegistry = lazy(() => import('./pages/RightsRegistry').then(m => ({ default: m.RightsRegistry })));
+const UploadRights = lazy(() => import('./pages/UploadRights').then(m => ({ default: m.UploadRights })));
+const AdsDesk = lazy(() => import('./pages/AdsDesk').then(m => ({ default: m.AdsDesk })));
+const BizApiDesk = lazy(() => import('./pages/BizApiDesk').then(m => ({ default: m.BizApiDesk })));
+const SitesDesk = lazy(() => import('./pages/SitesDesk').then(m => ({ default: m.SitesDesk })));
+const PromoLinks = lazy(() => import('./pages/PromoLinks').then(m => ({ default: m.PromoLinks })));
+const AssessmentItems = lazy(() => import('./pages/AssessmentItems').then(m => ({ default: m.AssessmentItems })));
+const ReachOverview = lazy(() => import('./pages/ReachOverview').then(m => ({ default: m.ReachOverview })));
+const CreatorRewardsCard = lazy(() => import('./pages/CreatorRewardsCard').then(m => ({ default: m.CreatorRewardsCard })));
+const MonetizationEligibility = lazy(() => import('./pages/MonetizationEligibility').then(m => ({ default: m.MonetizationEligibility })));
+const BrandBooks = lazy(() => import('./pages/BrandBooks').then(m => ({ default: m.BrandBooks })));
+const BoostsDesk = lazy(() => import('./pages/BoostsDesk').then(m => ({ default: m.BoostsDesk })));
+const AllKeys = lazy(() => import('./pages/AllKeys').then(m => ({ default: m.AllKeys })));
+const MediaCdn = lazy(() => import('./pages/MediaCdn').then(m => ({ default: m.MediaCdn })));
+const UserAppSettingsPage = lazy(() => import('./pages/UserAppSettings').then(m => ({ default: m.UserAppSettingsPage })));
+const AllSwitchesPage = lazy(() => import('./pages/UserAppSettings').then(m => ({ default: m.AllSwitchesPage })));
+const SectionsPage = lazy(() => import('./pages/Sections').then(m => ({ default: m.SectionsPage })));
+const BiPage = lazy(() => import('./pages/BiPage').then(m => ({ default: m.BiPage })));
+const SoundsPage = lazy(() => import('./pages/Sounds').then(m => ({ default: m.SoundsPage })));
+const PinningPage = lazy(() => import('./pages/Pinning').then(m => ({ default: m.PinningPage })));
+const PhonesTriedPage = lazy(() => import('./pages/PhonesTried').then(m => ({ default: m.PhonesTriedPage })));
+const WordCardsPage = lazy(() => import('./pages/WordCards').then(m => ({ default: m.WordCardsPage })));
+const CampusCollegesPage = lazy(() => import('./pages/CampusColleges').then(m => ({ default: m.CampusCollegesPage })));
+const MatchVibesPage = lazy(() => import('./pages/MatchVibes').then(m => ({ default: m.MatchVibesPage })));
+const MomentsSettingsPage = lazy(() => import('./pages/MomentsSettings').then(m => ({ default: m.MomentsSettingsPage })));
+const OnboardingArtPage = lazy(() => import('./pages/OnboardingArt').then(m => ({ default: m.OnboardingArtPage })));
+const GifReviewPage = lazy(() => import('./pages/GifReview').then(m => ({ default: m.GifReviewPage })));
+const ConnectPage = lazy(() => import('./pages/ConnectPage').then(m => ({ default: m.ConnectPage })));
+const StatusNoticesPage = lazy(() => import('./pages/StatusNotices').then(m => ({ default: m.StatusNoticesPage })));
+const AppFeedbackPage = lazy(() => import('./pages/AppFeedback').then(m => ({ default: m.AppFeedbackPage })));
+const EarnBooksPage = lazy(() => import('./pages/EarnBooks').then(m => ({ default: m.EarnBooksPage })));
+const ChannelsPage = lazy(() => import('./pages/Channels').then(m => ({ default: m.ChannelsPage })));
+const LocationPage = lazy(() => import('./pages/Location').then(m => ({ default: m.LocationPage })));
+const TravelPage = lazy(() => import('./pages/Travel').then(m => ({ default: m.TravelPage })));
+const MakerPage = lazy(() => import('./pages/Maker').then(m => ({ default: m.MakerPage })));
+const VitalsPage = lazy(() => import('./pages/Vitals').then(m => ({ default: m.VitalsPage })));
+const WebPropertiesPage = lazy(() => import('./pages/WebProperties').then(m => ({ default: m.WebPropertiesPage })));
+const PriceComparePage = lazy(() => import('./pages/PriceCompare').then(m => ({ default: m.PriceComparePage })));
+const MarketingPlansPage = lazy(() => import('./pages/MarketingPlans').then(m => ({ default: m.MarketingPlansPage })));
+const SettingsTools = lazy(() => import('./pages/SettingsTools').then(m => ({ default: m.SettingsTools })));
+const SimplePlaces = lazy(() => import('./pages/SimplePlaces').then(m => ({ default: m.SimplePlaces })));
+const ModuleRules = lazy(() => import('./pages/ModuleRules').then(m => ({ default: m.ModuleRules })));
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
@@ -314,6 +321,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
   ['a11y', 'Accessibility'],
+  ['sitesdesk', 'LoopVib Sites'],
   ['placelaunch', 'City and state launch'],
   ['commscal', 'Messages calendar'],
   ['settingstools', 'Settings tools'],
@@ -452,6 +460,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   launch: 'config.read',
   switchdesk: 'config.read',
   a11y: 'config.read',
+  sitesdesk: 'moderation.read',
   placelaunch: 'config.read',
   commscal: 'content.read',
   settingstools: 'config.read',
@@ -3208,7 +3217,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
-  shop: () => <><ShopDesk /><ShopStarter /></>,
+  shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,
@@ -3312,6 +3321,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   launch: LaunchControl,
   switchdesk: SwitchDesk,
   a11y: A11yDesk,
+  sitesdesk: SitesDesk,
   placelaunch: PlaceLaunch,
   commscal: CommsCalendar,
   settingstools: SettingsTools,
@@ -3458,7 +3468,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><View /></Suspense></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

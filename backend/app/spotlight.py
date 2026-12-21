@@ -32,7 +32,7 @@ def spotlight(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting
     days, size = clamp(setting(db, "limits.spotlightDays", u), 1, 30, 7), clamp(setting(db, "limits.spotlightSize", u), 5, 50, 20)
     from .routes_ranking import _base, _visible
-    cfg = RK.get_config(db); ctx = RK.user_context(db, u, cfg); now = M.now_ms()
+    cfg = RK.get_config(db); ctx = RK.for_surface(RK.user_context(db, u, cfg), "flicks"); now = M.now_ms()
     q = _base(db, u).where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"), M.Post.at > now - days * 86_400_000)
     cands = _visible(db, u, db.scalars(q.order_by(M.Post.views.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all(), ctx)
     eng = RK.engagement_counts(db, [p.id for p in cands])
