@@ -18323,5 +18323,6 @@
   "app.screens.PetCare.post_n": "Post {n}",
   "app.screens.PetCare.stories_none": "Link your own posts to this pet.",
   "app.screens.PetCare.post_link": "Your post link",
-  "app.screens.PetCare.link": "Link"
+  "app.screens.PetCare.link": "Link",
+  "app.screens.PetCare.move": "Make a photo move"
 }

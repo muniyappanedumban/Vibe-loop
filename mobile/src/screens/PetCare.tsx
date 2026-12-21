@@ -38,7 +38,7 @@ export function PetCare({ route, navigation }: any) {
     {c ? <>
       {tabs.length > 1 ? <View style={[wrap, gap, { marginTop: 0 }]}>{tabs.map(x => <Chip key={x} label={TAB[x]()} active={x === t} onPress={() => setTab(x)} />)}</View> : null}
       {t === 'mood' ? <Feelings c={c} onMoods={moods => setC({ ...c, moods })} /> : t === 'health' ? <Health c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : t === 'food' ? <Foods c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
-      <PetFun toCamera={l => navigation.navigate('NewPost', { petLook: l })} />
+      <PetFun toCamera={l => navigation.navigate('NewPost', { petLook: l })} toMotion={() => navigation.navigate('StudioFx')} />
       <PetStories id={id} open={pid => navigation.navigate('PostDetail', { id: pid })} />
       {c.parts.raji ? <Btn kind="ghost" icon="spark" title={$t(K + 'ask_raji', 'Ask RAJI')} onPress={() => navigation.navigate('RajiAsk')} /> : null}
     </> : null}
@@ -93,7 +93,7 @@ function Foods({ c, toMap }: { c: Care; toMap: () => void }) {
 }
 
 /** Pets, part 3: word stickers, sound library and photo looks (petStickers / petSounds / petMagic, OFF). A part that is off answers 404 and is not shown. */
-export function PetFun({ toCamera }: { toCamera: (look: string) => void }) {
+export function PetFun({ toCamera, toMotion }: { toCamera: (look: string) => void; toMotion: () => void }) {
   const [st, setSt] = useState<Record<string, string[]> | null>(null); const [snd, setSnd] = useState<{ name: string; url: string }[] | null>(null); const [kind, setKind] = useState<'home' | 'wild'>('home'); const [looks, setLooks] = useState<string[] | null>(null);
   useEffect(() => { call<{ stickers: Record<string, string[]> }>('GET', '/pets/fun/stickers').then(r => setSt(r.stickers)).catch(() => setSt(null)); call<{ looks: string[] }>('GET', '/pets/fun/magic').then(r => setLooks(r.looks)).catch(() => setLooks(null)); }, []);
   useEffect(() => { call<{ sounds: { name: string; url: string }[] }>('GET', `/pets/fun/sounds?kind=${kind}`).then(r => setSnd(r.sounds)).catch(() => setSnd(null)); }, [kind]);
@@ -103,7 +103,8 @@ export function PetFun({ toCamera }: { toCamera: (look: string) => void }) {
     {snd ? <Card style={gap}><Text style={T.h3}>{$t(K + 'sounds', 'Sound library')}</Text>
       <View style={wrap}><Chip label={$t(K + 'home', 'Home')} active={kind === 'home'} onPress={() => setKind('home')} /><Chip label={$t(K + 'wild', 'Wild')} active={kind === 'wild'} onPress={() => setKind('wild')} /></View>
       {snd.length ? snd.map(s => <Row key={s.url} icon="play" title={s.name} onPress={() => play(s.url)} />) : <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'sounds_none', 'No sounds here yet.')}</Text>}</Card> : null}
-    {looks ? <Card style={gap}><Text style={T.h3}>{$t(K + 'magic', 'Magic looks')}</Text><View style={wrap}>{looks.map(l => <Chip key={l} label={cap(l)} onPress={() => toCamera(l)} />)}</View></Card> : null}
+    {looks ? <Card style={gap}><Text style={T.h3}>{$t(K + 'magic', 'Magic looks')}</Text><View style={wrap}>{looks.map(l => <Chip key={l} label={cap(l)} onPress={() => toCamera(l)} />)}</View>
+      <Btn small kind="ghost" icon="film" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'move', 'Make a photo move')} onPress={toMotion} /></Card> : null}
   </>;
 }
 
