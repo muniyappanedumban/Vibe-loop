@@ -15,7 +15,9 @@ export const PART_NAMES: Record<string, [string, string]> = {
   vibe: ['Vibe meter', 'How they feel, private'], calendar: ['Calendar', 'Tamil and other calendars, own dates'], sleep: ['Sleep', 'Bedtime and hours slept'],
   focus: ['Focus', 'Start a focus mode'], quick: ['Quick actions', 'Alarm, timer, open app, call'], raji: ['RAJI', 'Talk or type to plan the day'], nearMe: ['Near me', 'Gyms, pools, play areas, sports'],
   rings: ['Habit rings', 'Rings and days in a row, inside Habit check'], garden: ['Year garden', 'One flower a day, inside Vibe meter'], routines: ['Routines', 'Morning and evening steps'], friend: ['Little friend', 'A plant that grows with self-care'],
-  jars: ['Savings jars', 'Notes only, no money held. Two friends together: switch “Savings jars: together”'], timer: ['Focus timer', '10 to 50 quiet minutes'], head: ['Empty my head', 'RAJI sorts thoughts into lists'], energy: ['Plan by energy', 'RAJI orders the day'], brief: ['Morning brief', 'RAJI reads out the day'],
+  jars: ['Savings jars', 'Notes only, no money held. Two friends together: switch “Savings jars: together”'], timer: ['Focus timer', '10 to 50 quiet minutes'], head: ['Empty my head', 'RAJI sorts thoughts into lists'],
+  gratitude: ['Three good things', 'A short note each night, on the phone'], study: ['Study planner', 'Topics a day until the exam'], budget: ['Spend limit', 'What is left for today; notes only'],
+  weekend: ['Weekend planner', 'Saturday and Sunday plans'], commute: ['Leave-by time', 'From the trip time the person gives'], times: ['Day times', 'Sunrise, sunset, prayer times, Rahu kalam'], energy: ['Plan by energy', 'RAJI orders the day'], brief: ['Morning brief', 'RAJI reads out the day'],
 };
 export const ACCESS_WORDS: Record<Access, string> = { free: 'Free', paid: 'Free uses, then a price', plan: 'My Day plan only' };
 export const rupeesOf = (paise: number) => `₹${(Math.round(paise) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
