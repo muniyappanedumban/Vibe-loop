@@ -5592,41 +5592,189 @@
     "name": "Two-camera cut",
     "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."
   },
-  "siteChapters": {"name": "Website: chapters", "line": "Chapters under the player from the creator's own list; a tap jumps there.", "ready": false},
-  "siteLive": {"name": "Website: Live now", "line": "A row of public live broadcasts on the Watch page.", "ready": false},
-  "siteLangFilter": {"name": "Website: language chips", "line": "Filter the Watch page by the video's language.", "ready": false},
-  "siteStateShelf": {"name": "Website: creators by state", "line": "Pick a state to see videos from creators there. Uses the creator's own state.", "ready": false},
-  "sitePlaylists": {"name": "Website: public collections", "line": "A creator's collection as a public page, only after they make it public.", "ready": false},
-  "siteTranscript": {"name": "Website: transcript", "line": "Read-along text under the player from the video's captions.", "ready": false},
-  "siteClipShare": {"name": "Website: share from a moment", "line": "A link that starts the video at the chosen second.", "ready": false},
-  "siteFestivals": {"name": "Website: festival pages", "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts.", "ready": false},
-  "siteTheatre": {"name": "Website: theatre mode", "line": "A wide player button on the video page.", "ready": false},
-  "siteCalm": {"name": "Website: Calm page", "line": "Quiet topics the admin picks; nothing plays by itself.", "ready": false},
-  "siteReport": {"name": "Website: report without signing in", "line": "One report an hour per connection; staff read them in admin.", "ready": false},
-  "sites": {"name": "LoopVib Sites", "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs", "ready": false},
-  "sitesResume": {"name": "Resume websites", "line": "A one-page resume website with a share link and QR", "ready": false},
-  "sitesBusiness": {"name": "Business and portfolio sites", "line": "One or many pages built from blocks", "ready": false},
-  "sitesBio": {"name": "Link in bio", "line": "All your links on one page", "ready": false},
-  "sitesCards": {"name": "Visiting cards", "line": "Front and back, share link and QR", "ready": false},
-  "sitesIdCards": {"name": "Staff and event ID cards", "line": "Card designs for staff or events, never a government ID", "ready": false},
-  "sitesDownloads": {"name": "Site downloads", "line": "PDF, Word, PNG, JPG and whole-site files, open after payment", "ready": false},
-  "sitesPrint": {"name": "Print a site or card", "line": "Send the PDF to a nearby print shop after a size and margin check", "ready": false},
-  "sitesRaji": {"name": "RAJI help for Sites", "line": "Tidy, shorter and formal suggestions and a check before sharing", "ready": false},
-  "sitesVersions": {"name": "Sites: versions and backup", "line": "The last 10 versions of each site, restore one, and a backup file", "ready": false},
-  "sitesDomains": {"name": "Sites: your own domain", "line": "Link a domain you own after a check over HTTPS; staff connect it", "ready": false},
-  "sitesSeo": {"name": "Sites: search text", "line": "The maker's own title and description for search engines", "ready": false},
-  "sitesAnalytics": {"name": "Sites: page opens", "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept", "ready": false},
-  "sitesForms": {"name": "Sites: contact form", "line": "A form on the site; answers go only to the maker", "ready": false},
-  "landingCompare": {"name": "Website: what makes LoopVib different", "line": "A page on the website with how LoopVib works differently", "ready": false},
-  "landingPress": {"name": "Website: press kit", "line": "Logo files, a short description and the press contact", "ready": false},
-  "landingStatus": {"name": "Website: status page", "line": "The website asks the service from the visitor's browser whether LoopVib is working", "ready": false},
-  "landingA11y": {"name": "Website: accessibility page", "line": "What LoopVib does for people who read, hear, see or move differently", "ready": false},
-  "landingPartners": {"name": "Website: partner page", "line": "Colleges, shops and groups can write to work with LoopVib", "ready": false},
-  "webShortcuts": {"name": "Web: keyboard keys", "line": "Press ? in the web app for keys; g then h, c, s or n opens a page", "ready": false},
-  "webDesktopNotices": {"name": "Web: desktop notices", "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks", "ready": false},
-  "webLargeText": {"name": "Web: text size keys", "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller", "ready": false},
-  "webDragDrop": {"name": "Web: drop files to post", "line": "Drop photos or videos on the web app window to start a post", "ready": false},
-  "webPopOut": {"name": "Web: chat in a new window", "line": "Open a chat in its own window from the chat menu", "ready": false},
-  "webSplitView": {"name": "Web: chat list and chat side by side", "line": "On a wide screen the open chat shows next to the list", "ready": false},
-  "landingDownloadQr": {"name": "Website: QR on the download page", "line": "A QR code that opens the Google Play page, drawn on the page", "ready": false}
+  "siteChapters": {
+    "name": "Website: chapters",
+    "line": "Chapters under the player from the creator's own list; a tap jumps there.",
+    "ready": false
+  },
+  "siteLive": {
+    "name": "Website: Live now",
+    "line": "A row of public live broadcasts on the Watch page.",
+    "ready": false
+  },
+  "siteLangFilter": {
+    "name": "Website: language chips",
+    "line": "Filter the Watch page by the video's language.",
+    "ready": false
+  },
+  "siteStateShelf": {
+    "name": "Website: creators by state",
+    "line": "Pick a state to see videos from creators there. Uses the creator's own state.",
+    "ready": false
+  },
+  "sitePlaylists": {
+    "name": "Website: public collections",
+    "line": "A creator's collection as a public page, only after they make it public.",
+    "ready": false
+  },
+  "siteTranscript": {
+    "name": "Website: transcript",
+    "line": "Read-along text under the player from the video's captions.",
+    "ready": false
+  },
+  "siteClipShare": {
+    "name": "Website: share from a moment",
+    "line": "A link that starts the video at the chosen second.",
+    "ready": false
+  },
+  "siteFestivals": {
+    "name": "Website: festival pages",
+    "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts.",
+    "ready": false
+  },
+  "siteTheatre": {
+    "name": "Website: theatre mode",
+    "line": "A wide player button on the video page.",
+    "ready": false
+  },
+  "siteCalm": {
+    "name": "Website: Calm page",
+    "line": "Quiet topics the admin picks; nothing plays by itself.",
+    "ready": false
+  },
+  "siteReport": {
+    "name": "Website: report without signing in",
+    "line": "One report an hour per connection; staff read them in admin.",
+    "ready": false
+  },
+  "sites": {
+    "name": "LoopVib Sites",
+    "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs",
+    "ready": false
+  },
+  "sitesResume": {
+    "name": "Resume websites",
+    "line": "A one-page resume website with a share link and QR",
+    "ready": false
+  },
+  "sitesBusiness": {
+    "name": "Business and portfolio sites",
+    "line": "One or many pages built from blocks",
+    "ready": false
+  },
+  "sitesBio": {
+    "name": "Link in bio",
+    "line": "All your links on one page",
+    "ready": false
+  },
+  "sitesCards": {
+    "name": "Visiting cards",
+    "line": "Front and back, share link and QR",
+    "ready": false
+  },
+  "sitesIdCards": {
+    "name": "Staff and event ID cards",
+    "line": "Card designs for staff or events, never a government ID",
+    "ready": false
+  },
+  "sitesDownloads": {
+    "name": "Site downloads",
+    "line": "PDF, Word, PNG, JPG and whole-site files, open after payment",
+    "ready": false
+  },
+  "sitesPrint": {
+    "name": "Print a site or card",
+    "line": "Send the PDF to a nearby print shop after a size and margin check",
+    "ready": false
+  },
+  "sitesRaji": {
+    "name": "RAJI help for Sites",
+    "line": "Tidy, shorter and formal suggestions and a check before sharing",
+    "ready": false
+  },
+  "sitesVersions": {
+    "name": "Sites: versions and backup",
+    "line": "The last 10 versions of each site, restore one, and a backup file",
+    "ready": false
+  },
+  "sitesDomains": {
+    "name": "Sites: your own domain",
+    "line": "Link a domain you own after a check over HTTPS; staff connect it",
+    "ready": false
+  },
+  "sitesSeo": {
+    "name": "Sites: search text",
+    "line": "The maker's own title and description for search engines",
+    "ready": false
+  },
+  "sitesAnalytics": {
+    "name": "Sites: page opens",
+    "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept",
+    "ready": false
+  },
+  "sitesForms": {
+    "name": "Sites: contact form",
+    "line": "A form on the site; answers go only to the maker",
+    "ready": false
+  },
+  "landingCompare": {
+    "name": "Website: what makes LoopVib different",
+    "line": "A page on the website with how LoopVib works differently",
+    "ready": false
+  },
+  "landingPress": {
+    "name": "Website: press kit",
+    "line": "Logo files, a short description and the press contact",
+    "ready": false
+  },
+  "landingStatus": {
+    "name": "Website: status page",
+    "line": "The website asks the service from the visitor's browser whether LoopVib is working",
+    "ready": false
+  },
+  "landingA11y": {
+    "name": "Website: accessibility page",
+    "line": "What LoopVib does for people who read, hear, see or move differently",
+    "ready": false
+  },
+  "landingPartners": {
+    "name": "Website: partner page",
+    "line": "Colleges, shops and groups can write to work with LoopVib",
+    "ready": false
+  },
+  "webShortcuts": {
+    "name": "Web: keyboard keys",
+    "line": "Press ? in the web app for keys; g then h, c, s or n opens a page",
+    "ready": false
+  },
+  "webDesktopNotices": {
+    "name": "Web: desktop notices",
+    "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks",
+    "ready": false
+  },
+  "webLargeText": {
+    "name": "Web: text size keys",
+    "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller",
+    "ready": false
+  },
+  "webDragDrop": {
+    "name": "Web: drop files to post",
+    "line": "Drop photos or videos on the web app window to start a post",
+    "ready": false
+  },
+  "webPopOut": {
+    "name": "Web: chat in a new window",
+    "line": "Open a chat in its own window from the chat menu",
+    "ready": false
+  },
+  "webSplitView": {
+    "name": "Web: chat list and chat side by side",
+    "line": "On a wide screen the open chat shows next to the list",
+    "ready": false
+  },
+  "landingDownloadQr": {
+    "name": "Website: QR on the download page",
+    "line": "A QR code that opens the Google Play page, drawn on the page",
+    "ready": false
+  }
 }
