@@ -21,7 +21,7 @@ It extends routes_advertisers.slot (one check per candidate) and ads_auction.run
   GET|PUT /admin/ads/next                    {elections:[{state, from, to, source}], weather:{state: kind}, packs:[{id, name, states, langs}],
                                               festivalFactor, reason}   marketing.read / marketing.write, audited
   GET     /ads/packs                         the pack names an advertiser may pick"""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -88,17 +88,19 @@ def _mine(db: Session, u: M.User, cid: str) -> A.Campaign:
 class OwnIn(BaseModel):
     weather: str | None = None; pack: str | None = Field(None, max_length=40); districts: list[str] = Field(default_factory=list, max_length=60)
     guardPct: int | None = Field(None, ge=5, le=100); festivalBoost: bool = False
+    webSlots: list[str] = Field(default_factory=list, max_length=10)   # website placements this campaign may show in (webAds)
 
 
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds")}}
+    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
 
 
 @router.put("/business/campaigns/{cid}/next")
 def put_own(cid: str, b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
+    if any(x not in WEB_SLOTS for x in b.webSlots): raise HTTPException(400, f"Website places: {', '.join(WEB_SLOTS)}")
     if b.weather and b.weather not in WEATHER: raise HTTPException(400, "Pick rain, hot or cold")
     if b.pack and not any(p.get("id") == b.pack for p in cfg(db)["packs"]): raise HTTPException(400, "That audience pack is not offered")
     v = {k: x for k, x in b.model_dump().items() if x not in (None, [], False)}
@@ -156,3 +158,88 @@ def admin_put(b: CfgIn, a: M.User = Depends(perm("marketing.write")), db: Sessio
 def packs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u, "regionalAdPacks"): return {"items": []}
     return {"items": [{"id": p["id"], "name": p["name"], "states": p["states"], "langs": p["langs"]} for p in cfg(db)["packs"]]}
+
+
+# ---- Website ads (owner via vl10, 21 Dec): the public website pages show advertisers' campaigns (opted in per campaign with
+# webSlots) and staff house ads, in the same campaign system. Main switch webAds + per-slot admin switch, all OFF. Visitors are
+# not signed in, so website views and clicks are counted (per slot, per campaign, one per visitor per hour) but never charged.
+WEB_SLOTS = ("web_watch", "web_trending", "web_categories", "web_communities", "web_landing")
+WEB, WEBC = "npAds", "npWeb"
+BASE["features"].setdefault("webAds", False); META.setdefault("webAds", ("ads", "vibeloop4", "normal", []))
+
+
+def web_cfg(db: Session) -> dict:
+    v = kv_get(db, WEB, "web") or {}
+    return {"slots": {k: bool((v.get("slots") or {}).get(k)) for k in WEB_SLOTS}, "house": bool(v.get("house", True)), "advertisers": bool(v.get("advertisers", True))}
+
+
+def _web_open(db: Session, slot: str) -> bool:
+    from .reach_stop import stopped
+    return slot in WEB_SLOTS and feature(db, None, "webAds") is True and web_cfg(db)["slots"][slot] and not stopped(db)
+
+
+def _visitor(req) -> str:
+    from .hmac_keys import mac
+    return mac("ads.web", f"{req.client.host if req.client else ''}|{req.headers.get('user-agent', '')[:120]}".encode(), 8)
+
+
+@router.get("/ads/web/{slot}")
+def web_serve(slot: str, db: Session = Depends(get_db)):
+    """One ad for a public website slot, or none. No sign-in; no personal targeting."""
+    if not _web_open(db, slot): return {"ad": None}
+    import random
+    from .ad_pools import is_house
+    from .routes_advertisers import running
+    w = web_cfg(db); now = M.now_ms(); pick = []
+    for c in running(db):
+        if c.status != "active" or not (c.start_at <= now <= c.end_at) or c.spent >= c.budget: continue
+        if (c.targeting or {}).get("adultsOnly"): continue
+        h = is_house(db, c)
+        if (h and w["house"]) or (not h and w["advertisers"] and slot in (own(db, c.id).get("webSlots") or [])): pick.append(c)
+    if not pick: return {"ad": None}
+    c = random.choice(pick); cr = c.creative or {}
+    from .hmac_keys import mac
+    return {"ad": {"id": c.id, "slot": slot, "label": "Sponsored", "title": cr.get("title") or c.name, "body": cr.get("body", ""), "cta": cr.get("cta", ""),
+                   "url": cr.get("url", ""), "mediaUrl": cr.get("mediaUrl", ""), "token": mac("ads.web", f"{c.id}|{slot}".encode(), 12)}}
+
+
+class WebEv(BaseModel):
+    type: str = Field(pattern="^(impression|click)$"); token: str = Field(max_length=64)
+
+
+@router.post("/ads/web/{slot}/{cid}/event")
+def web_event(slot: str, cid: str, b: WebEv, request: Request, db: Session = Depends(get_db)):
+    import hmac as _h
+    from .hmac_keys import mac
+    if not _web_open(db, slot) or not _h.compare_digest(b.token, mac("ads.web", f"{cid}|{slot}".encode(), 12)): return {"counted": False}
+    row = db.get(M.KV, (WEBC, cid), with_for_update=True)
+    v = dict(row.value) if row and isinstance(row.value, dict) else {}
+    hour = M.now_ms() // 3_600_000; seen = v.get("seen") if v.get("h") == hour else []
+    key = f"{b.type[0]}{slot}{_visitor(request)}"
+    if key in seen or (b.type == "click" and f"i{slot}{_visitor(request)}" not in seen): db.rollback(); return {"counted": False}
+    n = dict(v.get(slot) or {}); n[b.type] = int(n.get(b.type, 0)) + 1
+    v.update({slot: n, "h": hour, "seen": [*seen, key][-5000:]}); kv_put(db, WEBC, cid, v); db.commit()
+    return {"counted": True}
+
+
+@router.get("/business/campaigns/{cid}/web")
+def web_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _mine(db, u, cid); v = kv_get(db, WEBC, cid) or {}
+    return {"slots": [{"slot": s, "impressions": (v.get(s) or {}).get("impression", 0), "clicks": (v.get(s) or {}).get("click", 0)} for s in WEB_SLOTS], "charged": False}
+
+
+class WebCfgIn(BaseModel):
+    slots: dict[str, bool] = Field(default_factory=dict); house: bool = True; advertisers: bool = True; reason: str = Field(min_length=3, max_length=300)
+
+
+@router.get("/admin/ads/web")
+def web_admin_get(a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)):
+    return {**web_cfg(db), "on": feature(db, None, "webAds") is True, "counts": {r.key: {s: r.value.get(s) for s in WEB_SLOTS if isinstance(r.value, dict) and r.value.get(s)} for r in db.scalars(select(M.KV).where(M.KV.ns == WEBC))}}
+
+
+@router.put("/admin/ads/web")
+def web_admin_put(b: WebCfgIn, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
+    if any(k not in WEB_SLOTS for k in b.slots): raise HTTPException(400, f"Slots: {', '.join(WEB_SLOTS)}")
+    kv_put(db, WEB, "web", {"slots": {k: bool(b.slots.get(k)) for k in WEB_SLOTS}, "house": b.house, "advertisers": b.advertisers, "by": a.handle, "at": M.now_ms()})
+    audit(db, a.handle, "ads.web.cfg", b.reason[:200]); db.commit()
+    return web_admin_get(a, db)

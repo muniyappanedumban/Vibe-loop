@@ -28,7 +28,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"accountLife", "taxSchedule", "payPauseDays", "leadPriceRules", "studioCharts", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority", "abuseRadar", "healthBoard",   # abuseRadar: staff report map, no person (vibeloop3). smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
+NOBODY = {"accountLife", "taxSchedule", "payPauseDays", "leadPriceRules", "studioCharts", "webAds", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority", "abuseRadar", "healthBoard",   # abuseRadar: staff report map, no person (vibeloop3). smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
               # leadPriceRules: finance sets lead prices for the platform; one server-wide price list, no person (vibeloop5)
               # taglines: the public website lines (vibeloop7)
          

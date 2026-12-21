@@ -117,4 +117,4 @@ def test_file_check_sender_spam_and_kinds(client, riya, admin, on):
     assert client.get(f"/rji/shield/sender/{aid}", headers=riya).status_code == 404             # never wrote to riya: no probing
     assert client.get("/rji/shield/sender/nobody", headers=riya).status_code == 404
     assert client.post(f"/conv/{cid}/messages", headers=other, json={"text": "hi"}).status_code in (200, 201)
-    r = client.get(f"/rji/shield/sender/{oid}", headers=riya).json(); assert r["likelySpam"] is False and "why" in r
+    r = client.get(f"/rji/shield/sender/{oid}", headers=riya).json(); assert r["likelySpam"] is False and "why" in r and isinstance(r.get("newAccount", False), bool)

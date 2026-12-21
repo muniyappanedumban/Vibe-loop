@@ -16,7 +16,8 @@ def drivers(db: Session, s: S.ShopStore) -> bool:
 
 def visible(u: M.User):
     """The conditions of every list a buyer reads. Join shop_stores and users to it."""
-    return (I.state == "live", M.Product.active.is_(True), ST.state.in_(("open", "paused")), M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(ST.owner_id, u.id))
+    return (I.state == "live", M.Product.active.is_(True), ST.state.in_(("open", "paused")), M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(ST.owner_id, u.id),
+            ST.settings["hygiene"]["hidden"].as_string().is_distinct_from("true"), ST.settings["hygiene"]["blocked"].as_string().is_distinct_from("true"))   # vl7 shop_hygiene.hidden
 def base(): return select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id)
 
 class Look:

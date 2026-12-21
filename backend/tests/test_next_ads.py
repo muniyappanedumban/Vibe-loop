@@ -58,3 +58,15 @@ def test_admin_and_owner_routes(client, admin, riya, monkeypatch):
     f = client.get("/business/campaigns/na_c/footfall", headers=riya)
     assert f.status_code == 200 and set(f.json()) == {"clicked", "ordered", "stores", "days"}
     assert [p["id"] for p in client.get("/ads/packs", headers=riya).json()["items"]] == ["south"]
+
+
+def test_website_slots(client, admin):
+    from tests.test_trust_safety import cfg
+    assert client.get("/ads/web/web_watch").json() == {"ad": None}
+    cfg(client, admin, {"features": {"webAds": True}})
+    assert client.get("/ads/web/web_watch").json() == {"ad": None}          # slot still OFF
+    r = client.put("/admin/ads/web", headers=admin, json={"slots": {"web_watch": True}, "reason": "test slot"})
+    assert r.status_code == 200 and r.json()["slots"]["web_watch"] is True
+    assert client.put("/admin/ads/web", headers=admin, json={"slots": {"chats": True}, "reason": "bad"}).status_code == 400
+    assert client.get("/ads/web/web_watch").json()["ad"] is None            # nothing running
+    assert client.post("/ads/web/web_watch/x/event", json={"type": "click", "token": "bad"}).json() == {"counted": False}
