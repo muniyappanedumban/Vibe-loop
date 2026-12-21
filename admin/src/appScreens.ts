@@ -53,7 +53,7 @@ export const APP_SCREENS: string[] = [
   'MicroChallenge', 'MicroChallenges', 'MoneyBill', 'MoneyBillEdit', 'MoneyBillLook', 'MoneyBills', 'MoneyBook', 'MoneyPeople',
   'MoneySetup', 'MoodDrop', 'MoodSettings', 'MoodWeather', 'MoodboardPins', 'MostLists', 'Motion', 'MoveChats', 'MyAccess', 'MyAlgorithm',
   'MyApplications', 'MyBills', 'MyCode', 'MyData', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayBrief', 'MyDayCalendar',
-  'MyDayEnergy', 'MyDayFood', 'MyDayFriend', 'MyDayHabits', 'MyDayHead', 'MyDayJars', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick',
+  'MyDayEnergy', 'MyDayFood', 'MyDayFriend', 'MyDayHabits', 'MyDayHead', 'MyDayJars', 'MyDayBudget', 'MyDayCommute', 'MyDayGratitude', 'MyDayStudy', 'MyDayWeekend', 'RajiLife', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick',
   'MyDayRaji', 'MyDayRecipes', 'MyDayReminders', 'MyDayRoutines', 'MyDaySleep', 'MyDayTimer', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga',
   'MyMeetings', 'MyMoney', 'MyPlans', 'MyReceipt', 'MyReceipts', 'MyStamps', 'MyStyle', 'MyTrust', 'MyTrustAsk', 'MyTrustDoc', 'MyWork',
   'Nearby', 'NeighbourNod', 'NewChat', 'NewLoop', 'NewParts', 'NewPost', 'NightQuestion', 'Nominee', 'Notes', 'Notifications',
