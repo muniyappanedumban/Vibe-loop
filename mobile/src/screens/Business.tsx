@@ -8,6 +8,7 @@ import { usePayShown } from '../lib/payShown';
 import { VerifyCard } from '../components/VerifyCard';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
+import { CampaignNext, LeadPlusPart } from '../ads/nextPhase';
 import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -371,7 +372,7 @@ export function BusinessCampaign({ route, navigation }: any) {
         </Card>
         {id ? <CampaignLevels id={id} budget={c.budget} ended={['cancelled', 'completed'].includes(c.status)} /> : null}
         {id && ['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={id} /> : null}
-        {id ? <CampaignMore key={`${id}${c.status}`} c={c} navigation={navigation} onChanged={() => { r.reload(); parts.reload(); }} /> : null}
+        {id ? <CampaignMore key={`${id}${c.status}`} c={c} navigation={navigation} onChanged={() => { r.reload(); parts.reload(); }} /> : null}{id ? <CampaignNext cid={id} /> : null}
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
@@ -447,7 +448,7 @@ export function BusinessLeads({ navigation }: any) {
       {!noAccount(l.err) ? <OutreachLeads /> : null}
       {noAccount(l.err) ? <SetUpBusiness what="leads" navigation={navigation} /> : l.err ? <LoadError msg={l.err.msg} onRetry={l.reload} /> : !l.d ? <SkeletonCard media={false} /> : !l.d.leads.length ? <Card><Text style={T.small}>{$t("app.screens.Business.no_leads_yet_add_a_lead_form_to_a_creati", "No leads yet. Add a lead form to a creative to collect them.")}</Text></Card> :
         l.d.leads.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.small}>{day(x.at)} · campaign {x.campaignId}</Text>{Object.entries(x.fields ?? {}).map(([k, v]) => <Text key={k} style={T.body}><Text style={{ fontWeight: '700', color: C.ink }}>{k}: </Text>{String(v)}</Text>)}<LeadChatBtn lid={x.id} /></Card>)}
-      {l.d ? <FormGroups /> : null}
+      {l.d ? <FormGroups /> : null}{l.d ? <LeadPlusPart /> : null}
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Business.lead_details_are_stored_encrypted_every_", "Lead details are stored encrypted. Every time you open this list it’s recorded.")}</Text>
     </Screen>
   );

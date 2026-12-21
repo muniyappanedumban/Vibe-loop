@@ -1,6 +1,7 @@
 /* Leads: leads a business disputes (refund or keep the charge), the price of a valid lead and the limits of lead forms.
    GET /admin/leads/disputes, POST /admin/leads/responses/{id}/resolve (finance); GET/PUT /admin/leads/settings (config; the price needs finance too).
    Staff never see what people answered. Held lead forms are on Work Desk. */
+import { LeadPlusCard } from './NextAdsCards';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -53,7 +54,7 @@ function Price({ can, money }: { can: boolean; money: boolean }) {
 export function LeadsDesk() {
   const { Gate } = KIT; const me = useApi<{ perms: string[] }>('/admin/me/permissions');
   return <Gate rs={[me]}>{() => { const has = (p: string) => me.data!.perms.includes(p);
-    return <><Disputes can={has('finance.write')} />{has('finance.read') ? <Reveals /> : null}{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}</>; }}</Gate>;
+    return <><Disputes can={has('finance.write')} />{has('finance.read') ? <Reveals /> : null}{has('config.read') ? <Price can={has('config.write')} money={has('finance.write')} /> : null}{has('marketing.read') ? <LeadPlusCard can={has('config.write')} /> : null}</>; }}</Gate>;
 }
 
 /* L1452 masked contact: the switch (features.maskedContact, OFF by default; turned on in Feature centre) and who showed which lead's
