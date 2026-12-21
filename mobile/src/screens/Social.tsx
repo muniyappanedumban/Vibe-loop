@@ -843,7 +843,7 @@ function SparksScreen({ navigation, start }: any) {
   useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
   const nothing = !sp || !c; const seen = useRef(false); if (!nothing) seen.current = true;
-  useEffect(() => { if (nothing && !adOn && (seen.current || st.sparks.length)) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [nothing, adOn, st.sparks.length]);   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
+  useEffect(() => { if (!(nothing && !adOn && (seen.current || st.sparks.length))) return; const t = setTimeout(() => { if (useSocial.getState().sparks[i]) return; if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); }, 800); return () => clearTimeout(t); }, [nothing, adOn, st.sparks.length]);   /* vl2 21 Dec: re-check after 800 ms, so a list refresh at open never closes the viewer at once */   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} onDone={() => { setAdOn(false); setI(x => x + 1); }} />
