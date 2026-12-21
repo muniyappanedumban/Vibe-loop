@@ -1639,6 +1639,18 @@
     "name": "Shared-lift savings",
     "line": "Shared lifts and an estimate of CO2 saved."
   },
+  "shopFeed": {
+    "name": "Product feed",
+    "line": "A store's live products as a feed for its ads."
+  },
+  "shopFunnel": {
+    "name": "Cart to order",
+    "line": "A store sees carts, carts left waiting and orders."
+  },
+  "shopSales": {
+    "name": "Sales numbers",
+    "line": "A store sees what sold, by day and by product, and returning buyers."
+  },
   "shopHygiene": {
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."

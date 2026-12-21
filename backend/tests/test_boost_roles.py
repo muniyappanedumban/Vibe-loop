@@ -209,6 +209,8 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop8, 21 Dec (more_parts.py): each asks shop_base.store_of with the "products" or "orders" role first; try_list lets a buyer see only their own asks
     "more_parts.py:live_hour_put /shop/stores/{sid}/live-hour", "more_parts.py:maker_put /shop/stores/{sid}/maker", "more_parts.py:story_put /shop/stores/{sid}/story",
     "more_parts.py:try_answer /shop/stores/{sid}/try/{tid}/answer", "more_parts.py:try_list /shop/stores/{sid}/try",
+    # read by vibeloop8, 21 Dec (shop_growth.py): _need asks shop_base.store_of with the "products" or "accounts" role first, then the switches
+    "shop_growth.py:feed /shop/stores/{sid}/feed", "shop_growth.py:funnel /shop/stores/{sid}/funnel", "shop_growth.py:sales /shop/stores/{sid}/sales",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
 ]
 
