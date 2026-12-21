@@ -5897,6 +5897,10 @@
   "kindFirst": {"name": "Kind comments first", "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.", "ready": false},
   "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
   "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."},
+  "tripFacts": {
+    "name": "Trip story facts",
+    "line": "Heights, tolls, tunnels, typical weather, tides, states and checkposts on a trip story, from tables our team fills in. Empty tables say not available yet."
+  },
   "talkCardStyles": {
     "name": "Talk Card looks",
     "line": "After you say your words, one tap puts them on a ready card look."

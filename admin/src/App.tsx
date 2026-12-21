@@ -17,7 +17,7 @@ import { Approvals } from './pages/Approvals';
 import { ContentApprovals } from './pages/ContentApprovals';
 import { Retention } from './pages/Retention';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
-import { HelperSkillsSeen, LiftQueuePlaces, TravelPhrases } from './pages/MoreParts';
+import { HelperSkillsSeen, LiftQueuePlaces, TravelPhrases, TripFactsTables } from './pages/MoreParts';
 import { exactHref, type ExactItem } from './exact';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { Competitions } from './pages/Competitions';
@@ -3219,7 +3219,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
-  shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /><TravelPhrases /></>,
+  shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /><TravelPhrases /><TripFactsTables /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,
