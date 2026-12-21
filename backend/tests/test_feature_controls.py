@@ -63,6 +63,10 @@ def test_every_push_screen_has_its_add_on():
 # names that sound like safety, looked at one by one: each may be closed by a rule
 FINE = {"rajiScreen",      # vibeloop10, 17 Dec: showing RAJI one's own screen; OFF = the button isn't there and nothing can be shown. No protection is switched off
         "privateChatMode",   # what two people agreed stays in force with the switch OFF; OFF only means no new chat can be set so (vibeloop1 looked, 16 Dec)
+        "abuseRadar",   # next phase #41: staff report map only; turning it off closes no safety path (vibeloop3 looked, 21 Dec)
+        "walkUnlock",   # next phase #24: shop offers on arrival; "unlock" is not a lock or safety control (vibeloop3 looked, 21 Dec)
+        "electionSafe",   # next phase #54: calms political ads; off = ads as today, no safety path closed (vibeloop3 looked, 21 Dec)
+        "safeRoute",   # next phase #25: route preference on VibeMap; off = normal directions, no safety path closed (vibeloop3 looked, 21 Dec)
         "deletedPosts",   # a list to put one's own deleted post back; OFF, a deleted post stays hidden and what was promised to go for good still goes (vibeloop5, 16 Dec)
         "replyPrivately",   # answers a group message in a chat of two; off = no such button, nothing becomes less private
         "travelEmergency",   # a new page of help numbers and nearby hospitals; OFF, it still says to call 112. No protection is switched off

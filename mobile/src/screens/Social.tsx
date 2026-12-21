@@ -85,7 +85,7 @@ import { untouched, useTravelOn } from '../lib/travel';
 import { outside } from '../lib/playing'; import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Look360 } from '../components/Look360';
 import { PlaceStrip } from './Travel';
-import { QuestionCard, LinkCard } from '../components/PostKinds';
+import { QuestionCard, LinkCard, LinkBar } from '../components/PostKinds';
 import { DishOnPost } from '../own/Dish';
 import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
@@ -385,6 +385,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         </Pressable>
       )}
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
+      <LinkBar p={p} />
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
       <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} />

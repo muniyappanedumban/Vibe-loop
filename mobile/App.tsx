@@ -58,6 +58,7 @@ import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, O
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
+import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
 import { HelpHost } from './src/screens/HelpNow';
@@ -433,6 +434,7 @@ export default function App() {
       <AnnouncementHost />
       <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
+      <LinkSheetHost />
       <FlashHost />
       <LeaveDialog />
       <DialogHost hush={chatRoot} />

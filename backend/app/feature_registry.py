@@ -994,3 +994,4 @@ META.update({"places": ("glow", "vibeloop4", "privacy", []), "towns": ("glow", "
              "sfLocation": ("glow", "vibeloop4", "privacy", []), "sfAutoLocation": ("glow", "vibeloop4", "privacy", [])})
 from .next_phase import IDEAS as _NP   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
 META.update({k: (mod, lane, "money" if k in ("splitBill", "groupBuy", "creatorSplit") else "normal", []) for _, k, mod, lane, _x in _NP if k and k not in META})
+META.update({"postLinks": ("glow", "vibeloop3", "normal", []), "inAppBrowser": ("core", "vibeloop3", "normal", [])})   # owner 21 Dec, OFF
