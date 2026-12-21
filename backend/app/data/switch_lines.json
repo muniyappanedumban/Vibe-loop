@@ -4540,6 +4540,7 @@
   "inAppBrowser": {"name": "Open links inside the app", "line": "Links from posts and chats open in a sheet after the link check.", "ready": false},
   "kiranaCatalogue": {"name": "Corner shop catalogue", "line": "Corner shops list items in two minutes. Next phase.", "ready": false},
   "rankingProfiles": {"name": "Ranking by surface", "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.", "ready": false},
+  "commentMood": {"name": "Comment mood", "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.", "ready": false},
   "peopleMarks": {"name": "People's map marks", "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny.", "ready": false},
   "routeStory": {"name": "Trip story maker", "line": "Turns a person's own trip posts into a moving loop map story, in the way of travelling they pick. Next phase.", "ready": false},
   "mapMemories": {"name": "Your posts on a map", "line": "Your own posts shown as pins on your private trip map. Next phase.", "ready": false},

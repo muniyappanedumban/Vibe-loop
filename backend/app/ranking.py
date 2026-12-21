@@ -20,7 +20,7 @@ DEFAULTS = {
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
                 "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0, "satisfaction": 0.0,
                 "keyword": 0.0, "originality": 0.0, "reliability": 0.0,
-                "organicReach": 0.0, "newCreator": 0.0, "followConversion": 0.0},   # owner 21 Dec algorithm directive: 0 until staff set them; read only when weighted   # owner 21 Dec (keyword/SEO ranking): 0 until staff set them; signals read from canvas.signals (vibeloop10)   # L1542: viewers' "worth your time?" answers, 0 until staff set a weight   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
+                "organicReach": 0.0, "newCreator": 0.0, "followConversion": 0.0, "quality": 0.0, "spamBurst": 0.0},   # owner 21 Dec algorithm directive: 0 until staff set them; read only when weighted   # owner 21 Dec (keyword/SEO ranking): 0 until staff set them; signals read from canvas.signals (vibeloop10)   # L1542: viewers' "worth your time?" answers, 0 until staff set a weight   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
@@ -200,7 +200,7 @@ def engagement_counts(db: Session, ids: list[str], cfg: dict | None = None) -> d
         from .glow_creator import satisfaction; sat = satisfaction(db, [i for i in ids if i])
     out = {i: {"reactions": r.get(i, 0), "comments": c.get(i, 0), "saves": s.get(i, 0), "reports": rep.get(i, 0), **({"satisfaction": sat[i]} if i in sat else {})} for i in ids}
     w = (cfg or get_config(db))["weights"]
-    if any(float(w.get(k, 0) or 0) > 0 for k in ("reliability", "organicReach", "newCreator", "followConversion")):
+    if any(float(w.get(k, 0) or 0) > 0 for k in ("reliability", "organicReach", "newCreator", "followConversion", "quality", "spamBurst")):
         for i, v in growth_signals(db, [i for i in ids if i], w, rep).items(): out[i].update(v)
     return out
 
@@ -209,10 +209,11 @@ def growth_signals(db: Session, ids: list[str], w: dict, rep: dict) -> dict[str,
     """Owner 21 Dec, each 0-1 and read only when staff weighted it. Public Glow posts only reach here (Hush is never ranked or indexed).
     reliability: 1, lowered by open reports on the post and the author's rights strikes. organicReach: shares per view (people passing it on).
     newCreator: the author joined in the last 30 days or has under 10 posts. followConversion: new followers of the author in the 48 h after
-    the post, per 100 views (follows that came after it, not proof that it caused them)."""
+    the post, per 100 views (follows that came after it, not proof that it caused them). quality: picture/video, caption, tags, place.
+    spamBurst (pushes DOWN): the author posted more than 5 times within an hour of this post."""
     from .db import among
     if not ids: return {}
-    posts = db.execute(select(M.Post.id, M.Post.author_id, M.Post.at, M.Post.views, M.Post.shares).where(among(M.Post.id, ids))).all()
+    posts = db.execute(select(M.Post.id, M.Post.author_id, M.Post.at, M.Post.views, M.Post.shares, M.Post.media_url, M.Post.text, M.Post.tags, M.Post.place).where(among(M.Post.id, ids))).all()
     authors = {p.author_id for p in posts}; now = M.now_ms(); out: dict[str, dict] = {}
     strikes = {}
     if float(w.get("reliability", 0) or 0) > 0:
@@ -228,8 +229,17 @@ def growth_signals(db: Session, ids: list[str], w: dict, rep: dict) -> dict[str,
         fol = {}
         for a, t in db.execute(select(M.Edge.target, M.Edge.at).where(M.Edge.kind == "follow", among(M.Edge.target, list(authors)), M.Edge.at >= min(p.at for p in posts)).limit(200_000)).all():
             fol.setdefault(a, []).append(t)
+    burst = None
+    if float(w.get("spamBurst", 0) or 0) > 0 and posts:   # one query: when each author posted around these posts
+        burst = {}
+        for a, t in db.execute(select(M.Post.author_id, M.Post.at).where(among(M.Post.author_id, list(authors)), M.Post.at >= min(p.at for p in posts) - 3_600_000).limit(100_000)).all():
+            burst.setdefault(a, []).append(t)
     for p in posts:
         v = {}
+        if float(w.get("quality", 0) or 0) > 0:   # a finished post: picture or video, a real caption, tags, a place
+            v["quality"] = round(0.4 * bool(p.media_url) + 0.3 * (len((p.text or "").strip()) >= 20) + 0.15 * bool(p.tags) + 0.15 * bool(p.place), 2)
+        if burst is not None:                     # more than 5 posts by the same person within an hour of this one
+            v["spamBurst"] = 1.0 if sum(1 for t in burst.get(p.author_id, ()) if abs(t - p.at) <= 3_600_000) > 5 else 0.0
         if strikes or float(w.get("reliability", 0) or 0) > 0: v["reliability"] = max(0.0, 1.0 - 0.25 * rep.get(p.id, 0) - 0.34 * strikes.get(p.author_id, 0))
         if float(w.get("organicReach", 0) or 0) > 0: v["organicReach"] = min(1.0, 10 * (p.shares or 0) / ((p.views or 0) + 10))
         if new: v["newCreator"] = new.get(p.author_id, 0.0)
@@ -262,7 +272,7 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
         lang = 1.0 if (language(p.text) or next(iter(ctx["langs"]))) in ctx["langs"] else 0.0      # a post without words is for everybody
     return {"language": lang, "location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
             "engagement": eng_score, "completion": comp.get(p.id, 0.0), "satisfaction": e.get("satisfaction", 0.0), "category": cat, "search": search, "skip": skip,
-            "seen": p.id in ctx.get("seen", set()), **signals(p), **{k: e[k] for k in ("reliability", "organicReach", "newCreator", "followConversion") if k in e}}
+            "seen": p.id in ctx.get("seen", set()), **signals(p), **{k: e[k] for k in ("reliability", "organicReach", "newCreator", "followConversion", "quality", "spamBurst") if k in e}}
 
 
 def signals(p) -> dict:
@@ -286,7 +296,7 @@ def score(f: dict, cfg: dict, ctx: dict) -> float:
     w["engagement"] *= 0.5 + ctx["hypeDial"]             # Feed Dial: calm ↔ hype
     if ctx.get("coldStart"):                             # new person (day 1): chosen interests + quality + freshness lead
         w["category"] *= 2; w["interaction"] = 0; w["search"] *= 0.5
-    total = sum(w[k] * f.get(k, 0.0) for k in w if k != "skip")      # a weight without its signal counts nothing - w.get("skip", 0) * f.get("skip", 0)
+    total = sum(w[k] * f.get(k, 0.0) for k in w if k not in ("skip", "spamBurst")) - w.get("spamBurst", 0) * f.get("spamBurst", 0.0)   # spamBurst pushes down      # a weight without its signal counts nothing - w.get("skip", 0) * f.get("skip", 0)
     if f.get("seen"): total *= 1 - float(cfg.get("seenPenalty", 0.5))  # already seen recently: sinks, so the feed moves on
     return total
 

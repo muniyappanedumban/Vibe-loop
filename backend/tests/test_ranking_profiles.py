@@ -32,3 +32,20 @@ def test_growth_signals_only_when_weighted(client, riya):
     e = R.engagement_counts(db, [pid], cfg)[pid]
     assert e["reliability"] == 1.0 and e["organicReach"] == 0.0 and e["newCreator"] in (0.0, 1.0) and 0 <= e["followConversion"] <= 1
     db.close()
+
+
+def test_quality_burst_and_comment_mood(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app.config_resolver import BASE
+    from app import comment_mood as CM
+    ids = [client.post("/posts", headers=riya, json={"kind": "thought", "text": f"burst {i} with a long enough caption"}).json()["id"] for i in range(7)]
+    db = SessionLocal(); cfg = {**R.DEFAULTS, "weights": {**R.DEFAULTS["weights"], "quality": 1, "spamBurst": 1}}
+    e = R.engagement_counts(db, ids[:1], cfg)[ids[0]]; db.close()
+    assert e["spamBurst"] == 1.0 and e["quality"] == 0.3
+    assert R.score({"spamBurst": 1.0}, cfg, {"friendsDial": 0.5, "hypeDial": 0.5}) == -1.0
+    assert CM.mood("semma super ❤") == "good" and CM.mood("bakwas, waste") == "bad" and CM.mood("ok") == "neutral"
+    assert client.get(f"/me/posts/{ids[0]}/comment-mood", headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "commentMood", True)
+    client.post(f"/posts/{ids[0]}/comments", headers=riya, json={"text": "awesome!"})
+    r = client.get(f"/me/posts/{ids[0]}/comment-mood", headers=riya).json()
+    assert r["total"] == r["good"] + r["bad"] + r["neutral"]
