@@ -533,7 +533,8 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (mode === 'viewonce' && once === 'sealed') await sendText(txt.trim(), { replyTo: reply?.id, viewOnce: true });
     else if (mode === 'viewonce') await chat.send(id, { text: txt.trim(), replyTo: reply?.id, viewOnce: true, ...(peek === 'three' ? { viewLimit: 3 } : peek === 'hour' ? { viewForSec: 3600 } : {}) } as any);
     else if (priv && privOn) { const mine = txt.trim(); if (sealed) await sendText(`${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', priv.group)}: “${priv.text.slice(0, 200)}”\n${mine}`); else await chat.send(id, { text: mine, privateReplyTo: priv.id } as any); setPriv(null); }   // encrypted: their words go inside the message, our server is not told
-    else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
+    else { const said = txt.trim(), was = reply; if (mode === 'text') { setTxt(''); setReply(null); }   // owner 22 Dec: the box clears at once; a failed send puts the words back
+      try { await sendText(said, { replyTo: was?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined }); } catch (e) { if (mode === 'text') { setTxt(t => t || said); setReply(r => r ?? was); } throw e; } }
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? $t('app.chat.screens.Chats.scheduled_for_1_hour_from_now', 'Scheduled for 1 hour from now') : $t('app.chat.screens.Chats.sent_as_view_once', 'Sent as view-once')); setMode('text'); }
   };
   /** L1284: answer one message with a selfie from the front camera: a photo reply the app shows round. */
