@@ -31,8 +31,8 @@ x-api-env: &api-env
   STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
   BACKUP_SECOND_SET: ${BACKUP_SECOND_URI:+1}   # 1: the second place of the backups is set here, so the admin's box for it is closed (app/second_copy.py)
   BACKUP_BUCKET: ${BACKUP_BUCKET:-}   # the name only: the second place may not be the first one
-  CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}
-  HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${WEB_HOST}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
+  CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}${ADS_HOST_NEW:+,https://${ADS_HOST_NEW}}
+  HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${ADMIN_HOST}=${ADS_HOST_NEW:-},${WEB_HOST}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
   PUBLIC_API_URL: https://${API_HOST}
   SITE_URL: https://${LINK_WEB_HOST:-${WEB_HOST}}   # links in emails and shares; LINK_* moves them to the new address
   APP_WEB_URL: https://${LINK_ADMIN_HOST:-${ADMIN_HOST}}/app
@@ -65,7 +65,7 @@ services:
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST}",
-      API_HOST_NEW: "${API_HOST_NEW:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}",   # LoopVib addresses, beside the old
+      API_HOST_NEW: "${API_HOST_NEW:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}", WEB_HOST_WWW: "${WEB_HOST_WWW:-}", ADS_HOST_NEW: "${ADS_HOST_NEW:-}", ADS_HOST_WWW: "${ADS_HOST_WWW:-}",   # LoopVib addresses, beside the old
       API_ORIGINS_NEW: "${API_HOST_NEW:+https://${API_HOST_NEW} wss://${API_HOST_NEW}}", OLD_PAGES_REDIRECT: "${OLD_PAGES_REDIRECT:-off}" }
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro", "./get:/srv/get:ro"]
     depends_on: { api: { condition: service_healthy } }
