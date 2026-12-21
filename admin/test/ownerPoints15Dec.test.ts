@@ -14,7 +14,7 @@ test('every menu page has its own meaning in the drawings, never the fallback st
 });
 test('a switch is in one group', () => {
   assert.deepEqual(['rjiChat', 'rajiPets', 'bizAway', 'adZones', 'callHold', 'chatUpi', 'addons.hush.x'].map(k => switchGroup(k, k.startsWith('addons') ? 'hush' : null)), ['raji', 'raji', 'business', 'business', 'hush', 'hush', 'hush']);
-  assert.equal(switchGroup('storyVideo', 'glow'), 'glow'); assert.equal(switchGroup('addFriends'), 'shared'); assert.equal(SWITCH_GROUPS.length, 6);
+  assert.equal(switchGroup('storyVideo', 'glow'), 'glow'); assert.equal(switchGroup('addFriends'), 'shared'); assert.equal(SWITCH_GROUPS.length, 9); assert.equal(switchGroup('landingStories'), 'website'); assert.equal(switchGroup('mapCrowds'), 'map'); assert.equal(switchGroup('readLater'), 'links');      // vl9 22 Dec: Websites, VibeMap, Links
 });
 test('no code name is printed under a switch', () => { for (const p of ['App.tsx', 'pages/UserAppSettings.tsx']) assert.doesNotMatch(read(p), /className="easykey"/); });
 test('RAJI: every tab is in exactly one group, and a switch there needs a reason', () => {
