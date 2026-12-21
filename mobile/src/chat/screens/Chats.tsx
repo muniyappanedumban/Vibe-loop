@@ -1364,8 +1364,8 @@ function PartyCodeRow({ navigation }: any) {
 
 /** "Likely spam" on a message request (RAJI Shield, next phase, OFF): the reasons come from LoopVib's own counts; Block and report is the button below. */
 function SpamLine({ peer }: { peer: string }) {
-  const [v, setV] = useState<{ likelySpam: boolean; why: string[] } | null>(null);
-  useEffect(() => { call<{ likelySpam: boolean; why: string[] }>('GET', `/rji/shield/sender/${peer}`).then(setV).catch(() => setV(null)); }, [peer]);
-  if (!v?.likelySpam) return null;
+  const [v, setV] = useState<{ likelySpam: boolean; why: string[]; newAccount?: boolean } | null>(null);
+  useEffect(() => { call<{ likelySpam: boolean; why: string[]; newAccount?: boolean }>('GET', `/rji/shield/sender/${peer}`).then(setV).catch(() => setV(null)); }, [peer]);
+  if (!v?.likelySpam) return v?.newAccount ? <Text style={[ct.small, { marginTop: S.xs }]}>{$t('app.chat.screens.Chats.new_account', 'New account: first message from this person')}</Text> : null;
   return <Text accessibilityLiveRegion="polite" style={[ct.small, { color: CC.ink, fontWeight: '700', marginTop: S.xs }]}>{$t('app.chat.screens.Chats.likely_spam', 'Likely spam')}: {v.why.join(', ')}</Text>;
 }
