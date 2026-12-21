@@ -1650,6 +1650,7 @@ from . import device_qr_pair; app.include_router(device_qr_pair.router)  # owner
 from . import reel_suggest; app.include_router(reel_suggest.router)  # owner 12 Dec (c): reel hashtag/caption suggestions (reelSuggest OFF)
 from . import script_together; app.include_router(script_together.router)  # L1257 Script Together (scriptTogether OFF)
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
+from . import lead_price as _lead_price; app.include_router(_lead_price.router)  # lead price rules + revenue by source (leadPriceRules OFF)
 from . import routes_invoice_register as _inv_reg; app.include_router(_inv_reg.router)  # R193 invoice register (invoiceRegister, OFF)
 from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)
 from . import early_access as _early; app.include_router(_early.router)  # L1415 creator early access (earlyAccess, OFF)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)

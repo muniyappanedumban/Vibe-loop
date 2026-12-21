@@ -356,3 +356,4 @@
 /admin/risk/flags/{fid}/take
 /admin/money/utr-checks/{oid}
 /admin/money/pay-problems/{oid}
+/admin/leads/price-quote/{fid}
