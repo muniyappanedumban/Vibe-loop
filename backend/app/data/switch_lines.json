@@ -5806,5 +5806,12 @@
   },
   "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
   "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
-  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false}
+  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
+  "mapCrowds": {"name": "VibeMap: festival crowds", "line": "People mark a place as crowded now; the mark goes after 6 hours", "ready": false},
+  "mapHours": {"name": "VibeMap: temple and market hours", "line": "People add opening hours for temples and markets; others confirm or deny", "ready": false},
+  "mapOfflineSize": {"name": "VibeMap: offline size", "line": "Choose Small, Medium or Full detail before saving a city for offline use", "ready": false},
+  "mapFlyThrough": {"name": "VibeMap: fly around in 3D", "line": "A slow circle round the 3D city; any touch stops it", "ready": false},
+  "photo360": {"name": "360 photos", "line": "Wide panorama photos open as a look-around view", "ready": false},
+  "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
+  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false}
 }

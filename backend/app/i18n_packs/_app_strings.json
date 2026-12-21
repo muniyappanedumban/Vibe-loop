@@ -18970,5 +18970,18 @@
  "app.screens.MyLinks.send": "Send",
  "app.screens.MyLinks.remove": "Remove",
  "app.screens.MyLinks.dead": "Links that stopped working",
- "app.screens.MyLinks.fix": "tap to edit the post"
+ "app.screens.MyLinks.fix": "tap to edit the post",
+ "app.screens.CityMap.too_fast": "Slow down",
+ "app.screens.CityMap.mark_crowd": "Crowded now",
+ "app.screens.CityMap.hours": "Opening hours",
+ "app.screens.CityMap.speed": "Speed alert",
+ "app.screens.CityMap.speed_off": "Off",
+ "app.screens.CityMap.hours_hint": "Temple or market hours, e.g. 6am-12pm, 4pm-9pm",
+ "app.screens.CityMap.mark_hours": "Save hours",
+ "app.screens.CityMap.size_small": "Small",
+ "app.screens.CityMap.size_medium": "Medium",
+ "app.screens.CityMap.size_full": "Full detail",
+ "app.components.City3dView.fly": "Fly around",
+ "app.components.City3dView.fly_short": "Fly",
+ "app.components.HubParts.open_360": "Open the 360 view, drag to look around"
 }

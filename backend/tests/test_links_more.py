@@ -43,3 +43,8 @@ def test_links_when_on(client, admin):
         from app.link_preview import norm, NS
         db.merge(M.KV(ns=NS, key=hashlib.sha256(norm("https://example.com/gone").encode()).hexdigest()[:40], value={"error": "That page isn't there any more", "status": 422, "until": 0})); db.commit()
     assert {"post": pid, "url": "https://example.com/gone"} in client.get("/me/links/dead", headers=h).json()["links"]
+
+
+def test_shop_price_off_by_default():
+    from app import config_resolver as CR
+    assert CR.BASE["features"].get("linkShopPrice") is False
