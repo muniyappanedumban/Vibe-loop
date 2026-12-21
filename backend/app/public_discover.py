@@ -4,7 +4,7 @@ features["publicSite.embed"]     /embed/p/<id>: one public Drop for an <iframe> 
 Public, published Drops of visible people known to be adults (a date of birth is on record); categories are the app's own fixed list. An embed also needs the author's own "show me in search engines" choice,
 because it puts their Drop on websites they don't know. A Hood is listed only when its owner chose the same. Hush content, Moods, Blinks, closed or approval-only Hoods and member lists are never here.
 For many visitors: the heavy part (which Drops) is worked out once in 5 minutes for everybody; who may be seen is checked fresh on every visit."""
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -77,7 +77,7 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 .vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
 .vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
-.vs>section{min-width:0}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+.vs>section{min-width:0}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
 MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
@@ -104,23 +104,36 @@ def _site_ad(db: Session | None, page: str = "") -> str:
             f'{f"<p>{E(a.body)}</p>" if a.body else ""}{btn}</aside>')
 
 
-def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "", db: Session | None = None) -> HTMLResponse:
+def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "", db: Session | None = None, top: str = "", after: str = "", tabs: str = "", index: bool = False) -> HTMLResponse:
     """One layout for every discover page: menu on the left, topics on top, a grid of cards (owner 21 Dec, LoopVib's own look)."""
     from urllib.parse import quote
     c = S.cfg(req); b = E(c["base"])
     side = "".join(f'<b aria-current="page"><span aria-hidden="true">{i}</span>{n}</b>' if k == here else f'<a href="{b}/{k}"><span aria-hidden="true">{i}</span>{n}</a>' for k, n, i in MENU)
     chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
     grid = cards or f'<p class="muted">{E(empty)}</p>'
+    nav = tabs or f'<nav class="vs-chips" aria-label="Topics">{chips}</nav>'
     body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section><div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
-            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
-    return page(req, f"{title} on LoopVib", about, body, path, index=False)
+            f'{nav}{top}<div class="vs-grid">{grid}</div>{after}</section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
+    return page(req, f"{title} on LoopVib", about, body, path, index=index)
 
 
 @router.get("/watch", response_class=HTMLResponse)
-def watch(req: Request, db: Session = Depends(get_db)):
+def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, ge=0, le=1), db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
-    ids = _ids(db, "watch", select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC).order_by(M.Post.at.desc()))
-    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(S.cfg(req), _items(db, ids)), "No public videos yet.", db=db)
+    c = S.cfg(req); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC).order_by(M.Post.at.desc(), M.Post.id)
+    if page:      # the next screenful as the page is scrolled (vl9 21 Dec): only the cards, no cache, never past 40 pages
+        cards = _cards(c, _items(db, list(db.scalars(vids.offset(page * PAGE).limit(PAGE * 2)))))
+        return HTMLResponse(cards, headers={"X-Robots-Tag": "noindex"}) if part else _show(req, "watch", f"/watch?page={page}", "Watch", "More public videos.", cards, "No more videos.", db=db)
+    shorts = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), 12)
+    shelf = (f'<h2 class="vs-h2">Flicks</h2><div class="vs-shelf">{_cards(c, shorts)}</div><h2 class="vs-h2">Videos</h2>') if shorts else ""
+    more = f'<div class="vs-more" data-next="{E(c["base"])}/watch?part=1&amp;page=1"></div><script>{MORE_JS}</script>'
+    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(c, _items(db, _ids(db, "watch", vids))), "No public videos yet.", db=db, top=shelf, after=more)
+
+
+MORE_JS = ("(()=>{const m=document.querySelector('.vs-more');if(!m||!('IntersectionObserver'in window))return;let n=1,busy=false;"
+           "const io=new IntersectionObserver(async e=>{if(!e[0].isIntersecting||busy)return;busy=true;"
+           "const r=await fetch(m.dataset.next.replace(/page=\\d+/,'page='+n)).catch(()=>null);const h=r&&r.ok?await r.text():'';"
+           "if(!h.trim()){io.disconnect();return}document.querySelector('.vs-grid').insertAdjacentHTML('beforeend',h);n++;busy=false},{rootMargin:'600px'});io.observe(m)})()")
 
 
 @router.get("/trending", response_class=HTMLResponse)
@@ -188,3 +201,17 @@ def embed(pid: str, req: Request, db: Session = Depends(get_db)):
                         "<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#0E1838;background:#fff}img,video{display:block;width:100%;max-height:420px;object-fit:contain;background:#0E1838}p{margin:12px 16px;overflow-wrap:anywhere}a{color:#1B2A7A}</style></head>"
                         f"<body>{inner}</body></html>", status_code=200 if ok else 404,
                         headers={"Cache-Control": "public, max-age=60", "X-Robots-Tag": "noindex", "Content-Security-Policy": "default-src 'none'; img-src 'self' https:; media-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors *"})
+
+
+# ---------------- channel page (vl9 21 Dec: the video-site layout for a creator's public page; follow and the rest open in the app)
+def channel(req: Request, db: Session, u: M.User, tab: str) -> HTMLResponse:
+    c = S.cfg(req); h = u.handle.lstrip("@"); base = f'{E(c["base"])}/@{E(h)}'
+    q = select(M.Post.id).where(M.Post.author_id == u.id, *PUBLIC)
+    q = q.where(M.Post.kind == "motion") if tab == "flicks" else q.where(M.Post.media_kind == "video", M.Post.kind != "motion") if tab == "videos" else q
+    followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
+    tabs = "".join(f'<b aria-current="page">{n}</b>' if k == tab else f'<a href="{base}?tab={k}">{n}</a>' for k, n in (("all", "All"), ("videos", "Videos"), ("flicks", "Flicks"), ("about", "About")))
+    head = (f'<div class="vs-banner" aria-hidden="true"></div><div class="vs-chan"><span class="vs-av" aria-hidden="true">{E((u.name or "L")[:1].upper())}</span>'
+            f'<div><h1 style="margin:0">{E(u.name)}{" ✓" if u.verified else ""}</h1><p class="muted" style="margin:2px 0">{E(u.handle)} · {followers:,} followers</p>'
+            f'{S.in_web_app(db, "CreatorProfile", u.id, "Follow in LoopVib")}</div></div><nav class="vs-tabs" aria-label="Channel">{tabs}</nav>')
+    cards = f'<p>{E((u.bio or "No about text yet.")[:600])}</p>' if tab == "about" else _cards(c, _items(db, list(db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE * 2)))))
+    return _show(req, "", f"/@{h}" + ("" if tab == "all" else f"?tab={tab}"), u.name or h, (u.bio or "")[:160], cards, "No public posts yet.", db=db, tabs=head, index=S.indexable_user(u) and tab == "all")

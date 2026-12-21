@@ -128,3 +128,21 @@ def test_site_ad_only_when_the_admin_ticks_site(client):
         from app.promo_settings import live
         assert ("Our festival" in out and 'rel="sponsored noopener"' in out) if live(db) else out == ""
         db.delete(a); db.commit()
+
+
+def test_video_site_parts(client, admin):
+    """vl9 21 Dec: Flicks shelf on Watch, next screenful by scrolling, channel tabs, search filters; all only while the pages are on."""
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    w = client.get("/_site/watch").text
+    assert "vs-shelf" in w and "Public Flick for Watch" in w and "vs-more" in w
+    more = client.get("/_site/watch?page=1&part=1")
+    assert more.status_code == 200 and "<html" not in more.text.lower()
+    with SessionLocal() as db: h = db.get(M.User, "usr_riya").handle.lstrip("@")
+    ch = client.get(f"/_site/@{h}?tab=flicks").text
+    assert 'class="vs-tabs"' in ch and "Public Flick for Watch" in ch and "Circle-only Flick" not in ch
+    assert "Public Flick" not in client.get(f"/_site/@{h}?tab=about").text.split("vs-grid")[1]
+    s = client.get("/_site/search?q=Public%20Flick&type=videos").text
+    assert "Public Flick for Watch" in s and 'aria-current="page">Videos' in s
+    assert "Public Flick for Watch" not in client.get("/_site/search?q=Public%20Flick&type=people").text
+    put(client, admin, **{"publicSite.discover": False})
+    assert "vs-tabs" not in client.get(f"/_site/@{h}").text

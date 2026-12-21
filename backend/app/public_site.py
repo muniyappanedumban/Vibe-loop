@@ -448,7 +448,7 @@ def legal(slug: str, req: Request, db: Session = Depends(get_db)): return _one(r
 
 
 @router.get("/@{handle}", response_class=HTMLResponse)
-def profile(handle: str, req: Request, db: Session = Depends(get_db)):
+def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     u = find_by_handle(db, handle)
     if not u:      # the @ID was changed: its old link leads to the new one while the old @ID is reserved
@@ -456,6 +456,8 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
         from fastapi.responses import RedirectResponse
         if _visible_user(n := moved_to(db, handle)): return RedirectResponse(f'{cfg(req)["base"]}/@{n.handle.lstrip("@")}', status_code=302)
     if not _visible_user(u): return not_found(req)
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u): return PD.channel(req, db, u, tab if tab in ("all", "videos", "flicks", "about") else "all")      # vl9 21 Dec: video-site channel page while the public video pages are on
     c = cfg(req); idx = indexable_user(u)
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
@@ -562,7 +564,7 @@ def _rank(q: str, u: M.User, followers: int) -> tuple:
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+def search(req: Request, q: str = Query("", max_length=60), type: str = Query("all", max_length=8), db: Session = Depends(get_db)):
     from .ratelimit import client_ip, limiter
     from .routes_search2 import esc, has, norm
     c = cfg(req); qq = norm(q).lstrip("@"); people, posts = [], []
@@ -581,6 +583,14 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
         posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]
+    from . import public_discover as PD
+    if PD.discover_on(db):      # vl9 21 Dec: results in the video-site look, with All / Videos / Creators filters
+        from urllib.parse import quote
+        t = type if type in ("all", "videos", "people") else "all"; qs = E(quote(q))
+        tabs = f'<h1 style="margin:0 0 4px">Search{(": " + E(q)) if q else ""}</h1><nav class="vs-tabs" aria-label="Filter">' + "".join(f'<b aria-current="page">{n}</b>' if k == t else f'<a href="{E(c["base"])}/search?q={qs}&amp;type={k}">{n}</a>' for k, n in (("all", "All"), ("videos", "Videos"), ("people", "Creators"))) + "</nav>"
+        vids = [(p, authors[p.author_id]) for p in posts if t != "people" and (t == "all" or p.media_kind == "video" or p.kind == "motion") and PD.shown(authors.get(p.author_id))]
+        ppl = "" if t == "videos" else "".join(f'<a class="vs-hood" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><p class="muted">{E(u.handle)}</p></a>' for u in people)
+        return PD._show(req, "", "/search", f"Search{(' for ' + q) if q else ''}", "Search public LoopVib creators and videos.", ppl + PD._cards(c, vids), "Nothing found. Try another word.", db=db, tabs=tabs)
     pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
     po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
     body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"
