@@ -2,6 +2,9 @@
 // the server says nothing while it is off, so nothing here is empty or made up.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { DrawPad, type DrawStroke } from '../components/DrawPad';
+import { toMarkup } from './MarkupSheet';
+import { MoModal } from '../lib/motion';
 import { call } from '../lib/api';
 import { t as $t, useFeature } from '../lib/config';
 import { CBtn, CCard, ct } from './ui';
@@ -45,4 +48,29 @@ export function FamilyBoard({ cid, nameOf }: { cid: string; nameOf: (id: string)
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(b.quick ?? Object.keys(QUICK)).map(k => <CBtn key={k} small title={$t('app.chat.NextParts.q_' + k, QUICK[k] ?? k)} onPress={() => act(call('POST', `/conv/${cid}/family/checkin`, { kind: k }))} />)}</View>
     {err ? <Text style={[ct.small, { color: CC.ink }]} accessibilityLiveRegion="polite">{err}</Text> : null}
   </CCard>;
+}
+
+// Next phase 30 (callBoard, OFF): a shared drawing board during an answered two-person call (call_parts.py /calls/{cid}/board).
+type Line = { at: number; by: string; color: string; width: number; tool?: string; opacity?: number; points: [number, number][] };
+export function CallBoard({ callId }: { callId: string | null }) {
+  const on = useFeature('callBoard'); const [open, setOpen] = useState(false); const [lines, setLines] = useState<DrawStroke[]>([]); const [err, setErr] = useState(false);
+  const last = React.useRef(0);
+  const pull = useCallback(() => { if (!callId) return; call<{ lines: Line[]; cleared: number }>('GET', `/calls/${callId}/board?after=${last.current}`).then(r => {
+    const fresh = r.lines.map(x => ({ pts: x.points, color: x.color, width: x.width * 360, opacity: x.opacity } as DrawStroke));
+    const wiped = r.cleared > last.current && last.current > 0; if (r.lines.length) last.current = Math.max(last.current, ...r.lines.map(x => x.at)); else if (r.cleared) last.current = Math.max(last.current, r.cleared);
+    setLines(s => (wiped ? fresh : fresh.length ? [...s, ...fresh] : s)); setErr(false); }).catch(() => setErr(true)); }, [callId]);
+  useEffect(() => { if (!open) return; pull(); const t = setInterval(pull, 2000); return () => clearInterval(t); }, [open, pull]);
+  if (!on || !callId) return null;
+  const send = (s: DrawStroke[]) => { const clear = s.length < lines.length; const add = clear ? s : s.slice(lines.length); setLines(s);
+    call('POST', `/calls/${callId}/board`, { clear, strokes: toMarkup(add).slice(-40) }).then(pull).catch(() => setErr(true)); };
+  return <>
+    <CBtn small title={$t('app.chat.NextParts.board', 'Board')} onPress={() => setOpen(true)} />
+    <MoModal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}><CCard>
+        <Text style={ct.h3}>{$t('app.chat.NextParts.board_title', 'Draw together')}</Text>
+        {err ? <Text style={[ct.small, { color: CC.ink }]}>{$t('app.chat.NextParts.not_saved', 'Not saved. Try again.')}</Text> : null}
+        <DrawPad strokes={lines} onChange={send} />
+        <CBtn title={$t('app.chat.NextParts.close', 'Close')} onPress={() => setOpen(false)} />
+      </CCard></View>
+    </MoModal></>;
 }
