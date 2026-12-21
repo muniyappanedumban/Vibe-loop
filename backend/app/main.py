@@ -1929,3 +1929,5 @@ from . import route_index as _route_index; _route_index.install(app.router)  # l
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
+from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
