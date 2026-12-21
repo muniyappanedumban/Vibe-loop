@@ -13,6 +13,8 @@ import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import * as E from '../lib/studioEdit';
 import { unsafeParts } from '../lib/studioSafe';
+import { switchAngle, type Pair } from '../lib/studioAngles';
+import { call } from '../lib/api';
 
 const K = 'app.components.StudioExtras.'; const w = (k: string, en: string) => $t(K + k, en);
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = { marginBottom: S.md } as const;
@@ -95,4 +97,18 @@ export function StudioSafe({ p, edit, open }: { p: E.Project; edit: Edit; open: 
     {xs.length ? <>{xs.map(x => <View key={x.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{x.kind === 'captions' ? w('safe_caps', 'Captions sit under the buttons at the bottom') : `${x.kind === 'overlay' ? w('safe_layer', 'Text on the picture') : w('safe_extra', 'Picture over the film')}${x.label ? ` “${x.label}”` : ''} ${E.clock(x.at)}`}</Text><Btn small kind="ghost" title={w('safe_fix', 'Move it')} onPress={() => edit(x.fix)} /></View>)}
       {xs.length > 1 ? <Btn small title={w('safe_all', 'Move all')} style={{ marginTop: 8 }} onPress={() => edit(q => xs.reduce((z, x) => x.fix(z), q))} /> : null}</>
       : <Text style={T.small}>{w('safe_ok', 'Nothing sits under the buttons.')}</Text>}</Card>;
+}
+
+/** Two-camera cut (owner 21 Dec, idea 3; features.studioAngles, OFF): line up two videos of the same moment by their sound, then switch angle at a tap. */
+export function StudioAngles({ p, t, edit, open, show }: { p: E.Project; t: number; edit: Edit; open: boolean; show: (m: string, k?: any) => void }) {
+  const vids = p.files.filter(f => f.kind === 'video'); const [b, setB] = useState<string | null>(null); const [pair, setPair] = useState<Pair | null>(null); const [busy, setBusy] = useState(false);
+  if (!open || vids.length < 2) return null;
+  const a = p.clips[E.at(p.clips, t).i]; const A = vids.find(f => f.url === a?.url) ?? vids[0];
+  const line = (other: E.File) => { setBusy(true); setB(other.url); call<{ offset: number; ok: boolean; says: string }>('POST', '/studio/angles/sync', { a: A.url, b: other.url })
+    .then(r => { show(r.says, r.ok ? undefined : 'err'); setPair(r.ok ? { a: A, b: other, offset: r.offset } : null); }).catch(e => show(e?.message ?? w('fail', 'That did not work'), 'err')).finally(() => setBusy(false)); };
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('angles', 'Two cameras')}</Text>
+    <Text style={T.small}>{w('angles_pick', 'The other video of the same moment')}</Text>
+    <View style={[wrap, { marginTop: 6 }]}>{vids.filter(f => f.url !== A.url).map(f => <Btn key={f.url} small kind={b === f.url ? 'ink' : 'ghost'} title={f.name} disabled={busy} onPress={() => line(f)} />)}</View>
+    {pair ? <Btn small icon="copy" title={w('angle_here', 'Switch angle here')} style={{ marginTop: 10 }} onPress={() => { if (switchAngle(p, t, pair) === p) show(w('angle_no', 'The other camera was not filming at this moment'), 'err'); else edit(q => switchAngle(q, t, pair)); }} /> : null}
+  </Card>;
 }

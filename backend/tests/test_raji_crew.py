@@ -133,3 +133,11 @@ def test_chapters_owner_sets_others_see(client, riya, arjun, monkeypatch):
     r = client.put("/posts/p_chap1/chapters", headers=riya, json={"items": [{"at": 30, "name": "Market"}]}).json()
     assert [x["name"] for x in r["items"]] == ["Start", "Market"]
     assert [x["at"] for x in client.get("/posts/p_chap1/chapters", headers=arjun).json()["items"]] == [0.0, 30.0]
+
+# ---- Studio two-camera cut (owner 21 Dec, idea 3) ----
+def test_angles_line_up_by_sound_and_off_by_default(client, riya):
+    from app.studio_angles import best_offset
+    a = [0.0] * 300; a[120] = 50.0; a[121] = 30.0           # a clap at 1.2 s in A
+    b = [0.0] * 400; b[270] = 50.0; b[271] = 30.0           # the same clap at 2.7 s in B
+    off, sure = best_offset(a, b, most=3.0); assert abs(off - 1.5) < 0.011 and sure > 0.9
+    assert client.post("/studio/angles/sync", headers=riya, json={"a": "/media/a.mp4", "b": "/media/b.mp4"}).status_code == 404
