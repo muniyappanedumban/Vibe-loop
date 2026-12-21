@@ -166,3 +166,21 @@ def test_glow_host_links_stay_on_its_own_address(client, monkeypatch):
     for f in ("production", "staging"):
         c = (pathlib.Path(__file__).resolve().parents[2] / "deploy" / f / "Caddyfile").read_text()
         assert "{$GLOW_HOST}" in c and "rewrite @ghome /_site/videos" in c and c.count("{") == c.count("}")
+
+
+def test_glow_topics_and_more_like_this(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "glowWeb", True); cache.clear()
+    from tests.conftest import login
+    other = login(client, "u3@demo.vibeloop.app")
+    ids = [client.post("/posts", headers=h, json={"kind": "thought", "text": w}).json()["id"] for h, w in ((riya, "cricket one"), (other, "cricket two"), (other, "cooking"))]
+    db = SessionLocal()
+    for pid, tags in zip(ids, (["cricket"], ["cricket"], ["food"])):
+        p = db.get(M.Post, pid); p.media_url, p.media_kind, p.tags = f"/media/{pid}.jpg", "image", tags
+        u = db.get(M.User, p.author_id); u.social = {**(u.social or {}), "privacy": {**((u.social or {}).get("privacy") or {}), "searchEngines": True}}
+    db.commit(); db.close()
+    v = client.get("/_site/videos?tag=cricket").text; assert "cricket one" in v and "cricket two" in v and "cooking" not in v
+    assert "#cricket" in client.get("/_site/videos").text
+    w = client.get(f"/_site/p/{ids[0]}").text; assert "More like this" in w and f"/p/{ids[1]}" in w and f"/p/{ids[2]}" not in w

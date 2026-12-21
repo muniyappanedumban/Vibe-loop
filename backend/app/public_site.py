@@ -475,7 +475,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
 PAGE_VIDEOS = 24
 
 @router.get("/videos", response_class=HTMLResponse)
-def videos(req: Request, before: int = Query(0, ge=0), db: Session = Depends(get_db)):
+def videos(req: Request, before: int = Query(0, ge=0), tag: str = Query("", max_length=40), db: Session = Depends(get_db)):
     """Glow on the web (owner 21 Dec via vibeloop1, features.glowWeb, OFF): the newest public Glow videos and photos in a grid, each opening its
     own page (/p/{id}: the player with its sound button, the creator, more from them). Only creators who chose to be found by search engines are
     shown (the same choice is how a creator stays out); never private, held, scheduled, suspended or leaving people, never Hush."""
@@ -485,6 +485,10 @@ def videos(req: Request, before: int = Query(0, ge=0), db: Session = Depends(get
     c = cfg(req); q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.media_url.is_not(None),  # noqa: E712
                                             M.Post.media_kind.in_(("video", "photo", "image")), M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
     if before: q = q.where(M.Post.at < before)
+    t = re.sub(r"[^\w-]", "", tag.lstrip("#"), flags=re.UNICODE)[:40]
+    if t:
+        from sqlalchemy import String as _S, cast
+        q = q.where(cast(M.Post.tags, _S).like('%"' + t.replace("_", "\\_") + '"%', escape="\\"))      # one topic: posts whose #tags have it
     rows = db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE_VIDEOS * 2)).all()
     people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
     shown = [p for p in rows if indexable_user(people.get(p.author_id))][:PAGE_VIDEOS]
@@ -492,10 +496,33 @@ def videos(req: Request, before: int = Query(0, ge=0), db: Session = Depends(get
         u = people[p.author_id]; pic = poster_of(p) if p.media_kind == "video" else p.media_url; words = E((p.text or ("Video" if p.media_kind == "video" else "Photo"))[:90])
         return (f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(pic)}" alt="{words}" loading="lazy" width="320" height="400" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px">' if pic else "")
                 + f'<p style="margin:6px 0 0"><b>{words}</b></p><p class="muted" style="margin:0">{E(u.name)}{" · video" if p.media_kind == "video" else ""}</p></a>')
-    more = f'<p><a class="cta" href="{E(c["base"])}/videos?before={shown[-1].at}">More</a></p>' if len(shown) == PAGE_VIDEOS else ""
-    body = f"""<h1>Glow</h1><p class="muted">Public videos and photos from LoopVib creators. <a href="{E(c["base"])}/search">Search</a></p>
+    more = f'<p><a class="cta" href="{E(c["base"])}/videos?before={shown[-1].at}{"&amp;tag=" + E(t) if t else ""}">More</a></p>' if len(shown) == PAGE_VIDEOS else ""
+    from collections import Counter
+    top = [k for k, _ in Counter(x for p in shown for x in (p.tags or []) if isinstance(x, str) and x).most_common(12)]
+    chips = "".join(f'<a class="card" style="padding:4px 12px;display:inline-block;margin:0 6px 6px 0" href="{E(c["base"])}/videos?tag={quote(x)}"{" aria-current=page" if x == t else ""}>#{E(x)}</a>' for x in top)
+    chips = (f'<a class="card" style="padding:4px 12px;display:inline-block;margin:0 6px 6px 0" href="{E(c["base"])}/videos">All</a>' if t else "") + chips
+    body = f"""<h1>Glow{(' · #' + E(t)) if t else ''}</h1><p class="muted">Public videos and photos from LoopVib creators. <a href="{E(c["base"])}/search">Search</a></p><nav aria-label="Topics">{chips}</nav>
 <div class="grid">{"".join(map(one, shown)) or '<p>No public videos yet.</p>'}</div>{more}{in_web_app(db, 'Feed', '', 'Like, comment or post')}"""
-    return page(req, "Glow videos · LoopVib", "Watch public Glow videos and photos from LoopVib creators.", body, "/videos", index=not before)
+    return page(req, f"Glow videos{(' · #' + t) if t else ''} · LoopVib", "Watch public Glow videos and photos from LoopVib creators.", body, "/videos", index=not before and not t)
+
+
+def like_this(db: Session, c: dict, p: M.Post) -> str:
+    """Glow on the web: up to six public videos or photos from other creators with one of this post's #tags (features.glowWeb)."""
+    from .realtime import feature
+    from .share_page import poster_of
+    tags = [x for x in (p.tags or []) if isinstance(x, str) and re.fullmatch(r"[\w-]{1,40}", x)][:3]
+    if not tags or feature(db, None, "glowWeb") is not True: return ""
+    from sqlalchemy import String as _S, cast
+    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
+                                           M.Post.media_url.is_not(None), or_(*[cast(M.Post.tags, _S).like('%"' + x.replace("_", "\\_") + '"%', escape="\\") for x in tags]),
+                                           M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
+                      .order_by(M.Post.at.desc()).limit(18)).all()
+    people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({q.author_id for q in rows} or {""})))}
+    out = [q for q in rows if indexable_user(people.get(q.author_id))][:6]
+    def one(q):
+        pic = poster_of(q) if q.media_kind == "video" else q.media_url; w = E((q.text or "Video")[:80])
+        return f'<a class="card post" href="{E(c["base"])}/p/{E(q.id)}">' + (f'<img src="{E(pic)}" alt="{w}" loading="lazy" width="240" height="300">' if pic else "") + f'<p>{w}</p><p class="muted">{E(people[q.author_id].name)}</p></a>'
+    return f'<section><h2>More like this</h2><div class="grid">{"".join(map(one, out))}</div></section>' if out else ""
 
 
 @router.get("/qr/{token}", response_class=HTMLResponse)
@@ -540,12 +567,12 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
         play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
         counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
-        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}'
+        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
         out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
                         image=p.media_url if p.media_url and p.media_kind != "video" else poster, video=p.media_url if p.media_kind == "video" else None, raji=raji)
         SP.want_poster(db, p)
