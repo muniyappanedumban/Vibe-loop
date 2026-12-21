@@ -5,7 +5,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { T, S } from '../theme/tokens';
+import { T, S, C } from '../theme/tokens';
 import { date } from '../lib/locale';
 import { Screen, Header, Card, Chip, Field, Btn } from '../components/UI';
 import { call } from '../lib/api';
@@ -124,4 +124,34 @@ export function DesiVibes() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}>{DESI_LANGS.map(([k, n]) => <Chip key={k || 'any'} label={n} active={lang === k} onPress={() => setLang(k)} />)}</ScrollView>
       {err ? <Text style={T.small}>{err}</Text> : <Drops items={d ? d.items : null} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
     </>}</Screen>;
+}
+
+/** NP 46 State League (features.stateLeague, OFF): this week's creators of the picked state, ranked by different people who viewed. */
+export function StateLeague() {
+  const on = useSwitch('stateLeague'); const nav = useNavigation<any>(); const { st, setSt, d, err } = useStateList('/glow/league', on);
+  return <Screen><Header title={$t("app.screens.GlowLists.state_league", "State League")} sub={$t("app.screens.GlowLists.state_league_sub", "This week's creators in the state you pick")} />
+    {!on ? <Off /> : <>
+      <StatePicker value={st} onPick={setSt} />
+      {err ? <Text style={T.small}>{err}</Text> : d && !d.items?.length ? <Text style={T.small}>{$t("app.screens.GlowLists.no_drops", "Nothing here yet.")}</Text> : null}
+      {(d?.items ?? []).map((x: any) => <Pressable key={x.userId} accessibilityRole="button" onPress={() => nav.navigate('CreatorProfile', { id: x.userId })}>
+        <Card style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+          <Text style={[T.h3, { minWidth: 32 }]}>{x.rank}</Text>
+          <View style={{ flex: 1 }}><Text style={T.body}>{x.name}</Text><Text style={T.small}>{peopleLabel(x.viewers)}</Text></View>
+        </Card></Pressable>)}
+    </>}</Screen>;
+}
+
+/** NP 36 Creator Map (features.creatorMap, OFF): how many creators each state had this week. Counts only, no names. */
+export function CreatorMap() {
+  const on = useSwitch('creatorMap'); const nav = useNavigation<any>(); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (on) call<any>('GET', '/glow/creator-map').then(setD).catch(e => setErr(e?.message ?? 'Error')); }, [on]);
+  const rows: any[] = [...(d?.states ?? [])].sort((a, b) => b.creators - a.creators); const top = rows[0]?.creators || 1;
+  return <Screen><Header title={$t("app.screens.GlowLists.creator_map", "Creator Map")} sub={$t("app.screens.GlowLists.creator_map_sub", "Creators in each state this week")} />
+    {!on ? <Off /> : err ? <Text style={T.small}>{err}</Text> : d && !rows.length ? <Text style={T.small}>{$t("app.screens.GlowLists.no_drops", "Nothing here yet.")}</Text> :
+      rows.map(r => <Pressable key={r.state} accessibilityRole="button" onPress={() => { AsyncStorage.setItem(PICK, r.state).catch(() => {}); nav.navigate('StateLeague'); }}>
+        <View style={{ paddingVertical: vsp(8), minHeight: 44 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{r.name}</Text><Text style={T.small}>{r.creators}</Text></View>
+          <View style={{ height: 6, borderRadius: 3, marginTop: S.xs, width: `${Math.max(4, Math.round(r.creators / top * 100))}%`, backgroundColor: C.violet }} />
+        </View></Pressable>)}
+  </Screen>;
 }

@@ -457,6 +457,11 @@ ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festiv
   { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food posts of the state you pick', icon: 'flame', module: 'glow' },
   { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
   { route: 'LookSearch', title: 'Search by emoji', sub: 'Posts that use an emoji', icon: 'palette', module: 'glow' });
+// NP 36 Creator Map + NP 46 State League (next phase, vibeloop7; glow_lists.py), OFF
+import { StateLeague, CreatorMap } from '../GlowLists';
+Object.assign(ADDON_SCREENS, { StateLeague, CreatorMap });
+ADDON_ENTRIES.push({ route: 'StateLeague', title: 'State League', sub: "This week's creators by state", icon: 'star', module: 'glow' },
+  { route: 'CreatorMap', title: 'Creator Map', sub: 'Creators in each state', icon: 'globe', module: 'glow' });
 // Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
 import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
 Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });
