@@ -53,6 +53,13 @@ def _poster(p: M.Post) -> str | None: return next((m.get("poster") for m in (p.m
 def _views(n: int) -> str: return f"{n / 1e7:.1f} crore views" if n >= 10_000_000 else f"{n / 1e5:.1f} lakh views" if n >= 100_000 else f"{n:,} views" if n != 1 else "1 view"      # Indian units
 
 
+def _ago(at: int) -> str:
+    d = max(0, (M.now_ms() - int(at or 0)) // 1000)
+    for n, w in ((31_536_000, "year"), (2_592_000, "month"), (604_800, "week"), (86_400, "day"), (3_600, "hour"), (60, "minute")):
+        if d >= n: k = d // n; return f"{k} {w}{'s' if k > 1 else ''} ago"
+    return "just now"
+
+
 def _cards(c: dict, items: list) -> str:
     """Video cards (owner 21 Dec: a video-site layout in LoopVib's own look): picture, title, channel and real views."""
     out = []
@@ -62,7 +69,7 @@ def _cards(c: dict, items: list) -> str:
         face = E((u.name or "L")[:1].upper())
         out.append(f'<a class="vs-card" href="{E(c["base"])}/p/{E(p.id)}"><span class="vs-thumb">{pic}{"<span class=vs-play aria-hidden=true>▶</span>" if video else ""}</span>'
                    f'<span class="vs-meta"><span class="vs-av" aria-hidden="true">{face}</span><span><span class="vs-title">{words}</span>'
-                   f'<span class="vs-sub">{E(u.name)}{" ✓" if u.verified else ""}</span><span class="vs-sub">{_views(int(p.views or 0))}</span></span></span></a>')
+                   f'<span class="vs-sub">{E(u.name)}{" ✓" if u.verified else ""}</span><span class="vs-sub">{_views(int(p.views or 0))} · {_ago(p.at)}</span></span></span></a>')
     return "".join(out)
 
 
@@ -79,7 +86,7 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
 .vs>section{min-width:0}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
-MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
+MENU = (("watch", "Watch", "▶"), ("flicks", "Flicks", "▮"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
 
 def _site_ad(db: Session | None, page: str = "") -> str:
@@ -229,13 +236,38 @@ def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reac
     main = (f'<section class="vs-watch">{media or "<div class=vs-noplayer>This post has no video.</div>"}<h1 class="vs-vt">{E((p.text or "Video")[:140])}</h1>'
             f'<div class="vs-chan"><span class="vs-av" aria-hidden="true">{E((u.name or "L")[:1].upper())}</span><div><a href="{E(c["base"])}/@{E(h)}"><b>{E(u.name)}{" ✓" if u.verified else ""}</b></a>'
             f'<p class="muted" style="margin:0">{E(u.handle)}</p></div>{S.in_web_app(db, "CreatorProfile", u.id, "Follow")}</div>'
-            f'<div class="vs-desc"><b>{E(nums)}</b><p>{E(p.text or "")}</p><p class="muted">{tags}</p><p class="muted">Like, comment, save and share in the LoopVib app.</p></div></section>')
+            f'<div class="vs-desc"><b>{E(nums)} · {_ago(p.at)}</b><p>{E(p.text or "")}</p><p class="muted">{tags}</p><p class="muted">Like, comment, save and share in the LoopVib app.</p></div></section>')
+    rows = db.execute(select(M.Comment, M.User).join(M.User, M.User.id == M.Comment.by).where(M.Comment.post_id == p.id, M.Comment.held.is_(False), M.Comment.reply_to.is_(None))
+                      .order_by(M.Comment.pinned.desc(), M.Comment.at.desc()).limit(40)).all()
+    shown_c = [(x, w) for x, w in rows if S.indexable_user(w) and shown(w)][:20]      # only people who chose to be public; the rest are counted, never named
+    main += (f'<section class="vs-comments" aria-label="Comments"><h2 class="vs-h2">{comments:,} comments</h2>'
+             + "".join(f'<div class="vs-cm"><span class="vs-av" aria-hidden="true">{E((w.name or "L")[:1].upper())}</span><div><b>{E(w.name)}</b> <span class="muted">{_ago(x.at)}</span><p>{E((x.text or "")[:500])}</p></div></div>' for x, w in shown_c)
+             + f'{S.in_web_app(db, "PostDetail", p.id, "Add a comment in LoopVib")}</section>')
     side = f'<aside class="vs-next" aria-label="Up next"><h2 class="vs-h2">Up next</h2>{_cards(c, _items(db, near, 12))}</aside>'
-    body = f'<style>{VS_CSS}{WATCH_CSS}</style><div class="vs-one">{main}{side}</div>'
+    body = f'<style>{VS_CSS}{WATCH_CSS}</style><div class="vs-one"><div>{main}</div>{side}</div>'
     return S.page(req, f"{(p.text or 'Video')[:60]} · {u.name} on LoopVib", (p.text or f"A video by {u.name}")[:200], body, f"/p/{p.id}", index=S.indexable_user(u), ld=ld_head)
 
 
 WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;max-width:1440px;margin:0 auto}.vs-watch video,.vs-watch img{width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain}"
              ".vs-noplayer{aspect-ratio:16/9;border-radius:14px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);color:#fff;display:grid;place-items:center}.vs-vt{font-size:22px;line-height:1.25;margin:12px 0}"
              ".vs-desc{background:#8882;border-radius:12px;padding:12px;margin-top:12px}.vs-desc p{margin:6px 0}.vs-next .vs-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px;margin-bottom:10px}"
-             ".vs-next .vs-av{display:none}.vs-chan a{color:inherit;text-decoration:none}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
+             ".vs-next .vs-av{display:none}.vs-chan a{color:inherit;text-decoration:none}.vs-cm{display:flex;gap:10px;margin:12px 0}.vs-cm p{margin:2px 0}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
+
+
+
+# ---------------- Flicks: one short video per screen, swipe or scroll up (vl9 21 Dec)
+@router.get("/flicks", response_class=HTMLResponse)
+def flicks(req: Request, db: Session = Depends(get_db)):
+    if not discover_on(db): return not_found(req)
+    c = S.cfg(req); items = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), PAGE)
+    one = lambda p, u: (f'<article class="fl-one">' + (f'<video src="{E(p.media_url)}" muted loop playsinline preload="none"' + (f' poster="{E(_poster(p))}"' if _poster(p) else "") + '></video>' if p.media_url else f'<div class="vs-noplayer">{E((p.text or "Flick")[:60])}</div>')
+                        + f'<div class="fl-meta"><a href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b></a><p>{E((p.text or "")[:140])}</p><a href="{E(c["base"])}/p/{E(p.id)}">Open</a></div></article>')
+    feed = "".join(one(p, u) for p, u in items) or '<p class="muted">No Flicks yet.</p>'
+    js = ("(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');if(!v)return;"
+          "if(e.isIntersecting){v.play().catch(()=>{})}else v.pause()}),{threshold:.6});document.querySelectorAll('.fl-one').forEach(a=>io.observe(a));"
+          "document.querySelectorAll('.fl-one video').forEach(v=>v.addEventListener('click',()=>{v.muted=!v.muted}))})()")
+    css = (".fl{height:calc(100vh - 120px);overflow-y:auto;scroll-snap-type:y mandatory;display:grid;justify-content:center;gap:16px}"
+           ".fl-one{scroll-snap-align:center;position:relative;height:calc(100vh - 140px);aspect-ratio:9/16;max-width:100%;border-radius:16px;overflow:hidden;background:#000}"
+           ".fl-one video,.fl-one .vs-noplayer{width:100%;height:100%;object-fit:cover;aspect-ratio:auto}.fl-meta{position:absolute;left:0;right:0;bottom:0;padding:14px;color:#fff;background:linear-gradient(transparent,#000c)}"
+           ".fl-meta a{color:#fff}.fl-meta p{margin:4px 0}")
+    return _show(req, "flicks", "/flicks", "Flicks", "Short videos. Scroll up for the next one; tap a video for sound.", "", "", db=db, top=f'<style>{css}</style><h1 class="vs-h2">Flicks</h1><div class="fl">{feed}</div><script>{js}</script>', tabs=" ")

@@ -146,6 +146,12 @@ def test_video_site_parts(client, admin):
     assert "Public Flick for Watch" not in client.get("/_site/search?q=Public%20Flick&type=people").text
     pid = seed(); v = client.get(f"/_site/p/{pid}").text
     assert "vs-watch" in v and "Up next" in v
+    f = client.get("/_site/flicks").text
+    assert "fl-one" in f and "Public Flick for Watch" in f and "Circle-only Flick" not in f
+    with SessionLocal() as db:
+        db.add_all([M.Comment(post_id=pid, by="usr_riya", text="Lovely public words"), M.Comment(post_id=pid, by="usr_riya", text="Held words", held=True)]); db.commit()
+    v = client.get(f"/_site/p/{pid}").text
+    assert "Lovely public words" in v and "Held words" not in v and "ago" in v
     put(client, admin, **{"publicSite.discover": False})
     assert "vs-tabs" not in client.get(f"/_site/@{h}").text
     assert "vs-watch" not in client.get(f"/_site/p/{pid}").text
