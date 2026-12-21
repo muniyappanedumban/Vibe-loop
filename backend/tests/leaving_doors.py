@@ -80,6 +80,10 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
+        ["GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
+    "RAJI packing list (vibeloop10, raji_life.py): a list made from what is sent in the request; nothing is read from another person and nothing is kept.":
+        ["POST /rji/life/pack"],
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
     "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],

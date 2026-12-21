@@ -4091,126 +4091,6 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
-  "payReminder": {
-    "name": "Money: unpaid orders",
-    "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
-  },
-  "upiAppMemory": {
-    "name": "Money: my UPI app",
-    "line": "Remembers which UPI app the person chose last time."
-  },
-  "counterQr": {
-    "name": "Shop: counter QR",
-    "line": "A store shows a QR with the amount; the buyer pays the store's own UPI ID directly."
-  },
-  "payDoctor": {
-    "name": "Money: why a payment failed",
-    "line": "Tells the person in plain words why a payment did not go through and what to do next."
-  },
-  "savedPayees": {
-    "name": "Money: paid before",
-    "line": "A list of the people and stores the person has paid before, with the last amount."
-  },
-  "payPauseDays": {
-    "name": "Money: pause days",
-    "line": "Finance picks days (like bank holidays) when chosen kinds of payment can't start."
-  },
-  "trustBadge": {
-    "name": "Money: how it was checked",
-    "line": "A receipt says whether the gateway confirmed the payment or finance checked the UPI payment."
-  },
-  "gstinCheck": {
-    "name": "GST: check a GSTIN",
-    "line": "Checks that a GSTIN is typed right. It does not look it up on the GST portal."
-  },
-  "hsnFinder": {
-    "name": "GST: product and service codes",
-    "line": "Finance keeps a list of HSN and SAC codes; people search it by word."
-  },
-  "eInvoicePack": {
-    "name": "GST: e-invoice file",
-    "line": "A monthly file of business sales, ready for finance to upload to the e-invoice portal themselves."
-  },
-  "gstMismatch": {
-    "name": "GST: sales and books",
-    "line": "Compares the GST kept at each sale with the GST in the books, month by month."
-  },
-  "yearPack": {
-    "name": "Money: year-end files",
-    "line": "Every finance file for one financial year in one zip, for the CA."
-  },
-  "rcmBook": {
-    "name": "GST: reverse charge book",
-    "line": "Purchases where LoopVib pays the GST itself, with the total due."
-  },
-  "supplySplit": {
-    "name": "GST: tax split",
-    "line": "Shows whether a sale has CGST and SGST or IGST, and why."
-  },
-  "taxSchedule": {
-    "name": "GST: rate changes ahead",
-    "line": "Finance sets a new GST rate with the date it starts."
-  },
-  "cashForecast": {
-    "name": "Finance: next 30 days",
-    "line": "Money in the bank, money the gateways still hold, and payouts asked for."
-  },
-  "budgetActual": {
-    "name": "Finance: budget and actual",
-    "line": "Finance sets a monthly budget per cost and sees what was really spent."
-  },
-  "vendorBills": {
-    "name": "Finance: supplier bills",
-    "line": "Staff add supplier bills; someone else approves them, and two people approve big ones."
-  },
-  "settleTracker": {
-    "name": "Finance: gateway payouts",
-    "line": "What each gateway took, what it paid to the bank, and what is still waiting."
-  },
-  "feeExplorer": {
-    "name": "Finance: gateway fees",
-    "line": "What each gateway charged in fees each month."
-  },
-  "sellerStatement": {
-    "name": "Money: my sales",
-    "line": "A seller sees their sales, refunds and money paid out for the month."
-  },
-  "refundCost": {
-    "name": "Finance: refund costs",
-    "line": "How much refunds cost, by reason and kind."
-  },
-  "financeScore": {
-    "name": "Finance: health score",
-    "line": "One number from open work: payments to check, problems open, late payouts."
-  },
-  "walletGoals": {
-    "name": "Money: saving goals",
-    "line": "A person names a goal and marks what they put aside. No money moves."
-  },
-  "familySpends": {
-    "name": "Money: family spending",
-    "line": "A person can let a family member see their spending totals, and stop it any time."
-  },
-  "selfSpendLimit": {
-    "name": "Money: my spending limit",
-    "line": "A person sets their own daily or weekly limit; a payment above it stops."
-  },
-  "cashbackList": {
-    "name": "Money: paid back to me",
-    "line": "A list of money paid back to the person, with the reason."
-  },
-  "walletFreeze": {
-    "name": "Money: freeze my payments",
-    "line": "A person freezes their own payments in one tap, for example if the phone is lost."
-  },
-  "moneyStatement": {
-    "name": "Money: my statement",
-    "line": "The person's payments for the month, to share."
-  },
-  "spendCategories": {
-    "name": "Money: my month by kind",
-    "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
-  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -5104,10 +4984,226 @@
     "name": "RAJI: link mail, calendar, Notion",
     "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."
   },
-  "petSounds": {"name": "Sound library the admin fills", "line": "Pets: sound library the admin fills. Off as shipped."},
-  "petStickers": {"name": "Word stickers per feeling", "line": "Pets: word stickers per feeling. Off as shipped."},
-  "petMagic": {"name": "Photo looks picked for pets", "line": "Pets: photo looks picked for pets. Off as shipped."},
-  "petStories": {"name": "Posts and stories linked to your pet", "line": "Pets: your posts and stories linked to your pet. Off as shipped."},
+  "petSounds": {
+    "name": "Sound library the admin fills",
+    "line": "Pets: sound library the admin fills. Off as shipped."
+  },
+  "petStickers": {
+    "name": "Word stickers per feeling",
+    "line": "Pets: word stickers per feeling. Off as shipped."
+  },
+  "petMagic": {
+    "name": "Photo looks picked for pets",
+    "line": "Pets: photo looks picked for pets. Off as shipped."
+  },
+  "petStories": {
+    "name": "Posts and stories linked to your pet",
+    "line": "Pets: your posts and stories linked to your pet. Off as shipped."
+  },
+  "rajiErrands": {
+    "name": "RAJI: a note becomes ordered steps",
+    "line": "RAJI: one sentence or voice note becomes ordered steps. Off as shipped."
+  },
+  "rajiPacker": {
+    "name": "Packing list for a trip",
+    "line": "RAJI: packing list for a trip. Off as shipped."
+  },
+  "rajiGifts": {
+    "name": "Gift ideas from the Shop within a budget",
+    "line": "RAJI: gift ideas from the Shop within a budget. Off as shipped."
+  },
+  "rajiRecap": {
+    "name": "Three lines for the day's card",
+    "line": "RAJI: three lines for the day's card. Off as shipped."
+  },
+  "rajiCoach": {
+    "name": "One small habit change for the week",
+    "line": "RAJI: one small habit change for the week. Off as shipped."
+  },
+  "myDayMonthPdf": {
+    "name": "My Day: save the month as a PDF",
+    "line": "My Day: save my activity as a PDF, made on the phone. Off as shipped."
+  },
+  "petPassport": {
+    "name": "Vaccine card from what you marked done",
+    "line": "Pets: vaccine card from what you marked done. Off as shipped."
+  },
+  "petVisits": {
+    "name": "Your notes of vet visits",
+    "line": "Pets: your notes of vet visits. Off as shipped."
+  },
+  "petSpend": {
+    "name": "Spending on your pet with month totals",
+    "line": "Pets: spending on your pet with month totals. Off as shipped."
+  },
+  "petBirthday": {
+    "name": "Birthday countdown and party captions",
+    "line": "Pets: birthday countdown and party captions. Off as shipped."
+  },
+  "petMemory": {
+    "name": "A page to remember a pet",
+    "line": "Pets: a page to remember a pet. Off as shipped."
+  },
+  "petSitterSheet": {
+    "name": "Care sheet for a sitter",
+    "line": "Pets: care sheet for a sitter. Off as shipped."
+  },
+  "myDayGratitude": {
+    "name": "Three good things each night",
+    "line": "My Day: three good things each night. Off as shipped."
+  },
+  "myDayStudy": {
+    "name": "Study planner to the exam",
+    "line": "My Day: study planner to the exam. Off as shipped."
+  },
+  "myDayBudget": {
+    "name": "Spend limit for today",
+    "line": "My Day: spend limit for today. Off as shipped."
+  },
+  "myDayWeekend": {
+    "name": "Weekend planner",
+    "line": "My Day: weekend planner. Off as shipped."
+  },
+  "myDayCommute": {
+    "name": "Leave-by time",
+    "line": "My Day: leave-by time. Off as shipped."
+  },
+  "contentKeywords": {
+    "name": "Keywords for each public post",
+    "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."
+  },
+  "keywordSuggest": {
+    "name": "Keyword and title help before posting",
+    "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."
+  },
+  "keywordSignal": {
+    "name": "Keywords as a search and feed signal",
+    "line": "Search and the feed may use how well a post's keywords match. Off as shipped."
+  },
+  "rajiBillDue": {
+    "name": "Bills coming up",
+    "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."
+  },
+  "payReminder": {
+    "name": "Money: unpaid orders",
+    "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
+  },
+  "upiAppMemory": {
+    "name": "Money: my UPI app",
+    "line": "Remembers which UPI app the person chose last time."
+  },
+  "counterQr": {
+    "name": "Shop: counter QR",
+    "line": "A store shows a QR with the amount; the buyer pays the store's own UPI ID directly."
+  },
+  "payDoctor": {
+    "name": "Money: why a payment failed",
+    "line": "Tells the person in plain words why a payment did not go through and what to do next."
+  },
+  "savedPayees": {
+    "name": "Money: paid before",
+    "line": "A list of the people and stores the person has paid before, with the last amount."
+  },
+  "payPauseDays": {
+    "name": "Money: pause days",
+    "line": "Finance picks days (like bank holidays) when chosen kinds of payment can't start."
+  },
+  "trustBadge": {
+    "name": "Money: how it was checked",
+    "line": "A receipt says whether the gateway confirmed the payment or finance checked the UPI payment."
+  },
+  "gstinCheck": {
+    "name": "GST: check a GSTIN",
+    "line": "Checks that a GSTIN is typed right. It does not look it up on the GST portal."
+  },
+  "hsnFinder": {
+    "name": "GST: product and service codes",
+    "line": "Finance keeps a list of HSN and SAC codes; people search it by word."
+  },
+  "eInvoicePack": {
+    "name": "GST: e-invoice file",
+    "line": "A monthly file of business sales, ready for finance to upload to the e-invoice portal themselves."
+  },
+  "gstMismatch": {
+    "name": "GST: sales and books",
+    "line": "Compares the GST kept at each sale with the GST in the books, month by month."
+  },
+  "yearPack": {
+    "name": "Money: year-end files",
+    "line": "Every finance file for one financial year in one zip, for the CA."
+  },
+  "rcmBook": {
+    "name": "GST: reverse charge book",
+    "line": "Purchases where LoopVib pays the GST itself, with the total due."
+  },
+  "supplySplit": {
+    "name": "GST: tax split",
+    "line": "Shows whether a sale has CGST and SGST or IGST, and why."
+  },
+  "taxSchedule": {
+    "name": "GST: rate changes ahead",
+    "line": "Finance sets a new GST rate with the date it starts."
+  },
+  "cashForecast": {
+    "name": "Finance: next 30 days",
+    "line": "Money in the bank, money the gateways still hold, and payouts asked for."
+  },
+  "budgetActual": {
+    "name": "Finance: budget and actual",
+    "line": "Finance sets a monthly budget per cost and sees what was really spent."
+  },
+  "vendorBills": {
+    "name": "Finance: supplier bills",
+    "line": "Staff add supplier bills; someone else approves them, and two people approve big ones."
+  },
+  "settleTracker": {
+    "name": "Finance: gateway payouts",
+    "line": "What each gateway took, what it paid to the bank, and what is still waiting."
+  },
+  "feeExplorer": {
+    "name": "Finance: gateway fees",
+    "line": "What each gateway charged in fees each month."
+  },
+  "sellerStatement": {
+    "name": "Money: my sales",
+    "line": "A seller sees their sales, refunds and money paid out for the month."
+  },
+  "refundCost": {
+    "name": "Finance: refund costs",
+    "line": "How much refunds cost, by reason and kind."
+  },
+  "financeScore": {
+    "name": "Finance: health score",
+    "line": "One number from open work: payments to check, problems open, late payouts."
+  },
+  "walletGoals": {
+    "name": "Money: saving goals",
+    "line": "A person names a goal and marks what they put aside. No money moves."
+  },
+  "familySpends": {
+    "name": "Money: family spending",
+    "line": "A person can let a family member see their spending totals, and stop it any time."
+  },
+  "selfSpendLimit": {
+    "name": "Money: my spending limit",
+    "line": "A person sets their own daily or weekly limit; a payment above it stops."
+  },
+  "cashbackList": {
+    "name": "Money: paid back to me",
+    "line": "A list of money paid back to the person, with the reason."
+  },
+  "walletFreeze": {
+    "name": "Money: freeze my payments",
+    "line": "A person freezes their own payments in one tap, for example if the phone is lost."
+  },
+  "moneyStatement": {
+    "name": "Money: my statement",
+    "line": "The person's payments for the month, to share."
+  },
+  "spendCategories": {
+    "name": "Money: my month by kind",
+    "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
+  },
   "rajiMoneyBrief": {
     "name": "RAJI: staff money brief",
     "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
@@ -5436,32 +5532,36 @@
     "name": "Local trends",
     "line": "Trends for a district, a city or a language, not only the state."
   },
-  "rajiErrands": {"name": "RAJI: a note becomes ordered steps", "line": "RAJI: one sentence or voice note becomes ordered steps. Off as shipped."},
-  "rajiPacker": {"name": "Packing list for a trip", "line": "RAJI: packing list for a trip. Off as shipped."},
-  "rajiGifts": {"name": "Gift ideas from the Shop within a budget", "line": "RAJI: gift ideas from the Shop within a budget. Off as shipped."},
-  "rajiRecap": {"name": "Three lines for the day's card", "line": "RAJI: three lines for the day's card. Off as shipped."},
-  "rajiCoach": {"name": "One small habit change for the week", "line": "RAJI: one small habit change for the week. Off as shipped."},
-  "myDayMonthPdf": {"name": "My Day: save the month as a PDF", "line": "My Day: save my activity as a PDF, made on the phone. Off as shipped."},
-  "petPassport": {"name": "Vaccine card from what you marked done", "line": "Pets: vaccine card from what you marked done. Off as shipped."},
-  "petVisits": {"name": "Your notes of vet visits", "line": "Pets: your notes of vet visits. Off as shipped."},
-  "petSpend": {"name": "Spending on your pet with month totals", "line": "Pets: spending on your pet with month totals. Off as shipped."},
-  "petBirthday": {"name": "Birthday countdown and party captions", "line": "Pets: birthday countdown and party captions. Off as shipped."},
-  "petMemory": {"name": "A page to remember a pet", "line": "Pets: a page to remember a pet. Off as shipped."},
-  "petSitterSheet": {"name": "Care sheet for a sitter", "line": "Pets: care sheet for a sitter. Off as shipped."},
-  "myDayGratitude": {"name": "Three good things each night", "line": "My Day: three good things each night. Off as shipped."},
-  "myDayStudy": {"name": "Study planner to the exam", "line": "My Day: study planner to the exam. Off as shipped."},
-  "myDayBudget": {"name": "Spend limit for today", "line": "My Day: spend limit for today. Off as shipped."},
-  "myDayWeekend": {"name": "Weekend planner", "line": "My Day: weekend planner. Off as shipped."},
-  "myDayCommute": {"name": "Leave-by time", "line": "My Day: leave-by time. Off as shipped."},
-  "contentKeywords": {"name": "Keywords for each public post", "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."},
-  "keywordSuggest": {"name": "Keyword and title help before posting", "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."},
-  "keywordSignal": {"name": "Keywords as a search and feed signal", "line": "Search and the feed may use how well a post's keywords match. Off as shipped."},
-  "rajiSkillChains": {"name": "RAJI skill chains", "line": "RAJI runs two or three of a person's skills in a row; each waits until the person checks the one before."},
-  "rajiSharedSkills": {"name": "Shared RAJI skills", "line": "People can share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill."},
-  "rajiCrewSchedule": {"name": "RAJI skill times", "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent."},
-  "rajiReplyDrafts": {"name": "RAJI reply drafts", "line": "RAJI drafts replies to comments on a person's own posts; the person edits and sends each one."},
-  "rajiPriceWatch": {"name": "RAJI price alerts", "line": "RAJI shows a person's Shop price alerts with each item's price line (needs priceHistory)."},
-  "studioChapters": {"name": "Video chapters", "line": "Named chapters on a person's own video post; people watching see the list and jump to a part."},
-  "studioSafeZone": {"name": "Clear of the buttons", "line": "Before posting, the editor warns when words or stickers sit under the app's buttons, with a one-tap fix."},
-  "studioAngles": {"name": "Two-camera cut", "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."}
+  "rajiSkillChains": {
+    "name": "RAJI skill chains",
+    "line": "RAJI runs two or three of a person's skills in a row; each waits until the person checks the one before."
+  },
+  "rajiSharedSkills": {
+    "name": "Shared RAJI skills",
+    "line": "People can share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill."
+  },
+  "rajiCrewSchedule": {
+    "name": "RAJI skill times",
+    "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent."
+  },
+  "rajiReplyDrafts": {
+    "name": "RAJI reply drafts",
+    "line": "RAJI drafts replies to comments on a person's own posts; the person edits and sends each one."
+  },
+  "rajiPriceWatch": {
+    "name": "RAJI price alerts",
+    "line": "RAJI shows a person's Shop price alerts with each item's price line (needs priceHistory)."
+  },
+  "studioChapters": {
+    "name": "Video chapters",
+    "line": "Named chapters on a person's own video post; people watching see the list and jump to a part."
+  },
+  "studioSafeZone": {
+    "name": "Clear of the buttons",
+    "line": "Before posting, the editor warns when words or stickers sit under the app's buttons, with a one-tap fix."
+  },
+  "studioAngles": {
+    "name": "Two-camera cut",
+    "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."
+  }
 }

@@ -1866,6 +1866,7 @@ from . import raji_box as _rbox; app.include_router(_rbox.router)  # RAJI own co
 from . import rji_reel_cart as _rrc; app.include_router(_rrc.router)  # RAJI reel to shopping list (features.rajiReelCart, OFF)
 from . import raji_life as _rlf; app.include_router(_rlf.router)  # RAJI life helpers: errands, packer, gifts, recap, coach (all OFF)
 from . import content_keywords as _ckw; app.include_router(_ckw.router)  # keyword intelligence: per-post keywords, creator suggestions, SEO score, search signal (all OFF)
+from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
 from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
