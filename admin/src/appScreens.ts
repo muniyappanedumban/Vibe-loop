@@ -65,7 +65,7 @@ export const APP_SCREENS: string[] = [
   'PosterMaker', 'PremiereView', 'Premieres', 'PrivacyCheckup', 'PrivacyDashboard', 'PrivateChatSettings', 'PrivateLink', 'PrivateUnlock',
   'ProHome', 'ProProfile', 'ProServices', 'ProVerify', 'ProductView', 'ProfessionDocs', 'Profile', 'ProfileOptions', 'ProfilePreview',
   'ProfileTools', 'Props', 'PublicGroups', 'PublishPreview', 'Purchases', 'QrJoin', 'QrPairApprove', 'QueueLine', 'QueueLines',
-  'QuietReply', 'RajiAsk', 'RajiBusiness', 'RajiFolders', 'RajiPaper', 'RajiPictures', 'RajiTalk', 'RateCard', 'ReachWindows',
+  'QuietReply', 'RajiAsk', 'RajiBusiness', 'RajiCrew', 'RajiFolders', 'RajiPaper', 'RajiPictures', 'RajiTalk', 'RateCard', 'ReachWindows',
   'ReadLaterShelf', 'ReadStory', 'Reads', 'Recall', 'RecipeBox', 'RecipeDetail', 'RecipeSwap', 'RefundRequests', 'RegionalHoods',
   'ReleaseGate', 'RemindThem', 'RemixRelayChain', 'RemixRelays', 'RemovalRequests', 'RentVehicles', 'ResearchNotes', 'RetentionView',
   'RideRota', 'RjiAds', 'RjiAi', 'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiLearn', 'RjiOutreach', 'RjiPanel', 'RjiPhone',
