@@ -6,6 +6,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { PhoneField } from '../components/PhoneField';
+import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 
@@ -73,7 +74,7 @@ export function LeadPlusPart() {
   const [forms, setForms] = useState<{ id: string; name: string }[] | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any[]>('GET', '/lead-forms').then(x => setForms((x ?? []).map(f => ({ id: f.id, name: f.name ?? f.title ?? f.id })))).catch(() => setForms(null)); }, []);
   if (!forms?.length) return null;
-  return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'lead_title', 'Lead team and welcome')}</Text><LeadsTop />
+  return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'lead_title', 'Lead team and welcome')}</Text><LeadsTop /><AskRajiHere about={$t(K + 'raji_leads', 'Help me answer and follow up my leads')} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{forms.map(f => <Chip key={f.id} label={f.name} active={open === f.id} onPress={() => setOpen(open === f.id ? null : f.id)} />)}</View>
     {open ? <LeadForm key={open} fid={open} /> : null}</Card>;
 }

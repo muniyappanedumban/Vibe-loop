@@ -1,5 +1,6 @@
 // All kinds of business in one list (all_business.py; businessList, OFF): by district, PIN code or distance, "this is mine", taking a listing away, my lists.
 import { ClaimSms, PlaceMore, TownStrip } from './PlaceMore';
+import { AskRajiHere } from '../components/AskRajiHere';
 import { vsp } from '../theme/tokens';
 import * as Location from 'expo-location';
 import React, { useEffect, useState } from 'react';
@@ -41,7 +42,7 @@ export function AllBusiness({ navigation }: any) {
   return <View style={{ flex: 1 }}><Screen onRefresh={() => load()}><Header title={title} sub={place || d?.where || $t(K + 'sub', 'Shops, food, stays, health and more')} />
     <Card><View style={wrap}><Btn small title={$t(K + 'near_me', 'Near me')} onPress={nearMe} />{here ? [1, 2, 5, 10, 25].map(k => <Chip key={k} label={`${k} km`} active={km === k && at.startsWith('lat')} onPress={() => near(here, k)} />) : null}</View>
       <View style={gap}><Field label={$t(K + 'pin', 'PIN code')} value={pin} onChangeText={v => { const x = v.replace(/\D/g, ''); setPin(x); if (x.length === 6) { setPlace(''); setHere(null); setAt(`pin=${x}`); } }} keyboardType="number-pad" maxLength={6} /></View>
-      <District pick={(id, name) => { setPlace(name); setPin(''); setHere(null); setAt(`district=${e(id)}`); }} />{at.startsWith('district=') && place ? <TownStrip district={place} /> : null}</Card>
+      <District pick={(id, name) => { setPlace(name); setPin(''); setHere(null); setAt(`district=${e(id)}`); }} />{at.startsWith('district=') && place ? <TownStrip district={place} /> : null}<AskRajiHere about={$t('app.raji.about_places', 'Help me find a place or claim my business')} /></Card>
     {at ? <><View style={gap}><Field placeholder={$t(K + 'find', 'Search by name')} value={q} onChangeText={setQ} maxLength={60} returnKeyType="search" /></View>
       <View style={wrap}><Chip label={$t(K + 'open', 'Open now')} active={now} onPress={() => setNow(!now)} /><Chip label={$t(K + 'all', 'All')} active={!kind} onPress={() => setKind('')} />{(d?.kinds ?? []).map(k => <Chip key={k.key} label={k.name} active={kind === k.key} onPress={() => setKind(k.key)} />)}</View>
       {err || !d ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : !d.items.length ? <LoadState empty={now ? $t(K + 'none_open', 'Nothing here tells us that it is open now. Many places don’t say their hours.') : $t(K + 'none', 'We know no business here. The open map can be missing some.')} /> : <Card style={{ paddingVertical: vsp(4), marginTop: S.md }}>

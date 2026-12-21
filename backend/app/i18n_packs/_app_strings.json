@@ -19132,5 +19132,9 @@
   "app.places.more.sms": "Get a code on the place's phone",
   "app.places.more.sms_sent": "Code sent to {n}",
   "app.places.more.sms_code": "The 6-digit code",
-  "app.places.more.sms_check": "Check"
+  "app.places.more.sms_check": "Check",
+  "app.raji.ask_here": "Ask RAJI",
+  "app.raji.about_business": "Help me with my ads and my business",
+  "app.raji.about_places": "Help me find a place or claim my business",
+  "app.ads.next.raji_leads": "Help me answer and follow up my leads"
 }
