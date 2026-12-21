@@ -78,7 +78,7 @@ class StoryIn(BaseModel):
     fromAt: int = Field(ge=0); toAt: int = Field(ge=0); mode: str = "car"
     order: list[str] = Field(default_factory=list, max_length=30); title: str = Field(default="", max_length=80)
     audience: str = Field(default="public", pattern="^(public|circle|only_me)$")
-    cards: list[str] = Field(default_factory=list, max_length=12); cover: str = Field(default="", max_length=60)   # cover: the person's own ticket line (never a real PNR)
+    cards: list[str] = Field(default_factory=list, max_length=24); steps: int | None = Field(None, ge=1, le=500000); cover: str = Field(default="", max_length=60)   # cover: the person's own ticket line (never a real PNR)
 
 
 def story_of(db, u, b: StoryIn) -> dict:
@@ -106,7 +106,14 @@ def story_of(db, u, b: StoryIn) -> dict:
             d = 10 / 111.0; near = db.scalars(select(M.Post).where(M.Post.audience == "public", M.Post.hidden.is_(False), M.Post.author_id != u.id,
                 M.Post.at.between(x["at"] - 43200000, x["at"] + 43200000), M.Post.lat.between(x["lat"] - d, x["lat"] + d), M.Post.lng.between(x["lng"] - d * 1.5, x["lng"] + d * 1.5)).limit(50)).all()
             x["rain"] = sum(1 for q in near if WORDS.search(q.text or ""))
-    return {"mode": b.mode, "stops": stops, "km": round(dist), "days": days, "title": b.title.strip() or None, "cards": cards, "cover": b.cover.strip() or None}
+    from . import trip_facts as TF
+    from .realtime import feature
+    asked = [c for c in dict.fromkeys(b.cards) if c in TF.FACT_CARDS and c in (ua_setting(db, "defaults.travel.routeCards", u) or CARDS + TF.FACT_CARDS)]
+    out = {"mode": b.mode, "stops": stops, "km": round(dist), "days": days, "title": b.title.strip() or None, "cards": cards, "cover": b.cover.strip() or None}
+    if asked and feature(db, u, "tripFacts") is True:   # 21 Dec (vibeloop8): staff-typed facts for the story; OFF
+        vids = {i: mine[i].media_url for i in ids if mine[i].media_kind == "video" and mine[i].media_url}
+        out["facts"] = TF.facts(db, stops, asked, b.steps, vids); out["cards"] = cards + asked
+    return out
 
 
 @router.post("/me/route-story/preview")

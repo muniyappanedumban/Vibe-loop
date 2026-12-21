@@ -67,3 +67,22 @@ export function TravelPhrases() {
     <button disabled={!state.trim()} onClick={save}>Save</button>{msg ? <p className="muted">{msg}</p> : null}
   </Card>;
 }
+
+// Trip story facts (tripFacts, OFF): staff fill each table; the app says "not available yet" while a table is empty. Rows are JSON, one table at a time.
+export function TripFactsTables() {
+  const { Card } = KIT; const list = useApi<{ tables: { key: string; fields: string[]; count: number }[] }>('/admin/trip-facts');
+  const [table, setTable] = useState(''), [text, setText] = useState(''), [msg, setMsg] = useState<string | null>(null);
+  const open = async (k: string) => { setTable(k); setMsg(null); try { const r = await api<{ rows: unknown[] }>(`/admin/trip-facts/${k}`); setText(JSON.stringify(r.rows, null, 1)); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => {
+    let rows: unknown; try { rows = JSON.parse(text || '[]'); } catch { setMsg('Not saved: the rows are not valid JSON.'); return; }
+    try { const r = await api<{ count: number }>(`/admin/trip-facts/${table}`, { method: 'PUT', body: { rows } }); setMsg(`Saved successfully: ${r.count} rows.`); list.reload(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); }
+  };
+  const t = list.data?.tables.find(x => x.key === table);
+  return <Card title="Trip story facts">
+    <p className="muted">Heights, tolls, tunnels, usual weather, time zones abroad, tides, state boxes and checkposts. People see these only when “Trip story facts” is on.</p>
+    {list.error ? <p className="muted">{list.error}</p> : null}
+    <div>{list.data?.tables.map(x => <button key={x.key} onClick={() => open(x.key)} aria-pressed={table === x.key}>{x.key} ({x.count})</button>)}</div>
+    {t ? <><p className="muted">Fields: {t.fields.join(', ')}</p><textarea aria-label="Rows" rows={10} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} /><button onClick={save}>Save</button></> : null}
+    {msg ? <p className="muted">{msg}</p> : null}
+  </Card>;
+}

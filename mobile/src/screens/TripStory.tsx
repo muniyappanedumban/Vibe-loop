@@ -7,6 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { call } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { saveFile } from '../lib/savePng';
+import { FACT_WORDS, StepsAsk, TripFactCards } from '../components/TripFacts';
 import { mediaUri } from '../lib/mediaUri';
 import { useReduceMotion } from '../lib/motion';
 import { T } from '../theme/tokens';
@@ -15,7 +16,7 @@ import { Btn, Chip, Screen, Header, useToast } from '../components/UI';
 
 export type Mode = 'car' | 'bike' | 'train' | 'bus' | 'flight' | 'walk' | 'boat' | 'metro' | 'cycle' | 'auto';
 export type Stop = { id: string; lat: number; lng: number; place?: string | null; photo?: string | null; at: number; note?: string; with?: string[]; rain?: number };
-export type TripStoryData = { mode: Mode; stops: Stop[]; km: number; days: number; title?: string | null; cards?: string[]; cover?: string | null };
+export type TripStoryData = { mode: Mode; stops: Stop[]; km: number; days: number; title?: string | null; cards?: string[]; cover?: string | null; facts?: Record<string, any> };
 /** each way of travelling has its own look: colour, line (dashes = rail, curve = flight) and marker */
 export const LOOK: Record<Mode, { c: string; dash?: string; arc?: boolean; word: string }> = {
   car: { c: '#ffc400', word: 'Car' }, bike: { c: '#ff6a3d', word: 'Bike' }, train: { c: '#3aa0ff', dash: '10 6', word: 'Train' },
@@ -99,16 +100,17 @@ export function TripStory({ navigation, route }: any) {
   const { toast, show } = useToast(); const modes: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeModes) ?? MODES;
   const [days, setDays] = useState<number>(Number(route?.params?.days) || 3); const [mode, setMode] = useState<Mode>(MODES.includes(route?.params?.mode) ? route.params.mode : 'car');
   const [ts, setTs] = useState<TripStoryData | null>(null); const [order, setOrder] = useState<string[]>([]); const [busy, setBusy] = useState(false); const allowed: string[] = useConfig(c => (c.cfg as any).defaults?.travel?.routeCards) ?? Object.keys(CARD_WORDS); const [cards, setCards] = useState<string[]>(['totals', 'hideHome']); const [cover, setCover] = useState('');
-  const body = () => ({ fromAt: Date.now() - days * 86400000, toAt: Date.now(), mode, order, cards, cover });
+  const [steps, setSteps] = useState<number | null>(null);
+  const body = () => ({ fromAt: Date.now() - days * 86400000, toAt: Date.now(), mode, order, cards, cover, ...(steps && cards.includes('steps') ? { steps } : {}) });
   const load = (o = order) => { setBusy(true); call<TripStoryData>('POST', '/me/route-story/preview', { ...body(), order: o }).then(r => { setTs(r); if (!o.length) setOrder(r.stops.map(x => x.id)); })
     .catch(e => { setTs(null); show(e?.message ?? 'Could not make the story', 'err'); }).finally(() => setBusy(false)); };
-  useEffect(() => { setOrder([]); load([]); }, [days, mode, cards.join()]);
+  useEffect(() => { setOrder([]); load([]); }, [days, mode, cards.join(), steps]);
   const drop = (id: string) => { const o = order.filter(x => x !== id); setOrder(o); load(o); };
   const up = (i: number) => { if (!i) return; const o = [...order]; [o[i - 1], o[i]] = [o[i], o[i - 1]]; setOrder(o); load(o); };
   const post = () => { setBusy(true); call<{ id: string }>('POST', '/me/route-story', body()).then(r => { show($t('app.screens.TripStory.posted', 'Your trip story is posted')); navigation.navigate('PostDetail', { id: r.id }); })
     .catch(e => show(e?.message ?? 'Not posted', 'err')).finally(() => setBusy(false)); };
   // Trip story as a video file (routeStoryVideo, OFF): our server draws it from the person's own posts and gives back an mp4 to keep.
-  const video = useSwitch('routeStoryVideo');
+  const video = useSwitch('routeStoryVideo'); const factsOn = useSwitch('tripFacts');
   const saveVideo = () => { setBusy(true); call<{ mp4: string; left: number }>('POST', '/me/route-story/video', body(), 240000).then(async r => { if (await saveFile(r.mp4, 'trip-story', 'mp4', 'video/mp4')) show($t('app.screens.TripStory.saved', 'Video saved')); })
     .catch(e => show(e?.message ?? 'The video was not made', 'err')).finally(() => setBusy(false)); };
   return (
@@ -117,8 +119,10 @@ export function TripStory({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[1, 3, 7, 14, 31].map(n => <Chip key={n} label={`${n} ${$t('app.screens.TripStory.days', 'days')}`} active={days === n} onPress={() => setDays(n)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{MODES.filter(m => modes.includes(m)).map(m => <Chip key={m} label={LOOK[m].word} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(CARD_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={$t('app.screens.TripStory.card_' + k, CARD_WORDS[k])} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View>
+        {factsOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(FACT_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={FACT_WORDS[k]()} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View> : null}
+        {factsOn && cards.includes('steps') ? <StepsAsk onSteps={setSteps} /> : null}
         {cards.includes('ticket') ? <TextInput value={cover} onChangeText={setCover} onEndEditing={() => load()} maxLength={60} placeholder={$t('app.screens.TripStory.cover', 'Your ticket line, e.g. Coach S4, seat 32')} style={[T.body, { borderWidth: 1, borderColor: '#8886', borderRadius: 12, padding: 12, fontSize: 16 }]} /> : null}
-        {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /></> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
+        {ts ? <><TripStoryCard ts={ts} /><TripCards ts={ts} /><TripFactCards facts={ts.facts} stops={ts.stops} /></> : <Text style={T.body}>{busy ? $t('app.screens.TripStory.making', 'Making your story…') : $t('app.screens.TripStory.none', 'Post at least two photos with a place on your trip, then come back.')}</Text>}
         {ts?.stops.map((s, i) => <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{String(i + 1).padStart(2, '0')} · {s.place ?? `${s.lat}, ${s.lng}`}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.TripStory.earlier', 'Move earlier')} onPress={() => up(i)} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={20} /></View></Pressable>

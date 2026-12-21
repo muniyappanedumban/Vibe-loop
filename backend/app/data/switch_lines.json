@@ -1,4 +1,39 @@
 {
+  "studioExtras": {
+    "name": "Studio extras",
+    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.",
+    "ready": false
+  },
+  "oldPhotoFix": {
+    "name": "Old photo fix",
+    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.",
+    "ready": false
+  },
+  "photoBlur": {
+    "name": "Background blur",
+    "line": "Keeps the subject sharp and softly blurs the rest of your photo.",
+    "ready": false
+  },
+  "colourCollage": {
+    "name": "Collage by colour",
+    "line": "Two to nine of your photos in one picture, ordered warm to cool.",
+    "ready": false
+  },
+  "brandKit": {
+    "name": "Brand kit",
+    "line": "Your colours, font and logo kept for the Studio.",
+    "ready": false
+  },
+  "postTemplate": {
+    "name": "Template from a post",
+    "line": "Use the layout of a post you can see, never its words or pictures.",
+    "ready": false
+  },
+  "glowNearby": {
+    "name": "Glow nearby",
+    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.",
+    "ready": false
+  },
   "chatLists": {
     "name": "Your own chat lists",
     "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."
@@ -4091,6 +4126,50 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
+  "introVideo": {
+    "name": "Profile: hello video",
+    "line": "A short hello video at the top of a profile, uploaded in LoopVib."
+  },
+  "guestbook": {
+    "name": "Profile: guestbook",
+    "line": "Visitors leave a one-line note; the owner approves each before anyone sees it."
+  },
+  "pinnedQ": {
+    "name": "Profile: pinned question",
+    "line": "A question at the top of a profile; followers answer and the owner can hide answers."
+  },
+  "verifiedPlace": {
+    "name": "Profile: checked place badge",
+    "line": "A business profile shows a badge when its map place claim was checked."
+  },
+  "crowdVote": {
+    "name": "Posting: let followers choose",
+    "line": "Followers vote between two drafts for a day; only the author sees the result."
+  },
+  "draftCheck": {
+    "name": "Posting: draft tips",
+    "line": "Plain tips on a draft before posting, like a missing photo description. Never stops a post."
+  },
+  "placeCard": {
+    "name": "Posting: place card",
+    "line": "A post shows a card of a VibeMap place the author picked."
+  },
+  "bizMorning": {
+    "name": "Shop: morning card",
+    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
+  },
+  "bizGstMonth": {
+    "name": "Shop: GST month helper",
+    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
+  },
+  "bizKhataNudge": {
+    "name": "Shop: credit reminder",
+    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
+  },
+  "bizClosing": {
+    "name": "Shop: closing summary",
+    "line": "The day's sales by pay way and the cash written, with any difference."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -5088,37 +5167,165 @@
     "name": "Day times",
     "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
   },
-  "petPlaydates": {
-    "name": "Pet playdates",
-    "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."
+  "captionLangs": {
+    "name": "Captions in more languages",
+    "line": "Authors add the caption in more languages; each viewer sees their own language."
   },
-  "petAdoption": {
-    "name": "Pet adoption board",
-    "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."
+  "beforeAfter": {
+    "name": "Before and after posts",
+    "line": "A two-photo post shown as one picture with a line to drag between before and after."
   },
-  "petDiet": {
-    "name": "Pet food amounts",
-    "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."
+  "festivalFrame": {
+    "name": "Festival frame",
+    "line": "Posts can wear the border of the festival live in the author's state."
   },
-  "rajiFamily": {
-    "name": "RAJI family list",
-    "line": "One shared family list; each member accepts and gets add or view. Off as shipped."
+  "lookIcons": {
+    "name": "Icon weight",
+    "line": "People can pick thin, regular or bold icons in their look settings."
   },
-  "rajiFormFill": {
-    "name": "Form filler",
-    "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."
+  "lookCorners": {
+    "name": "Corner style",
+    "line": "People can pick round or square corners on cards and buttons."
   },
-  "meaningSearch": {
-    "name": "Search by meaning",
-    "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."
+  "lookColourSafe": {
+    "name": "Colour-safe colours",
+    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
   },
-  "rajiEverywhere": {
-    "name": "RAJI button on every page",
-    "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."
+  "payReminder": {
+    "name": "Money: unpaid orders",
+    "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
   },
-  "vidFeedSound": {
-    "name": "Feed videos keep your sound choice",
-    "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."
+  "upiAppMemory": {
+    "name": "Money: my UPI app",
+    "line": "Remembers which UPI app the person chose last time."
+  },
+  "counterQr": {
+    "name": "Shop: counter QR",
+    "line": "A store shows a QR with the amount; the buyer pays the store's own UPI ID directly."
+  },
+  "payDoctor": {
+    "name": "Money: why a payment failed",
+    "line": "Tells the person in plain words why a payment did not go through and what to do next."
+  },
+  "savedPayees": {
+    "name": "Money: paid before",
+    "line": "A list of the people and stores the person has paid before, with the last amount."
+  },
+  "payPauseDays": {
+    "name": "Money: pause days",
+    "line": "Finance picks days (like bank holidays) when chosen kinds of payment can't start."
+  },
+  "trustBadge": {
+    "name": "Money: how it was checked",
+    "line": "A receipt says whether the gateway confirmed the payment or finance checked the UPI payment."
+  },
+  "gstinCheck": {
+    "name": "GST: check a GSTIN",
+    "line": "Checks that a GSTIN is typed right. It does not look it up on the GST portal."
+  },
+  "hsnFinder": {
+    "name": "GST: product and service codes",
+    "line": "Finance keeps a list of HSN and SAC codes; people search it by word."
+  },
+  "eInvoicePack": {
+    "name": "GST: e-invoice file",
+    "line": "A monthly file of business sales, ready for finance to upload to the e-invoice portal themselves."
+  },
+  "gstMismatch": {
+    "name": "GST: sales and books",
+    "line": "Compares the GST kept at each sale with the GST in the books, month by month."
+  },
+  "yearPack": {
+    "name": "Money: year-end files",
+    "line": "Every finance file for one financial year in one zip, for the CA."
+  },
+  "rcmBook": {
+    "name": "GST: reverse charge book",
+    "line": "Purchases where LoopVib pays the GST itself, with the total due."
+  },
+  "supplySplit": {
+    "name": "GST: tax split",
+    "line": "Shows whether a sale has CGST and SGST or IGST, and why."
+  },
+  "taxSchedule": {
+    "name": "GST: rate changes ahead",
+    "line": "Finance sets a new GST rate with the date it starts."
+  },
+  "cashForecast": {
+    "name": "Finance: next 30 days",
+    "line": "Money in the bank, money the gateways still hold, and payouts asked for."
+  },
+  "budgetActual": {
+    "name": "Finance: budget and actual",
+    "line": "Finance sets a monthly budget per cost and sees what was really spent."
+  },
+  "vendorBills": {
+    "name": "Finance: supplier bills",
+    "line": "Staff add supplier bills; someone else approves them, and two people approve big ones."
+  },
+  "settleTracker": {
+    "name": "Finance: gateway payouts",
+    "line": "What each gateway took, what it paid to the bank, and what is still waiting."
+  },
+  "feeExplorer": {
+    "name": "Finance: gateway fees",
+    "line": "What each gateway charged in fees each month."
+  },
+  "sellerStatement": {
+    "name": "Money: my sales",
+    "line": "A seller sees their sales, refunds and money paid out for the month."
+  },
+  "refundCost": {
+    "name": "Finance: refund costs",
+    "line": "How much refunds cost, by reason and kind."
+  },
+  "financeScore": {
+    "name": "Finance: health score",
+    "line": "One number from open work: payments to check, problems open, late payouts."
+  },
+  "walletGoals": {
+    "name": "Money: saving goals",
+    "line": "A person names a goal and marks what they put aside. No money moves."
+  },
+  "familySpends": {
+    "name": "Money: family spending",
+    "line": "A person can let a family member see their spending totals, and stop it any time."
+  },
+  "selfSpendLimit": {
+    "name": "Money: my spending limit",
+    "line": "A person sets their own daily or weekly limit; a payment above it stops."
+  },
+  "cashbackList": {
+    "name": "Money: paid back to me",
+    "line": "A list of money paid back to the person, with the reason."
+  },
+  "walletFreeze": {
+    "name": "Money: freeze my payments",
+    "line": "A person freezes their own payments in one tap, for example if the phone is lost."
+  },
+  "moneyStatement": {
+    "name": "Money: my statement",
+    "line": "The person's payments for the month, to share."
+  },
+  "spendCategories": {
+    "name": "Money: my month by kind",
+    "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
+  },
+  "rajiMoneyBrief": {
+    "name": "RAJI: staff money brief",
+    "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
+  },
+  "callAgenda": {
+    "name": "Call agenda",
+    "line": "Write up to three points before a call; both people see them during the call."
+  },
+  "partyBreak": {
+    "name": "Party break",
+    "line": "The host calls a 5 or 10 minute break in a watch party; everyone sees when it ends."
+  },
+  "partyHighlights": {
+    "name": "Party best moments",
+    "line": "Counts reactions in a watch party by the minute of the video and shows the top moments."
   },
   "adHealth": {
     "name": "Ad health score",
@@ -5279,262 +5486,6 @@
   "adKeywords": {
     "name": "Ads: search words",
     "line": "A campaign may show in search only for chosen words and never for blocked words; search results stay the same."
-  },
-  "bizReorder": {
-    "name": "Runs low, with supplier",
-    "line": "What runs low, next to the supplier who brings it, with a message the owner sends."
-  },
-  "bizHealth": {
-    "name": "Business health check",
-    "line": "A plain check of what is filled in, what waits for an answer and what runs low."
-  },
-  "bizSeasonTips": {
-    "name": "Business tips by month",
-    "line": "This month's tips for the season and festivals, written by staff."
-  },
-  "bizCardKit": {
-    "name": "Visiting card and QR",
-    "line": "Visiting card details and a QR code to the business page, to share."
-  },
-  "introVideo": {
-    "name": "Profile: hello video",
-    "line": "A short hello video at the top of a profile, uploaded in LoopVib."
-  },
-  "guestbook": {
-    "name": "Profile: guestbook",
-    "line": "Visitors leave a one-line note; the owner approves each before anyone sees it."
-  },
-  "pinnedQ": {
-    "name": "Profile: pinned question",
-    "line": "A question at the top of a profile; followers answer and the owner can hide answers."
-  },
-  "verifiedPlace": {
-    "name": "Profile: checked place badge",
-    "line": "A business profile shows a badge when its map place claim was checked."
-  },
-  "crowdVote": {
-    "name": "Posting: let followers choose",
-    "line": "Followers vote between two drafts for a day; only the author sees the result."
-  },
-  "draftCheck": {
-    "name": "Posting: draft tips",
-    "line": "Plain tips on a draft before posting, like a missing photo description. Never stops a post."
-  },
-  "placeCard": {
-    "name": "Posting: place card",
-    "line": "A post shows a card of a VibeMap place the author picked."
-  },
-  "bizMorning": {
-    "name": "Shop: morning card",
-    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
-  },
-  "bizGstMonth": {
-    "name": "Shop: GST month helper",
-    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
-  },
-  "bizKhataNudge": {
-    "name": "Shop: credit reminder",
-    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
-  },
-  "bizClosing": {
-    "name": "Shop: closing summary",
-    "line": "The day's sales by pay way and the cash written, with any difference."
-  },
-  "vidClip": {
-    "name": "Clip a moment of a video and share it",
-    "line": "Clip a moment of a video and share it. Off until the admin switches it on."
-  },
-  "vidMuteCaps": {
-    "name": "Subtitles turn on when the sound is off",
-    "line": "Subtitles turn on when the sound is off. Off until the admin switches it on."
-  },
-  "vidSpeedMemo": {
-    "name": "Video speed kept for each channel",
-    "line": "Remember the video speed for each channel. Off until the admin switches it on."
-  },
-  "vidSameChannel": {
-    "name": "Next: more from the same channel first",
-    "line": "Next: more from the same channel first. Off until the admin switches it on."
-  },
-  "vidDataSaver": {
-    "name": "Smallest picture on mobile data",
-    "line": "Smallest picture on mobile data. Off until the admin switches it on."
-  },
-  "vidTrailer": {
-    "name": "Channel trailer at the top of a profile",
-    "line": "A channel trailer at the top of a profile. Off until the admin switches it on."
-  },
-  "vidShortsLink": {
-    "name": "A short video links to its full video",
-    "line": "A short video links to its full video. Off until the admin switches it on."
-  },
-  "vidShelf": {
-    "name": "Offline shelf of videos kept for later",
-    "line": "Offline shelf of videos kept for later. Off until the admin switches it on."
-  },
-  "vidTogether": {
-    "name": "Watch together from the video player",
-    "line": "Watch together from the video player. Off until the admin switches it on."
-  },
-  "captionLangs": {
-    "name": "Captions in more languages",
-    "line": "Authors add the caption in more languages; each viewer sees their own language."
-  },
-  "beforeAfter": {
-    "name": "Before and after posts",
-    "line": "A two-photo post shown as one picture with a line to drag between before and after."
-  },
-  "festivalFrame": {
-    "name": "Festival frame",
-    "line": "Posts can wear the border of the festival live in the author's state."
-  },
-  "lookIcons": {
-    "name": "Icon weight",
-    "line": "People can pick thin, regular or bold icons in their look settings."
-  },
-  "lookCorners": {
-    "name": "Corner style",
-    "line": "People can pick round or square corners on cards and buttons."
-  },
-  "lookColourSafe": {
-    "name": "Colour-safe colours",
-    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
-  },
-  "payReminder": {
-    "name": "Money: unpaid orders",
-    "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
-  },
-  "upiAppMemory": {
-    "name": "Money: my UPI app",
-    "line": "Remembers which UPI app the person chose last time."
-  },
-  "counterQr": {
-    "name": "Shop: counter QR",
-    "line": "A store shows a QR with the amount; the buyer pays the store's own UPI ID directly."
-  },
-  "payDoctor": {
-    "name": "Money: why a payment failed",
-    "line": "Tells the person in plain words why a payment did not go through and what to do next."
-  },
-  "savedPayees": {
-    "name": "Money: paid before",
-    "line": "A list of the people and stores the person has paid before, with the last amount."
-  },
-  "payPauseDays": {
-    "name": "Money: pause days",
-    "line": "Finance picks days (like bank holidays) when chosen kinds of payment can't start."
-  },
-  "trustBadge": {
-    "name": "Money: how it was checked",
-    "line": "A receipt says whether the gateway confirmed the payment or finance checked the UPI payment."
-  },
-  "gstinCheck": {
-    "name": "GST: check a GSTIN",
-    "line": "Checks that a GSTIN is typed right. It does not look it up on the GST portal."
-  },
-  "hsnFinder": {
-    "name": "GST: product and service codes",
-    "line": "Finance keeps a list of HSN and SAC codes; people search it by word."
-  },
-  "eInvoicePack": {
-    "name": "GST: e-invoice file",
-    "line": "A monthly file of business sales, ready for finance to upload to the e-invoice portal themselves."
-  },
-  "gstMismatch": {
-    "name": "GST: sales and books",
-    "line": "Compares the GST kept at each sale with the GST in the books, month by month."
-  },
-  "yearPack": {
-    "name": "Money: year-end files",
-    "line": "Every finance file for one financial year in one zip, for the CA."
-  },
-  "rcmBook": {
-    "name": "GST: reverse charge book",
-    "line": "Purchases where LoopVib pays the GST itself, with the total due."
-  },
-  "supplySplit": {
-    "name": "GST: tax split",
-    "line": "Shows whether a sale has CGST and SGST or IGST, and why."
-  },
-  "taxSchedule": {
-    "name": "GST: rate changes ahead",
-    "line": "Finance sets a new GST rate with the date it starts."
-  },
-  "cashForecast": {
-    "name": "Finance: next 30 days",
-    "line": "Money in the bank, money the gateways still hold, and payouts asked for."
-  },
-  "budgetActual": {
-    "name": "Finance: budget and actual",
-    "line": "Finance sets a monthly budget per cost and sees what was really spent."
-  },
-  "vendorBills": {
-    "name": "Finance: supplier bills",
-    "line": "Staff add supplier bills; someone else approves them, and two people approve big ones."
-  },
-  "settleTracker": {
-    "name": "Finance: gateway payouts",
-    "line": "What each gateway took, what it paid to the bank, and what is still waiting."
-  },
-  "feeExplorer": {
-    "name": "Finance: gateway fees",
-    "line": "What each gateway charged in fees each month."
-  },
-  "sellerStatement": {
-    "name": "Money: my sales",
-    "line": "A seller sees their sales, refunds and money paid out for the month."
-  },
-  "refundCost": {
-    "name": "Finance: refund costs",
-    "line": "How much refunds cost, by reason and kind."
-  },
-  "financeScore": {
-    "name": "Finance: health score",
-    "line": "One number from open work: payments to check, problems open, late payouts."
-  },
-  "walletGoals": {
-    "name": "Money: saving goals",
-    "line": "A person names a goal and marks what they put aside. No money moves."
-  },
-  "familySpends": {
-    "name": "Money: family spending",
-    "line": "A person can let a family member see their spending totals, and stop it any time."
-  },
-  "selfSpendLimit": {
-    "name": "Money: my spending limit",
-    "line": "A person sets their own daily or weekly limit; a payment above it stops."
-  },
-  "cashbackList": {
-    "name": "Money: paid back to me",
-    "line": "A list of money paid back to the person, with the reason."
-  },
-  "walletFreeze": {
-    "name": "Money: freeze my payments",
-    "line": "A person freezes their own payments in one tap, for example if the phone is lost."
-  },
-  "moneyStatement": {
-    "name": "Money: my statement",
-    "line": "The person's payments for the month, to share."
-  },
-  "spendCategories": {
-    "name": "Money: my month by kind",
-    "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
-  },
-  "rajiMoneyBrief": {
-    "name": "RAJI: staff money brief",
-    "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
-  },
-  "callAgenda": {
-    "name": "Call agenda",
-    "line": "Write up to three points before a call; both people see them during the call."
-  },
-  "partyBreak": {
-    "name": "Party break",
-    "line": "The host calls a 5 or 10 minute break in a watch party; everyone sees when it ends."
-  },
-  "partyHighlights": {
-    "name": "Party best moments",
-    "line": "Counts reactions in a watch party by the minute of the video and shows the top moments."
   },
   "rankingProfiles": {
     "name": "Ranking by surface",
@@ -5905,238 +5856,75 @@
     "line": "A QR code that opens the Google Play page, drawn on the page",
     "ready": false
   },
-  "travelPhrases": {
-    "name": "Language card",
-    "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."
-  },
-  "travelGems": {
-    "name": "Hidden gems",
-    "line": "Good places near you that few people have saved yet, from our own map."
-  },
-  "travelReelPlan": {
-    "name": "Plan from a post",
-    "line": "The places named in a post become stops of your trip. Only our own map is read."
-  },
-  "teenQuiet": {
-    "name": "Teen quiet hours",
-    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
-    "ready": false
-  },
-  "trustedContacts": {
-    "name": "Trusted contacts",
-    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
-    "ready": false
-  },
-  "groupsNearMe": {
-    "name": "Groups near me",
-    "line": "A public group can name its state and city, and people can find groups of their own place."
-  },
-  "routeStoryVideo": {
-    "name": "Trip story video",
-    "line": "Save a trip story as a short video file. Our server draws it from your own posts; nothing is paid."
-  },
-  "linkCardStyle": {
-    "name": "Link card look",
-    "line": "Big, small or text-only link cards, chosen by each person",
-    "ready": false
-  },
-  "readLater": {
-    "name": "Read later",
-    "line": "Keep links to read later",
-    "ready": false
-  },
-  "shortLinks": {
-    "name": "Short links",
-    "line": "A person's own short link that opens after the safety check",
-    "ready": false
-  },
-  "linkStats": {
-    "name": "Short link opens",
-    "line": "How often each short link was opened, per day; nothing about who opened it",
-    "ready": false
-  },
-  "deadLinks": {
-    "name": "Dead-link notice",
-    "line": "Shows a person which of their own posts link to a page that is gone",
-    "ready": false
-  },
-  "landingCounter": {
-    "name": "Website: people count",
-    "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000",
-    "ready": false
-  },
-  "landingLanguages": {
-    "name": "Website: language picker",
-    "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed",
-    "ready": false
-  },
-  "landingStories": {
-    "name": "Website: creator stories",
-    "line": "A page of real creator stories that staff type in; hidden while empty",
-    "ready": false
-  },
-  "mapCrowds": {
-    "name": "VibeMap: festival crowds",
-    "line": "People mark a place as crowded now; the mark goes after 6 hours",
-    "ready": false
-  },
-  "mapHours": {
-    "name": "VibeMap: temple and market hours",
-    "line": "People add opening hours for temples and markets; others confirm or deny",
-    "ready": false
-  },
-  "mapOfflineSize": {
-    "name": "VibeMap: offline size",
-    "line": "Choose Small, Medium or Full detail before saving a city for offline use",
-    "ready": false
-  },
-  "mapFlyThrough": {
-    "name": "VibeMap: fly around in 3D",
-    "line": "A slow circle round the 3D city; any touch stops it",
-    "ready": false
-  },
-  "photo360": {
-    "name": "360 photos",
-    "line": "Wide panorama photos open as a look-around view",
-    "ready": false
-  },
-  "speedAlert": {
-    "name": "VibeMap: speed alert",
-    "line": "The phone buzzes above the speed the person picked; the speed is never sent",
-    "ready": false
-  },
-  "linkShopPrice": {
-    "name": "Shop price on links",
-    "line": "A link to a LoopVib Shop product shows its name and price on the card",
-    "ready": false
-  },
-  "rjiLinkCheck": {
-    "name": "RAJI: link safety check",
-    "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent",
-    "ready": false
-  },
-  "videoFonts": {
-    "name": "Videos fonts",
-    "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."
-  },
-  "proofKeeper": {
-    "name": "Proof on reports",
-    "line": "People add up to 5 of their own screenshots to their report for the safety team.",
-    "ready": false
-  },
-  "safeWord": {
-    "name": "Safe word",
-    "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.",
-    "ready": false
-  },
-  "fakeSignals": {
-    "name": "Fake-account facts",
-    "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.",
-    "ready": false
-  },
-  "streetOfDay": {
-    "name": "Street of the day",
-    "line": "The most-seen public post near you from the last day.",
-    "ready": false
-  },
-  "thenNow": {
-    "name": "Then and now",
-    "line": "Your oldest and newest post at the same spot, side by side.",
-    "ready": false
-  },
-  "photoWalk": {
-    "name": "Photo walk",
-    "line": "Public photo posts nearby, put in walking order.",
-    "ready": false
-  },
-  "draftSync": {
-    "name": "Drafts on two phones",
-    "line": "Unfinished posts are kept so another phone can carry on; at most 10.",
-    "ready": false
-  },
-  "localHero": {
-    "name": "Local hero",
-    "line": "Thank a person who helps your neighbourhood, once a month each.",
-    "ready": false
-  },
-  "kindFirst": {
-    "name": "Kind comments first",
-    "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.",
-    "ready": false
-  },
-  "versionPairs": {
-    "name": "Version pairs",
-    "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."
-  },
-  "rajiScript": {
-    "name": "RAJI writes my script",
-    "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."
-  },
-  "lookReading": {
-    "name": "Reading look",
-    "line": "People can turn on roomier lines for long posts."
-  },
-  "lookShare": {
-    "name": "Share my look",
-    "line": "People can copy a short code for their look settings and paste a friend's code."
-  },
-  "seenSkip": {
-    "name": "Skip posts I've seen",
-    "line": "Each person may hide feed posts they already looked at; kept on their phone only."
-  },
-  "studioExtras": {
-    "name": "Studio extras",
-    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.",
-    "ready": false
-  },
-  "oldPhotoFix": {
-    "name": "Old photo fix",
-    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.",
-    "ready": false
-  },
-  "photoBlur": {
-    "name": "Background blur",
-    "line": "Keeps the subject sharp and softly blurs the rest of your photo.",
-    "ready": false
-  },
-  "colourCollage": {
-    "name": "Collage by colour",
-    "line": "Two to nine of your photos in one picture, ordered warm to cool.",
-    "ready": false
-  },
-  "brandKit": {
-    "name": "Brand kit",
-    "line": "Your colours, font and logo kept for the Studio.",
-    "ready": false
-  },
-  "postTemplate": {
-    "name": "Template from a post",
-    "line": "Use the layout of a post you can see, never its words or pictures.",
-    "ready": false
-  },
-  "glowNearby": {
-    "name": "Glow nearby",
-    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.",
-    "ready": false
+  "travelPhrases": {"name": "Language card", "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."},
+  "travelGems": {"name": "Hidden gems", "line": "Good places near you that few people have saved yet, from our own map."},
+  "travelReelPlan": {"name": "Plan from a post", "line": "The places named in a post become stops of your trip. Only our own map is read."},
+  "petPlaydates": {"name": "Pet playdates", "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."},
+  "petAdoption": {"name": "Pet adoption board", "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."},
+  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
+  "rajiFamily": {"name": "RAJI family list", "line": "One shared family list; each member accepts and gets add or view. Off as shipped."},
+  "rajiFormFill": {"name": "Form filler", "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."},
+  "meaningSearch": {"name": "Search by meaning", "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."},
+  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
+  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
+  "groupsNearMe": {"name": "Groups near me", "line": "A public group can name its state and city, and people can find groups of their own place."},
+  "routeStoryVideo": {"name": "Trip story video", "line": "Save a trip story as a short video file. Our server draws it from your own posts; nothing is paid."},
+  "linkCardStyle": {"name": "Link card look", "line": "Big, small or text-only link cards, chosen by each person", "ready": false},
+  "readLater": {"name": "Read later", "line": "Keep links to read later", "ready": false},
+  "shortLinks": {"name": "Short links", "line": "A person's own short link that opens after the safety check", "ready": false},
+  "linkStats": {"name": "Short link opens", "line": "How often each short link was opened, per day; nothing about who opened it", "ready": false},
+  "deadLinks": {"name": "Dead-link notice", "line": "Shows a person which of their own posts link to a page that is gone", "ready": false},
+  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
+  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
+  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
+  "mapCrowds": {"name": "VibeMap: festival crowds", "line": "People mark a place as crowded now; the mark goes after 6 hours", "ready": false},
+  "mapHours": {"name": "VibeMap: temple and market hours", "line": "People add opening hours for temples and markets; others confirm or deny", "ready": false},
+  "mapOfflineSize": {"name": "VibeMap: offline size", "line": "Choose Small, Medium or Full detail before saving a city for offline use", "ready": false},
+  "mapFlyThrough": {"name": "VibeMap: fly around in 3D", "line": "A slow circle round the 3D city; any touch stops it", "ready": false},
+  "photo360": {"name": "360 photos", "line": "Wide panorama photos open as a look-around view", "ready": false},
+  "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
+  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false},
+  "rjiLinkCheck": {"name": "RAJI: link safety check", "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent", "ready": false},
+  "videoFonts": {"name": "Videos fonts", "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."},
+  "proofKeeper": {"name": "Proof on reports", "line": "People add up to 5 of their own screenshots to their report for the safety team.", "ready": false},
+  "safeWord": {"name": "Safe word", "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.", "ready": false},
+  "fakeSignals": {"name": "Fake-account facts", "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.", "ready": false},
+  "streetOfDay": {"name": "Street of the day", "line": "The most-seen public post near you from the last day.", "ready": false},
+  "thenNow": {"name": "Then and now", "line": "Your oldest and newest post at the same spot, side by side.", "ready": false},
+  "photoWalk": {"name": "Photo walk", "line": "Public photo posts nearby, put in walking order.", "ready": false},
+  "draftSync": {"name": "Drafts on two phones", "line": "Unfinished posts are kept so another phone can carry on; at most 10.", "ready": false},
+  "localHero": {"name": "Local hero", "line": "Thank a person who helps your neighbourhood, once a month each.", "ready": false},
+  "kindFirst": {"name": "Kind comments first", "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.", "ready": false},
+  "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
+  "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."},
+  "tripFacts": {
+    "name": "Trip story facts",
+    "line": "Heights, tolls, tunnels, typical weather, tides, states and checkposts on a trip story, from tables our team fills in. Empty tables say not available yet."
   },
   "talkCardStyles": {
     "name": "Talk Card looks",
     "line": "After you say your words, one tap puts them on a ready card look."
   },
-  "bizReferral": {
-    "name": "Friend offer for a business",
-    "line": "A business writes a friend offer; customers share codes and the owner gives rewards by hand."
-  },
-  "bizBuyers": {
-    "name": "Buyers of a business",
-    "line": "The buyers of the business's own shop orders, with the owner's note and tags."
-  },
-  "bizAutomation": {
-    "name": "Automatic Hush messages",
-    "line": "Hush messages sent by the owner's own rules when an order moves or a friend joins."
-  },
-  "placeClaimSms": {
-    "name": "Claim a place by SMS code",
-    "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."
-  }
+  "rajiEverywhere": {"name": "RAJI button on every page", "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."},
+  "vidFeedSound": {"name": "Feed videos keep your sound choice", "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."},
+  "bizReorder": {"name": "Runs low, with supplier", "line": "What runs low, next to the supplier who brings it, with a message the owner sends."},
+  "bizHealth": {"name": "Business health check", "line": "A plain check of what is filled in, what waits for an answer and what runs low."},
+  "bizSeasonTips": {"name": "Business tips by month", "line": "This month's tips for the season and festivals, written by staff."},
+  "bizCardKit": {"name": "Visiting card and QR", "line": "Visiting card details and a QR code to the business page, to share."},
+  "vidClip": {"name": "Clip a moment of a video and share it", "line": "Clip a moment of a video and share it. Off until the admin switches it on."},
+  "vidMuteCaps": {"name": "Subtitles turn on when the sound is off", "line": "Subtitles turn on when the sound is off. Off until the admin switches it on."},
+  "vidSpeedMemo": {"name": "Video speed kept for each channel", "line": "Remember the video speed for each channel. Off until the admin switches it on."},
+  "vidSameChannel": {"name": "Next: more from the same channel first", "line": "Next: more from the same channel first. Off until the admin switches it on."},
+  "vidDataSaver": {"name": "Smallest picture on mobile data", "line": "Smallest picture on mobile data. Off until the admin switches it on."},
+  "vidTrailer": {"name": "Channel trailer at the top of a profile", "line": "A channel trailer at the top of a profile. Off until the admin switches it on."},
+  "vidShortsLink": {"name": "A short video links to its full video", "line": "A short video links to its full video. Off until the admin switches it on."},
+  "vidShelf": {"name": "Offline shelf of videos kept for later", "line": "Offline shelf of videos kept for later. Off until the admin switches it on."},
+  "vidTogether": {"name": "Watch together from the video player", "line": "Watch together from the video player. Off until the admin switches it on."},
+  "lookReading": {"name": "Reading look", "line": "People can turn on roomier lines for long posts."},
+  "lookShare": {"name": "Share my look", "line": "People can copy a short code for their look settings and paste a friend's code."},
+  "seenSkip": {"name": "Skip posts I've seen", "line": "Each person may hide feed posts they already looked at; kept on their phone only."},
+  "bizReferral": {"name": "Friend offer for a business", "line": "A business writes a friend offer; customers share codes and the owner gives rewards by hand."},
+  "bizBuyers": {"name": "Buyers of a business", "line": "The buyers of the business's own shop orders, with the owner's note and tags."},
+  "bizAutomation": {"name": "Automatic Hush messages", "line": "Hush messages sent by the owner's own rules when an order moves or a friend joins."},
+  "placeClaimSms": {"name": "Claim a place by SMS code", "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."}
 }

@@ -364,3 +364,4 @@
 /admin/places/{pid}/visited
 /admin/travel/phrases/{state}
 /admin/sites/{sid}/hide
+/admin/trip-facts/{table}
