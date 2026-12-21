@@ -4555,5 +4555,6 @@
   "villageListing": {"name": "Small shops on the map", "line": "Small shops listed free on the map. Next phase.", "ready": false},
   "voicePost": {"name": "Speak to post", "line": "Speak and RAJI writes the caption on the phone. Next phase.", "ready": false},
   "walkUnlock": {"name": "Walk-and-unlock offers", "line": "Shop offers that open only on arrival at the shop. Next phase.", "ready": false},
-  "weatherAds": {"name": "Weather and time ads", "line": "An ad shows only in set weather or hours. Next phase.", "ready": false}
+  "weatherAds": {"name": "Weather and time ads", "line": "An ad shows only in set weather or hours. Next phase.", "ready": false},
+  "rajiPayHelp": {"name": "RAJI: help with payments", "line": "RAJI reads your order and, after you say yes, cancels, sends your UPI reference or reports a problem. It never pays."}
 }
