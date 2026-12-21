@@ -136,13 +136,11 @@ def get_revenue(days: int = Query(30, ge=1, le=366), fmt: str = Query("json", pa
                 a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     now = M.now_ms(); r = revenue(db, now - days * 86_400_000, now)
     if fmt == "json": return r
-    try:
-        from . import lead_plus; lead_plus.count_export(db, a, "lead_revenue")    # vl4: daily export limit + log
-    except (ImportError, AttributeError): pass
     from . import lead_billing as LB
     head = ["Source", "Leads", "Taken (₹)", "Refunded (₹)"]
     row = lambda k, v: [k, str(v["leads"]), f"{v['paise'] / 100:.2f}", f"{v['refunded'] / 100:.2f}"]
     rows = [row(k, v) for k, v in sorted(r["bySource"].items())] + [row("Form " + k, v) for k, v in sorted(r["byForm"].items())]
+    from . import lead_plus; lead_plus.count_export(db, a, "lead_revenue", len(rows), fmt)    # vl4: daily export limit + log
     audit(db, a.id, "leads.revenue_export", f"{fmt} {days}d {len(rows)} rows"); db.commit()
     if fmt == "csv":
         buf = io.StringIO(); csv.writer(buf).writerows([head] + [[("'" + c) if c[:1] in "=+-@" else c for c in x] for x in rows])
