@@ -1,7 +1,6 @@
-"""Pets, part 3 (owner 15 Dec preview of 38 screens; the gaps after pet_care): mood week, sound library, stickers with words, magic looks.
+"""Pets, part 3 (owner 15 Dec preview of 38 screens; the gaps after pet_care): sound library, stickers with words, magic looks.
 
 Switches, all OFF, all only while Pet Corner (and the part they extend) is on:
-  petMoodWeek   the last 7 days of feelings the owner confirmed (from pet_care moods), counted per day. Nothing new is stored.
   petSounds     sound library (home / wild) the admin fills with sound links; empty until the admin adds them. Playing a sound is the owner's tap.
   petStickers   word stickers per feeling ("Feed me!", "Nap time"); admin can add or replace the words.
   petMagic      the names of the photo looks the camera already has, picked for pets; the look itself runs on the phone (lensFx).
@@ -18,13 +17,13 @@ from .perms import perm
 from .security import audit, current_user
 from . import pet_care as PC
 
-for _k, _d in (("petMoodWeek", ["petMood"]), ("petSounds", []), ("petStickers", []), ("petMagic", [])):
+for _k, _d in (("petSounds", []), ("petStickers", []), ("petMagic", [])):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop10", "normal", _d)
 router = APIRouter(tags=["pets"])
-CFG = "petfun_admin"; DAY = 86_400_000
+CFG = "petfun_admin"
 STICKERS = {"happy": ["Best day ever", "So happy"], "playful": ["Play with me!", "Ball time"], "calm": ["Chill mode"], "love": ["Love you"],
             "sleepy": ["Nap time", "Do not disturb"], "hungry": ["Feed me!", "Snack please"], "sad": ["Miss you"], "afraid": ["Hold me"]}
-MAGIC = ["warm", "soft", "vivid", "mono", "cinematic", "dream"]
+MAGIC = ["warm", "sparkle", "festival", "vintage", "blush", "movie", "portraitblur"]   # keys of the camera lenses (Lens.tsx, lensFx.ts)
 
 def _on(db: Session, u: M.User, key: str) -> bool:
     return PC._feature(db, u, key)
@@ -34,20 +33,6 @@ def _need(db, u, key):
 
 def cfg(db: Session) -> dict:
     r = db.get(M.KV, ("config", CFG)); return dict((r.value if r else None) or {})
-
-def week(moods: list, now: int) -> list[dict]:
-    out = []
-    for i in range(6, -1, -1):
-        a = now - (i + 1) * DAY; b = now - i * DAY; c: dict = {}
-        for m in moods:
-            if a < int(m.get("at", 0)) <= b: c[m["mood"]] = c.get(m["mood"], 0) + 1
-        out.append({"day": 6 - i, "counts": c, "top": max(c, key=c.get) if c else None})
-    return out
-
-@router.get("/pets/fun/{pid}/week")
-def mood_week(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "petMoodWeek"); PC._own(db, u, pid)
-    return {"days": week(PC._moods(db, u, pid), M.now_ms())}
 
 @router.get("/pets/fun/sounds")
 def sounds(kind: str = "home", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -1833,7 +1833,7 @@ from . import rji_gateway; app.include_router(rji_gateway.router); from . import
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)
 from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic questions, fixed answers only when asked (OFF)
 from . import pet_care; app.include_router(pet_care.router)   # Pets, part 1: feelings, health signs, food, RAJI for pets (OFF)
-from . import pet_fun; app.include_router(pet_fun.router)   # Pets, part 3: mood week, sounds, stickers, magic looks (OFF)
+from . import pet_fun; app.include_router(pet_fun.router)   # Pets, part 3: sounds, stickers, magic looks (OFF)
 from . import rji_day; app.include_router(rji_day.router)   # My Day part "raji": the next hours and tomorrow from own reminders (OFF)
 from . import raji_save; app.include_router(raji_save.router)   # save a RAJI answer as PDF or Excel; ideas for a lead form's questions (both OFF)
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
