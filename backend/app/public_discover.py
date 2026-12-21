@@ -50,19 +50,48 @@ def _items(db: Session, ids: list[str], most: int = PAGE) -> list:
 def _poster(p: M.Post) -> str | None: return next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None)
 
 
+def _views(n: int) -> str: return f"{n / 1e7:.1f} crore views" if n >= 10_000_000 else f"{n / 1e5:.1f} lakh views" if n >= 100_000 else f"{n:,} views" if n != 1 else "1 view"      # Indian units
+
+
 def _cards(c: dict, items: list) -> str:
+    """Video cards (owner 21 Dec: a video-site layout in LoopVib's own look): picture, title, channel and real views."""
     out = []
     for p, u in items:
-        video = p.media_kind == "video"; img = _poster(p) if video else p.media_url
-        pic = f'<img src="{E(img)}" alt="{E((p.text or "Drop")[:80])}" loading="lazy" width="320" height="320">' if img else ""
-        out.append(f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">{pic}<p>{E((p.text or "")[:120])}</p><p class="muted">{E(u.name)} {E(u.handle)}{" (video)" if video else ""}</p></a>')
+        video = p.media_kind == "video"; img = _poster(p) if video else p.media_url; words = E((p.text or ("Video" if video else "Post"))[:110])
+        pic = f'<img src="{E(img)}" alt="{words}" loading="lazy">' if img else f'<span class="vs-noimg">{words[:40]}</span>'
+        face = E((u.name or "L")[:1].upper())
+        out.append(f'<a class="vs-card" href="{E(c["base"])}/p/{E(p.id)}"><span class="vs-thumb">{pic}{"<span class=vs-play aria-hidden=true>▶</span>" if video else ""}</span>'
+                   f'<span class="vs-meta"><span class="vs-av" aria-hidden="true">{face}</span><span><span class="vs-title">{words}</span>'
+                   f'<span class="vs-sub">{E(u.name)}{" ✓" if u.verified else ""}</span><span class="vs-sub">{_views(int(p.views or 0))}</span></span></span></a>')
     return "".join(out)
 
 
-def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str) -> HTMLResponse:
-    c = S.cfg(req)
-    nav = " ".join(f"<b>{n}</b>" if k == here else f'<a href="{E(c["base"])}/{k}">{n}</a>' for k, n in (("watch", "Watch"), ("trending", "Trending"), ("categories", "Categories"), ("communities", "Communities")))
-    return page(req, f"{title} on LoopVib", about, f"<h1>{E(title)}</h1><p>{nav}</p><p class='muted'>{E(about)}</p><div class='grid'>{cards or f'<p class=muted>{E(empty)}</p>'}</div>", path, index=False)
+VS_CSS = """.vs{display:grid;grid-template-columns:200px 1fr;gap:24px;max-width:1440px;margin:0 auto}.vs-side{position:sticky;top:12px;align-self:start;display:flex;flex-direction:column;gap:2px}
+.vs-side a,.vs-side b{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;text-decoration:none;color:inherit;font-weight:500}.vs-side b{background:rgba(27,42,122,.10);font-weight:700}
+.vs-side a:hover{background:rgba(127,127,127,.12)}.vs-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}.vs-chips a,.vs-chips b{flex:0 0 auto;padding:6px 14px;border-radius:999px;background:rgba(127,127,127,.14);text-decoration:none;color:inherit;font-size:14px;white-space:nowrap}
+.vs-chips b{background:#1B2A7A;color:#fff}.vs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px 16px}.vs-card{text-decoration:none;color:inherit;display:block}
+.vs-thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#111827}.vs-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.vs-noimg{display:flex;align-items:center;justify-content:center;height:100%;padding:12px;color:#fff;font-weight:600;text-align:center;background:linear-gradient(135deg,#1B2A7A,#C13CA8)}
+.vs-play{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;padding:3px 7px;border-radius:6px}
+.vs-meta{display:flex;gap:10px;margin-top:10px}.vs-av{flex:0 0 36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1B2A7A,#C13CA8);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
+.vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
+.vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
+@media (max-width:860px){.vs{grid-template-columns:1fr}.vs-side{position:static;flex-direction:row;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+@media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
+MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
+
+
+def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "") -> HTMLResponse:
+    """One layout for every discover page: menu on the left, topics on top, a grid of cards (owner 21 Dec, LoopVib's own look)."""
+    from urllib.parse import quote
+    c = S.cfg(req); b = E(c["base"])
+    side = "".join(f'<b aria-current="page"><span aria-hidden="true">{i}</span>{n}</b>' if k == here else f'<a href="{b}/{k}"><span aria-hidden="true">{i}</span>{n}</a>' for k, n, i in MENU)
+    chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
+    grid = cards or f'<p class="muted">{E(empty)}</p>'
+    body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section><div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
+            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section></div>')
+    return page(req, f"{title} on LoopVib", about, body, path, index=False)
 
 
 @router.get("/watch", response_class=HTMLResponse)
@@ -84,7 +113,7 @@ def trending(req: Request, db: Session = Depends(get_db)):
 def categories(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     from urllib.parse import quote
-    c = S.cfg(req); cards = "".join(f'<a class="card" href="{E(c["base"])}/c/{E(quote(n, safe=""))}"><b>{E(n)}</b></a>' for n in INTERESTS)   # the app's own list: what people type themselves is never a heading here
+    c = S.cfg(req); cards = "".join(f'<a class="vs-cat" href="{E(c["base"])}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)   # the app's own list: what people type themselves is never a heading here
     return _show(req, "categories", "/categories", "Categories", "Browse public Drops by interest.", cards, "")
 
 
@@ -93,7 +122,7 @@ def category(name: str, req: Request, db: Session = Depends(get_db)):
     if not discover_on(db) or name not in INTERESTS: return not_found(req)      # made-up names never reach the posts table or fill the cache
     from urllib.parse import quote
     ids = _ids(db, f"c:{name}", select(M.Post.id).where(M.Post.interest == name, *PUBLIC).order_by(M.Post.at.desc()))
-    return _show(req, "category", f"/c/{quote(name, safe='')}", name, f"Public Drops about {name}.", _cards(S.cfg(req), _items(db, ids)), "No public Drops here yet.")
+    return _show(req, "category", f"/c/{quote(name, safe='')}", name, f"Public Drops about {name}.", _cards(S.cfg(req), _items(db, ids)), "No public Drops here yet.", chip=name)
 
 
 @router.get("/communities", response_class=HTMLResponse)
@@ -101,7 +130,7 @@ def communities(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     rows = db.execute(select(M.Town, M.User).join(M.User, M.User.id == M.Town.owner_id).where(M.Town.open.is_(True), M.Town.approval.is_(False), M.Town.suspended.is_(False),
         S.chose_search()).order_by(M.Town.name, M.Town.id).limit(60)).all()
-    cards = "".join(f'<div class="card"><b>{E(t.name)}</b><p class="muted">{E((t.about or "")[:140])}</p></div>' for t, u in rows if S.indexable_user(u) and shown(u))
+    cards = "".join(f'<div class="vs-hood"><b>{E(t.name)}</b><p class="muted">{E((t.about or "")[:140])}</p></div>' for t, u in rows if S.indexable_user(u) and shown(u))
     return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the LoopVib app.", cards, "No open Hoods yet.")
 
 

@@ -472,38 +472,11 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
-PAGE_VIDEOS = 24
-
-@router.get("/videos", response_class=HTMLResponse)
-def videos(req: Request, before: int = Query(0, ge=0), tag: str = Query("", max_length=40), db: Session = Depends(get_db)):
-    """Glow on the web (owner 21 Dec via vibeloop1, features.glowWeb, OFF): the newest public Glow videos and photos in a grid, each opening its
-    own page (/p/{id}: the player with its sound button, the creator, more from them). Only creators who chose to be found by search engines are
-    shown (the same choice is how a creator stays out); never private, held, scheduled, suspended or leaving people, never Hush."""
-    from .realtime import feature
-    from .share_page import poster_of
-    if feature(db, None, "glowWeb") is not True: return not_found(req)
-    c = cfg(req); q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.media_url.is_not(None),  # noqa: E712
-                                            M.Post.media_kind.in_(("video", "photo", "image")), M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
-    if before: q = q.where(M.Post.at < before)
-    t = re.sub(r"[^\w-]", "", tag.lstrip("#"), flags=re.UNICODE)[:40]
-    if t:
-        from sqlalchemy import String as _S, cast
-        q = q.where(cast(M.Post.tags, _S).like('%"' + t.replace("_", "\\_") + '"%', escape="\\"))      # one topic: posts whose #tags have it
-    rows = db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE_VIDEOS * 2)).all()
-    people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
-    shown = [p for p in rows if indexable_user(people.get(p.author_id))][:PAGE_VIDEOS]
-    def one(p):
-        u = people[p.author_id]; pic = poster_of(p) if p.media_kind == "video" else p.media_url; words = E((p.text or ("Video" if p.media_kind == "video" else "Photo"))[:90])
-        return (f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(pic)}" alt="{words}" loading="lazy" width="320" height="400" style="width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px">' if pic else "")
-                + f'<p style="margin:6px 0 0"><b>{words}</b></p><p class="muted" style="margin:0">{E(u.name)}{" · video" if p.media_kind == "video" else ""}</p></a>')
-    more = f'<p><a class="cta" href="{E(c["base"])}/videos?before={shown[-1].at}{"&amp;tag=" + E(t) if t else ""}">More</a></p>' if len(shown) == PAGE_VIDEOS else ""
-    from collections import Counter
-    top = [k for k, _ in Counter(x for p in shown for x in (p.tags or []) if isinstance(x, str) and x).most_common(12)]
-    chips = "".join(f'<a class="card" style="padding:4px 12px;display:inline-block;margin:0 6px 6px 0" href="{E(c["base"])}/videos?tag={quote(x)}"{" aria-current=page" if x == t else ""}>#{E(x)}</a>' for x in top)
-    chips = (f'<a class="card" style="padding:4px 12px;display:inline-block;margin:0 6px 6px 0" href="{E(c["base"])}/videos">All</a>' if t else "") + chips
-    body = f"""<h1>Glow{(' · #' + E(t)) if t else ''}</h1><p class="muted">Public videos and photos from LoopVib creators. <a href="{E(c["base"])}/search">Search</a></p><nav aria-label="Topics">{chips}</nav>
-<div class="grid">{"".join(map(one, shown)) or '<p>No public videos yet.</p>'}</div>{more}{in_web_app(db, 'Feed', '', 'Like, comment or post')}"""
-    return page(req, f"Glow videos{(' · #' + t) if t else ''} · LoopVib", "Watch public Glow videos and photos from LoopVib creators.", body, "/videos", index=not before and not t)
+@router.get("/videos")
+def videos(req: Request):
+    """Glow on the web: the video list is the Watch page (public_discover.watch), never a second copy of it."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(cfg(req)["base"] + "/watch", status_code=301)
 
 
 def like_this(db: Session, c: dict, p: M.Post) -> str:
