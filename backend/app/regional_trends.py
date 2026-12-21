@@ -124,10 +124,13 @@ def curated(db: Session, tags: list[dict], state: str | None) -> list[dict]:
 
 @router.get("/trends/regional")
 def public_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), hours: int = Query(24, ge=1, le=168),
-                  city: str | None = Query(None, max_length=80), district: str | None = Query(None, max_length=90), lang: str | None = Query(None, pattern=r"^[a-zA-Z]{2,3}$"),
+                  city: str | None = Query(None, max_length=80), district: str | None = Query(None, max_length=90), lang: str | None = Query(None, pattern=r"^[a-zA-Z]{2,3}$"), scope: str | None = Query(None, pattern=r"^(city|district|lang)$"),
                   u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import section_on; section_on(db, u, "discover")      # search stays: it is its own route
     st = (state or u.state or "").upper() or None
+    if scope == "city": city = city or u.city or None
+    if scope == "district": district = district or ((u.profile or {}).get("district") if isinstance(u.profile, dict) else None)
+    if scope == "lang": lang = lang or ((u.settings or {}).get("lang") if isinstance(u.settings, dict) else None)
     local = {k: x for k, x in (("city", city), ("district", district), ("lang", lang)) if x}
     if local:
         from .realtime import feature
