@@ -538,6 +538,7 @@ KEPT = {
     "Joining a membership (routes_earn.py): open_tier asks gone_for about the creator before the order is made": ["POST /earn/memberships/join"],
     "LoopVib Passport and LoopVib's own invoice to a store, read by vibeloop4 (17 Dec): the passport here is the caller's own (somebody else's is /users/{id}/loop-passport, which asks gone_for and the blocks); the invoice names the store and LoopVib, for the store's own people": [
         "GET /me/loop-passport", "GET /me/loop-passport/file", "GET /shop/stores/{sid}/fee-papers/{month}"],
+    "Trusted contacts (trusted_contacts.py, vibeloop3, 22 Dec): the asks staff sent ME during someone's account recovery; the one handle shown is the account being recovered, named by staff, and an ask ends with that recovery": ["GET /me/vouch-asks"],
     "One's own special accounts (special_accounts.py, vibeloop2, 17 Dec; nobody else read it yet): the levels are names staff wrote; the one person named is the contact at LoopVib, left out when no longer staff, stopped or leaving (gone_for). The month is numbers only": [
         "GET /me/special"],
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
