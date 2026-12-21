@@ -27,3 +27,18 @@ def test_gifts_runs_when_on(client, riya, monkeypatch):
     cache.clear()
     r = client.post("/rji/life/gifts", json={"likes": ["books"], "budget": 50000}, headers=riya)
     assert r.status_code == 200, r.text; assert "gifts" in r.json()
+
+def test_family_roles(client, riya, admin, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app import rji_ai
+    monkeypatch.setitem(BASE["features"], "rajiFamily", True); monkeypatch.setitem(BASE["features"], "rji", True); monkeypatch.setattr(rji_ai, "on_for", lambda db, u: True); cache.clear()
+    me = client.get("/me", headers=riya).json()["id"]; ad = client.get("/me", headers=admin).json()["id"]
+    r = client.put("/rji/family", headers=riya, json={"members": [{"uid": ad, "role": "view"}]}); assert r.status_code == 200, r.text; assert r.json()["members"][ad] == {"role": "view", "ok": False}
+    assert client.get(f"/rji/family/{me}/items", headers=admin).status_code == 404          # not accepted yet
+    assert client.post(f"/rji/family/{me}/answer", headers=admin, json={"ok": True}).status_code == 200
+    assert client.get(f"/rji/family/{me}/items", headers=admin).json()["role"] == "view"
+    assert client.post(f"/rji/family/{me}/items", headers=admin, json={"text": "Milk"}).status_code == 403
+    assert client.post(f"/rji/family/{me}/items", headers=riya, json={"text": "Milk"}).json()["items"][0]["text"] == "Milk"
+    assert client.post(f"/rji/family/{me}/answer", headers=admin, json={"ok": False}).status_code == 200
+    assert client.get(f"/rji/family/{me}/items", headers=admin).status_code == 404

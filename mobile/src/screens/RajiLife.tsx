@@ -7,9 +7,12 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen } from '../components/UI';
 import { call } from '../lib/api';
 import { SpeakToSearch } from '../components/SpeakToSearch';
+import { useSession } from '../lib/api';
+import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
+import { fillFor, type Saved } from '../lib/formFill';
 
 const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
-const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue'] as const;
+const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue', 'rajiFamily', 'rajiFormFill'] as const;
 
 export function RajiLifeEntry({ navigation }: any) {
   const on = KEYS.map(k => useSwitch(k)).some(Boolean); // eslint-disable-line react-hooks/rules-of-hooks
@@ -17,9 +20,9 @@ export function RajiLifeEntry({ navigation }: any) {
 }
 
 export function RajiLife({ navigation }: any) {
-  const [e, p, g, r, c, bd] = KEYS.map(k => useSwitch(k)); // eslint-disable-line react-hooks/rules-of-hooks
+  const [e, p, g, r, c, bd, fm, ff] = KEYS.map(k => useSwitch(k)); // eslint-disable-line react-hooks/rules-of-hooks
   return <Screen><Header title={$t(K + 'title', 'RAJI for your day')} />
-    {e ? <Errands toTasks={() => navigation.navigate('RjiTasks')} /> : null}{p ? <Packer /> : null}{g ? <Gifts open={(id: string) => navigation.navigate('ShopProduct', { id })} /> : null}{r ? <Recap /> : null}{c ? <Coach /> : null}{bd ? <BillsDue /> : null}
+    {e ? <Errands toTasks={() => navigation.navigate('RjiTasks')} /> : null}{p ? <Packer /> : null}{g ? <Gifts open={(id: string) => navigation.navigate('ShopProduct', { id })} /> : null}{r ? <Recap /> : null}{c ? <Coach /> : null}{bd ? <BillsDue /> : null}{fm ? <Family /> : null}{ff ? <FormFill /> : null}
   </Screen>;
 }
 
@@ -92,4 +95,35 @@ function BillsDue() {
     {d.due.length ? d.due.map(x => <Row key={x.what} icon="calendar" title={x.what.replace(/\b\w/g, c => c.toUpperCase())} sub={$t(K + 'about', 'About {d}').replace('{d}', new Date(x.about).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} />)
       : <Text style={T.small}>{$t(K + 'bills_none', 'No monthly bill found in your payments yet.')}</Text>}
     <Text style={[T.tiny, { marginTop: S.sm }]}>{d.note}</Text></Card>;
+}
+
+function Family() {
+  const me = useSession(s => s.activeId); const [owner, setOwner] = useState<string | null>(null); const [inv, setInv] = useState<{ owner: string; role: string; ok: boolean }[]>([]);
+  const [d, setD] = useState<{ role: string; items: { id: string; text: string; done: boolean }[] } | null>(null); const [text, setText] = useState(''); const [uid, setUid] = useState('');
+  const load = (o: string) => { setOwner(o); call<any>('GET', `/rji/family/${o}/items`).then(setD).catch(() => setD(null)); };
+  React.useEffect(() => { if (me) load(me); call<any>('GET', '/rji/family/invites').then(r => setInv(r.families)).catch(() => {}); }, [me]);
+  const can = d?.role === 'owner' || d?.role === 'add';
+  return <Card style={gap}><Text style={T.h3}>{$t(K + 'family', 'Family list')}</Text>
+    {inv.length ? <View style={wrap}>{me ? <Chip label={$t(K + 'mine', 'My list')} active={owner === me} onPress={() => load(me)} /> : null}{inv.map(f => f.ok ? <Chip key={f.owner} label={$t(K + 'family_of', 'Family list')} active={owner === f.owner} onPress={() => load(f.owner)} />
+      : <Btn key={f.owner} small title={$t(K + 'join', 'Join a family list')} onPress={() => call('POST', `/rji/family/${f.owner}/answer`, { ok: true }).then(() => load(f.owner)).catch(() => {})} />)}</View> : null}
+    {d?.items.map(it => <Row key={it.id} icon={it.done ? 'check' : 'layers'} title={it.text} onPress={can ? () => call<any>('POST', `/rji/family/${owner}/items/${it.id}/done`).then(r => setD({ ...d, items: r.items })).catch(() => {}) : undefined} />)}
+    {can ? <><Field label={$t(K + 'add_item', 'Add to the list')} value={text} onChangeText={setText} /><Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!text.trim()} onPress={() => call<any>('POST', `/rji/family/${owner}/items`, { text }).then(r => { setD({ ...d!, items: r.items }); setText(''); }).catch(() => {})} /></> : null}
+    {owner && owner !== me ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'leave', 'Leave this list')} onPress={() => call('POST', `/rji/family/${owner}/answer`, { ok: false }).then(() => me && load(me)).catch(() => {})} /> : null}
+    {d?.role === 'owner' ? <><Field label={$t(K + 'member', 'Add a member (their LoopVib ID)')} value={uid} onChangeText={setUid} />
+      <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={$t(K + 'invite', 'Invite to add')} disabled={uid.trim().length < 3} onPress={() => call<any>('GET', `/rji/family/${me}/items`).then(r => call('PUT', '/rji/family', { members: [...Object.entries(r.members ?? {}).map(([k, m]: any) => ({ uid: k, role: m.role })), { uid: uid.trim(), role: 'add' }] })).then(() => setUid('')).catch(() => {})} /></> : null}
+  </Card>;
+}
+
+const FIELDS: [keyof Saved, string][] = [['name', 'Full name'], ['father', "Father's or husband's name"], ['dob', 'Date of birth'], ['phone', 'Mobile number'], ['email', 'Email'], ['address', 'Address'], ['pin', 'PIN code'], ['city', 'City'], ['state', 'State']];
+function FormFill() {
+  const saved = useMyDayList<Saved>('formfill', {}).value; const [edit, setEdit] = useState<Saved | null>(null); const [labels, setLabels] = useState(''); const [copied, setCopied] = useState('');
+  const out = fillFor(labels, saved);
+  const copy = (v: string) => { require('expo-clipboard').setStringAsync(v).then(() => setCopied(v)).catch(() => {}); };
+  return <Card style={gap}><Text style={T.h3}>{$t(K + 'form', 'Form filler')}</Text><Text style={T.small}>{$t(K + 'form_s', 'Your details stay on this phone. Paste the form\'s questions; tap an answer to copy it. Nothing is sent.')}</Text>
+    {edit ? <>{FIELDS.map(([k, l]) => <Field key={k} label={$t(K + 'f_' + k, l)} value={edit[k] ?? ''} onChangeText={v => setEdit({ ...edit, [k]: v })} />)}
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save on this phone')} onPress={() => saveMyDayList('formfill', edit).then(() => setEdit(null))} /></>
+      : <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'my_details', 'My details')} onPress={() => setEdit({ ...saved })} />}
+    <Field label={$t(K + 'questions', 'The form\'s questions')} value={labels} onChangeText={setLabels} multiline />
+    {out.map(o => <Row key={o.label} title={o.label} sub={o.value ?? $t(K + 'not_saved', 'Not in your details')} onPress={o.value ? () => copy(o.value!) : undefined} />)}
+    {copied ? <Text accessibilityLiveRegion="polite" style={T.tiny}>{$t(K + 'copied', 'Copied')}</Text> : null}</Card>;
 }

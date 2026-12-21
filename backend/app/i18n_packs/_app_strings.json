@@ -18525,5 +18525,20 @@
   "app.screens.PetCare.find": "Find",
   "app.screens.PetCare.list_mine": "List my pet",
   "app.screens.PetCare.unlist": "Remove my listing",
-  "app.screens.PetCare.none_city": "No pets listed in this city yet."
+  "app.screens.PetCare.none_city": "No pets listed in this city yet.",
+  "app.screens.RajiLife.family": "Family list",
+  "app.screens.RajiLife.mine": "My list",
+  "app.screens.RajiLife.family_of": "Family list",
+  "app.screens.RajiLife.join": "Join a family list",
+  "app.screens.RajiLife.add_item": "Add to the list",
+  "app.screens.RajiLife.leave": "Leave this list",
+  "app.screens.RajiLife.member": "Add a member (their LoopVib ID)",
+  "app.screens.RajiLife.invite": "Invite to add",
+  "app.screens.RajiLife.form": "Form filler",
+  "app.screens.RajiLife.form_s": "Your details stay on this phone. Paste the form's questions; tap an answer to copy it. Nothing is sent.",
+  "app.screens.RajiLife.save": "Save on this phone",
+  "app.screens.RajiLife.my_details": "My details",
+  "app.screens.RajiLife.questions": "The form's questions",
+  "app.screens.RajiLife.not_saved": "Not in your details",
+  "app.screens.RajiLife.copied": "Copied"
 }

@@ -4594,5 +4594,7 @@
   "myDayTimes": {"name": "Day times", "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."},
   "petPlaydates": {"name": "Pet playdates", "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."},
   "petAdoption": {"name": "Pet adoption board", "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."},
-  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."}
+  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
+  "rajiFamily": {"name": "RAJI family list", "line": "One shared family list; each member accepts and gets add or view. Off as shipped."},
+  "rajiFormFill": {"name": "Form filler", "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."}
 }
