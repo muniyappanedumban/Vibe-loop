@@ -35,7 +35,7 @@ import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
   dayOf } from './api';
 import { toXlsx, printPdf } from './exporters';
@@ -568,7 +568,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
           {!existing ? <Bundles pick={b => setD({ ...d, placements: b.placements, budget: String(b.price / 100), dailyCap: '', end: toIstInput(fromIstInput(d.start || toIstInput(Date.now() + 3600_000)) + b.days * 86_400_000) })} /> : null}
           {/* Hush placements are listed only when LoopVib has switched at least one on (approved Hush ad-free policy otherwise) */}
-          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
+          {(([['Glow', PLACEMENTS.map(p => [p, PLACE_LABEL[p] ?? p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by LoopVib'}</label>; })}

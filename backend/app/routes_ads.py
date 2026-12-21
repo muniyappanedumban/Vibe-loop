@@ -22,7 +22,7 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+def slot(place: Literal["feed", "explore", "search", "settings", "flicks", "blinks", "video_pre", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
          form: Literal["mobile", "tablet", "computer"] | None = None, near: str | None = Query(None, max_length=40),
          u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app_version: str = Header(default="")):
     if near and (np := db.get(M.Post, near)) is not None and np.audience == "public" and not np.hidden: db.info["slot_topic"] = (np.interest or "").lower() or None      # the post just before: "never next to" topics (ads_reach)

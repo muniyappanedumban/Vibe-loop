@@ -13,7 +13,7 @@ type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record
 export const LIMITS = [['maxPerUserDay', 'Ads one person sees in a day, all advertisers together', 0, 50], ['maxPerSession', 'Ads in one visit', 0, 20], ['minSpacing', 'Posts between two ads', 3, 50], ['maxBudgetRs', 'Largest budget of one campaign in rupees (0 = no limit)', 0, 10_000_000], ['minDays', 'Fewest days a campaign runs (0 = no limit)', 0, 90],
   ['defaultFreqCapPerDay', 'Times one person sees the same campaign in a day, unless the advertiser sets fewer', 1, 50]] as const;
 type LimitKey = typeof LIMITS[number][0];
-const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']] as const;
+const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks'], ['search', 'Search results'], ['video_pre', 'Before a video (skippable)']] as const;
 const HUSH = [['hush_inbox', 'Chat list'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
 
 export function AdsControls() {
