@@ -18296,5 +18296,6 @@
   "app.chat.NextParts.q_late": "Running late",
   "app.chat.NextParts.board": "Board",
   "app.chat.NextParts.board_title": "Draw together",
-  "app.chat.NextParts.close": "Close"
+  "app.chat.NextParts.close": "Close",
+  "app.chat.screens.Chats.new_account": "New account: first message from this person"
 }
