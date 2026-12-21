@@ -853,10 +853,48 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
     # country is not part of the key: _resolve_now answers every viewer as COUNTRY (India only), so "IN" and None were the same question asked twice
     k = ("resolved", user.id if user else None, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
     if m is not None and k in m: return m[k]
-    out = _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    out = _person_cached(db, user, k, lambda: _resolve_now(db, user, country, lang, slab, narrow, client, zone))
     if m is not None: m[k] = out
     return out
 
+
+
+# One person's resolved config, kept in this process for at most PERSON_TTL seconds (owner 21 Dec, speed; vibeloop1's yes 22 Dec).
+# A change is seen at once, never after the TTL: the key holds the config version, the person's own layer and row, and WRITE_GEN, a shared
+# counter raised after EVERY committed database write (rules, grants, regions, switches, ads, tax... anything), so no input can change unseen.
+# Only time-driven inputs (schedules, campaigns) may lag, by <= PERSON_TTL. Never shared across people (the id is in the key).
+# Off when CONFIG_CACHE_TTL_SEC is 0. Without Redis, another API process sees a write within PERSON_TTL (as the config cache already does).
+PERSON_TTL, _PERSON, _PERSON_MAX, WRITE_GEN = 5, {}, 20000, "cfg:wgen"
+
+def _person_cached(db: Session, user, k: tuple, compute):
+    from .config import CONFIG_CACHE_TTL_SEC
+    from .cache import cache
+    ttl = min(PERSON_TTL, CONFIG_CACHE_TTL_SEC)
+    if ttl <= 0: return compute()
+    import time
+    row = json.dumps({c.name: getattr(user, c.name, None) for c in user.__table__.columns if not c.name.startswith("last_") and c.name != "updated_at"}, sort_keys=True, default=str) if user else ""
+    full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row)
+    now = time.monotonic(); hit = _PERSON.get(full)
+    if hit and hit[0] > now: return hit[1]
+    out = compute()
+    if len(_PERSON) >= _PERSON_MAX: _PERSON.clear()
+    _PERSON[full] = (now + ttl, out); return out
+
+def _wrote(sess, ctx, inst=None):
+    if sess.new or sess.dirty or sess.deleted: sess.info["wgen"] = True
+
+def _committed(sess):
+    if sess.info.pop("wgen", None):
+        from .cache import cache
+        cache.incr(WRITE_GEN)
+
+from sqlalchemy import event as _ev
+from sqlalchemy.orm import Session as _S
+def _dml(st):      # writes that skip the unit of work (insert().on_conflict..., update(), delete() through db.execute)
+    if st.is_insert or st.is_update or st.is_delete: st.session.info["wgen"] = True
+
+_ev.listen(_S, "before_flush", _wrote); _ev.listen(_S, "do_orm_execute", _dml); _ev.listen(_S, "after_commit", _committed)
+_ev.listen(_S, "after_rollback", lambda sess: sess.info.pop("wgen", None))
 
 
 def _resolve_now(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
