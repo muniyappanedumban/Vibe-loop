@@ -81,6 +81,7 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
 
 # A record in the path -> whose it is. Order matters: the first that fits.
 RECORDS = (("/admin/bills/", "oid", lambda: (M.Order, "user_id")),      # a bill sent again: the buyer
+           ("/admin/home/skills/", "sid", lambda: (__import__("app.models_shop", fromlist=["ShopStore"]).ShopStore, "owner_id")),      # a helper's skills (more_parts.py): the helper
            ("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
            ("/admin/team/", "eid", lambda: (__import__("app.employees", fromlist=["Employee"]).Employee, "user_id")),
            ("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
