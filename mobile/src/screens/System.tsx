@@ -10,6 +10,7 @@ import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
 import { useFeature, useSwitch } from '../lib/config';
+import { LOOKS, pickLook, usePerPersonLook, useVideoLook } from '../lib/videoLook';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
@@ -164,6 +165,7 @@ function SeoCard() {
       <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
+      <VideosLookRow />
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
@@ -277,4 +279,12 @@ function OtherNotifs({ navigation }: any) {
   const hushOn = useConfig(c => (c.cfg.features as any).hushSettings !== false);
   if (!hushOn) return null;
   return <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.System.hush_notifications", "Hush notifications")} sub={$t("app.screens.System.hush_notifications_sub", "Previews, who wrote, quiet hours, pause")} onPress={() => navigation.navigate('HushNotifications')} /></Card>;
+}
+
+/** owner 21 Dec: each person picks their Videos page look, only when staff allow it (videoLooks + videoLook.perPerson) */
+function VideosLookRow() {
+  const on = usePerPersonLook(); const now = useVideoLook();
+  if (!on) return null;
+  return <Row icon="play" title={$t('app.screens.System.videos_look', 'Videos look')} sub={LOOKS.find(l => l.key === now?.key)?.name ?? ''}
+    right={<View style={{ flexDirection: 'row', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}</View>} />;
 }
