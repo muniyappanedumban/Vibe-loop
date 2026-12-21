@@ -635,6 +635,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         </Pressable> : null}
         {c.request ? (
           <CCard style={{ marginBottom: S.md, borderColor: CC.sun }}>
+            {!c.group && c.members?.[0]?.id ? <SpamLine peer={c.members[0].id} /> : null}
             <Text style={ct.h3}>{c.group ? $t('app.chat.screens.Chats.added_to_group', 'You were added to this group') : $t("app.chat.screens.Chats.request_gate", "Request Gate")}</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.group ? $t('app.chat.screens.Chats.stay_or_leave', 'Stay in it, or leave. Writing here also means you stay.') : c.title} {c.group ? null : $t("app.chat.screens.Chats.isn_t_your_friend_yet_they_can_t_see_if_", "isn't your friend yet. They can't see if you've read this.")}</Text>
             <View style={{ flexDirection: 'row', gap: S.sm }}>
               <CBtn small title={$t("app.chat.screens.Chats.accept", "Accept")} kind="ink" style={{ flex: 1 }} onPress={() => run(() => chat.patchConv(id, { accept: true }), 'Accepted')} />
@@ -1357,4 +1358,12 @@ function TranslateChat({ convId, locked }: { convId: string; locked: boolean }) 
 function PartyCodeRow({ navigation }: any) {
   const join = useFeature('partyJoin'), inv = useFeature('partyInvite');
   return join || inv ? <CRow icon="friends" title={$t('app.chat.screens.Chats.party_code', 'Join a party')} sub={$t('app.chat.screens.Chats.party_code_sub', 'With a code or an invite')} onPress={() => navigation.navigate('PartyJoin')} /> : null;
+}
+
+/** "Likely spam" on a message request (RAJI Shield, next phase, OFF): the reasons come from LoopVib's own counts; Block and report is the button below. */
+function SpamLine({ peer }: { peer: string }) {
+  const [v, setV] = useState<{ likelySpam: boolean; why: string[] } | null>(null);
+  useEffect(() => { call<{ likelySpam: boolean; why: string[] }>('GET', `/rji/shield/sender/${peer}`).then(setV).catch(() => setV(null)); }, [peer]);
+  if (!v?.likelySpam) return null;
+  return <Text accessibilityLiveRegion="polite" style={[ct.small, { color: CC.ink, fontWeight: '700', marginTop: S.xs }]}>{$t('app.chat.screens.Chats.likely_spam', 'Likely spam')}: {v.why.join(', ')}</Text>;
 }
