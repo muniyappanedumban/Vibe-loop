@@ -1,0 +1,120 @@
+"""Payment ways per kind (owner 21 Dec, "admin control button based"): gateway (today), the company's own UPI ID, or the seller's own UPI ID.
+Switches, all OFF: payDirectUpi (the company's UPI ID), paySellerUpi (the seller's). Each also on/off per person (config layers).
+Mode per kind: KV money/modes {kind: "gateway"|"direct"|"seller"}; anything not set, or a mode whose switch is off, is the gateway.
+
+Company UPI (mode "direct"): the order is saved with provider "upi_direct" and no gateway is called. The phone gets a upi:// link and the
+same text for a QR, with the company UPI ID the admin typed (money/direct; never filled in here). The payer types the 12-digit UTR from
+their UPI app; staff with finance rights compare it with the bank statement and mark it paid or turned down. Only that staff check pays
+the order, through routes_money.mark_paid, so the receipt, notices and books are the same as for a gateway. LoopVib never asks for a PIN.
+
+  GET/PUT /admin/money/pay-modes          {modes: {kind: mode}, direct: {upiId, payee}}   finance (PUT: finance write, audited)
+  POST    /me/orders/{oid}/utr            {utr}            the payer's reference, once per order (409 after)
+  GET     /admin/money/utr-checks?state=  waiting | paid | refused
+  POST    /admin/money/utr-checks/{oid}   {ok, note}       finance write; a UTR used on another order is refused"""
+import re
+from urllib.parse import urlencode
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .kvutil import kv_put, kv_lock
+from .perms import perm
+from .security import current_user, audit
+
+router = APIRouter(tags=["money"])
+PROVIDER, NS = "upi_direct", "utr_check"
+MODES = ("gateway", "direct", "seller")
+for _f in ("payDirectUpi", "paySellerUpi"): BASE["features"].setdefault(_f, False); META.setdefault(_f, ("money", "vibeloop5", "money", []))
+VPA = re.compile(r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$"); UTR = re.compile(r"^[0-9]{12}$")
+
+def _kv(db: Session, key: str) -> dict:
+    r = db.get(M.KV, ("money", key)); return dict(r.value or {}) if r else {}
+
+def mode(db: Session, u: M.User | None, kind: str) -> str:
+    """The way this kind is paid for this person now; the gateway unless the admin chose another way AND its switch is on for them."""
+    from .realtime import feature
+    m = _kv(db, "modes").get(kind, "gateway")
+    if m == "direct" and feature(db, u, "payDirectUpi") is True and _kv(db, "direct").get("upiId"): return "direct"
+    if m == "seller" and feature(db, u, "paySellerUpi") is True: return "seller"
+    return "gateway"
+
+def intent(db: Session, o: M.Order) -> dict:
+    d = _kv(db, "direct"); q = urlencode({"pa": d["upiId"], "pn": (d.get("payee") or "LoopVib")[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})
+    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
+
+def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, note: str, on_created=None) -> dict | None:
+    """Called by routes_money.create_order after its checks (pauses, rupees, amount, shown). None: go on with the gateway."""
+    if mode(db, u, kind) != "direct": return None
+    o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount, M.Order.provider == PROVIDER, M.Order.status == "created").limit(1))
+    if not o:      # one open order for the same thing: a second tap can't make two
+        o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=PROVIDER, test_mode=False, note=note[:200], status="created")
+        db.add(o); db.flush()
+        if on_created: on_created(o)
+        audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via company UPI")
+    db.commit()
+    return {"orderId": o.id, "status": o.status, "payUrl": None, "sandbox": False, "testMode": False, "direct": intent(db, o),
+            "message": "Pay with your UPI app, then type the UTR. Your order is confirmed after our team checks the payment."}
+
+class UtrIn(BaseModel): utr: str = Field(min_length=12, max_length=12)
+
+@router.post("/me/orders/{oid}/utr")
+def give_utr(oid: str, b: UtrIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_my_orders import own
+    if not UTR.match(b.utr): raise HTTPException(422, "A UTR is 12 digits")
+    o = own(db, u, oid)
+    if o.provider != PROVIDER: raise HTTPException(404, "Not found")
+    if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "This payment can't take a UTR now"})
+    r = kv_lock(db, NS, oid, {})
+    if (r.value or {}).get("utr"): raise HTTPException(409, {"code": "sent", "message": "A UTR was sent for this payment already; our team is checking it"})
+    r.value = {"utr": b.utr, "uid": u.id, "amount": o.amount, "kind": o.kind, "state": "waiting", "at": M.now_ms()}
+    audit(db, u.handle, "pay.utr", f"{oid}"); db.commit(); return {"ok": True, "state": "waiting"}
+
+class ModesIn(BaseModel):
+    modes: dict[str, str] = {}; upiId: str | None = Field(None, max_length=256); payee: str | None = Field(None, max_length=50); reason: str = Field(min_length=5, max_length=300)
+
+@router.get("/admin/money/pay-modes")
+def get_modes(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    from .money_pauses import NAMES
+    m = _kv(db, "modes"); d = _kv(db, "direct")
+    return {"kinds": [{"kind": k, "name": n, "mode": m.get(k, "gateway")} for k, n in NAMES.items()], "modes": MODES,
+            "direct": {"upiId": d.get("upiId") or "", "payee": d.get("payee") or "", "needs": None if d.get("upiId") else "Type the company UPI ID first"},
+            "switches": {"direct": "payDirectUpi", "seller": "paySellerUpi"}}
+
+@router.put("/admin/money/pay-modes")
+def put_modes(b: ModesIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    from .money_pauses import NAMES
+    bad = [k for k, v in b.modes.items() if k not in NAMES or v not in MODES]
+    if bad: raise HTTPException(422, f"Unknown kind or way: {', '.join(bad)[:200]}")
+    if b.upiId is not None and b.upiId and not VPA.match(b.upiId): raise HTTPException(422, "That isn't a UPI ID (name@bank)")
+    m = {**_kv(db, "modes"), **b.modes}; kv_put(db, "money", "modes", m)
+    if b.upiId is not None or b.payee is not None:
+        d = _kv(db, "direct"); d.update({k: v for k, v in (("upiId", b.upiId), ("payee", b.payee)) if v is not None}); kv_put(db, "money", "direct", d)
+    audit(db, a.handle, "pay.modes", f"{b.modes} upi={'set' if b.upiId else 'same'}: {b.reason}"[:300]); db.commit(); return get_modes(a, db)
+
+@router.get("/admin/money/utr-checks")
+def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).limit(2000)).all()
+    out = [{"orderId": r.key, **(r.value or {})} for r in rows if (r.value or {}).get("state") == state]
+    return {"items": sorted(out, key=lambda x: x.get("at") or 0)[:500]}
+
+class CheckIn(BaseModel): ok: bool; note: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/money/utr-checks/{oid}")
+def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    from .routes_money import mark_paid
+    r = kv_lock(db, NS, oid, {}); v = dict(r.value or {})
+    if not v.get("utr"): raise HTTPException(404, "Not found")
+    if v.get("state") != "waiting": raise HTTPException(409, {"code": "done", "message": f"Already {v.get('state')}"})
+    if b.ok and any((x.value or {}).get("utr") == v["utr"] and (x.value or {}).get("state") == "paid" for x in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key != oid))):
+        raise HTTPException(409, {"code": "utr_used", "message": "This UTR already paid another order"})
+    if b.ok:
+        o = mark_paid(db, oid, PROVIDER, v.get("amount"))
+        if not o or o.status != "paid": raise HTTPException(409, {"code": "not_paid", "message": "The order could not be marked paid"})
+    else:
+        db.add(M.Notice(user_id=v["uid"], kind="payment", title="We couldn't find your payment", body="Check the UTR in your UPI app and write to support.", route="MyReceipts"))
+    v.update(state="paid" if b.ok else "refused", by=a.handle, note=b.note, done=M.now_ms()); r.value = v
+    audit(db, a.handle, "pay.utr_check", f"{oid} {'paid' if b.ok else 'refused'}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": v["state"]}

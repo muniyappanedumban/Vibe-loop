@@ -354,3 +354,4 @@
 /admin/risk/flags/{fid}/notes
 /admin/risk/flags/{fid}/release
 /admin/risk/flags/{fid}/take
+/admin/money/utr-checks/{oid}
