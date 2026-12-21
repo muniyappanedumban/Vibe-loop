@@ -83,7 +83,7 @@ export const APP_SCREENS: string[] = [
   'ShopStorePage', 'ShopStorePapers', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock',
   'ShopStores', 'ShopTrack', 'ShopVehicles', 'ShopVisit', 'ShopVisits', 'ShopWishes', 'ShoutoutSwap', 'SignIn', 'SilentCheck',
   'SimilarCreators', 'SkillSwapBoard', 'SlowMagic', 'SnapView', 'SoundSettings', 'MyButtons', 'Spaces', 'Sparks', 'SpeakUp', 'SpecialAccounts',
-  'SpokenSearch', 'Spotlight', 'SpotlightWall', 'Starred', 'Stash', 'StateLeague', 'StatusCompose', 'StatusView', 'StayFind', 'StickerStore',
+  'SpokenSearch', 'Spotlight', 'SpotlightWall', 'Sites', 'Starred', 'Stash', 'StateLeague', 'StatusCompose', 'StatusView', 'StayFind', 'StickerStore',
   'StoryMaker', 'StreakGarden', 'StudioEditor', 'StudioFx', 'StudioHub', 'StudioTemplates', 'StudioTools', 'StudyCards', 'StudyNoteView',
   'StudyNotesExchange', 'StudySprint', 'Subscription', 'SunriseNotes', 'SupportTicket', 'SupporterInvite', 'SwipeSplit', 'Tasks',
   'ThankYouStories', 'ThoughtChain', 'ThrowbackThursday', 'TimeBox', 'TimeLockPolls', 'TimeZoneBoard', 'Timers', 'Today', 'TongueSwap',

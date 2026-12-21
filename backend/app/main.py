@@ -1565,7 +1565,10 @@ from . import profile_song; app.include_router(profile_song.router)  # audit A/P
 from . import profile_theme; app.include_router(profile_theme.router)  # audit A/P2 profile looks (OFF)
 from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
-from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
+from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)
+from . import site_extras; app.include_router(site_extras.router); app.include_router(site_extras.site)
+from . import sites as _sites; app.include_router(_sites.router); app.include_router(_sites.site)
+from . import sites_manager as _sm; app.include_router(_sm.router); app.include_router(_sm.site)  # vl9 21 Dec: website ideas, each OFF  # public website (SEO/GEO) under /_site + /me/seo
 from . import web_views; app.include_router(web_views.router)  # web opens of a Drop, for its author (features.publicSite.views, OFF)
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link

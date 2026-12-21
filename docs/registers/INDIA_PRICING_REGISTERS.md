@@ -185,6 +185,11 @@ historical (V2 reference lines — never sold). "unset" = no amount; it can't go
 | `trust.trustcheck.national` | trust | Trustcheck, national | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `trust.trustcheck.seva` | trust | Trustcheck, seva | unset | proposed | trust | buyer | seal_or_check | check_refunded_if_not_approved | no |
 | `stickers.sticker_pack` | stickers | Sticker pack | 0 | proposed | sticker_pack | buyer | sticker_pack | refund_if_not_delivered | no |
+| `sites.site_download_pdf` | sites | Site download PDF | 0 | approved (OFF until the admin sets a price) | site_download | buyer | one_site_file | refund_if_not_delivered | no |
+| `sites.site_download_word` | sites | Site download Word | 0 | approved (OFF until the admin sets a price) | site_download | buyer | one_site_file | refund_if_not_delivered | no |
+| `sites.site_download_png` | sites | Site download PNG | 0 | approved (OFF until the admin sets a price) | site_download | buyer | one_site_file | refund_if_not_delivered | no |
+| `sites.site_download_jpg` | sites | Site download JPG | 0 | approved (OFF until the admin sets a price) | site_download | buyer | one_site_file | refund_if_not_delivered | no |
+| `sites.full_website_download` | sites | Full website download | 0 | approved (OFF until the admin sets a price) | site_download | buyer | one_site_file | refund_if_not_delivered | no |
 | `magic.extra_edit_a` | magic | Extra edit A | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
 | `magic.extra_edit_b` | magic | Extra edit B | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |
 | `magic.extra_edit_c` | magic | Extra edit C | 0 (no amount set) | approved | service | buyer | one_edit | not_charged_if_failed | no |

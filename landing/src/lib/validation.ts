@@ -19,6 +19,7 @@ export const TOPICS = [
   { value: 'advertising', label: 'Advertising' },
   { value: 'safety', label: 'Safety or privacy concern' },
   { value: 'press', label: 'Press' },
+  { value: 'partners', label: 'Partnership' },
   { value: 'other', label: 'Something else' },
 ] as const;
 export type Topic = (typeof TOPICS)[number]['value'];

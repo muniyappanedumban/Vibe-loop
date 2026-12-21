@@ -152,7 +152,7 @@ const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech'
 /** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
 export function BusinessCampaignNew(p: any) { return <NeedsAdsPlan navigation={p.navigation}><CampaignNew {...p} /></NeedsAdsPlan>; }
 function CampaignNew(p: any) {
-  const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
+  const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind || p.route?.params?.url);
   if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
   return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} start={p.route?.params?.easy} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
 }
@@ -174,7 +174,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const bundlesOn = useSwitch('adBundles'); const bundles = useLoad<{ items: AdBundle[] }>(bundlesOn ? '/business/ad-bundles' : null);      // staff's ready choices: places, days and one price
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
-  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
+  const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState<string>(typeof pre.url === 'string' ? pre.url : ''); const [look, setLook] = useState<Look | null>(null), tray = useMediaTray(look === 'carousel' ? 10 : look === 'blink' ? o?.storyPages ?? 1 : 1);
   // R153: 'Customer enquiries' (a message or a form) and where the ad runs. Both OFF until an admin switches them on.
   const forms = useConfig(x => (x.cfg.features as any).adLeadForm === true), asks = useConfig(x => (x.cfg.features as any).adEnquiries === true) && !(acct.d?.policy?.goalsOff ?? []).includes('leads'), placed = useConfig(x => (x.cfg.features as any).adArea === true);
   const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';

@@ -15,6 +15,7 @@ import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { Download } from './pages/Download';
 import { ProductDetail, ProductsIndex } from './pages/Products';
+import { Accessibility, Compare, Partners, Press, Status } from './pages/More';
 
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
 function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
@@ -42,6 +43,11 @@ export function AppRoutes() {
         <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
         <Route path="help" element={<Help />} />
         <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
+        <Route path="compare" element={<Compare />} />
+        <Route path="press" element={<Press />} />
+        <Route path="status" element={<Status />} />
+        <Route path="accessibility" element={<Accessibility />} />
+        <Route path="partners" element={<Partners />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
