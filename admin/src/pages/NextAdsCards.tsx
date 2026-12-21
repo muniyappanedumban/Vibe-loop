@@ -107,7 +107,7 @@ export function MarketingCard({ can }: { can: boolean }) {
   const save = async (k: string, field: 'cities' | 'plans' | 'placements' | 'cap' | 'fee', v: string) => {
     const reason = await noted(`Why change ${field} of ${k}? (5 letters or more)`); if (reason === null) return;
     const matrix = { ...m.matrix }, caps = { ...m.caps }, fees = { ...m.fees };
-    if (field === 'cap') caps[k] = Math.round(Number(v) * 100); else if (field === 'fee') fees[k] = Math.round(Number(v)); else matrix[k] = { cities: [], plans: [], placements: [], ...matrix[k], [field]: list(v) };
+    if (field === 'cap') caps[k] = Math.round(Number(v) * 100); else if (field === 'fee') fees[k] = Math.round(Number(v)); else matrix[k] = Object.assign({ cities: [], plans: [], placements: [] }, matrix[k], { [field]: list(v) });
     try { await api('/admin/marketing', { method: 'PUT', body: { matrix, caps, fees, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Performance marketing"><p className="muted small">Empty = everywhere. Caps in rupees; fees in basis points (100 = 1%). Numbers shown to businesses come from stored events only.</p>
     <div className="scroll"><table className="tbl"><thead><tr><th>Part</th><th>Switch</th><th>Cities (districts)</th><th>Plans</th><th>Placements</th><th>Cap ₹</th><th>Fee bps</th></tr></thead><tbody>

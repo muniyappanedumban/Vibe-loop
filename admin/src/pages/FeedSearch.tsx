@@ -96,6 +96,7 @@ export function FeedSearch() {
 
 /** Owner 21 Dec: each surface may rank by its own weights (features.rankingProfiles; off = every surface uses the weights above) */
 function Profiles({ c, module, note, done }: { c: Cfg; module: string; note: string; done: () => void }) {
+  const { Card } = KIT;
   const SURF = ['feed', 'flicks', 'search', 'business', 'jobs'] as const; const [sf, setSf] = useState<string>('search');
   const all = ((c as any).profiles ?? {}) as Record<string, Record<string, number>>; const [p, setP] = useState<Record<string, number>>({}); const [msg, setMsg] = useState('');
   const cur = { ...(all[sf] ?? {}), ...p };

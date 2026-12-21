@@ -7,7 +7,7 @@ import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
-import { Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
@@ -3205,7 +3205,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
   return <div className="tabs">{opts.map(([k, l]) => <button key={k} className={v === k ? 'on' : ''} onClick={() => set(k)}>{l}</button>)}</div>;
 }
 
-const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add yours as a new line
   appfamily: AppFamily,
   blueprint: Blueprint,
   abuse: Abuse,
