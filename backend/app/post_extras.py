@@ -17,7 +17,7 @@ from .security import current_user
 
 router = APIRouter(tags=["post-extras"])
 NS = "postx"; PARTS = ("captionLangs", "beforeAfter", "festivalFrame")
-for _k in PARTS + ("lookIcons", "lookCorners", "lookColourSafe", "lookReading", "lookShare"): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+for _k in PARTS + ("lookIcons", "lookCorners", "lookColourSafe", "lookReading", "lookShare", "seenSkip"): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
 LANGS = {"en", "hi", "ta", "te", "kn", "ml", "mr", "bn", "gu", "pa", "or", "ur", "as"}
 
 def _on(db: Session, u: M.User, k: str) -> bool:

@@ -1664,6 +1664,10 @@
     "name": "Share my look",
     "line": "People can copy a short code for their look settings and paste a friend's code."
   },
+  "seenSkip": {
+    "name": "Skip posts I've seen",
+    "line": "Each person may hide feed posts they already looked at; kept on their phone only."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."

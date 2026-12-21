@@ -10,6 +10,7 @@ import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
 import { useFeature, useSwitch } from '../lib/config';
+import { setSeenSkip, useSeenSkip } from '../lib/views';
 import { LOOKS, pickLook, usePerPersonLook, useVideoLook, FONTS, pickFont, usePerPersonFont, useVideoFont } from '../lib/videoLook';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
@@ -166,6 +167,7 @@ function SeoCard() {
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       <VideosLookRow />
+      <SeenSkipRow />
       <VideosFontRow />
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
@@ -289,6 +291,12 @@ function VideosFontRow() {
   if (!on) return null;
   return <Row icon="text" title={$t('app.screens.System.videos_font', 'Videos font')} sub={fam ?? ''}
     right={<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{FONTS.map(f => <Btn key={f.key || 'phone'} small kind="ghost" title={f.name} onPress={() => pickFont(f.key)} />)}</ScrollView>} />;
+}
+/** owner 21 Dec ideas: each person may hide feed posts they've already seen, when staff turn seenSkip on */
+function SeenSkipRow() {
+  const on = useSwitch('seenSkip'); const v = useSeenSkip();
+  if (!on) return null;
+  return <Row icon="eye" title={$t('app.screens.System.seen_skip', "Skip posts I've seen")} sub={$t('app.screens.System.seen_skip_sub', 'Your feed leaves out posts you looked at before')} right={<Toggle label={$t('app.screens.System.seen_skip', "Skip posts I've seen")} value={v} onChange={setSeenSkip} />} />;
 }
 function VideosLookRow() {
   const on = usePerPersonLook(); const now = useVideoLook();
