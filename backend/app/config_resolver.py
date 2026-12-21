@@ -848,12 +848,15 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
     is kept for that request only, and forgotten at any write (reqcache). Unsaved changes are never answered from it."""
     from .reqcache import memo
     m = memo()
-    if m is None or db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
     from .feature_registry import CLIENT
-    k = ("resolved", user.id if user else None, country, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
-    if k not in m:
-        out = _resolve_now(db, user, country, lang, slab, narrow, client, zone); m[k] = out; return out
-    return m[k]
+    # country is not part of the key: _resolve_now answers every viewer as COUNTRY (India only), so "IN" and None were the same question asked twice
+    k = ("resolved", user.id if user else None, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
+    if m is not None and k in m: return m[k]
+    out = _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    if m is not None: m[k] = out
+    return out
+
 
 
 def _resolve_now(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
