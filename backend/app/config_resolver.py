@@ -214,6 +214,8 @@ BASE["features"]["vibeQuest"] = False  # R167.11 VibeQuest: missions (tab vibelo
 BASE["features"]["vibeSphere"] = False  # R167.2 (vibeloop8): one page over what exists (Orbit, my Hoods, places with activity); counts only
 BASE["features"]["vibeBridge"] = False  # R167.19 (vibeloop8): one hub of opportunities over what exists; counts for leads
 BASE["features"]["worldWindow"] = False  # L484 (vibeloop4): Discover shows what another state the person picks is watching (public posts, k-anonymous counts)
+from .next_phase import NEW_KEYS as _NP_KEYS   # next phase (owner 21 Dec): 45 new switches, all OFF, next release only
+for _k in _NP_KEYS: BASE["features"].setdefault(_k, False)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates
 BASE["features"]["starUnstar"] = False  # R72 (vibeloop4): an Unstar button in the Star Box; the row fades out (hush.r72_hush_chats_unstar_fade)
 BASE["features"]["callMissedLabel"] = False  # R72 (vibeloop4): a MISSED label on missed incoming calls in the Ring Log (hush.r72_hush_calls_missed_call_tint)
