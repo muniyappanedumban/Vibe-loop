@@ -174,7 +174,8 @@ def spam_signals(db: Session, sender: M.User, to: M.User) -> dict:
     if reports: score += min(3, reports); why.append(f"{reports} open report(s)")
     if days < 7 and score: score += 1; why.append(f"account {days} days old")
     if are_friends(db, sender.id, to.id): score = max(0, score - 2)
-    return {"likelySpam": score >= 3, "score": score, "why": why}
+    new = days < 7 and not are_friends(db, sender.id, to.id)   # vl6 idea 49: the "New account" tag, shown even when nothing else looks wrong
+    return {"likelySpam": score >= 3, "score": score, "why": why, "newAccount": new}
 
 
 def caller_summary(db: Session, caller: M.User, callee: M.User) -> dict | None:

@@ -128,3 +128,38 @@ def test_site_ad_only_when_the_admin_ticks_site(client):
         from app.promo_settings import live
         assert ("Our festival" in out and 'rel="sponsored noopener"' in out) if live(db) else out == ""
         db.delete(a); db.commit()
+
+
+def test_video_site_parts(client, admin):
+    """vl9 21 Dec: Flicks shelf on Watch, next screenful by scrolling, channel tabs, search filters; all only while the pages are on."""
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    w = client.get("/_site/watch").text
+    assert "vs-shelf" in w and "Public Flick for Watch" in w and "vs-more" in w
+    more = client.get("/_site/watch?page=1&part=1")
+    assert more.status_code == 200 and "<html" not in more.text.lower()
+    with SessionLocal() as db: h = db.get(M.User, "usr_riya").handle.lstrip("@")
+    ch = client.get(f"/_site/@{h}?tab=flicks").text
+    assert 'class="vs-tabs"' in ch and "Public Flick for Watch" in ch and "Circle-only Flick" not in ch
+    assert "Public Flick" not in client.get(f"/_site/@{h}?tab=about").text.split("vs-grid")[1]
+    s = client.get("/_site/search?q=Public%20Flick&type=videos").text
+    assert "Public Flick for Watch" in s and 'aria-current="page">Videos' in s
+    assert "Public Flick for Watch" not in client.get("/_site/search?q=Public%20Flick&type=people").text
+    pid = seed(); v = client.get(f"/_site/p/{pid}").text
+    assert "vs-watch" in v and "Up next" in v
+    f = client.get("/_site/flicks").text
+    assert "fl-one" in f and "Public Flick for Watch" in f and "Circle-only Flick" not in f
+    with SessionLocal() as db:
+        db.add_all([M.Comment(post_id=pid, by="usr_riya", text="Lovely public words"), M.Comment(post_id=pid, by="usr_riya", text="Held words", held=True)]); db.commit()
+    v = client.get(f"/_site/p/{pid}").text
+    assert "Lovely public words" in v and "Held words" not in v and "ago" in v
+    put(client, admin, **{"publicSite.discover": False})
+    assert "vs-tabs" not in client.get(f"/_site/@{h}").text
+    assert "vs-watch" not in client.get(f"/_site/p/{pid}").text
+
+
+def test_you_links_and_card_video(client, admin):
+    """vl9 21 Dec: the signed-in parts are links to the web app or app page (no second copy); cards carry the video for the length badge and preview."""
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    w = client.get("/_site/watch").text
+    for n in ("Subscriptions", "History", "Playlists", "Watch later", "Upload", "Notifications"): assert f"</span>{n}</a>" in w, n
+    assert 'data-v="/media/x.mp4"' in w and "vs-len" in w
