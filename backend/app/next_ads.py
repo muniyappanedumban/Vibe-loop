@@ -103,7 +103,7 @@ class OwnIn(BaseModel):
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
+    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
 
 
 @router.put("/business/campaigns/{cid}/next")
