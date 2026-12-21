@@ -1,5 +1,6 @@
 import { vfs, vsp } from '../theme/tokens';
 import { ProfileMore } from '../components/ProfilePostMore';
+import { ChannelTrailer } from '../components/VideoMore';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { MomentArt } from '../components/MomentArt';
 import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
@@ -324,6 +325,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {online() && !srv?.locked ? <CreatorShelf creatorId={id} show={show} navigation={navigation} /> : null}
       <CreatorCards handle={c?.handle} navigation={navigation} />
       </> : null}
+      {c?.handle ? <ChannelTrailer handle={c.handle} /> : null}
       {c?.handle ? <ProfileMore handle={c.handle} show={show} /> : null}
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}

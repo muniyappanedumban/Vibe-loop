@@ -27,6 +27,7 @@ def test_parts(client, riya, admin, monkeypatch):
     assert client.put("/me/videos/prefs", headers=admin, json={"channel": "usr_riya", "speed": 1.5, "dataSaver": True}).status_code == 200
     assert client.put("/me/videos/prefs", headers=admin, json={"channel": "usr_riya", "speed": 9}).status_code == 422
     assert client.put("/posts/vm_a/long", headers=admin, json={"longId": "vm_b"}).status_code == 404      # not theirs
+    assert {x["id"] for x in client.get("/me/videos/mine", headers=riya).json()["items"]} >= {"vm_a", "vm_b"}
     assert client.put("/posts/vm_a/long", headers=riya, json={"longId": "vm_b"}).status_code == 200
     m = client.get("/posts/vm_a/video-more", headers=admin).json()
     assert m["speed"] == 1.5 and m["dataSaver"] is True and m["long"]["id"] == "vm_b" and any(x["id"] == "vm_b" for x in m["sameChannel"])

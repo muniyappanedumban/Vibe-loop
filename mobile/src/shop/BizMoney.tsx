@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { Btn, Card, Row, Section } from '../components/UI';
+import { RajiHelpRow } from '../components/RajiHelpRow';
 import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
@@ -46,6 +47,7 @@ export function StoreOwnerMoney({ id, show }: { id: string; show: (m: string, k?
       <Text style={[T.small, gap]}>{gs.v.note}</Text>
       <Btn small kind="ghost" title={$t(K + 'share', 'Share with my accountant')} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
         onPress={() => Share.share({ message: [`GST ${gs.v!.month}`, ...gs.v!.rates.map(r => `${r.ratePct}%: taxable ${rupeeText(r.taxable)}, GST ${rupeeText(r.gst)}`), `Total GST ${rupeeText(gs.v!.total.gst)}`].join('\n') }).catch(() => show($t(K + 'share_failed', 'Could not share'), 'err'))} /></>}</Card> : null}
+  <RajiHelpRow screen="StoreMoney" />
   </Section>;
 }
 

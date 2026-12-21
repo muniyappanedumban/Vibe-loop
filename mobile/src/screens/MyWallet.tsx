@@ -1,6 +1,7 @@
 // vl5 money next phase (owner yes 21 Dec): the person's own money tools. Every part shows only while its switch is on
 // (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
 import React, { useEffect, useState } from 'react';
+import { RajiHelpRow } from '../components/RajiHelpRow';
 import { View, Text, Share } from 'react-native';
 import { Screen, Header, Card, Row, Btn, Chip, Field, useToast } from '../components/UI';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -179,7 +180,7 @@ export function MyWallet() {
   const any = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
   return <Screen><Header title={$t('app.wallet.title', 'My money tools')} sub={$t('app.wallet.sub', 'Limits, goals and your month. Nothing here pays or holds money.')} />
     {!any ? <EmptyNote text={$t('app.wallet.none_on', 'These tools are not switched on yet.')} /> : <>
-      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools />
+      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools /><RajiHelpRow screen="MyWallet" />
     </>}{toast}
   </Screen>;
 }
