@@ -133,6 +133,7 @@ import { suggest as tanglish } from '../../lib/tanglish';
 import { suggest as indic, SCRIPTS, type Script } from '../../lib/indicTyping';
 import * as Location from 'expo-location';
 import { Share } from 'react-native';
+import { chatLink, popOut } from '../../components/WebExtras';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
@@ -224,7 +225,7 @@ export function ChatListClassic({ navigation }: any) {
   const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false); const lookCz = useConfig(c => (c.cfg.features as any)?.lookCompact === true); const lean = isSimple() || lookCz; const [fMore, setFMore] = useState(false);   // simple first: list tools sit behind More
-  const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const pickOn = useConfig(x => (x.cfg.features as any).chatMultiSelect === true); const [picked, setPicked] = useState<string[] | null>(null); const [bulkBusy, setBulkBusy] = useState(false); const { toast: vToast, show: vShow } = useCToast();   // R72 multi-select (OFF)
+  const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const popOn = useFeature('webPopOut') && Platform.OS === 'web'; const splitOn = useFeature('webSplitView') && Platform.OS === 'web'; const wide = useWindowDimensions().width >= 1000; const [side, setSide] = useState<string | null>(null); const pickOn = useConfig(x => (x.cfg.features as any).chatMultiSelect === true); const [picked, setPicked] = useState<string[] | null>(null); const [bulkBusy, setBulkBusy] = useState(false); const { toast: vToast, show: vShow } = useCToast();   // R72 multi-select (OFF)
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
   const feats = useConfig(c => c.cfg.features) as any; const own = useOwn(), word = useOwnWord(), noFaces = useOwnLook().facesOff === true;
@@ -238,7 +239,7 @@ export function ChatListClassic({ navigation }: any) {
   const pk = stillThere(picked, list.map(c => c.id));   // a picked chat that left the list drops out
   const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(partOf('chats'), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
-    <View style={{ flex: 1 }}>
+    <View style={splitOn && wide && side ? { flex: 1, flexDirection: 'row' } : { flex: 1 }}><View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => n < list.length ? n + 30 : n)} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         <CTop title={own ? word('talks', 'Chats') : tr('nav.Chats', 'Hush')} sub={(() => { const u = hushUnreadChats(st.convs, vaultIds); const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : st.ready ? 'All caught up' : null, on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: S.sm }}><CIconBtn name="search" label={$t("app.chat.screens.Chats.find_messages", "Find messages")} onPress={() => navigation.navigate('ChatSearch')} />{lean ? null : <CIconBtn name="star" label={$t("app.chat.screens.Chats.starred", "Starred")} onPress={() => navigation.navigate('Starred')} />}</View>} />
         <ElderOffer navigation={navigation} /><SeasonCard /><BackupNudge navigation={navigation} />
@@ -279,7 +280,7 @@ export function ChatListClassic({ navigation }: any) {
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
         {top ? <TalkFaces rows={top.faces} marked={prefs.unread} onOpen={c => navigation.navigate('ChatRoom', { id: c.id })} onHold={setMenu} onAdd={() => navigation.navigate('NewChat')} /> : null}
-        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={skyList ? [look?.list, skyList] : look?.list}>{below.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} first={i === 0} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
+        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={skyList ? [look?.list, skyList] : look?.list}>{below.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} first={i === 0} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => (splitOn && wide ? setSide(c.id) : navigation.navigate('ChatRoom', { id: c.id }))} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
         {f === 'all' && !showArch ? <OldChatRows navigation={navigation} /> : null}
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
@@ -290,6 +291,7 @@ export function ChatListClassic({ navigation }: any) {
         <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{menu.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { const { id, archived: was } = menu; setMenu(null); chat.archive(id, !was).then(() => vShow(was ? $t('app.chat.screens.Chats.chat_moved_back_to_your_list', 'Chat moved back to your list') : $t('app.chat.screens.Chats.chat_archived', 'Chat archived'), false, () => { chat.archive(id, !!was).catch(e => vShow(e?.message ?? $t('app.chat.screens.Chats.couldn_t_change_the_chat', 'Couldn’t change the chat'), true)); })).catch(e => vShow(e?.message ?? $t('app.chat.screens.Chats.couldn_t_change_the_chat', 'Couldn’t change the chat'), true)); }} />
+          {popOn ? <CChip icon="chats" label={$t("app.chat.screens.Chats.pop_out", "Open in a new window")} onPress={() => { const id = menu.id; setMenu(null); popOut(id); }} /> : null}
           {pickOn ? <CChip icon="check" label={$t("app.chat.screens.Chats.select", "Select")} onPress={() => { const id = menu.id; setMenu(null); setPicked([id]); }} /> : null}
           {vaultOn ? <CChip icon="ghost" label={$t("app.chat.screens.Chats.move_to_vault", "Move to Vault")} onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(e => { vShow(e?.message ?? $t('app.chat.screens.Chats.couldn_t_move_the_chat', 'Couldn’t move the chat'), true); if (!useVault.getState().open) navigation.navigate('HushVault'); }); }} /> : null}
           <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setMenu(null)} />
@@ -306,7 +308,7 @@ export function ChatListClassic({ navigation }: any) {
         </View></Mo> : null}
       {vToast}
       {own ? null : <Pressable onPress={() => navigation.navigate('NewChat')} style={[s.fab, { right: 18 + sideRoom }]} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.new_chat", "New chat")}><LinearGradient colors={AQUA as any} style={s.fabIn}><ChatIcon name="plus" size={26} color="#fff" /></LinearGradient></Pressable>}
-    </View>
+    </View>{splitOn && wide && side ? <View style={{ flex: 1.4, borderLeftWidth: 1, borderColor: CC.line }}>{React.createElement('iframe', { src: chatLink(side), title: $t("app.chat.screens.Chats.split_title", "Open chat"), style: { border: 0, width: '100%', height: '100%' } })}</View> : null}</View>
   );
 }
 export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked, onPick }: { c: Conv; first?: boolean; onPress: () => void; marked?: boolean; onLong?: () => void; /** undefined: not picking */ picked?: boolean; onPick?: () => void }) {

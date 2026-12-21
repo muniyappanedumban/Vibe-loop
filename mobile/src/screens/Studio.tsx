@@ -11,6 +11,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery'; import { RecentShots } from '../components/RecentShots';
 import { publishProblem } from '../lib/publishRules';
 import { mediaUri } from '../lib/mediaUri';
+import { takeDropped } from '../components/WebExtras';
 import { VoicePick, stopText } from '../components/VoiceFx';
 import { voiceOf, voiceStop, waitsForVoice } from '../lib/voiceFx';
 import { colourName } from '../lib/colourName';
@@ -148,6 +149,8 @@ export function NewPost({ navigation, route }: any) {
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
   const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const toolsOn = useConfig(c => (c.cfg.features as any).videoTools === true); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom'); const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
+  const dropOn = useFeature('webDragDrop');      // LoopVib web (vl9): files dropped on the window
+  useEffect(() => { if (dropOn && route?.params?.dropped) { const d = takeDropped(); if (d.length) tray.add(d); } }, [route?.params?.dropped]);   // eslint-disable-line react-hooks/exhaustive-deps
   const first = tray.items[0];
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;

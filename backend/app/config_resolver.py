@@ -323,6 +323,10 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("landingDownloadQr", False)  # vl9 21 Dec idea: Website: QR on the download page, OFF
+BASE["features"].setdefault("webSplitView", False)  # vl9 21 Dec idea: Web: chat list and chat side by side, OFF
+BASE["features"].setdefault("webPopOut", False)  # vl9 21 Dec idea: Web: chat in a new window, OFF
+BASE["features"].setdefault("webDragDrop", False)  # vl9 21 Dec idea: Web: drop files to post, OFF
 BASE["features"].setdefault("webLargeText", False)  # vl9 21 Dec idea: Web: text size keys, OFF
 BASE["features"].setdefault("webDesktopNotices", False)  # vl9 21 Dec idea: Web: desktop notices, OFF
 BASE["features"].setdefault("webShortcuts", False)  # vl9 21 Dec idea: Web: keyboard keys, OFF

@@ -4602,5 +4602,9 @@
   "landingPartners": {"name": "Website: partner page", "line": "Colleges, shops and groups can write to work with LoopVib", "ready": false},
   "webShortcuts": {"name": "Web: keyboard keys", "line": "Press ? in the web app for keys; g then h, c, s or n opens a page", "ready": false},
   "webDesktopNotices": {"name": "Web: desktop notices", "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks", "ready": false},
-  "webLargeText": {"name": "Web: text size keys", "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller", "ready": false}
+  "webLargeText": {"name": "Web: text size keys", "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller", "ready": false},
+  "webDragDrop": {"name": "Web: drop files to post", "line": "Drop photos or videos on the web app window to start a post", "ready": false},
+  "webPopOut": {"name": "Web: chat in a new window", "line": "Open a chat in its own window from the chat menu", "ready": false},
+  "webSplitView": {"name": "Web: chat list and chat side by side", "line": "On a wide screen the open chat shows next to the list", "ready": false},
+  "landingDownloadQr": {"name": "Website: QR on the download page", "line": "A QR code that opens the Google Play page, drawn on the page", "ready": false}
 }

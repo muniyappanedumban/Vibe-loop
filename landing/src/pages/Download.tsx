@@ -4,6 +4,7 @@ import { useSiteLook } from '../lib/siteLook';
 // release; while there is none, the page says so and offers the web app. Nothing about the file is written here by hand.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import qrcode from 'qrcode-generator';
 import { Crumbs } from '../components/ui';
 import { SupportMail } from '../components/SupportMail';
 import { config } from '../config';
@@ -20,6 +21,22 @@ function PlayButton() {
   return <p style={{ marginTop: 'var(--s-6)' }}><a className="btn btn--prism" href={play} rel="noopener" target="_blank">Get it on Google Play</a></p>;
 }
 
+/** Scan with a phone to open the store page (landingDownloadQr, OFF): drawn here from the store link, no outside service. */
+export function qrSvgPath(link: string): { box: string; d: string } {
+  const g = qrcode(0, 'M'); g.addData(link); g.make(); const n = g.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (g.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
+  return { box: `0 0 ${n + 8} ${n + 8}`, d };
+}
+function StoreQr() {
+  const look = useSiteLook(); const play = storeState(look).play;
+  if (look?.live?.landingDownloadQr !== true || !/^https:\/\//.test(play)) return null;
+  const p = qrSvgPath(play);
+  return <figure style={{ marginTop: 'var(--s-6)', display: 'inline-block', background: '#fff', padding: 12, borderRadius: 16 }}>
+    <svg role="img" aria-label="QR code to open LoopVib on Google Play" viewBox={p.box} shapeRendering="crispEdges" width={180} height={180}><path d={p.d} fill="#000" /></svg>
+    <figcaption style={{ color: '#141634', fontSize: 14, textAlign: 'center' }}>Scan with your phone</figcaption>
+  </figure>;
+}
+
 export function Download() {
   const [app, setApp] = useState<AppFile | null | undefined>(undefined);
   useEffect(() => { let on = true; fetch('/get/app.json').then(r => (r.ok ? r.json() : null)).then(j => { if (on) setApp(appFile(j)); }).catch(() => { if (on) setApp(null); }); return () => { on = false; }; }, []);
@@ -31,6 +48,7 @@ export function Download() {
         <h1>Download LoopVib</h1>
         <p className="lead">Posts, private chats and calls in one app made in India. For people aged 18 and over.</p>
         <PlayButton />
+        <StoreQr />
         <div aria-live="polite" style={{ marginTop: 'var(--s-6)' }}>
           {app ? <>
             <p>Or install the file yourself:</p>

@@ -2,8 +2,13 @@
 //   webShortcuts       press ? for a list of keys; g then h, c, s or n opens Home, Chats, Search or Notifications
 //   webDesktopNotices  a desktop notice for a new LoopVib notice while this tab is in the background (the browser asks first)
 //   webLargeText       Ctrl/Cmd + Shift + = / - makes the whole web app larger or smaller, kept in this browser
+//   webDragDrop        drop photos or videos on the window: a new post opens with them (the same upload checks as picking)
+//   webPopOut          a chat opens in its own window (chat menu)
+//   webSplitView       on a wide screen the chat list keeps a second pane with the open chat, in a frame
+// A chat is never opened from a web address (webTarget keeps that rule): this page writes the chat's id in this browser's own
+// storage for a few seconds, and the new window or frame of the same site reads it once and opens that chat.
 // Already built elsewhere and not repeated here: dark mode follows the system (appearance "system"), signed-in devices (Devices),
-// screen sharing in calls (GroupCall), the search screen.
+// screen sharing in calls (GroupCall), the search screen, post drafts kept while writing (Drafts).
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { MoModal } from '../lib/motion';
@@ -16,6 +21,21 @@ const keys = (): [string, string][] => [['?', $t('app.web.keys_help', 'Show thes
   ['g s', $t('app.web.keys_search', 'Search')], ['g n', $t('app.web.keys_notices', 'Notifications')], ['Ctrl + Shift + =', $t('app.web.keys_bigger', 'Larger text')], ['Ctrl + Shift + -', $t('app.web.keys_smaller', 'Smaller text')]];
 const GO: Record<string, string> = { h: 'Home', c: 'Chats', s: 'Search', n: 'Notifications' };
 const SIZE_KEY = 'lv.web.size';
+
+/** Files dropped on the window, waiting for the new-post screen to take them (once). */
+let dropped: any[] = [];
+export const takeDropped = () => { const d = dropped; dropped = []; return d; };
+const OPEN_KEY = 'lv.web.openChat';
+/** Leave the chat's id for the next window or frame of this site to open (10 seconds), and give the address to load: the chats page. */
+export const chatLink = (id: string) => { try { (globalThis as any).localStorage?.setItem(OPEN_KEY, JSON.stringify({ id, at: Date.now() })); } catch { /* storage off */ } return `${(globalThis as any).location?.pathname ?? '/'}?s=Chats&w=${encodeURIComponent(id)}`; };
+export const popOut = (id: string) => { (globalThis as any).open?.(chatLink(id), `chat-${id}`, 'popup,width=440,height=760'); };
+/** In the new window or frame: the chat left by this site's own page, if it is fresh and the address names the same one. */
+export function openLeft(w: string | null): string | null {
+  try { const ls = (globalThis as any).localStorage; const v = JSON.parse(ls?.getItem(OPEN_KEY) || 'null'); ls?.removeItem(OPEN_KEY);
+    return v && typeof v.id === 'string' && v.id === w && Date.now() - Number(v.at) < 10000 ? v.id : null; } catch { return null; }
+}
+export const pickedFrom = (f: { name: string; type: string; size: number }, uri: string) =>
+  f.type.startsWith('image/') || f.type.startsWith('video/') ? { uri, name: f.name, mime: f.type, size: f.size, kind: f.type.startsWith('video/') ? 'video' as const : 'image' as const } : null;
 
 export const typing = (el: any) => !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(String(el.tagName)));
 export const nextSize = (now: number, up: boolean) => Math.round(Math.min(1.5, Math.max(0.85, now + (up ? 0.1 : -0.1))) * 100) / 100;
@@ -38,6 +58,27 @@ export function WebExtras() {
     if (sizeOn) d.body.style.zoom = localStorage.getItem(SIZE_KEY) || '';
     d.addEventListener('keydown', k); return () => { d.removeEventListener('keydown', k); if (sizeOn) d.body.style.zoom = ''; };
   }, [keysOn, sizeOn]);
+
+  const popOn = useFeature('webPopOut'); const splitOn = useFeature('webSplitView');
+  useEffect(() => {
+    if (!WEB || !(popOn || splitOn)) return;
+    const id = openLeft(new URLSearchParams((globalThis as any).location?.search ?? '').get('w')); if (!id) return;
+    const t = setTimeout(() => { try { require('../../App').navRef?.navigate?.('ChatRoom', { id }); } catch { /* not ready */ } }, 400); return () => clearTimeout(t);
+  }, [popOn, splitOn]);
+  const dropOn = useFeature('webDragDrop');
+  useEffect(() => {
+    if (!WEB || !dropOn) return;
+    const d: any = (globalThis as any).document; const URL_: any = (globalThis as any).URL;
+    const over = (e: any) => { if ([...(e.dataTransfer?.types ?? [])].includes('Files')) e.preventDefault(); };
+    const drop = (e: any) => {
+      const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault();
+      const got = files.slice(0, 10).map((f: any) => pickedFrom(f, URL_.createObjectURL(f))).filter(Boolean);
+      if (!got.length) return; dropped = got;
+      try { require('../../App').navRef?.navigate?.('NewPost', { dropped: true }); } catch { /* not ready */ }
+    };
+    d.addEventListener('dragover', over); d.addEventListener('drop', drop);
+    return () => { d.removeEventListener('dragover', over); d.removeEventListener('drop', drop); };
+  }, [dropOn]);
 
   const seen = useRef<Set<string> | null>(null);
   const notices = useStore(s => s.notices);
