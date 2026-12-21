@@ -1,12 +1,14 @@
 /** RAJI in a panel beside the page on a computer. The same RAJI screen as everywhere; only its place is new. Phones never see it. */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { useDesk } from '../chat/WebDesk';
 import { useSwitch, t as $t } from '../lib/config';
 import { sideNav, sideWidth, useRajiSide } from '../lib/rajiSide';
 import { RajiAsk } from '../screens/RajiAsk';
-import { C, S, T } from '../theme/tokens';
+import { C, R, S, T } from '../theme/tokens';
+import { useStore } from '../store/useStore';
+import { Icon } from './Icon';
 
 export function RajiSide({ navRef }: { navRef: any }) {
   const { open, size, close, resize } = useRajiSide(); const desk = useDesk(); const { width } = useWindowDimensions(); const a = useSwitch('raji01'), b = useSwitch('rji');
@@ -20,5 +22,26 @@ export function RajiSide({ navRef }: { navRef: any }) {
       {item($t('app.components.RajiSide.close', 'Close'), close)}
     </View>
     <View style={{ flex: 1 }}><NavigationContext.Provider value={nav}><RajiAsk navigation={nav} route={{ key: 'raji-side', name: 'RajiAsk', params: {} }} /></NavigationContext.Provider></View>
+  </View>;
+}
+
+
+/** RAJI from every module on a phone (owner 22 Dec): ONE small button over all pages, opening Ask RAJI, the 24/7 assistant or Talk.
+ *  Needs rajiEverywhere + raji01 + rji (admin, per person through rollouts) and the person's own AI switch. Hidden on RAJI's own pages and sign-in. */
+const NO_DOT = new Set(['Onboarding', 'SignIn', 'AccountRecovery', 'RajiAsk', 'RjiAi', 'RajiTalk']);
+export function RajiDot({ navRef }: { navRef: any }) {
+  const desk = useDesk(); const e = useSwitch('rajiEverywhere'), a = useSwitch('raji01'), b = useSwitch('rji'); const on = e && a && b; const talk = useSwitch('rajiTalk');
+  const own = useStore(s => s.settings.aiEnabled); const [route, setRoute] = useState(''); const [menu, setMenu] = useState(false);
+  useEffect(() => { const f = () => { try { setRoute(navRef.getCurrentRoute()?.name || ''); } catch {} }; f(); return navRef.addListener?.('state', f); }, [navRef]);
+  if (desk || !on || !own || !route || NO_DOT.has(route)) return null;
+  const go = (r: string) => { setMenu(false); try { if (navRef.isReady()) navRef.navigate(r); } catch {} };
+  const row = (label: string, r: string) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={label} onPress={() => go(r)} style={{ minHeight: 44, paddingHorizontal: S.md, justifyContent: 'center' }}><Text style={[T.body, { color: C.ink }]}>{label}</Text></Pressable>;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', right: S.md, bottom: 96, alignItems: 'flex-end' }}>
+    {menu ? <View style={{ backgroundColor: C.surface, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginBottom: S.xs }}>
+      {row($t('app.components.RajiSide.ask', 'Ask RAJI'), 'RajiAsk')}
+      {row($t('app.components.RajiSide.assistant', 'RAJI, your personal agent'), 'RjiAi')}
+      {talk ? row($t('app.components.RajiSide.talk', 'Talk to RAJI'), 'RajiTalk') : null}
+    </View> : null}
+    <Pressable accessibilityRole="button" accessibilityLabel={$t('app.nav.raji', 'RAJI')} onPress={() => setMenu(m => !m)} hitSlop={8} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center' }}><Icon name="spark" size={20} color="#fff" /></Pressable>
   </View>;
 }

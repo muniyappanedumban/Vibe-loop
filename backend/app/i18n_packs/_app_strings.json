@@ -18540,5 +18540,8 @@
   "app.screens.RajiLife.my_details": "My details",
   "app.screens.RajiLife.questions": "The form's questions",
   "app.screens.RajiLife.not_saved": "Not in your details",
-  "app.screens.RajiLife.copied": "Copied"
+  "app.screens.RajiLife.copied": "Copied",
+  "app.components.RajiSide.ask": "Ask RAJI",
+  "app.components.RajiSide.assistant": "RAJI, your personal agent",
+  "app.components.RajiSide.talk": "Talk to RAJI"
 }

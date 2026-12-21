@@ -13,7 +13,7 @@ import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, useWindowDimensions, Text, Pressable, Image, Linking, Animated } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { HomeWidgetHost } from './src/components/HomeWidget';
-import { RajiSide } from './src/components/RajiSide';
+import { RajiDot, RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -423,6 +423,7 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
         </View><RajiSide navRef={navRef} /></View>
+        <RajiDot navRef={navRef} />
       </NavigationContainer>
       <TourNow />
       </AppErrorBoundary>

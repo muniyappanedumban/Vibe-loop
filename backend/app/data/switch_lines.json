@@ -4597,5 +4597,6 @@
   "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
   "rajiFamily": {"name": "RAJI family list", "line": "One shared family list; each member accepts and gets add or view. Off as shipped."},
   "rajiFormFill": {"name": "Form filler", "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."},
-  "meaningSearch": {"name": "Search by meaning", "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."}
+  "meaningSearch": {"name": "Search by meaning", "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."},
+  "rajiEverywhere": {"name": "RAJI button on every page", "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."}
 }
