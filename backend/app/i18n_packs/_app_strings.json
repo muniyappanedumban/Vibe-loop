@@ -18309,5 +18309,8 @@
   "app.chat.vault.load_my_chats": "Load my chats",
   "app.chat.vault.start_my_own_vault": "Start my own vault",
   "app.chat.vault.this_vault_is_mine": "This vault is mine",
-  "app.chat.vault.on_this_phone_only": "On this phone only"
+  "app.chat.vault.on_this_phone_only": "On this phone only",
+  "app.screens.PartyParts.break_left": "Break: back in {n} min",
+  "app.screens.PartyParts.break_end": "End the break",
+  "app.screens.PartyParts.break_n": "Break {n} min"
 }
