@@ -11,7 +11,6 @@ Admin: GET/PUT /admin/keywords {blocked: [...restricted hashtags], maxTags, minS
 """
 import hashlib
 import logging
-import math
 import re
 from collections import Counter
 from fastapi import APIRouter, Depends, HTTPException

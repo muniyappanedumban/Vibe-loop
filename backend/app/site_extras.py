@@ -13,8 +13,7 @@ while the public video pages are on (publicSite.discover). Nothing here needs a 
   siteCalm        /_site/calm: quiet topics the admin picks (KV site/calm), no preview on hover
   siteReport      report a video without signing in: one per address an hour; staff read them at GET /admin/site-reports
 """
-import json, re
-from fastapi import APIRouter, Depends, HTTPException, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import String, cast, select, or_
