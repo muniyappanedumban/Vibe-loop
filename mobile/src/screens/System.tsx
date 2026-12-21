@@ -28,6 +28,7 @@ import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { TourSpot } from '../components/Tour';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
@@ -302,5 +303,5 @@ function VideosLookRow() {
   const on = usePerPersonLook(); const now = useVideoLook();
   if (!on) return null;
   return <Row icon="play" title={$t('app.screens.System.videos_look', 'Videos look')} sub={LOOKS.find(l => l.key === now?.key)?.name ?? ''}
-    right={<View style={{ flexDirection: 'row', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}</View>} />;
+    right={<View style={{ flexDirection: 'row', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}<AskRajiBtn about={$t('app.screens.System.videos_look_raji', 'Which Videos look suits me?')} /></View>} />;
 }
