@@ -238,4 +238,4 @@ def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reac
 WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;max-width:1440px;margin:0 auto}.vs-watch video,.vs-watch img{width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain}"
              ".vs-noplayer{aspect-ratio:16/9;border-radius:14px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);color:#fff;display:grid;place-items:center}.vs-vt{font-size:22px;line-height:1.25;margin:12px 0}"
              ".vs-desc{background:#8882;border-radius:12px;padding:12px;margin-top:12px}.vs-desc p{margin:6px 0}.vs-next .vs-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px;margin-bottom:10px}"
-             ".vs-next .vs-av{display:none}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
+             ".vs-next .vs-av{display:none}.vs-chan a{color:inherit;text-decoration:none}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
