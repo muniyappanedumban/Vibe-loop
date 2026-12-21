@@ -145,6 +145,42 @@ def describe(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker"))
     return {**seen, "text": words[:300] if len(words) >= 3 else "", "wordsRead": t is not None}
 
 
+# idea 21 (owner yes 21 Dec, features.billReader OFF, registered in next_phase): RAJI reads the person's own bill photo with the free
+# text reader and SUGGESTS the amount, due date and who to pay. Not kept, never paid, never sent anywhere: the person checks and decides.
+import re as _re
+_AMT = _re.compile(r"(?i)(grand total|total amount|amount due|amount payable|net payable|total due|payable|balance due|total)\D{0,12}?(?:rs\.?|inr|₹)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
+_RUPEE = _re.compile(r"(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)", _re.I)
+_DUE = _re.compile(r"(?i)(?:due date|due on|pay by|last date|payment due|due)\s*[:\-]?\s*([0-9]{1,2}[\-/. ](?:[0-9]{1,2}|[a-z]{3,9})[\-/. ][0-9]{2,4})")
+
+
+def bill_parts(text: str) -> dict:
+    """amount (rupees), due (as written), payee (first line with letters): each None when not found. Pure, for tests."""
+    t = text[:5000]; amt = None
+    for m in _AMT.finditer(t):
+        v = float(m.group(2).replace(",", "")); amt = v if amt is None or m.group(1).lower() != "total" or v > amt else amt
+    if amt is None:
+        vals = [float(x.replace(",", "")) for x in _RUPEE.findall(t)]; amt = max(vals) if vals else None
+    d = _DUE.search(t); payee = next((ln.strip()[:60] for ln in t.splitlines() if sum(c.isalpha() for c in ln) >= 3), None)
+    return {"amount": amt, "due": d.group(1) if d else None, "payee": payee}
+
+
+@router.post("/rji/vision/bill", dependencies=[Depends(_open)])
+def read_bill(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    from . import read_text
+    from .ai_stop import refuse, refuse_own
+    from .realtime import feature
+    if feature(db, u, "billReader") is not True: raise HTTPException(404, "Not available")
+    refuse_own(u); refuse(db)
+    data = file.file.read(MOST_BYTES + 1)
+    if len(data) > MOST_BYTES: raise HTTPException(413, "This picture is too big")
+    db.commit()
+    t = read_text.words(data)
+    if t is None: return {"read": False, "say": "Reading bills isn't set up on this server yet."}
+    b = bill_parts(t); found = [k for k in ("amount", "due", "payee") if b[k]]
+    say = ("Please check: " + ", ".join(x for x in (f"₹{b['amount']:,.2f}" if b["amount"] else "", f"due {b['due']}" if b["due"] else "", f"to {b['payee']}" if b["payee"] else "") if x) + ". RAJI never pays a bill.") if found else "I could not find an amount or a due date on this bill."
+    return {"read": True, **b, "say": say, "suggestOnly": True}
+
+
 class VisionIn(BaseModel):
     features: dict[str, bool] | None = None
     device: Literal["cpu", "gpu", "phone"] | None = None
