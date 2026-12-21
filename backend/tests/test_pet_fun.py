@@ -40,3 +40,19 @@ def test_book_parts(client, riya, monkeypatch):
         assert "Rabies" in client.get(f"/pets/fun/{pid}/sitter", headers=riya).json()["text"]
     finally:
         client.delete(f"/addons/b12/pets/{pid}", headers=riya)
+
+def test_board_and_diet(client, riya, admin, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    for k in ("petRoutine", "petWeight", "petPlaydates", "petAdoption", "petDiet", "petFood"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    pid = client.post("/addons/b12/pets", headers=riya, json={"name": "Bruno", "species": "dog"}).json()["id"]
+    try:
+        assert client.put(f"/pets/fun/{pid}/open/playdate", headers=riya, json={"city": "madurai", "note": "Evenings"}).json()["open"]["playdate"]["city"] == "Madurai"
+        mine = client.get("/pets/fun/board/playdate?city=Madurai", headers=riya).json()["pets"]; assert all(p["id"] != pid for p in mine)   # own pet not shown to self
+        seen = client.get("/pets/fun/board/playdate?city=Madurai", headers=admin)
+        assert seen.status_code == 200 and any(p["id"] == pid for p in seen.json()["pets"])
+        assert client.put(f"/pets/fun/{pid}/open/playdate", headers=riya, json={"city": "Madurai", "on": False}).json()["open"] == {}
+        assert client.get(f"/pets/fun/{pid}/diet", headers=riya).json()["ready"] is False      # no vet check yet
+    finally:
+        client.delete(f"/addons/b12/pets/{pid}", headers=riya)

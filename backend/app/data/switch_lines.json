@@ -5088,6 +5088,18 @@
     "name": "Day times",
     "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
   },
+  "petPlaydates": {
+    "name": "Pet playdates",
+    "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."
+  },
+  "petAdoption": {
+    "name": "Pet adoption board",
+    "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."
+  },
+  "petDiet": {
+    "name": "Pet food amounts",
+    "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."
+  },
   "captionLangs": {
     "name": "Captions in more languages",
     "line": "Authors add the caption in more languages; each viewer sees their own language."
@@ -5413,8 +5425,16 @@
     "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.",
     "ready": false
   },
-  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
-  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
+  "teenQuiet": {
+    "name": "Teen quiet hours",
+    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
+    "ready": false
+  },
+  "trustedContacts": {
+    "name": "Trusted contacts",
+    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
+    "ready": false
+  },
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
