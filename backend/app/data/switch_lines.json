@@ -6129,7 +6129,7 @@
     "name": "Automatic Hush messages",
     "line": "Hush messages sent by the owner's own rules when an order moves or a friend joins."
   },
-  "tripFacts": {"name": "Trip story facts", "line": "Heights, tolls, tunnels, typical weather, tides, states and checkposts on a trip story, from tables our team fills in. Empty tables say not available yet."},
+  "tripFacts": {"name": "Trip story facts", "line": "Heights, tolls, tunnels, weather, tides and checkposts on a trip story, from tables our team fills in."},
   "rajiEverywhere": {"name": "RAJI button on every page", "line": "One small RAJI button over every module on phones: Ask RAJI, the personal agent, Talk. The person's own AI switch hides it. Off as shipped."},
   "placeClaimSms": {"name": "Claim a place by SMS code", "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."}
 }

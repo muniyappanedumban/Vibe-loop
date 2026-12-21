@@ -147,7 +147,7 @@ def _post_sources(p: M.Post) -> dict[str, str]:
 
 def for_post(db: Session, p: M.Post) -> dict:
     """Cached by a hash of the post's own words; recomputed when they change."""
-    src = _post_sources(p); h = hashlib.sha1(repr(sorted(src.items())).encode(), usedforsecurity=False).hexdigest()[:16]
+    src = _post_sources(p); h = hashlib.sha256(repr(sorted(src.items())).encode()).hexdigest()[:16]
     r = db.get(M.KV, (NS, p.id))
     if r and (r.value or {}).get("h") == h: return r.value["kw"]
     c = _cfg(db); kw = extract("", src, c["blocked"], c["maxTags"]); row = kv_lock(db, NS, p.id); row.value = {"h": h, "kw": kw}
@@ -157,7 +157,7 @@ def originality(db: Session, p: M.Post) -> float:
     """1.0 unless the same caption (8+ words, case and spaces ignored) was posted earlier by another post; then 0.2. Similar topics are never a fault."""
     words = [w for w in tokens(p.text or "") if not w.startswith("#")]
     if len(words) < 8: return 1.0
-    h = hashlib.sha1(" ".join(words).encode(), usedforsecurity=False).hexdigest()[:20]; row = kv_lock(db, "kwtext", h); first = (row.value or {}).get("pid")
+    h = hashlib.sha256(" ".join(words).encode()).hexdigest()[:20]; row = kv_lock(db, "kwtext", h); first = (row.value or {}).get("pid")
     if not first or not db.get(M.Post, first): row.value = {"pid": p.id}; return 1.0
     return 1.0 if first == p.id else 0.2
 

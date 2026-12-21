@@ -11,7 +11,7 @@ KV, no migration: biztips/all = {months: {"1": [tip, ...], ...}}."""
 import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .biz_extra import PLACE, SUP, _org, _rows
