@@ -18468,5 +18468,10 @@
   "app.screens.PetCare.memory_q": "Your words",
   "app.screens.PetCare.remove": "Remove",
   "app.screens.PetCare.sitter": "Sheet for a sitter",
-  "app.screens.PetCare.share": "Share"
+  "app.screens.PetCare.share": "Share",
+  "app.chat.screens.Chats.new_account": "New account: first message from this person",
+  "app.chat.NextParts.agenda_hint": "Up to 3 points, one per line",
+  "app.chat.NextParts.agenda_save": "Save points",
+  "app.chat.NextParts.agenda_edit": "Change points",
+  "app.chat.NextParts.agenda_add": "Add call points"
 }

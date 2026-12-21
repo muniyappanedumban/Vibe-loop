@@ -4698,5 +4698,7 @@
   "petSpend": "Pets: spending on your pet with month totals",
   "petBirthday": "Pets: birthday countdown and party captions",
   "petMemory": "Pets: a page to remember a pet",
-  "petSitterSheet": "Pets: care sheet for a sitter"
+  "petSitterSheet": "Pets: care sheet for a sitter",
+  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
+  "callAgenda": {"name": "Call agenda", "line": "Write up to three points before a call; both people see them during the call."}
 }

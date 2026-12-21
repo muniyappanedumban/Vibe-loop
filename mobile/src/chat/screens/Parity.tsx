@@ -1,5 +1,5 @@
 import { vfs, vsp, LOOK } from '../../theme/tokens';
-import { CallBoard } from '../NextParts';
+import { CallAgenda, CallBoard } from '../NextParts';
 import { PlayOnce } from '../PaperAndMore';
 import { SeenList } from '../../screens/MoreParts';
 import { StoryComments } from '../../components/StoryMore';
@@ -354,6 +354,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       </View>
       <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: vsp(16) }}>
         {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
+        {['calling', 'ringing', 'connected'].includes(state) ? <CallAgenda callId={callId.current} caller={isCaller} /> : null}
         {state === 'connected' ? <View style={{ alignItems: 'center', marginBottom: 4 }}><CallBoard callId={callId.current} /></View> : null}
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
         {state === 'incoming' && !swipeAnswerOn ? <Cap word={$t("app.chat.screens.Parity.answer", "Answer")}><Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable></Cap> : null}
