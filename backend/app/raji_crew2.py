@@ -4,6 +4,7 @@ Five switches, all OFF, each needs the master features.rji and has a per-person 
   rajiSharedSkills  share one of my skills; others add a copy with one tap; the admin can hide any shared skill
   rajiCrewSchedule  a skill runs at a set hour on chosen days; the result waits in RAJI (a notice), nothing is sent
   rajiReplyDrafts   drafts for comments on my own posts; the person edits and sends each one with the normal comment box
+  rajiScript        RAJI writes lines to read on camera from a topic (the read-out screen, cameraScript)
   rajiPriceWatch    RAJI lists the person's Shop price alerts (shop_prices, priceHistory) with each price line; the Shop sends the notice
 Nothing here sends, posts, pays or books."""
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,7 +20,7 @@ from .perms import perm
 from .raji_crew import NS, _doc, _on, _shown, _write, run_steps
 from .security import audit, current_user
 
-SW = ("rajiSkillChains", "rajiSharedSkills", "rajiCrewSchedule", "rajiReplyDrafts", "rajiPriceWatch")
+SW = ("rajiSkillChains", "rajiSharedSkills", "rajiCrewSchedule", "rajiReplyDrafts", "rajiPriceWatch", "rajiScript")
 for _k in SW: BASE["features"].setdefault(_k, False); META[_k] = ("core", "vibeloop-rji", "low", ["rji"])
 router = APIRouter(tags=["raji-crew"])
 DAY = 86_400_000
@@ -164,6 +165,21 @@ def watches(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         p = db.get(M.Product, w.product_id); line = _price_line(db, w.product_id)
         out.append({"item": w.product_id, "name": getattr(p, "title", None), "below": w.below, "now": line[-1]["price"] if line else None, "line": line})
     return {"items": out, "note": "Set or change a price alert on the item's page."}
+
+# ---------------------------------------------------------------- read-out screen: RAJI writes the lines (idea 2; rajiScript, needs cameraScript)
+class ScriptIn(BaseModel): topic: str = Field(min_length=3, max_length=300); seconds: int = Field(default=45, ge=10, le=600)
+
+@router.post("/raji/script")
+def script(b: ScriptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Lines to read on camera from the person's topic, from the shared free engine. Nothing is kept; the person edits them in the box."""
+    _on(db, u, "rajiScript")
+    from .realtime import feature
+    if feature(db, u, "cameraScript") is not True: raise HTTPException(404, "Not available")
+    from .rji_ai import gate
+    gate(db, u, "chat", switches=False)
+    t = _write(db, u, f"Write short spoken lines for a {b.seconds}-second video, about {b.seconds * 2} words, one idea a line. Plain words.", b.topic)
+    if not t: raise HTTPException(503, "RAJI can't write right now. Write your own lines in the box.")
+    return {"text": t}
 
 # ---------------------------------------------------------------- admin: hide a shared skill
 class HideIn(BaseModel): hidden: list[str] = Field(default_factory=list, max_length=2000)

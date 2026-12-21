@@ -141,3 +141,28 @@ def test_angles_line_up_by_sound_and_off_by_default(client, riya):
     b = [0.0] * 400; b[270] = 50.0; b[271] = 30.0           # the same clap at 2.7 s in B
     off, sure = best_offset(a, b, most=3.0); assert abs(off - 1.5) < 0.011 and sure > 0.9
     assert client.post("/studio/angles/sync", headers=riya, json={"a": "/media/a.mp4", "b": "/media/b.mp4"}).status_code == 404
+
+# ---- version pairs (owner 21 Dec, idea 7) ----
+def test_version_pair_shows_b_to_half_and_keeps(client, riya, arjun, monkeypatch):
+    from app import config
+    from app.version_pairs import side
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    with SessionLocal() as db:
+        db.add(M.Post(id="p_pair1", author_id="usr_riya", kind="motion", text="Title A", media_kind="video", media_url="/media/abc.mp4", edit={})); db.commit()
+    assert client.put("/posts/p_pair1/pair", headers=riya, json={"text": "Title B"}).status_code == 404       # OFF
+    monkeypatch.setitem(BASE["features"], "versionPairs", True)
+    assert client.put("/posts/p_pair1/pair", headers=arjun, json={"text": "x"}).status_code == 404
+    assert client.put("/posts/p_pair1/pair", headers=riya, json={"text": "Title B"}).status_code == 200
+    want = "Title B" if side("u2", "p_pair1") == "b" else "Title A"
+    assert client.get("/posts/p_pair1", headers=arjun).json()["text"] == want
+    assert client.get("/posts/p_pair1", headers=riya).json()["text"] == "Title A"          # the author sees A
+    r = client.get("/posts/p_pair1/pair", headers=riya).json(); assert r["running"] and r["b"]["text"] == "Title B" and r["a"]["viewers"] == 0
+    assert client.post("/posts/p_pair1/pair/keep", headers=riya, json={"side": "b"}).json()["kept"] == "b"
+    assert client.get("/posts/p_pair1", headers=arjun).json()["text"] == "Title B"
+
+def test_raji_script_off_and_needs_camera_script(client, riya, on, monkeypatch):
+    assert client.post("/raji/script", headers=riya, json={"topic": "Salem mangoes"}).status_code == 404
+    monkeypatch.setitem(BASE["features"], "rajiScript", True)
+    assert client.post("/raji/script", headers=riya, json={"topic": "Salem mangoes"}).status_code == 404       # cameraScript OFF
+    for k in ("makeCamera", "cameraScript"): monkeypatch.setitem(BASE["features"], k, True)
+    assert client.post("/raji/script", headers=riya, json={"topic": "Salem mangoes"}).status_code in (200, 503)

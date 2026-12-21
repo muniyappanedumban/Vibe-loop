@@ -2236,6 +2236,8 @@
   "studioChapters": {"name": "Video chapters", "line": "Named chapters on a person's own video post; people watching see the list and jump to a part."},
   "studioSafeZone": {"name": "Clear of the buttons", "line": "Before posting, the editor warns when words or stickers sit under the app's buttons, with a one-tap fix."},
   "studioAngles": {"name": "Two-camera cut", "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."},
+  "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
+  "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."},
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
