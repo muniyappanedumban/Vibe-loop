@@ -1,4 +1,8 @@
 {
+  "app.components.AskRajiBtn.ask": "Ask RAJI",
+  "app.screens.GlowNearby.raji": "Help me with Glow nearby: street of the day, then and now, photo walk",
+  "app.screens.StudioExtras.raji": "Help me with Studio extras: old photo fix, background blur, collage, brand kit",
+  "app.screens.TrustedContacts.raji": "How do trusted contacts and the safe word work?",
   "app.screens.RjiAi.not_now": "Not now",
   "app.components.Income.wrong": "Something went wrong",
   "app.components.Income.title": "Your income",

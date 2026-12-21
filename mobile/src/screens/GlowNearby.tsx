@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Btn, Header, Screen, useToast } from '../components/UI';
 import { askPlace } from '../lib/placePerm';
@@ -30,6 +31,7 @@ export function GlowNearby({ navigation }: any) {
   const H = ({ s }: { s: string }) => <Text style={[T.h3 ?? T.body, { marginTop: 8 }]} numberOfLines={1} adjustsFontSizeToFit>{s}</Text>;
   return <Screen><Header title={$t('app.screens.GlowNearby.title', 'Glow nearby')} onBack={() => navigation.goBack()} />
     <ScrollView contentContainerStyle={{ padding: 14, gap: 4 }}>
+      <AskRajiBtn about={$t('app.screens.GlowNearby.raji', 'Help me with Glow nearby: street of the day, then and now, photo walk')} />
       {f.streetOfDay === true ? <View><H s={$t('app.screens.GlowNearby.street', 'Street of the day')} />{day ? <Row p={day} nav={navigation} /> : <Text style={T.small}>{$t('app.screens.GlowNearby.street_none', 'Nothing near you today yet.')}</Text>}</View> : null}
       {f.thenNow === true ? <View><H s={$t('app.screens.GlowNearby.then_now', 'Then and now')} />{tn?.then ? <>
         <Text style={T.small}>{$t('app.screens.GlowNearby.days', '{n} days apart').replace('{n}', String(tn.days))}</Text><Row p={tn.then} nav={navigation} /><Row p={tn.now} nav={navigation} /></>
