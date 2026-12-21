@@ -82,8 +82,6 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],
     "LoopVib Sites contact form (sites_manager.py, vibeloop9, sitesForms OFF): the visitor types their own name and contact to write to the site's maker; it goes to that maker only and is kept 180 days": ["POST /_site/s/{slug}/form"],
-    "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
-        ["GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
     "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), except the playdate/adoption board, which lists only pets their owners opened, leaves out blocked people both ways and drops a listing with the pet, and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
         ["GET /pets/fun/board/{kind}", "GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
     "RAJI packing list (vibeloop10, raji_life.py): a list made from what is sent in the request; nothing is read from another person and nothing is kept.":
