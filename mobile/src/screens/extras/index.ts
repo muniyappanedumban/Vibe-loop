@@ -457,6 +457,9 @@ ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festiv
   { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food posts of the state you pick', icon: 'flame', module: 'glow' },
   { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
   { route: 'LookSearch', title: 'Search by emoji', sub: 'Posts that use an emoji', icon: 'palette', module: 'glow' });
+// Kitchen hygiene checks (owner 21 Dec; shop_hygiene.py, shopHygiene OFF): opened from the store's notice
+import { ShopHygiene } from '../ShopHygiene';
+Object.assign(ADDON_SCREENS, { ShopHygiene });
 // NP 36 Creator Map + NP 46 State League (next phase, vibeloop7; glow_lists.py), OFF
 import { StateLeague, CreatorMap } from '../GlowLists';
 Object.assign(ADDON_SCREENS, { StateLeague, CreatorMap });

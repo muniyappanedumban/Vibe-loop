@@ -39,6 +39,13 @@ export function CityMap({ route, navigation }: any) {
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
+  // next phase #2/#12/#51 (owner 21 Dec, all OFF): my posts as pins, my trip as a story, rain and road notes from real public posts nearby. Server: map_notes.py
+  const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
+  const asPin = (p: any, kind: string): TravelItem => ({ id: `post:${p.id}`, name: (p.text || p.place || '').slice(0, 60), kind, hours: '', phone: '', site: '', lat: p.lat, lng: p.lng, km: p.km });
+  const showExtra = (k: string) => { if (extra?.k === k) return setExtra(null);
+    const q = k === 'mine' ? call<any>('GET', '/me/map-memories').then(r => r.pins) : k === 'trip' ? call<any>('POST', '/me/trip-story', { fromAt: Date.now() - 3 * 86400000, toAt: Date.now() }).then(r => { show($t('app.screens.CityMap.trip_km', 'Your trip: {n} stops, {km} km').replace('{n}', String(r.stops.length)).replace('{km}', String(r.km))); return r.stops; })
+      : call<any>('GET', `/map/road-notes?lat=${mid.lat}&lng=${mid.lng}&km=10`).then(r => r.notes);
+    q.then((ps: any[]) => { setExtra({ k, pins: ps.map(p => asPin(p, k === 'rain' ? 'alert' : 'post')) }); if (!ps.length) show(k === 'rain' ? $t('app.screens.CityMap.no_rain', 'No rain or road posts nearby in the last day.') : $t('app.screens.CityMap.no_mine', 'None of your posts have a place yet.')); }).catch(e => show(e?.message ?? 'Could not load', 'err')); };
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   // cities in 3D (16 Dec, travelCity3d): the same map drawn as a model city. Off, an old phone or a place without it = the flat map as before.
   const [three, setThree] = useState(route?.params?.three === true); const [look3, setLook3] = useState<LookPrefs | null>(null); useEffect(() => { loadLook().then(setLook3); }, []); const flatWhy = useFlatWhy(look3);
@@ -105,7 +112,7 @@ export function CityMap({ route, navigation }: any) {
   if (!open) return <Screen><Header title={$t("app.screens.CityMap.title", "City view")} /><Text style={T.small}>{$t("app.screens.CityMap.off", "The map isn't available right now.")}</Text></Screen>;
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
-  const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const pins = w ? pinsIn(sel && !items.some(i => i.id === sel.id) ? [...items, sel] : items, mid, z, pl.w, pl.h) : [];
+  const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const all = extra ? [...items, ...extra.pins] : items; const pins = w ? pinsIn(sel && !all.some(i => i.id === sel.id) ? [...all, sel] : all, mid, z, pl.w, pl.h) : [];
   const in3 = info?.city3d && !flatWhy ? cityAt(info.city3d, mid) : null; const show3 = three && !!in3 && !!look3;
   const to3 = (a: At) => { setMid(a); if (z < 14) setZ(15); setThree(true); setTilt(false); };
   const layers = ['places', ...(info?.layers ?? [])]; const fp = filterParts(layer); const groups = activeFirst([...(info?.near ?? []), ...(info?.more ?? [])], layer);      // the chosen group leads the row, so it is never off the screen
@@ -116,6 +123,9 @@ export function CityMap({ route, navigation }: any) {
     <LoadState loading={!info && !err} err={err} onRetry={load} />
     {info ? <>
       {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
+        {memOn ? <Chip label={$t('app.screens.CityMap.my_posts', 'My posts')} icon="pin" active={extra?.k === 'mine'} onPress={() => showExtra('mine')} /> : null}
+        {tripOn ? <Chip label={$t('app.screens.CityMap.trip_story', 'Trip story')} icon="layers" active={extra?.k === 'trip'} onPress={() => showExtra('trip')} /> : null}
+        {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
       </View> : null}
       {info.streets && !off ? <PlaceFind side={side} at={z >= 9 ? mid : null} ask={!!info.ask} onPick={toFound} onErr={m => show(m, 'err')} />

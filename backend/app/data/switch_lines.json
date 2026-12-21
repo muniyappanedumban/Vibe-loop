@@ -1547,6 +1547,10 @@
     "name": "Colour-safe colours",
     "line": "People with colour blindness can switch to colours that stay easy to tell apart."
   },
+  "shopHygiene": {
+    "name": "Kitchen hygiene checks",
+    "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
@@ -4535,7 +4539,7 @@
   "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
   "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
   "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
-  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."}, "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."}, "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."}, "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."}, "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
+  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."}, "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."}, "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."}, "webAds": {"name": "Ads on the website", "line": "Public website pages show chosen campaigns and house ads, marked Sponsored, per slot; views and clicks counted, never charged."}, "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."}, "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
   "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
   "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
   "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
@@ -4576,9 +4580,18 @@
   "affiliateUpiDirect": {"name": "Promote link paid by UPI", "line": "The seller pays the creator's share straight from their own UPI app. LoopVib holds no money.", "ready": false},
   "glowWeb": {"name": "Glow videos on the website", "line": "A public page of Glow videos and photos. Only creators who chose to be found by search engines.", "ready": false},
   "madeInDharmapuri": {"name": "Made in Dharmapuri", "line": "A monthly local-business story on the website, chosen by staff.", "ready": false},
-  "tripStory": {"name": "Trip story", "line": "Shared live location turns into a map story after arrival. Next phase.", "ready": false},
+  "tripStory": {"name": "Trip story", "line": "Your posts with a place from one trip, in order on a map, as a story you can share. Next phase.", "ready": false},
   "villageListing": {"name": "Small shops on the map", "line": "Small shops listed free on the map. Next phase.", "ready": false},
   "walkUnlock": {"name": "Walk-and-unlock offers", "line": "Shop offers that open only on arrival at the shop. Next phase.", "ready": false},
   "weatherAds": {"name": "Weather and time ads", "line": "An ad shows only in set weather or hours. Next phase.", "ready": false},
-  "rajiPayHelp": {"name": "RAJI: help with payments", "line": "RAJI reads your order and, after you say yes, cancels, sends your UPI reference or reports a problem. It never pays."}
+  "rajiPayHelp": {"name": "RAJI: help with payments", "line": "RAJI reads your order and, after you say yes, cancels, sends your UPI reference or reports a problem. It never pays."},
+  "rajiOwnComputer": {"name": "RAJI: its own computer", "line": "Settings for RAJI working on its own private computer. No server runs until the owner says yes."},
+  "rajiInviteBonus": {"name": "RAJI: extra uses for inviting friends", "line": "Each real friend a person brings adds RAJI uses a day, up to the amount set in admin. Never money."},
+  "rajiReelCart": {"name": "RAJI: shopping list from a reel", "line": "RAJI finds groceries named in a reel and suggests Shop items. Nothing goes in the cart until the person says yes."},
+  "rajiSpendGuard": {"name": "RAJI: spending limit per task", "line": "A person sets how much RAJI may spend on one task. RAJI stops and asks again before going over."},
+  "rajiConnectors": {"name": "RAJI: link mail, calendar, Notion, GitHub", "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."},
+  "petSounds": "Pets: sound library the admin fills",
+  "petStickers": "Pets: word stickers per feeling",
+  "petMagic": "Pets: photo looks picked for pets",
+  "petStories": "Pets: your posts and stories linked to your pet"
 }

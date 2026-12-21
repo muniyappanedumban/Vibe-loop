@@ -101,7 +101,7 @@ def without_off(req: Request, base: str, markup: str, whole: bool = False) -> st
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 me_router = APIRouter()
 me_router.include_router(SS.router)   # /admin/site/*
-MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="lvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient></defs><g transform="translate(32 32) scale(0.95) translate(-35 -30)"><g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" fill="none" stroke="url(#lvg)" stroke-width="6.5"/></g><path d="M46 12q6 2 8 8M49 4q10 3 13 13" fill="none" stroke="url(#lvg)" stroke-opacity=".72" stroke-width="4.5" stroke-linecap="round"/></g></svg>'      # the LoopVib mark (brand/loopvib-mark.svg), the same as the website and the app
+MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2f6bff"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" pathLength="100" stroke-dasharray="76 24" transform="rotate(-20 32 32)"/><circle cx="32" cy="32" r="7.5" fill="#ffb21e"/></svg>'   # owner 19 Dec: logo 3, Sun in a ring (the app icon)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("LoopVib is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
@@ -448,7 +448,7 @@ def legal(slug: str, req: Request, db: Session = Depends(get_db)): return _one(r
 
 
 @router.get("/@{handle}", response_class=HTMLResponse)
-def profile(handle: str, req: Request, db: Session = Depends(get_db)):
+def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     u = find_by_handle(db, handle)
     if not u:      # the @ID was changed: its old link leads to the new one while the old @ID is reserved
@@ -456,6 +456,8 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
         from fastapi.responses import RedirectResponse
         if _visible_user(n := moved_to(db, handle)): return RedirectResponse(f'{cfg(req)["base"]}/@{n.handle.lstrip("@")}', status_code=302)
     if not _visible_user(u): return not_found(req)
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u): return PD.channel(req, db, u, tab if tab in ("all", "videos", "flicks", "about") else "all")      # vl9 21 Dec: video-site channel page while the public video pages are on
     c = cfg(req); idx = indexable_user(u)
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
@@ -542,6 +544,10 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
 {media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u):      # vl9 21 Dec: the video-site page while the public video pages are on
+        out = PD.video_page(req, db, p, u, media, reacts, comments, when, ld)
+        from . import web_views; web_views.count(req, db, p.id); return out
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
         play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
@@ -562,7 +568,7 @@ def _rank(q: str, u: M.User, followers: int) -> tuple:
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+def search(req: Request, q: str = Query("", max_length=60), type: str = Query("all", max_length=8), db: Session = Depends(get_db)):
     from .ratelimit import client_ip, limiter
     from .routes_search2 import esc, has, norm
     c = cfg(req); qq = norm(q).lstrip("@"); people, posts = [], []
@@ -581,6 +587,14 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
         posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]
+    from . import public_discover as PD
+    if PD.discover_on(db):      # vl9 21 Dec: results in the video-site look, with All / Videos / Creators filters
+        from urllib.parse import quote
+        t = type if type in ("all", "videos", "people") else "all"; qs = E(quote(q))
+        tabs = f'<h1 style="margin:0 0 4px">Search{(": " + E(q)) if q else ""}</h1><nav class="vs-tabs" aria-label="Filter">' + "".join(f'<b aria-current="page">{n}</b>' if k == t else f'<a href="{E(c["base"])}/search?q={qs}&amp;type={k}">{n}</a>' for k, n in (("all", "All"), ("videos", "Videos"), ("people", "Creators"))) + "</nav>"
+        vids = [(p, authors[p.author_id]) for p in posts if t != "people" and (t == "all" or p.media_kind == "video" or p.kind == "motion") and PD.shown(authors.get(p.author_id))]
+        ppl = "" if t == "videos" else "".join(f'<a class="vs-hood" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><p class="muted">{E(u.handle)}</p></a>' for u in people)
+        return PD._show(req, "", "/search", f"Search{(' for ' + q) if q else ''}", "Search public LoopVib creators and videos.", ppl + PD._cards(c, vids), "Nothing found. Try another word.", db=db, tabs=tabs)
     pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
     po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
     body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"

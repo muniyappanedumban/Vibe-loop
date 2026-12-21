@@ -3,6 +3,7 @@ import { vfs, vsp } from '../../theme/tokens';
 import { payTitle, usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
 import { ElderOffer, useElderVoice } from '../ElderMode';
+import { FamilyBoard, SeasonCard } from '../NextParts';
 import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
 import { MsgActs } from '../MsgActs'; import { WordLinkBar } from '../../screens/CommentLinks';
 import { allMembers, memberTotal, memberWords, useGroupNames } from '../groupMembers';
@@ -240,7 +241,7 @@ export function ChatListClassic({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => n < list.length ? n + 30 : n)} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         <CTop title={own ? word('talks', 'Chats') : tr('nav.Chats', 'Hush')} sub={(() => { const u = hushUnreadChats(st.convs, vaultIds); const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : st.ready ? 'All caught up' : null, on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: S.sm }}><CIconBtn name="search" label={$t("app.chat.screens.Chats.find_messages", "Find messages")} onPress={() => navigation.navigate('ChatSearch')} />{lean ? null : <CIconBtn name="star" label={$t("app.chat.screens.Chats.starred", "Starred")} onPress={() => navigation.navigate('Starred')} />}</View>} />
-        <ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} />
+        <ElderOffer navigation={navigation} /><SeasonCard /><BackupNudge navigation={navigation} />
         <Tip id="hush-longpress" app="hush" dark text="Long-press a chat to archive it or move it to your Vault." />
         {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
         {(() => {
@@ -633,6 +634,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           <Text style={{ flex: 1, fontWeight: '700', color: CC.ink }}>{gcall.media === 'video' ? 'Video' : 'Voice'} {$t("app.chat.screens.Chats.call_in_progress", "call in progress ·")} {gcall.participants?.length ?? 1} {$t("app.chat.screens.Chats.joined", "joined")}</Text>
           <Text style={{ fontWeight: '700', color: CC.teal }}>{$t("app.chat.screens.Chats.join", "Join")}</Text>
         </Pressable> : null}
+        {c.group && !c.request ? <FamilyBoard cid={id} nameOf={nameOf} /> : null}
         {c.request ? (
           <CCard style={{ marginBottom: S.md, borderColor: CC.sun }}>
             {!c.group && c.members?.[0]?.id ? <SpamLine peer={c.members[0].id} /> : null}
@@ -1362,8 +1364,8 @@ function PartyCodeRow({ navigation }: any) {
 
 /** "Likely spam" on a message request (RAJI Shield, next phase, OFF): the reasons come from LoopVib's own counts; Block and report is the button below. */
 function SpamLine({ peer }: { peer: string }) {
-  const [v, setV] = useState<{ likelySpam: boolean; why: string[] } | null>(null);
-  useEffect(() => { call<{ likelySpam: boolean; why: string[] }>('GET', `/rji/shield/sender/${peer}`).then(setV).catch(() => setV(null)); }, [peer]);
-  if (!v?.likelySpam) return null;
+  const [v, setV] = useState<{ likelySpam: boolean; why: string[]; newAccount?: boolean } | null>(null);
+  useEffect(() => { call<{ likelySpam: boolean; why: string[]; newAccount?: boolean }>('GET', `/rji/shield/sender/${peer}`).then(setV).catch(() => setV(null)); }, [peer]);
+  if (!v?.likelySpam) return v?.newAccount ? <Text style={[ct.small, { marginTop: S.xs }]}>{$t('app.chat.screens.Chats.new_account', 'New account: first message from this person')}</Text> : null;
   return <Text accessibilityLiveRegion="polite" style={[ct.small, { color: CC.ink, fontWeight: '700', marginTop: S.xs }]}>{$t('app.chat.screens.Chats.likely_spam', 'Likely spam')}: {v.why.join(', ')}</Text>;
 }
