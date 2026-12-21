@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "RAJI shared skills and chains (raji_crew2.py, vibeloop2, rajiSharedSkills / rajiSkillChains OFF): shared_list drops owners gone_for the asker through raji_crew._shown; a chain runs the asker's own skills over loop_research/shop_find, which hide gone store owners the same way; nothing is sent to anybody": ["GET /raji/skills/shared", "POST /raji/chains/run"],
+    "video chapters (studio_chapters.py, vibeloop2, studioChapters OFF): the author names chapters on their own video post; no other person is read or shown": ["PUT /posts/{pid}/chapters"],
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
     "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],
