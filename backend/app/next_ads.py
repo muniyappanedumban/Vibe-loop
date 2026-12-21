@@ -66,10 +66,17 @@ def keep(db: Session, u: M.User, c: A.Campaign, now: int) -> str | None:
     if o.get("guardPct") and _on(db, u, "budgetGuard") and c.budget:
         spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == today)) or 0
         if spent * 100 >= c.budget * int(o["guardPct"]): return "budgetGuard"
-    return None
+    from .ads_plus import keep_more
+    return keep_more(db, u, c, now, o)
 
 
 def boost(db: Session, u: M.User, c: A.Campaign, now: int) -> float:
+    """The festival factor times ads_plus's match and salary-week factors; never above 1.5."""
+    from .ads_plus import boost_more
+    return min(1.5, _fest(db, u, c, now) * boost_more(db, u, c, now, own(db, c.id)))
+
+
+def _fest(db: Session, u: M.User, c: A.Campaign, now: int) -> float:
     """1.0, or the admin's festival factor (at most 1.5) on a checked festival day of the viewer's state for a campaign that opted in."""
     if not own(db, c.id).get("festivalBoost") or not _on(db, u, "festivalBooster"): return 1.0
     from .ad_tools import _checks
@@ -88,18 +95,21 @@ def _mine(db: Session, u: M.User, cid: str) -> A.Campaign:
 class OwnIn(BaseModel):
     weather: str | None = None; pack: str | None = Field(None, max_length=40); districts: list[str] = Field(default_factory=list, max_length=60)
     guardPct: int | None = Field(None, ge=5, le=100); festivalBoost: bool = False
-    webSlots: list[str] = Field(default_factory=list, max_length=10)   # website placements this campaign may show in (webAds)
+    webSlots: list[str] = Field(default_factory=list, max_length=10)
+    pincodes: list[str] = Field(default_factory=list, max_length=200); matchMode: str | None = Field(None, pattern="^(pause|boost)$"); salaryWeek: bool = False
+    shelfStore: str | None = Field(None, max_length=40); stockProduct: str | None = Field(None, max_length=40); rivals: list[str] = Field(default_factory=list, max_length=20)   # website placements this campaign may show in (webAds)
 
 
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
+    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
 
 
 @router.put("/business/campaigns/{cid}/next")
 def put_own(cid: str, b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
+    from .ads_plus import check_own; check_own(db, u, b)
     if any(x not in WEB_SLOTS for x in b.webSlots): raise HTTPException(400, f"Website places: {', '.join(WEB_SLOTS)}")
     if b.weather and b.weather not in WEATHER: raise HTTPException(400, "Pick rain, hot or cold")
     if b.pack and not any(p.get("id") == b.pack for p in cfg(db)["packs"]): raise HTTPException(400, "That audience pack is not offered")

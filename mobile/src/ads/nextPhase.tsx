@@ -6,20 +6,22 @@ import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 
 const K = 'app.ads.next.'; const enc = encodeURIComponent;
 const said = (e: unknown) => (e instanceof Error ? e.message : $t(K + 'error', 'Something went wrong. Try again.'));
 const SLOTS: [string, string][] = [['web_watch', 'Watch'], ['web_trending', 'Trending'], ['web_categories', 'Categories'], ['web_communities', 'Communities'], ['web_landing', 'Home page']];
 
-type Next = { weather?: string; pack?: string; districts?: string[]; guardPct?: number; festivalBoost?: boolean; webSlots?: string[]; on: Record<string, boolean>; webOpen: Record<string, boolean> };
+type Next = { pincodes?: string[]; matchMode?: string | null; salaryWeek?: boolean; shelfStore?: string | null; stockProduct?: string | null; rivals?: string[]; weather?: string; pack?: string; districts?: string[]; guardPct?: number; festivalBoost?: boolean; webSlots?: string[]; on: Record<string, boolean>; webOpen: Record<string, boolean> };
 
 /** Under a campaign: weather, audience pack, districts, budget guard, festival boost, website places, and what came of it. */
 export function CampaignNext({ cid }: { cid: string }) {
   const [d, setD] = useState<Next | null>(null); const [packs, setPacks] = useState<{ id: string; name: string }[]>([]); const [dist, setDist] = useState('');
   const [foot, setFoot] = useState<{ clicked: number; ordered: number } | null>(null); const [web, setWeb] = useState<{ slot: string; impressions: number; clicks: number }[]>([]);
-  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [pins, setPins] = useState<string | null>(null);
+  const [rq, setRq] = useState(''); const [rl, setRl] = useState<{ id: string; name: string }[]>([]); const [health, setHealth] = useState<{ score: number; fixes: { text: string }[] } | null>(null);
   const path = `/business/campaigns/${enc(cid)}`;
+  useEffect(() => { call<any>('GET', `${path}/health`).then(setHealth).catch(() => setHealth(null)); }, [cid]);
   const load = () => call<Next>('GET', `${path}/next`).then(x => { setD(x); setDist((x.districts ?? []).join(', ')); }).catch(() => setD(null));
   useEffect(() => { load(); }, [cid]);
   useEffect(() => { if (!d) return;
@@ -28,7 +30,7 @@ export function CampaignNext({ cid }: { cid: string }) {
     if (d.on.webAds) call<any>('GET', `${path}/web`).then(x => setWeb(x.slots ?? [])).catch(() => {}); }, [!!d]);
   if (!d || !Object.values(d.on).some(Boolean)) return null;
   const save = async (patch: Partial<Next>) => { setBusy(true); setMsg(null);
-    const body = { weather: d.weather ?? null, pack: d.pack ?? null, districts: d.districts ?? [], guardPct: d.guardPct ?? null, festivalBoost: !!d.festivalBoost, webSlots: d.webSlots ?? [], ...patch };
+    const body = { pincodes: d.pincodes ?? [], matchMode: d.matchMode ?? null, salaryWeek: !!d.salaryWeek, shelfStore: d.shelfStore ?? null, stockProduct: d.stockProduct ?? null, rivals: d.rivals ?? [], weather: d.weather ?? null, pack: d.pack ?? null, districts: d.districts ?? [], guardPct: d.guardPct ?? null, festivalBoost: !!d.festivalBoost, webSlots: d.webSlots ?? [], ...patch };
     try { const x = await call<Next>('PUT', `${path}/next`, body); setD(x); setMsg($t(K + 'saved', 'Saved.')); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   const pick = (k: keyof Next, v: any) => save({ [k]: (d as any)[k] === v ? null : v } as any);
   return <Card style={{ marginTop: S.md, gap: S.sm }}>
@@ -45,6 +47,15 @@ export function CampaignNext({ cid }: { cid: string }) {
     {d.on.webAds && Object.values(d.webOpen).some(Boolean) ? <><Text style={T.small}>{$t(K + 'web', 'Also show on the LoopVib website (marked Sponsored, not charged)')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {SLOTS.filter(([k]) => d.webOpen[k]).map(([k, l]) => { const has = (d.webSlots ?? []).includes(k); return <Chip key={k} label={l} active={has} onPress={() => void save({ webSlots: has ? (d.webSlots ?? []).filter(x => x !== k) : [...(d.webSlots ?? []), k] })} />; })}</View>
       {web.some(w => w.impressions) ? <Text style={T.small}>{web.filter(w => w.impressions).map(w => `${w.slot.replace('web_', '')}: ${w.impressions} views, ${w.clicks} clicks`).join(' · ')}</Text> : null}</> : null}
+    {d.on.pincodeAds ? <><Field label={$t(K + 'pins', 'Pincodes, with a comma between them')} value={pins ?? (d.pincodes ?? []).join(', ')} onChangeText={setPins} keyboardType="number-pad" />
+      <Btn small kind="ghost" title={$t(K + 'save_pins', 'Save pincodes')} disabled={busy || pins === null} onPress={() => void save({ pincodes: (pins ?? '').split(',').map(x => x.trim()).filter(Boolean) }).then(() => setPins(null))} /></> : null}
+    {d.on.matchMode ? <><Text style={T.small}>{$t(K + 'match', 'While a big match is on')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {[['pause', $t(K + 'm_pause', 'Pause')], ['boost', $t(K + 'm_boost', 'Show more')]].map(([k, l]) => <Chip key={k} label={l} active={d.matchMode === k} onPress={() => void pick('matchMode', k)} />)}</View></> : null}
+    {d.on.salaryWeek ? <Chip label={$t(K + 'salary', 'Show more in salary week (1st to 7th)')} active={!!d.salaryWeek} onPress={() => void save({ salaryWeek: !d.salaryWeek })} /> : null}
+    {d.on.rivalBlock ? <><Field label={$t(K + 'rival', 'Not right after a rival: search a business')} value={rq} onChangeText={v => { setRq(v); if (v.trim().length >= 2) call<any>('GET', `/ads/rivals?q=${enc(v.trim())}`).then(x => setRl(x.items ?? []), () => setRl([])); }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{rl.map(x => { const has = (d.rivals ?? []).includes(x.id); return <Chip key={x.id} label={x.name} active={has} onPress={() => void save({ rivals: has ? (d.rivals ?? []).filter(y => y !== x.id) : [...(d.rivals ?? []), x.id] })} />; })}</View>
+      {(d.rivals ?? []).length ? <Text style={T.small}>{$t(K + 'rivals_n', '{n} rivals named').replace('{n}', String((d.rivals ?? []).length))}</Text> : null}</> : null}
+    {health ? <Text style={T.small}>{$t(K + 'health', 'Health {n}/100').replace('{n}', String(health.score))}{health.fixes.map(f => `\n• ${f.text}`).join('')}</Text> : null}
     {foot ? <Text style={T.small}>{$t(K + 'footfall', '{c} people clicked; {o} of them ordered from your stores within 7 days').replace('{c}', String(foot.clicked)).replace('{o}', String(foot.ordered))}</Text> : null}
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </Card>;
@@ -96,6 +107,22 @@ export function SavingsGoals() {
     <Field label={$t(K + 'goal_name', 'What are you saving for?')} value={name} onChangeText={setName} maxLength={60} />
     <Field label={$t(K + 'goal_amt', 'Amount in rupees')} keyboardType="decimal-pad" value={amt} onChangeText={setAmt} />
     <Btn small title={$t(K + 'add_goal', 'Add goal')} disabled={name.trim().length < 2 || !(Number(amt) >= 1)} onPress={() => run(call('POST', '/me/savings-goals', { name: name.trim(), target: Math.round(Number(amt) * 100) }).then(() => { setName(''); setAmt(''); }))} />
+    {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
+  </Card>;
+}
+
+/** On the Ads home: yesterday's numbers to Hush (adDailyHush) and giving ad balance to a partner (adCreditGift). Hidden when OFF. */
+export function AdsExtras() {
+  const on = { adDailyHush: useSwitch('adDailyHush'), adCreditGift: useSwitch('adCreditGift') };
+  const [msg, setMsg] = useState<string | null>(null); const [to, setTo] = useState(''); const [amt, setAmt] = useState(''); const [hits, setHits] = useState<{ id: string; name: string }[]>([]);
+  if (!on.adDailyHush && !on.adCreditGift) return null;
+  return <Card style={{ marginTop: S.md, gap: S.sm }}>
+    {on.adDailyHush ? <Btn small kind="ghost" title={$t(K + 'to_hush', "Send yesterday's numbers to Hush")} onPress={() => call<any>('POST', '/business/ads/yesterday/hush').then(x => setMsg(x.text), e => setMsg(said(e)))} /> : null}
+    {on.adCreditGift ? <><Text style={T.h3}>{$t(K + 'gift', 'Give ad balance to a partner')}</Text>
+      <Field label={$t(K + 'gift_to', 'Search the business')} value={to} onChangeText={v => { setTo(v); if (v.trim().length >= 2) call<any>('GET', `/ads/rivals?q=${enc(v.trim())}`).then(x => setHits(x.items ?? []), () => setHits([])); }} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{hits.map(h => <Chip key={h.id} label={h.name} active={to === h.id} onPress={() => setTo(h.id)} />)}</View>
+      <Field label={$t(K + 'goal_amt', 'Amount in rupees')} keyboardType="decimal-pad" value={amt} onChangeText={setAmt} />
+      <Btn small title={$t(K + 'gift_ask', 'Ask to give (staff approve)')} disabled={!hits.some(h => h.id === to) || !(Number(amt) >= 1)} onPress={() => call('POST', '/business/ads/gifts', { to, amount: Math.round(Number(amt) * 100) }).then(() => setMsg($t(K + 'gift_sent', 'Sent to staff for approval.')), e => setMsg(said(e)))} /></> : null}
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </Card>;
 }

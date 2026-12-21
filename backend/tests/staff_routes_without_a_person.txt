@@ -357,3 +357,4 @@
 /admin/money/utr-checks/{oid}
 /admin/money/pay-problems/{oid}
 /admin/leads/price-quote/{fid}
+/admin/ads/gifts/{gid}
