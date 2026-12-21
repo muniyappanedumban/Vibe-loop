@@ -1,4 +1,12 @@
 {
+  "app.screens.TrustedContacts.saved": "Saved",
+  "app.screens.TrustedContacts.thanks": "Thank you. Support will decide.",
+  "app.screens.TrustedContacts.title": "Trusted contacts",
+  "app.screens.TrustedContacts.ask": "Support asks: is @{h} really your friend trying to get back into their account? Only answer if you are sure.",
+  "app.screens.TrustedContacts.yes": "Yes, it is them",
+  "app.screens.TrustedContacts.no": "I'm not sure",
+  "app.screens.TrustedContacts.how": "Pick up to {n} friends. If you ever lose your account, support can ask them to confirm it is you. They never see your messages or your password.",
+  "app.screens.TrustedContacts.none": "Trusted contacts must be friends who follow you back.",
   "app.screens.RjiAi.not_now": "Not now",
   "app.components.Income.wrong": "Something went wrong",
   "app.components.Income.title": "Your income",
