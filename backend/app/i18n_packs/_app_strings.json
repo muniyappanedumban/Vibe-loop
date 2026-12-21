@@ -18411,5 +18411,17 @@
  "app.screens.Sites.checked": "Checked",
  "app.screens.Sites.domain_say": "Put a file at /.well-known/loopvib-site.txt on your domain with only this in it:",
  "app.screens.Sites.restore": "Restore",
- "app.screens.Sites.restored": "Restored"
+ "app.screens.Sites.restored": "Restored",
+ "app.web.keys_help": "Show these keys",
+ "app.web.keys_home": "Home",
+ "app.web.keys_chats": "Chats",
+ "app.web.keys_search": "Search",
+ "app.web.keys_notices": "Notifications",
+ "app.web.keys_bigger": "Larger text",
+ "app.web.keys_smaller": "Smaller text",
+ "app.web.notices_ask": "Show LoopVib notices on this computer while the tab is in the background?",
+ "app.web.notices_yes": "Yes, show them",
+ "app.web.notices_no": "Not now",
+ "app.web.keys_close": "Close",
+ "app.web.keys_title": "Keyboard keys"
 }

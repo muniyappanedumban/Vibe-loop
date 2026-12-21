@@ -182,7 +182,8 @@ import { ForgeTeam } from './src/screens/ForgeTeam';
 import { CreatorTeam } from './src/screens/CreatorTeam';
 import { ScriptTogether } from './src/screens/ScriptTogether';   // L1257 (scriptTogether, OFF)   // L1557 (creatorTeams, OFF)
 import { StickerStore } from './src/screens/StickerStore';
-import { Sites } from './src/screens/Sites';   // LoopVib Sites (sites, OFF)   // L199 (stickerStore, OFF)
+import { Sites } from './src/screens/Sites';
+import { WebExtras } from './src/components/WebExtras';   // web: keys, desktop notices, text size (each OFF)   // LoopVib Sites (sites, OFF)   // L199 (stickerStore, OFF)
 import { DropSeries } from './src/screens/DropSeries';   // L850 (dropSeries, OFF)
 import { GreenScreen } from './src/screens/GreenScreen';
 import { SlowMagic } from './src/screens/SlowMagic';
@@ -425,6 +426,7 @@ export default function App() {
         </Stack.Navigator>
         </View><RajiSide navRef={navRef} /></View>
       </NavigationContainer>
+      <WebExtras />
       <TourNow />
       </AppErrorBoundary>
       <ConsentGate />

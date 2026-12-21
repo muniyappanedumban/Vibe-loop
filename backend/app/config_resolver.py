@@ -323,6 +323,14 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("webLargeText", False)  # vl9 21 Dec idea: Web: text size keys, OFF
+BASE["features"].setdefault("webDesktopNotices", False)  # vl9 21 Dec idea: Web: desktop notices, OFF
+BASE["features"].setdefault("webShortcuts", False)  # vl9 21 Dec idea: Web: keyboard keys, OFF
+BASE["features"].setdefault("landingPartners", False)  # vl9 21 Dec idea: Website: partner page, OFF
+BASE["features"].setdefault("landingA11y", False)  # vl9 21 Dec idea: Website: accessibility page, OFF
+BASE["features"].setdefault("landingStatus", False)  # vl9 21 Dec idea: Website: status page, OFF
+BASE["features"].setdefault("landingPress", False)  # vl9 21 Dec idea: Website: press kit, OFF
+BASE["features"].setdefault("landingCompare", False)  # vl9 21 Dec idea: Website: what makes LoopVib different, OFF
 BASE["features"].setdefault("sitesForms", False)  # vl9 21 Dec idea: Sites: contact form, OFF
 BASE["features"].setdefault("sitesAnalytics", False)  # vl9 21 Dec idea: Sites: page opens, OFF
 BASE["features"].setdefault("sitesSeo", False)  # vl9 21 Dec idea: Sites: search text, OFF
