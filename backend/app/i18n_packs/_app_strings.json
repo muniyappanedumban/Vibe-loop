@@ -18275,5 +18275,9 @@
   "app.chat.media.play_video": "Play video",
   "app.chat.media.open_photo": "Open photo",
   "app.chat.CallPlanCard.video_call": "Video call",
-  "app.chat.CallPlanCard.voice_call": "Voice call"
+  "app.chat.CallPlanCard.voice_call": "Voice call",
+  "app.chat.MsgExtras.check_first": "Check before opening",
+  "app.chat.MsgExtras.open_file": "Open file?",
+  "app.chat.MsgExtras.open": "Open",
+  "app.chat.MsgExtras.raji_says": "RAJI Shield"
 }

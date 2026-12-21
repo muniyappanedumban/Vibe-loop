@@ -96,3 +96,25 @@ def test_check_caller_and_comment_and_post(client, riya, admin, on):
 
 def test_off_by_default(client, riya):
     assert client.get("/rji/shield", headers=riya).status_code == 404 and client.post("/rji/shield/check", headers=riya, json={"text": "share otp"}).status_code == 404
+
+
+# next phase (owner 21 Dec, vibeloop6): risky files, "Likely spam", a switch per kind
+def test_file_risk_rules():
+    from app.rji_shield import file_risk
+    assert file_risk("holiday.jpg", "image/jpeg")["level"] == "none"
+    assert file_risk("WhatsApp_update.apk", "application/vnd.android.package-archive")["level"] == "warning"
+    v = file_risk("invoice.pdf.exe"); assert v["level"] == "danger" and any("named like" in w for w in v["why"])
+
+
+def test_file_check_sender_spam_and_kinds(client, riya, admin, on):
+    on("rjiShield")
+    assert client.post("/rji/shield/file", headers=riya, json={"name": "bonus.apk"}).json()["level"] == "warning"
+    assert client.put("/admin/rji/shield", headers=admin, json={"kinds": {"file": False}}).json()["kinds"]["file"] is False
+    assert client.post("/rji/shield/file", headers=riya, json={"name": "bonus.apk"}).json()["level"] == "none"
+    cid, other, mid = _friend_chat(client, riya)
+    db = SessionLocal(); oid = db.get(M.User, mid).id if db.get(M.User, mid) else db.scalar(select(M.User.id).where(M.User.email == f"{mid}@demo.vibeloop.app")); db.close()
+    db = SessionLocal(); aid = db.scalar(select(M.User.id).where(M.User.email == "admin@vibeloop.app")); db.close()
+    assert client.get(f"/rji/shield/sender/{aid}", headers=riya).status_code == 404             # never wrote to riya: no probing
+    assert client.get("/rji/shield/sender/nobody", headers=riya).status_code == 404
+    assert client.post(f"/conv/{cid}/messages", headers=other, json={"text": "hi"}).status_code in (200, 201)
+    r = client.get(f"/rji/shield/sender/{oid}", headers=riya).json(); assert r["likelySpam"] is False and "why" in r
