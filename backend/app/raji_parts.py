@@ -17,7 +17,7 @@ from .feature_registry import META
 from .security import current_user
 
 router = APIRouter(tags=["raji-parts"])
-for _k, _need in {"rajiParts": ["rji", "raji01"], "rajiOwnTasks": ["rji", "rjiScheduling"]}.items(): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "low", _need)
+for _k, _need in {"rajiEverywhere": ["rji", "raji01"], "rajiParts": ["rji", "raji01"], "rajiOwnTasks": ["rji", "rjiScheduling"]}.items(): BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "low", _need)
 
 _AMT = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,11})(?:\s?(?:rupees|/-))?"
 JAR_IN = re.compile(r"\b(?:put|add|save|saved|keep|kept|note|move)\s+(?:aside\s+)?" + _AMT + r"\s+(?:aside\s+)?(?:in|into|to|for|towards)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
