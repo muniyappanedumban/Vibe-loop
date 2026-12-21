@@ -80,6 +80,16 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],
+    "Trusted contacts (trusted_contacts.py, vibeloop3, trustedContacts OFF): a person who lost their account named you as a trusted contact; you see only their name and handle to say yes or no, for 7 days": ["GET /me/vouch-asks"],
+    "LoopVib Sites contact form (sites_manager.py, vibeloop9, sitesForms OFF): the visitor types their own name and contact to write to the site's maker; it goes to that maker only and is kept 180 days": ["POST /_site/s/{slug}/form"],
+    "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), except the playdate/adoption board, which lists only pets their owners opened, leaves out blocked people both ways and drops a listing with the pet, and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
+        ["GET /pets/fun/board/{kind}", "GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
+    "RAJI packing list (vibeloop10, raji_life.py): a list made from what is sent in the request; nothing is read from another person and nothing is kept.":
+        ["POST /rji/life/pack"],
+    "vl8 parts (more_parts.py, 21 Dec, all OFF): looks and makers read products and stores through shop_view.many / visible (away_sql) and seller_gone; a helper's card and grocery list go through _helper, which asks seller_gone (leaving, erased, suspended or blocked: the same 404); the list holds item words, no person": ["POST /shop/me/looks", "GET /shop/makers", "GET /home/helpers/{sid}/needs", "GET /home/helpers/{sid}/card"],
+    "RAJI shared skills and chains (raji_crew2.py, vibeloop2, rajiSharedSkills / rajiSkillChains OFF): shared_list drops owners gone_for the asker through raji_crew._shown; a chain runs the asker's own skills over loop_research/shop_find, which hide gone store owners the same way; nothing is sent to anybody": ["GET /raji/skills/shared", "POST /raji/chains/run"],
+    "video chapters (studio_chapters.py, vibeloop2, studioChapters OFF): the author names chapters on their own video post; no other person is read or shown": ["PUT /posts/{pid}/chapters"],
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
     "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],
@@ -90,6 +100,9 @@ KEPT = {
     "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
     "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
     "pay ways (pay_direct.py, vibeloop5, paySellerUpi / payDirectUpi OFF): the buyer's own order only (404 for anybody else); it names the store the buyer chose and its UPI ID, as a shop page does, never a person": ["GET /shop/orders/{oid}/seller-upi"],
+    "profile + posting (profile_post_more.py, vibeloop5, guestbook / placeCard OFF): a guestbook note goes to that profile's owner only, waiting for their yes; a place card names a map place on the author's own post, never a person": ["POST /people/{handle}/guestbook", "PUT /posts/{pid}/place"],
+    "store desk (biz_money.py, vibeloop5, bizMorning / bizGstMonth OFF): the store's own staff only (store_of role); it names the store, totals only, never a buyer": ["GET /shop/stores/{sid}/gst-month", "GET /shop/stores/{sid}/morning"],
+    "money next (money_next.py, vibeloop5, all OFF): family spends only for people who shared theirs with the asker (consent, can be taken back), totals only; a counter QR names the asker's own store and its UPI ID": ["GET /me/wallet/family", "GET /shop/stores/{sid}/counter-qr"],
     "lead purchases (lead_price.py, vibeloop5, lead billing OFF): the business's own ad wallet only; it names its own forms, never a person who answered": ["GET /me/leads/purchases"],
     "RAJI leads spend (rji_leads.mine reads lead_price.spend_summary, vibeloop10/vibeloop5): the asker's own lead wallet as totals only (leads, paise spent, paise given back); no buyer is named": ["GET /rji/leads"],
     "RAJI research, skills and crew runs (raji_crew.py, vibeloop10): the asker's own request only, read from public help and their own RAJI data; nothing is sent to another person": ["GET /raji/research", "PUT /raji/skills", "POST /raji/skills/run", "POST /raji/crew/run"],
@@ -266,7 +279,7 @@ KEPT = {
         "POST /calls/group/{cid}/ring", "POST /calls/{cid}/add", "POST /calls/{cid}/tell-free", "POST /rji/call/{cid}/summary",
     ],
     "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
-        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch", "GET /_site/flicks",
+        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch", "GET /_site/flicks", "GET /_site/calm", "GET /_site/festival/{name}", "GET /_site/l/{cid}",
     ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
@@ -525,6 +538,7 @@ KEPT = {
     "Joining a membership (routes_earn.py): open_tier asks gone_for about the creator before the order is made": ["POST /earn/memberships/join"],
     "LoopVib Passport and LoopVib's own invoice to a store, read by vibeloop4 (17 Dec): the passport here is the caller's own (somebody else's is /users/{id}/loop-passport, which asks gone_for and the blocks); the invoice names the store and LoopVib, for the store's own people": [
         "GET /me/loop-passport", "GET /me/loop-passport/file", "GET /shop/stores/{sid}/fee-papers/{month}"],
+    "Trusted contacts (trusted_contacts.py, vibeloop3, 22 Dec): the asks staff sent ME during someone's account recovery; the one handle shown is the account being recovered, named by staff, and an ask ends with that recovery": ["GET /me/vouch-asks"],
     "One's own special accounts (special_accounts.py, vibeloop2, 17 Dec; nobody else read it yet): the levels are names staff wrote; the one person named is the contact at LoopVib, left out when no longer staff, stopped or leaving (gone_for). The month is numbers only": [
         "GET /me/special"],
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [

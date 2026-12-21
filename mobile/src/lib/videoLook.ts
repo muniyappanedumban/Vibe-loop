@@ -36,4 +36,35 @@ export function useVideoLook(): LookStyle | null {
   const admin = (/^[ABCD]$/.test(String(set?.look)) ? set!.look : 'A') as LookKey;
   return lookStyle(set?.perPerson && mine ? mine : admin);
 }
+
+// Videos fonts (owner yes 22 Dec): four free fonts; admin picks the default (cfg.videoLook.font, '' = the phone's font), each person may
+// pick their own when perPerson is on. A font is loaded only when first used; if loading fails the phone's font stays.
+export type FontKey = '' | 'jakarta' | 'outfit' | 'manrope' | 'sora';
+export const FONTS: { key: FontKey; name: string }[] = [{ key: '', name: 'Phone font' }, { key: 'jakarta', name: 'Plus Jakarta Sans' }, { key: 'outfit', name: 'Outfit' }, { key: 'manrope', name: 'Manrope' }, { key: 'sora', name: 'Sora' }];
+const FKEY = 'vl.videoFont'; let myFont: FontKey | null = null; const ready = new Set<string>();
+onLeave(() => { AsyncStorage.removeItem(FKEY).catch(() => {}); });
+AsyncStorage.getItem(FKEY).then(v => { if (v != null && FONTS.some(f => f.key === v)) { myFont = v as FontKey; subs.forEach(f => f()); } }).catch(() => {});
+export function pickFont(k: FontKey) { myFont = k; AsyncStorage.setItem(FKEY, k).catch(() => {}); subs.forEach(f => f()); }
+const FAMILY: Record<Exclude<FontKey, ''>, string> = { jakarta: 'VLV-Jakarta', outfit: 'VLV-Outfit', manrope: 'VLV-Manrope', sora: 'VLV-Sora' };
+async function loadFont(k: Exclude<FontKey, ''>) {
+  if (ready.has(k)) return;
+  try {
+    const file = k === 'jakarta' ? require('@expo-google-fonts/plus-jakarta-sans/600SemiBold').PlusJakartaSans_600SemiBold
+      : k === 'outfit' ? require('@expo-google-fonts/outfit/600SemiBold').Outfit_600SemiBold
+      : k === 'manrope' ? require('@expo-google-fonts/manrope/600SemiBold').Manrope_600SemiBold
+      : require('@expo-google-fonts/sora/600SemiBold').Sora_600SemiBold;
+    await require('expo-font').loadAsync({ [FAMILY[k]]: file }); ready.add(k); subs.forEach(f => f());
+  } catch {}
+}
+/** The font family for the Videos text, or undefined (the phone's font) while the switch is off, nothing is picked or the file isn't ready. */
+export function useVideoFont(): string | undefined {
+  const on = useConfig(c => (c.cfg.features as any)?.videoFonts === true);
+  const set = useConfig(c => (c.cfg as any).videoLook) as { font?: string; perPerson?: boolean } | undefined;
+  const [, tick] = useState(0); useEffect(() => { const f = () => tick(x => x + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
+  const admin = (FONTS.some(f => f.key === set?.font) ? set!.font : '') as FontKey;
+  const k = on ? (set?.perPerson && myFont != null ? myFont : admin) : '';
+  useEffect(() => { if (k) loadFont(k); }, [k]);
+  return k && ready.has(k) ? FAMILY[k] : undefined;
+}
+export const usePerPersonFont = () => useConfig(c => (c.cfg.features as any)?.videoFonts === true && (c.cfg as any).videoLook?.perPerson === true);
 export const usePerPersonLook = () => useConfig(c => (c.cfg.features as any)?.videoLooks === true && (c.cfg as any).videoLook?.perPerson === true);

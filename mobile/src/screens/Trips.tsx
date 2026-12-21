@@ -11,6 +11,7 @@ import { openDoor, type Way } from '../own/door';
 import { useDoor } from '../own/useDoor';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { TravelMore } from '../components/TravelMore';
 import { call } from '../lib/api';
 import { downloadPdf } from '../lib/downloadPdf';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
@@ -98,6 +99,7 @@ export function Trips({ navigation, route }: any) {
     {d?.asked.map(x => <Card key={x.id} style={{ marginBottom: 10 }}><Text style={T.h3}>{x.by} {$t("app.screens.Trips.asks_you_to_join", "asks you to join")} {x.title}</Text><Text style={T.small}>{sub({ ...x, by: null })}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{d.open ? <Btn small title={$t("app.screens.Trips.join", "Join")} disabled={busy} onPress={() => say(x.id, true)} /> : null}<Btn small kind="ghost" title={$t("app.screens.Trips.no_thanks", "No thanks")} disabled={busy} onPress={() => say(x.id, false)} /></View></Card>)}
     {tix ? <Card style={{ marginBottom: 10 }}><Row icon="bookmark" title={$t("app.screens.Trips.my_tickets", "My tickets")} sub={$t("app.screens.Trips.my_tickets_sub", "Tickets, stays and refunds in one place")} onPress={() => navigation.navigate('TripTickets')} /></Card> : null}
+    {!add ? <TravelMore /> : null}
     {d?.items.length ? <Card>{d.items.map(x => <Row key={x.id} icon="compass" title={x.title} sub={sub(x)} onPress={() => go(x.id)} />)}</Card> : null}
     {d?.open ? <Section title={$t("app.screens.Trips.new_trip", "New trip")}><Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.Trips.first_day_optional", "First day (optional)")} value={from} onChangeText={setFrom} maxLength={10} placeholder="30-01-2027" />

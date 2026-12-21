@@ -35,6 +35,7 @@ import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchCard, OtherSettings } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
+import { lookCode, readLookCode } from '../theme/lookCode';
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -323,6 +324,24 @@ function AppearanceCard() {
     </Card>
   );
 }
+/** Owner 21 Dec looks: icon weight, corner style, colour-safe colours. Each shows only when its switch is on; the app restarts once. */
+function LookPack({ a, save }: { a: any; save: (n: any) => void }) {
+  const ic = useSwitch('lookIcons'), co = useSwitch('lookCorners'), cs = useSwitch('lookColourSafe'), rd = useSwitch('lookReading'), sh = useSwitch('lookShare');
+  const [paste, setPaste] = useState(''); const [bad, setBad] = useState(false);
+  if (!ic && !co && !cs && !rd && !sh) return null;
+  return <View style={{ marginTop: 12, gap: 10 }}>
+    {rd ? <Row title={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} right={<Toggle label={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} value={a.reading === true} onChange={(v: boolean) => save({ ...a, reading: v })} />} /> : null}
+    {sh ? <View style={{ gap: 6 }}><Text style={T.small}>{$t("app.screens.Extras.look_code", "My look code, for a friend to paste")}</Text><Text selectable style={[T.body, { color: C.ink }]}>{lookCode(a)}</Text>
+      <TextInput value={paste} onChangeText={x => { setPaste(x); setBad(false); }} placeholder={$t("app.screens.Extras.paste_code", "Paste a look code")} placeholderTextColor={C.inkSoft} accessibilityLabel={$t("app.screens.Extras.paste_code", "Paste a look code")} style={{ minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink }} />
+      {paste ? <Btn small title={$t("app.screens.Extras.use_code", "Use this look")} onPress={() => { const n = readLookCode(paste); if (n) save(n); else setBad(true); }} /> : null}
+      {bad ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.Extras.bad_code", "That code isn't a look code. Check it and paste again.")}</Text> : null}</View> : null}
+    {ic ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.icon_weight", "Icon weight")}</Text>
+      <Choices options={[{ key: 'thin', label: $t("app.screens.Extras.thin", "Thin") }, { key: 'regular', label: $t("app.screens.Extras.regular", "Regular") }, { key: 'bold', label: $t("app.screens.Extras.bold", "Bold") }]} value={a.icons ?? 'regular'} onChange={(v: string) => save({ ...a, icons: v })} /></View> : null}
+    {co ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.corners", "Corners")}</Text>
+      <Choices options={[{ key: 'round', label: $t("app.screens.Extras.round", "Round") }, { key: 'square', label: $t("app.screens.Extras.square", "Square") }]} value={a.corners ?? 'round'} onChange={(v: string) => save({ ...a, corners: v })} /></View> : null}
+    {cs ? <Row title={$t("app.screens.Extras.colour_safe", "Colour-safe colours, easier for colour-blind people")} right={<Toggle label={$t("app.screens.Extras.colour_safe", "Colour-safe colours, easier for colour-blind people")} value={a.colours === 'safe'} onChange={(v: boolean) => save({ ...a, colours: v ? 'safe' : 'normal' })} />} /> : null}
+  </View>;
+}
 /** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
 function AccessibilityCard() {
   const fontOn = useConfig(x => x.cfg.features.fontChoice === true);   // OFF until the admin turns it on
@@ -337,6 +356,7 @@ function AccessibilityCard() {
       <View style={{ marginTop: 10 }}><Row title={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} right={<Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} />} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
         <Choices options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
+      <LookPack a={a} save={save} />
       <ComfortToggles />
       <ComfortSyncRow />
     </Card>

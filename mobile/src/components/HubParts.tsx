@@ -6,7 +6,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Animated, StyleSheet, Text, Image, TextInput } from 'react-native';
+import { View, Pressable, Animated, StyleSheet, Text, Image, TextInput, ScrollView, Dimensions } from 'react-native';
 import { call } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -30,9 +30,28 @@ export function ProductHeart({ id }: { id: string }) {
     <Text style={{ fontSize: vfs(12), fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;
 }
 
+function Look360({ uri, ratio }: { uri: string; ratio: number }) {
+  const h = Dimensions.get('window').height * 0.6, w = h * ratio; const ref = useRef<any>(null);
+  useEffect(() => { setTimeout(() => ref.current?.scrollTo({ x: w, animated: false }), 0); }, [w]);
+  const wrap = (x: number) => { if (x < w * 0.5 || x > w * 1.5) ref.current?.scrollTo({ x: ((x % w) + w) % w + (x < w ? w : 0), animated: false }); };
+  return <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => wrap(e.nativeEvent.contentOffset.x)} onScrollEndDrag={e => wrap(e.nativeEvent.contentOffset.x)}>
+    {[0, 1, 2].map(i => <Image key={i} source={{ uri }} style={{ width: w, height: h }} accessibilityIgnoresInvertColors />)}
+  </ScrollView>;
+}
+
 export function ZoomablePicture({ uri, children }: { uri: string | null | undefined; children: React.ReactNode }) {
-  const on = useSwitch('productZoom') && !!uri; const [open, setOpen] = useState(false);
+  const zoomOn = useSwitch('productZoom'), pano = useSwitch('photo360'); const [open, setOpen] = useState(false); const [wide, setWide] = useState(0);
+  /* photo360 (vl9 22 Dec, OFF): a 2:1 panorama opens as a look-around view, dragged sideways, going round without an end */
+  useEffect(() => { if (pano && uri) Image.getSize(uri, (w, h) => setWide(h && w / h >= 1.9 ? w / h : 0), () => setWide(0)); }, [pano, uri]);
+  const on = (zoomOn || (pano && wide > 0)) && !!uri;
   if (!on) return <>{children}</>;
+  if (pano && wide) return <>
+    <Pressable onPress={() => setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={$t("app.components.HubParts.open_360", "Open the 360 view, drag to look around")}>{children}</Pressable>
+    {open ? <MoModal visible transparent={false} animationType="fade" onRequestClose={() => setOpen(false)}>
+      <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}><Look360 uri={uri!} ratio={wide} />
+        <Pressable onPress={() => setOpen(false)} accessibilityRole="button" accessibilityLabel={$t("app.components.HubParts.close", "Close")} style={s.close}><Icon name="close" size={22} color="#fff" /></Pressable></View>
+    </MoModal> : null}
+  </>;
   return <>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="imagebutton" accessibilityLabel={$t("app.components.HubParts.open_picture", "Open the picture, pinch to zoom")}>{children}</Pressable>
     {open ? <MoModal visible transparent={false} animationType="fade" onRequestClose={() => setOpen(false)}>

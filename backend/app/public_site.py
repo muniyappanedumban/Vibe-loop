@@ -544,6 +544,9 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
 {media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+    if p.media_kind == "video" and p.media_url:      # SEO (vl9 21 Dec): search engines read a video as a video
+        ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": (p.text or f"A video by {u.name}")[:110], "description": (p.text or f"A video by {u.name} on LoopVib")[:300],
+                   "uploadDate": when.isoformat(), "thumbnailUrl": poster or f"{c['base']}/og-image.png", "url": f"{c['base']}/p/{p.id}", "author": ld[0]["author"]})
     from . import public_discover as PD
     if PD.discover_on(db) and PD.shown(u):      # vl9 21 Dec: the video-site page while the public video pages are on
         out = PD.video_page(req, db, p, u, media, reacts, comments, when, ld)
@@ -620,7 +623,7 @@ def robots(req: Request):
     lines = [f"# LoopVib · {CREDIT}", ""]
     for b in SEARCH_BOTS: lines += [f"User-agent: {b}", "Allow: /", "Disallow: /search", ""]
     for b in TRAINING_BOTS: lines += [f"User-agent: {b}", "Allow: /" if c["train"] else "Disallow: /", ""]
-    lines += ["User-agent: *", "Allow: /", "Disallow: /search", "", f"Sitemap: {c['base']}/sitemap.xml"]
+    lines += ["User-agent: *", "Allow: /", "Disallow: /search", "Disallow: /s/*/file/", "", f"Sitemap: {c['base']}/sitemap.xml"]      # a paid Sites file is never crawled
     if (m := os.environ.get("MARKETING_URL", "").rstrip("/")): lines.append(f"Sitemap: {m}/sitemap.xml")   # landing/ marketing site
     return PlainTextResponse("\n".join(lines) + "\n")
 
@@ -638,6 +641,9 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+        from . import public_discover as PD, sites as SI
+        if PD.discover_on(db): urls += [(f"{c['base']}{x}", None, "daily") for x in ("/watch", "/trending", "/flicks", "/categories", "/communities")]      # the public video pages
+        urls += [(f"{c['base']}/s/{slug}", None, "weekly") for slug in SI.listed(db)]      # LoopVib Sites the maker chose to show in search
         from .biz_webpage import listed
         urls += [(c["base"] + path, at, "weekly") for path, at in listed(db)]      # business pages staff said yes to (bizWebPage)
     if (getattr(req.state, "look", None) or {}).get("hideFromSearch"): urls = []

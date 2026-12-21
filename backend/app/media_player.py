@@ -32,6 +32,7 @@ for _p, _k in PARTS.items():
     BASE["features"].setdefault(_k, False); META[_k] = ("both", "vibeloop7", "normal", NEEDS[_p])
 # Party by plan (Videos + Party redesign): OFF = Watch together stays free; ON = it needs the plan key watch_party
 BASE["features"].setdefault("videosLayout", False); META["videosLayout"] = ("glow", "vibeloop7", "normal", [])
+META["videoFonts"] = ("glow", "vibeloop7", "normal", [])   # owner 22 Dec: Videos fonts (config_resolver videoLook.font)
 META["videoLooks"] = ("glow", "vibeloop7", "normal", [])   # owner 21 Dec: Videos page looks A-D (config_resolver videoLook)
 BASE["features"].setdefault("videosSideVolume", False); META["videosSideVolume"] = ("glow", "vibeloop4", "normal", [])      # owner 16 Dec: the volume alone on the left
 BASE["features"].setdefault("partyHost", False); META["partyHost"] = ("glow", "vibeloop7", "normal", ["watchParty"])

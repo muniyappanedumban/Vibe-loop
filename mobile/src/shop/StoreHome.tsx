@@ -1,3 +1,5 @@
+import { StoreGrowth, StoreOwnerMore } from './MoreParts';
+import { StoreOwnerMoney } from './BizMoney';
 // One store, every day: today, its orders, one order (server: routes_shop_store.py, /today in shop_store_tools.py).
 import { CounterInbox } from './NextShop';
 import React, { useEffect, useState } from 'react';
@@ -58,6 +60,9 @@ export function ShopStoreOrders({ navigation, route }: any) {
   const items = [...(l.v?.items ?? []), ...more], c = l.v?.counts ?? {}; const { toast, show } = useToast();
   return <><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'orders', 'Orders')}>
     <CounterInbox id={id} navigation={navigation} show={show} />
+    <StoreOwnerMore id={id} show={show} />
+    <StoreOwnerMoney id={id} show={show} />
+    <StoreGrowth id={id} show={show} />
     <Field label={$t(K + 'find_order', 'Find an order')} value={q} onChangeText={setQ} placeholder={$t(K + 'find_order_ph', 'Number or product')} />
     <View style={[wrap, { marginVertical: S.md }]}>{TABS.filter(t => !t || t === 'problem' || c[t] || t === tab || ['placed', 'accepted', 'packed'].includes(t)).map(t => <Chip key={t || 'all'} label={(t === '' ? $t(K + 'all', 'All') : t === 'problem' ? $t(K + 'problems', 'Problems') : PW(t)) + (t && c[t] ? ` ${c[t]}` : '')} active={tab === t} onPress={() => setTab(t)} />)}</View>
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? $t(K + 'no_orders', 'No orders here.') : null} />

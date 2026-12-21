@@ -47,10 +47,13 @@ export function MyReceipt({ route }: any) {
   const pdfOn = useSwitch('invoicePdf'); const { toast, show } = useToast(); const [dl, setDl] = useState(false);
   const oid = String(route?.params?.oid ?? ''); const [r, setR] = useState<Receipt | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<Receipt>('GET', `/me/invoices/${encodeURIComponent(oid)}`).then(setR).catch(e => setErr(e.message)); }, [oid]);
+  const badgeOn = useSwitch('trustBadge'); const [badge, setBadge] = useState<string | null>(null);      // vl5 next phase: how this payment was checked
+  useEffect(() => { if (badgeOn && r?.orderId) call<{ text?: string }>('GET', `/me/orders/${encodeURIComponent(r.orderId)}/badge`).then(b => setBadge(b.text ?? null)).catch(() => {}); }, [badgeOn, r?.orderId]);
   const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(4) }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !r ? <ListLoading /> : <>
       <Card style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}><Text style={T.h3}>LoopVib</Text><Chip label={r.status === 'refunded' ? $t('app.screens.MyReceipts.refunded', 'Money back') : $t('app.screens.MyReceipts.paid', 'Paid')} active /></View>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
+      {badge ? <Chip label={badge} icon="check" /> : null}
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}

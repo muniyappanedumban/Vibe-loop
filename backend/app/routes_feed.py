@@ -219,7 +219,12 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     _people = db.scalars(select(M.User).where(M.User.id.in_({c.by for c in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False, vis))  # noqa: E712
-    page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
+    page = rows[:PAGE]
+    from .realtime import feature as _feat
+    if sort != "new" and not lead and _feat(db, u, "kindFirst") is True:   # kindFirst (OFF): within this page, kind words first, unkind last; pinned still leads
+        from .comment_mood import mood as _mood
+        page = sorted(page, key=lambda c: (not c.pinned, {"good": 0, "neutral": 1, "bad": 2}[_mood(c.text)]))
+    parents = {c.reply_to for c in page if c.reply_to}
     shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
     at_slide = CSE.slides(db, u, [c.id for c in page])
     return {"items": [{**comment_json(db, c, u), **({"slide": at_slide[c.id]} if c.id in at_slide else {}), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone

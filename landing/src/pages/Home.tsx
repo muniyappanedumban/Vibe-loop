@@ -17,6 +17,7 @@ import { WatchStrip } from '../components/WatchStrip';
 import { SiteAd } from '../components/SiteAd';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
+import { LangPicker, PeopleCount } from '../components/SiteExtras';
 
 
 function Spotlight({ f, tint, eyebrow, title, lead, points, cta }: { f: Feature; tint: string; eyebrow: string; title: string; lead: string; points: string[]; cta: { to: string; label: string } }) {
@@ -267,6 +268,8 @@ export default function Home() {
             <ul className="lang-chips" aria-label="App languages">
               {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
             </ul>
+            <LangPicker look={look} />
+            <PeopleCount look={look} />
           </div>
         </div>
       </section>

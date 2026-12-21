@@ -29,6 +29,9 @@ APP_ROUTES = {
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
+    "Sites",      # sites_manager.py contact-form notice; App.tsx needs('sites', Sites)
+    "VouchAsk",      # trusted_contacts.py notice (vibeloop3); App.tsx VouchAsk: needs(.trustedContacts., ...)
+
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",

@@ -284,7 +284,8 @@ BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn em
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble", "icon"], "words": {}})  # packs shown: vibe = VibeMoji, bubble = BubbleMoji, icon = our line icons; none = all. words: staff's own suggestions, {"chai": ["b12", "i5"]}
 BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("videoLooks", False)   # owner 21 Dec: the new Videos page looks A-D (vibeloop7 + vibeloop3), OFF = today
-BASE.setdefault("videoLook", {"look": "A", "perPerson": False})   # admin: default look A Clean, B Glass, C Bold minimal, D Cinematic; perPerson lets each person pick in Settings
+BASE["features"].setdefault("videoFonts", False)   # owner 22 Dec (vibeloop7 tab): four free fonts for Videos, OFF = the phone font
+BASE.setdefault("videoLook", {"look": "A", "perPerson": False, "font": ""})   # admin: default look A Clean, B Glass, C Bold minimal, D Cinematic; font: "" phone font | jakarta | outfit | manrope | sora; perPerson lets each person pick in Settings
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)
@@ -323,6 +324,59 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("rjiLinkCheck", False)  # vl9 21 Dec idea: RAJI: link safety check, OFF
+BASE["features"].setdefault("linkShopPrice", False)  # vl9 21 Dec idea: Shop price on links, OFF
+BASE["features"].setdefault("speedAlert", False)  # vl9 21 Dec idea: VibeMap: speed alert, OFF
+BASE["features"].setdefault("photo360", False)  # vl9 21 Dec idea: 360 photos, OFF
+BASE["features"].setdefault("mapFlyThrough", False)  # vl9 21 Dec idea: VibeMap: fly around in 3D, OFF
+BASE["features"].setdefault("mapOfflineSize", False)  # vl9 21 Dec idea: VibeMap: offline size, OFF
+BASE["features"].setdefault("mapHours", False)  # vl9 21 Dec idea: VibeMap: temple and market hours, OFF
+BASE["features"].setdefault("mapCrowds", False)  # vl9 21 Dec idea: VibeMap: festival crowds, OFF
+BASE["features"].setdefault("landingStories", False)  # vl9 21 Dec idea: Website: creator stories, OFF
+BASE["features"].setdefault("landingLanguages", False)  # vl9 21 Dec idea: Website: language picker, OFF
+BASE["features"].setdefault("landingCounter", False)  # vl9 21 Dec idea: Website: people count, OFF
+BASE["features"].setdefault("deadLinks", False)  # vl9 21 Dec idea: Dead-link notice, OFF
+BASE["features"].setdefault("linkStats", False)  # vl9 21 Dec idea: Short link opens, OFF
+BASE["features"].setdefault("shortLinks", False)  # vl9 21 Dec idea: Short links, OFF
+BASE["features"].setdefault("readLater", False)  # vl9 21 Dec idea: Read later, OFF
+BASE["features"].setdefault("linkCardStyle", False)  # vl9 21 Dec idea: Link card look, OFF
+BASE["features"].setdefault("landingDownloadQr", False)  # vl9 21 Dec idea: Website: QR on the download page, OFF
+BASE["features"].setdefault("webSplitView", False)  # vl9 21 Dec idea: Web: chat list and chat side by side, OFF
+BASE["features"].setdefault("webPopOut", False)  # vl9 21 Dec idea: Web: chat in a new window, OFF
+BASE["features"].setdefault("webDragDrop", False)  # vl9 21 Dec idea: Web: drop files to post, OFF
+BASE["features"].setdefault("webLargeText", False)  # vl9 21 Dec idea: Web: text size keys, OFF
+BASE["features"].setdefault("webDesktopNotices", False)  # vl9 21 Dec idea: Web: desktop notices, OFF
+BASE["features"].setdefault("webShortcuts", False)  # vl9 21 Dec idea: Web: keyboard keys, OFF
+BASE["features"].setdefault("landingPartners", False)  # vl9 21 Dec idea: Website: partner page, OFF
+BASE["features"].setdefault("landingA11y", False)  # vl9 21 Dec idea: Website: accessibility page, OFF
+BASE["features"].setdefault("landingStatus", False)  # vl9 21 Dec idea: Website: status page, OFF
+BASE["features"].setdefault("landingPress", False)  # vl9 21 Dec idea: Website: press kit, OFF
+BASE["features"].setdefault("landingCompare", False)  # vl9 21 Dec idea: Website: what makes LoopVib different, OFF
+BASE["features"].setdefault("sitesForms", False)  # vl9 21 Dec idea: Sites: contact form, OFF
+BASE["features"].setdefault("sitesAnalytics", False)  # vl9 21 Dec idea: Sites: page opens, OFF
+BASE["features"].setdefault("sitesSeo", False)  # vl9 21 Dec idea: Sites: search text, OFF
+BASE["features"].setdefault("sitesDomains", False)  # vl9 21 Dec idea: Sites: your own domain, OFF
+BASE["features"].setdefault("sitesVersions", False)  # vl9 21 Dec idea: Sites: versions and backup, OFF
+BASE["features"].setdefault("sitesRaji", False)  # vl9 21 Dec idea: RAJI help for Sites, OFF
+BASE["features"].setdefault("sitesPrint", False)  # vl9 21 Dec idea: Print a site or card, OFF
+BASE["features"].setdefault("sitesDownloads", False)  # vl9 21 Dec idea: Site downloads, OFF
+BASE["features"].setdefault("sitesIdCards", False)  # vl9 21 Dec idea: Staff and event ID cards, OFF
+BASE["features"].setdefault("sitesCards", False)  # vl9 21 Dec idea: Visiting cards, OFF
+BASE["features"].setdefault("sitesBio", False)  # vl9 21 Dec idea: Link in bio, OFF
+BASE["features"].setdefault("sitesBusiness", False)  # vl9 21 Dec idea: Business and portfolio sites, OFF
+BASE["features"].setdefault("sitesResume", False)  # vl9 21 Dec idea: Resume websites, OFF
+BASE["features"].setdefault("sites", False)  # vl9 21 Dec idea: LoopVib Sites, OFF
+BASE["features"].setdefault("siteReport", False)  # vl9 21 Dec idea: Website: report without signing in, OFF
+BASE["features"].setdefault("siteCalm", False)  # vl9 21 Dec idea: Website: Calm page, OFF
+BASE["features"].setdefault("siteTheatre", False)  # vl9 21 Dec idea: Website: theatre mode, OFF
+BASE["features"].setdefault("siteFestivals", False)  # vl9 21 Dec idea: Website: festival pages, OFF
+BASE["features"].setdefault("siteClipShare", False)  # vl9 21 Dec idea: Website: share from a moment, OFF
+BASE["features"].setdefault("siteTranscript", False)  # vl9 21 Dec idea: Website: transcript, OFF
+BASE["features"].setdefault("sitePlaylists", False)  # vl9 21 Dec idea: Website: public collections, OFF
+BASE["features"].setdefault("siteStateShelf", False)  # vl9 21 Dec idea: Website: creators by state, OFF
+BASE["features"].setdefault("siteLangFilter", False)  # vl9 21 Dec idea: Website: language chips, OFF
+BASE["features"].setdefault("siteLive", False)  # vl9 21 Dec idea: Website: Live now, OFF
+BASE["features"].setdefault("siteChapters", False)  # vl9 21 Dec idea: Website: chapters, OFF
 BASE["features"].setdefault("madeInDharmapuri", False)  # idea 12 (owner yes 21 Dec): the monthly local-business story on the website (page "local")
 BASE["features"].setdefault("campaignMirror", False)  # 41 decisions #32: a campaign placed on "web" also shows on the public site (promotions.mirror)
 BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, flat per-day and whole-run bids (ads_auction, ad_outcomes)
@@ -854,12 +908,53 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
     is kept for that request only, and forgotten at any write (reqcache). Unsaved changes are never answered from it."""
     from .reqcache import memo
     m = memo()
-    if m is None or db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
     from .feature_registry import CLIENT
-    k = ("resolved", user.id if user else None, country, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
-    if k not in m:
-        out = _resolve_now(db, user, country, lang, slab, narrow, client, zone); m[k] = out; return out
-    return m[k]
+    # country is not part of the key: _resolve_now answers every viewer as COUNTRY (India only), so "IN" and None were the same question asked twice
+    k = ("resolved", user.id if user else None, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
+    if m is not None and k in m: return m[k]
+    out = _person_cached(db, user, k, lambda: _resolve_now(db, user, country, lang, slab, narrow, client, zone))
+    if m is not None: m[k] = out
+    return out
+
+
+
+# One person's resolved config, kept in this process for at most PERSON_TTL seconds (owner 21 Dec, speed; vibeloop1's yes 22 Dec).
+# A change is seen at once, never after the TTL: the key holds the config version, the person's own layer and row, and WRITE_GEN, a shared
+# counter raised after EVERY committed database write (rules, grants, regions, switches, ads, tax... anything), so no input can change unseen.
+# Only time-driven inputs (schedules, campaigns) may lag, by <= PERSON_TTL. Never shared across people (the id is in the key).
+# Off when CONFIG_CACHE_TTL_SEC is 0. Without Redis, another API process sees a write within PERSON_TTL (as the config cache already does).
+PERSON_TTL, _PERSON, _PERSON_MAX, WRITE_GEN = 5, {}, 20000, "cfg:wgen"
+
+def _person_cached(db: Session, user, k: tuple, compute):
+    from .config import CONFIG_CACHE_TTL_SEC
+    from .cache import cache
+    ttl = min(PERSON_TTL, CONFIG_CACHE_TTL_SEC)
+    if ttl <= 0: return compute()
+    import time
+    row = json.dumps({c.name: getattr(user, c.name, None) for c in user.__table__.columns if not c.name.startswith("last_") and c.name != "updated_at"}, sort_keys=True, default=str) if user else ""
+    full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row)
+    now = time.monotonic(); hit = _PERSON.get(full)
+    if hit and hit[0] > now: return hit[1]
+    out = compute()
+    if len(_PERSON) >= _PERSON_MAX: _PERSON.clear()
+    _PERSON[full] = (now + ttl, out); return out
+
+def _wrote(sess, ctx, inst=None):
+    if sess.new or sess.dirty or sess.deleted: sess.info["wgen"] = True
+
+def _committed(sess):
+    if sess.info.pop("wgen", None):
+        from .cache import cache
+        cache.incr(WRITE_GEN)
+
+from sqlalchemy import event as _ev
+from sqlalchemy.orm import Session as _S
+def _dml(st):      # writes that skip the unit of work (insert().on_conflict..., update(), delete() through db.execute)
+    if st.is_insert or st.is_update or st.is_delete: st.session.info["wgen"] = True
+
+_ev.listen(_S, "before_flush", _wrote); _ev.listen(_S, "do_orm_execute", _dml); _ev.listen(_S, "after_commit", _committed)
+_ev.listen(_S, "after_rollback", lambda sess: sess.info.pop("wgen", None))
 
 
 def _resolve_now(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,

@@ -39,6 +39,7 @@ FEATURES = {
     "captions":       {"name": "Video captions & subtitles",  "needs": "whisper"},
     "subtitleXlate":  {"name": "Translated subtitles",        "needs": "whisper"},
     "panoramaView":   {"name": "360 panorama viewer",         "needs": "client"},
+    "foodGuess":      {"name": "Food photo to dish name",     "needs": "vision-model"},
 }
 MODEL_NEEDS = ("vision-model", "audio-model")
 DEFAULTS = {"features": {k: False for k in FEATURES}, "device": "cpu", "hfAccount": "", "engines": {}, "perDayAll": 200, "describePerDay": 30}
@@ -208,3 +209,24 @@ def admin_put(b: VisionIn, a: M.User = Depends(STAFF), db: Session = Depends(get
     if "engines" in d: d["engines"] = {**(v.get("engines") or {}), **d["engines"]}
     row.value = {**v, **d}; audit(db, a.handle, "rji.vision", ",".join(sorted(d))); db.commit()
     return admin_get(a, db)
+
+
+# Food photo to dish name (owner yes 22 Dec): the admin registers engines["vision-model"] = {bin: a python with torch+transformers,
+# model: the folder of the free Apache-2.0 food model}. scripts/food_guess.py runs it on our own server; nothing goes outside.
+def guess_food(bin_: str, model: str, data: bytes, top: int = 3) -> list[dict]:
+    import json, os, subprocess
+    script = os.path.join(os.path.dirname(os.path.dirname(__file__)), "scripts", "food_guess.py")
+    r = subprocess.run([bin_, "-I", script, model, str(top)], input=data, capture_output=True, timeout=60)
+    if r.returncode != 0: raise RuntimeError("food engine failed")
+    return [{"dish": str(x["dish"])[:60], "sure": round(float(x["sure"]), 2)} for x in json.loads(r.stdout) if float(x["sure"]) >= 0.2][:top]
+
+@router.post("/rji/vision/food", dependencies=[Depends(_open)])
+def food(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """The person's own food photo: suggests up to 3 dish names. Looked at in memory, not kept."""
+    from .ai_stop import refuse, refuse_own
+    refuse_own(u); refuse(db); eng = ensure(db, "foodGuess")["cfg"]["engines"]["vision-model"]
+    data = file.file.read(MOST_BYTES + 1)
+    if len(data) > MOST_BYTES: raise HTTPException(413, "This picture is too big")
+    db.commit()
+    try: return {"guesses": guess_food(eng["bin"], eng["model"], data)}
+    except Exception: raise HTTPException(422, "RAJI couldn't name this dish. Please type it yourself") from None

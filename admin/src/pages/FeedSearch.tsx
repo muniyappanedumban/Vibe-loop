@@ -14,7 +14,7 @@ type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<stri
 type Hist = { version: number; by: string; at: number; note: string };
 type Hit = { type: string; id: string; title: string; sub: string; match: string };
 type Test = { normalized: string; expandedWith: string[]; results: Hit[]; related: Hit[]; restricted?: boolean };
-const WEIGHT_HELP: Record<string, string> = { recency: 'Fresh posts', relationship: 'People you know', interaction: 'Authors you engage with', engagement: 'Good conversations',
+const WEIGHT_HELP: Record<string, string> = { organicReach: 'Passed on by people (shares per view)', newCreator: 'New creators get a chance', followConversion: 'Follows that came after the post', quality: 'Finished post: media, caption, tags, place', spamBurst: 'Pushes down: more than 5 posts in an hour', keyword: 'Post matches what people search (0 = off)', originality: 'Own work, not copied (0 = off)', reliability: 'Accurate, not misleading (0 = off)', recency: 'Fresh posts', relationship: 'People you know', interaction: 'Authors you engage with', engagement: 'Good conversations',
   completion: 'Watched to the end', category: 'Matches chosen interests', search: 'Matches recent searches', skip: 'Penalty: authors you keep skipping', language: 'In a language they said they read (feedLanguages)', location: 'From their state (locationDiscovery)' };
 const NUM_HELP: Record<string, string> = { activityDays: 'Activity window (days of history used)', seenDays: 'Treat as already seen for (days)', seenPenalty: 'How much seen posts sink (0–1)',
   coldStartViews: 'New-user threshold (views)', discoveryShare: 'Page share for people you don’t follow (0–0.8)', halfLifeHours: 'Freshness half-life (hours)',
@@ -59,6 +59,7 @@ export function FeedSearch() {
             <button className="btn sm prism" disabled={!Object.keys(edit).length && !Object.keys(w).length} onClick={() => go(() => api('/admin/ranking/config', { method: 'PUT', body: { module, note, changes: { ...edit, ...(Object.keys(w).length ? { weights: w } : {}) } } }),
               'Saved as a new version', () => { setEdit({}); setW({}); setNote(''); cfg.reload(); hist.reload(); })}>Save</button></div>
         </Card>
+        {c ? <Profiles c={c} module={module} note={note} done={() => { cfg.reload(); hist.reload(); }} /> : null}
         <Card title="History">
           {!hist.data?.length ? <p className="muted small">No changes yet — defaults are in use.</p> : <table><thead><tr><th>Version</th><th>By</th><th>When</th><th>Note</th><th /></tr></thead><tbody>
             {hist.data.map(h => <tr key={h.version}><td>v{h.version} {c && h.version === c.version ? <Pill tone="green">current</Pill> : null}</td><td>{h.by}</td><td className="small">{when(h.at)}</td><td className="small">{h.note}</td>
@@ -91,4 +92,21 @@ export function FeedSearch() {
       {tab === 'ranking' && module === 'glow' ? <PulseCard /> : null}
     </div>
   );
+}
+
+/** Owner 21 Dec: each surface may rank by its own weights (features.rankingProfiles; off = every surface uses the weights above) */
+function Profiles({ c, module, note, done }: { c: Cfg; module: string; note: string; done: () => void }) {
+  const { Card } = KIT;
+  const SURF = ['feed', 'flicks', 'search', 'business', 'jobs'] as const; const [sf, setSf] = useState<string>('search');
+  const all = ((c as any).profiles ?? {}) as Record<string, Record<string, number>>; const [p, setP] = useState<Record<string, number>>({}); const [msg, setMsg] = useState('');
+  const cur = { ...(all[sf] ?? {}), ...p };
+  const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `ranking profile: ${sf}`, changes: { profiles: { ...all, [sf]: cur } } } })
+    .then(() => { setP({}); setMsg('Saved as a new version'); done(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved'));
+  return <Card title="Ranking by surface" extra={<div className="row">{SURF.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} onClick={() => { setSf(x); setP({}); }}>{x}</button>)}</div>}>
+    <p className="muted small">Used only when the switch rankingProfiles is on. A weight left unset here uses the main weight above.</p>
+    <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{k}</b></td>
+      <td><input type="range" min={0} max={5} step={0.1} value={cur[k] ?? c.weights[k]} onChange={e => setP({ ...p, [k]: +e.target.value })} aria-label={`${sf} ${k}`} /></td>
+      <td className="num">{(cur[k] ?? c.weights[k]).toFixed(1)}{k in cur ? '' : ' (main)'}</td></tr>)}</tbody></table>
+    <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(p).length} onClick={save}>Save {sf}</button>{msg ? <span className="small">{msg}</span> : null}</div>
+  </Card>;
 }

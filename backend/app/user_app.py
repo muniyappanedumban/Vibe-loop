@@ -22,6 +22,13 @@ def _s(path, module, label, type, default, enforced=False, help="", **kw):
 SETTINGS = [
     # ---------------- Glow ----------------
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
+    _s("defaults.travel.routeModes", "glow", "Trip story maker: ways of travelling", "multi", ["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"], True, "features.routeStory: each way can be switched off here.", options=["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"]),
+    _s("defaults.travel.routeCards", "glow", "Trip story maker: story cards", "multi", ["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night"], True, "features.routeStory: station board, day strip, photo strip, ticket cover, stamps, totals, who came, own notes, rain and roads, hide home, pace, night look. Each can be switched off.", options=["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night"]),
+    _s("defaults.map.markKinds", "glow", "People's map marks: kinds", "multi", ["ramp", "litStreet", "shade", "toiletClean", "water"], True, "features.peopleMarks: ramps, lit streets, shade walks, clean toilets, drinking water.", options=["ramp", "litStreet", "shade", "toiletClean", "water"]),
+    _s("limits.teenQuietFrom", "hush", "Teen quiet hours: from (hour, India time)", "int", 22, True, "features.teenQuiet: no 1:1 messages to under-18s from non-mutual followers at night.", min=0, max=23),
+    _s("limits.teenQuietTo", "hush", "Teen quiet hours: until (hour, India time)", "int", 6, True, "features.teenQuiet", min=0, max=23),
+    _s("limits.routeStoryStops", "glow", "Trip story maker: most stops", "int", 20, True, "features.routeStory (owner 21 Dec).", min=2, max=30),
+    _s("limits.routeStoryVideos", "glow", "Trip story video: most a day", "int", 3, True, "features.routeStoryVideo (owner 21 Dec).", min=0, max=20),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
     _s("limits.contactLooksDay", "global", "Find people by number: searches a day per person", "int", 5, True, "features.contactMatch. Low on purpose: it stops somebody trying out numbers.", min=1, max=50),

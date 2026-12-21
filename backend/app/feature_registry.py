@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap", "Parking")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelPnr": ["travel"], "travelBooking": ["travel", "travelPnr"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLines": ["travel", "travelMap"], "travelLive": ["travel", "travelMap", "travelLines"], "travelBookLinks": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelTickets": ["travel", "travelTrips"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap", "Parking")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelPnr": ["travel"], "travelBooking": ["travel", "travelPnr"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelGo": ["travel", "travelMap", "travelStreets"], "travelLines": ["travel", "travelMap"], "travelLive": ["travel", "travelMap", "travelLines"], "travelBookLinks": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelTickets": ["travel", "travelTrips"], "travelPhrases": ["travel"], "travelGems": ["travel", "travelMap"], "travelReelPlan": ["travel"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Orders")}, "oneTapDeals": ["oneTap", "businessBuzz"]}      # deals are the offers shops publish with businessBuzz
@@ -130,7 +130,7 @@ META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11
 # Safety keys (tab vibeloop7's admin audit, vibeloop1 5 Dec): owner lane, module and what each needs; defaults unchanged.
 META.update({"duressPin": ("hush", "vibeloop5", "privacy", []), "screenProtection": ("hush", "vibeloop4", "privacy", []), "safeSearch": ("glow", "vibeloop5", "privacy", []),
              "copyrightFlow": ("glow", "vibeloop5", "normal", []), "wellbeing": ("core", "vibeloop4", "normal", []), "kindNudge": ("glow", "vibeloop2", "normal", []),
-             "vouches": ("glow", "vibeloop4", "normal", []), "publicGroups": ("hush", "vibeloop2", "normal", []),
+             "vouches": ("glow", "vibeloop4", "normal", []), "publicGroups": ("hush", "vibeloop2", "normal", []), "groupsNearMe": ("hush", "vibeloop8", "normal", ["publicGroups"]),
              "showNotReady": ("core", "vibeloop4", "staff", []), "demoMode": ("core", "vibeloop5", "staff", [])})
 STAFF_ONLY = frozenset(k for k, m in META.items() if m[2] == "staff")      # development aids: never ON for people in production (routes_config.app_config)
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
@@ -247,6 +247,59 @@ META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
 META["glowWeb"] = ("reach", "vibeloop9", "normal", [])      # owner 21 Dec: Glow videos on the website, OFF
+META["rjiLinkCheck"] = ("rji", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["linkShopPrice"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["speedAlert"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["photo360"] = ("media", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["mapFlyThrough"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["mapOfflineSize"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["mapHours"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["mapCrowds"] = ("map", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingStories"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingLanguages"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingCounter"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["deadLinks"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["linkStats"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["shortLinks"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["readLater"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["linkCardStyle"] = ("links", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingDownloadQr"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webSplitView"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webPopOut"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webDragDrop"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webLargeText"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webDesktopNotices"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["webShortcuts"] = ("web", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingPartners"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingA11y"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingStatus"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingPress"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["landingCompare"] = ("website", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesForms"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesAnalytics"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesSeo"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesDomains"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesVersions"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesRaji"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesPrint"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesDownloads"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesIdCards"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesCards"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesBio"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesBusiness"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitesResume"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sites"] = ("sites", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteReport"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteCalm"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteTheatre"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteFestivals"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteClipShare"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteTranscript"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["sitePlaylists"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteStateShelf"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteLangFilter"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteLive"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
+META["siteChapters"] = ("reach", "vibeloop9", "normal", [])      # vl9 21 Dec idea, OFF
 META["madeInDharmapuri"] = ("reach", "vibeloop9", "normal", ["campaignMirror"])      # idea 12: monthly "Made in Dharmapuri" story slot, OFF
 META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decisions #32: web campaigns on the public site, OFF
 META["makeSend"] = ("reach", "vibeloop3", "normal", [])      # make and send: one form for staff, OFF
@@ -993,6 +1046,6 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
 META.update({"places": ("glow", "vibeloop4", "privacy", []), "towns": ("glow", "vibeloop4", "normal", []), "hoodWatch": ("glow", "vibeloop4", "safety", []),
              "locationDiscovery": ("glow", "vibeloop4", "privacy", []), "orbitPrecise": ("glow", "vibeloop4", "privacy", ["orbit"]),
              "sfLocation": ("glow", "vibeloop4", "privacy", []), "sfAutoLocation": ("glow", "vibeloop4", "privacy", [])})
-from .next_phase import IDEAS as _NP   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
+from .next_phase import IDEAS as _NP0, IDEAS_VL6 as _NP6; _NP = _NP0 + _NP6   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
 META.update({k: (mod, lane, "money" if k in ("splitBill", "groupBuy", "creatorSplit") else "normal", []) for _, k, mod, lane, _x in _NP if k and k not in META})
 META.update({"postLinks": ("glow", "vibeloop3", "normal", []), "inAppBrowser": ("core", "vibeloop3", "normal", [])})   # owner 21 Dec, OFF

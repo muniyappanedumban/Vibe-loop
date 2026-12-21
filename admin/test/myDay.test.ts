@@ -32,7 +32,7 @@ test('recipes: state, ingredients and the short name', () => {
 test('every server part has a name, the page is registered, and it asks for a reason', () => {
   const server = readFileSync(new URL('../../backend/app/my_day.py', import.meta.url), 'utf8');
   const ids = [...server.slice(server.indexOf('PARTS = {'), server.indexOf('ADULT_PARTS = ')).matchAll(/"(\w+)": \("myDay\w+", \[/g)].map(m => m[1]);
-  assert.equal(ids.length, 27); assert.deepEqual(ids.filter(i => !PART_NAMES[i]), []); assert.equal(Object.keys(PART_NAMES).length, ids.length);
+  assert.equal(ids.length, 33); assert.deepEqual(ids.filter(i => !PART_NAMES[i]), []); assert.equal(Object.keys(PART_NAMES).length, ids.length);
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'); const page = readFileSync(new URL('../src/pages/MyDay.tsx', import.meta.url), 'utf8');
   assert.match(app, /\['myday', 'My Day'\]/); assert.match(app, /myday: 'config\.read'/); assert.match(app, /myday: MyDayPage/);
   assert.equal((page.match(/reason: r\.trim\(\)/g) ?? []).length, 3);        // switch, parts, prices

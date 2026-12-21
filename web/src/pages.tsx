@@ -1003,8 +1003,23 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
       <Refunds adv={adv} />
+      <LeadCharges />
     </section>
   );
+}
+
+/** Lead charges (vl5 lead_price.py): what the wallet paid for leads, deposits and refunds. Hidden while lead billing is off (404). */
+function LeadCharges() {
+  const q = useLoad(() => api<{ items: { at: number; kind: string; amount: number; form: string; formId: string | null }[]; summary: { leads: number; spentPaise: number; refundedPaise: number } }>('/me/leads/purchases').catch(() => null), []);
+  if (!q.data) return null;
+  const d = q.data;
+  return (<div data-mscreen="LeadCharges">
+    <h2>Lead charges</h2>
+    <p className="muted small">Last 30 days: {d.summary.leads} leads, {rupees(d.summary.spentPaise)} spent, {rupees(d.summary.refundedPaise)} refunded.</p>
+    {d.items.length ? <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">What</th><th scope="col">Form</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{d.items.map((x, i) => <tr key={i}><td className="nowrap">{when(x.at)}</td><td>{x.kind === 'lead' ? 'Lead' : x.kind === 'refund' ? 'Refund' : 'Deposit'}</td><td>{x.form || '—'}</td><td className={x.amount < 0 ? 'neg' : 'pos'}>{rupees(x.amount)}</td></tr>)}</tbody></table></div>
+      : <Empty title="No lead charges yet" />}
+  </div>);
 }
 
 /** Refund requests for wallet top-ups (PR #340 /me/refund-requests). Finance reviews each one; spent budget can't be refunded.

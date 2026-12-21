@@ -10,6 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
+import { PostChapters } from './PostChapters';
+import { has, keepSpeed, useVideoMore, VideoExtras } from './VideoMore';
 import { isVideoUrl } from '../lib/uploads';
 import { flash } from '../lib/flash';
 import { clipSource } from '../lib/showUrl';
@@ -57,7 +59,7 @@ let afterCall: (() => void) | null = null; onCallsOver(() => afterCall?.());    
 
 function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const { q, open, playing, stop, prefs } = usePlaying(); const set = usePlaying.setState; const safe = useSafeAreaInsets();
-  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const low = useConfig(s => lowBatteryNow(s.cfg));
+  const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const vm = useVideoMore(it.hush ? undefined : it.post); const low = useConfig(s => lowBatteryNow(s.cfg)) || (!!vm?.dataSaver && has(vm, 'vidDataSaver') && !wifi);      // vl5 vidDataSaver: smallest picture on mobile data
   useEffect(() => NetInfo.addEventListener(n => setWifi(n.type !== 'cellular')), []);
   const { src: url, renditions } = useStream(it.uri, (q, all) => P.sizeFor(q, all, { maxHeight: c.limits.maxHeight, wifiHd: prefs.wifiHd, wifi, low }));
   const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useFlickMuted();   // one remembered sound choice for every player
@@ -84,6 +86,8 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   }, [player]);
   useEffect(() => { try { player.staysActiveInBackground = bg; player.showNowPlayingNotification = bg; } catch {} }, [player, bg]);
   useEffect(() => { try { player.muted = muted; player.playbackRate = speed; } catch {} }, [player, muted, speed]);
+  useEffect(() => { if (vm?.speed && has(vm, 'vidSpeedMemo')) setSpeed(vm.speed); }, [vm]);      // vl5 vidSpeedMemo
+  useEffect(() => { if (!muted || !has(vm, 'vidMuteCaps')) return; const h = setTimeout(() => { try { if (!player.subtitleTrack && player.availableSubtitleTracks?.length) player.subtitleTrack = player.availableSubtitleTracks[0]; } catch {} }, 800); return () => clearTimeout(h); }, [player, muted, vm, len]);      // vl5 vidMuteCaps
   useEffect(() => {
     if (playing && !P.mayPlay(c, prefs, inCall())) { set({ playing: false }); return; }
     try { player.audioMixingMode = inCall() ? 'mixWithOthers' : 'auto'; if (playing) player.play(); else player.pause(); } catch {}
@@ -155,11 +159,13 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
       {tv ? <TvRemote device={tv} onBack={() => set({ open: false })} onNext={P.hasNext(q) ? fwd : undefined} /> : null}
       {sheet ? <Sheet title={sheet === 'tv' ? $t(K + 'tv', 'Play on a TV') : sheet === 'save' ? $t(K + 'save', 'Save') : sheet === 'sound' ? $t(K + 'sound', 'Sound') : $t(K + 'more', 'More')} onClose={() => setSheet(null)}>{sheet === 'tv' ? <TvList done={() => setSheet(null)} /> : sheet === 'save' && it.post ? <><SaveMedia postId={it.post} done={() => setSheet(null)} /><Text style={T.small}>{$t(K + 'save_note', 'What you can save depends on the person who posted it and on your plan.')}</Text></> : sheet === 'sound' ? <SoundPart vol={vol} onVol={v => { setVol(v); setMuted(false); }} /> : <>
         {talking ? <><Title t={$t(K + 'call_level', 'Video sound during this call')} /><Chips list={P.CALL_LEVELS.map(x => [String(x), `${x * 100}%`])} at={String(callVol ?? 0.4)} onPick={v => setCallVol(Number(v))} /></> : null}
-        <Title t={$t(K + 'speed', 'Speed')} /><Chips list={SPEEDS.map(x => [String(x), `${x}×`])} at={String(speed)} onPick={v => setSpeed(Number(v))} />
+        <Title t={$t(K + 'speed', 'Speed')} /><Chips list={SPEEDS.map(x => [String(x), `${x}×`])} at={String(speed)} onPick={v => { setSpeed(Number(v)); keepSpeed(vm, Number(v)); }} />
         {renditions.length ? <><Title t={$t(K + 'picture', 'Picture')} /><Chips list={['auto', ...P.sizes(renditions, c.limits.maxHeight)].map(x => [x, x === 'auto' ? $t(K + 'auto', 'Auto') : parseInt(x, 10) >= 720 ? `${x} HD` : x])} at={picked} onPick={pick} /></> : null}
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
+        {it.post && !it.hush && it.kind === 'video' ? <PostChapters id={it.post} mine={false} video onJump={x => { seek(x); setSheet(null); }} /> : null}{/* vl2's chapters (studioChapters OFF): tap to jump */}
+        {it.post ? <VideoExtras m={vm} post={it.post} at={t} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} /> : null}
         <MoreLike post={it.hush ? undefined : it.post} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} />
         {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}

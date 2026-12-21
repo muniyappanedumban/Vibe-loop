@@ -27,7 +27,7 @@ def test_off_by_default_and_needs_the_main_switch(client, riya, on, monkeypatch)
     monkeypatch.setitem(BASE["features"], "rjiTools", True)
     r = client.get("/rji/tools", headers=riya); assert r.status_code == 200, r.text
     items = {x["id"]: x for x in r.json()["items"]}
-    assert len(items) == 11 and items["meeting"]["on"] is False and items["studio"]["opens"] == "RjiStudio"      # ten tools + Duet; each new one has its own switch
+    assert len(items) == 12 and items["linkCheck"]["opens"] == "MyLinks" and items["meeting"]["on"] is False and items["studio"]["opens"] == "RjiStudio"      # ten tools + Duet + link check (vl9); each new one has its own switch
     assert client.post("/rji/tools/meeting", headers=riya, json={"text": NOTES}).status_code == 404
     assert client.get("/rji/tools/video-search?q=trek", headers=riya).status_code == 404
     monkeypatch.setitem(BASE["features"], "rjiMeeting", True)

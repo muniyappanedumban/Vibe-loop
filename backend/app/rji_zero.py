@@ -252,6 +252,19 @@ def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: flo
 
 MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
 
+TRIP_STORY = re.compile(r"\b(trip|travel|route|journey|road ?trip)\s+(video|story|reel|map)\b|\bmake my trip\b", re.I)
+TRIP_MODES = {"bike": "bike", "motorbike": "bike", "train": "train", "bus": "bus", "flight": "flight", "plane": "flight", "walk": "walk", "trek": "walk", "boat": "boat", "ferry": "boat", "metro": "metro", "cycle": "cycle", "bicycle": "cycle", "auto": "auto", "taxi": "auto", "car": "car"}
+
+
+def trip_story_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """Owner 21 Dec: "make my trip video" opens the trip story maker (features.routeStory) with the way of travelling the person named."""
+    if not TRIP_STORY.search(q) or feature(db, u, "routeStory") is not True: return None
+    mode = next((v for k, v in TRIP_MODES.items() if re.search(rf"\b{k}\b", q, re.I)), "car")
+    days = int(m.group(1)) if (m := re.search(r"\b(\d{1,2})\s*days?\b", q)) else 3
+    return {"kind": "make", "tool": "tripStory", "canMakeItself": False, "open": "TripStory", "params": {"mode": mode, "days": max(1, min(days, 31))},
+            "say": "I'll open the trip story maker with your own posts that have a place. Check the stops, then post it."}
+
+
 def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
@@ -337,7 +350,7 @@ def _ask(b: AskIn, u: M.User, db: Session):
     from .raji_parts import part_answer
     if got := part_answer(db, u, q): return {**out, **got}      # by rule, so it costs no question
     from .pet_care import pet_answer
-    if (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := trip_story_answer(db, u, q)) or (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

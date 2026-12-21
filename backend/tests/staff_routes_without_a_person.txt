@@ -211,6 +211,7 @@
 /admin/moods/reports/{rid}
 /admin/reports/{rid}
 /admin/reports/{rid}/proof
+/admin/reports/{rid}/shots
 /admin/case-files/report/{cid}/{name}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
@@ -357,6 +358,9 @@
 /admin/money/utr-checks/{oid}
 /admin/money/pay-problems/{oid}
 /admin/leads/price-quote/{fid}
+/admin/finance/vendor-bills/{bid}/approve
 /admin/ads/gifts/{gid}
 /admin/places/{pid}/tips/{tid}
 /admin/places/{pid}/visited
+/admin/travel/phrases/{state}
+/admin/sites/{sid}/hide
