@@ -7,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { Pill } from '../components/VideoControls';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
@@ -43,7 +44,9 @@ export function Premieres({ navigation }: any) {
 function Together({ uri, at, playing }: { uri: string; at: { sec: number; got: number }; playing: boolean }) {
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { try { const to = jumpTo(player.currentTime, at.sec + (Date.now() - at.got) / 1000); if (to !== null) player.currentTime = to; if (playing) player.play(); else player.pause(); } catch { /* the player is gone */ } }, [at, playing, player]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />;
+  const [muted, setMuted] = useState(false); const mute = () => { const m = !muted; setMuted(m); try { player.muted = m; } catch { /* gone */ } };
+  return <><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
+    <View style={{ position: 'absolute', right: S.sm, bottom: S.sm }}><Pill label={muted ? $t('app.components.VideoControls.sound_on', 'Sound on') : $t('app.components.VideoControls.mute', 'Mute')} on={muted} onPress={mute} /></View></>;
 }
 
 export function PremiereView({ navigation, route }: any) {
