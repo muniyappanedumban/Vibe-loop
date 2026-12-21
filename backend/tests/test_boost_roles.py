@@ -243,8 +243,6 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:one /boosts/{bid}",
         # kitchen hygiene (vibeloop7, 21 Dec, read by vibeloop1): shop_hygiene._mine asks shop_base.store_of first, then the check id must start with that store's id
         "shop_hygiene.py:appeal /shop/stores/{sid}/hygiene/{cid}/appeal", "shop_hygiene.py:mine /shop/stores/{sid}/hygiene", "shop_hygiene.py:photo /shop/stores/{sid}/hygiene/{cid}/photos/{slot}", "shop_hygiene.py:send /shop/stores/{sid}/hygiene/{cid}/send",
-        # counter QR (vibeloop5, 21 Dec, read by vibeloop1): only the store's own owner (owner_id == caller), else 404
-        "money_next.py:counter_qr /shop/stores/{sid}/counter-qr",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
         "public_site.py:post /p/{pid}",
         "rji_extra.py:marketing /raji/marketing",

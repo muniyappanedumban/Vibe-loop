@@ -5104,10 +5104,10 @@
     "name": "RAJI: link mail, calendar, Notion",
     "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."
   },
-  "petSounds": "Pets: sound library the admin fills",
-  "petStickers": "Pets: word stickers per feeling",
-  "petMagic": "Pets: photo looks picked for pets",
-  "petStories": "Pets: your posts and stories linked to your pet",
+  "petSounds": {"name": "Sound library the admin fills", "line": "Pets: sound library the admin fills. Off as shipped."},
+  "petStickers": {"name": "Word stickers per feeling", "line": "Pets: word stickers per feeling. Off as shipped."},
+  "petMagic": {"name": "Photo looks picked for pets", "line": "Pets: photo looks picked for pets. Off as shipped."},
+  "petStories": {"name": "Posts and stories linked to your pet", "line": "Pets: your posts and stories linked to your pet. Off as shipped."},
   "rajiMoneyBrief": {
     "name": "RAJI: staff money brief",
     "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
@@ -5435,5 +5435,33 @@
   "trendsLocal": {
     "name": "Local trends",
     "line": "Trends for a district, a city or a language, not only the state."
-  }
+  },
+  "rajiErrands": {"name": "RAJI: a note becomes ordered steps", "line": "RAJI: one sentence or voice note becomes ordered steps. Off as shipped."},
+  "rajiPacker": {"name": "Packing list for a trip", "line": "RAJI: packing list for a trip. Off as shipped."},
+  "rajiGifts": {"name": "Gift ideas from the Shop within a budget", "line": "RAJI: gift ideas from the Shop within a budget. Off as shipped."},
+  "rajiRecap": {"name": "Three lines for the day's card", "line": "RAJI: three lines for the day's card. Off as shipped."},
+  "rajiCoach": {"name": "One small habit change for the week", "line": "RAJI: one small habit change for the week. Off as shipped."},
+  "myDayMonthPdf": {"name": "My Day: save the month as a PDF", "line": "My Day: save my activity as a PDF, made on the phone. Off as shipped."},
+  "petPassport": {"name": "Vaccine card from what you marked done", "line": "Pets: vaccine card from what you marked done. Off as shipped."},
+  "petVisits": {"name": "Your notes of vet visits", "line": "Pets: your notes of vet visits. Off as shipped."},
+  "petSpend": {"name": "Spending on your pet with month totals", "line": "Pets: spending on your pet with month totals. Off as shipped."},
+  "petBirthday": {"name": "Birthday countdown and party captions", "line": "Pets: birthday countdown and party captions. Off as shipped."},
+  "petMemory": {"name": "A page to remember a pet", "line": "Pets: a page to remember a pet. Off as shipped."},
+  "petSitterSheet": {"name": "Care sheet for a sitter", "line": "Pets: care sheet for a sitter. Off as shipped."},
+  "myDayGratitude": {"name": "Three good things each night", "line": "My Day: three good things each night. Off as shipped."},
+  "myDayStudy": {"name": "Study planner to the exam", "line": "My Day: study planner to the exam. Off as shipped."},
+  "myDayBudget": {"name": "Spend limit for today", "line": "My Day: spend limit for today. Off as shipped."},
+  "myDayWeekend": {"name": "Weekend planner", "line": "My Day: weekend planner. Off as shipped."},
+  "myDayCommute": {"name": "Leave-by time", "line": "My Day: leave-by time. Off as shipped."},
+  "contentKeywords": {"name": "Keywords for each public post", "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."},
+  "keywordSuggest": {"name": "Keyword and title help before posting", "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."},
+  "keywordSignal": {"name": "Keywords as a search and feed signal", "line": "Search and the feed may use how well a post's keywords match. Off as shipped."},
+  "rajiSkillChains": {"name": "RAJI skill chains", "line": "RAJI runs two or three of a person's skills in a row; each waits until the person checks the one before."},
+  "rajiSharedSkills": {"name": "Shared RAJI skills", "line": "People can share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill."},
+  "rajiCrewSchedule": {"name": "RAJI skill times", "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent."},
+  "rajiReplyDrafts": {"name": "RAJI reply drafts", "line": "RAJI drafts replies to comments on a person's own posts; the person edits and sends each one."},
+  "rajiPriceWatch": {"name": "RAJI price alerts", "line": "RAJI shows a person's Shop price alerts with each item's price line (needs priceHistory)."},
+  "studioChapters": {"name": "Video chapters", "line": "Named chapters on a person's own video post; people watching see the list and jump to a part."},
+  "studioSafeZone": {"name": "Clear of the buttons", "line": "Before posting, the editor warns when words or stickers sit under the app's buttons, with a one-tap fix."},
+  "studioAngles": {"name": "Two-camera cut", "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."}
 }
