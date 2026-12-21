@@ -18392,5 +18392,8 @@
   "app.screens.RajiLife.habit": "Habit",
   "app.screens.RajiLife.days7": "Days",
   "app.screens.RajiLife.add": "Add a habit",
-  "app.screens.RajiLife.ask": "Ask RAJI"
+  "app.screens.RajiLife.ask": "Ask RAJI",
+  "app.screens.MyDay.pdf": "Save as PDF",
+  "app.screens.MyDay.estimate_pdf": "Distances are estimates. Only you have this file.",
+  "app.screens.MyDay.pdf_later": "This works after the next app update."
 }
