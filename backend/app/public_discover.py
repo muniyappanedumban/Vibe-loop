@@ -147,16 +147,18 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
 
 
 @router.get("/watch", response_class=HTMLResponse)
-def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, ge=0, le=1), db: Session = Depends(get_db)):
+def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, ge=0, le=1), lang: str = Query("", max_length=3), state: str = Query("", max_length=3), db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
-    c = S.cfg(req); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC).order_by(M.Post.at.desc(), M.Post.id)
+    from . import site_extras as X
+    c = S.cfg(req); narrow = X.watch_where(db, lang, state); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC, *narrow).order_by(M.Post.at.desc(), M.Post.id)
+    if narrow and not page: page_ids = list(db.scalars(vids.limit(PAGE * 2)))      # a language or state: fresh, not the shared cache
     if page:      # the next screenful as the page is scrolled (vl9 21 Dec): only the cards, no cache, never past 40 pages
         cards = _cards(c, _items(db, list(db.scalars(vids.offset(page * PAGE).limit(PAGE * 2)))))
         return HTMLResponse(cards, headers={"X-Robots-Tag": "noindex"}) if part else _show(req, "watch", f"/watch?page={page}", "Watch", "More public videos.", cards, "No more videos.", db=db)
     shorts = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), 12)
-    shelf = (f'<h2 class="vs-h2">Flicks</h2><div class="vs-shelf">{_cards(c, shorts)}</div><h2 class="vs-h2">Videos</h2>') if shorts else ""
+    shelf = X.filters(db, c, lang, state) + X.watch_shelves(db, c, _items, _cards) + ((f'<h2 class="vs-h2">Flicks</h2><div class="vs-shelf">{_cards(c, shorts)}</div><h2 class="vs-h2">Videos</h2>') if shorts and not narrow else "")
     more = f'<div class="vs-more" data-next="{E(c["base"])}/watch?part=1&amp;page=1"></div><script>{MORE_JS}</script>'
-    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(c, _items(db, _ids(db, "watch", vids))), "No public videos yet.", db=db, top=shelf, after=more)
+    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(c, _items(db, page_ids if narrow else _ids(db, "watch", vids))), "No public videos yet.", db=db, top=shelf, after=more)
 
 
 MORE_JS = ("(()=>{const m=document.querySelector('.vs-more');if(!m||!('IntersectionObserver'in window))return;let n=1,busy=false;"
@@ -248,6 +250,7 @@ def channel(req: Request, db: Session, u: M.User, tab: str) -> HTMLResponse:
 
 # ---------------- one video (vl9 21 Dec): big player, title, channel, views, date, description; "Up next" beside it on computers, under it on phones
 def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reacts: int | None, comments: int, when, ld_head: list) -> HTMLResponse:
+    from . import site_extras as X
     c = S.cfg(req); h = u.handle.lstrip("@")
     q = select(M.Post.id).where(M.Post.id != p.id, or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC)
     near = list(db.scalars((q.where(M.Post.interest == p.interest) if p.interest else q).order_by(M.Post.at.desc()).limit(PAGE)))
@@ -257,7 +260,7 @@ def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reac
     main = (f'<section class="vs-watch">{media or "<div class=vs-noplayer>This post has no video.</div>"}<h1 class="vs-vt">{E((p.text or "Video")[:140])}</h1>'
             f'<div class="vs-chan"><span class="vs-av" aria-hidden="true">{E((u.name or "L")[:1].upper())}</span><div><a href="{E(c["base"])}/@{E(h)}"><b>{E(u.name)}{" ✓" if u.verified else ""}</b></a>'
             f'<p class="muted" style="margin:0">{E(u.handle)}</p></div>{S.in_web_app(db, "CreatorProfile", u.id, "Follow")}</div>'
-            f'<div class="vs-desc"><b>{E(nums)} · {_ago(p.at)}</b><p>{E(p.text or "")}</p><p class="muted">{tags}</p><p class="muted">Like, comment, save and share in the LoopVib app.</p></div></section>')
+            f'{X.tools(db)}{X.chapters(db, p)}<div class="vs-desc"><b>{E(nums)} · {_ago(p.at)}</b><p>{E(p.text or "")}</p><p class="muted">{tags}</p><p class="muted">Like, comment, save and share in the LoopVib app.</p></div>{X.transcript(db, p)}</section>')
     rows = db.execute(select(M.Comment, M.User).join(M.User, M.User.id == M.Comment.by).where(M.Comment.post_id == p.id, M.Comment.held.is_(False), M.Comment.reply_to.is_(None))
                       .order_by(M.Comment.pinned.desc(), M.Comment.at.desc()).limit(40)).all()
     shown_c = [(x, w) for x, w in rows if S.indexable_user(w) and shown(w)][:20]      # only people who chose to be public; the rest are counted, never named
@@ -272,7 +275,7 @@ def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reac
 WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;max-width:1440px;margin:0 auto}.vs-watch video,.vs-watch img{width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain}"
              ".vs-noplayer{aspect-ratio:16/9;border-radius:14px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);color:#fff;display:grid;place-items:center}.vs-vt{font-size:22px;line-height:1.25;margin:12px 0}"
              ".vs-desc{background:#8882;border-radius:12px;padding:12px;margin-top:12px}.vs-desc p{margin:6px 0}.vs-next .vs-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px;margin-bottom:10px}"
-             ".vs-next .vs-av{display:none}.vs-chan a{color:inherit;text-decoration:none}.vs-cm{display:flex;gap:10px;margin:12px 0}.vs-cm p{margin:2px 0}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
+             ".vs-next .vs-av{display:none}.vs-chan a{color:inherit;text-decoration:none}.vs-chap{display:flex;gap:6px;overflow-x:auto;margin:10px 0}.vs-chap button,.vs-at,.vs-tool{border:1px solid #8886;background:transparent;color:inherit;border-radius:99px;padding:6px 12px;cursor:pointer;font:inherit;white-space:nowrap}.vs-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.vs-rep{display:inline}.vs-one.wide{grid-template-columns:minmax(0,1fr)}.vs-state select{font:inherit;padding:6px;border-radius:8px}.vs-cm{display:flex;gap:10px;margin:12px 0}.vs-cm p{margin:2px 0}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
 
 
 

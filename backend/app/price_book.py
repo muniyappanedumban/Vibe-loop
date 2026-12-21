@@ -76,6 +76,8 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     # §5 media downloads — PROPOSED, amount not approved: price 0 placeholder, OFF. Per media item, needs a ref.
     # L199 sticker packs (11 Dec) — PROPOSED, no price: ₹0 placeholder, OFF until the admin sets a price (two-person publish). One pack per line, needs a pack id.
     ("stickers", _A, "Sticker pack", 0, False),
+    # LoopVib Sites (vl9, 21 Dec): one download of one site in one format. No price: ₹0, OFF until the admin sets one (two-person publish).
+    *[("sites", _A, n, 0, False) for n in ("Site download PDF", "Site download Word", "Site download PNG", "Site download JPG", "Full website download")],
     # Magic Edit (owner 13 Dec): edits above the day's count, paid with service credits. No price yet: ₹0, OFF until two people publish one (₹1–₹9).
     # a/b/c: the admin chooses which plan pays which; ads: businesses in Ads Manager.
     *[("magic", _A, f"Extra edit {k}", 0, False) for k in ("A", "B", "C", "ads")],
@@ -107,7 +109,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
 PROPOSED = {"ads", "downloads", "badges", "trust", "stickers"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
-RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900), "joining": (100, 10_000_000)}
+RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900), "joining": (100, 10_000_000), "site_download": (100, 1_000_000)}
 
 
 def graduated(tiers: list[dict], qty: int) -> dict:
@@ -133,6 +135,7 @@ META: dict[str, dict] = {
     "join": {**_SVC, "module": "account", "unit": "account", "feeType": "joining", "entitlement": "account_open", "refundPolicy": "joining_fee_rule"},
     "magic": {**_SVC, "module": "glow", "unit": "edit", "entitlement": "one_edit", "refundPolicy": "not_charged_if_failed"},
     "stickers": {**_SVC, "module": "glow", "unit": "sticker_pack", "feeType": "sticker_pack", "entitlement": "one_pack", "refundPolicy": "refund_if_not_delivered"},
+    "sites": {**_SVC, "module": "sites", "unit": "site_file", "feeType": "site_download", "entitlement": "one_site_file", "refundPolicy": "refund_if_not_delivered"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
                   "feeType": "media_unlock", "entitlement": "per_media_item", "refundPolicy": "refund_if_not_delivered"},
     "ads": {**_SVC, "module": "reach", "unit": "per_rate_card_unit", "payer": "advertiser", "channel": "glow_and_approved_web",
@@ -588,6 +591,7 @@ class Line(BaseModel):
     code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
     ref: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}:\d{1,2}$")  # per-media SKUs: "<postId>:<item>"
     pack: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,30}$")            # L199 sticker packs: the pack id (sticker_store)
+    site: str | None = Field(default=None, pattern=r"^[a-f0-9]{16}\.(pdf|docx|png|jpg|zip)$")   # LoopVib Sites: "<siteId>.<format>"
 REF_SECTIONS = {"downloads"}
 class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
 
@@ -610,6 +614,12 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         i = db.get(PriceItem, ln.code)
         if not i or not i.active or i.section == "join": raise HTTPException(400, f"Not available: {ln.code}")
         if (i.section == "stickers") != bool(ln.pack): raise HTTPException(400, f"{ln.code}: pack {'required' if i.section == 'stickers' else 'not allowed'}")
+        if (i.section == "sites") != bool(ln.site): raise HTTPException(400, f"{ln.code}: site {'required' if i.section == 'sites' else 'not allowed'}")
+        if ln.site:
+            from . import sites as SI
+            if not SI.for_sale(db, u, ln.site, i.code): raise HTTPException(400, "That download isn't available")
+            lines[f"{i.code}|site:{ln.site}"] = {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 1, "refundable": i.refundable, "site": ln.site}
+            continue
         if ln.pack:
             from . import sticker_store as ST
             if not ST.for_sale(db, u, ln.pack, i.code): raise HTTPException(400, "That pack isn't available")
@@ -712,6 +722,8 @@ def on_paid(db: Session, o: M.Order):
     for x in (q.lines if q else []):
         if x.get("pack") and str(x.get("code", "")).startswith("stickers."):
             from . import sticker_store as ST; ST.grant(db, o.user_id, x["pack"], o.id)     # L199: the ONLY place a pack is given (verified webhook)
+        if x.get("site"):
+            from . import sites as SI; SI.grant(db, o.user_id, x["site"], o.id)              # LoopVib Sites: the ONLY place a download opens
     lines = media_lines(db, o)
     if not lines: return
     from . import media_rights as MR
@@ -786,6 +798,10 @@ def on_refunded(db: Session, o: M.Order, r, full: bool):
     """routes_recon.finalize, refund processed: the named line, or every media line once the whole order is refunded."""
     from . import media_rights as MR
     named = refund_line(db, r)
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id)) if o.kind == "service" else None
+    for x in (q.lines if q else []):
+        if x.get("site") and (full or named == f"{x['code']} {x['site']}"):
+            from . import sites as SI; SI.revoke(db, o.user_id, x["site"], o.id)       # LoopVib Sites: a refund closes that download
     for x in media_lines(db, o):
         if x.get("media") and (full or named == line_id(x)): MR.block(db, o.user_id, x["media"], x["kind"], o.id, "refund")
 

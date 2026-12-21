@@ -232,6 +232,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:mine /boosts",
         # public video website (vl9, 21 Dec): each page shows one ad from the ad engine (next_ads.web_serve / house ads), never business data, and asks no role
         "public_discover.py:communities /communities", "public_discover.py:flicks /flicks", "public_discover.py:trending /trending", "public_discover.py:watch /watch",
+        "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached
         "public_site.py:profile /@{handle}", "public_site.py:search /search",
         "spark_boost.py:one /boosts/{bid}",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved

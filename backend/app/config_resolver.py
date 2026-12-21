@@ -323,6 +323,26 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("sitesRaji", False)  # vl9 21 Dec idea: RAJI help for Sites, OFF
+BASE["features"].setdefault("sitesPrint", False)  # vl9 21 Dec idea: Print a site or card, OFF
+BASE["features"].setdefault("sitesDownloads", False)  # vl9 21 Dec idea: Site downloads, OFF
+BASE["features"].setdefault("sitesIdCards", False)  # vl9 21 Dec idea: Staff and event ID cards, OFF
+BASE["features"].setdefault("sitesCards", False)  # vl9 21 Dec idea: Visiting cards, OFF
+BASE["features"].setdefault("sitesBio", False)  # vl9 21 Dec idea: Link in bio, OFF
+BASE["features"].setdefault("sitesBusiness", False)  # vl9 21 Dec idea: Business and portfolio sites, OFF
+BASE["features"].setdefault("sitesResume", False)  # vl9 21 Dec idea: Resume websites, OFF
+BASE["features"].setdefault("sites", False)  # vl9 21 Dec idea: LoopVib Sites, OFF
+BASE["features"].setdefault("siteReport", False)  # vl9 21 Dec idea: Website: report without signing in, OFF
+BASE["features"].setdefault("siteCalm", False)  # vl9 21 Dec idea: Website: Calm page, OFF
+BASE["features"].setdefault("siteTheatre", False)  # vl9 21 Dec idea: Website: theatre mode, OFF
+BASE["features"].setdefault("siteFestivals", False)  # vl9 21 Dec idea: Website: festival pages, OFF
+BASE["features"].setdefault("siteClipShare", False)  # vl9 21 Dec idea: Website: share from a moment, OFF
+BASE["features"].setdefault("siteTranscript", False)  # vl9 21 Dec idea: Website: transcript, OFF
+BASE["features"].setdefault("sitePlaylists", False)  # vl9 21 Dec idea: Website: public collections, OFF
+BASE["features"].setdefault("siteStateShelf", False)  # vl9 21 Dec idea: Website: creators by state, OFF
+BASE["features"].setdefault("siteLangFilter", False)  # vl9 21 Dec idea: Website: language chips, OFF
+BASE["features"].setdefault("siteLive", False)  # vl9 21 Dec idea: Website: Live now, OFF
+BASE["features"].setdefault("siteChapters", False)  # vl9 21 Dec idea: Website: chapters, OFF
 BASE["features"].setdefault("madeInDharmapuri", False)  # idea 12 (owner yes 21 Dec): the monthly local-business story on the website (page "local")
 BASE["features"].setdefault("campaignMirror", False)  # 41 decisions #32: a campaign placed on "web" also shows on the public site (promotions.mirror)
 BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, flat per-day and whole-run bids (ads_auction, ad_outcomes)
