@@ -117,3 +117,15 @@ export function MarketingCard({ can }: { can: boolean }) {
           <td><input type="number" min={0} max={10000} aria-label={`${k} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></tr>; })}
     </tbody></table></div>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
+
+/** Business tips for each month (backend biz_kit.py, switch bizSeasonTips OFF). One tip per line. */
+export function SeasonTipsCard({ can }: { can: boolean }) {
+  const { Card } = KIT; const r = useApi<{ months: Record<string, string[]> }>('/admin/biz/season-tips'); const [edit, setEdit] = useState<Record<string, string> | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  if (!r.data) return r.error ? <Card title="Business tips by month"><p className="note">{r.error}</p></Card> : null;
+  const v = edit ?? Object.fromEntries(Array.from({ length: 12 }, (_, i) => [String(i + 1), (r.data!.months[String(i + 1)] ?? []).join('\n')]));
+  const save = async () => { setMsg(null); try { await api('/admin/biz/season-tips', { method: 'PUT', body: { months: Object.fromEntries(Object.entries(v).map(([k, s]) => [k, s.split('\n').map(x => x.trim()).filter(Boolean)])) } }); setMsg('Saved successfully.'); setEdit(null); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return <Card title="Business tips by month"><p className="muted small">Shown to businesses in that month when bizSeasonTips is on. One tip per line, up to 20.</p>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>{names.map((n, i) => <label key={n} className="small">{n}<textarea rows={3} disabled={!can} value={v[String(i + 1)]} onChange={e => setEdit({ ...v, [String(i + 1)]: e.target.value })} style={{ width: '100%' }} /></label>)}</div>
+    {can ? <button className="btn" disabled={!edit} onClick={save}>Save</button> : null}{msg ? <p className="note">{msg}</p> : null}</Card>;
+}

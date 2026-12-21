@@ -1490,6 +1490,7 @@ from . import error_codes; error_codes.install(app)
 from . import business_site; app.include_router(business_site.router)
 from . import account_kinds; app.include_router(account_kinds.router)  # what each kind of account gets: read only
 from . import biz_webpage, biz_extra; app.include_router(biz_webpage.router); app.include_router(biz_extra.router)  # a business's website page; suppliers, places, "I am coming" (bizWebPage, bizSuppliers, bizPlaces, bizEvents, OFF)
+from . import biz_kit; app.include_router(biz_kit.router)  # reorder, health, season tips, card kit (bizReorder, bizHealth, bizSeasonTips, bizCardKit, OFF)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
