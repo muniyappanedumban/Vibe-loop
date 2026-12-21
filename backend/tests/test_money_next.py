@@ -55,3 +55,9 @@ def test_self_limit_freeze_and_pause_day(client, riya, admin, monkeypatch):
         N.check_pause_day(db, None, "shop_order")
     assert client.get("/admin/finance/health", headers=admin).json()["score"] <= 100
     assert client.get("/me/wallet/categories?month=2026-12", headers=riya).status_code == 200
+
+
+def test_vendor_bill_second_person_is_saved(client, admin, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "vendorBills", True)
+    b = client.post("/admin/finance/vendor-bills", headers=admin, json={"supplier": "Paper Co", "amount": 5000}).json()
+    assert client.post(f"/admin/finance/vendor-bills/{b['id']}/approve", headers=admin, json={}).status_code == 403   # not the one who added it

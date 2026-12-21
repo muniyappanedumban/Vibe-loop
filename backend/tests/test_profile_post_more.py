@@ -15,7 +15,7 @@ def test_guestbook_and_tips(client, riya, admin, monkeypatch):
     r = client.post(f"/people/{me}/guestbook", headers=admin, json={"text": "Lovely page"}); assert r.status_code == 200, r.text
     assert client.post(f"/people/{me}/guestbook", headers=admin, json={"text": "again"}).status_code == 429
     assert client.get(f"/people/{me}/more", headers=admin).json()["guestbook"] == []          # not approved yet
-    own = client.get(f"/people/{me}/more", headers=riya).json()["guestbook"]; assert len(own) == 1
+    own = client.get(f"/people/{me}/more", headers=riya).json()["guestbook"]; assert len(own) == 1, (me, own)
     assert client.post(f"/me/profile/more/guestbook/{own[0]['id']}", headers=riya, json={"ok": True}).status_code == 200
     assert len(client.get(f"/people/{me}/more", headers=admin).json()["guestbook"]) == 1
     t = client.post("/me/draft-check", headers=riya, json={"text": "HELLO EVERYBODY THIS IS LOUD TEXT", "media": 2, "alts": ["a"]}).json()["tips"]

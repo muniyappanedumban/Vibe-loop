@@ -353,7 +353,7 @@ def add_vendor_bill(b: dict = Body(...), a: M.User = Depends(FIN), db: Session =
 @router.post("/admin/finance/vendor-bills/{bid}/approve")
 def approve_vendor_bill(bid: str, b: dict = Body(default={}), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     _on(db, a, "vendorBills"); band = _kv(db, "vband", {"secondAbove": 1_000_000})["secondAbove"]
-    r = kv_lock(db, NS, "vbills", []); xs = list(r.value or []); x = next((y for y in xs if y["id"] == bid), None)
+    import copy; r = kv_lock(db, NS, "vbills", []); xs = copy.deepcopy(r.value or []); x = next((y for y in xs if y["id"] == bid), None)
     if not x or x["status"] not in ("waiting", "first_ok"): raise HTTPException(404, "No bill waiting")
     if x["by"] == a.id: raise HTTPException(403, "Someone else approves a bill you added")
     if x["amount"] > band and x["status"] == "waiting": x["status"] = "first_ok"; x["firstBy"] = a.id

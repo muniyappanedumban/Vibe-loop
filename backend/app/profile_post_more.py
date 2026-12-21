@@ -9,7 +9,7 @@ Every part is its own switch, OFF; admin on/off, per person and per state throug
   placeCard      a VibeMap place card on a post (read with post_extras.shown, KV postx "place")
 Already built, so NOT here: quiet profile (hidden counts), collab posts (routes_collab), scheduled posts, polls, recipe, series.
 Blocks hide everything both ways; nothing here is shown to somebody the owner blocked."""
-import re
+import copy, re
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -69,7 +69,7 @@ def profile_more(handle: str, u: M.User = Depends(current_user), db: Session = D
 
 @router.put("/me/profile/more")
 def put_profile_more(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    r = kv_lock(db, NS, u.id, {}); v = dict(r.value or {})
+    r = kv_lock(db, NS, u.id, {}); v = copy.deepcopy(r.value or {})
     if "intro" in b:
         _need(db, u, "introVideo"); url = b["intro"]
         if url and not (isinstance(url, str) and re.fullmatch(r"/media/[\w./-]{1,200}\.(mp4|webm|mov)", url)): raise HTTPException(422, "Upload the video in LoopVib first")
@@ -84,7 +84,7 @@ def put_profile_more(b: dict = Body(...), u: M.User = Depends(current_user), db:
 def answer_q(handle: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "pinnedQ"); p = _person(db, u, handle)
     if p.id == u.id or not _follows(db, u.id, p.id): raise HTTPException(403, "Follow first to answer")
-    r = kv_lock(db, NS, p.id, {}); v = dict(r.value or {})
+    r = kv_lock(db, NS, p.id, {}); v = copy.deepcopy(r.value or {})
     if not v.get("q"): raise HTTPException(404, "No question")
     ans = [a for a in v.get("answers", []) if a["by"] != u.handle]
     ans.append({"id": M.nid("pqa"), "by": u.handle, "text": _text(b.get("text"), 200), "at": M.now_ms(), "hidden": False})
@@ -94,7 +94,7 @@ def answer_q(handle: str, b: dict = Body(...), u: M.User = Depends(current_user)
 def sign_book(handle: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "guestbook"); p = _person(db, u, handle)
     if p.id == u.id: raise HTTPException(422, "Not on your own page")
-    r = kv_lock(db, NS, p.id, {}); v = dict(r.value or {}); book = list(v.get("book", []))
+    r = kv_lock(db, NS, p.id, {}); v = copy.deepcopy(r.value or {}); book = list(v.get("book", []))
     if any(g["by"] == u.handle and g["at"] > M.now_ms() - DAY for g in book): raise HTTPException(429, "One note a day")
     book.append({"id": M.nid("gb"), "by": u.handle, "text": _text(b.get("text"), 120), "at": M.now_ms(), "ok": False})
     v["book"] = book[-300:]; r.value = v
@@ -106,7 +106,7 @@ def decide(what: str, iid: str, b: dict = Body(default={}), u: M.User = Depends(
     """The owner: guestbook note show/remove, pinned answer hide/show."""
     if what not in ("guestbook", "answer"): raise HTTPException(404, "Not found")
     _need(db, u, "guestbook" if what == "guestbook" else "pinnedQ")
-    r = kv_lock(db, NS, u.id, {}); v = dict(r.value or {}); key = "book" if what == "guestbook" else "answers"; xs = list(v.get(key, []))
+    r = kv_lock(db, NS, u.id, {}); v = copy.deepcopy(r.value or {}); key = "book" if what == "guestbook" else "answers"; xs = list(v.get(key, []))
     x = next((y for y in xs if y["id"] == iid), None)
     if not x: raise HTTPException(404, "Not found")
     if b.get("remove"): xs = [y for y in xs if y["id"] != iid]
@@ -134,7 +134,7 @@ def get_vote(vid: str, u: M.User = Depends(current_user), db: Session = Depends(
 
 @router.post("/draft-votes/{vid}/vote")
 def vote(vid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "crowdVote"); r = kv_lock(db, "draftvote", vid, {}); v = dict(r.value or {})
+    _need(db, u, "crowdVote"); r = kv_lock(db, "draftvote", vid, {}); v = copy.deepcopy(r.value or {})
     if not v or v["by"] == u.id or not _follows(db, u.id, v["by"]): raise HTTPException(404, "Not found")
     if v["until"] < M.now_ms(): raise HTTPException(409, "Voting has closed")
     if b.get("pick") not in ("a", "b"): raise HTTPException(422, "pick is a or b")
@@ -167,4 +167,4 @@ def put_place(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), 
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
     card = place_of(db, b.get("place")) if b.get("place") else None
     if b.get("place") and not card: raise HTTPException(404, "No such place")
-    r = kv_lock(db, "postx", p.id, {}); v = dict(r.value or {}); v["place"] = card; r.value = v; db.commit(); return {"place": card}
+    r = kv_lock(db, "postx", p.id, {}); v = copy.deepcopy(r.value or {}); v["place"] = card; r.value = v; db.commit(); return {"place": card}
