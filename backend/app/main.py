@@ -1567,6 +1567,7 @@ from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
 from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)
 from . import site_extras; app.include_router(site_extras.router); app.include_router(site_extras.site)
+from . import landing_extras; app.include_router(landing_extras.router)   # vl9 22 Dec: website counter, languages, stories (each OFF)
 from . import sites as _sites; app.include_router(_sites.router); app.include_router(_sites.site)
 from . import sites_manager as _sm; app.include_router(_sm.router); app.include_router(_sm.site)
 from . import links_more as _lm; app.include_router(_lm.router)  # vl9 21 Dec: website ideas, each OFF  # public website (SEO/GEO) under /_site + /me/seo

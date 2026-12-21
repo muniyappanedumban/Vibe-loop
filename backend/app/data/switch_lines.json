@@ -5801,5 +5801,8 @@
     "name": "Dead-link notice",
     "line": "Shows a person which of their own posts link to a page that is gone",
     "ready": false
-  }
+  },
+  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
+  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
+  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false}
 }
