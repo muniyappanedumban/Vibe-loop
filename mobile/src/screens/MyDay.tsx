@@ -2,7 +2,8 @@
 // Also the activity view (day, week, month). The numbers come from this phone's own store and are never sent.
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { Alert, Share, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
+import { notify } from '../lib/dialog';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { BirthDateCard } from '../components/BirthDateCard';
@@ -111,6 +112,6 @@ function monthPdf(title: string, span: string, rows: [string, string][]) {
   const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
   const html = `<html><body style="font-family:sans-serif;padding:24px"><h1>${esc(title)}</h1><p>${esc(span)}</p><table style="width:100%;border-collapse:collapse">${rows.map(([l, v]) => `<tr><td style="padding:8px;border-bottom:1px solid #ddd">${esc(l)}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right"><b>${esc(v)}</b></td></tr>`).join('')}</table><p style="color:#666;font-size:12px">${esc($t(K + 'estimate_pdf', 'Distances are estimates. Only you have this file.'))}</p></body></html>`;
   let P: any = null; try { P = require('expo-print'); } catch { P = null; }
-  if (!P?.printAsync) { Alert.alert($t(K + 'pdf', 'Save as PDF'), $t(K + 'pdf_later', 'This works after the next app update.')); return; }
+  if (!P?.printAsync) { notify($t(K + 'pdf', 'Save as PDF'), $t(K + 'pdf_later', 'This works after the next app update.')); return; }
   P.printAsync({ html }).catch(() => {});
 }

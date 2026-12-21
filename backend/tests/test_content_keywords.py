@@ -40,3 +40,24 @@ def test_suggest_on(client, riya, monkeypatch):
     cache.clear()
     r = client.post("/keywords/suggest", json={"text": TEXT, "place": "Coimbatore"}, headers=riya)
     assert r.status_code == 200, r.text; j = r.json(); assert j["keywords"]["primary"] == "coimbatore food" and j["replacesNothing"] is True
+
+def test_signals_written(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app import models as M
+    monkeypatch.setitem(BASE["features"], "contentKeywords", True); cache.clear()
+    pid = client.post("/posts", headers=riya, json={"text": TEXT, "kind": "thought"}).json()["id"]
+    assert client.get(f"/posts/{pid}/keywords", headers=riya).status_code == 200
+    with SessionLocal() as db:
+        s = (db.get(M.Post, pid).canvas or {}).get("signals"); assert 0 < s["keyword"] <= 1 and s["originality"] == 1.0
+
+def test_sweep_off_and_on(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app.db import SessionLocal
+    from app import content_keywords as CK
+    with SessionLocal() as db: assert CK.sweep(db) == 0
+    client.post("/posts", headers=riya, json={"text": TEXT, "kind": "thought"})
+    monkeypatch.setitem(BASE["features"], "contentKeywords", True); cache.clear()
+    with SessionLocal() as db: assert CK.sweep(db) >= 1 and CK.sweep(db) == 0

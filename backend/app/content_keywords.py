@@ -6,10 +6,11 @@ Switches, all OFF:
                     post. 1 primary, up to 5 secondary, up to 10 long-tail, 3-5 hashtags; each with a score and where it came from. Hush is never read.
   keywordSuggest    the creator's helper before posting: keywords, 5 title ideas, 3 caption shapes, hashtags, an SEO score with plain reasons, and
                     warnings for stuffing, repeated or unrelated hashtags. Suggestions only: nothing replaces what the creator wrote.
-  keywordSignal     keyword_match(db, pid, query) 0..1 that search and the feed engine may read as a signal (they keep their own weights).
+  keywordSignal     post.canvas["signals"] {keyword, originality} for the feed engine, and keyword_match(db, pid, query) 0..1 that search and the feed engine may read as a signal (they keep their own weights).
 Admin: GET/PUT /admin/keywords {blocked: [...restricted hashtags], maxTags, minScore}. Stored: KV "postkw"/<pid> (recomputed when the post's words change).
 """
 import hashlib
+import logging
 import math
 import re
 from collections import Counter
@@ -27,7 +28,7 @@ from .security import audit, current_user
 
 for _k, _d in (("contentKeywords", []), ("keywordSuggest", ["contentKeywords"]), ("keywordSignal", ["contentKeywords"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop10", "normal", _d)
-router = APIRouter(tags=["keywords"])
+router = APIRouter(tags=["keywords"]); log = logging.getLogger("vibeloop.keywords")
 NS, CFG = "postkw", "keywords_admin"
 STOP = STOP_WORDS | {"a", "an", "the", "is", "it", "in", "on", "of", "to", "at", "by", "or", "be", "as", "so", "if", "my", "me", "we", "us", "i", "its", "all", "just",
                      "very", "more", "most", "some", "any", "can", "get", "got", "here", "there", "what", "when", "how", "why", "who", "which", "do", "does", "did",
@@ -149,7 +150,22 @@ def for_post(db: Session, p: M.Post) -> dict:
     src = _post_sources(p); h = hashlib.sha1(repr(sorted(src.items())).encode()).hexdigest()[:16]
     r = db.get(M.KV, (NS, p.id))
     if r and (r.value or {}).get("h") == h: return r.value["kw"]
-    c = _cfg(db); kw = extract("", src, c["blocked"], c["maxTags"]); row = kv_lock(db, NS, p.id); row.value = {"h": h, "kw": kw}; db.flush(); return kw
+    c = _cfg(db); kw = extract("", src, c["blocked"], c["maxTags"]); row = kv_lock(db, NS, p.id); row.value = {"h": h, "kw": kw}
+    _signals(db, p, kw); db.flush(); return kw
+
+def originality(db: Session, p: M.Post) -> float:
+    """1.0 unless the same caption (8+ words, case and spaces ignored) was posted earlier by another post; then 0.2. Similar topics are never a fault."""
+    words = [w for w in tokens(p.text or "") if not w.startswith("#")]
+    if len(words) < 8: return 1.0
+    h = hashlib.sha1(" ".join(words).encode()).hexdigest()[:20]; row = kv_lock(db, "kwtext", h); first = (row.value or {}).get("pid")
+    if not first or not db.get(M.Post, first): row.value = {"pid": p.id}; return 1.0
+    return 1.0 if first == p.id else 0.2
+
+def _signals(db: Session, p: M.Post, kw: dict) -> None:
+    """For the ranking engine (vl3, ranking.py): post.canvas["signals"] keyword = findability 0..1, originality 0..1. Reliability is not set here."""
+    from sqlalchemy.orm.attributes import flag_modified
+    w = checks(p.text or "", kw); cv = dict(p.canvas or {}); sig = dict(cv.get("signals") or {})
+    sig.update(keyword=round(seo_score(p.text or "", kw, w)["score"] / 100, 3), originality=originality(db, p)); cv["signals"] = sig; p.canvas = cv; flag_modified(p, "canvas")
 
 def keyword_match(db: Session, pid: str, query: str) -> float:
     """0..1: how much of the query is in the post's keywords (primary counts most). 0 while keywordSignal is off."""
@@ -189,3 +205,21 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config.read"))): re
 def admin_put(b: CfgIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     row = kv_lock(db, "config", CFG); row.value = {"blocked": sorted({re.sub(r"\W", "", x.lower()) for x in b.blocked if x.strip()}), "maxTags": b.maxTags, "minScore": b.minScore}
     audit(db, a.id, "keywords.config", f"{len(row.value['blocked'])} restricted tags"); db.commit(); return _cfg(db)
+
+
+def sweep(db: Session, limit: int = 200) -> int:
+    """Background: keywords and ranking signals for new public posts (last 2 days) that have none yet. Only while contentKeywords is on."""
+    if not _on(db, None, "contentKeywords"): return 0
+    from sqlalchemy import select
+    since = M.now_ms() - 2 * 86_400_000
+    done = select(M.KV.key).where(M.KV.ns == NS)
+    rows = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.audience == "public", M.Post.id.not_in(done)).order_by(M.Post.at.desc()).limit(limit)).all()
+    for p in rows: for_post(db, p)
+    db.commit(); return len(rows)
+
+def loop(stop):
+    from .db import SessionLocal
+    while not stop.wait(120):
+        try:
+            with SessionLocal() as db: sweep(db)
+        except Exception: log.exception("keyword sweep failed")      # next round tries again
