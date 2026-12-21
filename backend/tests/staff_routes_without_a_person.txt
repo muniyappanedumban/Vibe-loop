@@ -361,3 +361,4 @@
 /admin/ads/gifts/{gid}
 /admin/places/{pid}/tips/{tid}
 /admin/places/{pid}/visited
+/admin/sites/{sid}/hide
