@@ -5600,5 +5600,10 @@
   "webDragDrop": {"name": "Web: drop files to post", "line": "Drop photos or videos on the web app window to start a post", "ready": false},
   "webPopOut": {"name": "Web: chat in a new window", "line": "Open a chat in its own window from the chat menu", "ready": false},
   "webSplitView": {"name": "Web: chat list and chat side by side", "line": "On a wide screen the open chat shows next to the list", "ready": false},
-  "landingDownloadQr": {"name": "Website: QR on the download page", "line": "A QR code that opens the Google Play page, drawn on the page", "ready": false}
+  "landingDownloadQr": {"name": "Website: QR on the download page", "line": "A QR code that opens the Google Play page, drawn on the page", "ready": false},
+  "linkCardStyle": {"name": "Link card look", "line": "Big, small or text-only link cards, chosen by each person", "ready": false},
+  "readLater": {"name": "Read later", "line": "Keep links to read later", "ready": false},
+  "shortLinks": {"name": "Short links", "line": "A person's own short link that opens after the safety check", "ready": false},
+  "linkStats": {"name": "Short link opens", "line": "How often each short link was opened, per day; nothing about who opened it", "ready": false},
+  "deadLinks": {"name": "Dead-link notice", "line": "Shows a person which of their own posts link to a page that is gone", "ready": false}
 }
