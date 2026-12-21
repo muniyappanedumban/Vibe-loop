@@ -19,7 +19,7 @@ export function KeywordHelp({ text, place, onUse }: { text: string; place?: stri
   return <View style={{ marginTop: S.sm }}>
     <Btn small kind="ghost" icon="spark" style={{ alignSelf: 'flex-start' }} title={$t(K + 'check', 'Help people find this')} disabled={busy || !text.trim()} onPress={go} />
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {r ? <View accessibilityLiveRegion="polite" style={{ marginTop: S.sm, padding: S.md, borderRadius: 14, backgroundColor: C.card }}>
+    {r ? <View accessibilityLiveRegion="polite" style={{ marginTop: S.sm, padding: S.md, borderRadius: 14, backgroundColor: C.surface }}>
       <Text style={T.h3}>{$t(K + 'score', 'Easy to find: {n}/100').replace('{n}', String(r.seo.score))}</Text>
       {r.seo.parts.filter(p => !p.ok).map(p => <Text key={p.id} style={T.small}>• {p.say}</Text>)}
       {r.warnings.map(w => <Text key={w.id} style={[T.small, { color: C.warn }]}>• {w.say}</Text>)}
@@ -37,7 +37,7 @@ export function PostKeywords({ pid }: { pid: string }) {
   if (!on) return null;
   return <View style={{ marginTop: S.sm }}>
     <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start' }} title={$t(K + 'post_kw', 'How people find this')} onPress={() => { setOpen(!open); if (!r) call<any>('GET', `/posts/${pid}/keywords`).then(setR).catch(() => {}); }} />
-    {open && r ? <View style={{ padding: S.md, borderRadius: 14, backgroundColor: C.card }}><Text style={T.h3}>{$t(K + 'score', 'Easy to find: {n}/100').replace('{n}', String(r.seo.score))}</Text>
+    {open && r ? <View style={{ padding: S.md, borderRadius: 14, backgroundColor: C.surface }}><Text style={T.h3}>{$t(K + 'score', 'Easy to find: {n}/100').replace('{n}', String(r.seo.score))}</Text>
       {r.keywords.primary ? <Text style={T.body}>{$t(K + 'about', 'About: {k}').replace('{k}', r.keywords.primary)}</Text> : null}
       {r.keywords.secondary.length ? <Text style={T.small}>{r.keywords.secondary.join(', ')}</Text> : null}
       {r.seo.parts.filter(p => !p.ok).map(p => <Text key={p.id} style={T.small}>• {p.say}</Text>)}</View> : null}
