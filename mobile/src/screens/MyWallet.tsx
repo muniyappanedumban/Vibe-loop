@@ -1,0 +1,136 @@
+// vl5 money next phase (owner yes 21 Dec): the person's own money tools. Every part shows only while its switch is on
+// (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
+import React, { useEffect, useState } from 'react';
+import { View, Text, Share } from 'react-native';
+import { Screen, Header, Card, Row, Btn, Chip, Field, useToast } from '../components/UI';
+import { ListLoading, EmptyNote } from '../components/ListStates';
+import { C, T, S } from '../theme/tokens';
+import { call } from '../lib/api';
+import { useSwitch, t as $t } from '../lib/config';
+import { date } from '../lib/locale';
+import { money } from './MyReceipts';
+
+const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const rs = (v: string) => Math.round(Number(v || 0) * 100);
+
+function useGet<X>(on: boolean, path: string): [X | null, string | null, () => void] {
+  const [d, setD] = useState<X | null>(null); const [e, setE] = useState<string | null>(null);
+  const load = () => { if (on) call<X>('GET', path).then(x => { setD(x); setE(null); }).catch(x => setE(x.message)); };
+  useEffect(load, [on, path]); return [d, e, load];
+}
+function Part({ title, err, loading, children }: { title: string; err?: string | null; loading?: boolean; children?: React.ReactNode }) {
+  return <Card style={{ marginBottom: S.sm }}><Text style={[T.h3, { marginBottom: 6 }]}>{title}</Text>
+    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : loading ? <ListLoading /> : children}</Card>;
+}
+
+function Unpaid({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('payReminder'); const doc = useSwitch('payDoctor');
+  const [d, e, load] = useGet<{ items: { id: string; kind: string; amount: number; at: number }[] }>(on, '/me/wallet/unpaid'); const [why, setWhy] = useState<Record<string, any>>({});
+  if (!on) return null;
+  return <Part title={$t('app.wallet.unpaid', 'Not paid yet')} err={e} loading={!d}>
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.unpaid_none', 'Nothing waiting to be paid.')} /> : d?.items.map(o => <View key={o.id}>
+      <Row icon="clock" title={`${money(o.amount)} · ${o.kind.replace(/_/g, ' ')}`} sub={date(o.at)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+        {doc ? <Btn small kind="ghost" title={$t('app.wallet.why', 'Why?')} onPress={() => call<any>('GET', `/me/orders/${o.id}/why`).then(w => setWhy(x => ({ ...x, [o.id]: w }))).catch(x => show(x.message, 'err'))} /> : null}
+        <Btn small kind="ghost" title={$t('app.wallet.not_now', 'Not now')} onPress={() => call('POST', `/me/wallet/unpaid/${o.id}/later`).then(load).catch(x => show(x.message, 'err'))} /></View>} />
+      {why[o.id] ? <Text style={[T.small, { marginLeft: S.lg, marginBottom: 6 }]}>{why[o.id].reason} {why[o.id].steps.join(' · ')}</Text> : null}
+    </View>)}
+  </Part>;
+}
+
+function Limit({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('selfSpendLimit'); const [d, e, load] = useGet<{ day?: number; week?: number; usedDay: number; usedWeek: number }>(on, '/me/wallet/limit');
+  const [day, setDay] = useState(''); const [week, setWeek] = useState('');
+  if (!on) return null;
+  const save = () => call('PUT', '/me/wallet/limit', { day: day ? rs(day) : null, week: week ? rs(week) : null }).then(() => { show($t('app.wallet.saved', 'Saved')); load(); }).catch(x => show(x.message, 'err'));
+  return <Part title={$t('app.wallet.limit', 'My spending limit')} err={e} loading={!d}>{d ? <>
+    <Text style={T.small}>{$t('app.wallet.used_today', 'Today')} {money(d.usedDay)}{d.day ? ` / ${money(d.day)}` : ''} · {$t('app.wallet.used_week', 'This week')} {money(d.usedWeek)}{d.week ? ` / ${money(d.week)}` : ''}</Text>
+    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flex: 1 }}><Field label={$t('app.wallet.per_day', 'Per day (₹)')} keyboardType="numeric" value={day} onChangeText={setDay} placeholder={d.day ? String(d.day / 100) : ''} /></View>
+      <View style={{ flex: 1 }}><Field label={$t('app.wallet.per_week', 'Per week (₹)')} keyboardType="numeric" value={week} onChangeText={setWeek} placeholder={d.week ? String(d.week / 100) : ''} /></View>
+    </View>
+    <Text style={[T.small, { color: C.inkSoft }]}>{$t('app.wallet.limit_note', 'A higher limit starts 24 hours after your last change.')}</Text>
+    <Btn small kind="ink" title={$t('app.wallet.save', 'Save')} onPress={save} style={{ alignSelf: 'flex-start', marginTop: S.sm }} />
+  </> : null}</Part>;
+}
+
+function Freeze({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('walletFreeze'); const [d, e, load] = useGet<{ on: boolean }>(on, '/me/wallet/freeze');
+  if (!on) return null;
+  return <Part title={$t('app.wallet.freeze', 'Freeze my payments')} err={e} loading={!d}>{d ? <>
+    <Text style={T.small}>{d.on ? $t('app.wallet.frozen', 'Payments are frozen. No new payment can start from this account.') : $t('app.wallet.freeze_note', 'Lost your phone? Freeze payments in one tap.')}</Text>
+    <Btn small kind={d.on ? 'ghost' : 'danger'} title={d.on ? $t('app.wallet.unfreeze', 'Unfreeze') : $t('app.wallet.freeze_now', 'Freeze now')} style={{ alignSelf: 'flex-start', marginTop: S.sm }}
+      onPress={() => call('PUT', '/me/wallet/freeze', { on: !d.on }).then(load).catch(x => show(x.message, 'err'))} />
+  </> : null}</Part>;
+}
+
+function Goals({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('walletGoals'); const [d, e, load] = useGet<{ items: { name: string; target: number; saved: number }[] }>(on, '/me/wallet/goals');
+  const [name, setName] = useState(''); const [target, setTarget] = useState('');
+  if (!on) return null;
+  const put = (items: any[]) => call('PUT', '/me/wallet/goals', { items }).then(load).catch(x => show(x.message, 'err'));
+  return <Part title={$t('app.wallet.goals', 'Saving goals')} err={e} loading={!d}>{d ? <>
+    {!d.items.length ? <EmptyNote text={$t('app.wallet.goals_none', 'No goals yet. Add one below.')} /> : d.items.map((g, i) => <Row key={i} icon="star" title={g.name}
+      sub={`${money(g.saved)} / ${money(g.target)}`} right={<Btn small kind="ghost" title="+ ₹100" onPress={() => put(d.items.map((x, j) => j === i ? { ...x, saved: x.saved + 10000 } : x))} />} />)}
+    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flex: 2 }}><Field label={$t('app.wallet.goal_name', 'Goal')} value={name} onChangeText={setName} maxLength={40} /></View>
+      <View style={{ flex: 1 }}><Field label="₹" keyboardType="numeric" value={target} onChangeText={setTarget} /></View>
+    </View>
+    <Btn small kind="ink" disabled={!name.trim() || !target} title={$t('app.wallet.add_goal', 'Add goal')} style={{ alignSelf: 'flex-start' }}
+      onPress={() => { put([...d.items, { name: name.trim(), target: rs(target), saved: 0 }]); setName(''); setTarget(''); }} />
+  </> : null}</Part>;
+}
+
+function Month({ show }: { show: (m: string, k?: any) => void }) {
+  const cat = useSwitch('spendCategories'); const st = useSwitch('moneyStatement'); const m = month();
+  const [d, e] = useGet<{ items: { group: string; amount: number }[] }>(cat, `/me/wallet/categories?month=${m}`);
+  if (!cat && !st) return null;
+  const total = (d?.items ?? []).reduce((s, x) => s + x.amount, 0) || 1;
+  return <Part title={$t('app.wallet.this_month', 'This month')} err={cat ? e : null} loading={cat && !d}>
+    {cat && d ? !d.items.length ? <EmptyNote text={$t('app.wallet.no_spend', 'No payments this month.')} /> : d.items.map(x => <View key={x.group} style={{ marginBottom: 6 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.small}>{x.group}</Text><Text style={[T.small, { fontWeight: '700' }]}>{money(x.amount)}</Text></View>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line ?? '#ddd' }}><View style={{ height: 6, borderRadius: 3, width: `${Math.round(x.amount * 100 / total)}%`, backgroundColor: C.money }} /></View>
+    </View>) : null}
+    {st ? <Btn small kind="ghost" icon="download" title={$t('app.wallet.statement', 'Share statement (CSV)')} style={{ alignSelf: 'flex-start', marginTop: S.sm }}
+      onPress={() => call<any>('GET', `/me/wallet/statement?month=${m}&fmt=json`).then(r => Share.share({ message: [`LoopVib ${m}`, ...r.items.map((o: any) => `${date(o.at)}  ${o.group}  ${o.status}  ${money(o.amount)}`), `Total ${money(r.total)}`].join('\n') })).catch(x => show(x.message, 'err'))} /> : null}
+  </Part>;
+}
+
+function Payees() {
+  const on = useSwitch('savedPayees'); const [d, e] = useGet<{ items: { kind: string; ref: string; times: number; lastAmount?: number; lastAt: number }[] }>(on, '/me/wallet/payees');
+  if (!on) return null;
+  return <Part title={$t('app.wallet.payees', 'Paid before')} err={e} loading={!d}>
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.payees_none', 'People and stores you pay will show here.')} /> : d?.items.slice(0, 10).map(p => <Row key={p.kind + p.ref} icon="user"
+      title={p.kind.replace(/_/g, ' ')} sub={`${p.times}× · ${p.lastAmount != null ? money(p.lastAmount) : ''} · ${date(p.lastAt)}`} />)}
+  </Part>;
+}
+
+const APPS = ['gpay', 'phonepe', 'paytm', 'bhim', 'amazonpay', 'cred', 'other'];
+function UpiApp({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('upiAppMemory'); const [d, e, load] = useGet<{ app: string | null }>(on, '/me/wallet/upi-app');
+  if (!on) return null;
+  return <Part title={$t('app.wallet.upi_app', 'My UPI app')} err={e} loading={!d}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{APPS.map(a => <Chip key={a} label={a === 'gpay' ? 'Google Pay' : a === 'phonepe' ? 'PhonePe' : a === 'amazonpay' ? 'Amazon Pay' : a[0].toUpperCase() + a.slice(1)}
+      active={d?.app === a} onPress={() => call('PUT', '/me/wallet/upi-app', { app: a }).then(load).catch(x => show(x.message, 'err'))} />)}</View>
+  </Part>;
+}
+
+function Family({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('familySpends'); const [d, e] = useGet<{ items: { handle: string; spent30d: number }[] }>(on, '/me/wallet/family'); const [h, setH] = useState('');
+  if (!on) return null;
+  return <Part title={$t('app.wallet.family', 'Family')} err={e} loading={!d}>
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.family_none', 'Nobody has shared their spending with you.')} /> : d?.items.map(x => <Row key={x.handle} icon="users" title={'@' + x.handle} sub={`${$t('app.wallet.last_30', 'Last 30 days')} ${money(x.spent30d)}`} />)}
+    <Field label={$t('app.wallet.share_with', 'Share my spending totals with (@name)')} value={h} onChangeText={setH} autoCapitalize="none" />
+    <Btn small kind="ghost" disabled={!h.trim()} title={$t('app.wallet.share', 'Share')} style={{ alignSelf: 'flex-start' }}
+      onPress={() => call('POST', '/me/wallet/family/share', { handle: h.trim(), on: true }).then(() => { show($t('app.wallet.shared', 'Shared. You can stop it any time.')); setH(''); }).catch(x => show(x.message, 'err'))} />
+  </Part>;
+}
+
+export function MyWallet() {
+  const { toast, show } = useToast();
+  const any = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends'].map(k => useSwitch(k)).some(Boolean);
+  return <Screen><Header title={$t('app.wallet.title', 'My money tools')} sub={$t('app.wallet.sub', 'Limits, goals and your month. Nothing here pays or holds money.')} />
+    {!any ? <EmptyNote text={$t('app.wallet.none_on', 'These tools are not switched on yet.')} /> : <>
+      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} />
+    </>}{toast}
+  </Screen>;
+}
