@@ -3762,6 +3762,14 @@
     "name": "Group buy",
     "line": "Neighbours gather for one product until the store's count is reached; each then buys in their own order."
   },
+  "shopCounter": {
+    "name": "Shop counter in Hush",
+    "line": "A customer opens a chat with a store; the store sends a bill of its own products to put in the cart."
+  },
+  "multiStop": {
+    "name": "One trip, many stops",
+    "line": "A Lift driver's own trip that takes parcels sees shop deliveries on its way."
+  },
   "homeTrust": {
     "name": "Helper record",
     "line": "Customers see a helper's finished visits and real stars before booking."

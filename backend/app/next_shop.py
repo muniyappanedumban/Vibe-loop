@@ -10,6 +10,12 @@ state/district/store through the shop's own SA.on. It extends what is there and 
   32 groupBuy         neighbours gather for one product until the store's count is reached. No money moves here: each person then
                       buys in their own normal order, and that needs the payments switch as always
         GET|POST /shop/stores/{sid}/group-buys {productId, need, hours, key} · POST …/{gid}/join {qty} · POST …/{gid}/leave
+  15 shopCounter      the customer opens a Hush chat with a store (only the customer can start it); the store sends a bill of its own live
+                      products at its own prices; the customer puts it in their cart. Nothing is paid in the chat. Hush stays ad-free
+        POST /shop/stores/{sid}/counter · GET /shop/counter/{cid} · POST /shop/counter/{cid}/bill {lines:[{productId, qty}]}
+  31 multiStop        a Lift driver's own open trip that takes parcels sees open shop deliveries whose pick-up and drop lie on its way
+                      (lift.along, the admin's multiStopM); taking one is the existing POST /shop-jobs/{jid}/take with all its checks
+        GET  /lift/trips/{tid}/shop-jobs
 RAJI may only suggest these (next_phase.py); it never switches one on."""
 import copy
 import hashlib
@@ -26,7 +32,8 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["next-shop"])
 B.NUMBERS.update({"heroJobs": (25, 1, 1000, "Trusted nearby: finished visits needed"), "heroStars10": (45, 30, 50, "Trusted nearby: lowest stars, times ten (45 = 4.5)"),
-                  "groupMost": (20, 2, 200, "Group buy: most people in one"), "groupHoursMost": (72, 1, 336, "Group buy: longest it stays open, hours")})
+                  "groupMost": (20, 2, 200, "Group buy: most people in one"), "groupHoursMost": (72, 1, 336, "Group buy: longest it stays open, hours"),
+                  "multiStopM": (1000, 100, 5000, "One trip, many stops: metres from the trip's line"), "counterLines": (30, 1, 100, "Shop counter: most lines in one bill")})
 NS = "shop"; STARTER = "starter"; GROUP = "shop_group"; MOST = 500
 
 
@@ -132,3 +139,71 @@ def group_join(sid: str, gid: str, b: JoinIn, u: M.User = Depends(current_user),
 
 @router.post("/shop/stores/{sid}/group-buys/{gid}/leave")
 def group_leave(sid: str, gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _change(db, u, sid, gid, 0)
+
+
+# ---- 15 shop counter in Hush ----
+def _cid(sid: str, uid: str) -> str: return "cvk_" + hashlib.sha256(f"{sid}:{uid}".encode()).hexdigest()[:24]
+
+def _counter(db: Session, u: M.User, cid: str, lock: bool = False) -> tuple[M.Conv, dict, S.ShopStore]:
+    from .routes_groups import G
+    c = db.get(M.Conv, cid, with_for_update=lock, populate_existing=lock); x = ((c.state or {}).get(G) or {}).get("counter") if c else None
+    if not x or u.id not in (c.members or []): raise HTTPException(404, "Not found")
+    s = db.get(S.ShopStore, x["store"]); _on(db, u, "shopCounter", s); return c, x, s
+
+@router.post("/shop/stores/{sid}/counter")
+def counter_open(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_groups import G
+    s = db.get(S.ShopStore, sid)
+    if not s or s.state != "open" or s.owner_id == u.id: raise HTTPException(404, "Not available")
+    _on(db, u, "shopCounter", s); cid = _cid(s.id, u.id)
+    if not db.get(M.Conv, cid):
+        ids = [u.id, s.owner_id]
+        db.add(M.Conv(id=cid, title=s.name[:80], group=True, members=ids, created_by="loopvib", module="hush", visibility="private",
+                      state={**{i: {} for i in ids}, G: {"owner": "loopvib", "admins": [], "approval": True, "counter": {"store": s.id, "buyer": u.id, "bill": None}}}))
+        db.commit()
+    return {"chat": cid}
+
+@router.get("/shop/counter/{cid}")
+def counter_get(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c, x, s = _counter(db, u, cid); return {"store": s.id, "name": s.name, "seller": u.id != x["buyer"], "bill": x.get("bill")}
+
+class BillLine(BaseModel): productId: str = Field(max_length=40); qty: int = Field(ge=1, le=99)
+class BillIn(BaseModel): lines: list[BillLine] = Field(min_length=1, max_length=100)
+
+@router.post("/shop/counter/{cid}/bill")
+def counter_bill(cid: str, b: BillIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_chat import add_message
+    from .routes_groups import G, save
+    c, x, s = _counter(db, u, cid, True)
+    if u.id == x["buyer"] or u.id not in B.people_of(db, s, "orders") and u.id != s.owner_id: raise HTTPException(403, "Only the store sends a bill")
+    if len(b.lines) > B.settings(db)["counterLines"]: raise HTTPException(422, "Too many lines")
+    lines, total = [], 0
+    for ln in b.lines:
+        i = db.get(S.ShopItem, ln.productId); p = db.get(M.Product, ln.productId)
+        if not i or i.store_id != s.id or i.state != "live" or not p or not p.price: raise HTTPException(404, "Product not found")
+        lines.append({"productId": p.id, "name": p.title, "qty": ln.qty, "price": p.price}); total += p.price * ln.qty
+    bill = {"lines": lines, "total": total, "at": M.now_ms()}
+    g = copy.deepcopy((c.state or {}).get(G) or {}); g["counter"] = {**g["counter"], "bill": bill}; save(c, g)
+    add_message(db, c, u, "system", f"Bill: {len(lines)} items, total \u20b9{total / 100:,.2f}. Add it to your cart to order."); db.commit(); return {"bill": bill}
+
+
+# ---- 31 one trip, many stops ----
+@router.get("/lift/trips/{tid}/shop-jobs")
+def trip_jobs(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    from .lift import along
+    from .models_lift import LiftTrip
+    from .models_shop_drivers import ShopJob as J
+    t = db.get(LiftTrip, tid)
+    if not t or t.driver_id != u.id or t.state != "open" or not t.parcels: raise HTTPException(404, "Not found")
+    if not (B.on(db, u, "shop") and B.on(db, u, "multiStop", None) and SA_open(db, t)): raise HTTPException(404, "Not available")
+    near = B.settings(db)["multiStopM"]; out = []
+    for j in db.scalars(select(J).where(J.state == "open", J.driver_id.is_(None), J.own_only.is_(False), J.work.in_(("stores", "food")), J.from_lat.between(t.lat0, t.lat1), J.from_lng.between(t.lng0, t.lng1)).limit(200)):
+        if j.to_lat is None or j.from_lat is None: continue
+        a, z = along(t.line, j.from_lat, j.from_lng, near), along(t.line, j.to_lat, j.to_lng, near)
+        if a is not None and z is not None and a <= z: out.append({"id": j.id, "from": j.from_name, "to": j.to_area, "packets": j.packets, "pay": j.pay_paise})
+    return {"items": out[:20]}
+
+def SA_open(db: Session, t) -> bool:
+    from .shop_admin import open_at
+    return open_at(db, "multiStop", t.state_code, t.district)
