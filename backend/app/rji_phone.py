@@ -27,6 +27,7 @@ from .perms import perm
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiCallVoice", False); META["rjiCallVoice"] = ("core", "vibeloop-rji", "high", ["rji", "rjiPhone", "rjiVoice", "calls"])   # owner 13 Dec: RAJI speaking inside a live call, built OFF; needs a media server the owner approves
+BASE["features"].setdefault("rajiPayLang", False); META["rajiPayLang"] = ("core", "vibeloop10", "high", ["rji", "rjiPhone"])   # idea 2 (owner 21 Dec): UPI pay said in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati
 BASE["features"].setdefault("rjiWakeWord", False); META["rjiWakeWord"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiPhone", "rjiVoice"])   # audit row 13: on-phone "Hello RAJI" listener, OFF
 router = APIRouter(tags=["rji"])
 NS = "rji"
@@ -62,6 +63,20 @@ MSG = re.compile(r"\b(?:message|msg|text|sms)\s(?:to\s)?([a-z][a-z .']{1,40}?|\+
 PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s?(\d[\d,]{0,12}(?:\.\d{1,2})?)\s?(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s(?:to|ko|को)\s([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s(?:by|via|se|से|using|through|on)\s([a-z ]{2,20}))?$", re.I)
 PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]{1,60}@[a-z]{2,20})\s(?:ko|को)\s(?:₹|rs\.?)?\s?(\d[\d,]{0,12})\s?(?:rupaye|rupees|₹|रुपये)?\s(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)$", re.I)
 BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
+# idea 2 (owner yes 21 Dec, features.rajiPayLang OFF): "pay" said in the person's own language. RAJI only fills the UPI link;
+# the person's own UPI app asks their PIN. Pattern: <name or UPI id> [ku/ki/ke/ge/nu/ne/la] <amount> [rupees] <send-verb>.
+PAY_VERBS = {"ta": ("anuppu", "anuppunga", "அனுப்பு", "அனுப்புங்க"), "te": ("pampu", "pampandi", "పంపు", "పంపండి"),
+             "kn": ("kalisu", "kalsu", "ಕಳುಹಿಸು", "ಕಳಿಸು"), "ml": ("ayakku", "ayakkoo", "അയക്കൂ", "അയക്കു"),
+             "bn": ("pathao", "পাঠাও"), "mr": ("pathav", "pathva", "पाठव", "पाठवा"), "gu": ("moklo", "mokli do", "મોકલો")}
+PAY_SAY = {"ta": "{app} திறந்து {to}க்கு ₹{amt} அனுப்பவா? PIN உங்கள் UPI app-ல் மட்டும்; RAJI தானாக பணம் அனுப்பாது.",
+           "te": "{to}కి ₹{amt} పంపడానికి {app} తెరవనా? PIN మీ UPI app లోనే; RAJI స్వయంగా చెల్లించదు.",
+           "kn": "{to}ಗೆ ₹{amt} ಕಳುಹಿಸಲು {app} ತೆರೆಯಲೇ? PIN ನಿಮ್ಮ UPI app ನಲ್ಲಿ ಮಾತ್ರ; RAJI ತಾನಾಗಿ ಪಾವತಿಸುವುದಿಲ್ಲ.",
+           "ml": "{to}ന് ₹{amt} അയക്കാൻ {app} തുറക്കട്ടെ? PIN നിങ്ങളുടെ UPI app-ൽ മാത്രം; RAJI സ്വയം പണം അയക്കില്ല.",
+           "bn": "{to}-কে ₹{amt} পাঠাতে {app} খুলব? PIN শুধু আপনার UPI app-এ; RAJI নিজে টাকা পাঠায় না।",
+           "mr": "{to} ला ₹{amt} पाठवण्यासाठी {app} उघडू? PIN फक्त तुमच्या UPI app मध्ये; RAJI स्वतः पैसे पाठवत नाही.",
+           "gu": "{to} ને ₹{amt} મોકલવા {app} ખોલું? PIN ફક્ત તમારી UPI app માં; RAJI જાતે પૈસા મોકલતું નથી."}
+_VERB_LANG = {v: k for k, vs in PAY_VERBS.items() for v in vs}
+PAY_IN = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]{1,60}@[a-z]{2,20})\s(?:(?:ku|kku|ki|ke|ge|ke|nu|ne|la|ला|ને|কে|க்கு|కి|ಗೆ|ന്)\s)?(?:₹|rs\.?)?\s?(\d[\d,]{0,12})\s?(?:rupaye|rupees?|roopai|rupai|₹)?\s(" + "|".join(sorted(map(re.escape, _VERB_LANG), key=len, reverse=True)) + r")$", re.I)
 UPI_ID = re.compile(r"^[a-z0-9._-]{2,50}@[a-z]{2,20}$", re.I)
 
 def _hour(m) -> tuple[int, int] | None:
@@ -73,7 +88,7 @@ def _hour(m) -> tuple[int, int] | None:
     elif (ap == "am" or part in ("morning", "subah", "सुबह")) and h == 12: h = 0
     return (h % 24, min(mins, 59))
 
-def parse(text: str, cfg: dict) -> dict | None:
+def parse(text: str, cfg: dict, langs: bool = False) -> dict | None:
     """The device intent in a sentence, or None. Each has `kind`, `say` (what RAJI confirms), `android` / `ios` URLs (None when the platform has none)."""
     t = " ".join(text.split())[:300].rstrip(".!?").rstrip(); a = cfg["actions"]      # one space between words and a length cap: every pattern below then runs in linear time (CodeQL py/polynomial-redos)
     if a.get("sos", True) and SOS.search(t):                         # first, before anything else: the dialler opens with the emergency number; the person presses call
@@ -89,15 +104,16 @@ def parse(text: str, cfg: dict) -> dict | None:
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
         return {"kind": "openApp", "app": name, "say": f"I do not have a link for “{name}”. Ask the admin to add it, or open it from your home screen.", "android": None, "ios": None}
-    if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t))):
+    if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t)) or (langs and (m := PAY_IN.match(t)))):
+        lang = _VERB_LANG.get(m.group(3).lower()) if m.re is PAY_IN else None
         if m.re is PAY: amount, to, via = m.group(1), m.group(2).strip(), (m.group(3) or "").strip().lower()
         else: to, amount, via = m.group(1).strip(), m.group(2), ""
         rupees = float(amount.replace(",", ""))
         if rupees <= 0 or rupees > float(cfg["upiMaxRupees"]): return {"kind": "upiPay", "refused": True, "say": f"RAJI opens UPI payments only up to ₹{int(cfg['upiMaxRupees'])}. For more, pay directly in your UPI app.", "android": None, "ios": None}
         pa = to if UPI_ID.match(to) else None
-        q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RAJI%20AI" if pa else None
+        q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RAJI" if pa else None
         url = (cfg["apps"].get(via) or "upi://pay").split("?")[0] + ("?" + q if q else "")
-        say = (f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RAJI never pays on its own."
+        say = (PAY_SAY[lang].format(app="UPI app", to=to, amt=f"{rupees:g}") if pa and lang else f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RAJI never pays on its own."
                if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app; I will open it with ₹{rupees:g} ready.")
         return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
     if a.get("message") and (m := MSG.search(t)):
@@ -143,7 +159,9 @@ def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends
     from .rji_ai import gate, settings_of
     g = gate(db, u, "phone", risk="medium"); s = settings_of(db, u)
     if not s["switches"].get("phone"): raise HTTPException(403, "Phone actions are off in your RAJI settings")
-    cfg = config(db); text, woke = strip_wake(b.text, cfg); it = parse(text, cfg)
+    cfg = config(db); text, woke = strip_wake(b.text, cfg)
+    from .realtime import feature as _ft
+    it = parse(text, cfg, langs=_ft(db, u, "rajiPayLang"))
     if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open Maps”, “call Amma”, “pay 200 to name@upi”."}
     return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}
 

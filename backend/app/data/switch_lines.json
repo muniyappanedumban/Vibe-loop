@@ -4476,5 +4476,7 @@
   "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
   "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
   "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
-  "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."}
+  "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
+  "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
+  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."}
 }

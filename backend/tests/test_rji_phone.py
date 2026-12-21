@@ -62,3 +62,14 @@ def test_patterns_stay_fast_on_hostile_input():
     for s in bad:
         parse(s, DEFAULTS); take_me(s); REMEMBER.match(_flat("remember" + s)); REMIND.match(_flat("remind me " + s + " at" + " " * 9000))
     assert time.perf_counter() - t0 < 1.0
+
+
+def test_pay_in_own_language_only_when_switched_on():
+    from app.rji_phone import DEFAULTS, parse
+    cfg = {**DEFAULTS, "actions": {**DEFAULTS["actions"], "upiPay": True}}
+    assert parse("amma@okaxis ku 200 anuppu", cfg) is None                       # rajiPayLang OFF: not understood
+    a = parse("amma@okaxis ku 200 anuppu", cfg, langs=True)
+    assert a["kind"] == "upiPay" and a["rupees"] == 200 and a["upiId"] == "amma@okaxis" and a["pinInApp"] and "PIN" in a["say"] and "அனுப்ப" in a["say"]
+    assert "am=200.00" in a["android"] and "tn=RAJI" in a["android"] and "AI" not in a["android"]
+    b = parse("ravi@ybl ki 50 pampu", cfg, langs=True); assert b["rupees"] == 50 and "పంప" in b["say"]
+    assert parse("ravi@ybl 99999 pathao", cfg, langs=True)["refused"]           # admin's upper limit still holds
