@@ -18,12 +18,14 @@ _BASE["features"].setdefault("locationDiscovery", False)   # R53: admin switch f
 DEFAULTS = {
     "version": 1,
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
-                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0, "satisfaction": 0.0},   # L1542: viewers' "worth your time?" answers, 0 until staff set a weight   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
+                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0, "satisfaction": 0.0,
+                "keyword": 0.0, "originality": 0.0, "reliability": 0.0},   # owner 21 Dec (keyword/SEO ranking): 0 until staff set them; signals read from canvas.signals (vibeloop10)   # L1542: viewers' "worth your time?" answers, 0 until staff set a weight   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
     # FSI-4 (spec §4): activity window for learned signals, how strongly already-seen posts sink, new-user threshold,
     # and the share of each page kept for discovery (people you don't follow) — all admin-tunable, versioned.
+    "profiles": {},   # owner 21 Dec: per-surface weight overrides {feed|flicks|search|business|jobs: {weight: 0-5}}, used only with features.rankingProfiles
     "activityDays": 30, "seenPenalty": 0.5, "seenDays": 3, "coldStartViews": 20, "discoveryShare": 0.0,  # off by default: the Feed Dial already balances friends vs discovery; admins can reserve a share
 }
 LIMITS = {"halfLifeHours": (1, 720), "windowDays": (1, 90), "candidateLimit": (50, 3000), "maxPerAuthorPerPage": (1, 20),
@@ -34,6 +36,7 @@ NI_KINDS = {"post": "ni_post", "author": "ni_author", "topic": "ni_topic"}
 # FSI-1: Hush and Glow keep separate ranking configs (and separate search histories, interests, signals). Glow keeps the
 # original KV key so existing configs and history carry over; Hush gets its own.
 MODULES = ("glow", "hush")
+SURFACES = ("feed", "flicks", "search", "business", "jobs")
 def _key(module: str) -> str:
     if module not in MODULES: raise ValueError("module is glow or hush")
     return "config" if module == "glow" else f"config:{module}"
@@ -42,6 +45,10 @@ def get_config(db: Session, module: str = "glow") -> dict:
     row = db.get(M.KV, ("ranking", _key(module)))
     cur = (row.value or {}).get("current") if row else None
     return {**DEFAULTS, **(cur or {}), "weights": {**DEFAULTS["weights"], **((cur or {}).get("weights") or {})}}
+
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("rankingProfiles", False); _META["rankingProfiles"] = ("glow", "vibeloop3", "normal", [])
 
 def history(db: Session, module: str = "glow") -> list[dict]:
     row = db.get(M.KV, ("ranking", _key(module)))
@@ -66,6 +73,9 @@ def validate(patch: dict) -> dict:
                 if not isinstance(wv, (int, float)) or not 0 <= wv <= 5: raise ValueError(f"weights.{wk} must be 0–5")
                 w[wk] = float(wv)
             out["weights"] = w
+        elif k == "profiles":
+            if not isinstance(v, dict) or set(v) - set(SURFACES): raise ValueError(f"profiles: surfaces are {', '.join(SURFACES)}")
+            out["profiles"] = {sf: validate({"weights": pw})["weights"] for sf, pw in v.items()}
         elif k in LIMITS:
             lo, hi = LIMITS[k]
             if not isinstance(v, (int, float)) or not lo <= v <= hi: raise ValueError(f"{k} must be {lo}–{hi}")
@@ -155,6 +165,7 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     return {"langs": langs, "state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
             "seen": seen, "skips": {a: n for a, n in skips.items() if n >= 2}, "searchTerms": terms, "views": n_views,
             "coldStart": n_views < int(cfg["coldStartViews"]),
+            "profilesOn": _f(db, u, "rankingProfiles"), "surface": "feed",
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
 COUNTS_SEC = float(os.environ.get("RANK_COUNTS_SEC", "2"))      # 0 = asked each time
@@ -211,10 +222,26 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
         lang = 1.0 if (language(p.text) or next(iter(ctx["langs"]))) in ctx["langs"] else 0.0      # a post without words is for everybody
     return {"language": lang, "location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
             "engagement": eng_score, "completion": comp.get(p.id, 0.0), "satisfaction": e.get("satisfaction", 0.0), "category": cat, "search": search, "skip": skip,
-            "seen": p.id in ctx.get("seen", set())}
+            "seen": p.id in ctx.get("seen", set()), **signals(p)}
+
+
+def signals(p) -> dict:
+    """keyword / originality / reliability, each 0-1, as vibeloop10's per-post scorer leaves them in canvas.signals; missing = 0 (counts nothing)."""
+    got = ((p.canvas or {}).get("signals") or {}) if isinstance(p.canvas, dict) else {}
+    out = {}
+    for k in ("keyword", "originality", "reliability"):
+        try: out[k] = min(1.0, max(0.0, float(got.get(k, 0) or 0)))
+        except (TypeError, ValueError): out[k] = 0.0
+    return out
+
+
+def for_surface(ctx: dict, surface: str) -> dict:
+    """the same context, ranked with that surface's profile (feed, flicks, search, business, jobs)"""
+    return {**ctx, "surface": surface if surface in SURFACES else "feed"}
 
 def score(f: dict, cfg: dict, ctx: dict) -> float:
     w = dict(cfg["weights"])
+    if ctx.get("profilesOn"): w.update((cfg.get("profiles") or {}).get(ctx.get("surface") or "feed") or {})
     w["relationship"] *= 2 * ctx["friendsDial"]          # Feed Dial: 0 = pure discovery, 1 = mostly people you know
     w["engagement"] *= 0.5 + ctx["hypeDial"]             # Feed Dial: calm ↔ hype
     if ctx.get("coldStart"):                             # new person (day 1): chosen interests + quality + freshness lead
