@@ -11,3 +11,7 @@ test('the maker opens only behind routeStory and posts through the server', () =
   assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /needs\('routeStory', TripStory\)/);
   assert.match(src, /'\/me\/route-story'/); assert.match(src, /'\/me\/route-story\/preview'/);
 });
+test('twelve story cards, all admin-listed', () => {
+  const keys = (src.match(/CARD_WORDS: Record<string, string> = \{([^}]*)\}/)![1].match(/(\w+):/g) || []).length; assert.equal(keys, 12);
+  assert.match(readFileSync(new URL('../../backend/app/user_app.py', import.meta.url), 'utf8'), /defaults\.travel\.routeCards/);
+});
