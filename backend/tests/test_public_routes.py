@@ -113,6 +113,8 @@ PUBLIC = {
     "GET /hls/{mid}/{name}",
     "GET /legal/versions",
     "GET /measure/px.gif",
+    "GET /ads/web/{slot}", "POST /ads/web/{slot}/{cid}/event",      # website ads (next_ads.py, webAds + per slot, OFF): an ad, and its counted view or tap
+    "GET /landing/{cid}", "GET /seo/business-sitemap.xml", "GET /seo/llms.txt", "GET /seo/business/{oid}.json",      # marketing_plus.py (mkLanding, mkSeo, OFF)
     "GET /media/hls/{mid}",
     "GET /media/{name}",
     "GET /metrics",
