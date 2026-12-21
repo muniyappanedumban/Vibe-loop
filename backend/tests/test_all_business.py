@@ -73,3 +73,11 @@ def test_a_proof_photo_is_for_staff_only_and_goes_with_the_answer(world, admin):
         assert AB.one(db, a, rid)["pictures"] and AB.may_see(db, a, ref) and AB.may_see(db, db.get(M.User, "usr_riya"), ref) and not AB.may_see(db, other, ref)
         AB.act(db, a, rid, "no", "It is another shop", {}); db.commit(); assert uses(db) is None and "photo" not in db.get(M.KV, ("bizclaim", ref)).value
     assert "/media/" not in str(ok(c.get("/business-list/asked", headers=h)))
+
+
+def test_farm_markets_only_with_the_switch(world, monkeypatch):
+    """Next phase 56 farmerMap (OFF): a "Farm produce and markets" kind over the open map data's markets."""
+    c, h = world
+    assert "farm" not in [k["key"] for k in ok(c.get("/business-list?pin=699901", headers=h))["kinds"]]; ok(c.get("/business-list?pin=699901&kind=farm", headers=h), 422)
+    monkeypatch.setitem(BASE["features"], "farmerMap", True); monkeypatch.setitem(AB.KINDS, "farm", ("Farm produce and markets", ("restaurant",)))   # the test town has no market
+    assert names(c, h, "pin=699901&kind=farm") == ["Anbu Mess"]

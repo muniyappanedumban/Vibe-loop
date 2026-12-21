@@ -94,3 +94,21 @@ def test_a_third_person_comes_into_the_call(client, riya, admin):
         for w in (rws, ws, zws): w.send_json({"type": "call.group.leave", "callId": g["callId"]})
         _ring(rws, ws, "cp_add2"); ws.send_json({"type": "call.answer", "callId": "cp_add2", "sdp": "a"}); recv_until(rws, "call.answer")
         again = client.post("/calls/cp_add2/add", headers=riya, json={"id": "u4"}).json(); assert again["convId"] == g["convId"] and again["callId"] != g["callId"]      # the same three: the same group
+
+
+def test_call_board_lines_between_the_two(client, riya, admin):
+    """Next phase 30 callBoard (OFF): both people on an answered call share lines; a third person and an unanswered call get nothing."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    ids = {"riya": client.get("/me", headers=riya).json()["id"], "u1": client.get("/me", headers=a1).json()["id"]}
+    with SessionLocal() as db:
+        db.add(M.Call(id="cb_1", caller_id=ids["riya"], callee_id=ids["u1"], media="video", status="answered")); db.commit()
+    line = {"color": "#112233", "width": 0.01, "points": [[0.1, 0.1], [0.5, 0.5]]}
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).status_code == 404          # switch off
+    set_features(client, admin, callBoard=True)
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).json()["count"] == 1
+    assert client.get("/calls/cb_1/board", headers=a4).status_code == 404                                      # not in the call
+    got = client.get("/calls/cb_1/board", headers=a1).json(); assert len(got["lines"]) == 1 and got["lines"][0]["color"] == "#112233"
+    assert client.get(f"/calls/cb_1/board?after={got['lines'][0]['at']}", headers=a1).json()["lines"] == []
+    assert client.post("/calls/cb_1/board", headers=a1, json={"clear": True}).json()["count"] == 0
+    with SessionLocal() as db: db.get(M.Call, "cb_1").status = "ringing"; db.commit()
+    assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).status_code == 409
