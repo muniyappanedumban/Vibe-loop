@@ -197,5 +197,5 @@ def admin_get(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))
 
 @router.put("/admin/raji/skills")
 def admin_put(b: AdminIn, db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
-    row = kv_lock(db, NS, "skills:admin", {}); row.value = {"limit": b.limit, "hidden": b.hidden, "added": [dict(x.model_dump(), id=x.id or M.nid("skl")) for x in b.added]}
+    row = kv_lock(db, NS, "skills:admin", {}); row.value = dict(row.value or {}, limit=b.limit, hidden=b.hidden, added=[dict(x.model_dump(), id=x.id or M.nid("skl")) for x in b.added])   # keeps hiddenShared (raji_crew2)
     audit(db, a.handle, "admin.raji.skills", f"{len(b.hidden)} hidden {len(b.added)} added"); db.commit(); return row.value

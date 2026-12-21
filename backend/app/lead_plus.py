@@ -75,7 +75,9 @@ def get_plus(fid: str, u: M.User = Depends(current_user), db: Session = Depends(
 
 @router.put("/lead-forms/{fid}/plus")
 def put_plus(fid: str, b: PlusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    f = _form(db, fid, u); team = list(dict.fromkeys(b.team))
+    f = _form(db, fid, u)
+    names = {h.lstrip("@").lower(): i for h, i in db.execute(select(M.User.handle, M.User.id).where(M.User.handle.in_([x.lstrip("@") for x in b.team]))).all()} if b.team else {}
+    team = list(dict.fromkeys(names.get(x.lstrip("@").lower(), x) for x in b.team))      # a team member by @name or by id
     if team and len(db.scalars(select(M.User.id).where(M.User.id.in_(team))).all()) != len(team): raise HTTPException(400, "Somebody in the team is not a LoopVib member")
     w = b.welcome.strip()
     if w:
@@ -100,7 +102,7 @@ def quality(fid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     from .routes_leadforms import LeadResponse
     f = _form(db, fid, u)
     rows = db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > M.now_ms()).order_by(LeadResponse.at.desc()).limit(500)).all()
-    items = [{"id": r.id, "score": score(f, r, _answers(r))} for r in rows]
+    items = [{"id": r.id, "score": (s := score(f, r, _answers(r))), "band": "hot" if s >= 70 else "warm" if s >= 40 else "cold"} for r in rows]   # leads group: hot / warm / cold
     return {"items": items, "average": round(sum(x["score"] for x in items) / len(items)) if items else None}
 
 

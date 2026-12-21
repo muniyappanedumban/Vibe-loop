@@ -196,6 +196,17 @@ def control(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session 
     need(db, u, "partyHost"); c, r = _host(db, u, cid)
     st = _set(db, r, open=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
 
+class BreakIn(BaseModel):
+    minutes: int = Field(ge=0, le=15)
+
+@router.post("/conv/{cid}/party/break")
+def take_break(cid: str, b: BreakIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """vl6 preview idea 23 (partyBreak, OFF): the host pauses for a break; 0 ends it. Everyone gets breakUntil in the party state."""
+    if not on(db, u, "partyBreak"): raise HTTPException(404, "Not found")
+    c, r = _host(db, u, cid)
+    st = _set(db, r, breakUntil=M.now_ms() + b.minutes * 60_000 if b.minutes else 0, **({"playing": False, "pos": shown(r.value).get("pos", 0.0)} if b.minutes else {}))
+    _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True, "breakUntil": st["breakUntil"]}
+
 def say(db: Session, u: M.User, c: M.Conv, st: dict, msg: dict) -> tuple[list[str], dict] | str:
     """Words in the party: who gets them and the frame, or why not. Nothing is stored."""
     if u.id in (st.get("muted") or []): return "The host has muted you in this party"

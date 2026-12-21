@@ -38,5 +38,26 @@ export default function RajiCrewCard() {
     </div>
     <div style={{ marginTop: 12 }}><button type="button" className="btn" disabled={busy} onClick={() => save(d)}>Save</button></div>
     {msg ? <p>{msg}</p> : null}
+    <SharedSkills />
   </Card>;
+}
+
+/** Shared skills (raji_crew2.py, rajiSharedSkills): hide any skill a person shared. Also lists the part-2 switches (chains, shared, schedule, replies, prices). */
+function SharedSkills() {
+  type Sh = { id: string; name: string; by: string; users: number };
+  const [d, setD] = useState<{ items: Sh[]; hidden: string[]; switches: string[] } | null>(null); const [msg, setMsg] = useState('');
+  useEffect(() => { api<{ items: Sh[]; hidden: string[]; switches: string[] }>('/admin/raji/shared-skills').then(setD).catch(e => setMsg((e as Error).message)); }, []);
+  const hide = async (id: string, off: boolean) => {
+    if (!d) return; const hidden = off ? [...d.hidden, id] : d.hidden.filter(x => x !== id);
+    try { await api('/admin/raji/shared-skills', { method: 'PUT', body: { hidden } }); setD({ ...d, hidden }); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); }
+  };
+  if (!d) return msg ? <p>{msg}</p> : null;
+  return <div style={{ marginTop: 16 }}>
+    <h4>More RAJI parts</h4>
+    <p>Switches in Feature registry, all OFF: {d.switches.map(s => <code key={s} style={{ marginRight: 6 }}>{s}</code>)}. Each person can turn each one off for themselves.</p>
+    <h4>Skills people shared ({d.items.length})</h4>
+    {d.items.length ? d.items.map(x => <label key={x.id} style={{ display: 'block' }}><input type="checkbox" checked={!d.hidden.includes(x.id)} onChange={e => hide(x.id, !e.target.checked)} /> {x.name} · {x.users} using · {x.by}</label>)
+      : <p>No shared skills yet.</p>}
+    {msg ? <p>{msg}</p> : null}
+  </div>;
 }

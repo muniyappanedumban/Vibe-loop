@@ -17,6 +17,7 @@ import { Approvals } from './pages/Approvals';
 import { ContentApprovals } from './pages/ContentApprovals';
 import { Retention } from './pages/Retention';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
+import { HelperSkillsSeen, LiftQueuePlaces } from './pages/MoreParts';
 import { exactHref, type ExactItem } from './exact';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { Competitions } from './pages/Competitions';
@@ -3216,7 +3217,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
-  shop: () => <><ShopDesk /><ShopStarter /></>,
+  shop: () => <><ShopDesk /><ShopStarter /><LiftQueuePlaces /><HelperSkillsSeen /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,

@@ -170,7 +170,7 @@ def split_now(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     c = get_conv(db, v["conv"], u)
     if u.id not in c.members: raise HTTPException(404, "Not found")
     rows = [{"id": k, "to": x["to"], "amount": x["amount"], "status": x["status"], "markedPaid": bool(x.get("markedPaid")), "mine": x["to"] == u.id} for k, x in _parts(db, sid)]
-    return {"id": sid, "total": v["total"], "note": v["note"], "asker": v["from"], "items": rows, "settled": sum(1 for x in rows if x["status"] == "settled")}
+    return {"id": sid, "total": v["total"], "note": v["note"], "asker": v["from"], "iAsked": v["from"] == u.id, "items": rows, "settled": sum(1 for x in rows if x["status"] == "settled")}
 
 @router.post("/upi-requests/{rid}/marked-paid")
 def marked_paid(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

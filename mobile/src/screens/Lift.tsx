@@ -1,3 +1,4 @@
+import { LiftMeMore, LiftOrderMore } from '../shop/MoreParts';
 import { withParams } from '../components/RouteGuard';
 // Lifts, the person's pages (features.lift and one switch for each kind, all OFF; server lift.py, lift_stars.py, lift_tips by vibeloop5). The fare goes straight to the driver; LoopVib takes only its own fee.
 import { TourSpot } from '../components/Tour';
@@ -55,7 +56,7 @@ export function LiftGo({ navigation }: any) {
   const { d, load, state } = useLoad(async () => { const none = <A,>(p: Promise<A>) => p.catch(() => null); const [home, apps, orders] = await Promise.all([on ? api.home() : null, own ? none(ownApi.list()) : null, tap ? none(call<{ items: OneTapOrder[] }>('GET', '/onetap/orders')) : null]); return { home, apps: (apps?.items ?? []).filter((a: OwnApp) => a.on), orders: (orders?.items ?? []).filter(o => !tapOver(o.state)).slice(0, 5) }; }, [on, own, tap]);
   const go = (r: string, p?: object) => () => navigation.navigate(r, p); const run = d ? [...(d.home?.running ?? [])] : [];
   const title = $t('app.lift.go', 'Go'); if (!on) return <Page title={title}>{off()}</Page>;
-  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard />{d ? <>
+  return <Page title={title} sub={$t('app.lift.go_sub', 'Everything that brings you or your things somewhere')} onRefresh={load}>{state}<TargetCard /><LiftMeMore />{d ? <>
     {run.length || d.orders.length ? <Card style={{ marginBottom: S.md, paddingVertical: vsp(4) }}>{run.map(o => <Row key={o.id} icon={o.service === 'parcel' ? 'gift' : 'pin'} title={orderTitle(o)} sub={[stateWord(o, $t), o.laterAt ? when(o.laterAt) : ''].filter(Boolean).join(', ')} onPress={go('LiftOrder', { id: o.id })} />)}{d.orders.map(o => <Row key={o.id} icon="bolt" title={d.apps.find(a => (CODE[a.id] ?? a.id) === o.app)?.name ?? o.text ?? $t('app.lift.order', 'Order')} sub={tapState(o.state)} onPress={go('OneTap')} />)}</Card> : null}
     <Card style={{ paddingVertical: vsp(4) }}>{d.home?.services.some(s => s.key !== 'parcel') || d.home?.services.length === 0 ? <Row icon="users" title={$t('app.lift.lifts', 'Lifts')} sub={$t('app.lift.lifts_sub', 'With somebody going your way')} onPress={go('LiftFind')} /> : null}
       {d.home?.services.some(s => s.key === 'parcel') ? <Row icon="gift" title={$t('app.lift.parcel.title', 'Send a parcel')} sub={$t('app.lift.parcel.sub', 'Somebody on the way brings it')} onPress={go('LiftParcel')} /> : null}
@@ -143,6 +144,7 @@ function LiftOrderBody({ route, navigation }: any) {
     {shareRide && !over && !compact ? <Chip icon="send" label={$t('app.lift.share_ride', 'Share ride')} active={sharing} onPress={() => setSharing(!sharing)} /> : null}{sharing && !over ? <TrackLinks ride ref_={d.id} show={show} /> : null}
     {!over && !['asking', 'paying'].includes(d.state) && safe ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><TourSpot id="lift.safe"><Row icon="shield" title={$t('app.lift.safe', 'Share my way')} sub={$t('app.lift.safe_sub', 'People you trust see when you arrive')} onPress={() => navigation.navigate('SafeArrival')} /></TourSpot></Card> : null}
     {['booked', 'here', 'riding'].includes(d.state) ? <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="bell" title={$t('app.lift.112', 'Call 112')} sub={$t('app.lift.112_sub', 'Police, ambulance, fire. Your phone calls.')} onPress={() => { Linking.openURL('tel:112').catch(() => show($t('app.lift.no_call', 'This device can’t call. Use a phone and dial 112.'), 'err')); }} /></Card> : null}
+    <LiftOrderMore order={d} show={show} reload={load} />
     {d.state === 'done' && d.driver ? <Stars id={d.id} name={d.driver.name} say={show} /> : null}
     {d.state === 'done' && tips ? <TipDoor about={d.service === 'parcel' ? 'parcel' : 'lift'} id={d.id} navigation={navigation} /> : null}
     {d.why && over ? <Card style={gap}><Text style={T.body}>{d.why}</Text></Card> : null}

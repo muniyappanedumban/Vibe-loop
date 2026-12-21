@@ -204,3 +204,28 @@ def board_read(cid: str, after: int = 0, u: M.User = Depends(current_user), db: 
     if c.status != "answered" and M.now_ms() - int(c.ended_at or 0) > BOARD_KEEP: raise HTTPException(404, "Not found")
     v = (db.get(M.KV, (BOARD, c.id)) or M.KV(value={})).value or {}
     return {"lines": [x for x in v.get("lines") or [] if x["at"] > after], "cleared": v.get("cleared", 0)}
+
+
+# ---- vl6 preview idea 11 (owner yes 21 Dec via vibeloop1): callAgenda, OFF. Up to three points the caller writes; both people see them
+# while the call lasts and for 10 minutes after. Plain words only, kept in KV, gone with the board's time limit.
+AGENDA = "call_agenda"
+
+class AgendaIn(BaseModel):
+    points: list[str] = Field(default_factory=list, max_length=3)
+
+@router.put("/calls/{cid}/agenda")
+def agenda_put(cid: str, b: AgendaIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    c = db.get(M.Call, cid[:40])
+    if not c or u.id != c.caller_id or not on(db, u, "callAgenda"): raise HTTPException(404, "Not found")
+    if c.ended_at: raise HTTPException(409, "The call has ended")
+    pts = [" ".join(x.split())[:80] for x in b.points if x and x.strip()]
+    kv_put(db, AGENDA, c.id, {"points": pts}); db.commit()
+    return {"points": pts}
+
+@router.get("/calls/{cid}/agenda")
+def agenda_get(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(M.Call, cid[:40])
+    if not c or u.id not in (c.caller_id, c.callee_id) or not on(db, u, "callAgenda"): raise HTTPException(404, "Not found")
+    if c.ended_at and M.now_ms() - int(c.ended_at) > BOARD_KEEP: raise HTTPException(404, "Not found")
+    v = (db.get(M.KV, (AGENDA, c.id)) or M.KV(value={})).value or {}
+    return {"points": v.get("points") or [], "mine": u.id == c.caller_id}
