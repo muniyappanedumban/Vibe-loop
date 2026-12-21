@@ -204,6 +204,7 @@ export const PRODUCTS = {
   ads: ['/advertisers'],
   adsApp: [],
   adsWeb: [],
+  statePages: ['/in'],      // next phase 57: one page per state, OFF
 };
 // Owner 19 Dec: "admin off, not shown; not shown by default". Until the API has answered once, every product behind a main switch is
 // treated as OFF (its pages 404 and leave the sitemap); after that the last answer stays, as before.

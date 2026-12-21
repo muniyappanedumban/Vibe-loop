@@ -22,7 +22,7 @@ from .ratelimit import enforce_daily, write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["money"])
-for _k, _n in (("bizBills", ["moneyBook", "moneyTogether"]), ("bizBillsMail", ["bizBills"])): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("money", "vibeloop5", "money", _n))
+for _k, _n in (("bizBills", ["moneyBook", "moneyTogether"]), ("bizBillsMail", ["bizBills"]), ("madeWithFooter", ["bizBills"])): BASE["features"].setdefault(_k, False); META.setdefault(_k, ("money", "vibeloop5", "money", _n))
 KINDS = {"quote": ("Quotation", "QT"), "invoice": ("Invoice", "IN"), "receipt": ("Receipt", "RC"), "refund": ("Refund note", "RF"), "claim": ("Expense claim", "EX")}
 ABOUT = {"customer": "Customer", "business": "Business", "creator": "Creator work", "brand": "Work with a brand", "ads": "Advertising", "travel": "Travel", "rental": "Rental", "subscription": "Subscription"}
 STYLES = {"plain": ("#EEF0F6", "#222222"), "blue": ("#DCE8FF", "#1B3F8B"), "dark": ("#22252E", "#FFFFFF"), "warm": ("#FBE9DC", "#7A3B12")}
@@ -270,9 +270,19 @@ def render(db: Session, d: D) -> bytes:
     rows.append(["Total", "", "", "", "", "", _rs(d.total)])
     if d.kind == "invoice" and (d.paid or d.back): rows += [*([["Refund notes", "", "", "", "", "", "-" + _rs(d.back)]] if d.back else []), *([["Paid", "", "", "", "", "", "-" + _rs(d.paid)]] if d.paid else []), ["Still to pay", "", "", "", "", "", _rs(left(d))]]
     g = Table(rows, colWidths=[170, 55, 50, 65, 50, 35, 75], repeatRows=1); g.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor(fill)), ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor(ink)), ("ALIGN", (2, 0), (-1, -1), "RIGHT"), ("FONTSIZE", (0, 0), (-1, -1), 8.5), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    story = [head, top, Spacer(1, 8), T("To:\n" + block(to, to.get("name", ""))), Spacer(1, 10), g, Spacer(1, 10), *(T(v) for v in (d.note, se.get("terms"), se.get("words")) if v), Spacer(1, 12), T(f"Written by {se.get('name', '')}. LoopVib only made this file: it is not the seller and took no payment for it.")]
+    story = [head, top, Spacer(1, 8), T("To:\n" + block(to, to.get("name", ""))), Spacer(1, 10), g, Spacer(1, 10), *(T(v) for v in (d.note, se.get("terms"), se.get("words")) if v), Spacer(1, 12), T(f"Written by {se.get('name', '')}. LoopVib only made this file: it is not the seller and took no payment for it."), *_made_with(db, d, T)]
     if (logo := _logo(db, se.get("logo"))): im = Image(io.BytesIO(logo)); k = min(120 / im.imageWidth, 50 / im.imageHeight); im.drawWidth, im.drawHeight = im.imageWidth * k, im.imageHeight * k; im.hAlign = "LEFT"; story.insert(0, im)  # noqa: E702
     buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=f"{title_of(d)} {d.number or ''}", author=se.get("name", "")).build(story); return buf.getvalue()
+
+def _made_with(db: Session, d: D, T) -> list:
+    """Idea 10 (owner yes 21 Dec, features.madeWithFooter, OFF; admin + per business owner): one small line at the foot of a shared bill
+    with a link to LoopVib. Never in the seller's block, never as the seller's name."""
+    import os
+    from .realtime import feature
+    b = db.get(MB.MoneyBook, d.book_id); who = db.get(M.User, b.owner_id) if b else None
+    if not who or feature(db, who, "madeWithFooter") is not True: return []
+    site = os.environ.get("SITE_URL", "").rstrip("/") or "https://vibeloop.app"
+    return [T(f'Made with LoopVib: <link href="{site}/?from=bill">{site.split("//")[-1]}</link>')]
 
 def _logo(db: Session, url: str | None) -> bytes | None:
     """The logo from our own storage. One that can't be read never holds up a bill."""

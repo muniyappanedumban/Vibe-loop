@@ -184,3 +184,13 @@ def test_brand_books_never_write_in_loopvibs(client, admin, on):
 def test_the_desk_has_counts_only(client, admin, riya, on):
     ok(client.post("/me/money/me/rows", json=row(note="very private words"), headers=riya)); r = client.get("/admin/money-books", headers=admin); assert r.status_code == 200 and "private words" not in r.text and r.json()["books"]["person"] >= 1 and client.get("/admin/money-books", headers=riya).status_code == 403
     assert client.put("/admin/money-books", json={"values": {"books": 0}, "reason": "Too small"}, headers=admin).status_code == 400
+
+
+def test_made_with_footer_only_when_on(monkeypatch):
+    """Idea 10: the 'Made with LoopVib' line shows only while madeWithFooter is on for the bill's business owner."""
+    from types import SimpleNamespace as NS
+    from app import money_bills as B, realtime
+    who = NS(id="u1"); db = NS(get=lambda cls, k: NS(owner_id="u1") if k == "b1" else who); d = NS(book_id="b1")
+    monkeypatch.setattr(realtime, "feature", lambda db, u, f: False); assert B._made_with(db, d, str) == []
+    monkeypatch.setattr(realtime, "feature", lambda db, u, f: f == "madeWithFooter" and u is who)
+    out = B._made_with(db, d, str); assert len(out) == 1 and out[0].startswith("Made with LoopVib") and "from=bill" in out[0]

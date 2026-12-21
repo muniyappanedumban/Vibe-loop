@@ -25,7 +25,8 @@ from .security import audit, current_user
 BASE["features"].setdefault("inviteAttribution", False); META["inviteAttribution"] = ("core", "vibeloop2", "privacy", [])
 BASE["features"].setdefault("inviteRewards", False); META["inviteRewards"] = ("core", "vibeloop6", "privacy", ["inviteAttribution"])
 from . import feature_center as _FC  # noqa: E402
-_FC.USER_OFF |= {"inviteRewards"}
+BASE["features"].setdefault("invitePoints", False); META["invitePoints"] = ("core", "vibeloop9", "privacy", ["inviteRewards"])
+_FC.USER_OFF |= {"inviteRewards", "invitePoints"}
 GIFT = "invite_gift"
 router = APIRouter(tags=["invites"])
 NS, MINE, BY = "invite_code", "invite_of", "invited_by"      # code hash -> {owner}; person -> {code, h, day, n}; new person -> {by, at}
@@ -181,3 +182,50 @@ def unsay(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if (r := db.get(M.KV, (BY, u.id))):
         db.delete(r); audit(db, u.handle, "invite.unsaid"); db.commit()
     return {"ok": True}
+
+
+# Idea 9 (owner yes 21 Dec via vibeloop1, features.invitePoints, OFF): points for friends who really joined (real_friends above).
+# Points only: never cash, never sent anywhere. They can be asked for as one ad credit or one Party extra; the request waits for
+# an admin (marketing), who gives it by hand. GET /me/invite/points   POST /me/invite/points/use {what}
+# Admin: GET /admin/invite-points/asks   POST /admin/invite-points/asks/{uid}/{at} {done}. KV "invite_pts" uid {spent}, "invite_ask" uid:ms.
+from typing import Literal  # noqa: E402
+from .perms import perm  # noqa: E402
+PTS, ASK = "invite_pts", "invite_ask"
+USES = {"adCredit": ("One ad credit", "invitePointsAdCredit", 50), "partyExtra": ("One Party extra", "invitePointsPartyExtra", 30)}
+
+def _pts(db: Session, u: M.User) -> dict:
+    from .realtime import feature
+    if feature(db, u, "invitePoints") is not True or not _rewards_on(db, u): raise HTTPException(404, "Not available")
+    p = db.get(M.KV, (MINE, u.id)); v = (p.value or {}) if p else {}
+    if p and v.get("realDay") is None: _gift(db, u, p); v = p.value or {}
+    got = int(v.get("real") or 0) * _limit(db, "invitePointsPer", 10)
+    s = db.get(M.KV, (PTS, u.id)); spent = int((s.value or {}).get("spent") or 0) if s else 0
+    return {"points": got, "spent": spent, "left": max(0, got - spent), "uses": [{"id": k, "label": l, "cost": _limit(db, c, d)} for k, (l, c, d) in USES.items()]}
+
+@router.get("/me/invite/points")
+def points(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _pts(db, u)
+
+class UsePts(BaseModel): what: Literal["adCredit", "partyExtra"]
+
+@router.post("/me/invite/points/use")
+def use_points(b: UsePts, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_put
+    r = _pts(db, u); l, c, d = USES[b.what]; cost = _limit(db, c, d)
+    if r["left"] < cost: raise HTTPException(409, "Not enough points yet")
+    kv_put(db, PTS, u.id, {"spent": r["spent"] + cost}); k = f"{u.id}:{M.now_ms()}"
+    kv_put(db, ASK, k, {"who": u.id, "what": b.what, "cost": cost, "at": M.now_ms(), "done": False})
+    audit(db, u.handle, "invite.points_use", b.what); db.commit(); return {**_pts(db, u), "asked": l}
+
+@router.get("/admin/invite-points/asks")
+def asks(a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
+    from sqlalchemy import select
+    rows = db.scalars(select(M.KV).where(M.KV.ns == ASK).limit(500)).all()
+    return {"items": sorted([{"key": r.key, **(r.value or {})} for r in rows], key=lambda x: -(x.get("at") or 0))}
+
+class Done(BaseModel): done: bool = True
+
+@router.post("/admin/invite-points/asks/{uid}/{at}")
+def ask_done(uid: str, at: int, b: Done, a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
+    key = f"{uid}:{at}"; r = db.get(M.KV, (ASK, key))
+    if not r: raise HTTPException(404, "Not found")
+    r.value = {**(r.value or {}), "done": b.done}; audit(db, a.handle, "invite.points_done", key); db.commit(); return {"ok": True}

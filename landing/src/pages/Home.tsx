@@ -215,6 +215,7 @@ export default function Home() {
 
       <LearnRouteSection />
       <WebPromo />
+      <WebPromo page="local" title="Made in Dharmapuri" />
 
       {/* N. How it works */}
       <section className="section" aria-labelledby="how-title">

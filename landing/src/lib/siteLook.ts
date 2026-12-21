@@ -21,6 +21,7 @@ export const PRODUCTS: Record<string, string[]> = {
   ads: ['/advertisers'],
   adsApp: [],
   adsWeb: [],
+  statePages: ['/in'],      // next phase 57: one page per state, OFF
 };
 const under = (path: string, page: string) => path === page || path.startsWith(page + '/');
 /** Is this address hidden: its page by staff, or its product switched off? */
