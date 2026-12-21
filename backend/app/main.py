@@ -72,6 +72,7 @@ def start_loops(stop):
     from .conv_members import copy_loop as members_loop; jobs.start("members", members_loop, stop)  # R164: fills conv_members once membersTable is on
     from .pulse import adoption_loop; jobs.start("adoption", adoption_loop, stop)  # #54: feature_use keeps 35 days
     from .hush_business import loop as hushbiz_loop; jobs.start("hushbiz", hushbiz_loop, stop)  # Hush Business offers beyond the first batch (OFF unless hushBusiness)
+    from .raji_crew2 import loop as rajisched_loop; jobs.start("rajisched", rajisched_loop, stop)  # RAJI crew schedule (OFF unless rajiCrewSchedule)
     from .support_age import loop as supportage_loop; jobs.start("supportage", supportage_loop, stop)  # R67 ticket rules by age (OFF unless supportAgeRules)
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
@@ -1823,7 +1824,9 @@ from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (o
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
-from . import raji_crew; app.include_router(raji_crew.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
+from . import raji_crew; app.include_router(raji_crew.router)
+from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import studio_chapters; app.include_router(studio_chapters.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
 from . import near_copies as _near; app.include_router(_near.router)      # the same video posted twice: a staff list (OFF)
 from . import ads_plan as _apl; app.include_router(_apl.router)      # Ads Manager by plan (adsManagerPlan, OFF)
 from . import view_quality as _cv; app.include_router(_cv.router)      # which views count for income (qualifiedViews, OFF)

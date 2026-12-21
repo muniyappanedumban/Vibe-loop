@@ -60,6 +60,7 @@ import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
 import { WorthAsk } from './GlowCreator';
 import { ThoughtLinks } from './GlowProfile';
+import { PostChapters } from '../components/PostChapters';
 import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
@@ -153,6 +154,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <PostTermsLine postId={p.id} />}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
+          {p.scheduled ? null : <PostChapters id={p.id} mine={!!(p as any).mine} video={(p as any).mediaKind === 'video' || p.kind === 'motion'} show={show} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>{toast}</View>
