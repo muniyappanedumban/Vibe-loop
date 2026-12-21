@@ -18279,5 +18279,6 @@
   "app.chat.MsgExtras.check_first": "Check before opening",
   "app.chat.MsgExtras.open_file": "Open file?",
   "app.chat.MsgExtras.open": "Open",
-  "app.chat.MsgExtras.raji_says": "RAJI Shield"
+  "app.chat.MsgExtras.raji_says": "RAJI Shield",
+  "app.chat.screens.Chats.likely_spam": "Likely spam"
 }
