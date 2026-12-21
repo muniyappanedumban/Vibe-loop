@@ -1,39 +1,4 @@
 {
-  "studioExtras": {
-    "name": "Studio extras",
-    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.",
-    "ready": false
-  },
-  "oldPhotoFix": {
-    "name": "Old photo fix",
-    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.",
-    "ready": false
-  },
-  "photoBlur": {
-    "name": "Background blur",
-    "line": "Keeps the subject sharp and softly blurs the rest of your photo.",
-    "ready": false
-  },
-  "colourCollage": {
-    "name": "Collage by colour",
-    "line": "Two to nine of your photos in one picture, ordered warm to cool.",
-    "ready": false
-  },
-  "brandKit": {
-    "name": "Brand kit",
-    "line": "Your colours, font and logo kept for the Studio.",
-    "ready": false
-  },
-  "postTemplate": {
-    "name": "Template from a post",
-    "line": "Use the layout of a post you can see, never its words or pictures.",
-    "ready": false
-  },
-  "glowNearby": {
-    "name": "Glow nearby",
-    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.",
-    "ready": false
-  },
   "chatLists": {
     "name": "Your own chat lists",
     "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."
@@ -1659,9 +1624,49 @@
     "name": "Videos page looks",
     "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
   },
+  "captionLangs": {
+    "name": "Captions in more languages",
+    "line": "Authors add the caption in more languages; each viewer sees their own language."
+  },
+  "beforeAfter": {
+    "name": "Before and after posts",
+    "line": "A two-photo post shown as one picture with a line to drag between before and after."
+  },
+  "festivalFrame": {
+    "name": "Festival frame",
+    "line": "Posts can wear the border of the festival live in the author's state."
+  },
+  "lookIcons": {
+    "name": "Icon weight",
+    "line": "People can pick thin, regular or bold icons in their look settings."
+  },
+  "lookCorners": {
+    "name": "Corner style",
+    "line": "People can pick round or square corners on cards and buttons."
+  },
+  "lookColourSafe": {
+    "name": "Colour-safe colours",
+    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
+  },
   "shopHygiene": {
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
+  },
+  "videoFonts": {
+    "name": "Videos fonts",
+    "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."
+  },
+  "lookReading": {
+    "name": "Reading look",
+    "line": "People can turn on roomier lines for long posts."
+  },
+  "lookShare": {
+    "name": "Share my look",
+    "line": "People can copy a short code for their look settings and paste a friend's code."
+  },
+  "seenSkip": {
+    "name": "Skip posts I've seen",
+    "line": "Each person may hide feed posts they already looked at; kept on their phone only."
   },
   "videosLayout": {
     "name": "New Videos layout",
@@ -4126,50 +4131,6 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
-  "introVideo": {
-    "name": "Profile: hello video",
-    "line": "A short hello video at the top of a profile, uploaded in LoopVib."
-  },
-  "guestbook": {
-    "name": "Profile: guestbook",
-    "line": "Visitors leave a one-line note; the owner approves each before anyone sees it."
-  },
-  "pinnedQ": {
-    "name": "Profile: pinned question",
-    "line": "A question at the top of a profile; followers answer and the owner can hide answers."
-  },
-  "verifiedPlace": {
-    "name": "Profile: checked place badge",
-    "line": "A business profile shows a badge when its map place claim was checked."
-  },
-  "crowdVote": {
-    "name": "Posting: let followers choose",
-    "line": "Followers vote between two drafts for a day; only the author sees the result."
-  },
-  "draftCheck": {
-    "name": "Posting: draft tips",
-    "line": "Plain tips on a draft before posting, like a missing photo description. Never stops a post."
-  },
-  "placeCard": {
-    "name": "Posting: place card",
-    "line": "A post shows a card of a VibeMap place the author picked."
-  },
-  "bizMorning": {
-    "name": "Shop: morning card",
-    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
-  },
-  "bizGstMonth": {
-    "name": "Shop: GST month helper",
-    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
-  },
-  "bizKhataNudge": {
-    "name": "Shop: credit reminder",
-    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
-  },
-  "bizClosing": {
-    "name": "Shop: closing summary",
-    "line": "The day's sales by pay way and the cash written, with any difference."
-  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -5163,34 +5124,6 @@
     "name": "Bills coming up",
     "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."
   },
-  "myDayTimes": {
-    "name": "Day times",
-    "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
-  },
-  "captionLangs": {
-    "name": "Captions in more languages",
-    "line": "Authors add the caption in more languages; each viewer sees their own language."
-  },
-  "beforeAfter": {
-    "name": "Before and after posts",
-    "line": "A two-photo post shown as one picture with a line to drag between before and after."
-  },
-  "festivalFrame": {
-    "name": "Festival frame",
-    "line": "Posts can wear the border of the festival live in the author's state."
-  },
-  "lookIcons": {
-    "name": "Icon weight",
-    "line": "People can pick thin, regular or bold icons in their look settings."
-  },
-  "lookCorners": {
-    "name": "Corner style",
-    "line": "People can pick round or square corners on cards and buttons."
-  },
-  "lookColourSafe": {
-    "name": "Colour-safe colours",
-    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
-  },
   "payReminder": {
     "name": "Money: unpaid orders",
     "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
@@ -5671,191 +5604,62 @@
     "name": "Two-camera cut",
     "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."
   },
-  "siteChapters": {
-    "name": "Website: chapters",
-    "line": "Chapters under the player from the creator's own list; a tap jumps there.",
-    "ready": false
-  },
-  "siteLive": {
-    "name": "Website: Live now",
-    "line": "A row of public live broadcasts on the Watch page.",
-    "ready": false
-  },
-  "siteLangFilter": {
-    "name": "Website: language chips",
-    "line": "Filter the Watch page by the video's language.",
-    "ready": false
-  },
-  "siteStateShelf": {
-    "name": "Website: creators by state",
-    "line": "Pick a state to see videos from creators there. Uses the creator's own state.",
-    "ready": false
-  },
-  "sitePlaylists": {
-    "name": "Website: public collections",
-    "line": "A creator's collection as a public page, only after they make it public.",
-    "ready": false
-  },
-  "siteTranscript": {
-    "name": "Website: transcript",
-    "line": "Read-along text under the player from the video's captions.",
-    "ready": false
-  },
-  "siteClipShare": {
-    "name": "Website: share from a moment",
-    "line": "A link that starts the video at the chosen second.",
-    "ready": false
-  },
-  "siteFestivals": {
-    "name": "Website: festival pages",
-    "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts.",
-    "ready": false
-  },
-  "siteTheatre": {
-    "name": "Website: theatre mode",
-    "line": "A wide player button on the video page.",
-    "ready": false
-  },
-  "siteCalm": {
-    "name": "Website: Calm page",
-    "line": "Quiet topics the admin picks; nothing plays by itself.",
-    "ready": false
-  },
-  "siteReport": {
-    "name": "Website: report without signing in",
-    "line": "One report an hour per connection; staff read them in admin.",
-    "ready": false
-  },
-  "sites": {
-    "name": "LoopVib Sites",
-    "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs",
-    "ready": false
-  },
-  "sitesResume": {
-    "name": "Resume websites",
-    "line": "A one-page resume website with a share link and QR",
-    "ready": false
-  },
-  "sitesBusiness": {
-    "name": "Business and portfolio sites",
-    "line": "One or many pages built from blocks",
-    "ready": false
-  },
-  "sitesBio": {
-    "name": "Link in bio",
-    "line": "All your links on one page",
-    "ready": false
-  },
-  "sitesCards": {
-    "name": "Visiting cards",
-    "line": "Front and back, share link and QR",
-    "ready": false
-  },
-  "sitesIdCards": {
-    "name": "Staff and event ID cards",
-    "line": "Card designs for staff or events, never a government ID",
-    "ready": false
-  },
-  "sitesDownloads": {
-    "name": "Site downloads",
-    "line": "PDF, Word, PNG, JPG and whole-site files, open after payment",
-    "ready": false
-  },
-  "sitesPrint": {
-    "name": "Print a site or card",
-    "line": "Send the PDF to a nearby print shop after a size and margin check",
-    "ready": false
-  },
-  "sitesRaji": {
-    "name": "RAJI help for Sites",
-    "line": "Tidy, shorter and formal suggestions and a check before sharing",
-    "ready": false
-  },
-  "sitesVersions": {
-    "name": "Sites: versions and backup",
-    "line": "The last 10 versions of each site, restore one, and a backup file",
-    "ready": false
-  },
-  "sitesDomains": {
-    "name": "Sites: your own domain",
-    "line": "Link a domain you own after a check over HTTPS; staff connect it",
-    "ready": false
-  },
-  "sitesSeo": {
-    "name": "Sites: search text",
-    "line": "The maker's own title and description for search engines",
-    "ready": false
-  },
-  "sitesAnalytics": {
-    "name": "Sites: page opens",
-    "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept",
-    "ready": false
-  },
-  "sitesForms": {
-    "name": "Sites: contact form",
-    "line": "A form on the site; answers go only to the maker",
-    "ready": false
-  },
-  "landingCompare": {
-    "name": "Website: what makes LoopVib different",
-    "line": "A page on the website with how LoopVib works differently",
-    "ready": false
-  },
-  "landingPress": {
-    "name": "Website: press kit",
-    "line": "Logo files, a short description and the press contact",
-    "ready": false
-  },
-  "landingStatus": {
-    "name": "Website: status page",
-    "line": "The website asks the service from the visitor's browser whether LoopVib is working",
-    "ready": false
-  },
-  "landingA11y": {
-    "name": "Website: accessibility page",
-    "line": "What LoopVib does for people who read, hear, see or move differently",
-    "ready": false
-  },
-  "landingPartners": {
-    "name": "Website: partner page",
-    "line": "Colleges, shops and groups can write to work with LoopVib",
-    "ready": false
-  },
-  "webShortcuts": {
-    "name": "Web: keyboard keys",
-    "line": "Press ? in the web app for keys; g then h, c, s or n opens a page",
-    "ready": false
-  },
-  "webDesktopNotices": {
-    "name": "Web: desktop notices",
-    "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks",
-    "ready": false
-  },
-  "webLargeText": {
-    "name": "Web: text size keys",
-    "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller",
-    "ready": false
-  },
-  "webDragDrop": {
-    "name": "Web: drop files to post",
-    "line": "Drop photos or videos on the web app window to start a post",
-    "ready": false
-  },
-  "webPopOut": {
-    "name": "Web: chat in a new window",
-    "line": "Open a chat in its own window from the chat menu",
-    "ready": false
-  },
-  "webSplitView": {
-    "name": "Web: chat list and chat side by side",
-    "line": "On a wide screen the open chat shows next to the list",
-    "ready": false
-  },
-  "landingDownloadQr": {
-    "name": "Website: QR on the download page",
-    "line": "A QR code that opens the Google Play page, drawn on the page",
-    "ready": false
-  },
+  "studioExtras": {"name": "Studio extras", "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.", "ready": false},
+  "oldPhotoFix": {"name": "Old photo fix", "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.", "ready": false},
+  "photoBlur": {"name": "Background blur", "line": "Keeps the subject sharp and softly blurs the rest of your photo.", "ready": false},
+  "colourCollage": {"name": "Collage by colour", "line": "Two to nine of your photos in one picture, ordered warm to cool.", "ready": false},
+  "brandKit": {"name": "Brand kit", "line": "Your colours, font and logo kept for the Studio.", "ready": false},
+  "postTemplate": {"name": "Template from a post", "line": "Use the layout of a post you can see, never its words or pictures.", "ready": false},
+  "glowNearby": {"name": "Glow nearby", "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.", "ready": false},
+  "introVideo": {"name": "Profile: hello video", "line": "A short hello video at the top of a profile, uploaded in LoopVib."},
+  "guestbook": {"name": "Profile: guestbook", "line": "Visitors leave a one-line note; the owner approves each before anyone sees it."},
+  "pinnedQ": {"name": "Profile: pinned question", "line": "A question at the top of a profile; followers answer and the owner can hide answers."},
+  "verifiedPlace": {"name": "Profile: checked place badge", "line": "A business profile shows a badge when its map place claim was checked."},
+  "crowdVote": {"name": "Posting: let followers choose", "line": "Followers vote between two drafts for a day; only the author sees the result."},
+  "draftCheck": {"name": "Posting: draft tips", "line": "Plain tips on a draft before posting, like a missing photo description. Never stops a post."},
+  "placeCard": {"name": "Posting: place card", "line": "A post shows a card of a VibeMap place the author picked."},
+  "bizMorning": {"name": "Shop: morning card", "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."},
+  "bizGstMonth": {"name": "Shop: GST month helper", "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."},
+  "bizKhataNudge": {"name": "Shop: credit reminder", "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."},
+  "bizClosing": {"name": "Shop: closing summary", "line": "The day's sales by pay way and the cash written, with any difference."},
+  "myDayTimes": {"name": "Day times", "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."},
+  "siteChapters": {"name": "Website: chapters", "line": "Chapters under the player from the creator's own list; a tap jumps there.", "ready": false},
+  "siteLive": {"name": "Website: Live now", "line": "A row of public live broadcasts on the Watch page.", "ready": false},
+  "siteLangFilter": {"name": "Website: language chips", "line": "Filter the Watch page by the video's language.", "ready": false},
+  "siteStateShelf": {"name": "Website: creators by state", "line": "Pick a state to see videos from creators there. Uses the creator's own state.", "ready": false},
+  "sitePlaylists": {"name": "Website: public collections", "line": "A creator's collection as a public page, only after they make it public.", "ready": false},
+  "siteTranscript": {"name": "Website: transcript", "line": "Read-along text under the player from the video's captions.", "ready": false},
+  "siteClipShare": {"name": "Website: share from a moment", "line": "A link that starts the video at the chosen second.", "ready": false},
+  "siteFestivals": {"name": "Website: festival pages", "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts.", "ready": false},
+  "siteTheatre": {"name": "Website: theatre mode", "line": "A wide player button on the video page.", "ready": false},
+  "siteCalm": {"name": "Website: Calm page", "line": "Quiet topics the admin picks; nothing plays by itself.", "ready": false},
+  "siteReport": {"name": "Website: report without signing in", "line": "One report an hour per connection; staff read them in admin.", "ready": false},
+  "sites": {"name": "LoopVib Sites", "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs", "ready": false},
+  "sitesResume": {"name": "Resume websites", "line": "A one-page resume website with a share link and QR", "ready": false},
+  "sitesBusiness": {"name": "Business and portfolio sites", "line": "One or many pages built from blocks", "ready": false},
+  "sitesBio": {"name": "Link in bio", "line": "All your links on one page", "ready": false},
+  "sitesCards": {"name": "Visiting cards", "line": "Front and back, share link and QR", "ready": false},
+  "sitesIdCards": {"name": "Staff and event ID cards", "line": "Card designs for staff or events, never a government ID", "ready": false},
+  "sitesDownloads": {"name": "Site downloads", "line": "PDF, Word, PNG, JPG and whole-site files, open after payment", "ready": false},
+  "sitesPrint": {"name": "Print a site or card", "line": "Send the PDF to a nearby print shop after a size and margin check", "ready": false},
+  "sitesRaji": {"name": "RAJI help for Sites", "line": "Tidy, shorter and formal suggestions and a check before sharing", "ready": false},
+  "sitesVersions": {"name": "Sites: versions and backup", "line": "The last 10 versions of each site, restore one, and a backup file", "ready": false},
+  "sitesDomains": {"name": "Sites: your own domain", "line": "Link a domain you own after a check over HTTPS; staff connect it", "ready": false},
+  "sitesSeo": {"name": "Sites: search text", "line": "The maker's own title and description for search engines", "ready": false},
+  "sitesAnalytics": {"name": "Sites: page opens", "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept", "ready": false},
+  "sitesForms": {"name": "Sites: contact form", "line": "A form on the site; answers go only to the maker", "ready": false},
+  "landingCompare": {"name": "Website: what makes LoopVib different", "line": "A page on the website with how LoopVib works differently", "ready": false},
+  "landingPress": {"name": "Website: press kit", "line": "Logo files, a short description and the press contact", "ready": false},
+  "landingStatus": {"name": "Website: status page", "line": "The website asks the service from the visitor's browser whether LoopVib is working", "ready": false},
+  "landingA11y": {"name": "Website: accessibility page", "line": "What LoopVib does for people who read, hear, see or move differently", "ready": false},
+  "landingPartners": {"name": "Website: partner page", "line": "Colleges, shops and groups can write to work with LoopVib", "ready": false},
+  "webShortcuts": {"name": "Web: keyboard keys", "line": "Press ? in the web app for keys; g then h, c, s or n opens a page", "ready": false},
+  "webDesktopNotices": {"name": "Web: desktop notices", "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks", "ready": false},
+  "webLargeText": {"name": "Web: text size keys", "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller", "ready": false},
+  "webDragDrop": {"name": "Web: drop files to post", "line": "Drop photos or videos on the web app window to start a post", "ready": false},
+  "webPopOut": {"name": "Web: chat in a new window", "line": "Open a chat in its own window from the chat menu", "ready": false},
+  "webSplitView": {"name": "Web: chat list and chat side by side", "line": "On a wide screen the open chat shows next to the list", "ready": false},
+  "landingDownloadQr": {"name": "Website: QR on the download page", "line": "A QR code that opens the Google Play page, drawn on the page", "ready": false},
   "travelPhrases": {"name": "Language card", "line": "Everyday words of a state with how to say them, typed by our team. Admin fills them per state."},
   "travelGems": {"name": "Hidden gems", "line": "Good places near you that few people have saved yet, from our own map."},
   "travelReelPlan": {"name": "Plan from a post", "line": "The places named in a post become stops of your trip. Only our own map is read."},
@@ -5885,7 +5689,6 @@
   "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
   "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false},
   "rjiLinkCheck": {"name": "RAJI: link safety check", "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent", "ready": false},
-  "videoFonts": {"name": "Videos fonts", "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."},
   "proofKeeper": {"name": "Proof on reports", "line": "People add up to 5 of their own screenshots to their report for the safety team.", "ready": false},
   "safeWord": {"name": "Safe word", "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.", "ready": false},
   "fakeSignals": {"name": "Fake-account facts", "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.", "ready": false},
@@ -5897,8 +5700,5 @@
   "kindFirst": {"name": "Kind comments first", "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.", "ready": false},
   "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
   "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."},
-  "talkCardStyles": {
-    "name": "Talk Card looks",
-    "line": "After you say your words, one tap puts them on a ready card look."
-  }
+  "talkCardStyles": {"name": "Talk Card looks", "line": "After you say your words, one tap puts them on a ready card look."}
 }
