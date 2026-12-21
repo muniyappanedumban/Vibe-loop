@@ -5,8 +5,8 @@ Admin control is the existing Feature Center (on/off, per person, per state/zone
 RAJI 1.0 may only SUGGEST these (rji_suggest=True), never switch one on.
 (n, key or None, module, lane, extends)"""
 IDEAS = [
-    (1, "bestMoment", "glow", "vibeloop3", ""), (2, "mapMemories", "glow", "vibeloop3", ""), (3, None, "glow", "vibeloop3", "hushToGlow #368"),
-    (4, "adTips", "ads", "vibeloop4", ""), (5, "shopNearMe", "glow", "vibeloop3", ""), (6, None, "party", "vibeloop7", "clear_sound.py"),
+    (1, None, "glow", "vibeloop3", "Studio cover picker (coverAt) + Talk Card caption + Magic filters; no made-up AI pick"), (2, "mapMemories", "glow", "vibeloop3", ""), (3, None, "glow", "vibeloop3", "hushToGlow #368"),
+    (4, "adTips", "ads", "vibeloop4", ""), (5, None, "glow", "vibeloop3", "Social OpenMapTag -> CityMap at the post place (shops near it)"), (6, None, "party", "vibeloop7", "clear_sound.py"),
     (7, None, "core", "vibeloop3", "low_battery.py"), (8, None, "glow", "vibeloop3", "vibe_capsule.py + vibe_capsule_place.py"), (9, None, "glow", "vibeloop3", "user_app FEED_TABS mood"),
     (10, None, "glow", "vibeloop3", "VoiceBits TalkCardButton in Studio caption"), (11, None, "rji", "vibeloop10", "rji_assist.py reply (rjiAssist)"), (12, "tripStory", "glow", "vibeloop3", ""),
     (13, "familyCircle", "hush", "vibeloop6", ""), (14, "boostPost", "ads", "vibeloop4", ""), (15, "shopCounter", "hush", "vibeloop8", ""),
