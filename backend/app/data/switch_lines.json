@@ -4539,6 +4539,7 @@
   "healthBoard": {"name": "Health board", "line": "Real crash and slow-screen counts next to each switch. Next phase.", "ready": false},
   "inAppBrowser": {"name": "Open links inside the app", "line": "Links from posts and chats open in a sheet after the link check.", "ready": false},
   "kiranaCatalogue": {"name": "Corner shop catalogue", "line": "Corner shops list items in two minutes. Next phase.", "ready": false},
+  "peopleMarks": {"name": "People's map marks", "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny.", "ready": false},
   "routeStory": {"name": "Trip story maker", "line": "Turns a person's own trip posts into a moving loop map story, in the way of travelling they pick. Next phase.", "ready": false},
   "mapMemories": {"name": "Your posts on a map", "line": "Your own posts shown as pins on your private trip map. Next phase.", "ready": false},
   "matchRooms": {"name": "Match watch rooms", "line": "Live match party rooms by state team. Next phase.", "ready": false},

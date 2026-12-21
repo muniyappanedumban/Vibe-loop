@@ -40,12 +40,17 @@ export function CityMap({ route, navigation }: any) {
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
   // next phase #2/#12/#51 (owner 21 Dec, all OFF): my posts as pins, my trip as a story, rain and road notes from real public posts nearby. Server: map_notes.py
-  const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'), makerOn = useSwitch('routeStory'); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
-  const asPin = (p: any, kind: string): TravelItem => ({ id: `post:${p.id}`, name: (p.text || p.place || '').slice(0, 60), kind, hours: '', phone: '', site: '', lat: p.lat, lng: p.lng, km: p.km });
-  const showExtra = (k: string) => { if (extra?.k === k) return setExtra(null);
+  const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'), makerOn = useSwitch('routeStory'), marksOn = useSwitch('peopleMarks');
+  const MARK_WORDS: Record<string, string> = { ramp: $t('app.screens.CityMap.mark_ramp', 'Ramp'), litStreet: $t('app.screens.CityMap.mark_lit', 'Lit street'), shade: $t('app.screens.CityMap.mark_shade', 'Shade'), toiletClean: $t('app.screens.CityMap.mark_toilet', 'Clean toilet'), water: $t('app.screens.CityMap.mark_water', 'Drinking water') };
+  const markKinds: string[] = useConfig(c => (c.cfg as any).defaults?.map?.markKinds) ?? Object.keys(MARK_WORDS); const [marking, setMarking] = useState(false);
+  const addMark = (kind: string) => call('POST', '/map/marks', { lat: mid.lat, lng: mid.lng, kind, note: '' }).then(() => { setMarking(false); show($t('app.screens.CityMap.marked', 'Marked. Others nearby can confirm it.')); showExtra('marks', true); }).catch(e => show(e?.message ?? 'Not marked', 'err'));
+  const voteMark = (key: string, yes: boolean) => call<any>('POST', `/map/marks/${key}/vote`, { yes }).then(r => show(`${r.yes} yes · ${r.no} no`)).catch(e => show(e?.message ?? 'Not saved', 'err')); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
+  const asPin = (p: any, kind: string): TravelItem => ({ id: kind === 'mark' ? `mark:${p.id}` : `post:${p.id}`, name: (p.text || p.place || '').slice(0, 60), kind, hours: '', phone: '', site: '', lat: p.lat, lng: p.lng, km: p.km });
+  const showExtra = (k: string, again = false) => { if (extra?.k === k && !again) return setExtra(null);
     const q = k === 'mine' ? call<any>('GET', '/me/map-memories').then(r => r.pins) : k === 'trip' ? call<any>('POST', '/me/trip-story', { fromAt: Date.now() - 3 * 86400000, toAt: Date.now() }).then(r => { show($t('app.screens.CityMap.trip_km', 'Your trip: {n} stops, {km} km').replace('{n}', String(r.stops.length)).replace('{km}', String(r.km))); return r.stops; })
+      : k === 'marks' ? call<any>('GET', `/map/marks?lat=${mid.lat}&lng=${mid.lng}&km=3`).then(r => r.marks.map((m: any) => ({ ...m, id: m.key, text: [MARK_WORDS[m.kind] ?? m.kind, m.note].filter(Boolean).join(' · ') })))
       : call<any>('GET', `/map/road-notes?lat=${mid.lat}&lng=${mid.lng}&km=10`).then(r => r.notes);
-    q.then((ps: any[]) => { setExtra({ k, pins: ps.map(p => asPin(p, k === 'rain' ? 'alert' : 'post')) }); if (!ps.length) show(k === 'rain' ? $t('app.screens.CityMap.no_rain', 'No rain or road posts nearby in the last day.') : $t('app.screens.CityMap.no_mine', 'None of your posts have a place yet.')); }).catch(e => show(e?.message ?? 'Could not load', 'err')); };
+    q.then((ps: any[]) => { setExtra({ k, pins: ps.map(p => asPin(p, k === 'rain' ? 'alert' : k === 'marks' ? 'mark' : 'post')) }); if (!ps.length && k !== 'marks') show(k === 'rain' ? $t('app.screens.CityMap.no_rain', 'No rain or road posts nearby in the last day.') : $t('app.screens.CityMap.no_mine', 'None of your posts have a place yet.')); }).catch(e => show(e?.message ?? 'Could not load', 'err')); };
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
   // cities in 3D (16 Dec, travelCity3d): the same map drawn as a model city. Off, an old phone or a place without it = the flat map as before.
   const [three, setThree] = useState(route?.params?.three === true); const [look3, setLook3] = useState<LookPrefs | null>(null); useEffect(() => { loadLook().then(setLook3); }, []); const flatWhy = useFlatWhy(look3);
@@ -125,6 +130,9 @@ export function CityMap({ route, navigation }: any) {
       {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
         {memOn ? <Chip label={$t('app.screens.CityMap.my_posts', 'My posts')} icon="pin" active={extra?.k === 'mine'} onPress={() => showExtra('mine')} /> : null}
         {tripOn ? <Chip label={$t('app.screens.CityMap.trip_story', 'Trip story')} icon="layers" active={extra?.k === 'trip'} onPress={() => showExtra('trip')} /> : null}
+        {marksOn ? <Chip label={$t('app.screens.CityMap.marks', "People's marks")} icon="pin" active={extra?.k === 'marks'} onPress={() => showExtra('marks')} /> : null}
+        {marksOn ? <Chip label={$t('app.screens.CityMap.mark_here', 'Mark this spot')} icon="pin" active={marking} onPress={() => setMarking(!marking)} /> : null}
+        {marking ? markKinds.filter(k => MARK_WORDS[k]).map(k => <Chip key={k} label={MARK_WORDS[k]} onPress={() => addMark(k)} />) : null}
         {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
@@ -212,6 +220,7 @@ export function CityMap({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
           {info.streets && !off ? <PlaceWords id={sel.id} side={side} /> : null}
+          {sel.id.startsWith('mark:') ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.xs }}><Btn small kind="ink" title={$t('app.screens.CityMap.still_there', 'Still there')} onPress={() => voteMark(sel.id.slice(5), true)} /><Btn small kind="ghost" title={$t('app.screens.CityMap.not_there', 'Not there')} onPress={() => voteMark(sel.id.slice(5), false)} /></View> : null}
           {moreLines(sel.kind, sel.more).map(l => <Text key={l} style={[T.small, { color: C.inkSoft }]}>{l}</Text>)}</View>
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
