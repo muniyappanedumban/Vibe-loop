@@ -770,9 +770,10 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []; live = list(running(db)); blocked = blocked_advertisers(db, u, live)
+    from . import next_ads as NA
     for c in live:
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)   # R170 (b): pools per placement
+        if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))) and not NA.keep(db, u, c, now): cands.append(c)   # next phase ads (next_ads.py, all OFF)   # R170 (b): pools per placement
     db.commit()
     from . import ads_delivery as AD
     what: dict = {}; changed = []

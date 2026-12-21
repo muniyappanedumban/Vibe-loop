@@ -1,0 +1,60 @@
+"""Next phase ads (next_ads.py): every part sits out while its switch is OFF; on, each narrows or orders only as written."""
+from app import models as M
+from app import models_ads as A
+from app import next_ads as NA
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.activity import today
+from tests.conftest import login
+from tests.test_trust_safety import cfg
+
+KEYS = ("electionSafe", "weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds")
+
+
+def _setup():
+    with SessionLocal() as db:
+        if not db.get(A.Advertiser, "na_a"):
+            db.add(A.Advertiser(id="na_a", owner_id="usr_riya", business_name="B", email="b@e.com", category="food", status="verified")); db.flush()
+            db.add(A.Campaign(id="na_c", advertiser_id="na_a", name="c", placements=["feed"], targeting={}, creative={}, budget=10_000, start_at=0, end_at=M.now_ms() + 9_999_999, status="active"))
+        db.commit()
+
+
+def test_off_by_default_and_each_rule_when_on(client, admin, riya, monkeypatch):
+    _setup(); now = M.now_ms(); d = today(now)
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.state = "TN"; c = db.get(A.Campaign, "na_c")
+        db.merge(M.KV(ns="adv_kind", key="na_a", value={"kind": "political"}))
+        db.merge(M.KV(ns=NA.OWN, key="na_c", value={"weather": "rain", "pack": "south", "districts": ["Chennai"], "guardPct": 10, "festivalBoost": True}))
+        db.merge(M.KV(ns=NA.NS, key="cfg", value={"elections": [{"state": "TN", "from": d, "to": d, "source": "ECI"}], "weather": {"TN": "rain"}, "packs": [{"id": "south", "states": ["TN"], "langs": []}], "festivalFactor": 1.4}))
+        db.commit()
+        assert all(BASE["features"][k] is False for k in KEYS)
+        assert NA.keep(db, u, c, now) is None and NA.boost(db, u, c, now) == 1.0      # every switch OFF: nothing changes
+    cfg(client, admin, {"features": {k: True for k in KEYS}})
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); c = db.get(A.Campaign, "na_c")
+        assert NA.keep(db, u, c, now) == "electionQuiet"
+        db.merge(M.KV(ns="adv_kind", key="na_a", value={"kind": "business"})); db.flush()
+        assert NA.keep(db, u, c, now) == "district"          # weather and pack match; Riya's district is not Chennai
+        u.profile = {**(u.profile or {}), "district": "Chennai"}; db.flush()
+        assert NA.keep(db, u, c, now) is None
+        db.add(A.AdEvent(campaign_id="na_c", user_id="usr_riya", kind="impression", dedupe="na-x", cost=1_000, day=d)); db.flush()
+        assert NA.keep(db, u, c, now) == "budgetGuard"       # 10 % of 10,000 spent today
+        u.state = "KA"; db.flush()
+        assert NA.keep(db, u, c, now) == "weather"
+        db.rollback()
+
+
+def test_admin_and_owner_routes(client, admin, riya, monkeypatch):
+    _setup(); cfg(client, admin, {"features": {k: True for k in KEYS}})
+    bad = client.put("/admin/ads/next", headers=admin, json={"weather": {"ZZ": "rain"}, "reason": "test"})
+    assert bad.status_code == 400
+    ok = client.put("/admin/ads/next", headers=admin, json={"weather": {"tn": "rain"}, "packs": [{"id": "south", "name": "South", "states": ["TN"], "langs": ["ta"]}], "reason": "test"})
+    assert ok.status_code == 200 and ok.json()["weather"] == {"TN": "rain"}
+    assert client.put("/business/campaigns/na_c/next", headers=riya, json={"pack": "nope"}).status_code == 400
+    r = client.put("/business/campaigns/na_c/next", headers=riya, json={"pack": "south", "guardPct": 50})
+    assert r.status_code == 200 and r.json()["pack"] == "south" and r.json()["guardPct"] == 50
+    other = login(client, "u1@demo.vibeloop.app")
+    assert client.get("/business/campaigns/na_c/next", headers=other).status_code == 404       # only the advertiser's owner
+    f = client.get("/business/campaigns/na_c/footfall", headers=riya)
+    assert f.status_code == 200 and set(f.json()) == {"clicked", "ordered", "stores", "days"}
+    assert [p["id"] for p in client.get("/ads/packs", headers=riya).json()["items"]] == ["south"]

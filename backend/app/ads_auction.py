@@ -165,7 +165,8 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"]), c, int(cfg.get("flatDailyImpressions") or AUCTION_DEFAULTS["flatDailyImpressions"])); qs = quality(db, c, u, p_ctr, cfg)
         if e < floor: out[c.id] = "belowFloor"; continue
-        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view, "floor": floor})
+        from .next_ads import boost as _fest   # 44 festivalBooster: 1.0 unless switched on, opted in and a checked festival day
+        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs * _fest(db, u, c, now), "pCtr": p_ctr, "pView": p_view, "floor": floor})
     if not entries: return None
     entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
     out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})
