@@ -17,7 +17,7 @@ export function WordCardsPage() {
   const save = async () => {
     if (items.some(c => !c.word.trim() || !c.other.trim() || c.checkedBy.trim().length < 2)) return setMsg('Each card needs both words and the name of who checked it');
     setBusy(true); setMsg(null);
-    try { await api('/admin/word-cards', { method: 'PUT', body: { items } }); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
+    try { await api('/admin/word-cards', { method: 'PUT', body: { items } }); setMsg('Saved successfully.'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
   return <Card title="Word cards" extra={<span className="muted small">People see them on Tongue Swap while the switch wordCards is on</span>}>
     <Gate rs={[r]}>{() => <>

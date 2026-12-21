@@ -1,3 +1,5 @@
+import { vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -28,8 +30,8 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B11.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
-const Empty = ({ text }: { text: string }) => <Text style={T.small}>{text}</Text>;
+  : <ListLoading style={{ marginTop: 30 }} />;
+const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 function useAct(show: Show, after: () => void) {
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); after(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -206,7 +208,7 @@ type PostB = { id: string; text: string; mediaUrl: string | null; mediaKind: str
 type TbEntry = { id: string; caption: string; at: number; user: U; mine: boolean; post: PostB };
 type Prompt = { id: string; week: string; text: string; opensAt: number; closesAt: number; open: boolean; entries: number };
 type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; minAgeDays: number; past: Prompt[] };
-const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: C.bg }}>
+const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: vsp(10), borderRadius: 10, backgroundColor: C.bg }}>
   {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel={$t("app.screens.extras.B11.original_post", "Original post")} /> : null}
   <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
   <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {new Date(p.at).toLocaleDateString('en-IN')}</Text>

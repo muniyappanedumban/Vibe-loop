@@ -1,6 +1,17 @@
 {
+  "chatLists": {"name": "Your own chat lists", "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."},
+  "channelThreads": {"name": "Comments under channel posts", "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."},
+  "integrationHealth": {"name": "Provider health and key age", "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."},
+  "channelStats": {"name": "Channel numbers", "line": "A channel owner sees subscribers, new joins, muted, posts and reactions. Counts only, no names."},
+  "profileNotes": {"name": "Profile notes", "line": "A short line over your picture for 24 hours, for everyone or only your Inner Circle."},
+  "newPostRecents": {"name": "New post: recent photos", "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."},
+  "feedLatest": {"name": "Glow: Latest first", "line": "A Latest first choice next to For you shows posts in time order, newest at the top."},
+  "homeSides": {"name": "Home: a tile for each side", "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."},
+  "cameraModes": {"name": "Camera: post, story, clip, live", "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."},
+  "upiIntent": {"name": "Pay with own UPI app", "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."},
+  "hushNight": {"name": "Hush new look", "line": "The approved Hush look: soft sky at the top, round faces, a sheet for the chat menu. On by default; off brings the old look back."},
   "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},
-  "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
+  "liftSplit": {"name": "Split the fare", "line": "Up to three friends share a lift; each sees their part and pays the driver."}, "liftIncentive": {"name": "Driver targets", "line": "A driver sees trips left to the target and the amount LoopVib set. LoopVib pays it, not the app."}, "liftRest": {"name": "Rest for drivers", "line": "After the most driving time in a day, a driver takes no new lift until the next day."}, "liftPriority": {"name": "Driver order", "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."}, "zoneHeat": {"name": "Zone heat", "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."}, "smsTrack": {"name": "SMS delivery status", "line": "Staff see whether each sign-in SMS was taken, delivered or failed, from the SMS company's report. Codes are never shown."}, "mapGuard": {"name": "Map guard", "line": "Lifts start only inside the service areas the admin draws. A fake or old place from a driver's phone is not used."}, "liftNoShow": {"name": "Wait timer", "line": "At the pick up both see the free waiting minutes, the waiting price after them and when the driver may leave."}, "liftSurge": {"name": "Busy hours", "line": "In busy hours set by the admin a driver may ask up to the admin's extra percent; people see it before booking."}, "liftHourly": {"name": "Hour packages", "line": "Book a driver for some hours and kilometres at one price the admin lists."}, "liftStops": {"name": "Extra stops", "line": "Add up to the admin's number of stops on the way; only the chosen driver sees the points."}, "liftForOther": {"name": "Book for someone", "line": "Book a lift for someone else; the driver sees their first name and the booker passes on the code."}, "shopFlash": {"name": "Flash sales", "line": "A store sells a product for less for a short time and a set number of pieces. People see a countdown and how many are left."}, "shopCake": {"name": "Cakes your way", "line": "At a bakery or café, people write a line for the cake and can ask for eggless in the cart. The store sees it on the order."}, "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
   "ownRaji": {
     "name": "RAJI for our other apps",
     "line": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app."
@@ -80,6 +91,10 @@
   "rajiOwnTasks": {
     "line": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.",
     "name": "RAJI: Tasks in own words"
+  },
+  "rajiAhead": {
+    "line": "The RAJI desk shows staff what is coming: plans that end, days that were unusual, and States where more people join.",
+    "name": "RAJI: Looks ahead for staff"
   },
   "rajiParts": {
     "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
@@ -889,6 +904,10 @@
   "photoShrink": {
     "name": "Open big photos safely",
     "line": "On Android, a very big photo is made smaller while it is read, so the app stays open. Off uses the older way."
+  },
+  "videoShrink": {
+    "name": "Smaller videos before sending",
+    "line": "On Android, a big video is made smaller on the phone before it is sent, so it uses less data. Off sends it as picked."
   },
   "chatPhotos": {
     "name": "Photos in chats",
@@ -1921,6 +1940,10 @@
   "sameVideo": {
     "name": "Same video posted twice",
     "line": "A list for staff of public videos like an earlier one, from switch-on, 40 an hour. Cut or turned copies are missed. Nothing is removed."
+  },
+  "adsSamePages": {
+    "name": "Same Ads Manager in app and website",
+    "line": "The app gets the website's pages and the website the app's: sales, appeals, copies, QR codes, notices. Each part keeps its own switch."
   },
   "adsManagerPlan": {
     "name": "Ads Manager by plan",
@@ -3402,8 +3425,8 @@
     "line": "People who both allow it can find each other by phone number. Nobody sees a number."
   },
   "waImport": {
-    "name": "Bring WhatsApp chats",
-    "line": "People can open an exported WhatsApp chat on their phone and keep it there, read only. Nothing is sent to us or to the other person."
+    "name": "Bring old chats from another app",
+    "line": "People can open a chat exported from another app on their phone and keep it there, read only. Nothing is sent to us or to the other person."
   },
   "inviteRewards": {
     "name": "Invite rewards",
@@ -3701,6 +3724,90 @@
     "name": "Order for later",
     "line": "Choose a day for the order."
   },
+  "shopSlots": {
+    "name": "Delivery slots",
+    "line": "Orders for later choose one of the slots set under All times (Grocery)."
+  },
+  "shopCartRemind": {
+    "name": "Cart reminder",
+    "line": "Once, for a cart left waiting, only to people who turned it on."
+  },
+  "shopDoorPhoto": {
+    "name": "Photo at the door",
+    "line": "Proof of delivery: when the admin rule says so, the delivery person must take the door photo before the code closes the order."
+  },
+  "shopReturns": {
+    "name": "Returns without a fault",
+    "line": "Changed my mind or wrong size: within the product's return days, never for a product without return."
+  },
+  "shopHubs": {
+    "name": "Quick-delivery hubs",
+    "line": "A branch marked as a hub keeps its own stock for quick orders; stock moves between hubs."
+  },
+  "shopSuppliers": {
+    "name": "Suppliers and stock orders",
+    "line": "A store keeps its suppliers, orders stock from them and counts what came in."
+  },
+  "shopReturnPickup": {
+    "name": "Return pickup and restock",
+    "line": "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine."
+  },
+  "moduleRules": {
+    "name": "Rules and hours of each part",
+    "line": "Rules, name, icon and open hours of each part, set by the admin in English, Tamil and Hindi; people open them by the Rules icon."
+  },
+  "shopGifts": {
+    "name": "Gift cards",
+    "line": "Buy shop credit for yourself or send it to someone. It pays shop orders."
+  },
+  "shopWeighed": {
+    "name": "Sold by weight",
+    "line": "A loose product is weighed before packing; less than ordered goes back to the buyer, more is never charged."
+  },
+  "shopBestBefore": {
+    "name": "Best-before dates",
+    "line": "A store adds the best-before date; buyers see it and a short-date sign."
+  },
+  "shopCakeDays": {
+    "name": "Cake days",
+    "line": "A cake is ordered for a day; the store's daily limit and how far ahead are checked."
+  },
+  "shopRuleDesk": {
+    "name": "Fee rule desk",
+    "line": "Clashing fee rules, try a fee, a store's money check and delivery earnings."
+  },
+  "parcelProof": {
+    "name": "Parcel proof",
+    "line": "A pick-up code, photos at pick-up and at the door, and who took it."
+  },
+  "parcelSize": {
+    "name": "Parcel size and value",
+    "line": "Declared value, things that can't be sent, and the admin's price per size."
+  },
+  "parcelReturns": {
+    "name": "Parcel returns",
+    "line": "Try again another day, back to the sender, and a claim when it was lost or broken."
+  },
+  "parcelXL": {
+    "name": "Parcels XL",
+    "line": "Heavy parcels in a small goods van or a mini truck, up to the admin's kilograms."
+  },
+  "shopOpenBox": {
+    "name": "Open-box delivery",
+    "line": "The buyer asks the driver to open the box at the door; a photo is taken before the code."
+  },
+  "shopGiftWrap": {
+    "name": "Gift wrap and note",
+    "line": "The buyer asks the store to wrap it, adds a note and asks for no price slip."
+  },
+  "orderSplit": {
+    "name": "Split orders",
+    "line": "Take some products out of an order, or a store sends some later in a second packet."
+  },
+  "shopIfMissing": {
+    "name": "If something is missing",
+    "line": "The buyer says what the store does: a similar product, call me, or leave it out."
+  },
   "shopCombos": {
     "name": "Combos",
     "line": "Several products at one price."
@@ -3796,6 +3903,34 @@
   "shopPriceDrop": {
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
+  },
+  "worthit": {
+    "name": "Worth it",
+    "line": "Ask before you buy: what people who bought it say, and whether it is worth the price."
+  },
+  "worthitBest": {
+    "name": "Worth it: best pick",
+    "line": "Shows the best choice among the products you compare."
+  },
+  "worthitReviews": {
+    "name": "Worth it: reviews",
+    "line": "Reviews from people who really bought the product."
+  },
+  "worthitShops": {
+    "name": "Worth it: find in a shop",
+    "line": "Opens a shop's own search for the product name; you buy there with your own account."
+  },
+  "dineIn": {
+    "name": "Table booking",
+    "line": "A store that serves food shows Book a table for its bookings: a time, how many people and a note; the store says yes or no."
+  },
+  "quickStore": {
+    "name": "Missing items and swaps",
+    "line": "A store marks a line it can't find; as the buyer chose, it offers something similar for the price paid, or the line goes to money back."
+  },
+  "priceHistory": {
+    "name": "Price history and alerts",
+    "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
   "leadMore": {
     "name": "Leads: tags, tasks and undo",
@@ -4242,5 +4377,102 @@
   "creatorSeasons": {
     "name": "Season campaigns for creators",
     "line": "A goal between two days that a creator can join. An amount is optional and needs a budget and a second person."
-  }
+  },
+  "postCards": {
+    "name": "Post cards",
+    "line": "A post, or words and pictures, as a card for a story in 9 looks. Other people's posts only if they allow reposts. Needs Story maker."
+  },
+  "searchMore": {
+    "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
+    "name": "Search: helpers and my orders"
+  },
+  "rajiShopping": {"name": "RAJI shopping in Hush", "line": "RAJI finds products from real shops in a chat and shows them as cards. The person chooses and confirms every order."},
+  "rajiJobs": {"name": "RAJI jobs in Hush", "line": "RAJI finds real job posts in a chat and helps a person apply. Nothing is sent without the person's tap."},
+  "rajiSales": {"name": "RAJI sales help for businesses", "line": "RAJI helps a business answer buyers in Hush with its own catalogue and prices. The business approves what is sent."},
+  "rajiUpiOpen": {"name": "RAJI opens UPI to pay", "line": "RAJI prepares a payment and opens the person's UPI app. The person pays there; RAJI never sees the PIN."},
+  "rajiOrders": {"name": "RAJI order updates", "line": "RAJI keeps a person's orders moving: status, reminders and the next step, each one confirmed by the person or the shop."},
+  "rajiHush": {
+    "line": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards. It says when nothing is found.",
+    "name": "RAJI: Find inside Hush"
+  },
+  "clearChat": {
+    "name": "Clear chat",
+    "line": "Removes every message from your copy of a chat. Others keep theirs: deleting can't remove copies already received."
+  },
+  "secretChat": {
+    "line": "A chat of two where messages leave the server once delivered, with a timer and no forwarding.",
+    "name": "Hush: Secret chat"
+  },
+  "adsCustomerList": {
+    "name": "Ads: customer lists",
+    "line": "Scrambled phones or e-mails of customers who agreed. Only matches are kept, the list deletes itself; the business sees a count, no names."
+  },
+  "adsSimilar": {
+    "name": "Ads: similar people",
+    "line": "Shows an ad to adults with personalised ads on who share common interests with a business's customer list. Groups only, with a minimum size."
+  },
+  "adsRetarget": {
+    "name": "Ads: show again to visitors",
+    "line": "Shows a business's ad again to people who opened its shop from an ad or watched its video ad. Only with personalised ads on, never in Hush."
+  },
+  "adsAvoidPlaces": {
+    "name": "Ads: places to avoid",
+    "line": "A business picks places and topics where its ad must never appear."
+  },
+  "bizQuotes": {
+    "name": "Business quotations",
+    "line": "A business sends a priced quote with GST in its chat; the customer accepts or declines before it expires. Nothing is paid."
+  },
+  "shopLoyalty": {
+    "line": "Buyers earn points on delivered orders and spend them at stores that take points. Admin sets the rate, cap and how long they last.",
+    "name": "Shop: Loyalty points"
+  },
+  "trackLinks": {
+    "line": "Buyers share a link to follow an order. It ends by itself, can be taken back and may ask a password. Never shows a phone or address.",
+    "name": "Shop: Tracking links"
+  },
+  "dispatchPlus": {
+    "line": "Shop team gives deliveries to the nearest free driver, moves a job before pickup and sends one store's orders together.",
+    "name": "Shop: Dispatch desk"
+  },
+  "travelTickets": {
+    "name": "My tickets",
+    "line": "Every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here."
+  },
+  "lookCompact": {
+    "line": "The new compact look: smaller cards, pill tabs and one ask bar. Off keeps today's look.",
+    "name": "Look: Compact"
+  },
+  "appTour": {
+    "line": "Short guided tours on a first visit to each part, and how-to videos once the admin uploads them.",
+    "name": "Tours and how-to videos"
+  },
+  "shopDriverTips": {
+    "name": "Shop: Thank-you to the delivery person",
+    "line": "After an order comes, the buyer may note a tip they gave the delivery person, once. LoopVib takes no money and moves none."
+  },
+  "taglines": {
+    "name": "Taglines",
+    "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
+  },
+  "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."},
+  "myButtons": {"name": "My buttons", "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."},
+  "faceLens_laceMask": {"name": "Face: Lace mask", "line": "A gold lace eye mask that follows the face in the front camera."},
+  "faceLens_sugarSkull": {"name": "Face: Painted face", "line": "Painted-face lines that follow the face in the front camera."},
+  "faceLens_roseCrown": {"name": "Face: Gold roses", "line": "A crown of gold roses that follows the head in the front camera."},
+  "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."},
+  "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."},
+  "placeLaunch": {"name": "Launch list for a city or state", "line": "Admin steps to tick before a city or state opens; ticking opens nothing."},
+  "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."},
+  "accountLife": {"name": "Account states", "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."},
+  "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."},
+  "mediaCdn": {"name": "Media through a CDN", "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."},
+  "riskCases": {"name": "Fraud case desk", "line": "Staff take a fraud case to work on it and keep notes, so two people never work one case."},
+  "devDocs": {"name": "Developer page", "line": "A plain page at /developers that explains the business API and webhooks. Docs only; keys are made in the business panel."},
+  "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
+  "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
+  "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
+  "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
+  "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
+  "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."}
 }

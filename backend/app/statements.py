@@ -29,7 +29,7 @@ BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5",
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
 LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Customers still owe us (debit notes)",
          "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "shop_wallet": "Stores' and delivery people's wallets", "shop_held": "Shop orders not delivered yet", "shop_payable": "Owed to stores", "shop_delivery_cost": "Paid to delivery people", "tax_payable": "GST owed to the government",
-         "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Commission on creator sales", "revenue_subscription": "Plans",
+         "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Share of creators' sales, and our own fees and services", "revenue_subscription": "Plans",
          "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections", "creator_rewards": "Creators' income for views, ads and rewards"}
 
 
@@ -66,7 +66,10 @@ def _on(db: Session) -> None:
     from .realtime import feature
     if not feature(db, None, SWITCH): raise HTTPException(404, "Not found")
 
-def _csv(name: str, rows: list[tuple], fmt: str = "csv") -> Response:
+def _csv(name: str, rows: list[tuple], fmt: str = "csv", title: str = "") -> Response:
+    if fmt == "pdf":
+        from .money_book import as_file
+        return as_file({"title": title or name, "header": list(rows[0]), "rows": [list(r) for r in rows[1:-1]], "total": list(rows[-1])}, name, "pdf")
     from .csv_safe import as_asked
     f = io.StringIO(); w = csv.writer(f); [w.writerow(r) for r in rows]
     return as_asked(Response("﻿" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}.csv"', "Cache-Control": "no-store"}), fmt)
@@ -74,7 +77,7 @@ def _csv(name: str, rows: list[tuple], fmt: str = "csv") -> Response:
 R = lambda p: f"{p / 100:.2f}"      # noqa: E731  rupees in a CSV cell
 
 @router.get("/admin/journal/profit-and-loss")
-def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx)$"),
+def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),
         a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _on(db); s, e = _ms(start), _ms(to, True)
     if e <= s: raise HTTPException(400, "The end day is before the start day")
@@ -82,17 +85,17 @@ def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=D
     if format == "json": return out
     audit(db, a.handle, "finance.export", f"profit and loss {start}..{to}"); db.commit()
     return _csv(f"profit-and-loss-{start}-to-{to}", [("Part", "Account", "Rupees")] + [("Income", r["label"], R(r["amount"])) for r in out["income"]]
-                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))], format)
+                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))], format, f"Profit and loss, {start} to {to}" + (", with test money" if includeTest else ""))
 
 @router.get("/admin/journal/balance-sheet")
-def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx)$"),
+def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx|pdf)$"),
        a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _on(db); out = {"asOf": asOf, "includesTest": includeTest, "currency": "INR", "unit": "paise", **balance_sheet(db, _ms(asOf, True), includeTest)}
     if format == "json": return out
     audit(db, a.handle, "finance.export", f"balance sheet {asOf}"); db.commit()
     return _csv(f"balance-sheet-{asOf}", [("Part", "Account", "Rupees")] + [("Asset", r["label"], R(r["amount"])) for r in out["assets"]]
                 + [("Liability", r["label"], R(r["amount"])) for r in out["liabilities"]] + [("Profit kept", "", R(out["profitKept"])), ("Total assets", "", R(out["totalAssets"])),
-                ("Total liabilities", "", R(out["totalLiabilities"])), ("Balanced", "", "yes" if out["balanced"] else "NO")], format)
+                ("Total liabilities", "", R(out["totalLiabilities"])), ("Balanced", "", "yes" if out["balanced"] else "NO")], format, f"Balance sheet, {asOf}" + (", with test money" if includeTest else ""))
 
 
 # ---------------------------------------------------------------- income that comes back every month (financeRepeating, OFF)

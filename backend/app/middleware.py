@@ -217,6 +217,7 @@ class RequestContextMiddleware:
         headers = dict(scope.get("headers") or [])
         rid = headers.get(b"x-request-id", b"").decode("latin-1")
         if not RID_RE.match(rid): rid = uuid.uuid4().hex[:16]
+        scope["vl_rid"] = rid      # the number the person sees is the number in the error desk
         t0 = time.perf_counter(); status = {"code": 500}
         authz = headers.get(b"authorization", b"").decode("latin-1")
         viewer = None

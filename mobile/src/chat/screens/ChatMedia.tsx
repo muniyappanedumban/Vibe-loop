@@ -1,4 +1,5 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import { vfs } from '../../theme/tokens';
 import { confirm } from '../../lib/dialog';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -23,12 +24,12 @@ const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1
 const Page = ({ inside, children }: { inside: boolean; children: React.ReactNode }) => (inside ? <View>{children}</View> : <CScreen>{children}</CScreen>);
 function ChatMediaScreen({ route, navigation }: any) {
   const repostOn = useFeature('hushToGlow');  // #368 owner's own Hush media → Glow (explicit, never automatic)
-  const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
+  const id: string = route?.params?.id; const title: string = route?.params?.title ?? $t('app.chat.screens.ChatMedia.chat', 'Chat');
   const inside = route?.params?.inside as Kind | undefined;      // shown inside a person's page (HushPerson): that page has the title and the tabs
   const [picked, setKind] = useState<Kind>('media'); const kind = inside ?? picked; const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
-    chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
+    chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? $t('app.chat.screens.ChatMedia.could_not_load', 'Could not load'))).finally(() => setBusy(false)); };
   usePulled(() => load(null));
   useEffect(() => { setItems([]); setQ(''); load(null); }, [kind, id]);
   // CAT10K M052.A05: filter the loaded files by name (links by address). Loads more pages as you scroll, as before.
@@ -45,14 +46,14 @@ function ChatMediaScreen({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
           {items.map(x => { const a = x.attachment ?? {}; const vid = a.kind === 'video' || String(a.mime ?? '').startsWith('video/'); return (
             <Pressable key={x.id} onPress={() => open({ uri: absUrl(a.url), kind: vid ? 'video' : 'image', caption: x.caption || undefined })} onLongPress={x.from === 'me' && x.kind !== 'snap' && repostOn ? () => repostToGlow(navigation, a.url, vid ? 'video' : 'image') : undefined} accessibilityRole="button" accessibilityLabel={`${vid ? 'Video' : 'Photo'} from ${when(x.at)}`} style={{ width: '32.5%', aspectRatio: 1, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0B1F24' }}>
-              {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="video" size={26} color="#fff" />{a.durationSec ? <Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', marginTop: 4 }}>{Math.round(a.durationSec)}s</Text> : null}</View>
+              {vid ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="video" size={26} color="#fff" />{a.durationSec ? <Text style={{ color: '#fff', fontSize: vfs(11), fontWeight: '700', marginTop: 4 }}>{Math.round(a.durationSec)}s</Text> : null}</View>
                 : <Image source={{ uri: absUrl(a.url) }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />}
             </Pressable>); })}
         </View>
       ) : (
         <CCard>
           {shown.map(x => kind === 'files'
-            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => { const u = x.attachment?.url; if (!u) return; const mk = mediaKindOf(x.attachment?.name, x.attachment?.mime); if (mk) return open({ uri: u, kind: mk });  /* the raw address: the viewer shows it the way the bubble does */ Linking.openURL(absUrl(u)).catch(() => {}); }} />
+            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? $t('app.chat.screens.ChatMedia.file', 'File')} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => { const u = x.attachment?.url; if (!u) return; const mk = mediaKindOf(x.attachment?.name, x.attachment?.mime); if (mk) return open({ uri: u, kind: mk });  /* the raw address: the viewer shows it the way the bubble does */ Linking.openURL(absUrl(u)).catch(() => {}); }} />
             : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
           {!shown.length && !busy ? <Text style={ct.small}>{k ? `Nothing matches “${q.trim()}” in what's loaded${next ? ' — tap Load older to look further back' : ''}.` : $t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}

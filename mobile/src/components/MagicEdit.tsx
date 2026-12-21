@@ -1,5 +1,6 @@
 // Magic Edit (owner approved the design, 13 Dec; features.magicEdit, OFF): one screen for a photo or video anywhere in the app. Erase by painting, remove
 // words, remove a mark from your own media, many sizes at once, magic filters. Each step gives a new file; Undo goes back, and the first file is never changed.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, PanResponder, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -91,7 +92,7 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingHorizontal: S.lg }}>
         <Btn small kind="ghost" title={$t('app.components.MagicEdit.cancel', 'Cancel')} onPress={onClose} /><Text style={[T.h3, { flex: 1, textAlign: 'center' }]}>{$t('app.components.MagicEdit.magic', 'Magic')}</Text>
         <Btn small title={$t('app.components.MagicEdit.use_it', 'Use it')} disabled={!!busy || steps.length < 2} onPress={() => onUse(now)} /></View>
-      <ScrollView contentContainerStyle={{ padding: 12, paddingBottom: S.xl }} scrollEnabled={!cur.current}>
+      <ScrollView contentContainerStyle={{ padding: vsp(12), paddingBottom: S.xl }} scrollEnabled={!cur.current}>
         <View style={{ width: w, height: h, alignSelf: 'center', borderRadius: sky?.radius.card ?? 22, overflow: 'hidden', backgroundColor: C.night }}>
           {video ? <EditedMedia uri={now.uri} kind="video" edit={{ rotate: 0, flip: false, srcAr: ar }} width={w} height={h} play /> : <Image source={{ uri: now.uri }} style={{ width: w, height: h }} resizeMode="cover" accessibilityLabel={$t('app.components.MagicEdit.picture', 'Your picture')} />}
           <View {...pan.panHandlers} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} accessible accessibilityLabel={marks ? tip : $t('app.components.MagicEdit.picture', 'Your picture')}>
@@ -103,7 +104,7 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: S.sm, marginTop: S.sm }}>
           <Btn small kind="ghost" icon="undo" title={$t('app.components.MagicEdit.undo', 'Undo')} disabled={!!busy || (!strokes.length && !boxes.length && steps.length < 2)} onPress={() => { setMade([]); if (strokes.length) setStrokes(s => s.slice(0, -1)); else if (boxes.length) setBoxes(b => b.slice(0, -1)); else setSteps(s => s.slice(0, -1)); }} /></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: S.sm, marginTop: S.md }}>{list.map(k => <Pressable key={k} disabled={!!busy} onPress={() => pick(k)} accessibilityRole="button" accessibilityState={{ selected: k === tool }} accessibilityLabel={$t(NAME[k][0], NAME[k][1])}
-          style={{ width: 88, minHeight: 64, borderRadius: sky?.radius.input ?? 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: k === tool ? brand : sky?.c.surface2 ?? C.violetSoft }}><Icon name={NAME[k][2]} size={20} color={k === tool ? '#fff' : C.ink} duo={false} /><Text style={{ fontSize: 12, fontWeight: '700', textAlign: 'center', color: k === tool ? '#fff' : C.ink }}>{$t(NAME[k][0], NAME[k][1])}</Text></Pressable>)}</View>
+          style={{ width: 88, minHeight: 64, borderRadius: sky?.radius.input ?? 16, alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: k === tool ? brand : sky?.c.surface2 ?? C.violetSoft }}><Icon name={NAME[k][2]} size={20} color={k === tool ? '#fff' : C.ink} duo={false} /><Text style={{ fontSize: vfs(12), fontWeight: '700', textAlign: 'center', color: k === tool ? '#fff' : C.ink }}>{$t(NAME[k][0], NAME[k][1])}</Text></Pressable>)}</View>
         {info && info.left != null ? <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{`${info.left} ${$t('app.components.MagicEdit.left_today', 'left today')}`}</Text> : null}
         {marks ? <><Text style={[T.small, { marginTop: S.md }]}>{tip}</Text>
           {paint ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>{BRUSH.map(([n, v]) => <Chip key={n} label={`${$t('app.components.MagicEdit.brush', 'Brush')} ${n}`} active={brush === v} onPress={() => setBrush(v)} />)}</View> : null}

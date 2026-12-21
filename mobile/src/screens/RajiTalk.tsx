@@ -1,6 +1,7 @@
 // Talk with RAJI, like a call (RAJI command section 11; release 23; features.rajiTalk OFF, needs rji + rjiChat + rjiVoice and the person's own voice and
 // microphone switches). Speech becomes words on this phone only; RAJI's answer is read out by the phone's own voice. No sound leaves the phone.
 // Not saved unless the person keeps voice transcripts (RAJI settings, Voice). Leaving the app ends it: RAJI never listens here in the background.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import * as Speech from 'expo-speech';
@@ -66,7 +67,7 @@ export function RajiTalk({ navigation }: any) {
   return <Screen>
     <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />
     <Card><View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingVertical: S.lg }}>
-      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: 22, fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: vfs(22), fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
       <Text style={[T.body, { color: ink, marginTop: S.md, textAlign: 'center' }]}>{says}</Text></View>
       {!can ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.cannot', 'This device cannot turn speech into words by itself. You can still type to RAJI.')}</Text>
         : blocked ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.blocked', 'Turn on Voice assistant and Microphone access in RAJI settings first.')}</Text> : null}
@@ -83,7 +84,7 @@ export function RajiTalk({ navigation }: any) {
         <ToggleRow label={$t('app.screens.RajiTalk.daily', 'Every day')} value={check.trigger === 'daily'} onChange={v => setCheck({ ...check, trigger: v ? 'daily' : 'at' })} />
         {check.dueAt && when === (check.when ?? '') ? <Text style={[T.small, { color: soft }]}>{dateTime(check.dueAt)}</Text> : null}</> : null}
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.nothing', 'Nothing is saved until you say yes.')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
     {lines.length ? <Card>{lines.slice(-8).map((l, i) => <Text key={i} style={[T.body, { color: l.from === 'user' ? soft : ink, marginBottom: 6 }]}>{l.from === 'user' ? $t('app.screens.RajiTalk.you', 'You') : 'RAJI'}: {l.text}</Text>)}</Card> : null}
     <RajiScreen lang={lang} rate={mine?.speechRate ?? 1} speak={mine?.switches.voiceReplies !== false} />
     {left !== null && left < 120 && live ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.left', 'About {n} seconds of talking left today.').replace('{n}', String(left))}</Text> : null}

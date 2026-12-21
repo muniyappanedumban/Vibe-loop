@@ -79,8 +79,24 @@ def blocked(db: Session, ident: str, ip: str) -> str | None:
     why = "ip" if _locked("ip:" + ip) else "account" if _locked("acct:" + ident) else None
     return why if why and _on(db) else None
 
+KEEP_AN_HOUR = 20      # wrong passwords written down per account and hour: a flood of guesses never floods the records
+
+def _note(db: Session, ident: str, ip: str, users: list[M.User]) -> None:
+    """Kept for the staff page of sign-in problems: never the password, and without an account only a number for the day (the typed name could be anybody's).
+    Both ways write once, so how long "wrong" takes doesn't say whether there is an account."""
+    if users:
+        if _add("kept:" + ident, f"{time.time():.6f}") > KEEP_AN_HOUR: return
+        from .routes_security import event
+        for u in users: event(db, u, "password_wrong", "", ip)
+    else:
+        from .kvutil import kv_lock
+        from .observability import _ist_day
+        r = kv_lock(db, "signin_unknown", _ist_day()); r.value = {"n": int((r.value or {}).get("n", 0)) + 1}
+    db.commit()
+
 def failed(db: Session, ident: str, ip: str, users: list[M.User]):
     """Record a wrong password for `ident` (users = accounts behind that identifier, possibly none)."""
+    _note(db, ident, ip, users)
     if not _on(db): return
     fails = _add("f:" + ident, f"{time.time():.6f}")
     nets = _add("n:" + ident, ip)
@@ -181,3 +197,51 @@ def staff_unlock(b: UnlockIn, a: M.User = Depends(SEC), db: Session = Depends(ge
                         body="Our security team ended the pause on password sign-in for your account. If you did not ask for this, change your password and turn on 2-step sign-in."))
     db.commit()
     return {"ok": True, "identifier": ident, "locked": False}
+
+
+# ---------------------------------------------------------------- sign-in problems on one page (owner, 17 Dec): what went wrong, when, for whom (masked), and why
+PROBLEMS = {"wrong": ("Wrong password", ("password_wrong",)), "code": ("Wrong code", ("mfa_failed",)), "locked": ("Paused or locked", ("password_guessing",)),
+            "ended": ("Session ended", ("session_revoked", "sessions_revoked")), "reset": ("Password reset", ("password_forgot_code", "password_reset", "password_reset_issued")),
+            "unusual": ("Unusual sign-in", ("suspicious_sign_in", "refresh_token_reuse"))}
+WHY = {"password_wrong": "The password was wrong", "mfa_failed": "The password was right, the second code was wrong", "password_guessing": "Many wrong passwords: password sign-in was paused",
+       "session_revoked": "One device was signed out", "sessions_revoked": "All other devices were signed out", "password_forgot_code": "A code for a new password was asked for",
+       "password_reset": "The password was changed with a code", "password_reset_issued": "Staff gave a new password", "suspicious_sign_in": "Signed in on a new device after wrong passwords",
+       "refresh_token_reuse": "An old sign-in was used again: the device was signed out"}
+
+def _masked(handle: str) -> str: h = (handle or "").lstrip("@"); return "@" + h[:2] + "•••" if h else "•••"
+
+@router.get("/admin/signin-problems")
+def problems(kind: str = Query("", max_length=10), day: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"), q: str = Query("", max_length=120), before: int | None = Query(None, ge=1),
+             limit: int = Query(50, ge=1, le=100), a: M.User = Depends(perm("security.read")), db: Session = Depends(get_db)):
+    """Newest first. Accounts and networks are masked; looking for one account is written to the history. Codes by SMS and e-mail come from the codes log, everything else from the sign-in records."""
+    import datetime as dt
+    from sqlalchemy import or_, select
+    from .observability import _ist_day
+    from .v2common import mask_email, mask_ip
+    from .auth_otp import mask_phone
+    from .routes_identity import OTP_MAX_ATTEMPTS
+    if kind and kind not in PROBLEMS: raise HTTPException(422, "Unknown kind")
+    E, O = M.SecurityEvent, M.OtpRequest; kinds = PROBLEMS[kind][1] if kind else tuple(WHY)
+    eq = select(E, M.User.handle).join(M.User, M.User.id == E.user_id).where(E.kind.in_(kinds)); oq = select(O, M.User.handle).outerjoin(M.User, M.User.id == O.user_id).where(or_(O.attempts > 0, O.rate_limited.is_(True)))
+    if kind == "code": oq = oq.where(O.attempts > 0, O.attempts < OTP_MAX_ATTEMPTS)
+    if kind == "locked": oq = oq.where(or_(O.attempts >= OTP_MAX_ATTEMPTS, O.rate_limited.is_(True)))
+    if day:
+        try: lo = int(dt.datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=dt.timezone(dt.timedelta(hours=5, minutes=30))).timestamp() * 1000)
+        except ValueError: raise HTTPException(422, "No such day")
+        eq, oq = eq.where(E.at >= lo, E.at < lo + 86_400_000), oq.where(O.at >= lo, O.at < lo + 86_400_000)
+    if before: eq, oq = eq.where(E.at < before), oq.where(O.at < before)
+    if q.strip():
+        from .pii import email_is
+        from .security import audit
+        i = ident_of(q); ids = list(db.scalars(select(M.User.id).where(M.User.handle == i if i.startswith("@") else or_(M.User.id == q.strip(), M.User.handle == "@" + i, email_is(db, i))).limit(10)))
+        eq, oq = eq.where(E.user_id.in_(ids)), oq.where(O.user_id.in_(ids)); audit(db, a.handle, "signin.look", ", ".join(ids) or "nobody found"); db.commit()
+    of = {k: x for x, (_, ks) in PROBLEMS.items() for k in ks}
+    out = [{"id": f"e{e.id}", "at": e.at, "kind": of[e.kind], "account": _masked(h), "userId": e.user_id, "why": WHY[e.kind], "more": e.detail or "", "network": e.ip} for e, h in db.execute(eq.order_by(E.at.desc()).limit(limit))]
+    if kind in ("", "code", "locked"):
+        for o, h in db.execute(oq.order_by(O.at.desc()).limit(limit)):
+            full = o.attempts >= OTP_MAX_ATTEMPTS; i = o.identifier or ""
+            out.append({"id": o.id, "at": o.at, "kind": "locked" if full or o.rate_limited else "code", "account": _masked(h) if h else mask_email(i) if "@" in i[1:] else mask_phone(i), "userId": o.user_id,
+                        "why": "Too many wrong codes: this code was locked" if full else "Asked for codes too often" if o.rate_limited else f"Wrong code, {o.attempts} " + ("try" if o.attempts == 1 else "tries"),
+                        "more": {"sms": "by SMS", "email": "by e-mail"}.get(o.channel, ""), "network": mask_ip(o.ip) if o.ip else ""})
+    out = sorted(out, key=lambda x: -x["at"])[:limit]; n = db.get(M.KV, ("signin_unknown", day or _ist_day()))
+    return {"items": out, "next": out[-1]["at"] if len(out) == limit else None, "kinds": [{"id": k, "name": v[0]} for k, v in PROBLEMS.items()], "unknown": int((n.value or {}).get("n", 0)) if n else 0}

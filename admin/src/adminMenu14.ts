@@ -14,9 +14,11 @@ const SUB: Record<string, number> = {
   Pricing: 11, 'Plans and subscriptions': 11, Payments: 11, 'Payouts, refunds and disputes': 11, 'Tax and books': 11,
   'Records and privacy': 13, 'Law and compliance': 13, Safety: 13, 'Review queues': 13, 'Rules and words': 13, 'Copyright and rights': 13, Legal: 13,
   Emergency: 14, Switches: 14, 'Features and settings': 14, 'Extras and add-ons': 14, Experiments: 14,
+  'Roles and staff': 9, 'Trust and appeals': 1, 'Media, filters and emoji': 8, 'Studio, games and calls': 8, Extras: 14, 'Pricing and fees': 11, 'Enterprise and Business API': 3,
+  'Support and complaints': 9, 'Locations and languages': 7, Websites: 5, 'Keys and integrations': 1, 'System health': 1,
 };
 /** Single pages that belong somewhere else than the rest of their sub-section. Pages of parts still being built join here (special accounts, ambassadors, family). */
-const PAGE: Record<string, number> = { branddesk: 6, appfamily: 6, earn: 2, monetization: 2, badges: 2, coupons: 12, promos: 12, accessdesk: 14, accounttools: 10, privacyctl: 10, creators: 2 };
+const PAGE: Record<string, number> = { shopdelivery: 7, shopdispatch: 7, adspricing: 11, trends: 8, pulse: 1, peopledesk: 1, systemcheck: 14, earlyaccess: 14, explog: 14, settings: 1, grievance: 13, legaldesk: 13, companylegal: 13, location: 7, travel: 7, geo: 7, zones: 7, countries: 7, languages: 8, i18n: 8, appfamily: 6, branddesk: 6, earn: 2, monetization: 2, badges: 2, coupons: 12, promos: 12, accessdesk: 14, accounttools: 10, privacyctl: 10, creators: 2 };
 export const part14 = (k: string): number => PAGE[k] ?? SUB[subOf(k)] ?? 0;
 const of = (k: string) => PARTS14[part14(k) - 1] ?? 'Other';
 export const MENU14: Menu = { parts: PARTS14, of, sub: subOf, subs: p => [...new Set(Object.keys(SECTION_OF).filter(k => of(k) === p).map(subOf))] };

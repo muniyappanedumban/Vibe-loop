@@ -129,6 +129,6 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   neverAgain: idea => set(s => { if (!s.neverIdeas.includes(idea)) s.neverIdeas.unshift(idea); }),
   saveBrief: (brief, out) => set(s => { s.briefs.unshift({ id: uid('b'), brief, at: now(), out }); s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'copilot.generate', detail: brief.slice(0, 40) }); }),
   reset: () => set(() => initial()),
-})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), ...mine, partialize: s => mine.partialize({ ...s, history: [], future: [] }) }));
+})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), ...mine, partialize: s => mine.partialize({ ...s, history: [], future: [], audit: s.audit.slice(0, 100), notices: s.notices.slice(0, 100) }) }));
 
 export const balanceOf = (s: State) => s.txns.reduce((a, t) => a + t.gross - t.fee, 0) - s.payouts.filter(p => p.status !== 'rejected').reduce((a, p) => a + p.amount, 0);

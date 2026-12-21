@@ -1,5 +1,6 @@
 // CAT10K M028 private chats: unlock prompt (shown when the server answers 423 for a locked chat) and PIN settings.
 // Server: /me/private, /me/private/unlock, /me/private/lock. The unlock token lives in memory only (lib/api usePrivateUnlock).
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -45,7 +46,7 @@ export function PrivateChatSettings() {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Private chats" sub="Lock chats with a PIN the server checks" />
-        {!d ? (err ? <LoadError msg={err} onRetry={load} /> : <ActivityIndicator color={C.violet} />) : (<>
+        {!d ? (err ? <LoadError msg={err} onRetry={load} /> : <ListLoading />) : (<>
           {code ? <Card style={{ borderColor: C.violet }}><Text style={T.h3}>Your recovery code</Text><Text style={[T.body, { marginVertical: 6, fontWeight: '800' }]}>{code}</Text><Text style={T.small}>Write it down now — it is shown only once. It removes the PIN if you forget it.</Text></Card> : null}
           <Card style={{ marginTop: 12 }}>
             <Text style={T.h3}>{d.enabled ? 'Change PIN' : 'Set a PIN'}</Text>

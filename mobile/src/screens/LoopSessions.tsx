@@ -1,4 +1,5 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { OnMap } from '../components/OnMap';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { useBoardOn } from '../chat/Board';
@@ -68,7 +69,7 @@ export function LoopSessions({ navigation, route }: any) {
   const more = async () => { const n = turn.current; if (!next || busy) return; try { const r = await call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=open&after=${encodeURIComponent(next)}`); if (n === turn.current) { const have = new Set((items ?? []).map(x => x.id)); setItems([...(items ?? []), ...r.items.filter(x => !have.has(x.id))]); setNext(r.next); } } catch (e: any) { show(e.message, 'err'); } };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={o?.name ?? $t(K + 'sessions', 'Sessions')} sub={$t(K + 'sub', 'Plan a session or join one')} />
-    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !o || !at ? <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} /> : <>
+    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !o || !at ? <ListLoading style={{ marginTop: 30 }} /> : <>
       {o.sides.length > 1 ? <Segmented options={o.sides.map(k => ({ key: k, label: k === 'hush' ? 'Hush' : 'Glow' }))} value={at} onChange={k => { setItems(null); setSide(k); }} style={{ marginBottom: S.md }} /> : null}
       <Text style={[T.small, { marginBottom: S.md }]}>{at === 'hush' ? $t(K + 'hush_note', 'Private. Only people you invite can see it.') : $t(K + 'glow_note', 'Public. People ask to join and you choose.')}</Text>
       {!o.adult ? <Card><Text style={T.body}>{$t(K + 'adults', 'Sessions are for people aged 18 and over. Add your date of birth in your profile first.')}</Text></Card>
@@ -76,7 +77,7 @@ export function LoopSessions({ navigation, route }: any) {
         : form ? <NewSession module={module} side={at} o={o} busy={busy} run={run} say={show} done={(s: Session) => { setForm(false); navigation.navigate('LoopSession', { id: s.id }); }} close={() => setForm(false)} />
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
-      {!items ? <ActivityIndicator color={C.violet} /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
+      {!items ? <ListLoading /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
         : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}${teacher && s.host.teacherChecked ? ` · ${$t('app.teacher.checked', 'Checked by us')}` : ''}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
       {TEACH.includes(module) && o.adult ? <TeacherDoor navigation={navigation} /> : null}
@@ -122,7 +123,7 @@ function SellerOrders({ product }: { product: { id: string; title: string } }) {
   useEffect(load, [load]); const { toast, busy, run } = useRun(load); const { toast: toast2, busy: busy2, run: run2 } = useRun(() => {});
   const next = () => run2(async () => { const x = await call<Buyer[]>('GET', `${url}/buyers?limit=${BUYERS}&after=${encodeURIComponent(d![d!.length - 1].userId)}`); setD([...d!, ...x]); setMore(x.length === BUYERS); });
   return <View style={{ marginBottom: S.md }}>
-    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ActivityIndicator color={C.violet} /> : !d.length ? <Text style={T.small}>{$t(K + 'no_orders', 'No orders yet.')}</Text> : d.map(b => <View key={b.userId} style={{ marginBottom: 10 }}>
+    {err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : !d ? <ListLoading /> : !d.length ? <EmptyNote text={$t(K + 'no_orders', 'No orders yet.')} /> : d.map(b => <View key={b.userId} style={{ marginBottom: 10 }}>
       <Text style={T.body}>{b.handle ?? $t(K + 'buyer_gone', 'Somebody who left')}</Text>
       <Text style={T.small}>{[b.orderId ? `${$t(K + 'order', 'Order')} ${b.orderId}` : $t(K + 'free_order', 'Free'), b.revoked ? `${$t(K + 'access_off', 'Access removed')}: ${b.revokeReason ?? ''}` : ''].filter(Boolean).join(' · ')}</Text>
       {b.revoked ? !b.canRestore ? null : <Btn small kind="ghost" title={$t(K + 'access_back', 'Give access back')} disabled={busy} onPress={() => run(() => call('POST', `${url}/restore`, { userId: b.userId }))} />
@@ -144,7 +145,7 @@ function QuizCard({ s }: { s: Session }) {
   const add = () => run(async () => { await call('POST', url, { q: q.trim(), options: filled.map(o => o.trim()), correct: filled.indexOf(opts[right]) }); setQ(''); setOpts(['', '', '', '']); setRight(0); setAdding(false); });
   if (d && !d.items.length && !s.isHost) return null;
   return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'quiz', 'Quiz')}</Text>
-    {err ? <><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></> : !d ? <ActivityIndicator color={C.violet} /> : <>
+    {err ? <><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></> : !d ? <ListLoading /> : <>
       {!s.isHost ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiz_seen', 'The host sees your result.')}</Text> : null}
       {d.items.map(i => <View key={i.id} style={{ marginBottom: S.md }}>
         <Text style={[T.body, { marginBottom: 6 }]}>{i.q}</Text>
@@ -175,7 +176,7 @@ export function LoopSession({ navigation, route }: any) {
   const { toast, busy, run } = useRun(load);
   const post = (path: string, body: object = {}) => call('POST', `/loop-sessions/${encodeURIComponent(id)}/${path}`, body);
   const sure = async (title: string, ok: string, path: string, said: string) => { if (await confirm({ title, ok, cancel: $t(K + 'back', 'Go back'), destructive: true })) run(() => post(path), said); };
-  if (!s) return <Screen><Header title={$t(K + 'session', 'Session')} />{err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />}</Screen>;
+  if (!s) return <Screen><Header title={$t(K + 'session', 'Session')} />{err ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t(K + 'try_again', 'Try again')} onPress={load} style={{ marginTop: 10 }} /></Card> : <ListLoading style={{ marginTop: 30 }} />}</Screen>;
   const ready = s.startsAt - 15 * 60_000 <= Date.now(); const joined = (s.people ?? []).filter(p => p.status === 'accepted'); const waiting = (s.people ?? []).filter(p => p.status !== 'accepted');
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={s.title} sub={statusName(s.status)} />

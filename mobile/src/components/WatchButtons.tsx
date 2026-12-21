@@ -1,4 +1,5 @@
 // Watch with our own names (features.ownNames, OFF): the video's buttons as words, under its text. The list is Motion's own, so both layouts always do the same things.
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -12,8 +13,8 @@ export type WatchBtn = { i: string | null; moji?: any; n: string; on: () => void
 const count = (n: string) => /\d/.test(n) && n !== '0' ? ` ${n}` : '';
 function Pill({ text, label, onPress, children, disabled, on }: { text: string; label: string; onPress: () => void; children?: React.ReactNode; disabled?: boolean; on?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, selected: !!on }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: R.pill, backgroundColor: on ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.5)', opacity: disabled ? 0.5 : pressed ? 0.7 : 1 })}>
-    {children}<Text maxFontSizeMultiplier={1.5} style={{ color: on ? '#14142B' : '#fff', fontWeight: '700', fontSize: 14 }}>{text}</Text></Pressable>;
+    style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(14), borderRadius: R.pill, backgroundColor: on ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.5)', opacity: disabled ? 0.5 : pressed ? 0.7 : 1 })}>
+    {children}<Text maxFontSizeMultiplier={1.5} style={{ color: on ? '#14142B' : '#fff', fontWeight: '700', fontSize: vfs(14) }}>{text}</Text></Pressable>;
 }
 
 export function WatchButtons({ p, list, saved, active, navigation, children }: { p: Post; list: WatchBtn[]; saved: boolean; /** in view: only then is the server asked */ active: boolean; navigation: any; children?: React.ReactNode }) {

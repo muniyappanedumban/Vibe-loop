@@ -1,3 +1,5 @@
+import { vfs, vsp } from '../theme/tokens';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { Mo } from '../lib/motionKit';
 // Audio Studio (Soundboard): record with the mic or browse the sound library.
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
@@ -68,7 +70,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
             <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="mic" size={20} color={C.violet} /></View>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{s.title}</Text>
-              <Text numberOfLines={1} style={{ color: C.inkSoft, fontSize: 12 }}>{s.artist || s.by?.handle} · {s.durationSec}s · {extra ?? `${s.uses} ${s.uses === 1 ? 'post' : 'posts'}`}{s.source === 'library' ? ' · Library' : ''}</Text>
+              <Text numberOfLines={1} style={{ color: C.inkSoft, fontSize: vfs(12) }}>{s.artist || s.by?.handle} · {s.durationSec}s · {extra ?? `${s.uses} ${s.uses === 1 ? 'post' : 'posts'}`}{s.source === 'library' ? ' · Library' : ''}</Text>
             </View>
           </Pressable>
           {open === key ? (
@@ -90,15 +92,15 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
         </Card>
       ) : null}
       {!q.trim() && hot.length ? (<>
-        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{$t("app.screens.AudioStudio.trending_this_week", "TRENDING THIS WEEK")}</Text>
+        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{$t("app.screens.AudioStudio.trending_this_week", "TRENDING THIS WEEK")}</Text>
         {hot.map(s => renderSound(s, `${s.usesInWindow ?? 0} ${s.usesInWindow === 1 ? 'post' : 'posts'} this week${s.trend ? ` · ${TREND[s.trend]}` : ''}`))}
       </>) : null}
       {!q.trim() && near.length ? (<>
-        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{$t("app.screens.AudioStudio.popular_in_your_state", "POPULAR IN YOUR STATE")}</Text>
+        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{$t("app.screens.AudioStudio.popular_in_your_state", "POPULAR IN YOUR STATE")}</Text>
         {near.map(s => renderSound(s, `${s.usesInWindow ?? 0} posts this week`, 'near-'))}
       </>) : null}
-      <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
-      {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
+      <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
+      {busy && !items.length ? <ListLoading /> : null}
       {!busy && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
       {items.map(s => renderSound(s))}
       <SoundRights />
@@ -156,8 +158,8 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const secs = Math.floor((state.durationMillis || 0) / 1000);
   return (
     <View>
-      <Card dark style={{ alignItems: 'center', paddingVertical: 28 }}>
-        <Text style={{ color: '#fff', fontSize: 40, fontWeight: '700' }}>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</Text>
+      <Card dark style={{ alignItems: 'center', paddingVertical: vsp(28) }}>
+        <Text style={{ color: '#fff', fontSize: vfs(40), fontWeight: '700' }}>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</Text>
         <Text style={{ color: '#cfcfe0', marginTop: 4 }}>{state.isRecording ? 'Recording…' : clip ? 'Recorded — listen below' : `Up to ${maxSec} seconds`}</Text>
         {waveOn && levels.length ? <Mo motionKey="glow.r72_flicks_video_waveform_draw" style={{ flexDirection: 'row', alignItems: 'center', height: 48, gap: 2, marginTop: 12 }}>
           {levels.slice(-60).map((v, i) => <View key={i} style={{ width: 3, height: Math.max(3, v * 46), borderRadius: 2, backgroundColor: state.isRecording ? '#FF7AA8' : '#cfcfe0' }} />)}</Mo> : null}
@@ -207,7 +209,7 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
       <Field placeholder={$t("app.screens.AudioStudio.in_a_sentence_who_made_it_and_how_you_ca", "In a sentence: who made it and how you can use it")} value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
       <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
         <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
-        <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>{$t("app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o", "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.")}</Text>
+        <Text style={{ flex: 1, color: C.inkSoft, fontSize: vfs(12) }}>{$t("app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o", "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.")}</Text>
       </Pressable>
     </View>
   );
@@ -222,18 +224,18 @@ export function SoundRights() {
   const load = () => call<any>('GET', '/me/rights/declarations').then(r => { setD(r); setErr(null); }).catch((e: any) => { if (e?.status === 404) { setD(null); setErr(null); } else setErr(e?.message || 'Could not load your sound rights'); });
   usePulled(() => load());
   useEffect(() => { load(); }, []);
-  if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights", "Your sound rights")}</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></Card>;
+  if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights", "Your sound rights")}</Text><Text style={{ color: C.danger, fontSize: vfs(12), marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></Card>;
   if (!d || !d.items?.length) return null;
   const send = async (id: string) => { try { await call('POST', `/me/rights/declarations/${id}/appeal`, { statement: (appeal[id] ?? '').trim() }); setMsg('Appeal sent'); load(); } catch (e: any) { setMsg(e.message); } };
   return (
     <Card style={{ marginTop: 14 }}>
       <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights_strikes", "Your sound rights · strikes")} {d.strikes}/{d.strikeLimit}</Text>
-      {msg ? <Text style={{ color: C.inkSoft, fontSize: 12, marginTop: 4 }}>{msg}</Text> : null}
-      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></View> : null}
+      {msg ? <Text style={{ color: C.inkSoft, fontSize: vfs(12), marginTop: 4 }}>{msg}</Text> : null}
+      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: vfs(12), flex: 1 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></View> : null}
       {d.items.map(it => (
         <View key={it.id} style={{ marginTop: 10 }}>
           <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700', color: C.ink }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
-          {it.reason ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{it.reason}</Text> : null}
+          {it.reason ? <Text style={{ color: C.inkSoft, fontSize: vfs(12) }}>{it.reason}</Text> : null}
           {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder={$t("app.screens.AudioStudio.why_this_decision_is_wrong_one_appeal", "Why this decision is wrong (one appeal)")} value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
             <Btn small kind="ghost" title={$t("app.screens.AudioStudio.send_appeal", "Send appeal")} disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}
         </View>))}

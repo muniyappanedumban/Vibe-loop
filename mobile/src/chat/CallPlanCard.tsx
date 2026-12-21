@@ -29,7 +29,7 @@ export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
   const join = () => c && (c.group ? navigation.navigate('GroupCall', { convId: c.id, media: p.media, title: c.title }) : navigation.navigate('Call', { peer: c.members[0], media: p.media }));
   const cancel = async () => { setBusy(true); try { await call('DELETE', `/call-plans/${msg.id}`); } catch { /* the card stays as it is; the next sync shows the truth */ } setBusy(false); };
   return (
-    <Ev motionKey="hush.call_plan_card" kind="rise"><View style={{ width: 230, gap: 6 }} accessible accessibilityLabel={`${p.media === 'video' ? 'Video call' : 'Voice call'} planned for ${whenWords(p.startsAt)}`}>
+    <Ev motionKey="hush.call_plan_card" kind="rise"><View style={{ width: 230, gap: 6 }} accessible accessibilityLabel={`${p.media === 'video' ? $t('app.chat.CallPlanCard.video_call', 'Video call') : $t('app.chat.CallPlanCard.voice_call', 'Voice call')} planned for ${whenWords(p.startsAt)}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><ChatIcon name={p.media === 'video' ? 'video' : 'phone'} size={18} color={ink} />
         <Text style={{ fontWeight: '700', color: ink, flex: 1 }}>{p.media === 'video' ? $t('app.chat.CallPlan.video', 'Video call') : $t('app.chat.CallPlan.voice', 'Voice call')}</Text></View>
       {p.title ? <Text style={{ color: ink }}>{p.title}</Text> : null}

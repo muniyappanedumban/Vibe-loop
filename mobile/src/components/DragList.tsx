@@ -1,4 +1,5 @@
 // Hold the grip and drag a card up or down to change the order. The cards keep their own Up / Down buttons, so nobody has to drag.
+import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useRef, useState } from 'react';
 import { PanResponder, Text, View } from 'react-native';
@@ -17,5 +18,5 @@ function Grip({ onDrag, onDrop }: { onDrag: (dy: number) => void; onDrop: (dy: n
   const f = useRef({ onDrag, onDrop }); f.current = { onDrag, onDrop };
   const pan = useRef(PanResponder.create({ onStartShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false, onShouldBlockNativeResponder: () => true,
     onPanResponderMove: (_e, g) => f.current.onDrag(g.dy), onPanResponderRelease: (_e, g) => f.current.onDrop(g.dy), onPanResponderTerminate: () => f.current.onDrop(null) })).current;
-  return <View {...pan.panHandlers} accessibilityLabel={$t('app.components.DragList.grip', 'Hold and drag to change the order')} style={{ position: 'absolute', right: 4, top: 2, width: 48, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, color: C.inkSoft }}>≡</Text></View>;
+  return <View {...pan.panHandlers} accessibilityLabel={$t('app.components.DragList.grip', 'Hold and drag to change the order')} style={{ position: 'absolute', right: 4, top: 2, width: 48, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: vfs(22), color: C.inkSoft }}>≡</Text></View>;
 }

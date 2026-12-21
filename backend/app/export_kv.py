@@ -36,6 +36,8 @@ GIVEN = {
     "nogift": (["{u}"], some("at")), "creator_rewards_me": (["{u}"], some("on", "since", "level", "months", "seasons", "got")), "income_yes": (["{u}:*"], some("on", "at")),      # income: what they said yes or no to (the amounts are in their report)
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
+    "drivertip": (["{u}:*", "*:{u}:*"], some("amount", "at")),      # thank-yous to delivery people, given or got
+    "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
@@ -45,6 +47,7 @@ GIVEN = {
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films
     "shoppaperask": (["{u}"], lambda v: {"asked": [{k: g.get(k) for k in ("name", "why", "until", "at")} for g in v.values()]}),      # papers the shop asked them for by name
     "shoppaper": (["{u}:*"], some("ok", "why", "at")),      # what RAJI said about a paper of their store
+    "shopgiftwrap": (["{u}:*"], some("wrap", "hidePrice", "at")),      # gift wrap asked on their own orders (the note stays sealed)
     "shopguide": (["{u}"], lambda v: {"seen": sorted(k for k in v if "@" not in k)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
@@ -105,6 +108,7 @@ GIVEN = {
     "makeroles": (["{u}"], some("roles", "areas")),      # staff: their part in Make and send
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
+    "modrules_read": (["{u}:*"], some("v", "at")), "modrules_me": (["{u}"], some("off")),      # which rules they read, sections they switched off
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
@@ -126,7 +130,8 @@ GIVEN = {
     "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
     "intcert": (["=uid"], some("pid", "at")), "special": (["{u}:*"], some("no", "levelName", "kind", "state", "start", "end", "paidUntil", "brands", "goal", "terms", "yesAt", "words", "note")), "specialme": (["{u}"], some("hide")), "learncert": (["{u}:*"], some("course", "status", "at", "no", "givenAt", "note")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
     "ownplanme": (["=by"], some("food", "paid")),      # the food they voted for and "I paid" on a chat's event plan
-    "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
+    "townboardc": (["=by"], some("town", "text", "at")),
+    "chanthreadc": (["=by"], some("channel", "text", "at")),   # part 14: their comments under channel posts   # L1025: their comments on Hood boards
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
@@ -147,6 +152,11 @@ LEFT = {
     "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
     "which quotations a brand got (the quotations are in the download)": "brandquote_in",
+    "a code for each paper file they sent (the file can't be read out of it) and the name a staff member signs paper decisions with": "trust_file reviewer_name",
+    "a prepared UPI app link of an order (the order and its bill are in the download)": "upi_intent",
+    "how many gift cards they sent today (the cards are in the download)": "shop_gift_sent",
+    "when their waiting cart was last reminded": "shop_cart_remind",
+    "the words of each verification amount (company text, not about a person)": "verify_text",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "how often a helper called off a visit, for the people who check (the visits themselves are in the bookings)": "homeoff",
@@ -171,7 +181,7 @@ LEFT = {
     "a business's own tags and tasks on an answer it received": "leadmore",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "bizinbox hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
-    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx studiodoc studiolook lifereel trust_views contact_find idea_vote",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "access_uses access_caps convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy editcopy cutroom studiofx studiodoc studiolook lifereel trust_views contact_find idea_vote",
     "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport frankproof mood_held suspend_until device_block",
     "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }

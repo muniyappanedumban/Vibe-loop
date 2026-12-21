@@ -28,7 +28,7 @@ function Files() {
 /** How long a paused plan may wait before it starts by itself (plan_pause.py, switch planPause OFF). */
 function PauseDays() {
   const { Card } = KIT; const r = useApi<{ days: number; on: boolean; pausedNow: number }>('/admin/subscriptions/pause-days'); const [v, setV] = useState(''); const [msg, setMsg] = useState(''); const n = Number(v);
-  const save = async () => { setMsg(''); try { await api('/admin/subscriptions/pause-days', { method: 'PUT', body: { days: n } }); setV(''); r.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { setMsg(''); try { await api('/admin/subscriptions/pause-days', { method: 'PUT', body: { days: n } }); setV(''); r.reload(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } };
   return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <><p className="muted small">{r.data.on ? 'On.' : 'Off. Turn on “Pause a plan” in Switches.'} {r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
     <div className="row"><label className="small">Longest pause in days (1 to 90) <input inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setV(e.target.value)} /></label><button className="btn sm" disabled={!Number.isInteger(n) || n < 1 || n > 90} onClick={() => void save()}>Save</button></div></>}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
@@ -45,12 +45,12 @@ export function SubscriptionsDesk() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { api<Rules>('/admin/subscriptions/settings').then(setR).catch(e => setMsg((e as Error).message)); }, []);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved');
+  const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved successfully.');
   const act = async (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
     const n = action === 'extend' ? Number(await ask('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
     if (action === 'extend' && !(Number.isInteger(n) && n >= 1 && n <= 365)) return;
     const reason = (await ask(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
-    run(async () => { await api(`/admin/subscriptions/${encodeURIComponent(s.id)}/action`, { method: 'POST', body: { action, days: n, reason } }); await load(); }, 'Saved');
+    run(async () => { await api(`/admin/subscriptions/${encodeURIComponent(s.id)}/action`, { method: 'POST', body: { action, days: n, reason } }); await load(); }, 'Saved successfully.');
   };
   const num = (k: 'graceDays' | 'renewalNoticeDays', label: string) => { const v = days[k] ?? String(r?.[k] ?? ''); const ok = /^\d+$/.test(v) && Number(v) <= 30;
     return <div className="frow"><div className="grow">{label}</div><input aria-label={label} inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setDays({ ...days, [k]: e.target.value })} />

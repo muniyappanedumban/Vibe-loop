@@ -33,7 +33,7 @@ function App({ b, h, owner }: { b: string; h: Head; owner: boolean }) {
   const [month, setMonth] = useState(last), [typed, setTyped] = useState<Record<string, string>>({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [file, setFile] = useState<{ csv: string; months: Record<string, string[]> } | null>(null);
   const now = r.data?.items.find(x => x.month === month)?.values ?? {}; const send = toSend(typed, now, money); const show = (k: string, n: number) => (money.includes(k) ? rupees(n) : n.toLocaleString('en-IN'));
   const run = async (fn: () => Promise<unknown>, done: string) => { setBusy(true); try { await fn(); setMsg(done); r.reload(); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
-  const save = async () => { const reason = await why(); if (reason && await run(() => api('/admin/brand-figures', { method: 'PUT', body: { brand: b, month, values: send, reason } }), 'Saved')) setTyped({}); };
+  const save = async () => { const reason = await why(); if (reason && await run(() => api('/admin/brand-figures', { method: 'PUT', body: { brand: b, month, values: send, reason } }), 'Saved successfully.')) setTyped({}); };
   const check = async (f?: File) => { setFile(null); if (!f) return; const csv = await f.text(); await run(async () => setFile({ csv, months: (await api<{ months: Record<string, string[]> }>('/admin/brand-figures/load', { method: 'POST', body: { brand: b, csv, reason: 'check only', check: true } })).months }), 'Read, not written yet'); };
   const write = async () => { const reason = await why(); if (reason && await run(() => api('/admin/brand-figures/load', { method: 'POST', body: { brand: b, csv: file!.csv, reason, check: false } }), 'Written')) setFile(null); };
   return <div className="grid"><p className="muted small">{r.data?.words ?? ''}</p>{msg ? <p className="small" role="status">{msg}</p> : null}
@@ -48,6 +48,6 @@ function App({ b, h, owner }: { b: string; h: Head; owner: boolean }) {
 
 function Who({ b }: { b: string }) {
   const r = useApi<{ handles: string[] }>(`/admin/brand-figures/people?brand=${b}`); const [t, setT] = useState<string | null>(null), [msg, setMsg] = useState(''); const was = r.data?.handles.join(', ') ?? '';
-  const save = async () => { const reason = await why(); if (!reason) return; try { await api('/admin/brand-figures/people', { method: 'PUT', body: { brand: b, handles: (t ?? was).split(',').map(x => x.trim()).filter(Boolean), reason } }); setMsg('Saved'); setT(null); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const save = async () => { const reason = await why(); if (!reason) return; try { await api('/admin/brand-figures/people', { method: 'PUT', body: { brand: b, handles: (t ?? was).split(',').map(x => x.trim()).filter(Boolean), reason } }); setMsg('Saved successfully.'); setT(null); r.reload(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="row wrap"><label className="small">Staff who may see and write this app <input placeholder="@ID, with commas" value={t ?? was} onChange={e => setT(e.target.value)} /></label><button className="btn sm ghost" disabled={!r.data || t === null || t === was} onClick={save}>Save</button>{msg ? <span className="small" role="status">{msg}</span> : null}</div>;
 }

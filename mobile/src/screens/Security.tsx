@@ -1,5 +1,7 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { ListLoading, EmptyNote } from '../components/ListStates';
+import { vfs, vsp } from '../theme/tokens';
 import { QuickHideRow } from '../lib/quickHide';
 import { EmptyArt } from '../components/EmptyArt';
 import { skylineOn } from '../theme/skylineTheme';
@@ -37,7 +39,7 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
 }
 const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Security.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
@@ -84,8 +86,8 @@ export function TwoFactor({ navigation }: any) {
   const [code, setCode] = useState(''); const [codes, setCodes] = useState<string[] | null>(null); const [busy, setBusy] = useState(false); const [justOn, setJustOn] = useState(false);
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const start = () => run(async () => { setSetup(await call('POST', '/me/2fa/setup')); setCode(''); });
-  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setJustOn(true); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
-  const disable = () => run(async () => { await call('POST', '/me/2fa/disable', { code: code.trim() }); setCode(''); setCodes(null); reload(); show('Two-factor is off'); });
+  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setJustOn(true); setSetup(null); setCode(''); reload(); show($t('app.screens.Security.two_factor_is_on', 'Two-factor is on')); });
+  const disable = () => run(async () => { await call('POST', '/me/2fa/disable', { code: code.trim() }); setCode(''); setCodes(null); reload(); show($t('app.screens.Security.two_factor_is_off', 'Two-factor is off')); });
   const newCodes = () => run(async () => { const r = await call<any>('POST', '/me/2fa/recovery-codes', { code: code.trim() }); setCodes(r.recoveryCodes); setCode(''); reload(); });
   const copy = async (t: string, what: string) => { await Clipboard.setStringAsync(t); show(`${what} copied`); };
 
@@ -97,7 +99,7 @@ export function TwoFactor({ navigation }: any) {
           <Card>
             <Text style={T.h3}>{$t("app.screens.Security.save_your_recovery_codes", "Save your recovery codes")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.Security.each_code_works_once_if_you_lose_your_ph", "Each code works once if you lose your phone. Keep them somewhere safe — we only show them now.")}</Text>
-            {codes.map(c => <Text key={c} selectable style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.ink, paddingVertical: 3 }}>{c}</Text>)}
+            {codes.map(c => <Text key={c} selectable style={{ fontFamily: 'monospace', fontSize: vfs(16), fontWeight: '700', color: C.ink, paddingVertical: vsp(3) }}>{c}</Text>)}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
               <Btn small kind="ghost" icon="copy" title={$t("app.screens.Security.copy_all", "Copy all")} onPress={() => copy(codes.join('\n'), 'Recovery codes')} style={{ flex: 1 }} />
               <Btn small kind="ink" title={$t("app.screens.Security.i_saved_them", "I saved them")} onPress={() => setCodes(null)} style={{ flex: 1 }} />
@@ -125,9 +127,9 @@ export function TwoFactor({ navigation }: any) {
         ) : (
           <Card>
             <Text style={T.h3}>1 · Add LoopVib to your authenticator</Text>
-            <Btn small kind="ghost" title={$t("app.screens.Security.open_authenticator_app", "Open authenticator app")} onPress={() => Linking.openURL(setup.otpauth).catch(() => show('No authenticator app found — copy the key instead', 'err'))} style={{ marginTop: 8 }} />
+            <Btn small kind="ghost" title={$t("app.screens.Security.open_authenticator_app", "Open authenticator app")} onPress={() => Linking.openURL(setup.otpauth).catch(() => show($t('app.screens.Security.no_authenticator_app_found_cop', 'No authenticator app found — copy the key instead'), 'err'))} style={{ marginTop: 8 }} />
             <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Security.or_enter_this_key_by_hand", "Or enter this key by hand:")}</Text>
-            <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
+            <Text selectable style={{ fontFamily: 'monospace', fontSize: vfs(15), fontWeight: '700', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
             <Btn small kind="ghost" icon="copy" title={$t("app.screens.Security.copy_key", "Copy key")} onPress={() => copy(setup.secret, 'Key')} />
             <Text style={[T.h3, { marginTop: S.lg }]}>2 · Enter the 6-digit code it shows</Text>
             <Field value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="123456" />

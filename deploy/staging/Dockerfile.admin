@@ -10,3 +10,6 @@ RUN npx vite build
 
 FROM caddy:2-alpine
 COPY --from=build /admin/dist /srv/admin
+# not root (trivy DS-0002): Caddy's own user owns what it writes; the official image lets caddy bind :80 without root
+RUN addgroup -S web && adduser -S -G web web && mkdir -p /data /config && chown -R web:web /data /config /srv
+USER web

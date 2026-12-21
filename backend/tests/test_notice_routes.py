@@ -14,6 +14,7 @@ APP_ROUTES = {
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
+    "ShopCart",      # shop_cart_remind.py: the waiting cart (screens/shop/Buy.tsx, extras/index.ts)
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)

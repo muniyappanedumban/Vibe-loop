@@ -41,6 +41,8 @@ from . import ad_tools as TOOLS  # noqa: E402  festival plans, reach estimate, t
 router.include_router(TOOLS.router)
 from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
 router.include_router(PPL.router)
+from . import ads_reach as RCH  # noqa: E402  owner 19 Dec: customer lists, similar people, retargeting, safe places (each OFF)
+router.include_router(RCH.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -437,7 +439,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
 def validate_targeting(t: dict, db: Session | None = None, who: M.User | None = None) -> dict:
     """The one targeting check (campaigns and saved audiences, R114 port of campaign_wizard): allowed keys, language/city/version/hours,
     ZoneLock zone, India only, radius or map area (checked against the admin's limits when db is given)."""
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", "slots", "slotPrices", *PPL.KEYS, *AT.KEYS}
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", "slots", "slotPrices", *PPL.KEYS, *AT.KEYS, *RCH.KEYS}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours, slots, age, gender, devices, areas)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     AT.clean(t)  # language / city / app version / dayparting
@@ -449,6 +451,7 @@ def validate_targeting(t: dict, db: Session | None = None, who: M.User | None = 
     from .routes_onboarding import INTERESTS   # audit A3: the topics people pick from, so never health, religion, caste, politics or anything else that is sensitive
     if any(str(x).lower() not in {i.lower() for i in INTERESTS} for x in t.get("interests", [])): raise HTTPException(400, f"Pick interests from this list: {', '.join(INTERESTS)}")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
+    RCH.clean(db, who, t)      # customer list, similar people, retargeting, safe places
     PPL.clean(db, who, t)      # age, gender, devices, small areas (adsAge, adsGender, adsDevice, adsSmallZones)
     if db is not None:
         if "radius" in t: t["radius"] = check_radius(db, t["radius"])
@@ -646,6 +649,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if not ZR.allowed(db, u, c, place, now): return False  # R170 (c): named zones and their own rules (adZones, OFF)
     if not SHOP.in_slot(t, now): return False  # its times of day, by the server's clock
     if not AT.allowed(u, t, now, db.info.get("app_version"), PPL.reads(db, u) if t.get("langs") else []): return False  # language / city / version / hours
+    if not RCH.allows(db, u, c, place, now): return False  # lists, similar people, retargeting, safe places (ads_reach)
     if not PPL.allowed(db, u, t, at): return False  # circle, map area, small areas (the viewer's coarse point; no point: not shown), device, age, gender
     if t.get("interests"):
         from .ads_auction import personalized

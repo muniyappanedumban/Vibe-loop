@@ -1,5 +1,6 @@
 // Six features people know from other apps (owner's yes, 16 Dec). Every switch is OFF and each person may switch each off. Server: social_more.py.
 // Here: videos for two friends, quiet time from strangers, posts behind a secret code, stickers from a photo, pictures on poll choices.
+import { vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -106,9 +107,9 @@ export function PhotoStickers({ onSend }: { onSend: (url: string) => void }) {
   return <View style={{ marginBottom: S.md }}>
     {made ? <View style={{ alignItems: 'center', marginBottom: S.sm }}><Image source={{ uri: abs(made.show) }} style={{ width: 160, height: 160 }} resizeMode="contain" accessibilityLabel={$t('app.screens.SocialMore.your_sticker', "Your new sticker")} />
       <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t('app.screens.SocialMore.send', "Send")} icon="send" onPress={() => { onSend(made.url); setMade(null); }} /><Btn small kind="ghost" title={$t('app.screens.SocialMore.remove', "Remove")} onPress={() => drop(made)} /></View></View> : null}
-    {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 10 }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
+    {items.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: vsp(10) }}>{items.filter(x => x.id !== made?.id).map(x => <View key={x.id} style={{ alignItems: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.send_sticker', "Send this photo sticker")} onPress={() => onSend(x.url)}><Image source={{ uri: abs(x.show) }} style={{ width: 76, height: 76 }} resizeMode="contain" /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: 8 }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel={$t('app.screens.SocialMore.remove_sticker', "Remove this photo sticker")} hitSlop={8} onPress={() => drop(x)} style={{ padding: vsp(8) }}><Text style={T.small}>{$t('app.screens.SocialMore.remove', "Remove")}</Text></Pressable></View>)}</ScrollView> : null}
     <Btn small kind="ghost" icon="image" title={busy ? $t('app.screens.SocialMore.cutting', "Cutting it out…") : $t('app.screens.SocialMore.from_photo', "Make one from a photo")} disabled={busy} onPress={make} />
     {said ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{said}</Text> : null}
   </View>;
@@ -123,6 +124,6 @@ export function PollPics({ options, pics, onChange, onError }: { options: string
   return <View style={{ marginVertical: S.sm }}><Text style={ct.small}>{$t('app.screens.SocialMore.poll_pics', "Pictures for the choices (optional)")}</Text>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingTop: S.xs }}>{options.slice(0, 6).map((o, i) => <Pressable key={`${o}${i}`} onPress={() => { add(o); }} accessibilityRole="button" accessibilityLabel={(pics[o] ? $t('app.screens.SocialMore.pic_off', "Remove the picture of {c}") : $t('app.screens.SocialMore.pic_add', "Add a picture to {c}")).replace('{c}', o)} style={{ width: 76, alignItems: 'center' }}>
       <View style={{ width: 64, height: 64, borderRadius: R.md, overflow: 'hidden', backgroundColor: CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}>{pics[o] && near[o] ? <Image source={{ uri: near[o] }} style={{ width: 64, height: 64 }} /> : <Icon name={busy === o ? 'clock' : 'plus'} size={20} color={CC.teal} />}</View>
-      <Text style={ct.tiny} numberOfLines={1}>{o}</Text></Pressable>)}</ScrollView></View>;
+      <Text style={ct.tiny} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{o}</Text></Pressable>)}</ScrollView></View>;
 }
 export const PollPic = ({ url, label }: { url: string; label: string }) => <Image source={{ uri: abs(url) }} style={{ width: 52, height: 52, borderRadius: R.sm, backgroundColor: CC.line }} accessibilityLabel={label} />;

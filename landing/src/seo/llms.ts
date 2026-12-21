@@ -8,7 +8,7 @@ import { ANSWERS, questionsOf } from '../content/answers';
 import routes from '../content/routes.json';
 
 /** This file is made before the website asks the server: a part with a switch is never told as open to everyone. */
-const step = (f: { needs?: string }) => (f.needs ? ' Being switched on step by step: not everyone has it yet.' : '');
+const step = (f: { needs?: string }) => (f.needs ? ' Not on for everyone yet: not everyone has it yet.' : '');
 const u = (site: string, p: string) => (site ? site + p : p);
 
 export function llmsTxt(site: string): string {

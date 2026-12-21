@@ -104,3 +104,8 @@ def test_the_daily_count_waits_for_closed_days_and_ads_take_their_views(desk, db
 def test_the_seven_rights_are_separate(client, admin, desk, db):
     u = db.get(M.User, "u4"); u.role = "payout_approver"; db.commit(); h = login(client, "u4@demo.vibeloop.app")
     for p in ("rules", "budgets", "rates", f"people/{UID}", "events", f"month?month={OLD}", f"reports?from={OLD}-01&to={OLD}-02"): assert client.get("/admin/income/" + p, headers=h).status_code == 403, p
+
+
+def test_a_long_rate_id_is_not_found_not_a_crash(client, admin, desk, db):
+    r = client.post("/admin/income/rates/" + "x" * 60 + "/end", headers=admin, json={"reason": "ZAP long id check"})
+    assert r.status_code in (404, 422), r.status_code

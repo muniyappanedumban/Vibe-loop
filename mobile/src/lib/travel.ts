@@ -28,6 +28,7 @@ export function useTravelOn(key: string, side: Side): boolean {
   return open && ownOpen(mine, key, side);
 }
 
+export { kmBetween, dirLink } from './vibeDistance';
 export const mapLink = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 export const streetLink = (lat: number, lng: number) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
 export const far = (km?: number) => (km == null ? '' : km < 1 ? `${Math.max(10, Math.round(km * 100) * 10)} m` : `${km.toFixed(1)} km`);

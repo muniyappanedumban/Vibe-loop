@@ -13,7 +13,7 @@ export function PublicWebsite() {
   const load = useCallback(() => { api<Site>('/admin/site/settings').then(took).catch(e => setErr((e as Error).message)); }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<Site>, ok: string) => { setBusy(true); setMsg(null); try { took(await f()); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); setSure(false); } };
-  const put = (body: object, ok = 'Saved') => run(() => api<Site>('/admin/site/settings', { method: 'PUT', body }), ok);
+  const put = (body: object, ok = 'Saved successfully.') => run(() => api<Site>('/admin/site/settings', { method: 'PUT', body }), ok);
   if (err) return <Card title="Public website"><p className="small">{err}</p><button className="btn sm" onClick={load}>Try again</button></Card>;
   if (!s) return <p className="loading">Loading…</p>;
   return <div className="grid">

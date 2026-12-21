@@ -62,3 +62,46 @@ def test_off_means_not_there(shop):      # noqa: F811
     x = shop; r = ok(x.c.get(f"/shop/stores/{sid(x)}/products/{x.dal}/more", headers=x.seller)); assert not r["menu"] and not r["editions"] and item(x)["choices"] == []
     assert more(x, choices=[{"name": "Less spicy"}]).status_code == 404 and more(x, pieces=5).status_code == 404
     assert x.c.get(f"/shop/stores/{sid(x)}/products/{x.dal}/more", headers=x.buyer).status_code in (403, 404)
+
+def test_cake_words_go_to_the_order_and_leave_the_cart(x):      # vl6 19 Dec: café and bakery
+    with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    ln = ok(add(x, 1, cake={"write": "Happy birthday Asha", "eggless": True}))["parts"][0]["lines"][0]
+    assert ln["name"].endswith("(eggless, on the cake: Happy birthday Asha)")
+    o = buy(x)
+    with SessionLocal() as db:
+        n = db.scalar(select(S.ShopOrderLine).where(S.ShopOrderLine.part_id == o["parts"][0]["id"])); assert "on the cake: Happy birthday Asha" in n.name
+        assert not [k for k in db.scalar(select(S.ShopCart).where(S.ShopCart.user_id == db.get(S.ShopOrder, o["id"]).buyer_id)).ways if k.startswith("~")]
+
+def test_cake_wishes_off_by_default(x, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "shopCake", False)
+    with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; db.commit()
+    assert add(x, 1, cake={"write": "Hi"}).status_code == 403 and MR.cake_words({"write": "x" * 99}) == "on the cake: " + "x" * 99
+
+def test_flash_sale_price_countdown_and_last_piece(x):      # vl6 19 Dec
+    from app import shop_flash as F
+    for k in F.PARTS: BASE["features"][k] = True
+    try:
+        with SessionLocal() as db: db.get(S.ShopItem, x.dal).state = "live"; db.get(M.Product, x.dal).active = True; usual = db.get(M.Product, x.dal).price; db.commit()
+        url = f"/shop/stores/{sid(x)}/products/{x.dal}/flash"; now = M.now_ms()
+        assert x.c.put(url, headers=x.seller, json={"price": usual + 100, "until": now + 60_000, "pieces": 1}).status_code == 422
+        assert x.c.put(url, headers=x.seller, json={"price": usual - 100, "until": now + 9 * 86_400_000, "pieces": 1}).status_code == 422
+        ok(x.c.put(url, headers=x.seller, json={"price": usual - 100, "until": now + 60_000, "pieces": 1}))
+        p = item(x); assert p["flash"]["left"] == 1 and p["flash"]["until"] == now + 60_000 and p["price"] < usual
+        ok(add(x, 1)); buy(x)
+        assert item(x)["flash"] is None      # the last piece ended it
+        ok(x.c.put(url, headers=x.seller, json={})); assert ok(x.c.get(url, headers=x.seller))["sale"] == {}
+    finally:
+        for k in F.PARTS: BASE["features"][k] = False
+        with SessionLocal() as db: r = db.get(M.KV, (F.NS, x.dal)); db.delete(r) if r else None; db.commit()
+
+def test_store_stars_for_buyers(x, monkeypatch):      # vl6 19 Dec: seller ratings
+    monkeypatch.setitem(BASE["features"], "shopReviews", True)
+    with SessionLocal() as db: i = db.get(S.ShopItem, x.dal); i.state = "live"; i.stars_sum, i.stars_n = 9, 2; db.get(M.Product, x.dal).active = True; db.commit()
+    assert item(x)["store"]["stars"] == {"stars": 4.5, "count": 2}
+    monkeypatch.setitem(BASE["features"], "shopReviews", False); assert item(x)["store"]["stars"] is None
+
+
+def test_menu_sections_and_food_mark(x):
+    assert more(x, section="  Main   course ", veg="veg").status_code == 200
+    it = item(x); assert it["section"] == "Main course" and it["veg"] == "veg"
+    assert more(x, veg="meat").status_code == 422

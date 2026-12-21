@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen } from '../components/UI';
+import { TourSpot } from '../components/Tour';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { MOODS, cap, guessLine, tabsOf, week, words, type Care, type Food, type Guess, type Kept, type Mood } from '../lib/petCare';
@@ -22,12 +23,12 @@ export function PetCareEntry({ id, name }: { id: string; name: string }) {
   const nav = require('@react-navigation/native').useNavigation(); const [c, setC] = useState<Care | null>(null);
   useEffect(() => { call<Care>('GET', `/pets/care/${id}`).then(setC).catch(() => setC(null)); }, [id]);
   if (!c || !tabsOf(c.parts).length) return null;
-  return <Card style={{ marginTop: S.md }}><Row icon="heart" title={$t(K + 'entry', 'Feelings, health and food')} sub={name} onPress={() => nav.navigate('PetCare', { id })} /></Card>;
+  return <TourSpot id="pets.care"><Card style={{ marginTop: S.md }}><Row icon="heart" title={$t(K + 'entry', 'Feelings, health and food')} sub={name} onPress={() => nav.navigate('PetCare', { id })} /></Card></TourSpot>;
 }
 
 export function PetCare({ route, navigation }: any) {
   const id = route?.params?.id as string | undefined; const [c, setC] = useState<Care | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<'mood' | 'health' | 'food' | null>(null);
-  const load = () => { setErr(null); if (id) call<Care>('GET', `/pets/care/${id}`).then(setC).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); if (id) call<Care>('GET', `/pets/care/${id}`).then(setC).catch(e => setErr(e?.message ?? $t('app.screens.PetCare.fb1', 'Could not load'))); };
   useEffect(load, [id]);
   if (!id) return <Screen><Header title={$t(K + 'title', 'Pet care')} /><Text style={T.small}>{$t(K + 'open_first', 'Open a pet from Pet Corner.')}</Text></Screen>;
   const tabs = c ? tabsOf(c.parts) : []; const t = tab ?? tabs[0];
@@ -44,7 +45,7 @@ export function PetCare({ route, navigation }: any) {
 
 function Feelings({ c, onMoods }: { c: Care; onMoods: (m: Kept[]) => void }) {
   const [pick, setPick] = useState<Record<string, string>>({}); const [g, setG] = useState<Guess | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const w = week(c.moods, Date.now());
-  const go = async (f: () => Promise<void>) => { setBusy(true); setMsg(''); try { await f(); } catch (e: any) { setMsg(e?.message ?? 'That did not work. Try again.'); } finally { setBusy(false); } };
+  const go = async (f: () => Promise<void>) => { setBusy(true); setMsg(''); try { await f(); } catch (e: any) { setMsg(e?.message ?? $t('app.screens.PetCare.fb2', 'That did not work. Try again.')); } finally { setBusy(false); } };
   const keep = (mood: Mood) => go(async () => { onMoods((await call<{ moods: Kept[] }>('POST', `/pets/care/${c.id}/moods`, { mood })).moods); setG(null); setPick({}); setMsg($t(K + 'kept', 'Kept in the diary.')); });
   const clear = async () => { if (await confirm({ title: $t(K + 'clear_q', 'Delete the whole diary?'), message: $t(K + 'clear_s', 'This cannot be undone.'), ok: $t(K + 'delete', 'Delete'), destructive: true })) go(async () => { await call('DELETE', `/pets/care/${c.id}/moods`); onMoods([]); }); };
   return <>
@@ -66,7 +67,7 @@ function Feelings({ c, onMoods }: { c: Care; onMoods: (m: Kept[]) => void }) {
 
 function Health({ c, toMap }: { c: Care; toMap: () => void }) {
   const [on, setOn] = useState<string[]>([]); const [r, setR] = useState<{ level: string; say: string; note: string; checked?: Checked } | null>(null); const [err, setErr] = useState('');
-  const go = () => { setErr(''); call<{ level: string; say: string; note: string; checked?: Checked }>('POST', `/pets/care/${c.id}/health`, { signs: on }).then(setR).catch(e => setErr(e?.message ?? 'That did not work. Try again.')); };
+  const go = () => { setErr(''); call<{ level: string; say: string; note: string; checked?: Checked }>('POST', `/pets/care/${c.id}/health`, { signs: on }).then(setR).catch(e => setErr(e?.message ?? $t('app.screens.PetCare.fb3', 'That did not work. Try again.'))); };
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'signs', 'What do you notice?')}</Text><Text style={T.small}>{$t(K + 'signs_s', 'What you tick is used for this answer only and is not kept.')}</Text>
     <View style={wrap}>{c.signs.map(s => <Chip key={s.id} label={s.name} active={on.includes(s.id)} onPress={() => { setR(null); setOn(x => x.includes(s.id) ? x.filter(i => i !== s.id) : [...x, s.id]); }} />)}</View>
     <Btn style={{ marginTop: S.md }} title={$t(K + 'check', 'Check')} onPress={go} />
@@ -78,7 +79,7 @@ function Health({ c, toMap }: { c: Care; toMap: () => void }) {
 
 function Foods({ c, toMap }: { c: Care; toMap: () => void }) {
   const [d, setD] = useState<{ foods: Food[]; note: string; checked?: Checked } | null>(null); const [err, setErr] = useState<string | null>(null); const [q, setQ] = useState('');
-  const load = () => { setErr(null); call<{ foods: Food[]; note: string; checked?: Checked }>('GET', `/pets/food?species=${encodeURIComponent(c.species)}`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ foods: Food[]; note: string; checked?: Checked }>('GET', `/pets/food?species=${encodeURIComponent(c.species)}`).then(setD).catch(e => setErr(e?.message ?? $t('app.screens.PetCare.fb4', 'Could not load'))); };
   useEffect(load, [c.species]); const list = (d?.foods ?? []).filter(f => f.name.toLowerCase().includes(q.trim().toLowerCase()));
   return <><LoadState loading={!d && !err} err={err} onRetry={load} />{d ? <Card style={gap}>
     <Field label={$t(K + 'search_food', 'Search a food')} value={q} onChangeText={setQ} />

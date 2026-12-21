@@ -1,6 +1,7 @@
 // Touch first (simple LoopVib): the photo with its text and stickers, worked with the fingers. Drag moves, two fingers resize and turn, a tap picks
 // (a second tap on a text edits it), dropping on the bin deletes, two fingers tapped undo. Every one of these also has a button (TouchBar, Undo).
 // One gesture is one undo step: while the finger is down only this component draws, and the list changes when it lifts.
+import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import { useFirstTime } from '../lib/firstTime';
 import { t as $t } from '../lib/config';
@@ -105,6 +106,6 @@ export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEdi
         <Btn small kind="ghost" icon="trash" title={$t(K + 'delete', 'Delete')} onPress={() => { setEditing(false); setAt(-1); onChange(list.filter((_, i) => i !== at)); }} />
       </> : null}
     </View>
-    {tip ? <Text style={{ fontSize: 12, color: C.inkSoft }}>{$t(K + 'tip', 'Drag to move. Two fingers make it bigger or turn it.')}</Text> : null}
+    {tip ? <Text style={{ fontSize: vfs(12), color: C.inkSoft }}>{$t(K + 'tip', 'Drag to move. Two fingers make it bigger or turn it.')}</Text> : null}
   </View>;
 }

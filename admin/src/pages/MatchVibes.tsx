@@ -19,7 +19,7 @@ export function MatchVibesPage() {
   const save = async () => {
     if (items.some(m => m.home.trim().length < 2 || m.away.trim().length < 2 || !m.startAt)) return setMsg('Each match needs two teams and a start time');
     setBusy(true); setMsg(null);
-    try { await api('/admin/match-vibes', { method: 'PUT', body: { items: items.map(({ state: _s, ...m }) => m) } }); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
+    try { await api('/admin/match-vibes', { method: 'PUT', body: { items: items.map(({ state: _s, ...m }) => m) } }); setMsg('Saved successfully.'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
   const keepOut = async () => {
     try { await api(`/admin/match-vibes/${ban.id}/ban`, { method: 'POST', body: { userId: ban.user.trim(), on: true } }); setMsg('Kept out of that room'); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); }

@@ -28,7 +28,11 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
+NOBODY = {"accountLife", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead", "taglines", "smsTrack", "zoneHeat", "liftPriority",   # smsTrack: staff desk and MSG91 reports, no person (vibeloop6)
+              # taglines: the public website lines (vibeloop7)
+         
+          "dispatchPlus",      # staff: the dispatch desk is on or off as a whole; each driver's own switch is asked by name (shop_dispatch.py)      # staff: what RAJI sees coming, from totals (raji_ahead.py)
+          "joinEditions",      # the fee of a creator or brand level (special_accounts.py): asked for the whole, the person through pay_edition_fee
           "rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
           "brandDesk",     # staff: one section for every brand (brand_desk.py)
           "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
@@ -40,6 +44,7 @@ NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_ac
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
           "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
           "rootedWarning",      # staff: the pinning page says if the warning is on (app_packages.py); no person in it
+          "shopCartRemind",      # the shop's clock reminds once about a waiting cart; the person's own yes is shop_me.wants (OPT_IN)
           "shopReviewAsk",      # the shop's clock asks once for a review; the person's own "don't ask me" is shop_me.wants
           "makeSend",      # staff's own form and the clock that sends (make_send.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
@@ -53,7 +58,7 @@ NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_ac
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
     "publicSite.business", "featureRulesBusiness", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
-    "joinAlerts", "nearCopies", "sameVideo", "qualifiedViews", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
+    "joinAlerts", "nearCopies", "sameVideo", "qualifiedViews", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk", "riskCases", "devDocs", "approvalFlows", "rulePrecedence", "configPropagation",
     # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
     "adCoupons", "adminFindById", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
@@ -71,7 +76,7 @@ NOBODY = {"joinEditions",      # the fee of a creator or brand level (special_ac
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
     "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms",
     # R192 vibeloop10: RAJI desk/studio and the lawful-request desk are admin- or platform-scoped; the matched-audience serve hook is asked with no person
-    "lawfulRequestDesk", "rjiAdmin", "rjiMatchedAudience", "rjiStudio", "rjiVision"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
+    "lawfulRequestDesk", "rajiAhead", "rjiAdmin", "rjiMatchedAudience", "rjiStudio", "rjiVision"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]

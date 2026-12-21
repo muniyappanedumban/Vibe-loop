@@ -1,5 +1,6 @@
 // Safety centre (CAT10K M043.A10) — one place for the safety tools that already exist, plus the account recovery guide
 // (M043.A07) and plain safety tips (M043.A06). Every row opens a real screen; rows switched off in the catalogue hide.
+import { TourSpot } from '../components/Tour';
 import React from 'react';
 import { Text } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function SafetyCentre({ navigation }: any) {
     <Screen>
       <Header title="Safety centre" sub="Tools to stay in control of who reaches you" />
       <Card>
-        {help ? <Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /> : null}
+        {help ? <TourSpot id="safety.help"><Row icon="live" tint={C.danger} title={$t('app.HelpNow.title', 'Help in danger')} onPress={go('HelpNow')} /></TourSpot> : null}
         <Row icon="shield" title="Security centre" sub="Sign-ins, devices, two-factor" onPress={go('SecurityCenter')} />
         <Row icon="lock" title="Privacy" sub="Who can see and contact you" onPress={go('Settings', { section: 'privacy' })} />
         <Row icon="users" title="Blocked people" sub="People who can't reach you in Hush" onPress={go('HushBlocked')} />

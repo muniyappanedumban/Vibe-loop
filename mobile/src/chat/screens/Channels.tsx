@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -13,6 +14,7 @@ import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRo
 import { call } from '../../lib/api';
 import { useConfig, useFeature } from '../../lib/config';
 import { VLEmoji } from '../../components/VLEmoji';
+import { ChannelThread, ThreadsToggle } from '../ChannelThread';
 
 type Channel = { id: string; name: string; about: string; public: boolean; subscribers: number; posts: number; lastPostAt: number | null;
   owner: { id: string; handle: string; name: string } | null; mine: boolean; subscribed: boolean; muted: boolean; suspended: boolean };
@@ -31,7 +33,7 @@ function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: R
     <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' · private'}</Text>
+        <Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.name}{c.public ? '' : ' · private'}</Text>
         <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
@@ -47,14 +49,14 @@ export function Channels({ navigation }: any) {
   const { toast, show } = useCToast(); const moCh = useMotion('hush.channels');
   const load = useCallback(async () => {
     try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? 'Could not load channels'); }
+    catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_load_channels', 'Could not load channels')); }
   }, [q]);
   useEffect(() => { if (on) { const t = setTimeout(load, 300); return () => clearTimeout(t); } }, [load, on]);
   useEffect(() => navigation.addListener?.('focus', () => on && load()), [navigation, load, on]);
   if (!on) return <Off />;
   const create = async () => {
     try { const c = await call<Channel>('POST', '/channels', { name: name.trim(), about: about.trim(), public: pub }); setCreating(false); setName(''); setAbout(''); show(`Created ${c.name}`); navigation.navigate('Channel', { id: c.id }); }
-    catch (e: any) { show(e?.message ?? 'Could not create', true); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.could_not_create', 'Could not create'), true); }
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -76,7 +78,7 @@ export function Channels({ navigation }: any) {
       <CInput placeholder={$t("app.chat.screens.Channels.search_channels", "Search channels")} value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />
       {found.filter(c => !c.subscribed).map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })}
-        right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? 'Failed', true); } }} />} />)}
+        right={<CBtn small title={$t("app.chat.screens.Channels.subscribe", "Subscribe")} onPress={async () => { try { await call('POST', `/channels/${c.id}/subscribe`); show(`Subscribed to ${c.name}`); load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } }} />} />)}
       {mine && !found.filter(c => !c.subscribed).length ? <Text style={ct.small}>{q.trim() ? 'No channels match.' : 'Nothing new to discover yet.'}</Text> : null}
     </CScreen>{toast}</View>
   );
@@ -92,24 +94,24 @@ export function Channel({ navigation, route }: any) {
       const ch = await call<Channel>('GET', `/channels/${id}`); setC(ch);
       if (ch.public || ch.subscribed || ch.mine) { const r = await call<any>('GET', `/channels/${id}/posts`); setPosts(r.items); setNext(r.next); } else setPosts([]);
       setErr(null);
-    } catch (e: any) { setErr(e?.message ?? 'Could not open the channel'); }
+    } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Channels.could_not_open_the_channel', 'Could not open the channel')); }
   }, [id]);
   usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) load(); }, [load, on, id]);
   if (!on) return <Off />;
-  const act = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); await load(); } catch (e: any) { show(e?.message ?? 'Failed', true); } };
+  const act = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); await load(); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); } };
   const react = async (p: CPost, emoji: string) => {
     try { const r = await call<CPost>('POST', `/channels/${id}/posts/${p.id}/react`, { emoji: p.myReaction === emoji ? null : emoji }); setPosts(xs => xs.map(x => x.id === p.id ? r : x)); }
-    catch (e: any) { show(e?.message ?? 'Failed', true); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.failed', 'Failed'), true); }
   };
   const post = async () => {
     setBusy(true);
-    try { const p = await call<CPost>('POST', `/channels/${id}/posts`, { text: text.trim() }); setPosts(xs => [p, ...xs]); setText(''); show('Posted to subscribers'); }
-    catch (e: any) { show(e?.message ?? 'Could not post', true); } finally { setBusy(false); }
+    try { const p = await call<CPost>('POST', `/channels/${id}/posts`, { text: text.trim() }); setPosts(xs => [p, ...xs]); setText(''); show($t('app.chat.screens.Channels.posted_to_subscribers', 'Posted to subscribers')); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.Channels.could_not_post', 'Could not post'), true); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={c?.name ?? 'Channel'} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
+      <CHeader title={c?.name ?? $t('app.chat.screens.Channels.channel', 'Channel')} sub={c ? `${c.owner?.handle ?? ''} · ${c.subscribers} subscriber${c.subscribers === 1 ? '' : 's'}${c.public ? '' : ' · private'}` : undefined} />
       {err ? <Text style={{ color: '#C2334A' }}>{err}</Text> : null}
       {!c && !err ? <ActivityIndicator color={CC.teal} /> : null}
       {c ? <>
@@ -128,17 +130,19 @@ export function Channel({ navigation, route }: any) {
           </CCard>
         ) : null}
         {!c.public && !c.subscribed && !c.mine ? <Text style={ct.small}>{$t("app.chat.screens.Channels.subscribe_to_read_this_private_channel", "Subscribe to read this private channel.")}</Text> : null}
+        <ThreadsToggle cid={id} mine={!!c.mine} />
         {posts.map(p => (
           <CCard key={p.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 22 }}>{p.text}</Text>
+            <Text style={{ color: CC.ink, fontSize: vfs(15), lineHeight: 22 }}>{p.text}</Text>
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} tint={CC.tealSoft} edge={CC.teal} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
                 {p.reactions[k] ? <Text style={ct.small}>{p.reactions[k]}</Text> : null}</View>)
               : EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
-              {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: 6 }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
+              {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: vsp(6) }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
             </View>
+            <ChannelThread cid={id} pid={p.id} owner={!!c.mine} />
           </CCard>
         ))}
         {c && !posts.length && (c.public || c.subscribed || c.mine) ? <Text style={ct.small}>{$t("app.chat.screens.Channels.no_updates_yet", "No updates yet.")}</Text> : null}

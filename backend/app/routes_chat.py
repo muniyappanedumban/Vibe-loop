@@ -214,6 +214,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     lt = None
     if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
         last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.id.not_in(gone), live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
+    if last and last.at < int(st.get("clearedAt") or 0): last = None      # "Clear chat": the list shows no older line either
     if last and c.group:
         from .chat_story_extras import since
         if last.at < since(db, c, me.id): last = None      # groupHistory: from before this member joined
@@ -370,11 +371,19 @@ def my_lists(u: M.User) -> list[dict]: return [x for x in (u.settings or {}).get
 
 class ListIn(BaseModel): name: str = Field(min_length=1, max_length=24)
 
+# Part 15 chatFolders (owner 19 Dec): your own lists already shipped, so their switch chatLists starts ON (admin and each person can turn it off).
+from .config_resolver import BASE as _B; from .feature_registry import META as _M
+_B["features"].setdefault("chatLists", True); _M["chatLists"] = ("hush", "vibeloop3", "normal", [])
+def _lists_on(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if not feature(db, u, "chatLists"): raise HTTPException(403, "Chat lists are switched off")
+
 @router.get("/me/chat-lists")
-def get_lists(u: M.User = Depends(current_user)): return {"lists": my_lists(u), "max": 10}
+def get_lists(u: M.User = Depends(current_user), db: Session = Depends(get_db)): _lists_on(db, u); return {"lists": my_lists(u), "max": 10}
 
 @router.post("/me/chat-lists")
 def add_list(b: ListIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _lists_on(db, u)
     from .private_account import fresh_settings; fresh_settings(db, u)
     ls = my_lists(u); name = " ".join(b.name.split())
     if len(ls) >= 10: raise HTTPException(400, "Up to 10 lists")
@@ -384,6 +393,7 @@ def add_list(b: ListIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.delete("/me/chat-lists/{lid}")
 def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _lists_on(db, u)
     from .private_account import fresh_settings; fresh_settings(db, u)
     ls = [x for x in my_lists(u) if x["id"] != lid]; st = dict(u.settings or {}); st["chatLists"] = ls; u.settings = st
     for c in my_convs(db, u):  # chats in that list go back to no list
@@ -465,6 +475,7 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
+    from .secret_chat import delivered; delivered(db, c, u, msgs, peek)      # secret chat: handed to the phone, gone from the server
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}

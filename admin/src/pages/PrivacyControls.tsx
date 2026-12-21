@@ -74,9 +74,9 @@ export function PrivacyControls() {
       </Card>
       <Card title="Chat privacy mode: how long people may choose">
         <div className="row">
-          <label>Shortest <select aria-label="Shortest" value={lo} disabled={busy} onChange={e => save(set(base, 'limits.fadeMinSec', Number(e.target.value)), 'Shortest time saved')}>
+          <label>Shortest <select aria-label="Shortest" value={lo} disabled={busy} onChange={e => save(set(base, 'limits.fadeMinSec', Number(e.target.value)), 'Saved successfully.')}>
             {OPTIONS.filter(o => o <= hi).map(o => <option key={o} value={o}>{LABEL[o]}</option>)}</select></label>
-          <label>Longest <select aria-label="Longest" value={hi} disabled={busy} onChange={e => save(set(base, 'limits.fadeMaxSec', Number(e.target.value)), 'Longest time saved')}>
+          <label>Longest <select aria-label="Longest" value={hi} disabled={busy} onChange={e => save(set(base, 'limits.fadeMaxSec', Number(e.target.value)), 'Saved successfully.')}>
             {OPTIONS.filter(o => o >= lo).map(o => <option key={o} value={o}>{LABEL[o]}</option>)}</select></label>
         </div>
         <p className="muted small">Messages are removed from LoopVib after the chosen time, except in a chat under a hold (below).</p>

@@ -1,5 +1,6 @@
 // LoopVib's own buttons on a full-screen video (owner, 15 Dec: Android's own bar looked like an outside player). One set for every page that plays one video:
 // play, 10 seconds back and forward, the bar, mute, speed. Slide up or down on the left for a darker or brighter picture, on the right for the volume.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -49,11 +50,12 @@ export const Pill = ({ label, say, on, onPress }: { label: string; say?: string;
 export function VideoControls({ player, trim = null, bottom = 12, speeds = true, speed: first = 1, inline }: { inline?: boolean; player: any; trim?: Trim | null; bottom?: number; speeds?: boolean; speed?: number }) {
   const read = <T,>(f: () => T, d: T): T => { try { return f() ?? d; } catch { return d; } };
   const [t, setT] = useState(0); const [playing, setPlaying] = useState(read(() => player.playing, false)); const [muted, setMuted] = useState(read(() => player.muted, false)); const [speed, setSpeed] = useState(first);
-  const [shown, setShown] = useState(true); const [shade, setShade] = useState(0); const [vol, setVol] = useState(1); const at = useRef(0);
+  const [shown, setShown] = useState(true); const [shade, setShade] = useState(0); const [vol, setVol] = useState(1); const at = useRef(0); const seen = useRef(true);
+  useEffect(() => { seen.current = shown || !!inline; if (seen.current) setT(at.current); }, [shown, inline]);
   useEffect(() => {
     try { player.timeUpdateEventInterval = 0.5; } catch {} const subs: any[] = [];
     const on = (ev: string, f: (e: any) => void) => { try { subs.push(player.addListener(ev, f)); } catch {} };
-    on('timeUpdate', e => { at.current = e.currentTime; setT(e.currentTime); }); on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e)));
+    on('timeUpdate', e => { at.current = e.currentTime; if (seen.current) setT(e.currentTime); });   // hidden bar: no redraw every half second (the screen can rest; vl2 2005 'never idle') on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e)));
     return () => subs.forEach(x => { try { x?.remove(); } catch {} });
   }, [player]);
   useEffect(() => { if (!shown || !playing) return; const h = setTimeout(() => setShown(false), HIDE_MS); return () => clearTimeout(h); }, [shown, playing, muted, speed, Math.floor(vol * 10)]);
@@ -81,8 +83,8 @@ function Fade({ children }: { children: React.ReactNode }) {
   return <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: v }]}>{children}</Animated.View>;
 }
 const st = liveSheet(() => StyleSheet.create({
-  say: { position: 'absolute', top: '24%', alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14, backgroundColor: 'rgba(10,18,48,0.75)' },
+  say: { position: 'absolute', top: '24%', alignSelf: 'center', paddingHorizontal: vsp(16), paddingVertical: vsp(10), borderRadius: 14, backgroundColor: 'rgba(10,18,48,0.75)' },
   mid: { position: 'absolute', left: 0, right: 0, top: '42%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 22 },
-  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingTop: 6, gap: 8, backgroundColor: 'rgba(10,18,48,0.6)' },
-  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: vsp(12), paddingTop: vsp(6), gap: 8, backgroundColor: 'rgba(10,18,48,0.6)' },
+  pill: { minHeight: 44, paddingHorizontal: vsp(16), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
 }));

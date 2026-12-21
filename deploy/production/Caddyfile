@@ -20,7 +20,16 @@
 	reverse_proxy api:8000
 }
 
-{$ADMIN_HOST} {$ADMIN_HOST_NEW} {
+{$ADMIN_HOST} {$ADMIN_HOST_NEW} {$ADS_HOST_NEW} {$ADS_HOST_WWW} {
+	# LoopVib domains (21 Dec): the Ads Manager also has its own address (ADS_HOST_NEW, e.g. loopvib.shop). There only /ads/ is served:
+	# every other page, and its www name (ADS_HOST_WWW), goes to https://ADS_HOST_NEW/ads/... The admin console never shows there.
+	@adswww expression `"{$ADS_HOST_NEW}" != "" && "{$ADS_HOST_WWW}" != "" && {http.request.host} == "{$ADS_HOST_WWW}"`
+	redir @adswww https://{$ADS_HOST_NEW}{uri} 301
+	@adsonly {
+		expression `"{$ADS_HOST_NEW}" != "" && {http.request.host} == "{$ADS_HOST_NEW}"`
+		not path /ads/*
+	}
+	redir @adsonly https://{$ADS_HOST_NEW}/ads/ 302
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
 	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
@@ -81,7 +90,10 @@
 }
 
 # Public website (landing/), indexable in production.
-{$WEB_HOST} {$WEB_HOST_NEW} {
+{$WEB_HOST} {$WEB_HOST_NEW} {$WEB_HOST_WWW} {
+	# LoopVib domains (21 Dec): the www name of the new website (WEB_HOST_WWW, e.g. www.loopvib.com) goes to WEB_HOST_NEW (301).
+	@wwwname expression `"{$WEB_HOST_WWW}" != "" && "{$WEB_HOST_NEW}" != "" && {http.request.host} == "{$WEB_HOST_WWW}"`
+	redir @wwwname https://{$WEB_HOST_NEW}{uri} 301
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# LoopVib rename: OLD_PAGES_REDIRECT=on sends page views on the old address to the new one (302, so it can be undone). Off until the
 	# new address answers. Never the API host, /api/ calls or /.well-known/ files: installed apps and payment callbacks keep the old address.
@@ -98,6 +110,14 @@
 	forward_auth @site api:8000 {
 		uri /web-properties/gate?prop=landing
 		header_up -Authorization
+	}
+	# The Android app file and app.json (version, size, checksum), put there by hand: deploy/production/get on the host. The page is /download.
+	handle_path /get/* {
+		root * /srv/get
+		header Cache-Control "public, max-age=300"
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		file_server
 	}
 	reverse_proxy web:8080
 }

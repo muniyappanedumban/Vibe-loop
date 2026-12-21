@@ -7,9 +7,10 @@ const ROWS = Object.fromEntries(JSON.parse(at('lib/motionCatalogue.json')).map((
 test('the Flick sheet rows: own Flicks have no interest, remix or report rows; remix and template follow their switches', async () => {
   const src = at('components/FlickMore.tsx');
   const fn = sheetRows;
-  assert.deepEqual(fn({ video: true, duetOk: true, templateOn: true, mine: false }), ['why', 'interested', 'not', 'remix', 'template', 'speed', 'report']);
-  assert.deepEqual(fn({ video: true, duetOk: false, templateOn: false, mine: false }), ['why', 'interested', 'not', 'speed', 'report']);
-  assert.deepEqual(fn({ video: true, duetOk: true, templateOn: true, mine: true }), ['why', 'template', 'speed']);
+  assert.deepEqual(fn({ video: true, duetOk: false, templateOn: false, mine: true, rajiOn: true, hasSound: true }), ['info', 'raji', 'audio', 'why', 'speed']);   // round D: about this video
+  assert.deepEqual(fn({ video: true, duetOk: true, templateOn: true, mine: false }), ['info', 'why', 'interested', 'not', 'remix', 'template', 'speed', 'report']);
+  assert.deepEqual(fn({ video: true, duetOk: false, templateOn: false, mine: false }), ['info', 'why', 'interested', 'not', 'speed', 'report']);
+  assert.deepEqual(fn({ video: true, duetOk: true, templateOn: true, mine: true }), ['info', 'why', 'template', 'speed']);
   assert.match(src, /if \(!on\) return null;/); assert.match(src, /useSwitch\('flicksMoreSheet'\)/);
   assert.ok(src.indexOf('if (!on) return null;') > src.lastIndexOf('useFlickRate(x =>'), 'no hook after the early return');
   assert.match(src, /'\/posts\/\$\{p\.id\}\/not-interested'|`\/posts\/\$\{p\.id\}\/not-interested`/); assert.match(src, /`\/posts\/\$\{p\.id\}\/template`/); assert.match(src, /'\/me\/content-prefs'/);
@@ -35,5 +36,5 @@ test('Use as template hands the whole preset to the composer', () => {
 test('R187: Save shows in the Flick sheet only while both download switches are on', async () => {
   const { sheetRows } = await import('../src/lib/flickSheet');
   assert.ok(!sheetRows({ video: true, duetOk: false, templateOn: false, mine: false }).includes('save'));
-  assert.deepEqual(sheetRows({ video: true, duetOk: false, templateOn: false, mine: true, saveOn: true }), ['why', 'save', 'speed']);
+  assert.deepEqual(sheetRows({ video: true, duetOk: false, templateOn: false, mine: true, saveOn: true }), ['info', 'why', 'save', 'speed']);
 });

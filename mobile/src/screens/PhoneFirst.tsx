@@ -1,10 +1,12 @@
 // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up open on the mobile number. One question a step:
 // number → SMS code → date of birth → name → (e-mail, while the admin keeps access.emailRequiredAtSignup ON) → the @ID last → "@ID is yours" → Home.
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
+import { vfs } from '../theme/tokens';
 import { SignInPromo } from '../components/SignInPromo';
 import React, { useEffect, useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -15,6 +17,7 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI';
 import { t as $t, useConfig } from '../lib/config';
 import { birthProblem, maskBirth, toIsoBirth, tooYoung } from '../lib/birthDate';
+import { call } from '../lib/api';
 import { phoneFirstStart, phoneFirstVerify, registerPhoneFirst, verifySignup, resendSignupCode } from '../lib/sync';
 import { goHomeAfterLogin } from '../lib/afterLogin';
 import { HandlePicker, HandleState, bareHandle, handleFormOk } from '../components/HandlePicker';
@@ -42,7 +45,9 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   // an error is also written under the field: the toast can sit behind the keyboard (vibeloop9, iOS)
   const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
   useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
-  const inFlight = useRef(false); const codeRef = useRef<any>(null); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
+  const inFlight = useRef(false); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
+  const [shutLine, setShutLine] = useState('');      // 20 Dec: the same line for every number when sign-ups are shut (switch smsTrack; off = 404 = nothing shown)
+  useEffect(() => { call<{ open: boolean }>('GET', '/auth/signups').then(r => setShutLine(r.open ? '' : $t('app.screens.PhoneFirst.signups_shut', 'New sign-ups are closed right now. Only existing accounts get a code.'))).catch(() => {}); }, []);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
   const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
@@ -98,17 +103,17 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const field = [st.input, { backgroundColor: c.surface2, color: c.ink, borderColor: focus ? c.accent : c.line, borderWidth: focus ? 2 : 1 }];
   const fp = { onFocus: () => setFocus(true), onBlur: () => setFocus(false), placeholderTextColor: c.inkSoft, keyboardAppearance: (sky && sky.mode !== 'light' ? 'dark' : 'light') as 'dark' | 'light', autoFocus: true };
   const boxes = (val: string, on: (v: string) => void) => (<>
-    <Pressable onPress={() => codeRef.current?.focus()} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')} style={st.boxes}>
+    <CodeEntry key={step} boxes={st.boxes} value={val} onChangeText={on} {...fp} autoFocus={false} accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')}>
       {[0, 1, 2, 3, 4, 5].map(i => { const here = val.length === i && focus; return (
         <View key={i} style={[st.box, { backgroundColor: c.surface2, borderColor: here || val[i] ? c.accent : c.line, borderWidth: here ? 2 : 1, transform: [{ translateY: here ? -3 : 0 }] }]}>
           {val[i] ? <Fx on={rise} kind="pop" trigger={val[i]}><Text style={[st.boxT, { color: c.ink }]}>{val[i]}</Text></Fx> : null}</View>); })}
-    </Pressable>
-    <TextInput ref={codeRef} value={val} onChangeText={on} {...fp} keyboardType="number-pad" maxLength={6} autoComplete="one-time-code" textContentType="oneTimeCode" caretHidden style={st.hidden} accessibilityLabel={$t('app.screens.PhoneFirst.code_label', '6-digit code')} />
+    </CodeEntry>
     {sent?.demoCode ? <View style={[st.demo, { backgroundColor: c.surface2, borderColor: c.line }]}><Icon name="flag" size={16} color={c.inkSoft} />
       <Text style={[st.small, { color: c.inkSoft, flex: 1 }]}>{$t('app.screens.PhoneFirst.demo', 'Demo mode. Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{sent.demoCode}</Text></Text>
       <Pressable onPress={() => on(sent.demoCode!)} accessibilityRole="button" style={[st.use, { borderColor: c.accent }]}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.use', 'Use')}</Text></Pressable></View> : null}
     <Pressable onPress={resend} disabled={wait > 0 || busy} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: wait > 0 ? c.inkSoft : c.accent, fontWeight: '700' }]}>
       {wait > 0 ? `${$t('app.screens.PhoneFirst.resend_in', 'Resend in')} 0:${String(wait).padStart(2, '0')}` : $t('app.screens.PhoneFirst.resend', 'Send a new code')}</Text></Pressable>
+    {step === 'code' && sent && wait <= 0 ? <Text style={[st.small, { color: c.inkSoft }]} accessibilityLiveRegion="polite">{$t('app.screens.PhoneFirst.not_arrived', "Didn't get it? Try again, or use email.")}</Text> : null}
   </>);
   return (
     <KeyboardAvoidingView style={[st.fill, { backgroundColor: c.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -149,6 +154,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}
+        {step === 'phone' && shutLine ? <Text style={[st.small, { color: c.inkSoft }]} accessibilityLiveRegion="polite">{shutLine}</Text> : null}
         {step === 'phone' ? <Pressable onPress={() => navigation.replace('SignIn', { other: true })} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.other', 'Use email, @ID or a passkey instead')}</Text></Pressable> : null}
         {step === 'phone' ? <SignInPromo /> : null}
         </View>
@@ -166,21 +172,20 @@ const st = liveSheet(() => StyleSheet.create({
   backB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dots: { flex: 1, flexDirection: 'row', gap: 5 },
   dot: { height: 4, borderRadius: 4 },
-  h1: { fontSize: 28, lineHeight: 36, fontWeight: '800' },
-  sub: { fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 13, lineHeight: 18 },
-  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, fontSize: 18, fontWeight: '600' },
-  inputT: { fontSize: 18, fontWeight: '700' },
+  h1: { fontSize: vfs(28), lineHeight: 36, fontWeight: '800' },
+  sub: { fontSize: vfs(15), lineHeight: 22 },
+  small: { fontSize: vfs(13), lineHeight: 18 },
+  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, fontSize: vfs(18), fontWeight: '600' },
+  inputT: { fontSize: vfs(18), fontWeight: '700' },
   phoneRow: { flexDirection: 'row', gap: S.sm },
   cc: { minHeight: 52, paddingHorizontal: S.md, borderRadius: R.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   boxes: { flexDirection: 'row', gap: S.sm },
   box: { flex: 1, height: 56, borderRadius: R.md, alignItems: 'center', justifyContent: 'center' },
-  boxT: { fontSize: 22, fontWeight: '800' },
-  hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
+  boxT: { fontSize: vfs(22), fontWeight: '800' },
   demo: { flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md, borderRadius: R.md, borderWidth: 1 },
   use: { borderWidth: 1, borderRadius: 999, paddingHorizontal: S.md, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   link: { alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   cta: { minHeight: 54, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  ctaT: { fontSize: 16, fontWeight: '800' },
+  ctaT: { fontSize: vfs(16), fontWeight: '800' },
   tick: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm },
 }));

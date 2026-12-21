@@ -1,4 +1,5 @@
 // All kinds of business in one list (all_business.py; businessList, OFF): by district, PIN code or distance, "this is mine", taking a listing away, my lists.
+import { vsp } from '../theme/tokens';
 import * as Location from 'expo-location';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -42,12 +43,12 @@ export function AllBusiness({ navigation }: any) {
       <District pick={(id, name) => { setPlace(name); setPin(''); setHere(null); setAt(`district=${e(id)}`); }} /></Card>
     {at ? <><View style={gap}><Field placeholder={$t(K + 'find', 'Search by name')} value={q} onChangeText={setQ} maxLength={60} returnKeyType="search" /></View>
       <View style={wrap}><Chip label={$t(K + 'open', 'Open now')} active={now} onPress={() => setNow(!now)} /><Chip label={$t(K + 'all', 'All')} active={!kind} onPress={() => setKind('')} />{(d?.kinds ?? []).map(k => <Chip key={k.key} label={k.name} active={kind === k.key} onPress={() => setKind(k.key)} />)}</View>
-      {err || !d ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : !d.items.length ? <LoadState empty={now ? $t(K + 'none_open', 'Nothing here tells us that it is open now. Many places don’t say their hours.') : $t(K + 'none', 'We know no business here. The open map can be missing some.')} /> : <Card style={{ paddingVertical: 4, marginTop: S.md }}>
+      {err || !d ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : !d.items.length ? <LoadState empty={now ? $t(K + 'none_open', 'Nothing here tells us that it is open now. Many places don’t say their hours.') : $t(K + 'none', 'We know no business here. The open map can be missing some.')} /> : <Card style={{ paddingVertical: vsp(4), marginTop: S.md }}>
         {d.items.map(i => <Row key={`${i.type}:${i.id}`} title={i.name} sub={[i.what, i.where, i.km !== null ? distance(i.km) : '', i.claimed ? '' : $t(K + 'not_claimed', 'Not claimed')].filter(Boolean).join(' · ')} onPress={() => setOpen(i)} />)}</Card>}
       {d?.next ? <Btn kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={() => load(d.next!)} /> : null}{d ? <Text style={[T.small, gap]}>{d.note}</Text> : null}{d?.tell && here ? <AddPlace side="glow" kinds={d.add ?? []} at={here} where={$t(K + 'add_here', 'Stand at the place, press “Near me”, then fill this in. Our team looks at it first.')} /> : null}</> : null}
     {saved.d?.items.length ? <><Text style={head()}>{$t(K + 'lists', 'My lists')}</Text>{saved.d.items.map(l => <Card key={l.id} style={{ marginBottom: S.sm }}><Text style={T.h3}>{l.name}</Text><Text style={T.small}>{l.items.map(x => x.name).join(', ') || $t(K + 'empty', 'Nothing in it yet')}</Text>
       <Btn small kind="ghost" title={$t(K + 'drop', 'Delete list')} onPress={async () => { if (await confirm({ title: $t(K + 'drop_ask', 'Delete this list?'), destructive: true })) { try { saved.put(await call('DELETE', `/business-lists/${e(l.id)}`)); } catch (x) { show(failed(x), 'err'); } } }} /></Card>)}</> : null}
-    {asked.d?.items.length ? <><Text style={head()}>{$t(K + 'asked', 'What you asked us')}</Text><Card style={{ paddingVertical: 4 }}>{asked.d.items.map(x => <Row key={x.what + x.id} title={x.name} sub={[x.what === 'mine' ? $t(K + 'mine', 'This is my business') : $t(K + 'away', 'Take it away'), x.state === 'new' ? $t(K + 'wait', 'We are looking at it') : x.answer].filter(Boolean).join(' · ')} />)}</Card></> : null}
+    {asked.d?.items.length ? <><Text style={head()}>{$t(K + 'asked', 'What you asked us')}</Text><Card style={{ paddingVertical: vsp(4) }}>{asked.d.items.map(x => <Row key={x.what + x.id} title={x.name} sub={[x.what === 'mine' ? $t(K + 'mine', 'This is my business') : $t(K + 'away', 'Take it away'), x.state === 'new' ? $t(K + 'wait', 'We are looking at it') : x.answer].filter(Boolean).join(' · ')} />)}</Card></> : null}
   </Screen>
     {open ? <One i={open} page={d} lists={saved.d?.items ?? []} close={() => setOpen(null)} go={go} map={() => { const i = open; setOpen(null); navigation.navigate('CityMap', { side: 'glow', lat: i.lat, lng: i.lng, zoom: 16 }); }} kept={r => saved.put(r)} done={r => { asked.put(r); setOpen(null); show($t(K + 'sent', 'Sent. A person looks at it and you get an answer.')); }} /> : null}{toast}</View>;
 }
@@ -55,7 +56,7 @@ export function AllBusiness({ navigation }: any) {
 /** Comes up from below; a touch beside it closes it. */
 function Sheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return <MoModal visible transparent animationType="slide" onRequestClose={onClose}><Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} accessibilityLabel={$t(K + 'close', 'Close')} />
-    <View style={{ maxHeight: '80%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, paddingBottom: 34 }}>{children}</ScrollView></View></MoModal>;
+    <View style={{ maxHeight: '80%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: vsp(20), paddingBottom: vsp(34) }}>{children}</ScrollView></View></MoModal>;
 }
 
 /** One listing: where it comes from, and what can be done with it. */

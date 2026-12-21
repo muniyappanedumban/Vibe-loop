@@ -49,3 +49,9 @@ test('a link to another website shows only while the server lists that website a
   EQ(siteOpen([{ key: 'landing' }, { key: 'adsPortal', url: 'https://x.in/ads/' }], 'adsPortal'), true);
   for (const none of [[{ key: 'landing' }], [], null, {}, 'x']) EQ(siteOpen(none, 'adsPortal'), false);
 });
+
+test('the line beside the logo and the tagline: as built, staff words, or not shown', async () => {
+  const { brandLine } = await import('../../src/lib/siteLook'); const l = (v: string) => readLook([{ key: 'landing', look: { texts: { 'brand.maker': v } } }], 'landing', 1);
+  EQ(brandLine(null, 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l(''), 'brand.maker'), 'A product of DENDO'); EQ(brandLine(l('Made by us'), 'brand.maker'), 'Made by us'); EQ(brandLine(l('-'), 'brand.maker'), '');
+  EQ(brandLine(null, 'brand.tagline').length > 0, true);
+});

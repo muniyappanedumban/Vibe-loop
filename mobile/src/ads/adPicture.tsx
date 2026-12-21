@@ -5,7 +5,8 @@ import { ActivityIndicator, Text, View } from 'react-native';
 import { t as $t } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field } from '../components/UI';
+import { Btn, Chip, Field } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { PhotoEdit, useMagicTools, usePhotoEdit, type EditPhoto } from '../components/PhotoEdit';
 
 export function AdPicture() {

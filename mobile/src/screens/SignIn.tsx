@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { joinWaits } from '../lib/joinMine';
 import { refusedByServer } from '../lib/retryId';
 import { SignInPromo } from '../components/SignInPromo';
@@ -17,9 +18,11 @@ import NewSignIn from './NewSignIn';
 import PhoneFirst from './PhoneFirst';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Btn, Field, Card, useToast, Tag, IconBtn } from '../components/UI';
+import { Tagline } from '../components/Tagline';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { CinemaLayer, CinemaBob, CinemaTabs } from '../components/SignInCinema';
@@ -64,7 +67,7 @@ export function SignInLegacy({ navigation, route }: any) {
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
-  const codeRef = useRef<any>(null); const { toast, show } = useToast();
+  const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   useEffect(() => { if (!eWait && !pWait) return; const t = setTimeout(() => { setEWait(w => Math.max(0, w - 1)); setPWait(w => Math.max(0, w - 1)); }, 1000); return () => clearTimeout(t); }, [eWait, pWait]);
   const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety);
@@ -74,17 +77,17 @@ export function SignInLegacy({ navigation, route }: any) {
 
   const send = async () => {
     sess.setApiUrl(url);
-    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
-    if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
-    else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
+    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show($t('app.screens.SignIn.add_your_display_name', 'Add your display name'), 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show($t('app.screens.SignIn.add_an_email_for_codes_recover', 'Add an email for codes & recovery'), 'err'); }
+    if (tab === 'up' && !validPhone(phone)) return show($t('app.screens.SignIn.add_your_10_digit_mobile_numbe', 'Add your 10-digit mobile number'), 'err');
+    else if (tab === 'in' && ident.trim().length < 3) return show($t('app.screens.SignIn.enter_your_phone_number_email_', 'Enter your phone number, email or @ID'), 'err');
     setBusy(true); setRefused(null);
     try {
       if (tab === 'up') {
         const t = await register(handle, name, email, (dob && toIsoBirth(dob)) || undefined, '+91' + digitsOf(phone));
         if (t.phone && t.email) { setTwo({ email: t.email, phone: t.phone }); setECode(''); setPCode(''); setDone2({ email: false, phone: false }); setEWait(30); setPWait(30); setStep('verify2'); return; }
-        setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); return;
+        setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); return;
       }
-      const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); }
+      const t = await requestOtp(ident); setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); }
     catch (e: any) { if (tab === 'up') { const no = signupRefusal(e); if (no) { setRefused(no); return; } } show(e.message, 'err'); if (e instanceof ApiError && e.status === 429) setWait(Math.max(e.retryAfter ?? 60, resendSec, 1)); } finally { setBusy(false); }
   };
   const verify = async (c = code) => {
@@ -111,7 +114,7 @@ export function SignInLegacy({ navigation, route }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { if (!in_) setBusy(false); }
   };
   const resend2 = async (ch: 'email' | 'sms') => {
-    try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show('New code sent'); }
+    try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show($t('app.screens.SignIn.new_code_sent', 'New code sent')); }
     catch (e: any) { show(e.message, 'err'); if (e?.retryAfter) ch === 'sms' ? setPWait(e.retryAfter) : setEWait(e.retryAfter); }
   };
   // Only accounts that have a password (there is no way to set one in the app); two-factor is still asked
@@ -134,7 +137,7 @@ export function SignInLegacy({ navigation, route }: any) {
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setDCode(''); } finally { setBusy(false); }
   };
   const startApprove = async () => {
-    if (dHandle.trim().length < 2) return show('Enter your @ID', 'err');
+    if (dHandle.trim().length < 2) return show($t('app.screens.SignIn.enter_your_id', 'Enter your @ID'), 'err');
     setBusy(true);
     try { const a = await startDeviceApprove(dHandle.startsWith('@') ? dHandle : '@' + dHandle); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending' }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
@@ -163,7 +166,7 @@ export function SignInLegacy({ navigation, route }: any) {
     navigation.reset({ index: routes.length - 1, routes });
   };
   const verify2 = async () => {
-    const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show('Enter the 6-digit code or a recovery code', 'err');
+    const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show($t('app.screens.SignIn.enter_the_6_digit_code_or_a_re', 'Enter the 6-digit code or a recovery code'), 'err');
     setBusy(true);
     try { await verifyMfa(mfaTicket, c); goHome(); }
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setMfaCode(''); if (e instanceof ApiError && e.status === 401) setStep('id'); } finally { setBusy(false); }
@@ -174,6 +177,7 @@ export function SignInLegacy({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen background={sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} drift={drift} /> : undefined}>
+        <Tagline place="signin" style={{ marginBottom: S.sm }} />
         {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
           {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
@@ -181,9 +185,9 @@ export function SignInLegacy({ navigation, route }: any) {
           {step === 'id' && !adding && !hand ? <Pressable onPress={() => navigation.replace('SignIn')} accessibilityRole="button" style={s.link}><Text style={[T.small, { color: sky!.c.accent, fontWeight: '700' }]}>{$t('app.screens.SignIn.use_number', 'Use your mobile number')}</Text></Pressable> : null}
           <Text style={[s.h, { color: sky!.c.ink, marginTop: 0, fontWeight: '800', letterSpacing: 0 }]} accessibilityRole="header">{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
           <Text style={[s.p, { color: sky!.c.inkSoft }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
-        </View> : <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
+        </View> : <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: vsp(22) + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
           {cinema ? <CinemaLayer hot={heroHot} /> : null}
-          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>LOOPVIB</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={3} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
+          {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: vfs(13), marginBottom: authLook(design()).moji ? 12 : 0 }}>LOOPVIB</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={3} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
           {cinema && step === 'id' ? <CinemaTabs tab={tab} signupOpen={signupOpen} onTab={setTab} /> : null}
@@ -229,7 +233,7 @@ export function SignInLegacy({ navigation, route }: any) {
           {dMode === 'qr' ? <QrSignIn onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin(r.method === 'pin'); setStep('mfa'); } else goHome(r); }} /> : dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
-              style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
+              style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(24), letterSpacing: 10, textAlign: 'center' }} />
             <Btn title={busy ? 'Checking…' : 'Sign in'} icon="lock" disabled={busy || dCode.length !== 6 || dHandle.length < 2} onPress={deviceCode} style={{ marginTop: S.md }} />
           </>) : !approve ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.we_ll_ask_your_signed_in_phone_to_approv", "We'll ask your signed-in phone to approve this sign-in. Keep this screen open.")}</Text>
@@ -240,7 +244,7 @@ export function SignInLegacy({ navigation, route }: any) {
               <Text style={[T.small, { marginTop: 4 }]}>{approve.state === 'pending' ? `Open LoopVib on your signed-in phone and tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : 'You can send a new request.'}</Text>
               {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.send_a_new_request", "Send a new request")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { setApprove(null); startApprove(); }} /> : null}
             </Card>)}
-          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
+          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'verify2' && two ? (<>
           {([['email', 'Email code', two.email, eCode, setECode, eWait] as const, ['sms', 'SMS code', two.phone, pCode, setPCode, pWait] as const]).map(([ch, label, t, val, set, w]) => {
             const ok = ch === 'email' ? done2.email : done2.phone;
@@ -252,7 +256,7 @@ export function SignInLegacy({ navigation, route }: any) {
                   {t?.demoCode ? <Pressable onPress={() => { set(t.demoCode); verifyBoth(ch === 'email' ? t.demoCode : eCode, ch === 'sms' ? t.demoCode : pCode); }} accessibilityRole="button" style={[s.demo, { marginTop: 8 }]}><Icon name="flag" size={16} color={C.tangerine} /><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.SignIn.demo_mode_code", "Demo mode — code")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{t.demoCode}</Text> · tap to use</Text></Pressable> : null}
                   <TextInput value={val} onChangeText={x => { const c = x.replace(/\D/g, '').slice(0, 6); set(c); if (c.length === 6) verifyBoth(ch === 'email' ? c : eCode, ch === 'sms' ? c : pCode); }} keyboardType="number-pad" maxLength={6}
                     autoComplete={ch === 'sms' && Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={label} placeholder="••••••" placeholderTextColor={C.inkSoft}
-                    style={{ marginTop: 10, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 22, letterSpacing: 8, textAlign: 'center' }} />
+                    style={{ marginTop: 10, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(22), letterSpacing: 8, textAlign: 'center' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                     {ch === 'sms' && Platform.OS === 'android' ? <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.SignIn.android_may_fill_this_from_the_sms", "Android may fill this from the SMS.")}</Text> : <View style={{ flex: 1 }} />}
                     <Pressable disabled={w > 0} onPress={() => resend2(ch)} accessibilityRole="button" hitSlop={10}><Text style={{ color: w ? C.inkSoft : C.violet, fontWeight: '700' }}>{w ? `Resend in ${w}s` : 'Resend'}</Text></Pressable>
@@ -268,10 +272,9 @@ export function SignInLegacy({ navigation, route }: any) {
           {ticket?.demoCode ? (
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel={$t("app.screens.SignIn.one_time_code", "One-time code")}>
+          <CodeEntry boxes={s.boxes} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")}>
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, authLayout(design()).panel && { flexShrink: 1, marginHorizontal: 2 }, code.length === i && s.boxOn, sky ? skyBox(sky, code.length === i, !!code[i]) : null]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
-          </Pressable>
-          <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
+          </CodeEntry>
           {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><View accessible accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}><Icon name="check" size={34} color={C.violet} /></View></Fx> : null}
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
@@ -303,14 +306,13 @@ const skyBox = (sky: NonNullable<ReturnType<typeof useSkyline>>, active: boolean
   transform: [{ translateY: active ? -3 : 0 }], ...(active ? { shadowColor: sky.c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null),
 });
 const s = liveSheet(() => StyleSheet.create({
-  hero: { borderRadius: 30, padding: 22, marginTop: 6 }, h: { color: '#fff', fontSize: 28, fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
-  seg: { flex: 1, minHeight: 46, paddingVertical: 4, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
+  hero: { borderRadius: 30, padding: vsp(22), marginTop: 6 }, h: { color: '#fff', fontSize: vfs(28), fontWeight: '700', letterSpacing: -1, marginTop: 14 }, p: { color: 'rgba(255,255,255,0.7)', fontWeight: '600', marginTop: 4 },
+  seg: { flex: 1, minHeight: 46, paddingVertical: vsp(4), borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }, segOn: { backgroundColor: C.night, borderColor: C.ink },
   link: { minHeight: 44, justifyContent: 'center' },
-  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: C.warnSoft, borderWidth: 1, borderColor: C.line, marginTop: 14 },
+  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12), borderRadius: 18, backgroundColor: C.warnSoft, borderWidth: 1, borderColor: C.line, marginTop: 14 },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
   box: { width: 48, height: 58, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }, boxOn: { borderColor: C.violet },
-  boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
-  hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
+  boxT: { fontSize: vfs(24), fontWeight: '700', color: C.ink },
 }));
 
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for

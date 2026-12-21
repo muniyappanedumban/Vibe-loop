@@ -1,6 +1,7 @@
 // Sign in on another device without SMS or email (server: server lane, device-login branch on top of #137).
 //  DeviceCode (Security → Sign in another device): a 6-digit code that changes every 60 s; type it on the new device
 //  together with your @ID. DeviceApprovals: requests from new devices ("Approve sign-in?") — approve or deny.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, AccessibilityInfo } from 'react-native';
@@ -21,11 +22,11 @@ export function DeviceCode({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.DeviceSignIn.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.DeviceSignIn.no_sms_or_email_needed", "No SMS or email needed")} />
       {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.DeviceSignIn.try_again", "Try again")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !c ? <SkeletonCard media={false} /> : (<>
-        <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
+        <Card style={{ alignItems: 'center', paddingVertical: vsp(28) }}>
           <Text style={T.small}>{$t("app.screens.DeviceSignIn.on_the_new_device_choose_use_my_other_de", "On the new device, choose “Use my other device”, enter")}</Text>
           <Text style={[T.h3, { marginTop: 4 }]}>{c.handle}</Text>
           <Text style={T.small}>{$t("app.screens.DeviceSignIn.and_this_code", "and this code:")}</Text>
-          <Text accessibilityLabel={`Code ${c.code.split('').join(' ')}`} selectable style={{ fontSize: 44, fontWeight: '800', letterSpacing: 10, color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] }}>{c.code.slice(0, 3)} {c.code.slice(3)}</Text>
+          <Text accessibilityLabel={`Code ${c.code.split('').join(' ')}`} selectable style={{ fontSize: vfs(44), fontWeight: '800', letterSpacing: 10, color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] }}>{c.code.slice(0, 3)} {c.code.slice(3)}</Text>
           <View style={{ height: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: C.track, marginTop: 16, overflow: 'hidden' }}><View style={{ height: 6, width: `${Math.round((left / (c.expiresIn || 60)) * 100)}%`, backgroundColor: C.violet }} /></View>
           <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{$t("app.screens.DeviceSignIn.new_code_in", "New code in")} {left}s</Text>
         </Card>

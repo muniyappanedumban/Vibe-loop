@@ -24,11 +24,15 @@ export const shop = {
   report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
   compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
   cart: () => call<Cart>('GET', '/shop/cart'),
-  line: (productId: string, variantId: string | null, qty: number, picks?: string[]) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}) }),
+  /** gap part 11 (priceHistory OFF): lowest/highest of the real prices in 90 days and my alert */
+  alertOf: (id: string) => call<{ now: number; low: number; high: number; days: number; alert: number | null; alertOn: boolean }>('GET', `/shop/products/${id}/alert`),
+  priceAlert: (id: string, below: number | null) => below === null ? call<{ ok: boolean }>('DELETE', `/shop/products/${id}/alert`) : call<{ ok: boolean }>('PUT', `/shop/products/${id}/alert`, { below }),
+  line: (productId: string, variantId: string | null, qty: number, picks?: string[], cake?: { write: string; eggless: boolean; day?: string }) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty, ...(picks ? { picks } : {}), ...(cake ? { cake } : {}) }),
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
-  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', b, 30000),
+  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number; ifMissing?: 'similar' | 'call' | 'remove' }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', b, 30000),
+  slots: (sid: string) => call<{ slots: { from: number; to: number }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots`),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
   dropAddress: (id: string) => call('DELETE', `/shop/addresses/${e(id)}`),
@@ -40,6 +44,8 @@ export const shop = {
   bill: (id: string) => call<Bill>('GET', `/shop/orders/${e(id)}/bill`),
   offers: () => call<Offer[]>('GET', '/shop/offers'),
   points: () => call<Points>('GET', '/shop/points'),
+  pointStores: () => call<{ points: number; worth: number; stores: { id: string; name: string }[] }>('GET', '/shop/points/stores'),      // loyalty (shopLoyalty, OFF): 404 while off
+  spendPoints: (storeId: string, points: number) => call<{ code: string; amount: number; until: number; points: number }>('POST', '/shop/points/spend', { storeId, points }),
   wishes: () => call<Product[]>('GET', '/shop/wishes'),
   wish: (id: string, on: boolean) => call(on ? 'PUT' : 'DELETE', `/shop/wishes/${e(id)}`),
   myShops: () => call<Store[]>('GET', '/shop/my-shops'),
@@ -63,7 +69,7 @@ export const shop = {
 /** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
 export const useShop = create<{ mine: Mine | null; cart: number; compare: string[] }>()(() => ({ mine: null, cart: 0, compare: [] }));
 export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
-export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', ask: 'shopReviewAsk', games: 'shopGames' };
+export const SWITCH: Record<Part, string> = { cartRemind: 'shopCartRemind', near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', ask: 'shopReviewAsk', games: 'shopGames' };
 /** A part is drawn only when admin has it on and the person didn't turn it off. */
 export const usePart = (p: Part): boolean => { const on = useSwitch(SWITCH[p]); const mine = useShop(s => s.mine?.parts[p]?.on !== false); return on && mine; };
 export const shopOn = () => (useConfig.getState().cfg.features as any)?.shop === true;

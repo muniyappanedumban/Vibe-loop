@@ -1,4 +1,5 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle } from '../lib/payShown';
 import { t as $t, useConfig } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -42,7 +43,7 @@ function PlanBody({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <MoneyHead />
-      {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : !s || !w ? (<>
+      {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ListLoading style={{ marginTop: 24 }} /> : !s || !w ? (<>
         <Text style={T.body}>{$t("app.screens.MyPlan.you_have_no_plan_everything_you_use_now_", "You have no plan. Everything you use now is free.")}</Text>
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
         <PaySaved show={show} />
@@ -57,18 +58,18 @@ function PlanBody({ navigation }: any) {
         </Card>
         <View style={{ gap: 8, marginTop: S.md }}>
           {pay?.line ? <Text style={T.small}>{$t("app.screens.MyPlan.next_payment", "Next payment:")} {pay.line}</Text> : null}
-          {pay?.open ? <Btn title={renewPrice ? payTitle(renewPrice) : s.status === 'past_due' ? 'Pay now' : 'Renew'} disabled={busy} onPress={async () => { if (busy) return; setBusy(true); try { await checkout('/me/subscription/renew', pay.body, show); await load(); } finally { if (alive.current) setBusy(false); } }} /> : null}
+          {pay?.open ? <Btn title={renewPrice ? payTitle(renewPrice) : s.status === 'past_due' ? $t('app.MyPlan.pay_now', 'Pay now') : $t('app.MyPlan.renew', 'Renew')} disabled={busy} onPress={async () => { if (busy) return; setBusy(true); try { await checkout('/me/subscription/renew', pay.body, show); await load(); } finally { if (alive.current) setBusy(false); } }} /> : null}
           {canResume(s) ? <Btn title={$t("app.screens.MyPlan.keep_my_plan", "Keep my plan")} disabled={busy} onPress={() => act('resume', undefined, x => `Your plan goes on. Paid until ${day(x.renewsAt)}.`)} /> : null}
           {canCancel(s) && ask !== 'cancel' ? <Btn kind="ghost" title={$t("app.screens.MyPlan.cancel_my_plan", "Cancel my plan")} disabled={busy} onPress={() => setAsk('cancel')} /> : null}
           {ask === 'cancel' ? <Card><Text style={T.h3}>{$t("app.screens.MyPlan.cancel_your_plan", "Cancel your plan?")}</Text><Text style={[T.body, { marginVertical: 8 }]}>{cancelWords(s)}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? $t('app.MyPlan.cancelling', 'Cancelling…') : $t('app.MyPlan.yes_cancel', 'Yes, cancel')} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
           <Btn kind="ghost" title={$t("app.screens.MyPlan.my_purchases_and_refunds", "My purchases and refunds")} onPress={() => navigation.navigate('RefundRequests')} />
         </View>
         <PaySaved show={show} onAuto={setAuto} />
         <PlanSeats />
         <PlanPause changed={load} />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>
-          {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text><ChangeNow planId={p.id} busy={busy} pay={(path, body) => checkout(path, body, show)} /><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? 'Saving…' : 'Choose it'} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
+          {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text><ChangeNow planId={p.id} busy={busy} pay={(path, body) => checkout(path, body, show)} /><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? $t('app.MyPlan.saving', 'Saving…') : $t('app.MyPlan.choose_it', 'Choose it')} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
         {history.some(h => historyWords(h.kind)) ? <Section title={$t("app.screens.MyPlan.what_happened", "What happened")}>{history.filter(h => historyWords(h.kind)).map((h, i) => <Text key={i} style={[T.small, { marginBottom: 4 }]}>{day(h.at)}: {historyWords(h.kind)}</Text>)}</Section> : null}
       </>)}

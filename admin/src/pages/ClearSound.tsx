@@ -1,8 +1,8 @@
 // Clear sound and picture (owner, 13 Dec): twelve switches and the range people choose from. Every change needs a reason and is recorded.
+import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { ask } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { FIELDS, SWITCHES, loud, rangeChanges, rangeError, type Range } from '../clearSound';
 
@@ -11,10 +11,10 @@ export function ClearSound() {
   const [now, setNow] = useState<Range | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setNow(q.data.range); }, [q.data]);
   const save = async (what: string, run: (reason: string) => Promise<unknown>, after: () => void) => {
-    const reason = await ask(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
+    const reason = await noted(`${what}\nWhy? (5 characters or more; kept in the activity record)`);
     if (reason === null) { setMsg('Cancelled: nothing was changed.'); return; }
     if (!reasonOk(reason)) { setMsg('Not saved: write a reason of 5 characters or more.'); return; }
-    setBusy(true); try { await run(reason.trim()); setMsg('Saved. People see it within a minute.'); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { after(); setBusy(false); }
+    setBusy(true); try { await run(reason.trim()); setMsg('Saved successfully.'); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { after(); setBusy(false); }
   };
   const on = (k: string) => sw.data?.items.find(i => i.id === k)?.switchOn === true; const main = on('clearSound');
   const was = q.data?.range; const diff = was && now ? rangeChanges(was, now) : []; const bad = now ? rangeError(now) : null;
@@ -29,7 +29,7 @@ export function ClearSound() {
       <p className="muted small">100% is the normal sound. 200% is twice the signal, the highest a phone can play without spoiling the voice.</p>
       {bad ? <p role="alert">{bad}</p> : loud(now) ? <p role="alert">Above 150% close to the ear can harm hearing. People see a warning.</p> : null}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <button className="btn" disabled={busy || !diff.length || !!bad} onClick={() => save(`Change ${diff.join(', ')}.`, reason => api('/admin/sound/range', { method: 'PUT', body: { range: now, was, reason } }), q.reload)}>{busy ? 'Saving…' : 'Review and save'}</button>
+        <button className="btn" disabled={busy || !diff.length || !!bad} onClick={() => save(`Change ${diff.join(', ')}.`, reason => api('/admin/sound/range', { method: 'PUT', body: { range: now, was, reason } }), q.reload)}>{busy ? 'Saving…' : 'Save'}</button>
         <button className="btn ghost" disabled={busy || !diff.length} onClick={() => { setNow(was); setMsg(null); }}>Undo changes</button></div></>}
   </Card>;
 }

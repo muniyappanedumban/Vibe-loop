@@ -1,5 +1,6 @@
 // Vibe Tap (EM-14-008): up to 5 quick-action shortcuts on Home, chosen by you (Settings → Quick taps). Saved in your
 // account settings (PUT /settings quickTaps), so they follow you to other devices. Only routes from this list are allowed.
+import { vsp, TAP44 } from '../theme/tokens';
 import { usePayShown } from '../lib/payShown';
 import { pageSideOpen } from '../lib/sides';
 import { t as $t, useConfig } from '../lib/config';
@@ -40,10 +41,10 @@ export function QuickTapBar({ navigation }: { navigation: any }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: S.sm }} accessibilityLabel={$t("app.components.QuickTaps.quick_taps", "Quick taps")}>
       {keys.map(k => { const t = TAPS.find(x => x.key === k)!; return (
         <Pressable key={k} onPress={() => navigation.navigate(t.route, t.params)} accessibilityRole="button" accessibilityLabel={sky ? skyName(t.label) : t.label}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: glass ? glass.fill : C.surface, borderWidth: 1, borderColor: glass ? glass.line : C.line }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 999, backgroundColor: glass ? glass.fill : C.surface, borderWidth: 1, borderColor: glass ? glass.line : C.line }}>
           <Icon name={t.icon} size={15} color={C.violet} /><Text style={[T.small, { color: C.ink, fontWeight: '600' }]}><Lx s={t.label} /></Text>{/* APK 215: a label drawn as bare text skipped the plain-names list (Seek, Save Stack) */}
         </Pressable>); })}
-      <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} hitSlop={6} style={{ paddingHorizontal: 12, paddingVertical: 8 }}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
+      <Pressable onPress={() => navigation.navigate('SettingsHub')} accessibilityRole="button" accessibilityLabel={$t("app.components.QuickTaps.edit_quick_taps", "Edit quick taps")} hitSlop={6} style={[TAP44, { paddingHorizontal: vsp(12), paddingVertical: vsp(8) }]}><Icon name="more" size={18} color={C.inkSoft} /></Pressable>
     </View>
   );
 }

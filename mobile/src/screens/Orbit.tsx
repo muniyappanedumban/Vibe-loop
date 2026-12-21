@@ -2,6 +2,8 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { ListLoading, EmptyNote } from '../components/ListStates';
+import { vsp } from '../theme/tokens';
 import { svgFace } from '../theme/skylineFonts';
 import { askPlace } from '../lib/placePerm';
 import { Ev } from '../lib/motionEvent';
@@ -44,7 +46,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   if (!s?.active) return null;
   const end = Math.max(...s.shares.map(x => x.expiresAt));
   return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
-    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: vsp(12), paddingVertical: vsp(6) }}>
     <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>{$t("app.screens.Orbit.sharing_location", "SHARING LOCATION ·")} {left(end).toUpperCase()}</Text></Pressable>;
 }
 
@@ -97,7 +99,7 @@ export function Orbit({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Orbit.orbit_map", "Orbit Map")} sub={$t("app.screens.Orbit.share_where_you_are_with_friends_for_a_l", "Share where you are with friends, for a little while")} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : <>
+      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ListLoading style={{ marginTop: S.xl }} /> : <>
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
             <Icon name="shield" size={20} color={C.violet} />
@@ -122,7 +124,7 @@ export function Orbit({ navigation }: any) {
           <Card style={{ marginTop: S.md }}>
             <Ev motionKey="hush.stop_sharing" kind="pop" when={!mine?.active} trigger={!!mine?.active}><Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text></Ev>
             {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title={$t("app.screens.Orbit.try_again", "Try again")} onPress={load} style={{ marginTop: 6 }} /></View>
-              : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Orbit.orbit_works_with_hush_friends_add_friend", "Orbit works with Hush friends. Add friends first.")}</Text> : <ActivityIndicator color={C.violet} style={{ marginTop: S.sm }} />) : (
+              : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Orbit.orbit_works_with_hush_friends_add_friend", "Orbit works with Hush friends. Add friends first.")}</Text> : <ListLoading style={{ marginTop: S.sm }} />) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
                 {friends.map(f => { const on = pick.includes(f.id);
                   return <Chip key={f.id} label={f.name + (sharingWith.has(f.id) ? ' ·  sharing' : '')} active={on}

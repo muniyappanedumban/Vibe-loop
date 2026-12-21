@@ -1,4 +1,5 @@
 // Party (owner approved, 15 Dec): the people, invites and host tools, how you join with your voice, words beside the video, and RAJI. Backend party_plus.py, all OFF.
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -56,7 +57,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
     {join && host ? <Card style={{ marginBottom: S.md }}>
       {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
         <View style={{ backgroundColor: '#fff', padding: S.sm, borderRadius: R.sm }}><QRCode value={linkOf(code)} size={92} /></View>
-        <View style={{ flex: 1, gap: S.xs }}><Text style={T.small}>{$t('app.screens.Chains.party_code', 'Party code')}</Text><Text selectable style={[T.h3, { letterSpacing: 3, fontSize: 22 }]}>{code}</Text>
+        <View style={{ flex: 1, gap: S.xs }}><Text style={T.small}>{$t('app.screens.Chains.party_code', 'Party code')}</Text><Text selectable style={[T.h3, { letterSpacing: 3, fontSize: vfs(22) }]}>{code}</Text>
           <Btn small kind="ghost" icon="send" title={$t('app.screens.Chains.share_party', 'Share')} onPress={() => { Share.share({ message: $t('app.screens.Chains.share_text', 'Watch with me on LoopVib. Party code: {code}').replace('{code}', code) + '\n' + linkOf(code) }).catch(() => {}); }} /></View></View> : null}
       {wait.map(w => <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.body, { flex: 1 }]}>{w.name}</Text>
         <Btn small title={$t('app.screens.Chains.let_in', 'Let in')} onPress={() => send('admit', { userId: w.id, yes: true }).then(load)} /><Btn small kind="ghost" title={$t('app.screens.Chains.no', 'No')} onPress={() => send('admit', { userId: w.id, yes: false }).then(load)} /></View>)}</Card> : null}
@@ -100,7 +101,7 @@ export function PartyTalk({ convId, me, muted, says }: { convId: string; me: str
     {!says.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'chat_note', 'Only people in this party see it. It is gone when you close the party.')}</Text> : null}
     {says.slice(-30).map(s => { const mine = s.userId === me; return <Pressable key={s.id} accessibilityRole="button" accessibilityHint={$t(K + 'reply_hint', 'Tap to reply')} onPress={() => setRe(s)} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '86%', marginTop: S.sm, padding: S.sm, borderRadius: R.md, backgroundColor: mine ? C.violetSoft : C.line, borderWidth: 1, borderColor: C.line }}>
       {!mine ? <Text style={[T.small, { fontWeight: '800' }]}>{s.name}</Text> : null}
-      {s.re ? <Text style={T.small} numberOfLines={1}>{`${s.re.name}: ${s.re.text}`}</Text> : null}<Text style={T.body}>{s.text}</Text></Pressable>; })}
+      {s.re ? <Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{`${s.re.name}: ${s.re.text}`}</Text> : null}<Text style={T.body}>{s.text}</Text></Pressable>; })}
     {re ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm }}><Text style={[T.small, { flex: 1 }]} numberOfLines={1}>{$t(K + 'reply_to', 'Reply to {name}').replace('{name}', re.name)}</Text><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setRe(null)} /></View> : null}
     {muted ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'you_muted', 'The host has muted you in this party.')}</Text>
       : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'write', 'Message the party')} value={txt} onChangeText={setTxt} maxLength={500} onSubmitEditing={send} returnKeyType="send" />

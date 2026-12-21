@@ -2,8 +2,8 @@
 // Money is always whole paise. null = not set or not known: the screen says so, it never makes up a number.
 export type Kind = { id: string; name: string; icon: string; count?: number; children?: { id: string; name: string }[] };
 export type Way = 'quick' | 'standard' | 'online';      // quick: a driver or the shop itself, today; online: the other store's own page
-export type Product = { id: string; name: string; picture: string | null; price: number | null; was: number | null; store: { id: string; name: string; checked?: boolean; /** a store of our own */ ours?: boolean }; km: number | null;
-  way: Way; reach: string | null; stock: number | null; stars: number | null; reviews: number; url?: string | null; kind?: string; wished?: boolean; /** false: the store is closed now, so it can be seen and not ordered */ storeOpen?: boolean; opensAt?: string | null; /** why it can't be ordered at this time: its hours, its first day */ wait?: string | null; /** this person is told when it is back */ tell?: boolean };
+export type Product = { id: string; name: string; picture: string | null; price: number | null; was: number | null; flash?: { price: number; until: number; left: number } | null; store: { id: string; stars?: { stars: number; count: number } | null; name: string; checked?: boolean; /** a store of our own */ ours?: boolean }; km: number | null;
+  way: Way; reach: string | null; stock: number | null; stars: number | null; reviews: number; url?: string | null; kind?: string; wished?: boolean; section?: string | null; veg?: "veg" | "egg" | "nonveg" | null; /** false: the store is closed now, so it can be seen and not ordered */ storeOpen?: boolean; opensAt?: string | null; /** why it can't be ordered at this time: its hours, its first day */ wait?: string | null; /** this person is told when it is back */ tell?: boolean };
 export type Variant = { id: string; name: string; price: number | null; was: number | null; stock: number | null };
 export type ReachWay = { id: string; name: string; note: string | null; fee: number | null; open: boolean; why?: string | null };
 export type ProductFull = Product & { pictures: string[]; about: string; gst: boolean; variants: Variant[]; details: { name: string; value: string; note?: string }[]; ways: ReachWay[];
@@ -33,7 +33,7 @@ export type Points = { points: number; worth: number | null; endsAt: number | nu
 export type Home = { address: Address | null; kinds: Kind[]; near: Product[]; picks: Product[]; offers: Offer[]; counts: { cart: number; coming: number; shops: number } };
 export type Found = { items: Product[]; total: number; shops: number; next: string | null };
 export type Repeat = { id: string; lines: { productId: string; variantId: string | null; name: string; qty: number }[]; every: 'day' | 'week'; days: number[]; minute: number; addressId: string | null; service: string; nextAt: number | null; state: 'on' | 'paused' | 'ended' };
-export const PARTS = ['near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back', 'ask', 'games'] as const;
+export const PARTS = ['cartRemind', 'near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back', 'ask', 'games'] as const;
 export type Part = (typeof PARTS)[number];
 export type Mine = { simple: boolean; parts: Record<Part, { allowed: boolean; on: boolean }> };
 // Other brands: a link and a promotion, nothing else.

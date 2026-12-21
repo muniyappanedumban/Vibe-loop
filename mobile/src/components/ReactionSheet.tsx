@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
 import { t as $t, useConfig } from '../lib/config';
@@ -38,7 +39,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
         {peek ? <Pressable onPress={() => setPeek(null)} accessibilityRole="button" accessibilityLabel={`${$t("app.components.ReactionSheet.close_preview", "Close preview")}: ${peek.name}`} style={{ alignItems: 'center', marginBottom: 8 }}><Ev motionKey="hush.peek_preview" kind="pop" trigger={peek.id}>{kind === 'vibe' ? <VibeMoji id={peek.id} size={120} /> : <BubbleMoji id={peek.id} size={120} />}</Ev><Text style={{ color: C.ink, fontWeight: '700' }}>{peek.name}</Text></Pressable> : null}
         {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 36, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
           renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? C.white : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : catLabel(c)}</Text></Pressable>} /> : null}
-        <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
+        <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: vsp(30) }}
           renderItem={({ item }) => (
             <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} onLongPress={prevOn ? () => setPeek({ id: item.id, name: item.name }) : undefined} style={s.cell} accessibilityLabel={item.name} accessibilityHint={prevOn ? 'Long-press to preview' : undefined}>
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
@@ -55,12 +56,12 @@ export function inSection<T extends { name: string; category: string }>(all: T[]
   return all.filter(m => (cat === 'All' || m.category === cat) && (!n || (m.name + ' ' + m.category).toLowerCase().includes(n)));
 }
 const s = liveSheet(() => StyleSheet.create({
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },   // tokens, so Dark/Black stay readable
+  chip: { minHeight: 36, paddingHorizontal: vsp(14), borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },   // tokens, so Dark/Black stay readable
   chipOn: { backgroundColor: C.violet, borderColor: C.violet },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: vsp(16) },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
-  title: { fontWeight: '700', fontSize: 17, marginBottom: 8, color: C.ink },
-  search: { height: 44, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600' },
+  title: { fontWeight: '700', fontSize: vfs(17), marginBottom: 8, color: C.ink },
+  search: { height: 44, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600' },
   cell: { flex: 1, maxWidth: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.bg },
 }));

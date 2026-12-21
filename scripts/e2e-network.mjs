@@ -36,19 +36,22 @@ try {
   await visit(`${base}/?s=SignIn`, signInForm);
   await pg.evaluate(a => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); }, API);
   await visit(`${base}/?s=SignIn`, signInForm);
+  const other = pg.getByRole('button', { name: /^Use email, @ID/ }).first(); if (await other.isVisible().catch(() => false)) { await other.click(); await signInForm(); }   // phone-first sign-in: switch to @ID
   await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code', exact: true }).click();
   await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 });
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
   // First sign-in: the optional phone prompt, and over it the DPDP consent gate (accept each item, as a person would). Whether the gate is up before or
   // after "Skip for now" could be pressed depends on which answer comes first, so do whatever is on top, until the tab bar is the top thing.
-  const skip = pg.getByRole('button', { name: 'Skip for now', exact: true }).first(), gate = pg.getByRole('button', { name: 'Accept and continue', exact: true }).first(), hub = pg.getByText(/^(Hub|Home)$/).first();
+  const skip = pg.getByRole('button', { name: 'Skip for now', exact: true }).first(), gate = pg.getByRole('button', { name: 'Accept and continue', exact: true }).first(), hub = pg.getByRole('tablist').or(pg.getByText(/^(Hub|Home)$/)).first();   // the tab bar is icon-only now (own names, no words): wait for the bar itself
   const consentsMissing = async () => ((await api('GET', '/me/consents', null, T)).needsConsent || []).length > 0;
+  const notNow = pg.getByRole('button', { name: 'Not now', exact: true }).first();
   const up = l => l.isVisible().catch(() => false); let skipped = false, accepted = false, calm = 0;
   for (const end = Date.now() + 40000; calm < 6 && Date.now() < end; await pg.waitForTimeout(400)) {
     if (await up(gate)) {
       calm = 0;
       for (const box of await pg.getByRole('checkbox').all()) if ((await box.getAttribute('aria-checked')) !== 'true') await box.click({ timeout: 3000 }).catch(() => {});
       await gate.click({ timeout: 3000 }).then(() => gate.waitFor({ state: 'hidden', timeout: 10000 })).then(() => { accepted = true; }).catch(() => {});
+    } else if (await up(notNow)) { calm = 0; await notNow.click({ timeout: 3000 }).catch(() => {});   // the location question (location_consent ON) sits on top
     } else if (await up(skip)) { calm = 0; await skip.click({ timeout: 3000 }).then(() => { skipped = true; }).catch(() => {}); }
     else calm = (await up(hub)) && !(await consentsMissing()) ? calm + 1 : 0;   // the gate can still be on its way: ask the server
   }
@@ -61,7 +64,7 @@ try {
   const cdp = await ctx.newCDPSession(pg);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50 * 1024, uploadThroughput: 20 * 1024 });
-  const t0 = Date.now(); await pg.goto(`${base}/?s=Home`, { timeout: 180000 }); await pg.getByText(/^(Hub|Home)$/).first().waitFor({ timeout: 180000 });
+  const t0 = Date.now(); await pg.goto(`${base}/?s=Home`, { timeout: 180000 }); await pg.getByRole("tablist").or(pg.getByText(/^(Hub|Home)$/)).first().waitFor({ timeout: 180000 });
   const firstLoad = Math.round((Date.now() - t0) / 100) / 10;
   ok(true, `Home loads on a slow (2G-like) network — full reload incl. the app bundle took ${firstLoad} s`);
   await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 180000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 180000 });

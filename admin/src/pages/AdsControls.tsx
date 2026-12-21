@@ -2,6 +2,7 @@
    Reads and writes /admin/ads/policy (routes_advertisers.put_policy, kept in the history, finance permission). Hush has a master
    switch plus one per place, all off by default; the server never serves an ad inside a chat, call, Vault, payment,
    security, support or sign-in screen whatever is set here, and only to known adults in Hush. */
+import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -50,7 +51,7 @@ export function AdsControls() {
         }} /></div>
       {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}{!p.hushAds ? ' · inactive while the master switch is off' : ''}</small></div>
         <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={async () => {
-          const reason = await askReason(`Hush ${label}`); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
+          const reason = await noted(`Hush ${label}`);
           save({ hushPlacements: { [k]: !hushOn(k) }, reason }, `Hush ${label}`);
         }} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>
@@ -59,6 +60,24 @@ export function AdsControls() {
         <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 90 }} disabled={busy} value={lim[k] ?? (p[k] === undefined ? '' : String(p[k]))} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}
       <div className="frow"><div className="grow"><small>{p.requireVerified ? 'Verified advertisers only.' : 'Any advertiser.'}{limBad ? ` ${limBad}` : ''}</small></div>
         <button className="btn sm prism" disabled={busy || !Object.keys(limPatch).length || !!limBad} onClick={async () => { await save(limPatch, 'Limits'); setLim({}); }}>Save limits</button></div>
+      <ReachLimits />
     </Card>
   );
+}
+
+/** ads_reach limits (owner 19 Dec): the four switches themselves are in Feature controls; these are only their sizes and days. */
+const REACH = [['minList', 'Smallest customer list a business sees a count for', 20, 100000], ['minSeed', 'Smallest list that can find similar people', 50, 100000],
+  ['keepDays', 'Days a customer list is kept, then deleted', 1, 180], ['retargetDays', 'Most days back for showing ads again to visitors', 1, 90], ['maxHashes', 'Most customers in one list', 100, 1000000]] as const;
+function ReachLimits() {
+  const q = useApi<Record<string, number>>('/admin/ads-reach'); const [v, setV] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null);
+  if (!q.data) return null;
+  const val = (k: string) => v[k] ?? String(q.data![k]);
+  return <>
+    <h4 className="mt">Customer lists, similar people, showing again</h4>
+    {REACH.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{lo} to {hi}</small></div>
+      <input type="number" aria-label={label} min={lo} max={hi} style={{ width: 110 }} value={val(k)} onChange={e => setV({ ...v, [k]: e.target.value })} /></div>)}
+    <div className="frow"><div className="grow"><small>{msg ?? 'Kept in the audit log.'}</small></div>
+      <button className="btn sm prism" disabled={!Object.keys(v).length} onClick={async () => {
+        try { await api('/admin/ads-reach', { method: 'PUT', body: Object.fromEntries(REACH.map(([k]) => [k, Number(val(k))])) }); setV({}); setMsg('Saved'); q.reload?.(); } catch (e) { setMsg((e as Error).message); } }}>Save</button></div>
+  </>;
 }

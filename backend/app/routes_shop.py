@@ -130,10 +130,10 @@ def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get
 def cart(way: Literal["loopvib", "store"] = "loopvib", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); out = C.view(db, u, order_way=way)[0]; db.commit(); return out
 
-class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20)
+class LineIn(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=0, le=999); picks: list[str] | None = Field(None, max_length=20); cake: dict[str, str | bool] | None = Field(None, max_length=3)
 @router.put("/shop/cart/lines")
 def cart_line(b: LineIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty, b.picks); out = C.view(db, u)[0]; db.commit(); return out
+    B.need(db, u); C.put_line(db, u, b.productId, b.variantId or "", b.qty, b.picks, b.cake); out = C.view(db, u)[0]; db.commit(); return out
 
 class CartIn(BaseModel):
     addressId: str | None = Field(None, max_length=40); callOnArrival: bool | None = None; ways: dict[str, Literal["quick", "standard", "courier", "collect"]] | None = Field(None, max_length=50); offer: str | None = Field(None, max_length=24); usePoints: bool | None = None
@@ -174,15 +174,22 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     key = "pay-" + secrets.token_hex(12); want = [x for p in parts.values() for l in p["lines"] for x in V.Look(db, u).parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]
     until = K.hold(db, u, K.key_of(u.id, key), want, B.setting(db, "holdMin")); db.commit(); return {"key": key, "until": until, "cart": js}
 
+@router.get("/shop/stores/{sid}/slots")
+def store_slots(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """The next delivery slots of a store (shopSlots, OFF)."""
+    s = db.get(S.ShopStore, sid)
+    if not s or not (B.on(db, u, "shopSlots", s) or B.on(db, u, "shopIfMissing", s)): raise HTTPException(404, "Not available")
+    return {"slots": OR.slots(db, s) if B.on(db, u, "shopSlots", s) else [], "ifMissing": [k for k in OR.IF_MISSING if OR.miss_ok(db, u, s, k)]}
+
 class OrderIn(BaseModel):
-    key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"
+    key: str = Field(pattern=KEY); payWay: str = Field(max_length=12); mark: str = Field(max_length=64); noReturnOk: bool = False; laterAt: int | None = None; way: Literal["loopvib", "store"] = "loopvib"; ifMissing: Literal["similar", "call", "remove"] | None = None
 @router.post("/shop/orders")
 def order(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .routes_trust import assert_not_restricted
     c = C.cart_of(db, u, True)      # one order at a time for one person: the same tap twice gives one order
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == b.key)): return OR.order_json(db, o, u)
     B.need(db, u); assert_not_restricted(u); lines = C.lines_of(db, u)
-    o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival)
+    o = OR.make(db, u, key=b.key, lines=lines, ways=c.ways or {}, addr=C.address_of(db, u, c.address_id), offer=c.offer, pay_way=b.payWay, mark=b.mark, no_return_ok=b.noReturnOk, order_way=b.way, later_at=b.laterAt, call=c.call_on_arrival, if_missing=b.ifMissing)
     from sqlalchemy import delete
     db.execute(delete(S.ShopCartLine).where(S.ShopCartLine.id.in_([x["id"] for x in lines]))); c.offer = None; C.MR.empty(c)
     pay = OR.PAY[b.payWay](db, u, o) if b.payWay in OR.PAY and b.way == "loopvib" else None; out = OR.order_json(db, o, u); db.commit(); return {**out, "pay": pay}
@@ -264,14 +271,22 @@ class WhyIn(BaseModel): why: str = Field("", max_length=300)
 def cancel(oid: str, pid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     o, p = _part(db, u, oid, pid); OR.move(db, p.id, "cancelled", u.id, "B", b.why if b else ""); out = OR.order_json(db, o, u); db.commit(); return out
 
-class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
+class ProblemIn(BaseModel): what: Literal["damaged", "wrong", "missing", "spoilt", "other", "unwanted", "size"]; text: str = Field("", max_length=1000); media: list[str] = Field(default_factory=list, max_length=6); want: Literal["money", "new"]; lineId: str | None = Field(None, max_length=40)
 @router.post("/shop/orders/{oid}/parts/{pid}/problem")
 def problem(oid: str, pid: str, b: ProblemIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """Always possible after delivery for the days the admin set, also for a product without return."""
     o, _ = _part(db, u, oid, pid); p = db.scalar(select(P).where(P.id == pid).with_for_update().execution_options(populate_existing=True))
     if o.way == "outside": raise HTTPException(409, "Ask the store where you bought it")
     if p.state != "delivered": raise HTTPException(409, "You can report it once it has come")
-    if M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
+    if b.what in ("unwanted", "size"):      # a return without a fault (owner 19 Dec, shopReturns OFF): one product, that has a return, within its days
+        st = db.get(ST, p.store_id)
+        if not B.on(db, u, "shopReturns", st): raise HTTPException(404, "Not available")
+        ln = db.scalar(select(LN).where(LN.id == b.lineId, LN.part_id == pid)) if b.lineId else None
+        if not ln: raise HTTPException(422, "Choose the product to return")
+        it = db.get(S.ShopItem, ln.product_id) if getattr(ln, "product_id", None) else None
+        if ln.no_return or (it and it.no_return): raise HTTPException(409, "This product has no return")
+        if M.now_ms() > p.state_at + ((it.return_days if it and it.return_days else None) or B.rule(db, "returnDays", st) or 0) * B.DAY: raise HTTPException(409, "The days to return it have passed")
+    elif M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
     if db.scalar(select(S.ShopProblem.id).where(S.ShopProblem.part_id == pid, S.ShopProblem.state.in_(("open", "staff"))).limit(1)): raise HTTPException(409, "You told the store already. It has to answer first")
     if b.lineId and not db.scalar(select(LN.id).where(LN.id == b.lineId, LN.part_id == pid)): raise HTTPException(404, "That product is not in this order")
     db.add(S.ShopProblem(part_id=pid, line_id=b.lineId, buyer_id=u.id, what=b.what, text=b.text.strip(), media=B.private_files(db, u, b.media, 6, pid), want=b.want)); s = db.get(ST, p.store_id)

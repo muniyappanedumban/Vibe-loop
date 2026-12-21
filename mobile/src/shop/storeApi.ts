@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
+import type { ComesBack, Supplier, SupplyOrder, CashLine, FeeMonth, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today, ProductMore } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -39,6 +39,13 @@ export const keep = {
   order: (id: string, part: string) => call<StoreOrder>('GET', at(id, `/orders/${e(part)}`)),
   step: (id: string, part: string, step: string, b: { why?: string; code?: string; media?: string[]; key: string }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/${step}`), b),
   handCode: (id: string, part: string) => call<Pick<StoreOrder, 'handCode' | 'handStuck' | 'times' | 'needs'>>('POST', at(id, `/hand-code/${e(part)}`)),
+  supply: (id: string) => call<{ suppliers: Supplier[]; orders: SupplyOrder[] }>('GET', at(id, '/supply')),
+  setSuppliers: (id: string, items: Supplier[]) => call<{ suppliers: Supplier[] }>('PUT', at(id, '/suppliers'), { items }),
+  supplyOrder: (id: string, b: { supplier: string; lines: { sku: string; qty: number; cost?: number | null }[]; key: string }) => call<SupplyOrder>('POST', at(id, '/supply-orders'), b),
+  supplyReceive: (id: string, po: string, b: { lines: { sku: string; qty: number }[]; key: string }) => call<SupplyOrder>('POST', at(id, `/supply-orders/${e(po)}/receive`), b),
+  supplyCancel: (id: string, po: string) => call<SupplyOrder>('POST', at(id, `/supply-orders/${e(po)}/cancel`)),
+  returnPickup: (id: string, part: string, problem: string, b: { how: 'buyer_brings' | 'store_collects' | 'courier' }) => call<ComesBack>('POST', at(id, `/orders/${e(part)}/problem/${e(problem)}/pickup`), b),
+  returnCame: (id: string, part: string, problem: string, b: { fine: boolean; key: string }) => call<ComesBack>('POST', at(id, `/orders/${e(part)}/problem/${e(problem)}/received`), b),
   answer: (id: string, part: string, problem: string, b: { text: string; agree: boolean }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/problem/${e(problem)}/answer`), b),
   sortPhotos: (id: string, urls: string[]) => call<{ groups: string[][] }>('POST', at(id, '/photos/sort'), { urls }, 60000),
   look: (id: string, b: { url: string; back: string; bright: boolean }) => call<{ url: string }>('POST', at(id, '/photos/look'), b, 60000),

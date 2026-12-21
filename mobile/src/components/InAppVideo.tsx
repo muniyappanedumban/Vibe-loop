@@ -1,6 +1,8 @@
 // In-app video player (owner order, 7 Dec): plays inside LoopVib in a full-screen sheet instead of
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
+import { useOneSound } from '../lib/oneSound';
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
@@ -24,7 +26,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   const [loading, setLoading] = useState(true);
   const [speed, setSpeed] = useState(1);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => {
     setFailed(false); setLoading(true);
     let sub: any;
@@ -83,7 +85,7 @@ const st = liveSheet(() => StyleSheet.create({
   loading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: S.sm },
   msg: { color: '#FFFFFF', textAlign: 'center' },
   speeds: { flexDirection: 'row', justifyContent: 'center', gap: S.sm, padding: S.lg },
-  chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
+  chip: { paddingVertical: vsp(6), paddingHorizontal: vsp(12), borderRadius: R.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
   chipOn: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
   chipT: { color: '#FFFFFF', fontWeight: '700' },
   chipTOn: { color: inkOn('#FFFFFF') },

@@ -1,5 +1,6 @@
 // Shared business inbox (41 decisions #31; server: backend/app/biz_inbox.py, features.bizInbox OFF). A business's team answers the chats
 // whose customers said yes. Those chats are not end-to-end encrypted while shared, and both the chat and this screen say so.
+import { vfs } from '../../theme/tokens';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -68,7 +69,7 @@ export function BizInboxChat({ navigation, route }: any) {
     {!all.length ? <Text style={ct.small}>{$t('app.chat.BizInbox.only_after', 'You see only what is written after the customer agreed. Nothing yet.')}</Text> : null}
     {all.map(m => <View key={m.id} style={{ alignSelf: m.from === 'business' ? 'flex-end' : 'flex-start', maxWidth: '85%', marginBottom: S.sm, borderRadius: 14, padding: S.md, backgroundColor: m.from === 'business' ? CC.tealSoft : CC.surface }}>
       <Text style={{ color: CC.ink }}>{m.text || `${m.file} · ${$t('app.chat.BizInbox.file_in_chat', 'the owner can open it in the chat')}`}</Text>
-      <Text style={[ct.small, { fontSize: 10 }]}>{dateTime(m.at)}{m.team ? ` · ${$t('app.chat.BizInbox.team', 'Team')}` : ''}</Text></View>)}
+      <Text style={[ct.small, { fontSize: vfs(10) }]}>{dateTime(m.at)}{m.team ? ` · ${$t('app.chat.BizInbox.team', 'Team')}` : ''}</Text></View>)}
     {taken ? <Text style={ct.small}>{$t('app.chat.BizInbox.taken', 'Someone else is answering this chat.')}</Text> : <View style={{ marginTop: S.sm }}>
       <CInput label={$t('app.chat.BizInbox.reply', 'Reply as the business')} value={text} onChangeText={setText} maxLength={4000} multiline />
       <CBtn title={$t('app.chat.BizInbox.send', 'Send')} disabled={busy || !text.trim()} onPress={() => run(async () => { await call('POST', `/biz-inbox/${id}/reply`, { text: text.trim() }); setText(''); })} /></View>}

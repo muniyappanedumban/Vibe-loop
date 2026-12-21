@@ -1,5 +1,6 @@
 // By courier or post (server shop_send.py; shop, shopNormal, OFF). The store adds the slip; the buyer sees when it was sent, the number, the company's own page and the days.
 // A place is only shown when the company itself said it. Post offices come from India Post's open list, without opening hours.
+import { vsp } from '../theme/tokens';
 import * as Clipboard from 'expo-clipboard';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Image, Text, View } from 'react-native';
@@ -78,7 +79,7 @@ export function ShopSendSetup({ route }: any) {
   return <Screen><Header title={title} sub={$t(K + 'setup_sub', 'How many days, and where to take it')} />
     {d.items.length ? d.items.map(x => <Card key={x.id} style={gap}><Text style={T.h3}>{x.name}</Text>
       {edit?.id === x.id ? <>{FAR.map(([k, name]) => <Field key={k} label={name} value={edit.v[k]} onChangeText={v => setEdit({ ...edit, v: { ...edit.v, [k]: v } })} maxLength={10} />)}<View style={line}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={save} />{x.own ? <Btn small kind="ghost" title={$t(K + 'usual', 'Usual days')} disabled={busy} onPress={() => put({ company: x.id })} /> : null}<Btn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setEdit(null)} /></View></>
-        : <>{FAR.map(([k, name]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}><Text style={T.body}>{name}</Text><Text style={T.body}>{aboutDays(x[k])}</Text></View>)}<Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'change', 'Change')} onPress={() => setEdit({ id: x.id, v: { town: x.town.join(' to '), state: x.state.join(' to '), india: x.india.join(' to ') } })} /></>}</Card>) : <Card style={gap}><Text style={T.body}>{$t(K + 'no_company', 'No company is open for your store yet. Ask LoopVib staff.')}</Text></Card>}
+        : <>{FAR.map(([k, name]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(4) }}><Text style={T.body}>{name}</Text><Text style={T.body}>{aboutDays(x[k])}</Text></View>)}<Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'change', 'Change')} onPress={() => setEdit({ id: x.id, v: { town: x.town.join(' to '), state: x.state.join(' to '), india: x.india.join(' to ') } })} /></>}</Card>) : <Card style={gap}><Text style={T.body}>{$t(K + 'no_company', 'No company is open for your store yet. Ask LoopVib staff.')}</Text></Card>}
     <Card><Text style={T.h3}>{$t(K + 'offices', 'Post offices near you')}</Text><Text style={T.small}>{near?.why ?? $t(K + 'offices_note', 'Opening hours are not known. Call or look before you go.')}</Text>
       {near?.items.map(o => <Row key={o.name + o.pin} icon="pin" title={o.name} sub={`${far(o.metres)}, ${o.pin}`} right={<Btn small kind="ghost" title={$t(K + 'way', 'Way there')} onPress={() => openMapApp(o)} />} />)}{near && !near.items.length && !near.why ? <Text style={T.body}>{$t(K + 'no_office', 'None found on our list.')}</Text> : null}</Card>{toast}</Screen>;
 }

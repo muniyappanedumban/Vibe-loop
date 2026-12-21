@@ -1,5 +1,6 @@
 // Motion library of Studio effects (R132 screen 23, features.motionLibrary OFF): choose a group, then a movement. The tiles move as the video will;
 // with Reduce Motion they stand still.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -17,7 +18,7 @@ function Tile({ item, clock, on, onPress }: { item: MotionItem; clock: Animated.
   return <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={item.name}
     style={{ width: SIDE, height: SIDE + 22, borderRadius: 14, overflow: 'hidden', backgroundColor: '#1B1924', borderWidth: 2, borderColor: on ? C.violet : 'transparent', alignItems: 'center' }}>
     <View style={{ width: SIDE, height: SIDE - 6, alignItems: 'center', justifyContent: 'center' }}><Animated.View style={[{ width: 28, height: 28, borderRadius: 6, backgroundColor: '#FF6B3D' }, moves as any]} /></View>
-    <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, paddingHorizontal: 4 }}>{item.name}</Text></Pressable>;
+    <Text numberOfLines={1} style={{ color: '#fff', fontSize: vfs(11), paddingHorizontal: vsp(4) }}>{item.name}</Text></Pressable>;
 }
 
 export function MotionLibrary({ value, onPick }: { value: string; onPick: (id: string) => void }) {

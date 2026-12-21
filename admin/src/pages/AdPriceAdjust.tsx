@@ -26,7 +26,7 @@ export function AdPriceAdjust() {
     try {
       const now = ((await api<{ adjust?: Adjust }>('/admin/ads/policy')).adjust) ?? {};      // read again: another admin's change stays
       const next = { ...now, [g]: { ...(now[g] ?? {}), [k]: { ...(now[g]?.[k] ?? {}), ...v } } };
-      await api('/admin/ads/policy', { method: 'PUT', body: { adjust: next, reason: `ad price ${g}.${k}` } }); setMsg('Saved'); await load();
+      await api('/admin/ads/policy', { method: 'PUT', body: { adjust: next, reason: `ad price ${g}.${k}` } }); setMsg('Saved successfully.'); await load();
     } catch (e) { setMsg(e instanceof ApprovalPending ? 'Sent for a second finance person to approve' : e instanceof ApiError ? e.message : 'Could not save'); }
     finally { setBusy(false); }
   };

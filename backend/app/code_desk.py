@@ -48,6 +48,7 @@ def not_for(db: Session, uid: str, rows: list[dict]) -> set[str]:
     """Offers this person may not use now: another group of people, or only for a first order."""
     keys = {k for o in rows for k in o.get("groups") or []}; have = G.any_of(db, uid, keys) if keys else set()
     out = {o["id"] for o in rows if o.get("groups") and not have & set(o["groups"])}
+    out |= {o["id"] for o in rows if o.get("onlyFor") and o["onlyFor"] != uid}      # a points code (shop_loyalty) is only for the person who spent them
     for kind in {o.get("for") or "shop" for o in rows if o.get("firstOnly")}:
         ids = _accounts(db, uid)
         old = db.scalar(select(P.id).join(O, O.id == P.order_id).where(O.buyer_id.in_(ids), P.state.not_in(GONE)).limit(1)) if kind == "shop" else db.scalar(select(L.LiftOrder.id).where(L.LiftOrder.person_id.in_(ids), L.LiftOrder.state.in_(("booked", "here", "riding", "done"))).limit(1))

@@ -2,7 +2,8 @@
 // The plans, the price and the payment are the ones of Business plans (/money/plans, /money/subscribe); only the server says whether the tools are open.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Linking, View } from 'react-native';
-import { Btn, Card, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { Btn, Header, LoadState, Row, Screen, useToast } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { Text } from './rjiKit';
 import { PlanBuy } from '../components/PlanBuy';
 import { call } from '../lib/api';
@@ -36,7 +37,7 @@ export function NeedsAdsPlan({ children, navigation }: { children: React.ReactNo
 /** One line on the Ads Manager page: open until when, or what is needed. Nothing while the switch is off. */
 export function AdsPlanLine({ navigation }: { navigation: any }) {
   const { p } = useAdsPlan(); if (!p?.on || (p.open && p.why !== 'plan' && !p.pausedAds)) return null;
-  const sub = p.open ? (p.until ? $t(K + 'until', 'Open until {d}, here and on the website').replace('{d}', dayOf(p.until)) : $t(K + 'isopen', 'Open, here and on the website')) : $t(K + 'need', 'Making and changing ads needs a plan');
+  const sub = p.open ? (p.until ? $t(K + 'until', 'Open until {d}, here and on the website').replace('{d}', dayOf(p.until)) : $t(K + 'isopen', 'Here and on the website')) : $t(K + 'need', 'Making and changing ads needs a plan');
   return <Card style={{ marginBottom: S.md }}><Row icon={p.open ? 'check' : 'lock'} title={$t(K + 'title', 'Ads Manager plan')} sub={p.pausedAds ? `${sub}. ${$t(K + 'paused', 'Paused ads: {n}').replace('{n}', String(p.pausedAds))}` : sub} onPress={() => navigation.navigate('AdsPlan')} /></Card>;
 }
 
@@ -54,12 +55,12 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
   return <View style={{ flex: 1 }}><Screen>{head}
     {look === 'open' || look === 'done' ? <>
       <Fx on={mo} kind="pop" trigger={look === 'done' ? 1 : 0}><Card style={{ alignItems: 'center', paddingVertical: S.xl }}>
-        <Row icon="check" title={look === 'done' ? $t(K + 'done', 'Ads Manager is open') : $t(K + 'open', 'Your tools are open')} sub={p.until ? $t(K + 'until', 'Open until {d}, here and on the website').replace('{d}', dayOf(p.until)) : $t(K + 'isopen', 'Open, here and on the website')} /></Card></Fx>
+        <Row icon="check" title={look === 'done' ? $t(K + 'done', 'Ads Manager is open') : $t(K + 'open', 'Your tools are open')} sub={p.until ? $t(K + 'until', 'Open until {d}, here and on the website').replace('{d}', dayOf(p.until)) : $t(K + 'isopen', 'Here and on the website')} /></Card></Fx>
       {p.pausedAds ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'restart', 'Your paused ads wait for you. Open each one and start it again.')}</Text></Card> : null}
       <Btn title={$t(K + 'make', 'Make a campaign')} icon="plus" onPress={next} style={{ marginTop: S.md }} />
     </> : <>
       <Card>{gives.map(g => <Row key={g} icon="check" title={g} />)}</Card>
-      <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'apart', 'This pays for the tools only. The money for your ads stays in your ad wallet.')}</Text>
+      {pay ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'apart', 'This pays for the tools only. The money for your ads stays in your ad wallet.')}</Text> : null}
       {p.pausedAds ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'paused', 'Paused ads: {n}').replace('{n}', String(p.pausedAds))}</Text> : null}
       {look === 'team' ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'team', 'The owner of this business takes the plan. Then it is open for the whole team.')}</Text></Card> : null}
       {look === 'waiting' ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'waiting', 'Your payment isn’t finished')}</Text>

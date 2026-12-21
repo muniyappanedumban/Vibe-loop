@@ -51,12 +51,12 @@ type P = { show: (m: string, kind?: any) => void };
 
 function ActivityTab({ show }: P) {
   const k = useSky(); const [items, setItems] = useState<Act[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = () => { setErr(null); call<{ items: Act[] }>('GET', '/rji/activity').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ items: Act[] }>('GET', '/rji/activity').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb1', 'Could not load'))); };
   useEffect(load, []);
   const exp = async () => { setBusy(true); try {
     const d = await call<any>('GET', '/rji/export', undefined, 60000); const json = JSON.stringify(d, null, 2);
     await saveText(json, 'loopvib-raji-data', 'json');
-  } catch (e: any) { show(e?.message ?? 'Could not export', 'err'); } finally { setBusy(false); } };
+  } catch (e: any) { show(e?.message ?? $t('app.screens.RjiPanel.fb2', 'Could not export'), 'err'); } finally { setBusy(false); } };
   return <View>
     <Card><Row title={$t('app.screens.RjiPanel.export', 'Export my RAJI data')} sub={$t('app.screens.RjiPanel.export_sub', 'Settings, memory, reminders and chats as a file you can save or share')}
       right={<Btn small title={busy ? '…' : $t('app.screens.RjiPanel.export_btn', 'Export')} disabled={busy} onPress={exp} />} /></Card>
@@ -72,48 +72,48 @@ function MemoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: own rows stay visible and deletable with only rji on */ const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [days, setDays] = useState(0); const [d, setD] = useState<{ id?: string; text: string; kind: string }>({ text: '', kind: 'fact' });
   const [from, setFrom] = useState(false), [gs, setGs] = useState<Guess[]>([]), [mem, setMem] = useState<boolean | null>(null);      // where a memory came from (rajiMemoryFrom, OFF)
-  const told = (k: Guess, right: boolean) => call<{ items: Item[]; guesses: Guess[] }>('POST', '/rji/memory/guess', { key: k.key, right }).then(r => { setItems(r.items); setGs(r.guesses); show(right ? $t('app.screens.RjiPanel.saved', 'Saved') : $t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
-  const keepNew = (v: boolean) => { setMem(v); call('PUT', '/rji/settings', { switches: { memory: v } }).then(load).catch(e => { setMem(!v); show(e?.message ?? 'Not saved', 'err'); }); };
+  const told = (k: Guess, right: boolean) => call<{ items: Item[]; guesses: Guess[] }>('POST', '/rji/memory/guess', { key: k.key, right }).then(r => { setItems(r.items); setGs(r.guesses); show(right ? $t('app.screens.RjiPanel.saved', 'Saved') : $t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb3', 'Not saved'), 'err'));
+  const keepNew = (v: boolean) => { setMem(v); call('PUT', '/rji/settings', { switches: { memory: v } }).then(load).catch(e => { setMem(!v); show(e?.message ?? $t('app.screens.RjiPanel.fb4', 'Not saved'), 'err'); }); };
   useEffect(() => { if (on && from) call<{ switches: Record<string, boolean> }>('GET', '/rji/settings').then(s => setMem(s.switches.memory !== false)).catch(() => {}); }, [on, from]);
-  const load = () => { setErr(null); call<{ items: Item[]; days?: number; from?: boolean; guesses?: Guess[] }>('GET', '/rji/memory').then(r => { setItems(r.items); setDays(r.days ?? 0); setFrom(r.from === true); setGs(r.guesses ?? []); }).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ items: Item[]; days?: number; from?: boolean; guesses?: Guess[] }>('GET', '/rji/memory').then(r => { setItems(r.items); setDays(r.days ?? 0); setFrom(r.from === true); setGs(r.guesses ?? []); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb5', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on]);
-  const save = () => { const b = { text: d.text.trim(), kind: d.kind }; (d.id ? call('PATCH', `/rji/memory/${d.id}`, b) : call('POST', '/rji/memory', b)).then(() => { setD({ text: '', kind: 'fact' }); show($t('app.screens.RjiPanel.saved', 'Saved')); load(); }).catch(e => show(e?.message ?? 'Not saved', 'err')); };
+  const save = () => { const b = { text: d.text.trim(), kind: d.kind }; (d.id ? call('PATCH', `/rji/memory/${d.id}`, b) : call('POST', '/rji/memory', b)).then(() => { setD({ text: '', kind: 'fact' }); show($t('app.screens.RjiPanel.saved', 'Saved')); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb6', 'Not saved'), 'err')); };
   const keep = async (n: number) => {
     if (n && (!days || n < days) && items?.length && !(await confirm({ title: $t('app.screens.RjiPanel.keep_ask', 'Forget older things?'), message: $t('app.screens.RjiPanel.keep_ask_sub', 'Anything RAJI has remembered for longer than this is deleted.'), ok: $t('app.screens.RjiPanel.save', 'Save'), destructive: true }))) return;
-    call('PUT', '/rji/settings', { memoryDays: n }).then(load).catch(e => show(e?.message ?? 'Not saved', 'err')); };
+    call('PUT', '/rji/settings', { memoryDays: n }).then(load).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb7', 'Not saved'), 'err')); };
   const forget = async (m: Item) => {
     if (!(await confirm({ title: $t('app.screens.RjiPanel.forget_ask', 'Forget this?'), message: m.text, ok: $t('app.screens.RjiPanel.forget', 'Forget'), destructive: true }))) return;
-    call<{ items: Item[] }>('DELETE', `/rji/memory/${m.id}`).then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not deleted', 'err'));
+    call<{ items: Item[] }>('DELETE', `/rji/memory/${m.id}`).then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb8', 'Not deleted'), 'err'));
   };
   const forgetAll = async () => {
     if (!(await confirm({ title: $t('app.screens.RjiPanel.forget_all_ask', 'Forget everything RAJI remembers?'), ok: $t('app.screens.RjiPanel.forget_all', 'Forget all'), destructive: true }))) return;
-    call<{ items: Item[] }>('DELETE', '/rji/memory').then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not deleted', 'err'));
+    call<{ items: Item[] }>('DELETE', '/rji/memory').then(r => { setItems(r.items); show($t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb9', 'Not deleted'), 'err'));
   };
   if (!on) return <Off />;
   if (!items || err) return <LoadState loading={!items && !err} err={err} onRetry={load} />;
   const kind = kindName;
   const top = <View><Card><Field label={d.id ? $t('app.screens.RjiPanel.memory_change', 'Change what RAJI remembers') : $t('app.screens.RjiPanel.memory_add', 'Remember this about me')} value={d.text} onChangeText={t => setD({ ...d, text: t })} maxLength={500} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{MEMORY_KINDS.map(k => <Chip key={k} label={kind(k)} active={d.kind === k} onPress={() => setD({ ...d, kind: k })} />)}</View>
-      <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!d.text.trim()} onPress={save} />{d.id ? <Btn small kind="ghost" title={$t('app.screens.RjiPanel.cancel', 'Cancel')} onPress={() => setD({ text: '', kind: 'fact' })} /> : null}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!d.text.trim()} onPress={save} />{d.id ? <Btn small kind="ghost" title={$t('app.screens.RjiPanel.cancel', 'Cancel')} onPress={() => setD({ text: '', kind: 'fact' })} /> : null}</View>
       <Text style={T.small}>{$t('app.screens.RjiPanel.memory_never', 'RAJI never remembers passwords, PINs, OTPs or card numbers.')}</Text></Card>
     <Card><Text style={T.small}>{$t('app.screens.RjiPanel.keep', 'How long RAJI remembers')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{[0, 30, 90, 365].map(n => <Chip key={n} label={n ? $t('app.screens.RjiPanel.keep_days', '{n} days').replace('{n}', String(n)) : $t('app.screens.RjiPanel.keep_always', 'Until I delete it')} active={days === n} onPress={() => keep(n)} />)}</View></Card></View>;
   const guessed = from && (gs.length || mem !== null) ? <Card>{mem !== null ? <ToggleRow label={$t('app.screens.RjiPanel.keep_new', 'Remember new things')} value={mem} onChange={keepNew} /> : null}
     {gs.map(g => <View key={g.key} style={{ marginTop: S.sm }}><Text style={T.body}>{g.text}</Text><Text style={T.small}>{$t('app.screens.RjiPanel.guessed', 'Guessed from your last {n} posts · not sure · not used yet').replace('{n}', String(g.from))}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><Btn small title={$t('app.screens.RjiPanel.guess_yes', 'Yes, right')} onPress={() => told(g, true)} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => told(g, false)} /></View></View>)}</Card> : null;
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}><Btn small title={$t('app.screens.RjiPanel.guess_yes', 'Yes, right')} onPress={() => told(g, true)} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => told(g, false)} /></View></View>)}</Card> : null;
   if (items.length === 0) return <View>{top}{guessed}<LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RAJI remembers nothing yet.')} /></View>;
-  return <View>{top}{guessed}<Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${from ? cameFrom(m, date, $t) : when(m.at)}`} right={<View style={{ flexDirection: 'row', gap: 4 }}><Btn small kind="ghost" title={from ? $t('app.screens.RjiPanel.correct', 'Correct') : $t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
+  return <View>{top}{guessed}<Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${from ? cameFrom(m, date, $t) : when(m.at)}`} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '50%', gap: 4 }}><Btn small kind="ghost" title={from ? $t('app.screens.RjiPanel.correct', 'Correct') : $t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
     <Btn kind="danger" small title={$t('app.screens.RjiPanel.forget_all', 'Forget all')} onPress={forgetAll} style={{ marginTop: S.md }} /></View>;
 }
 
 function HistoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: same as memory */ const [items, setItems] = useState<Conv[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState(''); const [arch, setArch] = useState(false); const [ren, setRen] = useState<{ id: string; title: string } | null>(null);
-  const load = () => { setErr(null); call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ items: Conv[] }>('GET', `/rji/conversations?q=${encodeURIComponent(q.trim())}&archived=${arch}`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb10', 'Could not load'))); };
   useEffect(() => { if (on) load(); }, [on, arch]);      // eslint-disable-line react-hooks/exhaustive-deps
-  const edit = (c: Conv, b: Partial<Conv>) => call('PATCH', `/rji/conversations/${c.id}`, b).then(() => { setRen(null); load(); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
+  const edit = (c: Conv, b: Partial<Conv>) => call('PATCH', `/rji/conversations/${c.id}`, b).then(() => { setRen(null); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb11', 'Not saved'), 'err'));
   const del = async (c: Conv) => {
     if (!(await confirm({ title: $t('app.screens.RjiPanel.conv_delete_ask', 'Delete this conversation?'), message: c.title, ok: $t('app.screens.RjiPanel.delete', 'Delete'), destructive: true }))) return;
-    call('DELETE', `/rji/conversations/${c.id}`).then(() => { show($t('app.screens.RjiPanel.deleted', 'Deleted')); load(); }).catch(e => show(e?.message ?? 'Not deleted', 'err'));
+    call('DELETE', `/rji/conversations/${c.id}`).then(() => { show($t('app.screens.RjiPanel.deleted', 'Deleted')); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb12', 'Not deleted'), 'err'));
   };
   if (!on) return <Off />;
   const top = <View><Field label={$t('app.screens.RjiPanel.conv_search', 'Search conversations')} value={q} onChangeText={setQ} onSubmitEditing={load} returnKeyType="search" />
@@ -123,7 +123,7 @@ function HistoryTab({ show }: P) {
   if (!items || err) return <View>{top}<LoadState loading={!items && !err} err={err} onRetry={load} /></View>;
   if (items.length === 0) return <View>{top}<LoadState empty={q.trim() ? $t('app.screens.RjiPanel.conv_none', 'Nothing matches that.') : $t('app.screens.RjiPanel.history_empty', 'No conversations yet.')} /></View>;
   return <View>{top}<Card>{items.map(c => <Row key={c.id} title={(c.pinned ? $t('app.screens.RjiPanel.pinned', 'Pinned') + ' · ' : '') + (c.title || $t('app.screens.RjiPanel.untitled', 'Conversation'))} sub={`${when(c.at)} · ${c.messages}`}
-    right={<View style={{ flexDirection: 'row', gap: 4 }}>
+    right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '50%', gap: 4 }}>
       <Btn small kind="ghost" title={c.pinned ? $t('app.screens.RjiPanel.unpin', 'Unpin') : $t('app.screens.RjiPanel.pin', 'Pin')} onPress={() => edit(c, { pinned: !c.pinned })} />
       <Btn small kind="ghost" title={$t('app.screens.RjiPanel.conv_rename', 'Rename')} onPress={() => setRen({ id: c.id, title: c.title })} />
       <Btn small kind="ghost" title={c.noMemory ? $t('app.screens.RjiPanel.memory_use', 'Use memory') : $t('app.screens.RjiPanel.memory_not', 'No memory')} onPress={() => edit(c, { noMemory: !c.noMemory })} />
@@ -133,12 +133,12 @@ function HistoryTab({ show }: P) {
 
 function RemindersTab({ show }: P) {
   const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [at, setAt] = useState('');
-  const load = () => { setErr(null); call<{ items: Item[] }>('GET', '/rji/reminders').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const load = () => { setErr(null); call<{ items: Item[] }>('GET', '/rji/reminders').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb13', 'Could not load'))); };
   useEffect(load, []);
-  const add = () => call('POST', '/rji/reminders', { text: text.trim(), when: at.trim() || null }).then(() => { setText(''); setAt(''); show($t('app.screens.RjiPanel.reminder_added', 'Reminder added')); load(); }).catch(e => show(e?.message ?? 'Not added', 'err'));
+  const add = () => call('POST', '/rji/reminders', { text: text.trim(), when: at.trim() || null }).then(() => { setText(''); setAt(''); show($t('app.screens.RjiPanel.reminder_added', 'Reminder added')); load(); }).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb14', 'Not added'), 'err'));
   const del = async (r: Item) => {
     if (!(await confirm({ title: $t('app.screens.RjiPanel.reminder_delete_ask', 'Delete this reminder?'), message: r.text, ok: $t('app.screens.RjiPanel.delete', 'Delete'), destructive: true }))) return;
-    call<{ items: Item[] }>('DELETE', `/rji/reminders/${r.id}`).then(x => setItems(x.items)).catch(e => show(e?.message ?? 'Not deleted', 'err'));
+    call<{ items: Item[] }>('DELETE', `/rji/reminders/${r.id}`).then(x => setItems(x.items)).catch(e => show(e?.message ?? $t('app.screens.RjiPanel.fb15', 'Not deleted'), 'err'));
   };
   return <View>
     <Card><Field label={$t('app.screens.RjiPanel.reminder_text', 'Remind me to')} value={text} onChangeText={setText} maxLength={500} />
@@ -157,7 +157,7 @@ function VoiceTab() {
       if (r.engine === 'server' && r.url) setUrl(r.url);
       else if (r.engine === 'device' && r.text) Speech.speak(r.text, { language: r.lang, rate: r.rate ?? 1 });
       else setErr($t('app.screens.RjiPanel.no_voice', 'No voice is available for this language yet.'));
-    }).catch(e => setErr(e?.message ?? 'Could not read aloud')).finally(() => setBusy(false)); };
+    }).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb16', 'Could not read aloud'))).finally(() => setBusy(false)); };
   if (!on) return <Off />;
   return <Card><Field label={$t('app.screens.RjiPanel.say_label', 'Text to read aloud')} value={text} onChangeText={setText} multiline maxLength={1500} />
     <Btn small title={busy ? '…' : $t('app.screens.RjiPanel.say', 'Read aloud')} disabled={busy || !text.trim()} onPress={say} style={{ marginTop: S.sm }} />
@@ -169,7 +169,7 @@ function PlanTab() {
   const on = useFlag('rjiEditor'); const k = useSky(); const [script, setScript] = useState(''); const [sec, setSec] = useState('30'); const [style, setStyle] = useState<typeof STYLES[number]>('reel');
   const [plan, setPlan] = useState<Plan | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const go = () => { setBusy(true); setErr(null);
-    call<Plan>('POST', '/rji/studio/plan-edit', { script: script.trim(), durationSec: Math.min(600, Math.max(3, parseFloat(sec) || 30)), style }).then(setPlan).catch(e => setErr(e?.message ?? 'No plan')).finally(() => setBusy(false)); };
+    call<Plan>('POST', '/rji/studio/plan-edit', { script: script.trim(), durationSec: Math.min(600, Math.max(3, parseFloat(sec) || 30)), style }).then(setPlan).catch(e => setErr(e?.message ?? $t('app.screens.RjiPanel.fb17', 'No plan'))).finally(() => setBusy(false)); };
   if (!on) return <Off />;
   return <View><Card>
     <Field label={$t('app.screens.RjiPanel.script', 'Your script')} value={script} onChangeText={setScript} multiline maxLength={4000} />

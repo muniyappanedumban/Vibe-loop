@@ -1,9 +1,11 @@
+import { vfs, vsp } from '../theme/tokens';
 import { sectionOn } from '../lib/sectionSwitches';
 import { usePayShown } from '../lib/payShown';
 import { PAY_KINDS } from '../lib/payKinds';
 import { noGreen } from '../theme/skylineTheme';
 import { SkyGlyph } from '../components/SkyGlyph';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { useMoneyLook } from '../lib/moneyLook';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
@@ -24,14 +26,14 @@ type Order = { id: string; kind: string; label: string; amount: number; currency
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const when = (ms?: number | null) => ms ? new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
-const TONE: Record<Order['status'], string> = { pending: C.inkSoft, get paid() { return noGreen('#127a46'); }, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
+const TONE: Record<Order['status'], string> = { pending: C.inkSoft, paid: C.money, failed: C.danger, refunded: C.inkSoft, cancelled: C.inkSoft, expired: C.inkSoft };
 const WORD: Record<Order['status'], string> = { pending: 'Waiting', paid: 'Paid', failed: 'Failed', refunded: 'Refunded', cancelled: 'Cancelled', expired: 'Expired' };
 
 export { openPaymentResult } from '../lib/payResult';
 
 export const Payments = moneyPage('payments', PaymentsBody);
 function PaymentsBody({ navigation }: any) {
-  const { go } = useMoneyTab(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
+  const { go } = useMoneyTab(); const ml = useMoneyLook(); const sells = usePayShown('product'); const planKind = usePayShown('subscription'); const anyKind = usePayShown(PAY_KINDS); const plans = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true) && planKind;
   const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr('You’re offline. Connect and try again.'); return; }
     call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
@@ -43,12 +45,12 @@ function PaymentsBody({ navigation }: any) {
       <AccountAccess />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Payments.try_again", "Try again")} onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ListSkeleton rows={3} label={$t("app.screens.Payments.loading_payments", "Loading payments")} />
-        : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={T.h3}>{$t("app.screens.Payments.no_payments_yet", "No payments yet")}</Text>{anyKind ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.when_you_buy_tip_or_subscribe_it_shows_u", "When you buy, tip or subscribe, it shows up here with a receipt.")}</Text> : null}
+        : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: vsp(28) }}><Text style={T.h3}>{$t("app.screens.Payments.no_payments_yet", "No payments yet")}</Text>{anyKind ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.when_you_buy_tip_or_subscribe_it_shows_u", "When you buy, tip or subscribe, it shows up here with a receipt.")}</Text> : null}
             <Btn title={plans ? $t("app.screens.Payments.see_the_plans", "See the plans") : $t("app.screens.Payments.see_my_plan", "See my plan")} style={{ marginTop: 14 }} onPress={() => (plans ? navigation.navigate('BackstagePass') : go('plan'))} /></Card>
-        : <Card>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
+        : <Card style={ml?.card}>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
             sub={`${o.status === 'pending' && !o.canRetry && Date.now() - o.at > 86_400_000 ? 'Not confirmed' : WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
       {!sells && rows?.some(o => o.kind === 'product') ? <Btn small kind="ghost" icon="download" title={$t("app.screens.Money2.my_purchases", "My purchases")} onPress={() => navigation.navigate('Purchases')} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
-      {rows?.length ? <Card style={{ marginTop: 8 }}><Text style={T.small}>{$t("app.screens.Payments.latest", "Latest:")} {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
+      {rows?.length ? <Card style={{ marginTop: 8, ...(ml?.card ?? {}) }}><Text style={T.small}>{$t("app.screens.Payments.latest", "Latest:")} {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
     </Screen>
   );
 }
@@ -80,6 +82,8 @@ export function PaymentResult({ route, navigation }: any) {
     try { const r = await call<{ payUrl: string; testMode: boolean }>('POST', `/me/orders/${encodeURIComponent(id)}/retry`); tries.current = 0; Linking.openURL(r.payUrl); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const upiOn = useConfig(c => (c.cfg.features as any).upiIntent === true);   // owner 19 Dec: open the person's own UPI app; OFF by default
+  const openUpi = async () => { setBusy(true); try { const r = await call<{ intent: string }>('GET', `/me/orders/${encodeURIComponent(id)}/upi`); tries.current = 0; await Linking.openURL(r.intent); } catch (e: any) { show(e?.message ?? 'No UPI app could open this', 'err'); } finally { setBusy(false); } };
   const raji = useConfig(c => sectionOn('RajiAsk', c.cfg.features as any) && (c.cfg.features as any).rajiAsk === true && (c.cfg.features as any).rji === true);
   const proforma = useConfig(c => (c.cfg.features as any).proformaInvoice === true), receiptPdf = useConfig(c => (c.cfg.features as any).invoicePdf === true);
   const openPdf = async () => { setBusy(true); try { await Linking.openURL((await call<{ url: string }>('POST', `/me/invoices/${encodeURIComponent(id)}/link`)).url); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -92,10 +96,10 @@ export function PaymentResult({ route, navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Payments.payment", "Payment")} />
       {toast}
-      <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24 }}>
+      <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24) }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
-          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
+          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: vfs(34), color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
           <Shake motionKey="both.payment_failed" trigger={o.status === 'failed' || o.status === 'expired' ? o.status : null}>
           <Text style={[T.h2, { color: skyOn && o.status === 'paid' ? C.money : TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>
           <Text style={T.h1}>{inr(o.amount)}</Text>
@@ -107,8 +111,9 @@ export function PaymentResult({ route, navigation }: any) {
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.nothing_was_charged_for_this_attempt_if_", "Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.")}</Text> : null}
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>
+        {upiOn && o.status === 'pending' && o.canRetry ? <Btn kind="prism" title={$t('app.screens.Payments.open_upi', 'Open my UPI app')} disabled={busy} onPress={openUpi} /> : null}
         {seeIt ? <Btn kind={o.status === 'paid' ? 'prism' : 'ghost'} title={$t('app.screens.Payments.see_order', 'See your order')} onPress={() => navigation.navigate(o.open!.route, o.open!.params)} /> : null}
-        {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
+        {o.canRetry ? <Btn title={busy ? $t('app.Payments.opening', 'Opening…') : $t('app.Payments.open_payment_again', 'Open payment again')} disabled={busy} onPress={retry} /> : null}
         {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
         {o.canRetry && proforma ? <Btn kind="ghost" title={$t("app.screens.Payments.proforma", "Proforma invoice (PDF)")} disabled={busy} onPress={openPdf} /> : null}
         {o.receipt && receiptPdf ? <Btn kind="ghost" title={$t("app.screens.Payments.receipt_pdf", "Open as PDF")} disabled={busy} onPress={openPdf} /> : null}
@@ -117,7 +122,7 @@ export function PaymentResult({ route, navigation }: any) {
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
         <Text style={T.h3} accessibilityRole="header">{$t("app.screens.Payments.receipt", "Receipt")}</Text>
         {[['Receipt no.', o.receipt.number], ['Item', o.label], ['Amount paid', inr(o.receipt.paidTotal)], ['Paid on', when(o.paidAt)], ['Payment ref.', o.providerRef ?? '—'],
-          ['Status', WORD[o.status]]].map(([k, v]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}><Text style={T.small}>{k}</Text><Text style={[T.body, { flexShrink: 1, textAlign: 'right' }]} selectable>{v}</Text></View>)}
+          ['Status', WORD[o.status]]].map(([k, v]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(5) }}><Text style={T.small}>{k}</Text><Text style={[T.body, { flexShrink: 1, textAlign: 'right' }]} selectable>{v}</Text></View>)}
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Payments.this_is_a_payment_receipt_not_a_gst_tax_", "This is a payment receipt, not a GST tax invoice.")}</Text>
       </Card></Slide> : null}
       <Card style={{ marginTop: 12 }}>

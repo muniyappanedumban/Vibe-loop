@@ -22,7 +22,7 @@ VTAB = [["waiting", "To check"], ["open", "Allowed"], ["paused", "Paused"], ["re
 def _f(key, name, kind="text", must=False, note="", value=None, **kw) -> dict: return {"key": key, "name": name, "kind": kind, "must": must, "note": note, "value": value, **kw}
 def _off(q: SA.Ask) -> int: return int(q.after) if q.after.isdigit() else 0
 def _page(rows: list, q: SA.Ask, off: int) -> str | None: return str(off + q.limit) if len(rows) > q.limit else None
-def _name(u: M.User | None) -> str: return f"{u.name} {u.handle}" if u else "Not there"
+def _name(u: M.User | None) -> dict | str: return SA.person(u)
 def _place(db: Session, k: str) -> str: return (SA._names(db, k) or {"name": k})["name"]
 def _people(db: Session, ids) -> dict: ids = {i for i in ids if i}; return {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
 
@@ -162,7 +162,7 @@ def vehicle(db: Session, a: M.User, rid: str) -> dict | None:
     if not v or v.state in ("draft", "ended"): return None
     from . import crypto_store as C
     d = db.get(SD, v.user_id); u = db.get(M.User, v.user_id); acts = [("open", "Yes, allow it", False), ("refused", "Send it back", True)] if v.state == "waiting" else [("paused", "Pause it", True)] if v.state == "open" else [("open", "Allow it again", False)] if v.state == "paused" else []
-    return {"title": f"{v.name}, {_name(u)}", "tags": [dict(VTAB)[v.state]], "place": {"state": d.state_code if d else None, "district": None}, "pictures": [p for p in v.photos or [] if isinstance(p, str)],
+    return {"title": f"{v.name}, {u.name} {u.handle}" if u else v.name, "tags": [dict(VTAB)[v.state]], "place": {"state": d.state_code if d else None, "district": None}, "pictures": [p for p in v.photos or [] if isinstance(p, str)],
             "facts": [["Vehicle", v.colour, KIND[v.kind].replace(" lift", "")], ["Number plate", "Compare it with the vehicle paper", C.decrypt(v.plate_enc) if v.plate_enc else "Not given"], ["Seats for people", "", v.seats], ["Helmets", "", v.helmets], ["Wants to do", "", ", ".join(KIND.get(x, x) for x in v.works or [])],
                       ["Driver's papers", "Page “Drivers”", _papers(d)], ["Opening fee", "", _opened(db, [v.id]).get(v.id, "Not paid")], *([["Reason last time", "", v.reason]] if v.reason else [])],
             "actions": [{"key": k, "name": n, "danger": x} for k, n, x in acts]}

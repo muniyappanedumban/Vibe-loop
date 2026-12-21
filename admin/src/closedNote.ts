@@ -4,7 +4,7 @@ const ADS = new Set(['adsdesk', 'promocentre', 'campaigns', 'sparkboost', 'boost
 const MONEY = new Set(['paymethods', 'money', 'plans', 'subsdesk', 'payouts', 'refunds', 'earn', 'stash', 'promos']);
 export function closedNote(page: string, section: string, closed: readonly string[] | undefined): string {
   if (!closed?.length) return '';
-  if (closed.includes('ads') && (ADS.has(page) || section.includes('Ads Manager'))) return 'Ads are closed on this server until launch. What you save here is kept, but no ad is shown in the app yet.';
+  if (closed.includes('ads') && (ADS.has(page) || (section.includes('Ads Manager') || section.includes('Advertising')))) return 'Ads are closed on this server until launch. What you save here is kept, but no ad is shown in the app yet.';
   if (closed.includes('payments') && MONEY.has(page)) return 'Payments are closed on this server until launch. What you save here is kept, but nobody can pay or be paid yet.';
   return '';
 }

@@ -1,5 +1,6 @@
 // Fonts, styles, shades, blends, spelling, icons and emojis for text on a picture (owner, 13 Dec; features.magicFonts and magicIcons, OFF). Used inside
 // LayerEditor, so posts, Blinks, Hush photos and ads share one editor. The server's list decides what is shown.
+import { vfs } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { call } from '../lib/api';
 import { addOwnFont, useTextFont, type StyleList, type Use } from '../lib/textFonts';
 import { BLENDS, shadesOf } from '../lib/shades';
 import type { Layer, TextStyleKey } from '../lib/layers';
+import { emojiShown } from '../lib/layers';
 import { C, S, T } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { Btn, Chip, Field } from './UI';
@@ -18,7 +20,7 @@ function FontChip({ id, name, on, onPress }: { id: string; name: string; on: boo
   const family = useTextFont(id);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Font ${name}`} accessibilityState={{ selected: on }}
     style={{ minWidth: 92, minHeight: 46, paddingHorizontal: S.md, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? C.violet : C.violetSoft }}>
-    <Text numberOfLines={1} style={{ fontSize: 18, color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: vfs(18), color: on ? '#fff' : C.ink, ...(family ? { fontFamily: family } : { fontWeight: '700' }) }}>{name}</Text></Pressable>;
 }
 function Dot({ a, b, on, label, onPress }: { a: string; b?: string; on: boolean; label: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on }} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 3, borderColor: on ? C.violet : C.line, overflow: 'hidden', flexDirection: 'row' }}>
@@ -41,7 +43,7 @@ export function TextStylePanel({ l, list, use, set, reload, onError }: { l: Laye
     {fixOn ? <View style={row}><Btn small kind="ghost" icon="wand" title={busy ? $t('app.components.TextStylePanel.working', 'Working…') : $t('app.components.TextStylePanel.fix', 'Fix spelling')} disabled={busy} onPress={fix} /></View> : null}
     {fixed ? <View style={{ marginTop: S.sm }}><Text style={T.body}>{l.value} → {fixed}</Text><View style={row}><Btn small title={$t('app.components.TextStylePanel.use_it', 'Use it')} onPress={() => { set({ value: fixed }); setFixed(null); }} /><Btn small kind="ghost" title={$t('app.components.TextStylePanel.keep_mine', 'Keep mine')} onPress={() => setFixed(null)} /></View></View> : null}
     {list.fonts.length ? <><Text style={[T.small, { marginTop: S.md }]}>{$t('app.components.TextStylePanel.font', 'Font')}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm, paddingRight: 48 }}>
         <FontChip id="" name={$t('app.components.TextStylePanel.usual', 'Usual')} on={!l.font} onPress={() => set({ font: null })} />
         {list.fonts.map(f => <FontChip key={f.id} id={f.id} name={f.name} on={l.font === f.id} onPress={() => set({ font: f.id })} />)}
         {list.own.map(f => <FontChip key={f.id} id={`own:${f.id}`} name={f.name} on={mine === f.id} onPress={() => set({ font: `own:${f.id}` })} />)}
@@ -70,8 +72,8 @@ export function MoreStickers({ list, add }: { list: StyleList; add: (l: Layer) =
   const [last, setLast] = React.useState({ v: '', n: 0 }); const put = (kind: 'icon' | 'emoji', value: string) => { setLast(o => ({ v: value, n: o.n + 1 })); add({ kind, value, x: 0.5, y: 0.5 }); };
   const drop = (v: string, what: React.ReactNode) => <Ev motionKey="glow.sticker_drop" kind="drop" when={last.v === v} trigger={last.v === v && last.n}>{what}</Ev>;
   const box = { width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' } as const;
-  return <>{list.icons.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
+  return <>{list.icons.length ? <ScrollView horizontal showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm, paddingRight: 48 }}>
     {list.icons.map(i => <Pressable key={i} onPress={() => put('icon', i)} accessibilityRole="button" accessibilityLabel={`Add icon ${i}`} style={box}>{drop(i, <Icon name={i as IconName} size={32} color="#FFFFFF" duo={false} />)}</Pressable>)}</ScrollView> : null}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
-      {list.emojis.map(e => <Pressable key={e} onPress={() => put('emoji', e)} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}>{drop(e, <Text style={{ fontSize: 30, color: C.ink }}>{e}</Text>)}</Pressable>)}</ScrollView></>;
+    <ScrollView horizontal showsHorizontalScrollIndicator persistentScrollbar contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm, paddingRight: 48 }}>
+      {list.emojis.map(e => <Pressable key={e} onPress={() => put('emoji', e)} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}>{drop(e, <Text style={{ fontSize: vfs(30), color: '#FFFFFF' }}>{emojiShown(e)}</Text>)}</Pressable>)}</ScrollView></>;
 }

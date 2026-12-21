@@ -1,5 +1,6 @@
 // My Style (owner yes 14 Dec 2026; server switch myStyle, OFF; adults only): colours, a week's dress plan, hair ideas and sizes from one's own photo.
 // The photo is read and coloured on this phone (lib/styleCore, lib/glBake) and is never sent or kept; height and weight are typed and not kept. No mark for looks.
+import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -24,7 +25,7 @@ const Head = ({ s }: { s: string }) => <Text accessibilityRole="header" style={[
 const Lines = ({ rows }: { rows: [string, string][] }) => <View style={{ gap: 10 }}>{rows.map(([a, b]) => <View key={a}><Text style={[T.small, { color: C.inkSoft }]}>{say(a)}</Text><Text style={T.body}>{b}</Text></View>)}</View>;
 function Dots({ list, on, onPick, name }: { list: string[]; on?: string; onPick?: (c: string) => void; name: (c: string) => string }) {
   return <View style={row}>{list.map(c => { const dot = <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: c, borderWidth: on === c ? 3 : 1, borderColor: on === c ? C.ink : C.inkSoft }} />;
-    return <Pressable key={c} disabled={!onPick} onPress={() => onPick?.(c)} accessibilityRole={onPick ? 'button' : 'text'} accessibilityLabel={name(c)} accessibilityState={{ selected: on === c }} style={{ minWidth: 58, minHeight: 44, alignItems: 'center' }}>{dot}<Text style={[T.small, { fontSize: 11 }]}>{name(c)}</Text></Pressable>; })}</View>;
+    return <Pressable key={c} disabled={!onPick} onPress={() => onPick?.(c)} accessibilityRole={onPick ? 'button' : 'text'} accessibilityLabel={name(c)} accessibilityState={{ selected: on === c }} style={{ minWidth: 58, minHeight: 44, alignItems: 'center' }}>{dot}<Text style={[T.small, { fontSize: vfs(11) }]}>{name(c)}</Text></Pressable>; })}</View>;
 }
 export function MyStyle({ navigation, route }: any) {
   const from: string = stateCode(route?.params?.state); const [weekly, setWeeklyOn] = useState(false); useEffect(() => { weeklyOn().then(setWeeklyOn); }, []);

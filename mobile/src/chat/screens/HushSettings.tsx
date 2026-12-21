@@ -1,3 +1,5 @@
+import { TourSpot } from '../../components/Tour';
+import { vfs, vsp } from '../../theme/tokens';
 import { BringChatRow } from './OldChats';
 import { AllFilesRow, MessageKeyCard } from '../MoreChat';
 import { LineCard, Pick, useParts, whoWords } from '../../screens/ProfileParts';
@@ -26,6 +28,8 @@ import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { useTaglines } from '../../components/Tagline';
+const AboutLines = () => { const l = useTaglines('about'); return l ? <>{l.map(x => <Text key={x} style={[ct.small, { marginTop: 6 }]}>{x}</Text>)}</> : null; };   // 19 Dec taglines (OFF)
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform } from 'react-native';
@@ -130,7 +134,7 @@ export function HushSettings({ navigation, route }: any) {
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.fade_timer_bubbles_font_size_downloads", "Fade timer, bubbles, font size, downloads")} onPress={go('HushChats')} />
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={st ? `${st.archived} archived` : 'Archived chats'} onPress={go('HushArchive')} />
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.calls", "Calls")} sub={$t("app.chat.screens.HushSettings.who_can_ring_you_data_saver", "Who can ring you, data saver")} onPress={go('HushCalls')} />
-        <CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} />
+        <TourSpot id="hush.lock"><CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} /></TourSpot>
         <CRow icon="clip" title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
       </CCard></Rise>
       </CollapsibleSection>
@@ -202,9 +206,9 @@ export function HushPrivacy({ navigation }: any) {
       <PrivacyExceptionsCard />
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
-        {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-          <Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
-          <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? 'Not changed. Please try again.', true))} /></View>)}
+        {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: vsp(6) }}>
+          <Text style={[ct.h3, { flex: 1, fontSize: vfs(15) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{m.user.name} <Text style={ct.small}>{m.user.handle}</Text></Text>
+          <CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unmute", "Unmute")} onPress={() => call('DELETE', `/me/mood-mutes/${m.user.id}`).then(() => setMuted(muted.filter((x: any) => x.user.id !== m.user.id))).catch(e => show(e?.message ?? $t('app.chat.screens.HushSettings.not_changed_please_try_again', 'Not changed. Please try again.'), true))} /></View>)}
       </CCard> : null}
       {vaultOn ? <CCard onPress={() => navigation.navigate('HushVault')} style={{ marginBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3}>{$t("app.chat.screens.HushSettings.hidden_vault", "Hidden Vault")}</Text><Text style={ct.small}>{$t("app.chat.screens.HushSettings.pin_locked_chats_decoy_pin_tip_long_pres", "PIN-locked chats, decoy PIN. Tip: long-press the Hush title to open it.")}</Text></View></CCard> : null}
@@ -333,7 +337,7 @@ export function HushChats({ navigation }: any) {
       if (await saveText(json, `hush-export-${new Date().toISOString().slice(0, 10)}`, 'json')) show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
+  const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show($t('app.chat.screens.HushSettings.offline_cache_cleared_chats_re', 'Offline cache cleared — chats reload from the server')); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
@@ -350,12 +354,12 @@ export function HushChats({ navigation }: any) {
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 12 }]}>{$t("app.chat.screens.HushSettings.text_size", "Text size")}</Text>
         <Chips opts={[['s', 'Small'], ['m', 'Normal'], ['l', 'Large'], ['xl', 'Huge']]} value={s.fontSize} onPick={v => patch({ fontSize: v })} />
         {smartAdmin ? <CRow icon="folder" title={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} sub={$t("app.chat.screens.HushSettings.smart_folders_sub", "Unread, Muted, Family and Work folders fill themselves, on this phone")} right={<CToggle value={smartUser !== false} onChange={v => useChatPrefs.getState().setSmartFolders(v)} label={$t("app.chat.screens.HushSettings.smart_folders", "Smart folders")} />} /> : null}
-        {scriptAdmin ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.typing_help", "Typing help")}</Text>
+        {scriptAdmin ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.typing_help", "Typing help")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.typing_help_sub", "Type in English letters and tap the word in your script. Made on this phone; nothing is sent.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
-        {marksOk.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
+        {marksOk.length ? <View style={{ paddingVertical: vsp(10) }}><Text style={{ fontWeight: '700', fontSize: vfs(15), color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
           <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
         <CRow icon="send" title={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} sub={$t("app.chat.screens.HushSettings.return_key_sends_instead_of_new_line", "Return key sends instead of new line")} right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} />} />
@@ -384,7 +388,7 @@ export function HushArchive({ navigation }: any) {
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   usePulled(load);
   useFocusEffect(load);
-  const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show('Moved back to Chats'); }).catch(e => show(e.message, true));
+  const unarchive = (c: any) => chat.archive(c.id, false).then(() => { setList(l => (l ?? []).filter(x => x.id !== c.id)); show($t('app.chat.screens.HushSettings.moved_back_to_chats', 'Moved back to Chats')); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
@@ -536,7 +540,7 @@ export function E2eeFacts() {
   return (
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3}>{$t("app.chat.screens.HushSettings.how_hush_protects_messages", "How Hush protects messages")}</Text>
-      {rows.map(([t, d]) => <View key={t} style={{ marginTop: 10 }}><Text style={[ct.h3, { fontSize: 15 }]}>{t}</Text><Text style={[ct.small, { marginTop: 2 }]}>{d}</Text></View>)}
+      {rows.map(([t, d]) => <View key={t} style={{ marginTop: 10 }}><Text style={[ct.h3, { fontSize: vfs(15) }]}>{t}</Text><Text style={[ct.small, { marginTop: 2 }]}>{d}</Text></View>)}
     </CCard>
   );
 }
@@ -550,6 +554,7 @@ export function HushAbout({ navigation, route }: any) {
       <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'LoopVib · Glow & Hush' : 'Hush · the quiet side of LoopVib'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID for both.' : 'Private chats, friends, Moods and local groups, under your @ID.'} {$t("app.chat.screens.HushSettings.version", "Version")} {ver}.</Text>
+        {glow ? <AboutLines /> : null}
       </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>

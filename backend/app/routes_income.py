@@ -238,6 +238,7 @@ def _asker(db: Session, target: str) -> str | None:
 class EndIn(In): id: str = Field("", max_length=40); reason: str = Field(min_length=5, max_length=300)
 @router.post("/admin/income/rates/{rid}/end")
 def end_rate(rid: str, b: EndIn, a: M.User = Depends(RATE), db: Session = Depends(get_db)):
+    if len(rid) > 40: raise HTTPException(404, "Not found")      # a longer id is never a rate (was a 500)
     r = db.get(R, rid, with_for_update=True, populate_existing=True); b = EndIn(id=rid, reason=b.reason)
     if not r: raise HTTPException(404, "Not found")
     if r.ends_at and r.ends_at <= M.now_ms(): raise HTTPException(409, "It has ended already")

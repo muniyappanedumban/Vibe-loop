@@ -11,7 +11,7 @@ import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
 
 type Join = { kinds: Kind[]; missing: { slug: string; title: string; words: string }[]; counts: Record<string, number>; sinceOn: number | null; settings?: Settings };
 type Settings = { store: boolean; minors: boolean; refund: { days: number; percent: number; reasons: string } | null; places: Places; placeCounts: 'says' | 'checked' | 'one' };
-type Person = { id: string; handle: string; state: string; why: string | null; kind: string; place: string | null; orderId: string | null; at: number };
+type Person = { id: string; handle: string; state: string; why: string | null; kind: string; place: string | null; orderId: string | null; at: number; openAt?: number | null };
 type Row = { id: string; name: string; starts: string; opens: string[]; ends: string; on: boolean; page: string };
 type Base = { features?: Record<string, boolean> } & Record<string, unknown>;
 const NAME: Record<Kind['kind'], [string, string]> = { join: ['First account', 'Once, before the home page'], second: ['Another account', 'Once, for each next account of the same person'], creator: ['Creator edition', 'For each period of the level'], brand: ['Brand edition', 'For each period, after a staff yes'] };
@@ -21,16 +21,14 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function JoiningFees() {
   const { Card } = KIT; const j = useApi<Join>('/admin/join'); const kinds = useApi<{ items: Row[] }>('/admin/account-kinds');
-  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
+  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const money = perms.includes('finance.read'), joining = perms.includes('joining.write'); const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
-    <PayReady />
-    <PayTroubles />
-    <MoneyPauses />
+    {money ? <><PayReady /><PayTroubles /><MoneyPauses /></> : null}
     <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
     {more ? <>
-    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={perms.includes('finance') || perms.includes('finance.write')} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
-    <MoneyPauses more />
-    <Bills write={perms.includes('finance') || perms.includes('finance.write')} />
+    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
+    {money ? <><MoneyPauses more /><Bills write={perms.includes('finance') || perms.includes('finance.write')} /></> : null}
+    <VerifyWords write={joining} />
     <Card title="What each kind of account gets"><p className="muted small">One person can be several of these at once. The wider right wins, and a stop by staff always wins over everything.</p>
       {kinds.error ? <p className="muted">{kinds.error}</p> : !kinds.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Account</th><th>How it starts</th><th>What it opens</th><th>When it ends</th><th /></tr></thead>
         <tbody>{kinds.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.on ? null : <div className="small muted">off now</div>}</td><td className="small">{x.starts}</td><td className="small">{x.opens.join(' · ')}</td><td className="small">{x.ends}</td><td><a className="btn sm ghost" href={`#/${x.page}`}>Open</a></td></tr>)}</tbody></table>}</Card></> : null}
@@ -92,7 +90,7 @@ function Bills({ write }: { write: boolean }) {
   const { Card, Toggle } = KIT; const r = useApi<BillSet>('/admin/bills'); const layers = useApi<{ layers: Record<string, Base> }>('/admin/config/layers'); useSettingsChanged(layers.reload); const base = layers.data?.layers.base;
   const [words, setWords] = useState<string | null>(null), [order, setOrder] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''); const d = r.data;
   const go = async (q: string, f: (why: string) => Promise<unknown>, done: string) => { const reason = (await ask(q))?.trim(); if (!reason || reason.length < 5) return; setBusy(true); setMsg(''); try { await f(reason.slice(0, 300)); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); layers.reload(); } };
-  const put = (body: object) => go('Why this change? (kept in the history)', reason => api('/admin/bills', { method: 'PUT', body: { ...body, reason } }), 'Saved');
+  const put = (body: object) => go('Why this change? (kept in the history)', reason => api('/admin/bills', { method: 'PUT', body: { ...body, reason } }), 'Saved successfully.');
   return <Card title="Bills">{msg ? <p className="small" role="status">{msg}</p> : null}
     {BILL_PARTS.map(([k, n, s]) => { const on = base?.features?.[k] === true; return <div key={k} className="frow"><div className="grow"><b>{n}</b><div className="small muted">{s}{k === 'billPhoto' && d && !d.photoReady ? ' The server can’t make pictures yet.' : ''}</div></div>
       <Toggle label={n} on={on} disabled={busy || !base} onClick={() => void go(`Switch “${n}” ${on ? 'off' : 'on'} for everyone? Why?`, reason => api(`/admin/config/base?why=${encodeURIComponent(reason)}`, { method: 'PUT', body: { ...base, features: { ...(base?.features ?? {}), [k]: !on } } }), `${n}: ${on ? 'off' : 'on'}`)} /></div>; })}
@@ -126,15 +124,30 @@ function People({ counts, write, changed }: { counts: Join['counts']; write: boo
   const { Card, Pill, Kpi } = KIT; const [show, setShow] = useState('wait'), [find, setFind] = useState(''), [q, setQ] = useState(''), [after, setAfter] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
   const r = useApi<{ items: Person[]; next: string | null }>(`/admin/join/people?show=${show}${q ? `&q=${encodeURIComponent(q)}` : ''}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
   const move = async (x: Person, to: 'open' | 'wait') => { const reason = (await ask(to === 'open' ? `Open the account of ${x.handle} without a payment? Why?` : `The fee went back. Should ${x.handle} pay again before going on? Why?`))?.trim(); if (!reason || reason.length < 5) return;
-    setBusy(true); try { await api(`/admin/join/people/${encodeURIComponent(x.id)}`, { method: 'POST', body: { to, reason: reason.slice(0, 300) } }); setMsg('Saved'); r.reload(); changed(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    setBusy(true); try { await api(`/admin/join/people/${encodeURIComponent(x.id)}`, { method: 'POST', body: { to, reason: reason.slice(0, 300) } }); setMsg('Saved successfully.'); r.reload(); changed(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const place = async (x: Person, ok: boolean) => { const reason = (await ask(ok ? `Is ${x.handle} really from ${x.place ?? 'there'}? How do you know?` : 'Why not? They read this.'))?.trim(); if (!reason || reason.length < 5) return;
-    setBusy(true); try { await api(`/admin/join/people/${encodeURIComponent(x.id)}/place`, { method: 'POST', body: { ok, reason: reason.slice(0, 300) } }); setMsg('Saved'); r.reload(); changed(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+    setBusy(true); try { await api(`/admin/join/people/${encodeURIComponent(x.id)}/place`, { method: 'POST', body: { ok, reason: reason.slice(0, 300) } }); setMsg('Saved successfully.'); r.reload(); changed(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <><div className="kpis">{([['wait', 'Waiting for payment'], ['paid', 'Opened by payment'], ['free', 'Free'], ['refunded', 'Money went back']] as const).map(([k, l]) => <Kpi key={k} label={l} value={String(counts[k] ?? 0)} />)}</div>
     <Card title="Accounts" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="@ID" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { setAfter(''); setQ(find.trim()); } }} /><button className="btn sm ghost" onClick={() => { setAfter(''); setQ(find.trim()); }}>Find</button>
       <select aria-label="Which accounts" value={show} onChange={e => { setAfter(''); setShow(e.target.value); }}><option value="wait">Waiting</option><option value="refunded">Money went back</option><option value="place">Place has to be looked at</option><option value="all">All since it is on</option></select></div>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><tbody>{r.data.items.map(x => <tr key={x.id}><td><b>{x.handle}</b><div className="small muted">{x.kind === 'second' ? 'another account' : 'first account'}{x.place ? ` · ${x.place}` : ''}</div></td>
-        <td><Pill tone={x.state === 'open' ? 'mint' : x.state === 'wait' ? 'amber' : 'red'}>{x.state === 'open' ? 'open' : x.state === 'wait' ? 'waits' : 'stopped'}</Pill> <span className="small muted">{x.why ? WHY[x.why] ?? x.why : ''}</span></td><td className="small">{when(x.at)}</td>
+        <td><Pill tone={x.state === 'open' ? 'mint' : x.state === 'wait' ? 'amber' : 'red'}>{x.state === 'open' ? 'open' : x.state === 'wait' ? 'waits' : 'stopped'}</Pill> <span className="small muted">{x.why ? WHY[x.why] ?? x.why : ''}</span></td><td className="small">{when(x.at)}{x.openAt ? <div className="muted">Opened {when(x.openAt)}</div> : null}</td>
         <td>{write && show === 'place' ? <div className="row"><button className="btn sm prism" disabled={busy} onClick={() => void place(x, true)}>The place is right</button><button className="btn sm ghost" disabled={busy} onClick={() => void place(x, false)}>Not right</button></div> : write && x.state === 'wait' ? <button className="btn sm ghost" disabled={busy} onClick={() => void move(x, 'open')}>Open without payment</button> : write && show === 'refunded' && x.state === 'open' ? <button className="btn sm ghost" disabled={busy} onClick={() => void move(x, 'wait')}>Ask to pay again</button> : null}</td></tr>)}</tbody></table>}
       {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card></>;
+}
+
+type VW = { kind: string; name: string; for: string; included: string[] };
+/** The words of each verification / opening amount, shown to people on one highlighted card (owner 19 Dec). Amounts stay where they are set. */
+function VerifyWords({ write }: { write: boolean }) {
+  const { Card } = KIT; const r = useApi<{ items: VW[] }>('/admin/verify-text'); const [edit, setEdit] = useState<Record<string, VW>>({}); const [msg, setMsg] = useState('');
+  const save = async (k: string) => { const x = edit[k]; setMsg(''); try { await api('/admin/verify-text', { method: 'PUT', body: { kind: k, name: x.name, for: x.for, included: x.included } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Verification and opening amounts: the words people see"><p className="muted small">For each kind: the name, what it is for and what is included. People see them on one highlighted card next to the amount, and after paying with the date and receipt. Shown only where that payment is switched on.</p>
+    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Kind</th><th>What it is for</th><th>What is included (one per line)</th><th /></tr></thead><tbody>
+      {r.data.items.map(x => { const e = edit[x.kind] ?? x; const set = (y: Partial<VW>) => setEdit(m => ({ ...m, [x.kind]: { ...e, ...y } }));
+        return <tr key={x.kind}><td><input aria-label={`Name for ${x.kind}`} value={e.name} maxLength={60} disabled={!write} onChange={v => set({ name: v.target.value })} /></td>
+          <td><textarea aria-label={`What ${e.name} is for`} value={e.for} maxLength={400} rows={3} disabled={!write} onChange={v => set({ for: v.target.value })} /></td>
+          <td><textarea aria-label={`What ${e.name} includes`} value={e.included.join('\n')} rows={3} disabled={!write} onChange={v => set({ included: v.target.value.split('\n').slice(0, 10) })} /></td>
+          <td>{write ? <button className="btn sm" disabled={!edit[x.kind]} onClick={() => void save(x.kind)}>Save</button> : null}</td></tr>; })}</tbody></table>}
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }

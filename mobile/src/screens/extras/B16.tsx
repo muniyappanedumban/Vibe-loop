@@ -1,5 +1,7 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { ListLoading, EmptyNote } from '../../components/ListStates';
+import { vsp } from '../../theme/tokens';
 import { SkyGlyph } from '../../components/SkyGlyph';
 import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
@@ -28,7 +30,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B16.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
@@ -79,10 +81,10 @@ function RecipeSwapScreen({ route }: any) {
     </View>
     {mode === 'box' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.extras.B16.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B16.less_chilli_for_the_kids", "Less chilli for the kids")} />
-      {boxErr ? <Wait err={boxErr} retry={loadBox} /> : !box ? <ActivityIndicator color={C.violet} /> : !box.length ? <Empty text="Your Recipe Box is empty — type one instead." />
+      {boxErr ? <Wait err={boxErr} retry={loadBox} /> : !box ? <ListLoading /> : !box.length ? <Empty text="Your Recipe Box is empty — type one instead." />
         : box.map(b => <Pressable key={b.id} disabled={busy} accessibilityRole="button" accessibilityLabel={`Share ${b.title}`}
           onPress={() => act('POST', `/addons/b16/convs/${cid}/recipes`, { recipeId: b.id, note: note.trim() }, 'Recipe shared').then(r => { if (r) { setNote(''); setMode('chat'); } })}
-          style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          style={{ paddingVertical: vsp(10), borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Text style={T.body}>{b.title}</Text><Text style={T.small}>{b.minutes} {$t("app.screens.extras.B16.min_serves", "min · serves")} {b.servings} · tap to share</Text></Pressable>)}
     </Card> : null}
     {mode === 'type' ? <Card style={{ marginTop: S.md }}>
@@ -171,7 +173,7 @@ function PackingKitsScreen({ route }: any) {
       <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B16.by", "by")} {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
-        onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+        onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: vsp(8) }}>
         <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? <SkyGlyph name="check" off="✓" /> : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
         <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
@@ -230,7 +232,7 @@ function MoodWeatherScreen({ route, navigation }: any) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
           {d.skies.map(s => <Pressable accessibilityRole="button" key={s.sky} disabled={busy} accessibilityLabel={s.label} accessibilityState={{ selected: d.mine?.sky === s.sky }}
             onPress={() => act('PUT', `/addons/b16/convs/${cid}/weather`, { sky: s.sky, note: note.trim() || d.mine?.note || '' }, `${s.label} — saved`)}
-            style={{ alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, borderColor: d.mine?.sky === s.sky ? SKY_C[s.sky] : 'transparent' }}>
+            style={{ alignItems: 'center', padding: vsp(6), borderRadius: 14, borderWidth: 2, borderColor: d.mine?.sky === s.sky ? SKY_C[s.sky] : 'transparent' }}>
             <SkyIcon sky={s.sky} size={34} /><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={100} placeholder={d.mine?.note || 'Add a line (optional), then tap a sky'} />

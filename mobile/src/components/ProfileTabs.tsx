@@ -1,6 +1,7 @@
 // The Glow profile in our own layout (owner, 16 Dec; features.profileTabs, OFF): Posts, Watch, Passed on and Together, with one large post and
 // smaller ones beside it. Used by my own profile and by everybody else's. Passed on: GET /users/{id}/passed-on, always with the first author.
 // Together: GET /users/{id}/tagged, posts this person said yes to; what still waits for my yes is one row to the page that already answers it.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -25,8 +26,8 @@ function Tile({ p, h, big, onPress, by }: { p: any; h: number; big?: boolean; on
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${pictureLabel(p, by)}${p.text ? `. ${p.text.slice(0, 60)}` : ''}`} style={{ height: h, borderRadius: big ? 20 : 14, overflow: 'hidden', backgroundColor: pic && !bad ? C.line : bg }}>
     {pic && !bad ? <Image source={{ uri: pic }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setBad(true)} />
       : <Text style={{ padding: big ? 16 : 10, color: p.bg ? inkOn(p.bg) : '#fff', fontWeight: '700', fontSize: big ? 18 : 12, lineHeight: big ? 24 : 16 }} numberOfLines={big ? 8 : 4}>{p.text || p.kind}</Text>}
-    {clip ? <View style={{ position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: 5 }}><Icon name="play" size={big ? 16 : 11} color="#fff" /></View> : null}
-    {p.pinned ? <View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")} style={{ position: 'absolute', left: 8, top: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: 5 }}><Icon name="pin" size={12} color="#fff" /></View> : null}
+    {clip ? <View style={{ position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: vsp(5) }}><Icon name="play" size={big ? 16 : 11} color="#fff" /></View> : null}
+    {p.pinned ? <View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")} style={{ position: 'absolute', left: 8, top: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: vsp(5) }}><Icon name="pin" size={12} color="#fff" /></View> : null}
   </Pressable>;
 }
 
@@ -73,6 +74,6 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
         {own && waiting ? <Card style={{ marginBottom: S.md }}><Row icon="users" title={$t(K + 'waiting', 'Waiting for your yes: {n}').replace('{n}', String(waiting))} onPress={() => navigation.navigate('CollabRequests')} /></Card> : null}
         <Mosaic items={list.items} by={name} open={p => navigation.navigate('PostDetail', { id: p.id })} />
         {!list.items.length ? say($t(K + 'none_together', 'No posts with others yet.')) : null}{own ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'yes_first', 'Nobody sees these until you say yes.')}</Text> : null}</>}
-    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: 14, alignItems: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
+    {far && list?.next != null ? <Pressable disabled={busy} onPress={() => load(list.next!)} accessibilityRole="button" style={{ padding: vsp(14), alignItems: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t(K + 'more', 'Show more')}</Text></Pressable> : null}
   </View>;
 }

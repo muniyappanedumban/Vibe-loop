@@ -106,7 +106,7 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"finance.debit_note": "Finance > Debit notes: is a note with this invoice and amount in the list? Its number is given once.", "ent.company": "Enterprise companies: are this company's limits the ones asked for?", "ent.price": "Enterprise prices: is this price there, changed or gone, as asked?", "maker.rules": "Design maker and Story maker: are the free ones and the price the ones asked for?", "tax.rules": "Tax rules: do the SAC codes, TDS/TCS rates and promo-credit choice match what the CA gave (caReference)?", "campaign.budget": "Campaign budget: is the raise the amount asked for, and does the business have the money for it?", "coupons.ad_add": "Ad credit code: is the amount and the number of uses the ones asked for?", "connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
+LOOK = {"acct.life": "People > Account states: is each account now in the state asked for, with this reason?", "finance.debit_note": "Finance > Debit notes: is a note with this invoice and amount in the list? Its number is given once.", "ent.company": "Enterprise companies: are this company's limits the ones asked for?", "ent.price": "Enterprise prices: is this price there, changed or gone, as asked?", "maker.rules": "Design maker and Story maker: are the free ones and the price the ones asked for?", "tax.rules": "Tax rules: do the SAC codes, TDS/TCS rates and promo-credit choice match what the CA gave (caReference)?", "campaign.budget": "Campaign budget: is the raise the amount asked for, and does the business have the money for it?", "coupons.ad_add": "Ad credit code: is the amount and the number of uses the ones asked for?", "connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
         "store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
         "credits.grant": "Points: is the grant there? Its id makes a second one impossible.", "r78.grant": "Competition rewards: is this reward given?", "subs.extend": "Subscriptions: does the plan end later, as asked?", "earn.settings": "Creator earning: are the settings the ones asked for?", "kyc.settings": "Payout details: is the check off?",
         "risk.settings": "Fraud flags: are the limits the ones asked for?", "disputes.resolve": "Disputes: is it closed as asked?", "announce.send": "Announcements: was it sent? Never send it twice.",
@@ -164,6 +164,9 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     if not r: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
     if r.requested_by == approver.id: raise HTTPException(403, "You can't approve or reject your own request — another finance staff member must")
+    if approve:   # approvalFlows (OFF): earlier steps the owner put in front of the final approval
+        from . import approval_flows as AF
+        if AF.wait_step(db, r, approver): return r
     r.decided_by, r.decided_at, r.note = approver.handle, M.now_ms(), note[:300]
     if not approve:
         r.status = "rejected"; audit(db, approver.handle, "approval.reject", f"{r.id} {r.target} {note}"); db.commit(); return r

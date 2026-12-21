@@ -34,28 +34,30 @@ export type SkyGlass = {
   /** the accent on glass: a light tint, readable on the frosted panel (the module's darker accent fails there) */ accent: string;
 };
 
-const WARM = ['#FDBA74', '#F472B6', '#7C3AED'] as const;
+const WARM = ['#FFB21E', '#FF6A4D', '#6A4DFF'] as const;   // round C/D: sun, coral, violet
 const DANGER_LIGHT = '#C80013', DANGER_DARK = '#FF6B7A';
 
+// Round C/D (owner approved 19 Dec, "DESIGN APPROVED"): blue #2F6BFF, coral #FF6A4D, violet #6A4DFF, sun #FFB21E, ink #0E1838,
+// light ground #F3F6FF, night #0B1022. Owner 19 Dec: blue-based, not the coral-to-violet look of another app; coral and sun are small accents only. Glow is blue to violet; Hush is violet to blue. Contrast kept at 4.5:1 for text.
 const GLOW: Record<'light' | 'dark', SkyColors> = {
-  light: { bg: '#EAF2FF', surface: '#FFFFFF', surface2: '#DCE8FF', ink: '#0E1C44', inkSoft: '#46557F', line: '#CBDAF6',
-    accent: '#2F6BFF', accent2: '#7C5CFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#7C5CFF'], danger: DANGER_LIGHT, warm: WARM },
-  dark: { bg: '#0C1638', surface: '#16245A', surface2: '#1F3170', ink: '#EEF3FF', inkSoft: '#AEBDE8', line: '#2B3F84',
-    accent: '#6FA8FF', accent2: '#A58BFF', onAccent: '#0C1638', gradient: ['#6FA8FF', '#A58BFF'], danger: DANGER_DARK, warm: WARM },
+  light: { bg: '#F3F6FF', surface: '#FFFFFF', surface2: '#E6ECFF', ink: '#0E1838', inkSoft: '#4A557E', line: '#E3E8F7',
+    accent: '#2F6BFF', accent2: '#6A4DFF', onAccent: '#FFFFFF', gradient: ['#2F6BFF', '#6A4DFF'], danger: DANGER_LIGHT, warm: WARM },
+  dark: { bg: '#0B1022', surface: '#151C36', surface2: '#1D2647', ink: '#EEF2FF', inkSoft: '#9AA6D1', line: '#232C50',
+    accent: '#7FA2FF', accent2: '#A38FFF', onAccent: '#0B1022', gradient: ['#5A8BFF', '#8A72FF'], danger: DANGER_DARK, warm: WARM },
 };
 
 const HUSH: Record<'light' | 'dark', SkyColors> = {
-  light: { bg: '#EEEFFB', surface: '#FFFFFF', surface2: '#E0E0F8', ink: '#151938', inkSoft: '#4B5078', line: '#D0D1EE',
-    accent: '#5A55E0', accent2: '#C04BD6', onAccent: '#FFFFFF', gradient: ['#5A55E0', '#C04BD6'], danger: DANGER_LIGHT, warm: WARM },
-  dark: { bg: '#0C0E24', surface: '#171A3C', surface2: '#22264F', ink: '#ECEDFF', inkSoft: '#AAB0DA', line: '#2D3263',
-    accent: '#9C99FF', accent2: '#E08BF0', onAccent: '#0C0E24', gradient: ['#9C99FF', '#E08BF0'], danger: DANGER_DARK, warm: WARM },
+  light: { bg: '#F2F0FF', surface: '#FFFFFF', surface2: '#E7E2FF', ink: '#130F33', inkSoft: '#4E4A78', line: '#DDD7F7',
+    accent: '#6A4DFF', accent2: '#2F6BFF', onAccent: '#FFFFFF', gradient: ['#6A4DFF', '#2F6BFF'], danger: DANGER_LIGHT, warm: WARM },
+  dark: { bg: '#0B0820', surface: '#17123A', surface2: '#221B52', ink: '#EEEBFF', inkSoft: '#ABA4DA', line: '#2E2766',
+    accent: '#A38FFF', accent2: '#7FA2FF', onAccent: '#0B0820', gradient: ['#8A72FF', '#5A8BFF'], danger: DANGER_DARK, warm: WARM },
 };
 
 const GLASS_BASE = '#0A0C1E';
 const GLASS: Record<SkyModule, SkyGlass> = {
-  glow: { glows: [['#3B82F6', 12, 10, 42], ['#8B5CF6', 92, 38, 40], ['#60A5FA', 28, 96, 46]],
+  glow: { glows: [['#2F6BFF', 12, 10, 42], ['#6A4DFF', 92, 38, 40], ['#FF6A4D', 28, 96, 46]],
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#D6E4FF' },
-  hush: { glows: [['#6366F1', 12, 10, 42], ['#C026D3', 92, 38, 40], ['#3B82F6', 28, 96, 46]],
+  hush: { glows: [['#6A4DFF', 12, 10, 42], ['#2F6BFF', 92, 38, 40], ['#22145E', 28, 96, 46]],
     fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
 };
 
@@ -78,21 +80,21 @@ export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: bool
 }
 // Line height is at least 1.45x the size so Devanagari/Tamil marks are not clipped on Android (vibeloop9 audit 12 Dec).
 export const SKY_TYPE = {
-  display: { fontSize: 28, lineHeight: 41, fontWeight: '800' as const },
-  title: { fontSize: 22, lineHeight: 32, fontWeight: '800' as const },
-  h3: { fontSize: 18, lineHeight: 27, fontWeight: '700' as const },
-  body: { fontSize: 15, lineHeight: 22, fontWeight: '500' as const },
-  bodySm: { fontSize: 14, lineHeight: 21, fontWeight: '500' as const },
-  label: { fontSize: 13, lineHeight: 19, fontWeight: '600' as const },
-  small: { fontSize: 12, lineHeight: 18, fontWeight: '500' as const },
-  tiny: { fontSize: 11, lineHeight: 16, fontWeight: '600' as const },
+  display: { fontSize: 24, lineHeight: 33, fontWeight: '800' as const },
+  title: { fontSize: 20, lineHeight: 28, fontWeight: '800' as const },
+  h3: { fontSize: 16, lineHeight: 23, fontWeight: '700' as const },
+  body: { fontSize: 14, lineHeight: 20, fontWeight: '500' as const },
+  bodySm: { fontSize: 13, lineHeight: 19, fontWeight: '500' as const },
+  label: { fontSize: 12.5, lineHeight: 18, fontWeight: '600' as const },
+  small: { fontSize: 11.5, lineHeight: 17, fontWeight: '500' as const },
+  tiny: { fontSize: 10.5, lineHeight: 15, fontWeight: '600' as const },
   micro: { fontSize: 10, lineHeight: 15, fontWeight: '600' as const },
 } as const;
 
 /** Spacing steps used by the preview. */
-export const SKY_SPACE = { xxs: 3, xs: 4, s: 6, sm: 8, m: 10, md: 12, l: 16, xl: 20, xxl: 24 } as const;
+export const SKY_SPACE = { xxs: 2, xs: 4, s: 6, sm: 8, m: 8, md: 10, l: 12, xl: 16, xxl: 20 } as const;   // round D: tighter (owner 19 Dec)
 /** Corner radii by role. */
-export const SKY_RADIUS = { chip: 11, input: 14, card: 16, sheet: 22, tile: 18, hero: 26, screen: 40, pill: 999 } as const;
+export const SKY_RADIUS = { chip: 10, input: 12, card: 14, sheet: 20, tile: 16, hero: 22, screen: 40, pill: 999 } as const;
 /** Shadows (light mode; dark and glass use none, the border carries the edge). */
 export const SKY_SHADOW = {
   card: { shadowColor: '#14286E', shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 3 },

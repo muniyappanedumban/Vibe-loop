@@ -25,13 +25,13 @@ export function HoodIdentity({ id, admin, show }: { id: string; admin: boolean; 
         if (!tries) show($t("app.chat.HoodIdentity.checking", "Your picture is being checked. It appears in a minute."));
         setTimeout(() => save(body, tries + 1), 10_000); return;
       }
-      show(e?.message ?? 'Not saved', true); setBusy(false);
+      show(e?.message ?? $t('app.chat.HoodIdentity.not_saved', 'Not saved'), true); setBusy(false);
     });
   };
   const pick = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true, aspect: [1, 1] }); if (r.canceled) return;
     const a = r.assets[0]; setBusy(true);
-    try { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'logo.jpg'); save({ logo: up.url }); } catch (e: any) { setBusy(false); show(e?.message ?? 'Upload failed', true); }
+    try { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'logo.jpg'); save({ logo: up.url }); } catch (e: any) { setBusy(false); show(e?.message ?? $t('app.chat.HoodIdentity.upload_failed', 'Upload failed'), true); }
   };
   const accent = okAccent(v.accent) ? v.accent : null;
   if (!v.logo && !accent && !admin) return null;

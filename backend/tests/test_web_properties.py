@@ -64,3 +64,12 @@ def test_a_site_answers_on_its_second_address_only_when_the_deploy_names_it(clie
     assert gate(client, "webapp", old) == 204                                  # saved as the new address: the old one still answers
     client.put("/admin/web-properties/webapp", headers=admin, json={**WHY, "url": f"https://{new}/app/", "enabled": False})
     assert gate(client, "webapp", old) == gate(client, "webapp", new) == 404
+
+
+def test_the_ads_manager_answers_on_its_own_domain_when_paired_with_the_admin_host(client, admin, monkeypatch):
+    """LoopVib domains (21 Dec): the admin host has two new names, admin.loopvib.in and loopvib.shop (Ads Manager). Both pair with the old one."""
+    old, adm, ads = "admin.vibeloop.dendoadd.in", "admin.loopvib.in", "loopvib.shop"
+    client.put("/admin/web-properties/adsPortal", headers=admin, json={**WHY, "url": f"https://{old}/ads/", "enabled": True})
+    monkeypatch.setenv("HOST_ALIASES", f"api.old=api.loopvib.com,{old}={adm},{old}={ads},www.old=")
+    assert gate(client, "adsPortal", old) == gate(client, "adsPortal", adm) == gate(client, "adsPortal", ads) == 204
+    assert gate(client, "adsPortal", "www.loopvib.shop") == gate(client, "adsPortal", "evil.example") == 404

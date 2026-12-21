@@ -21,13 +21,13 @@ export function MagicAdmin() {
   if (!d) return <Card title="Magic Edit"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const set = (k: string, v: object) => { setD({ ...d, tools: { ...d.tools, [k]: { ...d.tools[k], ...v } } }); setDirty(x => new Set(x).add(k)); };
   const save = () => { if ([...dirty].some(k => !perDayOk(d.tools[k].perDay))) { setMsg('Per day: a whole number from 0 to 1000'); return; }
-    run(async () => { setD(await api<MagicData>('/admin/magic-edit', { method: 'PUT', body: { tools: toolsBody(d.tools, dirty) } })); setDirty(new Set()); }, 'Saved'); };
-  const sell = (plan: string, line: string) => run(async () => { const r = await api<MagicData>('/admin/magic-edit', { method: 'PUT', body: { sell: { ...d.sell, [plan]: line } } }); setD(x => x && { ...x, sell: r.sell }); }, 'Saved');
-  const styles = (b: object) => run(async () => setSt(await api<Styles>('/admin/text-styles', { method: 'PUT', body: b })), 'Saved');
+    run(async () => { setD(await api<MagicData>('/admin/magic-edit', { method: 'PUT', body: { tools: toolsBody(d.tools, dirty) } })); setDirty(new Set()); }, 'Saved successfully.'); };
+  const sell = (plan: string, line: string) => run(async () => { const r = await api<MagicData>('/admin/magic-edit', { method: 'PUT', body: { sell: { ...d.sell, [plan]: line } } }); setD(x => x && { ...x, sell: r.sell }); }, 'Saved successfully.');
+  const styles = (b: object) => run(async () => setSt(await api<Styles>('/admin/text-styles', { method: 'PUT', body: b })), 'Saved successfully.');
   const path = () => `/admin/magic-edit/people/${encodeURIComponent(who.trim().replace(/^@/, ''))}`;
   const show = (x: Person) => { setP(x); setFree(x.free); setDay(x.perDay == null ? '' : String(x.perDay)); setWhy(''); };
   const savePerson = () => { const perDay = ownLimit(day); if (perDay === undefined) { setMsg('Own daily limit: 0 to 1000, or empty'); return; }
-    run(async () => show(await api<Person>(`/admin/magic-edit/people/${encodeURIComponent(p!.handle.replace(/^@/, ''))}`, { method: 'PUT', body: { free, perDay, reason: why.trim() } })), 'Saved'); };
+    run(async () => show(await api<Person>(`/admin/magic-edit/people/${encodeURIComponent(p!.handle.replace(/^@/, ''))}`, { method: 'PUT', body: { free, perDay, reason: why.trim() } })), 'Saved successfully.'); };
   const removeFont = async (f: Font) => { if (await sure(`Remove the font “${f.name}”? Words that use it are shown in the usual font.`)) run(async () => { await api(`/admin/text-styles/fonts/${f.id}`, { method: 'DELETE' }); setFonts(l => l.filter(x => x.id !== f.id)); }, 'Font removed'); };
   return <>
     {msg ? <p className="small" role="status">{msg}</p> : null}

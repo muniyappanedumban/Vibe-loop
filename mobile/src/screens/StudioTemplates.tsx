@@ -1,5 +1,6 @@
 // Creator Studio 1.0: ready-made films (features.studioTemplates, OFF; server studio_templates.py). Choose one, put in clips and words, and it opens
 // in the ordinary editor, where every part can still be changed. Nothing is made, posted or sent here. Only the ones staff approved are listed.
+import { vfs } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -23,7 +24,7 @@ function Look({ x, words, h = 150, widest = 320 }: { x: Tpl; words?: Record<stri
   const [a, b] = x.shape.split(':').map(Number), w = Math.min(widest, (h * a) / b); h = Math.min(h, (w * b) / a);
   return <View accessible accessibilityLabel={`${x.name}, ${x.shape}`} style={{ width: w, height: h, borderRadius: 12, overflow: 'hidden', backgroundColor: '#22345F', alignItems: 'center' }}>
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45, backgroundColor: '#3B2F6B' }} /><View style={{ position: 'absolute', top: h * 0.68 - 13 }}><Icon name="film" size={26} color="rgba(255,255,255,0.35)" /></View>
-    {places(x).map(p => <Text key={p.key + p.when} numberOfLines={1} maxFontSizeMultiplier={1} style={{ position: 'absolute', top: p.y * h - 8, maxWidth: w - 8, fontSize: 9 + p.scale * 4, fontWeight: '800', color: p.color }}>{words?.[p.key]?.trim() || p.label}</Text>)}</View>;
+    {places(x).map(p => <Text key={p.key + p.when} numberOfLines={1} maxFontSizeMultiplier={1} style={{ position: 'absolute', top: p.y * h - 8, maxWidth: w - 8, fontSize: vfs(9) + p.scale * 4, fontWeight: '800', color: p.color }}>{words?.[p.key]?.trim() || p.label}</Text>)}</View>;
 }
 
 export function StudioTemplates({ navigation }: any) {
@@ -50,7 +51,7 @@ export function StudioTemplates({ navigation }: any) {
   return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 't_' + x.id, x.name)} sub={takes(x)} />
     <View style={{ alignItems: 'center', ...gap }}><Look x={x} words={words} h={220} /></View>
     <Card style={gap}><Text style={T.h3}>{$t(K + 'words', 'Your words')}</Text>{x.asks.map(a => <Field key={a.key} label={$t(`${K}a_${x.id}_${a.key}`, a.label)} placeholder={a.hint} value={words[a.key] ?? ''} onChangeText={v => setWords(w => ({ ...w, [a.key]: v }))} maxLength={40} />)}<Text style={T.small}>{$t(K + 'empty', 'What you leave empty is not shown.')}</Text></Card>
-    <Card style={gap}><Text style={T.h3}>{$t(K + 'clips', 'Videos and photos')}</Text>{files.map((f, i) => <View key={f.url + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>{f.kind === 'image' ? <Image source={{ uri: mediaUri(f.url) }} style={{ width: 44, height: 44, borderRadius: 8 }} /> : <Icon name="film" size={26} color={C.inkSoft} />}<Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{i + 1}. {f.name}</Text>
+    <Card style={gap}><Text style={T.h3}>{$t(K + 'clips', 'Videos and photos')}</Text>{files.map((f, i) => <View key={f.url + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>{f.kind === 'image' ? <Image source={{ uri: mediaUri(f.url) }} style={{ width: 44, height: 44, borderRadius: 8 }} /> : <Icon name="film" size={26} color={C.inkSoft} />}<Text style={[T.body, { flex: 1 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{i + 1}. {f.name}</Text>
       {i ? <Btn small kind="ghost" title={$t(K + 'up', 'Earlier')} disabled={!!busy} onPress={() => setFiles(a => move(a, i))} /> : null}<Btn small kind="ghost" title={$t(K + 'out', 'Take out')} disabled={!!busy} onPress={() => setFiles(a => a.filter((_, k) => k !== i))} /></View>)}
       {files.length < x.most ? <Row icon="plus" title={$t(K + 'add', 'Add videos or photos')} onPress={busy ? undefined : add} /> : null}</Card>
     {busy || lack ? <Text accessibilityLiveRegion="polite" style={[T.small, gap]}>{busy ?? $t(K + 'more', '{n} more to go').replace('{n}', String(lack))}</Text> : null}

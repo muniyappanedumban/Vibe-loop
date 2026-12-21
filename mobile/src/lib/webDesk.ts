@@ -1,5 +1,8 @@
-/** Owner 15 Dec: the WhatsApp-Web layout rules (features.webDesk, OFF). Plain logic, used by chat/WebDesk.tsx. */
+/** Owner 15 Dec: the desktop-chat layout rules (features.webDesk, OFF). Plain logic, used by chat/WebDesk.tsx. */
 export const DESK_MIN = 1000;
+/** Owner 20 Dec: a wide browser without the desk rail shows the app as one centred column (header, page and tab bar the same width). */
+export const WEB_COL = 480;
+export function webCol(os: string, width: number, desk: boolean) { return os === 'web' && !desk && width > WEB_COL + 40; }
 export function isDesk(os: string, width: number, on: boolean) { return os === 'web' && on && width >= DESK_MIN; }
 /** Pages that open on the right side on a computer, beside the chat list; everything else navigates as before. */
 export const PANE = new Set(['ChatRoom', 'NewChat']);

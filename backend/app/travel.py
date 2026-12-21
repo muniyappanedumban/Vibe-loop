@@ -20,7 +20,7 @@ READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
            "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
-           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelParking", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelParking", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelTickets", "travelPnr", "travelBooking", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -49,6 +49,9 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelRetiring": "Railway retiring rooms in the Local guide: where they are, as your staff wrote it with its source and the day they checked it. No booking, no prices, no free rooms (owner 16 Dec)",
          "travelLocal": "Local guide: food to try, tickets, timings, gate hours, permits, safety and where to book, by state and district, only as your staff wrote it with its source and the day they checked it (owner 14 Dec)",
          "travelRoadNotes": "Road reports: people say a road is closed, flooded or jammed. Shown only when a second person says the same or your staff confirm it, and gone by itself after some hours (owner 14 Dec)",
+         "travelPnr": "Live train status (PNR) and fares, from the provider whose key the owner adds in Plugs. No key: info pages and \"Live status is not connected yet\" (owner 20 Dec)",
+         "travelBooking": "Booking inside LoopVib, from the booking provider in Plugs. Opens only after the key is added and the owner switches it on (owner 20 Dec)",
+         "travelTickets": "My tickets: every ticket and stay a person booked anywhere in one list, the next journey first, with a refund tracker. Nothing is booked here (owner 19 Dec)",
          "travelSheet": "Trip sheet: a trip as a PDF to keep without internet, with its stops, costs, local rules and emergency numbers (owner 14 Dec)",
          "travelStreets": "Search streets, shops and areas by name while typing, each with its area and town in words (owner 15 Dec; from the imported open map data, small lanes may be missing)",
          "travelForYou": "Places for you: places picked from the subjects a person chose, liked, saved and follows in Glow, each with its reason. Each person is asked once, can turn it off and clear it; adults only; Hush is never read (owner 15 Dec)",
@@ -324,13 +327,14 @@ def _google(db: Session) -> bool:
     """Google Maps inside the app works only with the key the owner enters (settings / travelGoogleKey, never in the code): without one it stays shut."""
     r = db.get(M.KV, ("settings", "travelGoogleKey")); return bool(r is not None and isinstance(r.value, dict) and str(r.value.get("key") or "").strip())
 
+MAP_CITIES = 60
 @router.get("/travel/map")
 def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What this person's map may show. The background is the one the admin chose for every map (settings / mapTiles); none chosen = no map."""
     _need(db, u, "travelMap", side)
     from .map_shapes import map_name, map_tiles
-    mids = {x: (la, lo) for x, la, lo in db.execute(select(TravelPlace.area, func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).group_by(TravelPlace.area))} if areas(db) else {}
-    return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": round(mids[c["area"]][0], 4), "lng": round(mids[c["area"]][1], 4)} for c in areas(db) if c["area"] in mids], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
+    # deep test 20 Dec: the middles come from the cached area list (no whole-table scan per open), and only the biggest MAP_CITIES areas are sent
+    return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": m[0], "lng": m[1]} for c in sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if (m := _AREAS.get("mid", {}).get(c["area"]))], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
@@ -502,12 +506,12 @@ def drop_save(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     db.delete(_own(db, sid, u)); db.commit(); return {"ok": True}
 
 
-_AREAS: dict = {"at": 0, "rows": []}
+_AREAS: dict = {"at": 0, "rows": [], "mid": {}}
 def areas(db: Session) -> list[dict]:
     """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
     if M.now_ms() - _AREAS["at"] > 60_000:
-        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind.not_in(("area", "street")), TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
-        _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
+        rows = db.execute(select(TravelPlace.area, func.count(), func.avg(TravelPlace.lat), func.avg(TravelPlace.lng)).where(TravelPlace.kind.not_in(("area", "street")), TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n, _la, _lo in rows], mid={a: (round(float(la or 0), 4), round(float(lo or 0), 4)) for a, _n, la, lo in rows})
     return _AREAS["rows"]
 
 # ---------- staff ----------
@@ -740,7 +744,7 @@ def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = D
     from .map_shapes import map_name
     mapped = may(db, u, "travelMap", side)
     return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "local", "cost", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))] + _listed(db, u),
-            "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": areas(db) if mapped else []}
+            "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if mapped else []}
 
 @router.get("/travel/browse")
 def browse(state: str = Query("", max_length=4), district: str = Query("", max_length=90), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

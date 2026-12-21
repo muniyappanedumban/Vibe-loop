@@ -1,5 +1,6 @@
 // Ads: small areas drawn on the admin's map background (adsSmallZones, OFF). Tap the map for a corner, or move the map and press "Corner here".
 // Nothing here asks for the person's location; without a background there is no map to draw on, so the part says so.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Polygon, Polyline } from 'react-native-svg';
@@ -36,7 +37,7 @@ export function AreaPick({ areas, onChange, max, minKm, bg }: { areas: Area[]; o
         {full ? null : <Circle cx={w / 2} cy={H / 2} r={9} fill="none" stroke={C.ink} strokeWidth={2} />}
       </Svg> : null}
       {full ? null : <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'map', 'Map. Tap for a corner, or use Corner here.')} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} onPress={e => { const n = e.nativeEvent as any, x = n.locationX ?? n.offsetX, y = n.locationY ?? n.offsetY; if (Number.isFinite(x) && Number.isFinite(y)) corner(pan(mid, z, w / 2 - x, H / 2 - y)); }} />}
-      {bg.credit ? <Text pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: C.ink, backgroundColor: C.surface + 'CC', paddingHorizontal: 4, borderRadius: 4 }}>{bg.credit}</Text> : null}
+      {bg.credit ? <Text pointerEvents="none" style={{ position: 'absolute', left: 6, bottom: 4, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + 'CC', paddingHorizontal: vsp(4), borderRadius: 4 }}>{bg.credit}</Text> : null}
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
       <Btn small kind="ghost" title={$t(K + 'closer', 'Closer')} onPress={() => setZ(zoomBy(z, 1))} /><Btn small kind="ghost" title={$t(K + 'wider', 'Wider')} onPress={() => setZ(zoomBy(z, -1))} />

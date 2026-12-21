@@ -68,6 +68,7 @@ export async function forgetAccount(id: string, keep = false) {
 /** @deprecated single-account helper kept for the password path */
 export async function saveToken(t: string | null) { useSession.setState({ token: t }); }
 
+import { badPath } from './pathGuard';
 export class ApiError extends Error { constructor(public status: number, msg: string, public retryAfter?: number, public body?: any) { super(msg); } }
 /** Goes up with every release, also in app.json and package.json (test/appVersion.test.ts): the server asks people to update, and limits a feature to newer apps, by it. */
 export const APP_VERSION = '1.1.0';
@@ -139,6 +140,7 @@ export const cover = { no: 0, holds: (_: string | null): boolean => false, clear
 /** vl1 13 Dec: a module's calls carry X-Module (ads: the server can refuse them while adsManagerApp is off). Never overrides the app's own headers. */
 export const moduleCall = (mod: string) => <T = any>(method: string, path: string, body?: any, timeoutMs = 12000): Promise<T> => call<T>(method, path, body, timeoutMs, undefined, false, { 'x-module': mod });
 export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
+  if (badPath(path)) return Promise.reject(new ApiError(404, 'This was not found. It may have been removed.'));   // an address built from a missing id never leaves the phone (it would reach a list, or another address)
   if (method !== 'GET') dropShared();   // any write clears the short shared-GET cache, so a screen never shows the old value after a change (vl8 13 Dec)
   const BB = require('./bootBundle'), acct = String(useSession.getState().activeId ?? '');   // bootstrapBundle (OFF): nothing held or awaited then
   if (method === 'GET' && BB.wants(path, acct)) return reading(BB.takeAsync(path, acct).then((b: any) => (b.hit ? (b.v as T) : send<T>(method, path, body, timeoutMs, stepUp, retried, extra))));

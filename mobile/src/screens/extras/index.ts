@@ -300,6 +300,8 @@ import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
 import { AdsPlan } from '../AdsPlan';
 Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
+import { adsScreens as adsSame } from '../../ads/adsScreens';
+Object.assign(ADDON_SCREENS, { AdsSame: adsSame.AdsSame })      // Ads Manager pages the website had alone (adsSamePages, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -364,7 +366,7 @@ import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
 Object.assign(ADDON_SCREENS, { MyPlans });
 import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
 Object.assign(ADDON_SCREENS, { HeldComments });
-import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // WhatsApp chat import: strict OFF
+import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // Old chat import: strict OFF
 Object.assign(ADDON_SCREENS, { HushOldChat, HushOldImport });
 import { DuoFeed, LockPost } from '../SocialMore';   // videos for two, posts behind a code: strict OFF
 Object.assign(ADDON_SCREENS, { DuoFeed, LockPost });
@@ -483,6 +485,8 @@ import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > T
 Object.assign(ADDON_SCREENS, { ProfileTools });
 import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
 Object.assign(ADDON_SCREENS, { SoundSettings });
+import { MyButtons } from '../MyButtons';      // hide my own buttons (myButtons, OFF)
+Object.assign(ADDON_SCREENS, { MyButtons });
 import { PhoneVideos, PlayerSettings } from '../PlayerSettings';      // the media player everywhere (playerEverywhere, OFF)
 Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
@@ -501,6 +505,8 @@ import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (my
 Object.assign(ADDON_SCREENS, { MyDayRaji });
 import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
 Object.assign(ADDON_SCREENS, { TripCost });
+import { TripTickets } from '../TripTickets';      // My tickets + refunds (travelTickets, OFF)
+Object.assign(ADDON_SCREENS, { TripTickets });
 import { WaysToGo } from '../WaysToGo';      // ways to go between two places, no key (travelGo, OFF)
 Object.assign(ADDON_SCREENS, { WaysToGo });
 import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
@@ -553,6 +559,8 @@ Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopSto
 import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
 import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
 import { ShopCart, ShopCheckout } from '../shop/Buy';
+import { ShopGifts } from '../shop/Gifts';
+Object.assign(ADDON_SCREENS, { ShopGifts });
 import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';

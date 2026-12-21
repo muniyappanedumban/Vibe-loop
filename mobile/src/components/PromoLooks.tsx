@@ -1,4 +1,5 @@
 // How an own promotion looks inside its card: story (timed pages), carousel (swipe), short video or Drift (tall), flash card.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, ScrollView } from 'react-native';
@@ -15,8 +16,8 @@ export function PromoLook({ look, frames, at, setAt, subs }: { /** lines for the
   const h = look === 'carousel' ? 220 : look === 'blink' ? 200 : 400;
   const pic = (x: PromoFrame, live: boolean) => x.kind === 'video' ? <VideoClip uri={fullUrl(x.url, api)} h={h} active={live} edit={look === 'tall' || look === 'blink' ? subsEdit(subs) : undefined} />
     : <Image source={{ uri: fullUrl(x.url, api) }} style={{ width: '100%', height: h }} resizeMode="cover" accessible={!!x.alt} accessibilityLabel={x.alt || undefined} />;
-  const words = (x: PromoFrame) => x.title || x.text ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 12, backgroundColor: 'rgba(0,0,0,0.82)' }}>
-    {x.title ? <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>{x.title}</Text> : null}{x.text ? <Text style={{ color: '#FFFFFF', fontSize: 13, marginTop: 2 }}>{x.text}</Text> : null}</View> : null;
+  const words = (x: PromoFrame) => x.title || x.text ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: vsp(12), backgroundColor: 'rgba(0,0,0,0.82)' }}>
+    {x.title ? <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: vfs(16) }}>{x.title}</Text> : null}{x.text ? <Text style={{ color: '#FFFFFF', fontSize: vfs(13), marginTop: 2 }}>{x.text}</Text> : null}</View> : null;
   const step = (d: number) => setAt(Math.max(0, Math.min(n - 1, at + d)));
   return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 14, overflow: 'hidden', marginTop: 10, height: h, backgroundColor: '#000000' }}>
     {look === 'carousel' ? (w ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setAt(Math.round(e.nativeEvent.contentOffset.x / w))}>
@@ -25,7 +26,7 @@ export function PromoLook({ look, frames, at, setAt, subs }: { /** lines for the
     {look === 'story' ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' }}>
       <Pressable style={{ flex: 1 }} onPress={() => step(-1)} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.PromoLooks.back', 'Previous page')} />
       <Pressable style={{ flex: 2 }} onPress={() => step(1)} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.PromoLooks.next', 'Next page')} /></View> : null}
-    {n > 1 ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', gap: 4, padding: 5, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+    {n > 1 ? <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', gap: 4, padding: vsp(5), borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.6)' }}>
       {frames.map((_, i) => <View key={i} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: (look === 'story' ? i <= at : i === at) ? '#FFFFFF' : 'rgba(255,255,255,0.4)' }} />)}</View> : null}
   </View>;
 }

@@ -29,6 +29,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from . import models as M
+from . import search_more as SM
 from .security import current_user
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
@@ -42,7 +43,7 @@ for _t, _k in TAB_SWITCH.items():
 BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers", "partnerships", "audio")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships", "audio", "helpers", "orders")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
@@ -258,7 +259,7 @@ def finders():
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
-            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships}
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships, "helpers": SM.helpers, "orders": SM.orders}
 
 
 @router.get("/search/all")

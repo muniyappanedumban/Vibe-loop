@@ -2,6 +2,7 @@
 // flicksSeekTap: double-tap the left or right third to go back / forward 5 s (a single tap there still reacts, as before).
 // flicksSpeedChip: 1x / 1.5x / 2x / 0.5x for this viewer only (multiplies the author's own speed). flicksBuffering: a soft ring
 // while the video waits for data. flicksWatchAgain: the Flick stops at its end with "Watch again" instead of looping.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
@@ -57,12 +58,12 @@ export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain, chip
 const s = liveSheet(() => StyleSheet.create({
   zone: { position: 'absolute', top: 120, bottom: 220, width: '30%' },
   seekLbl: { position: 'absolute', top: '45%' },
-  seekT: { color: '#fff', fontWeight: '800', fontSize: 18, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 16, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 6 },
-  chip: { position: 'absolute', right: 14, top: 154, minWidth: 36, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-  chipT: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  seekT: { color: '#fff', fontWeight: '800', fontSize: vfs(18), backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: 16, overflow: 'hidden', paddingHorizontal: vsp(12), paddingVertical: vsp(6) },
+  chip: { position: 'absolute', right: 14, top: 154, minWidth: 36, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(8) },
+  chipT: { color: '#fff', fontWeight: '700', fontSize: vfs(13) },
   center: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#222', borderWidth: 2, borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' },
-  again: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
+  again: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22, paddingHorizontal: vsp(18), paddingVertical: vsp(10) },
 }));
 
 import { ownKey } from '../lib/ownPhoneKeys';
@@ -93,7 +94,7 @@ export function FlickSound({ postId, has, navigation, children }: { postId: stri
       <View style={{ maxHeight: '60%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md }}>
         {err ? <Text style={T.small}>{err}</Text> : !d ? <ActivityIndicator color={C.violet} /> : <>
           <Text style={T.h3}>{d.sound.title}</Text><Text style={T.small}>{d.sound.artist}{d.sound.uses ? ` · ${d.sound.uses} ${$t("app.components.FlickParts.uses", "uses")}` : ''}</Text>
-          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: 8, borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
+          <ScrollView style={{ marginTop: S.sm }}>{d.posts.map((x: any) => <Pressable key={x.id} onPress={() => { setOpen(false); navigation.navigate('Comments', { id: x.id }); }} accessibilityRole="button" style={{ paddingVertical: vsp(8), borderBottomWidth: 1, borderColor: C.line }}><Text style={T.body} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{x.text || $t("app.components.FlickParts.untitled", "A Drop")}</Text></Pressable>)}</ScrollView>
         </>}
       </View>
     </MoModal> : null}

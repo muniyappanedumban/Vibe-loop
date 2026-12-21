@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { date, dateTime } from '../../lib/locale';
 // Hush · Back up chats (EM-12-060): a passphrase-locked file saved where YOU choose (phone storage, Files, your own cloud
@@ -42,11 +43,11 @@ function AutoCard({ convs, p1, p2, onOpen, show }: { convs: Conv[]; p1: string; 
   const now = async () => {
     setBusy(true); try { const r = await runAuto(convs, msgs, true); setFiles(listAuto()); loadPrefs().then(setP);
       show(r === 'made' ? 'Backed up' : r === 'wait-wifi' ? 'Waiting for Wi-Fi' : r === 'offline' ? 'No connection' : r === 'empty' ? 'No chats could be read, so nothing was saved' : 'Turn it on first', r !== 'made'); }
-    catch (e: any) { show(e?.message ?? 'Backup failed', true); } finally { setBusy(false); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.ChatBackup.backup_failed', 'Backup failed'), true); } finally { setBusy(false); }
   };
   return <CCard style={{ marginBottom: 12 }}>
     <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>Daily backup on this phone</Text>
-    <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>{p.on ? (p.lastAt ? `Last: ${dateTime(p.lastAt)}${p.lastNote ? ` · ${p.lastNote}` : ''}` : p.lastNote ?? 'First backup when Hush next opens') : 'Off. Kept in the app’s own folder; the newest 7 stay. Uninstalling the app removes them.'}</Text>
+    <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginBottom: 8 }}>{p.on ? (p.lastAt ? `Last: ${dateTime(p.lastAt)}${p.lastNote ? ` · ${p.lastNote}` : ''}` : p.lastNote ?? $t('app.chat.screens.ChatBackup.first_backup_when_hush_next_op', 'First backup when Hush next opens')) : 'Off. Kept in the app’s own folder; the newest 7 stay. Uninstalling the app removes them.'}</Text>
     {p.on ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         <CBtn small kind={p.wifiOnly ? 'aqua' : 'ghost'} title={p.wifiOnly ? 'Wi-Fi only: on' : 'Wi-Fi only: off'} onPress={() => put({ ...p, wifiOnly: !p.wifiOnly })} />
@@ -73,7 +74,7 @@ export function ChatBackup({ navigation }: any) {
 
   const make = async () => {
     if (p1.length < MIN_PASS) return show(`Use a passphrase of at least ${MIN_PASS} characters`, true);
-    if (p1 !== p2) return show('The two passphrases are different', true);
+    if (p1 !== p2) return show($t('app.chat.screens.ChatBackup.the_two_passphrases_are_differ', 'The two passphrases are different'), true);
     try {
       setBusy('Reading your chats…');
       if (!convs.length) throw new Error('There are no chats to back up yet.');
@@ -86,16 +87,16 @@ export function ChatBackup({ navigation }: any) {
       const f = dir.createFile(handName(new Date()), 'application/octet-stream'); f.write(text);
       const l = { at: Date.now(), chats: data.convs.length }; setLast(l); setMissed(data.missed ?? 0); AsyncStorage.setItem(LAST, JSON.stringify(l)).catch(() => {});
       setMade(n => n + 1); setP1(''); setP2(''); show(`Saved ${data.convs.length} ${data.convs.length === 1 ? 'chat' : 'chats'}. ${data.missed ? `${data.missed} could not be read in full, so make another backup later. ` : ''}Keep your passphrase safe — we can't recover it.`, !!data.missed);
-    } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? 'Backup failed', true); } finally { setBusy(null); }
+    } catch (e: any) { if (!/cancel/i.test(e?.message ?? '')) show(e?.message ?? $t('app.chat.screens.ChatBackup.backup_failed', 'Backup failed'), true); } finally { setBusy(null); }
   };
   const open = async () => {
     const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, type: '*/*' }); if (r.canceled) return;
     try { setBusy('Unlocking…'); await new Promise(x => setTimeout(x, 30)); const txt = await new File(r.assets[0].uri).text(); setOpened(await unlock(txt, openPass, x => setBusy(`Unlocking… ${Math.round(x * 100)}%`))); setOpenPass(''); }
-    catch (e: any) { show(e?.message ?? 'Could not open the backup', true); } finally { setBusy(null); }
+    catch (e: any) { show(e?.message ?? $t('app.chat.screens.ChatBackup.could_not_open_the_backup', 'Could not open the backup'), true); } finally { setBusy(null); }
   };
   const openAuto = async (uri: string) => {
     try { setBusy('Unlocking…'); const pass = await require('expo-secure-store').getItemAsync('vl_chatbackup_auto_pass'); if (!pass) throw new Error('The saved passphrase is gone. Open it below with your passphrase.');
-      setOpened(await unlock(await new File(uri).text(), pass, x => setBusy(`Unlocking… ${Math.round(x * 100)}%`))); } catch (e: any) { show(e?.message ?? 'Could not open the backup', true); } finally { setBusy(null); }
+      setOpened(await unlock(await new File(uri).text(), pass, x => setBusy(`Unlocking… ${Math.round(x * 100)}%`))); } catch (e: any) { show(e?.message ?? $t('app.chat.screens.ChatBackup.could_not_open_the_backup', 'Could not open the backup'), true); } finally { setBusy(null); }
   };
   const conv = opened?.convs.find(c => c.id === view);
 
@@ -105,7 +106,7 @@ export function ChatBackup({ navigation }: any) {
       {!opened ? <>
         <CCard style={{ marginBottom: 12 }}>
           <Ev motionKey="hush.backup_done" kind="pop" when={made > 0} trigger={made}><Ev motionKey="hush.backup_partial" kind="wobble" when={missed > 0} trigger={missed > 0 ? made : 0}><Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${date(last.at)} · ${last.chats} ${last.chats === 1 ? 'chat' : 'chats'}` : 'No backup made on this phone yet'}</Text></Ev></Ev>
-          <Text style={{ color: CC.inkSoft, fontSize: 12 }}>{$t("app.chat.screens.ChatBackup.saved_where_you_chose_vibeloop_can_t_see", "Saved where you chose — LoopVib can't see or check the file.")}</Text>
+          <Text style={{ color: CC.inkSoft, fontSize: vfs(12) }}>{$t("app.chat.screens.ChatBackup.saved_where_you_chose_vibeloop_can_t_see", "Saved where you chose — LoopVib can't see or check the file.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{[[0, 'No reminder'], [7, 'Remind weekly'], [30, 'Remind monthly']].map(([d, l]) =>
             <CBtn key={d} small kind={remind === d ? 'aqua' : 'ghost'} title={String(l)} onPress={() => setReminder(Number(d))} />)}</View>
         </CCard>
@@ -116,8 +117,8 @@ export function ChatBackup({ navigation }: any) {
           {vaultText ? <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{vaultText}</Text> : null}
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase", "Passphrase")} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
-          <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even LoopVib.")}</Text>
-          <Ev motionKey="hush.backup_progress" kind="pop" when={!!busy && busy !== 'Unlocking…'} trigger={busy?.replace(/\d+/g, '')}><CBtn title={busy ?? (ready ? 'Make backup and choose where to save' : loadErr ?? 'Loading your chats…')} disabled={!!busy || !ready || (vault.on && !vault.ready)} onPress={make} /></Ev>
+          <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even LoopVib.")}</Text>
+          <Ev motionKey="hush.backup_progress" kind="pop" when={!!busy && busy !== 'Unlocking…'} trigger={busy?.replace(/\d+/g, '')}><CBtn title={busy ?? (ready ? 'Make backup and choose where to save' : loadErr ?? $t('app.chat.screens.ChatBackup.loading_your_chats', 'Loading your chats…'))} disabled={!!busy || !ready || (vault.on && !vault.ready)} onPress={make} /></Ev>
         </CCard>
         <CCard>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>{$t("app.chat.screens.ChatBackup.open_a_backup", "Open a backup")}</Text>
@@ -130,9 +131,9 @@ export function ChatBackup({ navigation }: any) {
       </> : conv ? <>
         <CBtn small kind="ghost" title={$t("app.chat.screens.ChatBackup.back_to_chats_in_this_backup", "Back to chats in this backup")} onPress={() => setView(null)} />
         <Text style={{ color: CC.ink, fontWeight: '700', marginVertical: 8 }}>{conv.title}</Text>
-        {conv.messages.map((m, i) => <View key={i} style={{ marginBottom: 6, alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '85%', backgroundColor: m.from === 'me' ? CC.tealSoft : CC.surface, borderRadius: 12, padding: 8 }}>
-          {m.from !== 'me' ? <Text style={{ color: CC.inkSoft, fontSize: 11 }}>{m.from}</Text> : null}
-          <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: 10 }}>{dateTime(m.at)}</Text></View>)}
+        {conv.messages.map((m, i) => <View key={i} style={{ marginBottom: 6, alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '85%', backgroundColor: m.from === 'me' ? CC.tealSoft : CC.surface, borderRadius: 12, padding: vsp(8) }}>
+          {m.from !== 'me' ? <Text style={{ color: CC.inkSoft, fontSize: vfs(11) }}>{m.from}</Text> : null}
+          <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: vfs(10) }}>{dateTime(m.at)}</Text></View>)}
       </> : <>
         <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.backup_from", "Backup from")} {dateTime(opened.madeAt)} · read only</Text>
         {opened.convs.map(c => <CCard key={c.id} style={{ marginBottom: 6 }} onPress={() => setView(c.id)}><Text style={{ color: CC.ink, fontWeight: '700' }}>{c.title}</Text><Text style={{ color: CC.inkSoft }}>{c.messages.length} {c.messages.length === 1 ? $t("app.chat.screens.ChatBackup.message", "message") : $t("app.chat.screens.ChatBackup.messages", "messages")}</Text></CCard>)}

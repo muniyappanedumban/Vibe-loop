@@ -2,6 +2,8 @@
 // a progress bar (SeekBar), in-app fullscreen, mute, speed, quality when the server has HLS renditions (lib/stream.ts, the same
 // remembered choice as VideoClip), the post's own captions, picture-in-picture where the phone has it, and loading/error/retry.
 // One instance: a new `source` loads into the same player. Plain styling on purpose: it is restyled to the approved prototype.
+import { useOneSound } from '../lib/oneSound';
+import { vfs } from '../theme/tokens';
 import React, { useEffect, useReducer, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -23,7 +25,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   const [s, send] = useReducer(reduce, initial);
   const { src, renditions } = useStream(source?.uri ?? '');
   const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(source ? clipSource(src) : null, p => { p.timeUpdateEventInterval = 0.5; });
+  const player = useVideoPlayer(source ? clipSource(src) : null, p => { p.timeUpdateEventInterval = 0.5; }); useOneSound(player);   // one sound app-wide, stops behind other screens
   const [menu, setMenu] = useState<null | 'speed' | 'quality'>(null);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
 
@@ -66,7 +68,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
       {sw.speedChip ? <Pressable onPress={() => setMenu(menu === 'speed' ? null : 'speed')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.speed", "Speed")}><Text style={st.btn}>{s.speed}×</Text></Pressable> : null}
       {renditions.length ? <Pressable onPress={() => setMenu(menu === 'quality' ? null : 'quality')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.quality", "Quality")}><Text style={st.btn}>{quality === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : quality}</Text></Pressable> : null}
       {captions.length && sw.captions ? <Pressable onPress={() => send({ t: 'captions' })} accessibilityRole="button" accessibilityState={{ selected: s.captions }}><Text style={[st.btn, !s.captions && st.off]}>CC</Text></Pressable> : null}
-      <Pressable onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={[st.btn, { fontSize: 22, lineHeight: 26 }]}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
+      <Pressable onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={[st.btn, { fontSize: vfs(22), lineHeight: 26 }]}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
       {onClose ? <Pressable onPress={() => { send({ t: 'close' }); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.close", "Close")}><Icon name="close" size={22} color="#fff" /></Pressable> : null}
     </View>
     {menu ? <View style={st.menu}>{(menu === 'speed' ? SPEEDS.map(x => [String(x), `${x}×`] as const) : (['auto', ...renditions] as string[]).map(q => [q, q === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : q] as const)).map(([k, label]) =>

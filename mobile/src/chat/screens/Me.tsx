@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../../theme/tokens';
 import { MomentArt } from '../../components/MomentArt';
 import { useShown } from '../vault';
 import { HandlePicker, HandleState } from '../../components/HandlePicker';
@@ -73,7 +74,7 @@ function ChatMeFull({ navigation }: any) {
       : <>
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.number_hidden", "Your number is private unless you choose to show it")}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(20) }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: vfs(12), marginTop: 2 }}>{$t("app.chat.screens.Me.number_hidden", "Your number is private unless you choose to show it")}</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
       </>}
@@ -84,7 +85,7 @@ function ChatMeFull({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device')); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.account_removed_from_this_devi', 'Account removed from this device'))); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? `Account limit reached (${maxAcc})` : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
@@ -107,7 +108,7 @@ function ChatMeFull({ navigation }: any) {
         <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
-        <CRow icon="eye" title={$t("app.chat.screens.Me.glow_private_profile", "Glow · private profile")} sub={$t("app.chat.screens.Me.only_approved_followers_see_your_posts", "Only approved followers see your posts")} right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show('Saved')).catch(e => show(e.message, true))} label={$t("app.chat.screens.Me.private_social_profile", "Private social profile")} />} />
+        <CRow icon="eye" title={$t("app.chat.screens.Me.glow_private_profile", "Glow · private profile")} sub={$t("app.chat.screens.Me.only_approved_followers_see_your_posts", "Only approved followers see your posts")} right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show($t('app.chat.screens.Me.saved', 'Saved'))).catch(e => show(e.message, true))} label={$t("app.chat.screens.Me.private_social_profile", "Private social profile")} />} />
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="focus" index={4} title={$t("app.chat.screens.Me.focus_switch", "Focus switch")}>
@@ -216,8 +217,8 @@ export function BubbleMojiGallery() {
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}>
-      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: 18 }} contentContainerStyle={{ gap: S.sm, paddingBottom: 140, width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
-        ListHeaderComponent={<View style={{ paddingHorizontal: 18, paddingTop: ins.top + 8 }}>
+      <FlatList data={list} numColumns={5} keyExtractor={b => String(b.id)} columnWrapperStyle={{ gap: S.sm, paddingHorizontal: vsp(18) }} contentContainerStyle={{ gap: S.sm, paddingBottom: vsp(140), width: '100%', maxWidth: 720, alignSelf: 'center' }} initialNumToRender={50}
+        ListHeaderComponent={<View style={{ paddingHorizontal: vsp(18), paddingTop: ins.top + 8 }}>
           <CHeader title={$t("app.chat.screens.Me.bubblemoji", "BubbleMoji")} sub={`1000 original chat emoji · ${list.length} shown`} />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
@@ -227,7 +228,7 @@ export function BubbleMojiGallery() {
   );
 }
 const make_s = () => StyleSheet.create({
-  idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: vsp(18), borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   x: { width: 38, height: 38, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, maxWidth: '20%', aspectRatio: 1, borderRadius: R.md, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: CC.surface, borderRadius: 24, padding: S.lg, borderWidth: 1, borderColor: CC.line },
@@ -249,7 +250,7 @@ export function Accounts({ navigation }: any) {
       <Mo motionKey="both.r72_shared_add_account_slot" trigger={sess.accounts.length}>{sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
-          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed')); })} /> : null}
+          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.removed', 'Removed'))); })} /> : null}
         </CCard>))}</Mo>
       {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
       <BusinessRow navigation={navigation} />

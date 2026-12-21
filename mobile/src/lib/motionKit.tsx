@@ -1,4 +1,6 @@
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from './config';
+import { noGreen } from '../theme/skylineTheme';
 import { DUR } from '../theme/motionTokens';
 // Motion kit for the owner-approved 266-place plan (vibeloop6 lanes: Profile & creator, Discover & search, Kiosk, Money).
 // Every wrapper takes `motionKey` (a catalogue key, checked by scripts/check-motion-keys.mjs) and renders STATIC content when
@@ -86,8 +88,8 @@ export function Steps({ motionKey, steps, reached, style }: { motionKey: string;
   useEffect(() => { if (on) Animated.stagger(160, vs.slice(0, reached + 1).map(v => Animated.timing(v, { toValue: 1, duration: DUR.quick, useNativeDriver: ND }))).start(); }, [on, reached]);  // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={[{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }, style]} accessibilityLabel={`Status: ${steps[reached] ?? ''}`}>
-      {steps.map((s, i) => <Animated.View key={s} style={{ opacity: i <= reached ? vs[i] : 0.35, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: i <= reached ? '#127a46' : '#8884' }}>
-        <Text style={{ color: i <= reached ? '#fff' : '#555', fontWeight: '700', fontSize: 12 }}>{s}</Text></Animated.View>)}
+      {steps.map((s, i) => <Animated.View key={s} style={{ opacity: i <= reached ? vs[i] : 0.35, paddingHorizontal: vsp(10), paddingVertical: vsp(4), borderRadius: 999, backgroundColor: i <= reached ? noGreen('#127a46') : '#8884' }}>
+        <Text style={{ color: i <= reached ? '#fff' : '#555', fontWeight: '700', fontSize: vfs(12) }}>{s}</Text></Animated.View>)}
     </View>
   );
 }

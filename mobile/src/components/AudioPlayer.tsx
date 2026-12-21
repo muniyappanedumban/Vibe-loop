@@ -1,5 +1,7 @@
 // Inline audio player for audio posts, sound pages and previews (expo-audio). Relative /media URLs are resolved
 // against the signed-in API. Speed 1× / 1.5× / 2×.
+import { useOneSound } from '../lib/oneSound';
+import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource, showUrl } from '../lib/showUrl';
 import React, { useEffect, useState } from 'react';
@@ -13,7 +15,7 @@ import { useCovered } from './VaultGate';
 export const mediaUri = (u: string) => showUrl(u) ?? u;
 
 export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean; start?: boolean }) {
-  const player = useAudioPlayer(clipSource(mediaUri(url))); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const player = useAudioPlayer(clipSource(mediaUri(url))); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const dur = st.duration || durationSec || 0; const pct = dur ? Math.min(100, ((st.currentTime || 0) / dur) * 100) : 0;
@@ -31,9 +33,9 @@ export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url
       </Pressable>
       <View style={{ flex: 1 }}>
         {title ? <Text numberOfLines={1} style={{ color: fg, fontWeight: '700' }}>{title}</Text> : null}
-        {sub ? <Text numberOfLines={1} style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 12 }}>{sub}</Text> : null}
+        {sub ? <Text numberOfLines={1} style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: vfs(12) }}>{sub}</Text> : null}
         <View style={{ height: 4, borderRadius: 2, backgroundColor: soft, marginTop: 6 }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: C.violet }} /></View>
-        <Text style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(dur)}s</Text>
+        <Text style={{ color: dark ? '#cfcfe0' : C.inkSoft, fontSize: vfs(11), marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(dur)}s</Text>
       </View>
       <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.components.AudioPlayer.playback_speed", "Playback speed")}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>

@@ -8,8 +8,8 @@ export type AppShot = { file: string; side: Exclude<SideKey, 'all'>; title: stri
 
 export const APP_SHOTS: AppShot[] = [
   { file: 'make', side: 'glow', title: 'New post', caption: 'Take a photo or pick one from the gallery, add a caption and share.', to: '/features/vibe-studio', tag: 'Create', icon: 'studio' },
-  { file: 'raji', side: 'glow', title: 'RAJI', caption: 'Ask by typing or speaking. Coming step by step.', to: '/features/raji', tag: 'Assistant', icon: 'spark' },
-  { file: 'my-day', side: 'glow', title: 'My Day', caption: 'Walks, food, habits and reminders. Kept on your phone. Coming step by step.', to: '/features/my-day', tag: 'Everyday', icon: 'wellbeing' },
+  { file: 'raji', side: 'glow', title: 'RAJI', caption: 'Ask by typing or speaking. Not on for everyone yet.', to: '/features/raji', tag: 'Assistant', icon: 'spark' },
+  { file: 'my-day', side: 'glow', title: 'My Day', caption: 'Walks, food, habits and reminders. Kept on your phone. Not on for everyone yet.', to: '/features/my-day', tag: 'Everyday', icon: 'wellbeing' },
   { file: 'my-day-habits', side: 'glow', title: 'Habit check', caption: 'Five short questions and your own habits. Only you see them.', to: '/features/my-day', tag: 'Habits', icon: 'check' },
   { file: 'hush-privacy', side: 'hush', title: 'Hush privacy', caption: 'Who can message you, last seen, ghost hours and read receipts.', to: '/features/hush', tag: 'Your rules', icon: 'lock' },
   { file: 'hush-notifications', side: 'hush', title: 'Hush notifications', caption: 'Pause for 30 minutes or a day, and hide message previews.', to: '/features/hush', tag: 'Pause', icon: 'bell' },

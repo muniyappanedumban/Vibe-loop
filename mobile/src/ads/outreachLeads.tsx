@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Card } from '../components/UI';
+import {  } from '../components/UI';
+import { Card } from '../components/CompactCard';
 import { moduleCall } from '../lib/api';
 const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import { dayText } from './readModel';

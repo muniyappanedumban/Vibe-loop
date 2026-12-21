@@ -19,7 +19,7 @@ const name = (list: [string, string][], k: string) => list.find(x => x[0] === k)
 /** Sends once, says what came of it ("Sent for approval" is the usual answer) and loads again. */
 function useSend(after: () => void) {
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
-  const send = async (path: string, method: string, body: unknown) => { if (busy) return false; setBusy(true); setMsg(null); try { await api(path, { method, body }); setMsg('Saved.'); after(); return true; } catch (e) { const x = e as Error; setMsg(x.message); if (x.name === 'ApprovalPending') { after(); return true; } return false; } finally { setBusy(false); } };
+  const send = async (path: string, method: string, body: unknown) => { if (busy) return false; setBusy(true); setMsg(null); try { await api(path, { method, body }); setMsg('Saved successfully.'); after(); return true; } catch (e) { const x = e as Error; setMsg(x.message); if (x.name === 'ApprovalPending') { after(); return true; } return false; } finally { setBusy(false); } };
   return { busy, msg, send, setMsg };
 }
 const Say = ({ msg }: { msg: string | null }) => (msg ? <p className="small" role="status">{msg}</p> : null);

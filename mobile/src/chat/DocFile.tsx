@@ -1,5 +1,6 @@
 // E/077 a file in a chat (features.docPreview, OFF): the first tap says what it is (and shows the start of a text file), "Open" opens it.
 // Inside the bubble, not a window of its own, so it stays under the Hush lock. OFF: one tap opens the file, as before.
+import { vfs } from '../theme/tokens';
 import { openChatFile } from './MsgExtras';
 import React, { useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -22,7 +23,7 @@ export function DocFile({ att, me, pending, children }: { att?: Att | null; me: 
   const tap = () => { if (!on) return go(); if (!url) return; setOpen(!open);
     if (!open && text === null && canRead(att?.name, att?.size) && att?.url?.startsWith('/')) fetch(url).then(r => (r.ok ? r.text() : '')).then(x => setText(firstPart(x))).catch(() => {}); };
   const what: Record<DocKind, string> = { pdf: 'PDF', word: 'Word', sheet: 'Excel', slides: 'PowerPoint', zip: 'ZIP', text: $t("app.chat.DocFile.text", "Text"), other: $t("app.chat.DocFile.file", "File") };
-  const k = docKind(att?.name); const ink = { color: me ? '#fff' : CC.ink, fontSize: 12 };
+  const k = docKind(att?.name); const ink = { color: me ? '#fff' : CC.ink, fontSize: vfs(12) };
   return <View>
     <Pressable onPress={tap} accessibilityRole="button" accessibilityState={on ? { expanded: open } : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200 }}>{children}</Pressable>
     {on && open && url ? <View style={{ marginTop: S.sm, gap: S.sm, alignItems: 'flex-start' }}>

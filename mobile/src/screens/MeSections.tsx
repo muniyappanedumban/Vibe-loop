@@ -2,6 +2,7 @@
 // own page. Grouping + order come from config menus.meSections (admin can rename, reorder, hide sections or move rows);
 // these defaults apply until the admin sets one. Every row routes to an existing stack screen and is hidden when that
 // screen/feature is switched off, so there are no dead ends. Glow and Hush share this model (module: social | chat).
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
@@ -10,6 +11,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { withGo } from '../lib/meGo';
 import { rowShown, reachableRoutes } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
@@ -26,6 +28,16 @@ export type MeSectionDef = { key: string; label: string; icon: IconName; module:
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'ads', label: 'Ads Manager', icon: 'chart', module: 'social', rows: [{ route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // its own card, first in Library > Tools (owner: easy to find)
+  { key: 'go', label: 'Shop, travel and work', icon: 'compass', module: 'social', rows: [   // owner's Me order (redesign 19 Dec): after Ads Manager; Help and Settings stay last
+    { route: 'ShopStoreHome', label: 'Store', sub: 'Your own shop', icon: 'shop', needs: 'shop' },
+    { route: 'ShopHome', label: 'Shopping', sub: 'Products, food and shops near you', icon: 'shop', needs: 'shop' },
+    { route: 'TravelHome', label: 'Travel', sub: 'Places, trips and ways to go', icon: 'compass', needs: 'travelHome' },
+    { route: 'LiftGo', label: 'Lift', sub: 'Rides you share', icon: 'pin', needs: 'lift' },
+    { route: 'WorthItCompare', label: 'Worth it', sub: 'Compare the products you saved', icon: 'bulb' },
+    { route: 'Jobs', label: 'Jobs', sub: 'Openings and your applications', icon: 'archive' },
+    { route: 'HomeServices', label: 'Home services', sub: 'Helpers, cooks and guides, book by the hour', icon: 'home', needs: 'shopHome' },
+    { route: 'TravelGuide', label: 'Travel guide', sub: 'Stays, food, sights and local guides', icon: 'search', needs: 'travelGuide' },
+    { route: 'ShopOrders', label: 'Orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' }] },
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
     { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
@@ -99,7 +111,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
   const names = reachableRoutes(navigation);
-  const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
+  const list: MeSectionDef[] = withGo(DEFAULT_SECTIONS.find(x => x.key === 'go')!, Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
@@ -110,7 +122,7 @@ export function MeSectionCards({ module, navigation, title, skip }: { module: 's
   const all = useMeSections(module, navigation); const secs = skip ? all.filter(x => !x.rows.every(r => skip.has(r.route))) : all;
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
-    {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>
+    {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: vsp(4) }}>
       <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}

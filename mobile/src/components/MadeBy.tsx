@@ -1,4 +1,5 @@
 // The one source for the maker credit in the app. Admin has its own copy in admin/src/madeBy.ts with the same wording.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text, ViewStyle, Pressable } from 'react-native';
@@ -15,12 +16,12 @@ const openLegal = (d: 'terms' | 'privacy') => { try { require('../lib/consents')
 export function MadeBy({ dark, style, align = 'center' }: { dark?: boolean; style?: ViewStyle; align?: 'center' | 'left' }) {
   const c = dark || isDark() ? 'rgba(255,255,255,0.7)' : 'rgba(14,24,56,0.68)';
   return (
-    <View style={[{ alignItems: align === 'center' ? 'center' : 'flex-start', gap: 2, paddingVertical: 12 }, style]} accessible accessibilityLabel={`${MADE_BY.product}. ${MADE_BY.crafted}.`}>
-      <Text style={{ color: c, fontSize: 12, fontWeight: '600' }}>{MADE_BY.product}</Text>
-      {footer() === 'minimal' || footer() === 'none' ? null : <Text style={{ color: c, fontSize: 11, fontWeight: '500' }}>{MADE_BY.crafted}</Text>}
+    <View style={[{ alignItems: align === 'center' ? 'center' : 'flex-start', gap: 2, paddingVertical: vsp(12) }, style]} accessible accessibilityLabel={`${MADE_BY.product}. ${MADE_BY.crafted}.`}>
+      <Text style={{ color: c, fontSize: vfs(12), fontWeight: '600' }}>{MADE_BY.product}</Text>
+      {footer() === 'minimal' || footer() === 'none' ? null : <Text style={{ color: c, fontSize: vfs(11), fontWeight: '500' }}>{MADE_BY.crafted}</Text>}
       {footer() === 'links' ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
-        <Pressable onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{$t("app.components.MadeBy.terms", "Terms")}</Text></Pressable>
-        <Pressable onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{$t("app.components.MadeBy.privacy", "Privacy")}</Text></Pressable>
+        <Pressable onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.terms", "Terms")}</Text></Pressable>
+        <Pressable onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: vfs(11), fontWeight: '700' }}>{$t("app.components.MadeBy.privacy", "Privacy")}</Text></Pressable>
       </View> : null}
     </View>
   );

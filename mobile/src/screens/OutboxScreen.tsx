@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { noGreen, noGreenSoft, skyTint } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
@@ -22,7 +23,7 @@ export function OutboxScreen() {
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Ev motionKey="both.r72_shared_outbox_retry_spin" kind="pop" trigger={again[i.id] ?? 0}><Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} /></Ev>
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
           </View>
           {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -42,10 +43,10 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
   const was = React.useRef(online); const [back, setBack] = React.useState(false);
   React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
-  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: noGreenSoft('#E7F8EE'), marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
+  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12), borderRadius: 16, backgroundColor: noGreenSoft('#E7F8EE'), marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
   if (!n && online) return null;
   return (
-    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : skyTint('#FFF1E6'), marginBottom: 12 }} accessibilityRole="button">
+    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12), borderRadius: 16, backgroundColor: online ? C.violetSoft : skyTint('#FFF1E6'), marginBottom: 12 }} accessibilityRole="button">
       <Icon name={online ? 'send' : 'globe'} size={18} color={online ? C.violet : C.tangerine} />
       <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{online ? `${n} item${n === 1 ? '' : 's'} sending…` : `Offline${n ? ` · ${n} waiting to send` : ' · you can still read, write and queue posts'}`}</Text>
       <Icon name="chevron" size={16} color={C.inkSoft} />

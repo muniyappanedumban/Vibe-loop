@@ -1,5 +1,6 @@
 // Business Messaging API in a chat (bizApiPeople, OFF; server biz_api.py): the "Business" label, one tap to stop that business (or allow it again),
 // and a report. Stop always works. RAJI's "Ask RAJI" for business chats sits beside this (vibeloop10). Draws nothing for a person who isn't a business.
+import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { CBtn, CCard, ct } from './ui';
@@ -39,7 +40,7 @@ export function BizApiBar({ uid, show }: { uid: string; show: (m: string, err?: 
   return <CCard>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, flexWrap: 'wrap' }}>
       <Text style={ct.h3}>{b.name}</Text>
-      <Text accessibilityRole="text" style={[ct.tiny, { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }]}>{$t(K + 'label', 'BUSINESS')}</Text>
+      <Text accessibilityRole="text" style={[ct.tiny, { paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }]}>{$t(K + 'label', 'BUSINESS')}</Text>
     </View>
     <Text style={[ct.small, { marginVertical: S.xs }]}>{b.state === 'stop' ? $t(K + 'is_stopped', "You stopped this business. It can't message you.") : $t(K + 'can', 'This business can message you because you allowed it or wrote first.')}</Text>
     <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>

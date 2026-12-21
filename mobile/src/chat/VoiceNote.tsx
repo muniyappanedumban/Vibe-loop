@@ -1,4 +1,6 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { useOneSound } from '../lib/oneSound';
+import { vfs } from '../theme/tokens';
 import { opening } from '../lib/ownWindow';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -32,7 +34,7 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
   return { on, start, stop };
 }
 export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean; durationSec?: number }) {
-  const player = useAudioPlayer(uri); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const player = useAudioPlayer(uri); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1); useOneSound(player);   // one sound app-wide, stops behind other screens
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0;
@@ -43,7 +45,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
       </Pressable>
       <View style={{ flex: 1 }}>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>
-        <Text style={{ color: fg, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
+        <Text style={{ color: fg, fontSize: vfs(11), marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
       </View>
       <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.chat.VoiceNote.voice_speed", "Voice speed")}><Ev motionKey="hush.voice_speed" kind="pop" trigger={rate}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Ev></Pressable>
     </View>

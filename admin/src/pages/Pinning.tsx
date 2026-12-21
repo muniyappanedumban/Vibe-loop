@@ -14,7 +14,7 @@ export function PinningPage() {
     setBusy(true); setMsg(null);
     try {
       const hosts = Object.fromEntries(rows.filter(x => x.host.trim()).map(x => [x.host.trim(), x.pins.split(/\s+/).filter(Boolean)]));
-      await api('/admin/pinning', { method: 'PUT', body: { hosts } }); setMsg('Saved'); r.reload();
+      await api('/admin/pinning', { method: 'PUT', body: { hosts } }); setMsg('Saved successfully.'); r.reload();
     } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
   return <Card title="Certificate pinning" extra={<span className="muted small">Phones pin only while the switch certPinning is on. Turning it off lets everybody back in on their next launch.</span>}>

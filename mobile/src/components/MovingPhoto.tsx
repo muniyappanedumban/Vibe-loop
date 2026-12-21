@@ -1,4 +1,5 @@
 // Owner 16 Dec (yes to the features page): moving photos (features.movingPhotos, OFF). Server: photo_paper_extras.py.
+import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -18,6 +19,6 @@ export function MovingOver({ uri, h }: { uri?: string | null; h: number }) {
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     {film ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><VideoClip uri={showUrl(film)!} h={h} once sound onEnd={() => setFilm(null)} onError={() => { setFilm(null); setNo(true); }} /></View> : null}
     <Pressable onPress={play} accessibilityRole="button" accessibilityState={{ busy }} accessibilityLabel={film ? $t("app.components.MovingPhoto.stop", "Stop the moving photo") : $t("app.components.MovingPhoto.play", "Play the moving photo")} hitSlop={10}
-      style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, backgroundColor: 'rgba(10,12,24,0.62)' }}>
-      <Icon name={film ? 'pause' : 'play'} size={13} color="#fff" /><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{$t("app.components.MovingPhoto.moving", "Moving")}</Text></Pressable></View>;
+      style={{ position: 'absolute', left: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: vsp(11), paddingVertical: vsp(7), backgroundColor: 'rgba(10,12,24,0.62)' }}>
+      <Icon name={film ? 'pause' : 'play'} size={13} color="#fff" /><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{$t("app.components.MovingPhoto.moving", "Moving")}</Text></Pressable></View>;
 }

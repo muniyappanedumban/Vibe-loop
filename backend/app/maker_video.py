@@ -10,7 +10,7 @@ the request. Counting and paying stay with POST /maker/use, as for the PDF. With
 
 Photo Maker (features.photoVideo, OFF; needs photoMaker): the finished picture as a short silent video. It starts a little closer and draws back
 slowly until the whole picture is seen. Nothing in the photo moves by itself: that would need a paid model, and the page says so.
-  POST /maker/photo/video {png, sec} -> {mp4, seconds}
+  POST /maker/photo/video {png, sec, move?, sound?} -> {mp4, seconds, move, sound, soundCredit}   moves: back, in, left, right, up, down, orbit, fade
 
 RAJI inside the makers (features.makerRaji, OFF; needs the maker's own switch and RAJI itself): the person gives an idea in their own words and
 RAJI drafts the story text, or the "About you" lines of a resume, through the one draft function (rji_content.draft: free model layer, else
@@ -94,13 +94,30 @@ def story_video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db:
     return {"mp4": base64.b64encode(mp4).decode(), "seconds": each * len(raw), "slides": len(raw), "sound": bool(audio), "soundCredit": credit}
 
 
-class PhotoVideoIn(BaseModel): png: str = Field(min_length=100); sec: int = Field(default=6, ge=3, le=10)
+class PhotoVideoIn(BaseModel):
+    png: str = Field(min_length=100); sec: int = Field(default=6, ge=3, le=10)
+    move: Literal["back", "in", "left", "right", "up", "down", "orbit", "fade"] = "back"      # Creative Studio (owner 19 Dec): more moves, all plain ffmpeg
+    sound: str | None = Field(default=None, max_length=40)      # a library sound, as for the story video; none = silent
+
+def _move(kind: str, n: int, w: int, h: int) -> str:
+    """The camera move over n frames. Only our own numbers and these fixed words reach ffmpeg."""
+    t = f"(on/{n - 1})"; e = f"({t}*{t}*(3-2*{t}))"      # eased 0..1
+    z, x, y = "1.12", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2"
+    if kind == "back": z = f"1+0.14*(1-{t})*(1-{t})"
+    elif kind == "in": z = f"1+0.14*{e}"
+    elif kind in ("left", "right"): x = f"(iw-iw/zoom)*{e if kind == 'left' else f'(1-{e})'}"
+    elif kind in ("up", "down"): y = f"(ih-ih/zoom)*{e if kind == 'up' else f'(1-{e})'}"
+    elif kind == "orbit": z = f"1.1+0.04*sin(2*PI*{t})"; x = f"(iw-iw/zoom)*(0.5+0.45*cos(2*PI*{t}))"; y = f"(ih-ih/zoom)*(0.5+0.45*sin(2*PI*{t}))"
+    elif kind == "fade": z = "1.04"
+    v = f"zoompan=z='{z}':x='{x}':y='{y}':d={n}:s={w}x{h}:fps=25"
+    if kind == "fade": v += f",fade=t=in:st=0:d=1,fade=t=out:st={n / 25 - 1:.2f}:d=1"
+    return v + ",format=yuv420p"
 
 def _one_of(allowed: range, want: int) -> int:
     """The whole number of `allowed` nearest to what was asked: only our own numbers reach the video program's command line."""
     return next((v for v in allowed if v >= want), allowed[-1])
 
-def moving(raw: bytes, sec: int) -> bytes:
+def moving(raw: bytes, sec: int, kind: str = "back", audio: str | None = None) -> bytes:
     from PIL import Image
     from .maker import SIDE_MAX
     from .render import FFMPEG
@@ -114,8 +131,9 @@ def moving(raw: bytes, sec: int) -> bytes:
     k = min(W / flat.width, H / flat.height); w, h = _one_of(range(2, W + 1, 2), int(flat.width * k) // 2 * 2), _one_of(range(2, H + 1, 2), int(flat.height * k) // 2 * 2); n = _one_of(range(3, 11), sec) * 25
     with tempfile.TemporaryDirectory(prefix="lvphoto") as d:
         src, out = os.path.join(d, "p.png"), os.path.join(d, "out.mp4"); flat.resize((w * 3, h * 3)).save(src, "PNG")      # three times the size: the slow movement then has no small jumps
-        move = f"zoompan=z='1+0.14*(1-on/{n - 1})*(1-on/{n - 1})':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d={n}:s={w}x{h}:fps=25,format=yuv420p"
-        cmd = [FFMPEG, "-y", "-nostdin", "-i", src, "-vf", move, "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", "-an", "-metadata", "title=Made with LoopVib", out]
+        move = _move(kind, n, w, h); fade = f"afade=t=out:st={max(0, n / 25 - 2):.2f}:d=2"
+        cmd = ([FFMPEG, "-y", "-nostdin", "-i", src] + (["-stream_loop", "-1", "-i", audio] if audio else []) + ["-vf", move, "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart"]
+               + (["-map", "0:v:0", "-map", "1:a:0", "-af", fade, "-t", f"{n / 25:.2f}", "-c:a", "aac", "-b:a", "128k"] if audio else ["-an"]) + ["-metadata", "title=Made with LoopVib", out])
         try: subprocess.run(cmd, check=True, timeout=90, capture_output=True)
         except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Try again, or save the picture.")
         with open(out, "rb") as f: return f.read()
@@ -128,7 +146,8 @@ def photo_video(b: PhotoVideoIn, u: M.User = Depends(write_limit("upload_init"))
     if len(b.png) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use a smaller picture.")
     try: raw = base64.b64decode(b.png, validate=True)
     except (binascii.Error, ValueError): raise HTTPException(422, "That picture can't be made into a video")
-    return {"mp4": base64.b64encode(moving(raw, b.sec)).decode(), "seconds": b.sec}
+    audio, credit = library_sound(db, u, b.sound) if b.sound else (None, None)
+    return {"mp4": base64.b64encode(moving(raw, b.sec, b.move, audio)).decode(), "seconds": b.sec, "move": b.move, "sound": bool(audio), "soundCredit": credit}
 
 
 class DraftIn(BaseModel): tool: Literal["story", "design"]; idea: str = Field(min_length=8, max_length=600); lang: str | None = Field(default=None, max_length=10)

@@ -1,4 +1,4 @@
-// appLayoutV2 (owner order, 8 Dec): Hush has five bottom tabs, like WhatsApp: Chats, Updates, Calls, Communities, You.
+// appLayoutV2 (owner order, 8 Dec): Hush has five bottom tabs, in this order: Chats, Updates, Calls, Communities, You.
 // Nothing is removed: each tab opens an existing screen; the extras stay one tap deeper. Pure: no React, no network.
 // Shown only while features.appLayoutV2 is ON (default OFF). The classic Hush list stays when it is OFF.
 export type HushTab = { key: 'chats' | 'updates' | 'calls' | 'communities' | 'you'; label: string; route: string };

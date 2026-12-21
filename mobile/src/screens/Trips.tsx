@@ -1,3 +1,4 @@
+import { WarmHeader } from '../components/WarmLook';
 // Trips (R154 step 2, off): days and stops, alone or with friends who said yes. The chat's Trip Planner (extras/B7) draws its trips with the same TripDays.
 // Places come from the list, costs and dates from people. Nothing reads the phone's location.
 import { t as $t } from '../lib/config';
@@ -76,24 +77,27 @@ type Line = { id: string; title: string; starts: string | null; days: number; st
 type List = { items: Line[]; asked: Line[]; open: boolean; maxDays: number };
 function useGet<X>(path: string): [X | null, string | null, () => void, (x: X) => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e?.message ?? 'Could not load this')); }, [path]);
+  const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e?.message ?? $t('app.screens.Trips.fb1', 'Could not load this'))); }, [path]);
   useFocusEffect(load); return [d, err, load, setD];
 }
 
 /** My trips. With params.add (a place) a tap on a trip takes the place along. */
+/** Trips and a trip's plan in the approved travel look (round D). */
+function TripTop({ title, sub }: { title: string; sub?: string }) { return <WarmHeader kind="travel" label={$t('app.screens.Trips.trips', 'Trips')} title={title} sub={sub} />; }
 export function Trips({ navigation, route }: any) {
   const add: { id: string; name: string } | undefined = route?.params?.add; const [d, err, load] = useGet<List>('/travel/trips'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [n, setN] = useState('2'); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const iso = toIsoDate(from.trim());
-  const go = (id: string) => navigation.navigate('Trip', { id, add });
+  const go = (id: string) => navigation.navigate('Trip', { id, add }); const tix = useTravelOn('travelTickets', 'glow') && !add;
   const run = (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); f().catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const make = () => run(async () => { const t = await call<Own>('POST', '/travel/trips', { title: title.trim(), days: Math.min(d!.maxDays, Math.max(1, parseInt(n, 10) || 1)), starts: iso }); setTitle(''); setFrom(''); go(t.id); });
   const say = (id: string, yes: boolean) => run(async () => { await call('POST', `/travel/trips/${id}/answer`, { yes }); load(); });
   const sub = (x: Line) => [x.starts ? showIsoDate(x.starts) : '', x.days === 1 ? '1 day' : `${x.days} days`, x.stops === 1 ? '1 stop' : `${x.stops} stops`, x.by ? `with ${x.by}` : ''].filter(Boolean).join(', ');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Trips.trips", "Trips")} sub={add ? `Choose a trip for ${add.name}` : $t("app.screens.Trips.only_you_and_the_friends_you_ask", "Only you and the friends you ask can see them.")} />
+    <TripTop title={$t("app.screens.Trips.trips", "Trips")} sub={add ? `Choose a trip for ${add.name}` : $t("app.screens.Trips.only_you_and_the_friends_you_ask", "Only you and the friends you ask can see them.")} />
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !d.items.length && !d.asked.length ? $t("app.screens.Trips.no_trips_yet_make_the_first_one", "No trips yet. Make the first one.") : null} />
     {d?.asked.map(x => <Card key={x.id} style={{ marginBottom: 10 }}><Text style={T.h3}>{x.by} {$t("app.screens.Trips.asks_you_to_join", "asks you to join")} {x.title}</Text><Text style={T.small}>{sub({ ...x, by: null })}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{d.open ? <Btn small title={$t("app.screens.Trips.join", "Join")} disabled={busy} onPress={() => say(x.id, true)} /> : null}<Btn small kind="ghost" title={$t("app.screens.Trips.no_thanks", "No thanks")} disabled={busy} onPress={() => say(x.id, false)} /></View></Card>)}
+    {tix ? <Card style={{ marginBottom: 10 }}><Row icon="bookmark" title={$t("app.screens.Trips.my_tickets", "My tickets")} sub={$t("app.screens.Trips.my_tickets_sub", "Tickets, stays and refunds in one place")} onPress={() => navigation.navigate('TripTickets')} /></Card> : null}
     {d?.items.length ? <Card>{d.items.map(x => <Row key={x.id} icon="compass" title={x.title} sub={sub(x)} onPress={() => go(x.id)} />)}</Card> : null}
     {d?.open ? <Section title={$t("app.screens.Trips.new_trip", "New trip")}><Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.Trips.first_day_optional", "First day (optional)")} value={from} onChangeText={setFrom} maxLength={10} placeholder="30-01-2027" />
@@ -109,14 +113,16 @@ export function Trip({ navigation, route }: any) {
   const run = async (f: () => Promise<unknown>, ok?: string) => { if (busy) return false; setBusy(true); try { await f(); if (ok) show(ok); return true; } catch (e: any) { show(e.message, 'err'); return false; } finally { setBusy(false); } };
   const patch = (body: object, ok?: string) => run(async () => setT(await call<Own>('PATCH', `/addons/b7/trips/${id}`, body)), ok);
   const go = (uid: string, gone: boolean) => run(async () => { await call('DELETE', `/travel/trips/${id}/people/${uid}`); if (gone) navigation.goBack(); else load(); });
+  const gHome = useSwitch('shopHome'), gGuide = useSwitch('shopHomeGuide'), guides = gHome && gGuide;      // a local guide for this trip (home_services.py, OFF)
   const sheet = useTravelOn('travelSheet', 'glow'); const here = t?.people.filter(p => p.state === 'in').length ?? 0; const me = t && !t.mine;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={t?.title ?? 'Trip'} sub={me && t.createdBy ? `by ${t.createdBy.name}` : undefined} />
+    <TripTop title={t?.title ?? 'Trip'} sub={me && t.createdBy ? `by ${t.createdBy.name}` : undefined} />
     <LoadState loading={!t && !err} err={err} onRetry={load} />
     {t ? <>
       {add && t.plus ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>Add {add.name} to</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{t.days.map(x => <Chip key={x.id} label={x.label} onPress={() => patch({ op: 'addItem', dayId: x.id, place: add.id }, $t("app.screens.Trips.stop_added", "Stop added")).then(ok => { if (ok) setAdd(undefined); })} />)}</View></Card> : null}
       <Card><TripDays t={t} plus={t.plus} fixed={!t.plus} people={here + 1} busy={busy} patch={patch} side="glow" onPlan={a => run(async () => setT(await call<Own>('POST', `/travel/trips/${id}/plan`, { area: a })), $t("app.screens.Trips.days_planned", "Days planned"))} remove={t.mine ? () => run(async () => { await call('DELETE', `/addons/b7/trips/${id}`); navigation.goBack(); }) : undefined} /></Card>
       {sheet && t.plus ? <Btn small kind="ghost" icon="download" style={{ alignSelf: 'flex-start', marginTop: S.md }} disabled={busy} title={$t("app.screens.Trips.sheet", "Trip sheet (PDF)")} onPress={() => run(async () => show(await downloadPdf(`/travel/trips/${encodeURIComponent(id)}/sheet.pdf`, 'trip-sheet')))} /> : null}
+      {guides ? <Card style={{ marginTop: S.md }}><Row icon="user" title={$t("app.screens.Trips.guide", "Find a local guide")} onPress={() => navigation.navigate('HomeServices', { kind: 'city', place: t.title })} /></Card> : null}
       <Section title={$t("app.screens.Trips.friends", "Friends")}><Card>
         {t.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={p.state === 'in' ? undefined : $t("app.screens.Trips.asked", "Asked")} right={t.mine ? <Btn small kind="ghost" title={$t("app.screens.Trips.take_out", "Take out")} disabled={busy} onPress={() => go(p.id, false)} /> : undefined} />)}
         {!t.people.length ? <Text style={T.small}>{$t("app.screens.Trips.nobody_else_is_on_this_trip", "Nobody else is on this trip.")}</Text> : null}

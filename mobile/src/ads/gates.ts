@@ -32,7 +32,7 @@ export const READ_PAGES = [
   { page: 'billing', path: '/billing', title: 'Billing summary' },
   { page: 'invoices', path: '/invoices', title: 'Invoices' },
   { page: 'ad-library', path: '/ad-library', title: 'Ad library' },
-  { page: 'ai', path: '/ai', title: 'AI insights' },
+  { page: 'ai', path: '/ai', title: 'RAJI insights' },
   { page: 'learn', path: '/learn', title: 'Learn' },
   { page: 'notifications', path: '/notifications', title: 'Notifications' },
 ] as const;

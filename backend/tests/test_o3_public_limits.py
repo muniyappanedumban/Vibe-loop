@@ -22,6 +22,8 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("story3d_guest", "post", "/_site/invitation/none/reply", None),      # an answer to a 3D invitation (vibeloop3)
          ("story3d_guest", "post", "/_site/invitation/none/report", None),
          ("site_visit", "post", "/public/site/visit", {"site": "landing", "page": "/"}),      # website page-open counter (vibeloop5)
+         ("track_link", "get", "/t/no-such-link", None),      # shared order/ride tracking page (vibeloop10)
+         ("track_link", "post", "/t/no-such-link", {"password": ""}),
          ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask LoopVib was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
 
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])

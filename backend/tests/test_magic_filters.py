@@ -24,3 +24,18 @@ def test_every_filter_renders_and_rules(client, riya, admin, monkeypatch, tmp_pa
     assert [f["id"] for f in client.get("/admin/magic/filters", headers=admin).json() if not f["on"]] == ["sketch"]
     assert "sketch" not in [x["id"] for x in client.get("/media/magic/filters", headers=riya).json()]
     assert client.post("/media/magic", headers=riya, json={"url": url, "filter": "sketch"}).status_code == 400
+
+
+def test_every_filter_works_on_a_real_picture(tmp_path):
+    """Each look, at its weakest and strongest, through the same command the route uses (owner 17 Dec: twelve more)."""
+    import subprocess
+    from app import magic_filters as MF, render
+    if not render.FFMPEG: pytest.skip("no ffmpeg")
+    assert len(MF.FILTERS) == 22 and len({v[0] for v in MF.FILTERS.values()}) == 22
+    src = tmp_path / "a.jpg"; subprocess.run([render.FFMPEG, "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=321x243", "-frames:v", "1", str(src)], check=True)
+    for k in MF.FILTERS:
+        for s in (0.2, 1.0):
+            f = MF.vf(k, s); g = "-filter_complex" if "[" in f else "-vf"; out = tmp_path / f"{k}{s}.jpg"
+            r = subprocess.run([render.FFMPEG, "-y", "-v", "error", "-i", str(src), g, f"scale='min(4096,iw)':-1,{f}" if g == "-vf" else f"[0:v]scale='min(4096,iw)':-1,{f}", "-frames:v", "1", "-q:v", "3", str(out)], capture_output=True, text=True)
+            assert r.returncode == 0 and out.stat().st_size > 500, f"{k} {s}: {r.stderr[:200]}"
+        assert "[" in MF.FILTERS[k][1] or (tmp_path / f"{k}0.2.jpg").read_bytes() != (tmp_path / f"{k}1.0.jpg").read_bytes(), f"{k}: strength changes nothing"      # Creative Studio: Light is really lighter

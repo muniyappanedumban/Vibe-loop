@@ -1,3 +1,5 @@
+import { vfs, vsp } from '../theme/tokens';
+import { ListLoading, EmptyNote } from '../components/ListStates';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import Svg, { Circle } from 'react-native-svg';
@@ -16,6 +18,7 @@ import { useMoney } from './Money2';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { useAdsEntry } from '../ads/section';
+import { IncomeSources, useIncome } from '../components/IncomeSources';
 import { skyHero } from '../theme/skylineTheme';
 // R190 Skyline ON: the cash-out card takes the Skyline hero colour (white text keeps 4.5:1); OFF ('' back) = the dark card as before.
 const skyFill = () => skyHero(['', ''])[0] || null;
@@ -59,7 +62,7 @@ function Dashboard({ navigation }: any) {
         {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
           : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: sky ? sky.c.danger : C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
-        {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
+        {!bal && busy ? <ListLoading style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}
         {tab === 'statement' ? <StatementView /> : null}
@@ -76,6 +79,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
       if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
+  const income = useIncome();      // income by source (OFF) takes the place of "By stream": one list, not two
   const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks', null), sales = useMoney('creatorSales', null); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
@@ -86,7 +90,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
     <View style={{ marginTop: S.md }}>
       <Card dark style={skyFill() ? { backgroundColor: skyFill()!, borderWidth: 0 } : undefined}>
         <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(38), letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
         <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
         {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
@@ -106,10 +110,10 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       {sales ? <Row icon="calendar" title={$t("app.screens.Earn.my_sessions", "My sessions")} sub={$t("app.screens.Earn.one_to_one", "1:1 time you booked")} onPress={() => navigation.navigate('Coaching')} /> : null}
       <LoopMetrics />
       <FeesCard navigation={navigation} />
-      <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
+      {income ? <IncomeSources navigation={navigation} show={show} /> : <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
         <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{sky && v > 0 ? '+' : ''}{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
-      </Section>
+      </Section>}
       {st ? (
         <Section title={$t("app.screens.Earn.monetization", "Monetization")}>
           <Card>
@@ -142,7 +146,7 @@ function Activity() {
   useEffect(() => { load(); }, [kind]);
   return (
     <View style={{ marginTop: S.md }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: vsp(8) }}>
         {['', 'tip', 'gift', 'membership', 'digital', 'refund', 'payout', 'adjustment'].map(k => <Chip key={k || 'all'} label={k ? KIND_LABEL[k] : 'All'} active={kind === k} onPress={() => setKind(k)} />)}
       </ScrollView>
       {err ? <Text style={{ color: C.danger }}>{err}</Text> : null}
@@ -177,11 +181,11 @@ function StatementView() {
     <View style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
-        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{month}</Text>
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: vfs(16) }}>{month}</Text>
         <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
-      {busy && !s ? <ActivityIndicator color={C.violet} style={{ marginTop: 20 }} /> : null}
+      {busy && !s ? <ListLoading style={{ marginTop: 20 }} /> : null}
       {s ? (<>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
           { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
@@ -204,7 +208,7 @@ function FeesCard({ navigation }: any) {
   return (
     <Section title={$t("app.screens.Earn.fees_and_this_month", "Fees and this month")}>
       <Card>
-        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ActivityIndicator color={C.violet} /> : <>
+        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ListLoading /> : <>
           <Row icon="cash" title={$t("app.screens.Earn.earned_this_month", "Earned this month")} sub={`${$t("app.screens.Earn.sales", "Sales")}: ${f.month.sales} · ${$t("app.screens.Earn.refunds", "Refunds")}: ${f.month.refunds} · ${$t("app.screens.Earn.platform_fee", "Platform fee")}: ${paise(f.month.fee)}`} right={<Text style={{ fontWeight: '700', color: f.month.earned < 0 ? C.danger : C.money }}>{paise(f.month.earned)}</Text>} />
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>

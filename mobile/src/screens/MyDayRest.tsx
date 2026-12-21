@@ -1,4 +1,5 @@
 // My Day: sleep, calendar and quick actions (features.myDaySleep, myDayCalendar, myDayQuick; OFF). Focus is the page FocusModes. Sleep and own dates stay on this phone.
+import { vsp } from '../theme/tokens';
 import React, { useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -32,7 +33,7 @@ function SleepNotes({ act, busy, focus, navigation }: { act: Act; busy: boolean;
     {android ? <Card style={gap}><Text style={T.h3}>{$t(K + 'alarm', 'Wake-up alarm')}</Text><Field label={$t(K + 'wake_at', 'Wake me at')} value={wake} onChangeText={setWake} maxLength={8} />
       <Btn small title={$t(K + 'set_alarm', 'Set it in the clock app')} disabled={!at} style={{ alignSelf: 'flex-start' }} onPress={alarm} />{said ? <Text accessibilityRole="alert" style={[T.small, { marginTop: S.sm }]}>{said}</Text> : null}</Card>
       : <Card style={gap}><Text style={T.h3}>{$t(K + 'alarm', 'Wake-up alarm')}</Text><Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'alarm_iphone', 'An iPhone lets no other app set its alarm. Open Clock and set it there.')}</Text></Card>}
-    {focus ? <Card style={{ paddingVertical: 4 }}><Row icon="eye" title={$t(K + 'quiet_night', 'Quiet at night')} sub={$t(K + 'quiet_night_sub', 'Hold back notifications while you sleep')} onPress={() => navigation.navigate('FocusModes')} /></Card> : null}
+    {focus ? <Card style={{ paddingVertical: vsp(4) }}><Row icon="eye" title={$t(K + 'quiet_night', 'Quiet at night')} sub={$t(K + 'quiet_night_sub', 'Hold back notifications while you sleep')} onPress={() => navigation.navigate('FocusModes')} /></Card> : null}
   </>;
 }
 
@@ -84,7 +85,7 @@ export const MyDayQuick = () => <MyDayPart part="quick" title={$t(K + 'quick', '
 function QuickList({ act }: { act: Act }) {
   const [said, setSaid] = useState(''); const list = QUICK.filter(q => android || (Platform.OS === 'ios' && q.ios));
   const open = async (q: Quick) => { setSaid(''); try { await (android ? intent(q.android.action, { ...(q.android.category ? { category: q.android.category } : {}) }) : Linking.openURL(q.ios!)); } catch { setSaid($t(K + 'no_app', 'This phone has no app for that.')); } };
-  return <>{list.length ? <Card style={[gap, { paddingVertical: 4 }]}>{list.map(q => <Row key={q.id} icon={DO[q.id][0]} title={DO[q.id][1]()} onPress={() => act(() => open(q))} />)}</Card> : <LoadState empty={$t(K + 'in_app', 'Quick actions work in the app on your phone.')} />}
+  return <>{list.length ? <Card style={[gap, { paddingVertical: vsp(4) }]}>{list.map(q => <Row key={q.id} icon={DO[q.id][0]} title={DO[q.id][1]()} onPress={() => act(() => open(q))} />)}</Card> : <LoadState empty={$t(K + 'in_app', 'Quick actions work in the app on your phone.')} />}
     {said ? <Text accessibilityRole="alert" style={T.body}>{said}</Text> : null}
     {Platform.OS === 'ios' ? <Text style={T.small}>{$t(K + 'iphone_less', 'An iPhone opens fewer apps this way. Sound and Do Not Disturb are in its Control Centre.')}</Text> : null}</>;
 }

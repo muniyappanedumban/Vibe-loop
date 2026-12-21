@@ -1,5 +1,6 @@
 // Settings search + favourites (curated #027): find any setting by what it does, and pin the ones you use most.
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -7,7 +8,9 @@ import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
-import { Card, Row, Field } from '../components/UI';
+import { Row, Field } from '../components/UI';
+import { TourSpot } from '../components/Tour';
+import { Card } from '../components/CompactCard';
 import { build, search, searchShown, openEntry, searchKeys, type Side, type SettingEntry } from '../lib/settingsSearch';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { tabAlias } from '../lib/tabs';
@@ -50,6 +53,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'hc-who', t: 'Who can call me', d: 'Hush calls · everyone, friends or nobody', route: 'HushCalls', reveal: ['HushCalls', 'who-can-call'], words: 'callers ring calls stop' },
   { id: 'hcalls', t: 'Hush calls', d: 'Who can ring you, data saver', route: 'HushCalls' },
   { id: 'invite', t: 'Invite friends', d: 'Your own invite link and code', route: 'InviteLink', words: 'invite friends refer code link share' },
+  { id: 'mybuttons', t: 'My buttons', d: 'Hide buttons you never use', route: 'MyButtons', words: 'buttons hide simple clean less clutter' },
   { id: 'sound', t: 'Sound and picture', d: 'Clear voice, travel mode, volume, picture', route: 'SoundSettings', words: 'noise background headphones volume loud bass equaliser clear video quality awaaz shor' },
   { id: 'player', t: 'Player', d: 'Background play, small window, HD, videos on this phone', route: 'PlayerSettings', words: 'video movie song play background lock screen pip gallery file resume hide buttons double tap pause' },
   { id: 'hsec', t: 'Hush security', d: 'Encryption key, chat lock, sessions', route: 'HushSecurity', words: 'lock fingerprint e2ee' },
@@ -99,10 +103,10 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
   if (!searchShown(features, mine)) return null;
   const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features, sections }).some(h => h.e.id === e.id));
   const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
-    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+    right={sky ? <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color={favs.includes(e.id) ? sky.c.accent : sky.c.inkSoft} /></Pressable> : <Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: vfs(20), color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: vsp(8) }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />
+      <TourSpot id="settings.find"><Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} /></TourSpot>
       {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}</Card>
         : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.SettingsFinder.favourites", "Favourites")}</Text>{fav.map(e => row(e))}</Card> : null}
     </View>
@@ -121,4 +125,17 @@ export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   if (!admin) return null;
   const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
   return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} />;
+}
+
+/** Redesign 19 Dec (one settings place): the other settings pages, shown as links here so no panel is a dead end.
+ *  Nothing moves: each page stays where it was, this only links to it. Admin switches and sections still decide what shows. */
+export const OTHER_PANELS = ['hush', 'hnotif', 'notifs', 'player', 'sound', 'algo', 'travel', 'handoff'];
+export function otherPanels(features: any, sections: any): Entry[] {
+  return OTHER_PANELS.map(id => SETTINGS_INDEX.find(e => e.id === id)!).filter(e => e && search(INDEX, e.t, { side: e.side, features, sections }).some(h => h.e.id === e.id));
+}
+export function OtherSettings({ navigation }: { navigation: any }) {
+  const features = useConfig(x => x.cfg.features); const sections = useConfig(x => (x.cfg as any).sections);
+  const list = useMemo(() => otherPanels(features, sections), [features, sections]);
+  if (!list.length) return null;
+  return <Card>{list.map(e => <Row key={e.id} icon={e.side === 'hush' ? 'chat' : 'gear'} title={e.t} sub={e.d} onPress={() => openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias)} />)}</Card>;
 }

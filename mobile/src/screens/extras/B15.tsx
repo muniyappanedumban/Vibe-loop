@@ -1,3 +1,5 @@
+import { vsp } from '../../theme/tokens';
+import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
@@ -26,7 +28,7 @@ function useLoad<X>(path: string | null, needConv = true): [X | null, string | n
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B15.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
-  : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
+  : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -190,7 +192,7 @@ function CountdownTogetherScreen({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
           {d.emoji.map(e => { const n = x.reactions.find(r => r.emoji === e)?.count ?? 0;
             return <Pressable accessibilityRole="button" key={e} disabled={busy} onPress={() => act('POST', `/addons/b15/countdowns/${x.id}/react`, { emoji: e })} accessibilityLabel={`React ${e}`}
-              style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
+              style={{ paddingHorizontal: vsp(10), paddingVertical: vsp(6), borderRadius: 14, borderWidth: 2, borderColor: x.myReaction === e ? C.violet : C.line }}>
               <Text style={T.body}>{e}{n ? ` ${n}` : ''}</Text></Pressable>; })}
         </View>
         {x.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.remove", "Remove")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/countdowns/${x.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
@@ -230,7 +232,7 @@ export function WakeUpBuddy() {
       </Card>
       <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{$t("app.screens.extras.B15.wake_a_friend", "Wake a friend")}</Text>
-        {!friends ? <ActivityIndicator style={{ marginVertical: 10 }} color={C.violet} /> : !friends.length ? <Empty text="Add friends first — wake-ups are friends only." />
+        {!friends ? <ListLoading style={{ marginVertical: 10 }} /> : !friends.length ? <Empty text="Add friends first — wake-ups are friends only." />
           : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{friends.map(f => <Chip key={f.id} label={f.name} active={to === f.id} onPress={() => setTo(f.id)} />)}</View>}
         <Field label={$t("app.screens.extras.B15.time_hh_mm_next_time_it_comes_round", "Time (HH:MM, next time it comes round)")} value={time} onChangeText={setTime} placeholder="06:30" keyboardType="numbers-and-punctuation" />
         <Field label={$t("app.screens.extras.B15.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} placeholder={$t("app.screens.extras.B15.gym_at_7_no_excuses", "Gym at 7, no excuses")} />

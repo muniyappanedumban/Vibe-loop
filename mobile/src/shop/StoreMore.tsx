@@ -11,6 +11,7 @@ import { uploadMedia } from '../lib/uploads';
 import { C, R, S, T } from '../theme/tokens';
 import { HoursEdit } from './HoursEdit';
 import { keep } from './storeApi';
+import { SupplyPart } from './StoreSupply';
 import { LOGO_COLOURS, LOGO_SHAPES, initials, type LogoShape } from './logoRules';
 import { ROLE, SERVICE, WAY } from './StoreOpen';
 import { hasPage, goTo, Frame, Off, Pic, Wait, failed, photosUp, useLoad, useStore, wrap } from './storeKit';
@@ -37,7 +38,7 @@ export function ShopStoreStock({ route }: any) {
       {open === kid(r) ? <View><View style={[wrap, { marginTop: S.sm }]}>{['in', 'out', 'damaged', 'fixed'].map(k => <Chip key={k} label={MOVE(k)} active={kind === k} onPress={() => setKind(k)} />)}</View><View style={{ flexDirection: 'row', gap: S.md }}><View style={{ flex: 1 }}><Field label={kind === 'fixed' ? $t(K + 's_count', 'How many are there?') : $t(K + 's_many', 'How many?')} value={n} onChangeText={x => setN(x.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label={$t(K + 'f_low', 'Tell me when fewer than this are left')} value={mark} onChangeText={x => setMark(x.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" /></View></View>
         <View style={[wrap, { marginTop: S.md }]}><Btn small title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => save(r)} /><Btn small kind="ghost" title={$t(K + 's_history', 'What changed')} onPress={() => run(async () => setLines((await keep.stockLines(id, r.productId)).filter(m => m.variantId === r.variantId)))} /></View>
         {lines?.map((m, i) => <Row key={i} title={`${MOVE(m.kind)} ${m.qty}`} sub={new Date(m.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />)}</View> : null}</Card>)}
-    {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.stock(id, low, ask, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}</Frame>{toast}</View>;
+    <SupplyPart id={id} show={show} />{next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.stock(id, low, ask, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}</Frame>{toast}</View>;
 }
 
 // ---------------------------------------------------------------- people

@@ -1,7 +1,9 @@
 // City view (maps, owner 13 Dec 2026; off). A map of public places inside Places and travel: drag to move, + and - to zoom, tap a pin.
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
-import { t as $t, useConfig } from '../lib/config';
+import { TourSpot } from '../components/Tour';
+import { vfs, vsp } from '../theme/tokens';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
@@ -33,7 +35,7 @@ import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
 export function CityMap({ route, navigation }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const gHome = useSwitch('shopHome'), gGuide = useSwitch('shopHomeGuide'), guides = gHome && gGuide; const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true); const listed = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).travelListings === true);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
@@ -43,13 +45,14 @@ export function CityMap({ route, navigation }: any) {
   // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
   const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
   useEffect(() => { savedMaps().then(setKept).catch(() => {}); return () => { stop.current = true; }; }, []);
-  const load = () => { setErr(null); call<MapInfo>('GET', `/travel/map?side=${side}`).then(i => { setOff(false); setInfo(i); }).catch(async e => {
+  const load = () => { setErr(null); let done = false; setTimeout(() => { if (!done && !stop.current) setErr($t('app.screens.CityMap.slow', 'The map is taking too long. Check your connection and try again.')); }, 20000);
+    call<MapInfo>('GET', `/travel/map?side=${side}`).finally(() => { done = true; }).then(i => { setOff(false); setErr(null); setInfo(i); }).catch(async e => {
     const k = await savedMaps().catch(() => [] as SavedMap[]);
     if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
-    else setErr(e?.message ?? 'Could not load the map'); }); };
+    else setErr(e?.message ?? $t('app.screens.CityMap.could_not_load_the_map', 'Could not load the map')); }); };
   const keepCity = (area: string) => { if (prog) return; stop.current = false; setProg([0, 0]);
     saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
-      .catch(e => show(e?.message ?? 'Not saved', 'err')).finally(() => setProg(null)); };
+      .catch(e => show(e?.message ?? $t('app.screens.CityMap.not_saved', 'Not saved'), 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
   const [locating, setLocating] = useState(false);
@@ -69,7 +72,7 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { const f = route?.params?.place as Found | undefined; if (info && !off && f?.id) toFound(f); }, [!!info, route?.params?.place?.id]);
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
-    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
+    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? $t('app.screens.CityMap.not_found', 'Not found'), 'err'); }).finally(() => setFinding(false)); };
   const [dir, setDir] = useState(false); const [way, setWay] = useState<At[]>([]);      // directions inside the map (travelRoute, OFF)
   useEffect(() => { setDir(false); }, [sel?.id]);
   const onWay = (x: Way | null) => { const pts = x ? decodeLine(x.line) : []; setWay(pts); const f = fitWay(pts, w, H); if (f) { setMid(f.mid); setZ(f.z); } };
@@ -117,21 +120,22 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {info.streets && !off ? <PlaceFind side={side} at={z >= 9 ? mid : null} ask={!!info.ask} onPick={toFound} onErr={m => show(m, 'err')} />
       : info.villages && !off ? <View style={{ marginBottom: S.sm }}>
-        <Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" />
+        <TourSpot id="map.search"><Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" /></TourSpot>
         {findable(vq) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t("app.screens.CityMap.find_go", "Find")} disabled={finding} onPress={findVillage} /> : null}
-        {found ? found.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => { setMid({ lat: v.lat, lng: v.lng }); setZ(VILLAGE_ZOOM); setFound(null); setVq(v.name); setSel(null); }} />)}</Card>
+        {found ? found.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => { setMid({ lat: v.lat, lng: v.lng }); setZ(VILLAGE_ZOOM); setFound(null); setVq(v.name); setSel(null); }} />)}</Card>
           : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CityMap.find_none", "Not in the list. Try the PIN code, or drag the map there.")}</Text> : null}
       </View> : null}
       {/* owner fault seen at 360 wide (14 Dec): the groups and the filter each took many rows and pushed the map off the screen. One row each, swiped sideways; the notes sit under the map. */}
       {groups.length && !off ? <View style={{ marginBottom: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>
+          {guides && side === 'glow' ? <Btn small kind="ghost" icon="user" title={$t("app.screens.CityMap.guide", "Guides here")} onPress={() => navigation.navigate('HomeServices', { kind: 'city', lat: mid.lat, lng: mid.lng })} /> : null}
           {info.near?.length ? <Btn small kind="ghost" icon="pin" disabled={locating} title={locating ? $t("app.screens.CityMap.finding", "Finding…") : $t("app.screens.CityMap.my_place", "Go to my place")} onPress={toMe} /> : null}</View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }}>
           {groups.map(g => <Chip key={g.key} label={g.name} icon={(NEAR_ICON[g.key] ?? MORE_ICON[g.key] ?? 'pin') as any} active={layer === nearLayer(g.key)} onPress={() => pickLayer(nearLayer(g.key))} />)}
           {info.emergency ? <Chip label={$t("app.screens.CityMap.emergency", "Emergency help")} icon="shield" onPress={() => navigation.navigate('Emergency', { side })} /> : null}</ScrollView>
       </View> : info.emergency ? <Btn small kind="ghost" icon="shield" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} title={$t("app.screens.CityMap.emergency", "Emergency help")} onPress={() => navigation.navigate('Emergency', { side })} /> : null}
       {info.filter && !off && fp.ok ? <View style={{ marginBottom: S.sm }}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }} accessibilityLabel={$t("app.screens.CityMap.filter", "Filter")}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }} accessibilityLabel={$t("app.screens.CityMap.filter", "Filter")}>
           {filterOn(flt) ? <Chip label={$t("app.screens.CityMap.f_clear", "Clear")} icon="close" onPress={() => setFlt({})} /> : null}
           {KM_STEPS.map(k => <Chip key={`k${k}`} label={`${k} km`} active={flt.km === k} onPress={() => setFlt({ ...flt, km: flt.km === k ? undefined : k })} />)}
           <Chip label={$t("app.screens.CityMap.f_open", "Open now")} icon="clock" active={!!flt.open} onPress={() => setFlt({ ...flt, open: !flt.open })} />
@@ -145,7 +149,7 @@ export function CityMap({ route, navigation }: any) {
       </View> : null}
       {z < 11 && info.cities.length && !sel ? <View style={{ marginBottom: S.sm }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.pick_city", "Pick a city to see places, or zoom in")}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: vsp(8) }}>
           {info.cities.map(c => <Chip key={c.area} label={c.area} icon="pin" onPress={() => { go(c); setCity(c.area); }} />)}</ScrollView>
       </View> : null}
       {info.city3d?.cities.length ? <View style={{ marginBottom: S.sm }}>
@@ -169,15 +173,15 @@ export function CityMap({ route, navigation }: any) {
             {n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
           {info.tilt ? <Pressable onPress={() => setTilt(!tilt)} accessibilityRole="button" accessibilityState={{ selected: tilt }} accessibilityLabel={tilt ? $t('app.screens.CityMap.flat', 'Flat map') : $t('app.screens.CityMap.tilt', '3D look')}
             style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: tilt ? C.violet : C.surface, borderWidth: 1, borderColor: C.line }}>
-            <Text style={{ fontWeight: '800', fontSize: 13, color: tilt ? '#fff' : C.ink }}>{tilt ? '2D' : '3D'}</Text></Pressable> : null}
+            <Text style={{ fontWeight: '800', fontSize: vfs(13), color: tilt ? '#fff' : C.ink }}>{tilt ? '2D' : '3D'}</Text></Pressable> : null}
         </View>
         <View style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 12, fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
           {credit ? <Pressable onPress={() => setCreditOpen(!creditOpen)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.credit", "Map data credit")} accessibilityState={{ expanded: creditOpen }} hitSlop={12}
-            style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
-          {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 10, color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
+            style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
+          {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
         </View>
-        {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 10, height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
+        {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: vsp(10), height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: vfs(12), fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
       </View>}
       {!off && layer.startsWith('near:') ? <View style={{ marginTop: S.sm }}>
         {shopRent && layer === nearLayer('rental') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.shop_rent", "Vehicles from checked shops")} onPress={() => navigation.navigate('RentVehicles', { lat: mid.lat, lng: mid.lng })} /> : null}
@@ -211,7 +215,7 @@ export function CityMap({ route, navigation }: any) {
         {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {info.roadNotes && !off && z >= 9 ? <RoadReports side={side} at={mid} onGo={a => { setMid(a); setZ(14); }} /> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
-      {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: 4 }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>
+      {picks?.picks.length ? <Card style={{ marginTop: S.md, paddingVertical: vsp(4) }}><Text style={[T.small, { marginTop: 8, marginHorizontal: 12 }]}>{$t("app.screens.CityMap.picks", "Picked by our team · not an advertisement")}</Text>
         {picks.picks.map(p => <Row key={p.id} icon="star" title={p.name} sub={[p.line, far(p.km)].filter(Boolean).join(' · ')} onPress={() => { setMid({ lat: p.lat, lng: p.lng }); setZ(16); pickPin(p); }} />)}</Card> : null}
       {info.forYou && !off && z >= 11 ? <PlacesForYou side={side} at={mid} onPick={toFound} onErr={m => show(m, 'err')} /> : null}
       {histOn && seen.length && !off ? <View style={{ marginTop: S.md }}>
@@ -226,7 +230,7 @@ export function CityMap({ route, navigation }: any) {
             <Text style={T.h3}>{city}</Text><Text style={T.small}>{$t("app.screens.CityMap.kept_note", "Saved on this phone. The map and its places open without internet.")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
               {info.offline && !prog ? <Btn small kind="ink" icon="download" title={$t("app.screens.CityMap.again", "Save again")} onPress={() => keepCity(city)} /> : null}
-              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => {})} /> : null}</View></>
+              {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => show($t("app.screens.CityMap.remove_failed", "Couldn't remove it. Try again."), 'err'))} /> : null}</View></>
             : <><Text style={T.h3}>{$t("app.screens.CityMap.keep_title", "Use this city without internet")}</Text>
               <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
               {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}

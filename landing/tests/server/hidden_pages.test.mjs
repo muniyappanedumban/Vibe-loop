@@ -69,7 +69,7 @@ test('a product switched off in admin: its pages answer 404 and leave the sitema
   const get = async p => { const r = await real(base + p); return [r.status, await r.text()]; };
   try {
     _resetHidden(); assert.equal((await get('/features/raji'))[0], 404); assert.equal((await get('/features/hush'))[0], 200);
-    assert.ok((await get('/'))[1].includes('<html data-off="raji" lang="en">')); const map = (await get('/sitemap.xml'))[1]; assert.ok(!map.includes('raji') && map.includes('hush'));
+    assert.ok((await get('/'))[1].includes('<html lang="en" data-off="raji">')); const map = (await get('/sitemap.xml'))[1]; assert.ok(!map.includes('raji') && map.includes('hush'));
     off = []; _resetHidden(); assert.equal((await get('/features/raji'))[0], 200); assert.ok(!(await get('/'))[1].includes('data-off')); assert.ok((await get('/sitemap.xml'))[1].includes('raji'));
   } finally { srv.close(); globalThis.fetch = real; _resetHidden(); }
 });

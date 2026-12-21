@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Screen, useToast } from '../components/UI';
+import { useTagline } from '../components/Tagline';
 import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
@@ -15,6 +16,7 @@ const put = (id: string, invite?: Invite) => useStore.setState(s => ({ loops: s.
 
 /** The creator's card: makes a code, shares it, takes it back. */
 export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invite; onClose: () => void }) {
+  const inviteLine = useTagline('invite');   // 19 Dec taglines (OFF)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const run = async (how: 'POST' | 'DELETE') => {
     const mine = scope(); setBusy(true); setErr(null);
@@ -31,7 +33,7 @@ export function InviteCard({ id, invite, onClose }: { id: string; invite?: Invit
     </> : invite?.used ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.LoopInvite.used", "This code was used.")}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-      {ok ? <Btn small icon="link" title={$t("app.screens.LoopInvite.share", "Share")} onPress={() => { Share.share({ message: `${$t("app.screens.LoopInvite.message", "Join my Loop on LoopVib: open Loop Lab, choose 'I have an invite code' and enter")} ${invite.code}` }).catch(() => {}); }} /> : null}
+      {ok ? <Btn small icon="link" title={$t("app.screens.LoopInvite.share", "Share")} onPress={() => { Share.share({ message: `${$t("app.screens.LoopInvite.message", "Join my Loop on LoopVib: open Loop Lab, choose 'I have an invite code' and enter")} ${invite.code}${inviteLine ? `\n${inviteLine}` : ''}` }).catch(() => {}); }} /> : null}
       <Btn small kind="ghost" disabled={busy} title={$t("app.screens.LoopInvite.another", "New code")} onPress={() => run('POST')} />
       {ok ? <Btn small kind="ghost" disabled={busy} title={$t("app.screens.LoopInvite.take_back", "Take it back")} onPress={() => run('DELETE')} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.LoopInvite.close", "Close")} onPress={onClose} />

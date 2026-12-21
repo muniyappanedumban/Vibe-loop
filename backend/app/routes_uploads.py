@@ -315,7 +315,7 @@ def check_post_video(mf: M.MediaFile | None, edit, fmt: str | None, short_max: i
     if not mf or mf.kind != "video": return
     src = float(mf.duration_sec or 0)
     if edit is not None:
-        end = min(edit.trimEnd, src) if src else edit.trimEnd
+        end = (min(edit.trimEnd, src) if edit.trimEnd else src) if src else edit.trimEnd   # trimEnd 0 = to the end
         eff = max(0.0, end - edit.trimStart) / float(edit.speed or 1)
     else: eff = src
     limit = short_max if fmt == "short" else full_max if fmt == "full" else min(full_max, max(short_max, full_max))

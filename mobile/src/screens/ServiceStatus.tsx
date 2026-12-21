@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { noGreen } from '../theme/skylineTheme';
 import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
 // EM-17-128: is LoopVib working right now? Reads GET /status/public (no sign-in needed; works during maintenance).
@@ -9,7 +10,7 @@ import { Screen, Header, Card, Row, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 
 const LABEL: Record<string, string> = { api: 'App & website', database: 'Accounts & data', realtime: 'Live updates', media: 'Photos & videos', payments: 'Payments', notifications: 'Notifications', calls: 'Calls' };
-const TONE: Record<string, string> = { operational: '#12A27C', info: '#12A27C', degraded: '#E8A317', outage: '#E5484D', maintenance: '#E8A317' };
+const TONE: Record<string, string> = { get operational() { return noGreen('#12A27C'); }, get info() { return noGreen('#12A27C'); }, degraded: '#E8A317', outage: '#E5484D', maintenance: '#E8A317' };
 const WORD: Record<string, string> = { operational: 'Working', degraded: 'Slow or partly down', outage: 'Down', maintenance: 'Maintenance' };
 
 export function ServiceStatus() {

@@ -30,12 +30,32 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
         for r in rs:
             if hasattr(r, "original_router"): yield from walk(r.original_router.routes, pre + (getattr(getattr(r, "include_context", None), "prefix", "") or "")); continue
             for m in (getattr(r, "methods", None) or set()) - {"HEAD", "OPTIONS"}: yield m, pre + r.path
-    for m, path in sorted(set(walk(app.routes))):
-        p = __import__("re").sub(r"\{[^}]+\}", "x", path)
-        if J.free(p) or p.startswith(("/docs", "/openapi", "/redoc")): continue
-        if client.request(m, p, json=None if m == "GET" else {}).status_code != 401: continue      # open to people without an account, or not found. Still 401 with a sign-in: a gateway's or a partner's own signature, no account reaches it
-        n += 1; r = client.request(m, p, headers=h, json=None if m == "GET" else {})
-        if r.status_code != 401 and (r.status_code != 403 or r.headers.get("x-error-code") != "join_fee"): bad.append((m, p, r.status_code))
+    import re, threading
+    from concurrent.futures import ThreadPoolExecutor
+    from starlette.testclient import TestClient
+    todo = [(m, p) for m, path in sorted(set(walk(app.routes))) if not (J.free(p := re.sub(r"\{[^}]+\}", "x", path)) or p.startswith(("/docs", "/openapi", "/redoc")))]
+    mine = threading.local(); made = []
+    def one(mp):      # every route, both calls, in 8 threads (CI timed out at 900 s walking them one by one)
+        if not hasattr(mine, "c"): mine.c = TestClient(client.app, raise_server_exceptions=False); made.append(mine.c)
+        m, p = mp; j = None if m == "GET" else {}
+        if mine.c.request(m, p, json=j).status_code != 401: return None      # open without an account, or not found. Still 401 with a sign-in: a gateway's or a partner's own signature, no account reaches it
+        r = mine.c.request(m, p, headers=h, json=j)
+        return (1, None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code))
+    ex = ThreadPoolExecutor(4); futs = [(mp, ex.submit(one, mp)) for mp in todo]; got = []; late = []      # 4 threads, under the DB pool (CI 50567787417 hung in waiter.acquire with 8)
+    for mp, f in futs:
+        try: x = f.result(timeout=60)
+        except Exception: late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
+        if x: got.append(x)
+    ex.shutdown(wait=False, cancel_futures=True)
+    for c in made:
+        try: c.close()
+        except Exception: pass
+    for m, p in late:      # the same two calls, alone, with the real client
+        if client.request(m, p, json=None if m == "GET" else {}).status_code == 401: got.append((1, (m, p, 0)))
+    def again(m, p):      # a thread's answer that was not 401/join_fee (e.g. two threads seeding one table at once) is asked again alone, with the real client
+        r = client.request(m, p, headers=h, json=None if m == "GET" else {})
+        return None if r.status_code == 401 or (r.status_code == 403 and r.headers.get("x-error-code") == "join_fee") else (m, p, r.status_code)
+    n = len(got); bad = [x for b in sorted(b for _, b in got if b) if (x := again(*b[:2]))]
     assert n > 900, n
     assert not bad, (len(bad), bad[:40])
     assert state(client, h)[0] == "wait" and orders(uid) == 0

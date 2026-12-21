@@ -1,4 +1,5 @@
 /** A Story that can be opened 1, 3 or 5 times (features.blinkLimits, OFF): closed until you open it, then shown for its seconds. Nothing here promises that a screenshot can't be taken. */
+import { vfs } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Icon } from './Icon';
@@ -30,7 +31,7 @@ export function ClosedBlink({ id, left, sec, onOpen }: { id: string; left: numbe
   const open = () => { if (busy) return; setBusy(true); setErr(''); call<{ mediaUrl: string; sec: number; left: number }>('POST', `/sparks/${id}/open`).then(onOpen).catch(e => setErr(e?.message ?? '')).finally(() => setBusy(false)); };
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 24, right: 24, top: '42%', alignItems: 'center', gap: S.sm }}>
     <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name={left ? 'eye' : 'lock'} size={30} color="#fff" /></View>
-    <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, textAlign: 'center' }}>{left ? $t('app.components.LimitedBlink.closed', 'This story opens only a few times') : $t('app.components.LimitedBlink.done', "You've seen this as often as its author allows")}</Text>
+    <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18), textAlign: 'center' }}>{left ? $t('app.components.LimitedBlink.closed', 'This story opens only a few times') : $t('app.components.LimitedBlink.done', "You've seen this as often as its author allows")}</Text>
     {left ? <Text style={{ color: '#fff', textAlign: 'center' }}>{(left === 1 ? $t('app.components.LimitedBlink.left_one', 'You can open it once more. It stays for {s} seconds.') : $t('app.components.LimitedBlink.left', 'You can open it {n} more times. It stays for {s} seconds.')).replace('{n}', String(left)).replace('{s}', String(sec))}</Text> : null}
     {left ? <Btn title={$t('app.components.LimitedBlink.open', 'Open')} disabled={busy} onPress={open} /> : null}
     {err ? <Text accessibilityRole="alert" style={{ color: "#fff", textAlign: "center" }}>{err}</Text> : null}

@@ -5,7 +5,11 @@
 /** The Ads Manager's pages are hash addresses, and the site isn't at the root of its host: /help is #/help here. */
 export const here = (link: string) => (link.startsWith('/') ? `#${link}` : link);
 export type LookLink = { text: string; link: string };
-export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean };
+export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; maker: string | null; tagline: string | null };
+/** Owner, 17 Dec: beside the logo. Admin > Websites can change it; "-" = not shown. */
+export const MAKER = 'A product of DENDO';
+export const MADE_IN = 'Made in India · Crafted in Dharmapuri';
+export const brandLine = (staff: string | null | undefined, built: string): string => (staff === '-' ? '' : staff || built);
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -18,5 +22,5 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
   if (!l || typeof l !== 'object') return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
-    note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true };
+    note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true, maker: words(l.texts?.['brand.maker'], 80) || null, tagline: words(l.texts?.['brand.tagline'], 80) || null };
 }

@@ -1,6 +1,7 @@
 // R162 safety numbers (features.safetyNumbers, OFF). One number per device of theirs, made with THIS phone's own key, so a key planted in
 // the directory can't make two phones agree (vibeloop5's read). They count their own devices; my QR carries my phone's key for them to scan.
 // Nothing is sent to the server.
+import { vfs, vsp } from '../../theme/tokens';
 import React, { useCallback, useState } from 'react';
 import { View, Text, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -11,7 +12,7 @@ import { CC } from '../theme';
 import { clearVerified, markVerified, safetyNumbers, scannedKey, verifyState, type SafetyDevice } from '../e2ee';
 
 const K = 'app.chat.screens.SafetyNumber.';
-const mono = { fontSize: 18, letterSpacing: 2, textAlign: 'center' as const, color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' };
+const mono = { fontSize: vfs(18), letterSpacing: 2, textAlign: 'center' as const, color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' };
 
 export function SafetyNumber({ route }: any) {
   const userId: string = route?.params?.userId ?? ''; const name: string = route?.params?.name ?? '';
@@ -44,7 +45,7 @@ export function SafetyNumber({ route }: any) {
     {scan && Cam ? <View style={{ height: 320, borderRadius: 16, overflow: 'hidden', marginTop: 12 }}>
       <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => scanned(String(data))} /></View> : null}
     {showMine && n ? <CCard style={{ marginTop: 12, alignItems: 'center' }}><Text style={[ct.small, { marginBottom: 8 }]}>{$t(K + 'my_code', 'Let them scan this from their phone')}</Text>
-      <View style={{ padding: 10, backgroundColor: '#fff', borderRadius: 12 }}><QRCode value={n.myQr} size={180} /></View></CCard> : null}
+      <View style={{ padding: vsp(10), backgroundColor: '#fff', borderRadius: 12 }}><QRCode value={n.myQr} size={180} /></View></CCard> : null}
     {n ? <View style={{ gap: 8, marginTop: 12 }}>
       {Cam ? <CBtn title={scan ? $t(K + 'stop_scan', 'Stop scanning') : $t(K + 'scan', 'Scan their code')} onPress={async () => { if (!scan && !perm?.granted) { const r: any = await ask(); if (!r?.granted) return show($t(K + 'no_camera', 'The camera is off for LoopVib'), true); } setScan(!scan); }} /> : null}
       <CBtn kind="ghost" title={showMine ? $t(K + 'hide_mine', 'Hide my code') : $t(K + 'show_mine', 'Show my code')} onPress={() => setShowMine(!showMine)} />

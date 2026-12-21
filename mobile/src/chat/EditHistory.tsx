@@ -1,4 +1,5 @@
 // P18 "Edit history" and P02 "Forwarded" in Hush. The server leaves the fields out while its switches (features.editHistory, features.forwardLabel) are OFF.
+import { vsp } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -29,6 +30,6 @@ export function EditHistory({ m, copy, onClose }: { m: Msg; /** may texts be cop
 /** Said where a person edits, before they send it (vibeloop5's condition for switching edit history on). A planned message nobody has seen has no history. */
 export function EditNotice({ m }: { m: Msg | null }) {
   const on = useConfig(s => (s.cfg.features as any).editHistory === true);
-  return on && m && !(m.sendAt && m.sendAt > Date.now()) ? <Text style={[ct.small, { paddingHorizontal: 12, paddingBottom: 4 }]}>{$t("app.chat.EditHistory.notice", "Others in this chat can see the earlier text.")}</Text> : null;
+  return on && m && !(m.sendAt && m.sendAt > Date.now()) ? <Text style={[ct.small, { paddingHorizontal: vsp(12), paddingBottom: vsp(4) }]}>{$t("app.chat.EditHistory.notice", "Others in this chat can see the earlier text.")}</Text> : null;
 }
 export const forwardedWords = (m: Pick<Msg, 'forwarded' | 'forwardedMany' | 'deleted'>): string => m.deleted || !m.forwarded ? '' : m.forwardedMany ? $t("app.chat.EditHistory.forwarded_many", "Forwarded many times") : $t("app.chat.EditHistory.forwarded", "Forwarded");

@@ -1,5 +1,6 @@
 // Make a Mood by hand (CALLS_15DEC #21, features.moodByHand, OFF): words, stickers and drawing on a colour, with the same finger tools as a chat photo
 // (TouchLayers: drag, two fingers to resize and turn, drop on the bin). The server draws the picture; it comes back as a photo and is shared as one.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
@@ -49,7 +50,7 @@ export function MoodByHand({ open, onDone }: { open: boolean; onDone: (p: Picked
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.md }}>
         <Chip label={$t(K + 'colour', 'Colour')} active={tool === 'colour'} onPress={() => setTool('colour')} /><Chip label={$t(K + 'sticker', 'Sticker')} active={tool === 'sticker'} onPress={() => setTool('sticker')} /><Chip label={$t(K + 'draw', 'Draw')} active={tool === 'draw'} onPress={() => setTool('draw')} /></View>
       {tool === 'colour' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{GROUNDS.map((c, i) => <Pressable key={c[0]} onPress={() => setG(i)} accessibilityRole="button" accessibilityState={{ selected: g === i }} accessibilityLabel={`${$t(K + 'colour', 'Colour')} ${i + 1}: ${colourName(c[0])}`}
-        style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: g === i ? C.ink : 'transparent', padding: 3 }}><LinearGradient colors={c as any} style={{ flex: 1, borderRadius: 20 }} /></Pressable>)}</View>
+        style={{ width: 48, height: 48, borderRadius: 24, borderWidth: 3, borderColor: g === i ? C.ink : 'transparent', padding: vsp(3) }}><LinearGradient colors={c as any} style={{ flex: 1, borderRadius: 20 }} /></Pressable>)}</View>
         : tool === 'sticker' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', a)} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface }}><CanvasArt art={a} size={40} /></Pressable>)}</View>
         : <DrawPad strokes={strokes} onChange={setStrokes} />}
     </ScrollView></ScrollHostCtx.Provider>

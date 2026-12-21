@@ -1,6 +1,7 @@
 // vlq #372 Blink rich replies (features.blinkRichReplies, OFF): photo/video, file, voice note, GIF/meme and quick templates
 // sent to the author's Hush DM via POST /sparks/{id}/reply — the server runs the same checks as any chat message
 // (owner, size, type, length, privacy/blocks). Reuses the chat pieces: pickMedia, DocumentPicker, the voice recorder, GifPicker.
+import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -25,7 +26,7 @@ export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: b
   const send = async (make: any, label: string, told = false) => {   // a function is run after the question, so nothing is uploaded before the answer
     setBusy(true); onBusy?.(true);
     try { if (!told) await may(); const body = typeof make === 'function' ? await make() : make; const r = await call<any>('POST', `/sparks/${id}/reply`, { text: text.trim(), ...(glow ? { module: 'glow' } : {}), ...body }); onSent(glow && r?.conv?.module === 'glow' ? `${label} sent` : `${label} sent to Hush`); }
-    catch (e: any) { onSent(e?.message ?? 'Could not send'); } finally { setBusy(false); onBusy?.(false); }
+    catch (e: any) { onSent(e?.message ?? $t('app.chat.BlinkReplyBar.could_not_send', 'Could not send')); } finally { setBusy(false); onBusy?.(false); }
   };
   const may = () => mayGoPlain(dmWith(useChat.getState().convs, to), 'share');
   const up = async (uri: string, mime: string, name: string) => (await uploadMedia(uri, mime, name)).url;
@@ -41,7 +42,7 @@ export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: b
         style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><CanvasArt art={a} size={44} /></Pressable>)}
     </ScrollView> : null}
     {tpl ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>{TEMPLATES.map(([k, l]) =>
-      <Pressable accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
+      <Pressable accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: vsp(12), paddingVertical: vsp(8), borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       {btn('camera', 'Photo or video', media)}{btn('clip', 'File', file)}
       {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : (onBusy?.(true), may().then(() => voice.start()).catch(e => { onBusy?.(false); onSent(e.message); }))), voice.on)}

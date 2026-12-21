@@ -1,5 +1,6 @@
 // Social roadmap originals (vlq #248; API routes_soc_originals.py, switch socOriginals): Secret Cheer, First 100 Club,
 // Color Day, 60-Second Fame. Each screen says plainly when the server has the feature off.
+import { vfs } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -52,7 +53,7 @@ export function ColorDay({ navigation }: any) {
     <Header title={$t("app.screens.SocOriginals.color_day", "Color Day")} sub={$t("app.screens.SocOriginals.one_colour_a_day_post_something_in_it_wi", "One colour a day — post something in it with #colorday")} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <>
       <View style={{ height: 120, borderRadius: 18, backgroundColor: d.color.hex, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }} accessibilityLabel={`Today's colour: ${d.color.name}`}>
-        <Text style={{ color: '#fff', fontWeight: '800', fontSize: 22 }}>{d.color.name}</Text></View>
+        <Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(22) }}>{d.color.name}</Text></View>
       <Btn title={$t("app.screens.SocOriginals.post_in_today_s_colour", "Post in today's colour")} icon="camera" onPress={() => navigation.navigate('NewPost', { text: '#colorday ' })} />
       <Card style={{ marginTop: 10 }}>{d.posts.length ? d.posts.map((id: string) => <Row key={id} icon="image" title={$t("app.screens.SocOriginals.color_day_drop", "Color Day Drop")} onPress={() => navigation.navigate('PostDetail', { id })} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_color_day_drops_yet_today", "No Color Day Drops yet today.")}</Text>}</Card>
     </> : null}

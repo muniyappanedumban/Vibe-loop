@@ -1,4 +1,5 @@
 // Live Lane — upcoming lives & reminders (broadcast itself needs a media server). Admin-switchable.
+import { vfs, vsp } from '../theme/tokens';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -32,14 +33,14 @@ export function Live({ navigation }: any) {
       <Header title={$t("app.screens.LiveLane.live_lane", "Live Lane")} sub={$t("app.screens.LiveLane.broadcasts_audio_rooms_countdowns", "Broadcasts, audio rooms & countdowns")} />
       <LinearGradient colors={['#D32F45', '#D6146F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.liveHero}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Shine motionKey="glow.live_badge_discover" loops={6}><View style={s.liveDot} /></Shine><Text style={{ color: '#fff', fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.LiveLane.go_live", "GO LIVE")}</Text></View>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 24, marginTop: 10, letterSpacing: -0.6 }}>{$t("app.screens.LiveLane.talk_to_your_circle_in_real_time", "Talk to your Circle in real time")}</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(24), marginTop: 10, letterSpacing: -0.6 }}>{$t("app.screens.LiveLane.talk_to_your_circle_in_real_time", "Talk to your Circle in real time")}</Text>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 6 }}>{$t("app.screens.LiveLane.live_comments_hearts_q_a_and_host_modera", "Live comments, hearts, Q&A and host moderation.")}</Text>
       </LinearGradient>
       <Section title={$t("app.screens.LiveLane.live_now", "Live now")}><LiveNow navigation={navigation} /></Section>
       {stageOn ? <Row icon="spark" title={$t('app.screens.VibeStage.title', 'VibeStage')} sub={$t('app.screens.VibeStage.sub', 'Plan a live your viewers take part in')} onPress={() => navigation.navigate('VibeStage')} /> : null}
       {schedOn ? <ScheduledLives navigation={navigation} /> : <Section title={$t("app.screens.LiveLane.upcoming_live_countdown", "Upcoming (Live Countdown)")}>
         {st.lives.map(l => { const c = creator(l.by); const on = st.reminders.includes(l.id); return (
-          <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+          <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: vsp(12) }}>
             <Thumb hue={l.hue} w={64} h={84} radius={14} />
             <View style={{ flex: 1 }}><Text style={T.h3}>{l.title}</Text><Text style={T.small}>{c.name} · starts in {left(l.at)}</Text></View>
             <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={on}><Btn small title={on ? 'Reminded' : 'Remind'} kind={on ? 'lime' : 'ghost'} icon="bell" onPress={() => st.remind(l.id)} /></Mo>
@@ -69,7 +70,7 @@ function ScheduledLives({ navigation }: any) {
       <Field label={$t("app.screens.LiveLane.starts_in_hours", "Starts in (hours)")} value={hours} onChangeText={t => setHours(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" />
       <Btn small title={busy ? 'Announcing…' : 'Announce'} icon="bell" disabled={busy} onPress={add} />
     </Card>
-    {(list ?? []).map(v => <Card key={v.id} style={{ marginBottom: 10, padding: 12 }}>
+    {(list ?? []).map(v => <Card key={v.id} style={{ marginBottom: 10, padding: vsp(12) }}>
       <Text style={T.h3}>{v.title}</Text><Ev motionKey="glow.go_live_countdown" kind="pop" trigger={startsIn(v.at, Date.now())}><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} {$t("app.screens.LiveLane.reminded", "reminded")}</Text></Ev>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title={$t("app.screens.LiveLane.go_live_2", "Go live")} icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title={$t("app.screens.LiveLane.cancel", "Cancel")} onPress={() => cancel(v)} /></>
@@ -82,5 +83,5 @@ function ScheduledLives({ navigation }: any) {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  liveHero: { borderRadius: 28, padding: 20, marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
+  liveHero: { borderRadius: 28, padding: vsp(20), marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
 }));

@@ -11,6 +11,8 @@ import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
 import { say, useSiteLook, withText } from '../lib/siteLook';
+import { MADE_IN } from '../content/company';
+import { SiteTagline } from '../components/SiteTagline';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 
@@ -33,8 +35,8 @@ function PartPanels({ look }: { look: ReturnType<typeof useSiteLook> }) {
   const groups = FEATURE_GROUPS.map(g => ({ title: g.title, parts: g.slugs.filter(s => !look?.hideFeatures?.includes(s)).map(s => withText(look, featureBySlug(s)!)) })).filter(g => g.parts.length);
   return <>
     <div className="parts">{groups.map(g => <section key={g.title} className="parts__panel" aria-label={g.title}><h3>{g.title}</h3><ul>{g.parts.map(f => <li key={f.slug}>
-      <Link to={`/features/${f.slug}`} className="parts__link"><span className="card__icon" style={tileStyle(f.tile)}><Icon name={f.icon} size={18} /></span><span><strong>{f.name}{f.soon ? <span className="parts__soon">Step by step</span> : null}</strong><span>{f.tagline}</span></span></Link></li>)}</ul></section>)}</div>
-    {groups.some(g => g.parts.some(f => f.soon)) ? <p className="fine" style={{ marginTop: 'var(--s-4)' }}>"Step by step" means: being switched on little by little. If you don't see it in the app yet, it has not reached you.</p> : null}
+      <Link to={`/features/${f.slug}`} className="parts__link"><span className="card__icon" style={tileStyle(f.tile)}><Icon name={f.icon} size={18} /></span><span><strong>{f.name}{f.soon ? <span className="parts__soon">Not for everyone yet</span> : null}</strong><span>{f.tagline}</span></span></Link></li>)}</ul></section>)}</div>
+    {groups.some(g => g.parts.some(f => f.soon)) ? <p className="fine" style={{ marginTop: 'var(--s-4)' }}>"Not for everyone yet" means: it works today, but only for some people. If you don't see it in the app, it is not on for you.</p> : null}
   </>;
 }
 
@@ -48,11 +50,12 @@ export default function Home() {
         <svg className="orbit" viewBox="0 0 520 520" aria-hidden="true">
           <circle cx="200" cy="260" r="150" stroke="rgb(124 108 255 / 0.5)" />
           <circle cx="320" cy="260" r="150" stroke="rgb(43 217 168 / 0.35)" />
-          <circle cx="410" cy="150" r="10" fill="#d4ff3f" stroke="none" />
+          <circle cx="410" cy="150" r="10" fill="#ffb21e" stroke="none" />
         </svg>
         <div className="container hero__inner">
           <div>
-            <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
+            <span className="pill"><span className="pill__dot" aria-hidden="true" /> {MADE_IN}</span>
+            <SiteTagline />
             <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
             <p className="lead">{say(look, "home.heroLead", "LoopVib puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Short videos, stories and local groups fill in the rest \u2014 built India-first.")}</p>
             <div className="btn-row">
@@ -115,13 +118,13 @@ export default function Home() {
 
       <On part="raji">
       <Spotlight f={raji} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
-        lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is being switched on step by step.")}
+        lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is not on for everyone yet.")}
         points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
       </On>
 
       <On part="myDay">
       <Spotlight f={myDay} tint="rgb(34 185 140 / 0.25)" eyebrow="My Day" title={say(look, "home.myDayTitle", "Move, eat, rest. One calm page.")}
-        lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is being switched on step by step.")}
+        lead={say(look, "home.myDayLead", "Walks, food, water, habits and reminders together. It is not on for everyone yet.")}
         points={['Your health notes stay on your phone', 'Your place is read only between Start and Stop', 'No ads on any My Day page', 'Delete all of it in one tap']} cta={{ to: '/features/my-day', label: 'See My Day' }} />
       </On>
 

@@ -1,3 +1,4 @@
+import { vfs, vsp } from '../theme/tokens';
 import React from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +21,7 @@ export function ZapTools({ lens, zoom, onZoom, flash, onFlash, onGallery, busy }
   </View>;
 }
 const s = liveSheet(() => StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: 16, marginBottom: 14 },
-  b: { minWidth: 44, minHeight: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.45)' },
-  t: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, paddingHorizontal: vsp(16), marginBottom: 14 },
+  b: { minWidth: 44, minHeight: 44, borderRadius: 22, paddingHorizontal: vsp(14), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.45)' },
+  t: { color: '#fff', fontWeight: '800', fontSize: vfs(13) },
 }));

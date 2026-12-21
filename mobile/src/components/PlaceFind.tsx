@@ -1,5 +1,6 @@
 // VibeMap by name (owner 15 Dec 2026; server switches travelStreets, travelForYou, travelAsk, all OFF).
 // PlaceFind: streets, shops, areas and villages while typing, each said in words. PlacesForYou: places with their reason, asked once; off and cleared by the person.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -27,8 +28,8 @@ export function PlaceFind({ side, at, ask, onPick, onErr }: { side: Side; at: At
     <Field placeholder={$t(K + 'find', "Street, shop, area, village or PIN code")} value={q} onChangeText={setQ} onSubmitEditing={asks ? doAsk : undefined} returnKeyType="search" autoCorrect={false} />
     {asks && !rows ? <Btn small kind="ink" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={busy ? '…' : $t(K + 'ask', "Find these places")} disabled={busy} onPress={doAsk} /> : null}
     {say ? <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{say}</Text> : null}
-    {rows && kinds.length > 2 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: 6 }}>{kinds.map(x => <Chip key={x} label={names[x]} active={tab === x} onPress={() => setTab(x)} />)}</ScrollView> : null}
-    {shown.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{shown.map(f => <PressRow key={f.id} f={f} q={say ? '' : t} onPress={() => pick(f)} />)}</Card>
+    {rows && kinds.length > 2 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingVertical: vsp(6) }}>{kinds.map(x => <Chip key={x} label={names[x]} active={tab === x} onPress={() => setTab(x)} />)}</ScrollView> : null}
+    {shown.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{shown.map(f => <PressRow key={f.id} f={f} q={say ? '' : t} onPress={() => pick(f)} />)}</Card>
       : rows && !say ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'none', "Not in the open map yet. Try a shorter name, or the PIN code.")}</Text> : null}
   </View>;
 }
@@ -46,7 +47,7 @@ export function PlacesForYou({ side, at, onPick, onErr }: { side: Side; at: At |
     {s.ask ? <Card><Text style={T.small}>{$t(K + 'you_ask', "LoopVib can pick places from what you like, save and follow in Glow. Your Hush chats are never read.")}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small disabled={busy} title={$t(K + 'yes', "Yes, pick for me")} onPress={() => set(true)} /><Btn small kind="ghost" disabled={busy} title={$t(K + 'no', "No")} onPress={() => set(false)} /></View></Card> : null}
     {s.recent.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>{s.recent.map(f => <Chip key={f.id} icon="clock" label={f.name} onPress={() => onPick(f)} />)}</View> : null}
-    {s.places.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{s.places.map(f => <PressRow key={f.id} f={f} q="" onPress={() => onPick(f)} />)}</Card>
+    {s.places.length ? <Card style={{ paddingVertical: vsp(4), marginTop: 6 }}>{s.places.map(f => <PressRow key={f.id} f={f} q="" onPress={() => onPick(f)} />)}</Card>
       : at && !s.ask ? <Text style={T.small}>{$t(K + 'you_none', "No places to suggest here yet.")}</Text> : null}
     {!s.ask ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
       <Btn small kind="ghost" disabled={busy} title={s.on ? $t(K + 'stop', "Stop picking for me") : $t(K + 'start', "Pick for me")} onPress={() => set(!s.on)} />

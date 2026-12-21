@@ -1,4 +1,5 @@
 // Hold a post and drop it on a friend (CALLS_15DEC #25, features.dragShare, OFF). The list of chats under it stays: every chat can also be tapped.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useContext, useRef, useState } from 'react';
 import { PanResponder, Pressable, Text, View } from 'react-native';
@@ -26,12 +27,12 @@ export function DragShare({ convs, title, busy, onDrop }: { convs: Conv[]; title
   const name = row.find(c => c.id === over)?.title;
   return <View style={{ marginVertical: 12, zIndex: 5 }}>
     <View style={{ flexDirection: 'row', gap: 6 }}>{row.map(c => <View key={c.id} ref={r => { refs.current[c.id] = r; }} collapsable={false}
-      style={{ flex: 1, maxWidth: 110, alignItems: 'center', paddingVertical: 8, borderRadius: 16, borderWidth: 2, borderColor: over === c.id ? CC.teal : 'transparent', backgroundColor: over === c.id ? CC.tealSoft : 'transparent' }}>
-      <CAvatar name={c.title} h={c.members[0]?.hue ?? 190} uri={c.group ? undefined : (c.members[0] as any)?.avatar} size={46} /><Text numberOfLines={1} style={{ color: CC.ink, fontSize: 12, fontWeight: '700', marginTop: 4 }}>{c.title}</Text></View>)}</View>
+      style={{ flex: 1, maxWidth: 110, alignItems: 'center', paddingVertical: vsp(8), borderRadius: 16, borderWidth: 2, borderColor: over === c.id ? CC.teal : 'transparent', backgroundColor: over === c.id ? CC.tealSoft : 'transparent' }}>
+      <CAvatar name={c.title} h={c.members[0]?.hue ?? 190} uri={c.group ? undefined : (c.members[0] as any)?.avatar} size={46} /><Text numberOfLines={1} style={{ color: CC.ink, fontSize: vfs(12), fontWeight: '700', marginTop: 4 }}>{c.title}</Text></View>)}</View>
     <Text accessibilityLiveRegion="polite" style={[ct.small, { textAlign: 'center', marginVertical: 8 }]}>{name ? $t('app.chat.DragShare.let_go', 'Let go to send to {name}').replace('{name}', name) : $t('app.chat.DragShare.hint', 'Hold the post, then drop it on a friend')}</Text>
     <View {...pan.panHandlers} style={{ alignSelf: 'center', width: '62%', transform: at ? [{ translateX: at.x }, { translateY: at.y }, { scale: 0.92 }] : [], opacity: busy ? 0.5 : 1 }}>
-      <Pressable onLongPress={grab} delayLongPress={220} onPressOut={() => { if (held.current && !at?.x && !at?.y) drop(); }} accessibilityLabel={title} accessibilityHint={$t('app.chat.DragShare.list_hint', 'Or pick a chat from the list below')}
-        style={{ minHeight: 96, borderRadius: 20, padding: 16, justifyContent: 'center', backgroundColor: CC.surface, borderWidth: 1, borderColor: at ? CC.teal : CC.line }}>
-        <Text numberOfLines={4} style={{ color: CC.ink, fontSize: 15, fontWeight: '700', textAlign: 'center' }}>{title}</Text></Pressable></View>
+      <Pressable accessibilityRole="button" onLongPress={grab} delayLongPress={220} onPressOut={() => { if (held.current && !at?.x && !at?.y) drop(); }} accessibilityLabel={title} accessibilityHint={$t('app.chat.DragShare.list_hint', 'Or pick a chat from the list below')}
+        style={{ minHeight: 96, borderRadius: 20, padding: vsp(16), justifyContent: 'center', backgroundColor: CC.surface, borderWidth: 1, borderColor: at ? CC.teal : CC.line }}>
+        <Text numberOfLines={4} style={{ color: CC.ink, fontSize: vfs(15), fontWeight: '700', textAlign: 'center' }}>{title}</Text></Pressable></View>
   </View>;
 }

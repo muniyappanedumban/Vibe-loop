@@ -13,7 +13,7 @@ export function City3dCard() {
   const [e, setE] = useState<City3dRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   return <Card title="3D map and map videos"><Gate rs={[d]}>{() => {
     const v = d.data!; const c: City3dRules = e ?? { cities: v.cities, moving: v.moving, perDay: v.perDay, maxSec: v.maxSec }; const set = (p: Partial<City3dRules>) => setE({ ...c, ...p });
-    const save = async () => { if (busy || !e) return; setBusy(true); setMsg(''); try { await api('/admin/travel/city3d', { method: 'PUT', body: e }); setE(null); setMsg('Saved'); d.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'Not saved'); } setBusy(false); };
+    const save = async () => { if (busy || !e) return; setBusy(true); setMsg(''); try { await api('/admin/travel/city3d', { method: 'PUT', body: e }); setE(null); setMsg('Saved successfully.'); d.reload(); } catch (x) { setMsg(x instanceof Error ? x.message : 'Not saved'); } setBusy(false); };
     return <>
       {msg ? <p className="note" role="status">{msg}</p> : null}
       <p className="note">Cities in 3D{v.date ? `, from the open map of ${v.date}` : ''}. Only the ones you tick are open.</p>

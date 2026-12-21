@@ -7,7 +7,7 @@ export function VibeMojiPicture({ id }: { id: number }) {
   const all = useApi<Record<string, string>>(PATH); const [file, setFile] = useState<File | null>(null); const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const now = all.data?.[id];
   const put = async (f: File | null) => { setBusy(true); setMsg(null);
-    try { const mediaUrl = f ? (await uploadFile(f)).url : null; await api(`${PATH}/${id}`, { method: 'PUT', body: { mediaUrl, reason: reason.trim() } }); setMsg(f ? 'Saved.' : 'The drawn one is back.'); setFile(null); setReason(''); all.reload(); }
+    try { const mediaUrl = f ? (await uploadFile(f)).url : null; await api(`${PATH}/${id}`, { method: 'PUT', body: { mediaUrl, reason: reason.trim() } }); setMsg(f ? 'Saved successfully.' : 'The drawn one is back.'); setFile(null); setReason(''); all.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="mt">
     <b>Own picture</b>

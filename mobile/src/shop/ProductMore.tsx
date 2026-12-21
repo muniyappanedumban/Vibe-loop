@@ -13,8 +13,8 @@ const K = 'app.shop.store.';
 type Row = { id: string; name: string; price: string };
 export function ProductMore({ id, product }: { id: string; product: string }) {
   const l = useLoad(() => keep.more(id, product), [id, product]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const [ch, setCh] = useState<Row[]>([]), [a, setA] = useState(''), [b, setB] = useState(''), [from, setFrom] = useState(''), [n, setN] = useState(''), [only, setOnly] = useState('');
-  const take = (m: More) => { setCh(m.choices.map(c => ({ id: c.id, name: c.name, price: c.price ? fromPaise(c.price) : '' }))); setA(m.hours?.from ?? ''); setB(m.hours?.to ?? ''); setFrom(dayText(m.from)); setN(m.pieces == null ? '' : String(m.pieces)); setOnly(m.only.join(', ')); };
+  const [ch, setCh] = useState<Row[]>([]), [a, setA] = useState(''), [b, setB] = useState(''), [from, setFrom] = useState(''), [n, setN] = useState(''), [only, setOnly] = useState(''), [sec, setSec] = useState(''), [veg, setVeg] = useState<'veg' | 'egg' | 'nonveg' | null>(null);
+  const take = (m: More) => { setCh(m.choices.map(c => ({ id: c.id, name: c.name, price: c.price ? fromPaise(c.price) : '' }))); setA(m.hours?.from ?? ''); setB(m.hours?.to ?? ''); setFrom(dayText(m.from)); setN(m.pieces == null ? '' : String(m.pieces)); setOnly(m.only.join(', ')); setSec(m.section ?? ''); setVeg(m.veg ?? null); };
   useEffect(() => { if (l.v) take(l.v); }, [l.v]);
   const m = l.v; if (!m || (!m.menu && !m.editions)) return null;
   const bad = (x: string) => show(x, 'err');
@@ -25,12 +25,14 @@ export function ProductMore({ id, product }: { id: string; product: string }) {
     if (day === undefined) return bad($t(K + 'day_bad', 'Write the first day like 2026-12-24 10:00.'));
     setBusy(true);
     try {
-      take(await keep.setMore(id, product, { ...(m.menu ? { choices: ch.map(c => ({ id: c.id, name: c.name.trim(), price: toPaise(c.price) || 0 })), hours: a ? { from: a, to: b } : null } : {}), ...(m.editions ? { from: day, pieces: Number(n) || null, only: m.ours ? only.split(',').map(x => x.trim()).filter(Boolean) : [] } : {}) }));
+      take(await keep.setMore(id, product, { ...(m.menu ? { choices: ch.map(c => ({ id: c.id, name: c.name.trim(), price: toPaise(c.price) || 0 })), hours: a ? { from: a, to: b } : null, section: sec.trim() || null, veg } : {}), ...(m.editions ? { from: day, pieces: Number(n) || null, only: m.ours ? only.split(',').map(x => x.trim()).filter(Boolean) : [] } : {}) }));
       show($t(K + 'saved', 'Saved'));
     } catch (e) { bad(failed(e)); } finally { setBusy(false); }
   };
   return <View>
     {m.menu ? <Section title={$t(K + 'choices', 'Choices and hours')}><Card>
+      <Field label={$t(K + 'section', 'Menu section, like Starters or Mains')} value={sec} onChangeText={setSec} maxLength={30} />
+      <View style={{ flexDirection: 'row', gap: S.xs, marginBottom: S.sm }}>{([['veg', $t(K + 'veg', 'Veg')], ['egg', $t(K + 'egg', 'Egg')], ['nonveg', $t(K + 'nonveg', 'Non-veg')]] as const).map(([k, l]) => <Chip key={k} label={l} active={veg === k} onPress={() => setVeg(v => v === k ? null : k)} />)}</View>
       <Text style={T.small}>{$t(K + 'choices_note', 'Like “less spicy” or “extra cheese”. The kitchen sees what was chosen.')}</Text>
       {ch.map((c, i) => <View key={c.id || i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'choice', 'Choice')} value={c.name} maxLength={24} onChangeText={name => setCh(x => x.map((y, j) => (j === i ? { ...y, name } : y)))} /></View><View style={{ flex: 1.2 }}><Field label={$t(K + 'choice_price', 'Extra, ₹')} value={c.price} keyboardType="decimal-pad" onChangeText={price => setCh(x => x.map((y, j) => (j === i ? { ...y, price } : y)))} /></View><View style={{ paddingBottom: S.md }}><Chip icon="close" label={$t(K + 'choice_out', 'Out')} onPress={() => setCh(x => x.filter((_, j) => j !== i))} /></View></View>)}
       {ch.length < 20 ? <View style={{ alignItems: 'flex-start', marginVertical: S.sm }}><Chip icon="plus" label={$t(K + 'choice_add', 'Add a choice')} onPress={() => setCh(x => [...x, { id: '', name: '', price: '' }])} /></View> : null}

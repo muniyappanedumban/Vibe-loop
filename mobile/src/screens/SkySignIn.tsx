@@ -1,10 +1,12 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
 // Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+import { vfs, vsp } from '../theme/tokens';
 import { BrandMark } from '../components/BrandMark';
 import React, { useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, TextInput, StyleSheet, KeyboardAvoidingView } from 'react-native';
+import { CodeEntry } from '../components/CodeEntry';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
@@ -24,7 +26,6 @@ export default function SkySignIn(p: P) {
   const floats = useMotion('both.signin_floats'), mark = useMotion('both.signin_mark_glint'), title = useMotion('both.signin_title_rise');
   const fields = useMotion('both.signin_fields_rise'), shine = useMotion('both.signin_button_shine'), press = useMotion('both.signin_button_press');
   const bg = useMotion('both.signin_bg'), glow = useMotion('both.signin_box_glow'), shake = useMotion('both.signin_error_shake');
-  const codeRef = useRef<any>(null);
   const cine = useConfig(x => (x.cfg.features as any).signinCinema === true) && p.step === 'id';   // owner 12 Dec: the same cinematic hero as the classic sign-in
   const [focus, setFocus] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null);   // hover: web and pointer devices
   const panel = { backgroundColor: c.surface, borderRadius: radius.sheet, borderWidth: glass ? 1 : 0, borderColor: c.line, ...(glass || p.sky.mode === 'dark' ? null : shadow.card) };
@@ -32,20 +33,21 @@ export default function SkySignIn(p: P) {
     : hover === 'input' ? { borderColor: c.accent, borderWidth: 1 } : { borderColor: c.line, borderWidth: 1 };
   const hv = (k: string) => ({ onHoverIn: () => setHover(k), onHoverOut: () => setHover(h => (h === k ? null : h)) });
   return (
-    <View style={[st.fill, { backgroundColor: c.bg }]}>
+    <KeyboardAvoidingView behavior="padding" style={[st.fill, { backgroundColor: c.bg }]}>{/* redesign 19 Dec: Android draws edge to edge, so the window no longer shrinks for the keyboard; without this the number and code boxes sat under it */}
       {glass ? <SkyGlassGround glass={glass} base={c.bg} drift={floats} /> : null}
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
         {cine ? <CinemaHero colors={c.gradient as any} title={$t('app.screens.SkySignIn.welcome', 'Welcome back')} sub={$t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.')} tab="in" signupOpen onTab={m => { if (m === 'up') p.create(); }} /> : <>
-        <View style={st.orbit}>
-          <View style={[st.ring, { borderColor: c.line }]} />
-          {ORBIT.map((o, k) => <Fx key={o.icon} on={bg} kind={o.kind} style={[st.dot, o.at, { backgroundColor: c.surface, borderColor: c.line }]}><Icon name={o.icon} size={16} color={c.accent} /></Fx>)}
-          <Fx on={mark} kind="float"><View style={shadow.cta} accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={72} /></View></Fx>
-        </View>
+        {/* Round D design: a colour band with two drifting picture cards, the ring and the LOOPVIB word (owner 19 Dec) */}
+        <LinearGradient colors={p.step === 'id' ? ['#2F6BFF', '#1638B8'] : ['#6A4DFF', '#2F6BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.band, { borderRadius: radius.sheet }]}>
+          <Fx on={floats} kind="float" style={[st.card1]}><LinearGradient colors={['#FF6A4D', '#FFB21E']} style={st.cardFill} /></Fx>
+          <Fx on={floats} kind="sway" style={[st.card2]}><LinearGradient colors={['#6A4DFF', '#FF6A4D']} style={st.cardFill} /></Fx>
+          <Fx on={mark} kind="float"><View accessibilityRole="header" accessibilityLabel="LoopVib"><BrandMark size={56} /></View></Fx>
+          <Text style={st.word}>LOOPVIB</Text>
+          <Text style={st.by}>{$t('app.splash.by', 'LOOPVIB · A product of DENDO')}</Text>
+        </LinearGradient>
         <Fx on={title} kind="rise"><View>
-          <Text style={[type.display, { color: c.ink, fontSize: 32, lineHeight: 47, marginTop: space.md }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.welcome', 'Welcome back') : $t('app.screens.SkySignIn.check', 'Check your messages')}</Text>
-          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
-          {p.step === 'id' ? <Fx on={bg} kind="fan"><View style={st.chips}>{CHIPS.map(x => <View key={x.k} style={[st.chip, { backgroundColor: c.surface2, borderRadius: radius.pill }]}>
-            <Icon name={x.icon} size={14} color={c.accent} /><Text style={[type.small, { color: c.ink, fontWeight: '700' }]}>{$t(`app.screens.SkySignIn.chip_${x.k}`, x.label)}</Text></View>)}</View></Fx> : null}
+          <Text style={[type.display, { color: c.ink, fontSize: vfs(30), lineHeight: 38, fontWeight: '900', marginTop: space.sm }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.your_number', 'Your number') : $t('app.screens.SkySignIn.enter_code', 'Enter the code')}</Text>
+          <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.we_send', 'We send a 6-digit code.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.sentTo ?? p.ident}`}</Text>
         </View></Fx>
         </>}
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
@@ -61,16 +63,13 @@ export default function SkySignIn(p: P) {
                 <Text style={[type.small, { color: c.inkSoft }]}>{$t('app.screens.SkySignIn.demo_code', 'Your code is')} <Text style={{ color: c.ink, fontWeight: '800', letterSpacing: 2 }}>{p.demoCode}</Text></Text></View>
               <Pressable onPress={() => p.onCode(p.demoCode!)} accessibilityRole="button" {...hv('usecode')} style={[st.use, { borderRadius: radius.pill, backgroundColor: hover === 'usecode' ? c.accent : c.surface, borderColor: c.accent }]}><Text style={[type.label, { color: hover === 'usecode' ? c.onAccent : c.accent }]}>{$t('app.screens.SkySignIn.use', 'Use')}</Text></Pressable>
             </View></Fx> : null}
-            <Pressable onPress={() => codeRef.current?.focus()} accessibilityRole="button" accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} style={st.boxes} {...hv('boxes')}>
+            <CodeEntry boxes={st.boxes} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}>
               {[0, 1, 2, 3, 4, 5].map(i => { const at = p.code.length === i && focus; return (
                 <View key={i} style={[st.box, { borderRadius: radius.input, backgroundColor: c.surface2, borderColor: at || p.code[i] || hover === 'boxes' ? c.accent : c.line, borderWidth: at ? 2 : 1, transform: [{ translateY: at ? -3 : 0 }] },
                   at && glow ? { shadowColor: c.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } } : null]}>
                   {p.code[i] ? <Fx on={fields} kind="pop" trigger={p.code[i]}><Text style={[type.title, { color: c.ink }]}>{p.code[i]}</Text></Fx> : null}
                 </View>); })}
-            </Pressable>
-            <TextInput ref={codeRef} value={p.code} onChangeText={p.onCode} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} keyboardType="number-pad" maxLength={6} autoFocus
-              autoComplete="one-time-code" textContentType="oneTimeCode" accessibilityLabel={$t('app.screens.SkySignIn.code_label', '6-digit code')} keyboardAppearance={p.sky.mode === 'light' ? 'light' : 'dark'}
-              caretHidden style={st.hidden} />
+            </CodeEntry>
           </>)}
           <Pressable onPress={p.step === 'id' ? p.send : p.verify} disabled={p.busy || (p.step === 'code' && p.code.length !== 6)} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} {...hv('cta')}
             accessibilityRole="button" style={{ transform: [{ scale: press && down ? 0.97 : hover === 'cta' ? 1.02 : 1 }, { translateY: hover === 'cta' && !down ? -2 : 0 }], opacity: p.busy ? 0.7 : 1 }}>
@@ -84,7 +83,7 @@ export default function SkySignIn(p: P) {
         {p.note ? <Fx on={shake} kind="wobble" trigger={p.note}><Text style={[type.small, { color: c.danger }]} accessibilityRole="alert">{p.note}</Text></Fx> : null}
       </View>
       {p.toast}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -94,21 +93,26 @@ const ORBIT: { icon: IconName; kind: 'float' | 'sway' | 'nudge'; at: object }[] 
 const CHIPS: { k: string; icon: IconName; label: string }[] = [{ k: 'glow', icon: 'spark', label: 'Glow: share out loud' }, { k: 'hush', icon: 'lock', label: 'Hush: private chats' }];
 
 const st = liveSheet(() => StyleSheet.create({
-  orbit: { width: 132, height: 112, justifyContent: 'center', paddingLeft: 22 },
+  orbit: { width: 132, height: 112, justifyContent: 'center', paddingLeft: vsp(22) },
   ring: { position: 'absolute', left: 6, top: 6, width: 104, height: 104, borderRadius: 52, borderWidth: 1, borderStyle: 'dashed' },
   dot: { position: 'absolute', width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: vsp(12), paddingVertical: vsp(6) },
   fill: { flex: 1, overflow: 'hidden' },
+  band: { height: 190, padding: vsp(20), justifyContent: 'flex-end', overflow: 'hidden' },
+  card1: { position: 'absolute', width: 96, height: 124, right: 64, top: -14, transform: [{ rotate: '-8deg' }] },
+  card2: { position: 'absolute', width: 86, height: 112, right: -12, top: 30, transform: [{ rotate: '9deg' }] },
+  cardFill: { flex: 1, borderRadius: 22, opacity: 0.95 },
+  word: { color: '#fff', fontSize: vfs(34), fontWeight: '900', letterSpacing: -0.5, marginTop: 8 },
+  by: { color: '#fff', opacity: 0.8, fontSize: vfs(10), letterSpacing: 1.5, marginTop: 2 },
   body: { flex: 1, justifyContent: 'center', width: '100%', maxWidth: 480, alignSelf: 'center' },   // tablets, desktop and TV: one centred column, never a 1400-wide field
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
-  markT: { fontSize: 26, fontWeight: '800' },
-  input: { minHeight: 52, paddingHorizontal: 14, fontSize: 16 },
+  markT: { fontSize: vfs(26), fontWeight: '800' },
+  input: { minHeight: 52, paddingHorizontal: vsp(14), fontSize: vfs(16) },
   boxes: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   box: { flex: 1, maxWidth: 52, height: 58, alignItems: 'center', justifyContent: 'center' },
-  hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
-  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  use: { paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderWidth: 1 },
+  demo: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12) },
+  use: { paddingHorizontal: vsp(16), minHeight: 36, justifyContent: 'center', borderWidth: 1 },
   cta: { height: 54, alignItems: 'center', justifyContent: 'center' },
-  link: { alignItems: 'center', paddingVertical: 8, minHeight: 44, justifyContent: 'center' },
+  link: { alignItems: 'center', paddingVertical: vsp(8), minHeight: 44, justifyContent: 'center' },
 }));

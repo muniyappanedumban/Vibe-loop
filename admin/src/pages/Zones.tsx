@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { ZoneMap } from './ZoneMap';
+import { ZoneHeat } from './ZoneHeat';
 import { PLACE, code, stateZone, zoneWarnings, type Zone, type Zones as List } from '../zones';
 
 type Past = { at: number; by: string; zones: Record<string, Zone> };
@@ -28,12 +29,12 @@ export function Zones() {
   const dirty = JSON.stringify(zs) !== saved; const warn = zoneWarnings(zs, names);
   const set = (i: number, p: Partial<Zone>) => setZs(zs.map((x, j) => (j === i ? [x[0], { ...x[1], ...p }] : x)));
   const up = (i: number) => { const n = [...zs]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setZs(n); };
-  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/zones?was=' + tag, { method: 'PUT', body: Object.fromEntries(zs) }); await load(); setMsg('Zones saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/zones?was=' + tag, { method: 'PUT', body: Object.fromEntries(zs) }); await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const move = (state: string, key: string) => setZs(zs.map(([k, z]) => { const rest = (z.states ?? []).filter(s => code(s) !== state); return [k, k === key ? { ...z, states: [...rest, state] } : z.states ? { ...z, states: rest } : z]; }));
   const hue = (k: string) => `hsl(${205 + Math.max(0, zs.findIndex(x => x[0] === k)) * 37 % 90} 70% 88%)`      /* blues to violets only: no green (owner) */;
-  return <><ZoneMap zs={zs} setShapes={(k, sh) => setZs(zs.map(x => (x[0] === k ? [x[0], { ...x[1], shapes: sh.length ? sh : undefined }] : x)))} />
+  return <><ZoneHeat /><ZoneMap zs={zs} setShapes={(k, sh) => setZs(zs.map(x => (x[0] === k ? [x[0], { ...x[1], shapes: sh.length ? sh : undefined }] : x)))} />
   <div className="grid g2-1">
-    <Card title="Zones" extra={<Pill tone={dirty ? 'amber' : 'gray'}>{dirty ? 'Unsaved' : 'Saved'}</Pill>}>
+    <Card title="Zones" extra={<Pill tone={dirty ? 'amber' : 'gray'}>{dirty ? 'Unsaved' : 'Saved successfully.'}</Pill>}>
       <p className="muted small">A PIN code decides first, then the district, the state and the country. If two zones cover the same place, the higher one wins.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {zs.map(([k, z], i) => <div key={k} className="zrow">

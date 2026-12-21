@@ -1,5 +1,6 @@
 // Metro, buses and airports on the map (travelMetro, travelBus, travelFlights, travelLines, travelLive; all OFF). For looking only: no ticket, no booking, no price (owner 16 Dec 2026).
 // Lines come from open data the staff loaded. Times show only where the staff typed a city's live feed; everywhere else the card says there are none.
+import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -36,7 +37,7 @@ export function TransitLines({ side, layer, at, on, onLine, onStop }: { side: st
       {one.stops.length > 12 ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={all ? $t(K + 'less', "Show fewer stops") : $t(K + 'all', "Show all stops")} onPress={() => setAll(!all)} /> : null}
       <Text style={[T.small, { color: C.inkSoft, marginTop: 6 }]}>{`${$t(K + 'straight', "The map joins the stops with straight lines.")} ${one.credit}${one.date ? ` · ${one.date}` : ''}`}</Text>
       <Btn small kind="ghost" icon="close" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={$t(K + 'close', "Close this line")} onPress={shut} /></Card>
-    : show && near?.lines.length ? <Card style={{ marginTop: S.sm, paddingVertical: 4 }}>
+    : show && near?.lines.length ? <Card style={{ marginTop: S.sm, paddingVertical: vsp(4) }}>
       {(all ? near.lines : near.lines.slice(0, 6)).map(l => <Row key={`${l.set}-${l.id}`} icon="layers" title={lineTitle(l)} sub={`${l.near.name}, ${l.near.km < 0.1 ? 0.1 : l.near.km} km · ${l.stops} ${$t(K + 'stops', "stops")}`} onPress={() => open(l)} />)}
       {near.lines.length > 6 ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={all ? $t(K + 'fewer', "Show fewer lines") : $t(K + 'more', "Show more lines")} onPress={() => setAll(!all)} /> : null}
       <Text style={[T.small, { color: C.inkSoft, margin: 8 }]}>{near.credit}</Text></Card>

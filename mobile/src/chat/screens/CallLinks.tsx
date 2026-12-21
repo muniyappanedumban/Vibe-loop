@@ -1,5 +1,6 @@
 // EM-12-043 Hush call links (API backend/app/call_links.py, switch callLinks): make a time-limited link that lets
 // someone call you without being friends first, and open one you were sent. Group-call links live in Group info (#353).
+import { vfs } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -15,7 +16,7 @@ import { CC } from '../theme';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, useCToast } from '../ui';
 import { call } from '../../lib/api';
 
-const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? 'Something went wrong');
+const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet, or the link has expired.' : e?.message ?? $t('app.chat.screens.CallLinks.something_went_wrong', 'Something went wrong'));
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
 export function CallLinks() {
@@ -30,7 +31,7 @@ export function CallLinks() {
   const copy = () => made && Clipboard.setStringAsync(made.url).then(() => show($t('app.chat.screens.CallLinks.copied', 'Link copied'))).catch(() => show($t('app.chat.screens.CallLinks.not_copied', 'Could not copy the link'), true));
   const give = (id: string) => { if (!made || sent[id]) return; setSent(s => ({ ...s, [id]: 'busy' })); sayTo(id, words(made.url)).then(() => setSent(s => ({ ...s, [id]: 'ok' }))).catch(e => { setSent(({ [id]: _, ...s }) => s); show(e?.message ?? '', true); }); };
   const people = friends.filter(f => !convs.some(c => !c.group && c.members?.[0]?.id === f.id && !shownChat(vault, c.id))).slice(0, 60);
-  const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show('Link turned off'); load(); }).catch(e => show(off(e), true));
+  const revoke = (id: string) => call('DELETE', `/calls/links/${id}`).then(() => { show($t('app.chat.screens.CallLinks.link_turned_off', 'Link turned off')); load(); }).catch(e => show(off(e), true));
   return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
     <CHeader title={$t("app.chat.screens.CallLinks.call_links", "Call links")} sub={$t("app.chat.screens.CallLinks.let_someone_call_you_for_a_while_even_if", "Let someone call you for a while, even if you aren't friends yet")} />
     {err ? <CCard><Text style={{ color: CC.inkSoft }}>{err}</Text></CCard> : <>
@@ -41,10 +42,10 @@ export function CallLinks() {
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>{[1, 24, 168].map(h => <CChip key={h} label={h === 1 ? '1 hour' : h === 24 ? '1 day' : '1 week'} active={hours === h} onPress={() => setHours(h)} />)}</View>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>{[1, 5, 20].map(n => <CChip key={n} label={n === 1 ? 'One call' : `${n} calls`} active={uses === n} onPress={() => setUses(n)} />)}</View>
         <CBtn title={$t("app.chat.screens.CallLinks.make_link", "Make the link")} icon="link" onPress={make} />
-        <Text style={{ color: CC.inkSoft, fontSize: 12, marginTop: 8 }}>{$t("app.chat.screens.CallLinks.how_it_works", "The link rings you, and you let the person in by answering. They need a LoopVib account. Blocked people can't use it, and nobody can use it while you let no one call you. Turn a link off any time.")}</Text>
+        <Text style={{ color: CC.inkSoft, fontSize: vfs(12), marginTop: 8 }}>{$t("app.chat.screens.CallLinks.how_it_works", "The link rings you, and you let the person in by answering. They need a LoopVib account. Blocked people can't use it, and nobody can use it while you let no one call you. Turn a link off any time.")}</Text>
       </CCard>
       {made ? <CCard style={{ marginBottom: 10, gap: 10 }}>
-        <Text accessibilityRole="header" style={{ color: CC.ink, fontSize: 17, fontWeight: '800' }}>{$t('app.chat.screens.CallLinks.ready', 'Your link is ready')}</Text>
+        <Text accessibilityRole="header" style={{ color: CC.ink, fontSize: vfs(17), fontWeight: '800' }}>{$t('app.chat.screens.CallLinks.ready', 'Your link is ready')}</Text>
         <Text selectable style={{ color: CC.teal, fontWeight: '700' }}>{made.url}</Text>
         <Text style={{ color: CC.inkSoft }}>{`${made.media === 'video' ? $t('app.chat.CallPlan.video', 'Video call') : $t('app.chat.CallPlan.voice', 'Voice call')} · ${$t('app.chat.screens.CallLinks.ends', 'ends')} ${when(made.expiresAt)}`}</Text>
         <CBtn icon="send" title={$t('app.chat.screens.CallLinks.send_hush', 'Send in Hush')} onPress={() => setTo(v => !v)} />
@@ -65,7 +66,7 @@ export function CallLinkOpen({ route, navigation }: any) {
   return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
     <CHeader title={$t("app.chat.screens.CallLinks.call_link", "Call link")} />
     {err ? <CCard><Text style={{ color: CC.inkSoft }}>{err}</Text></CCard> : p ? <CCard>
-      <Text style={{ color: CC.ink, fontSize: 20, fontWeight: '800' }}>{p.owner.name}</Text>
+      <Text style={{ color: CC.ink, fontSize: vfs(20), fontWeight: '800' }}>{p.owner.name}</Text>
       <Text style={{ color: CC.inkSoft, marginBottom: 12 }}>{p.owner.handle} · {p.media === 'video' ? 'Video call' : 'Voice call'} · link ends {when(p.expiresAt)}</Text>
       <CBtn title={p.media === 'video' ? 'Start video call' : 'Start voice call'} icon={p.media === 'video' ? 'video' : 'phone'} onPress={go} />
     </CCard> : null}

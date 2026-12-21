@@ -1,3 +1,4 @@
+import { vsp } from '../theme/tokens';
 import { motionStyle } from '../theme/designMotion';
 import { design } from '../theme/designs';
 import { t as $t } from './config';
@@ -6,6 +7,7 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
@@ -40,7 +42,12 @@ function usePhoneStill() {
   return v;
 }
 /** A page over the page: there at once when motion is off. */
-export function MoModal(p: ModalProps & { children?: React.ReactNode }) { const rm = useReduceMotion(); return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'} />; }
+export function MoModal(p: ModalProps & { children?: React.ReactNode }) {
+  const rm = useReduceMotion(); const ins = useSafeAreaInsets();
+  // owner 20 Dec: a sheet (slides up over the page) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground
+  const sheet = p.transparent === true && p.animationType === 'slide' && ins.bottom > 0;
+  return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{sheet ? <View style={{ flex: 1, paddingBottom: ins.bottom }}>{p.children}<View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ins.bottom, backgroundColor: C.bg }} /></View> : p.children}</Modal>;
+}
 const ND = true;  // native driver for transform / opacity
 
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles
@@ -78,13 +85,13 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */
 export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(0.55)).current;
-  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm]);
+  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })]), { iterations: 8 }); loop.start(); return () => loop.stop(); }, [rm]);   // owner 20 Dec: a few beats, never endless (battery, and the phone can rest)
   return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
 }
 /** A card-shaped skeleton for feeds and lists. */
 export function SkeletonCard({ media = true }: { media?: boolean }) {
   return (
-    <View style={{ backgroundColor: C.surface, borderRadius: 22, padding: 14, marginBottom: 14, gap: 10 }}>
+    <View style={{ backgroundColor: C.surface, borderRadius: 22, padding: vsp(14), marginBottom: 14, gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Skeleton w={40} h={40} r={20} /><View style={{ flex: 1, gap: 6 }}><Skeleton w="50%" h={12} /><Skeleton w="30%" h={10} /></View></View>
       {media ? <Skeleton h={220} r={18} /> : null}
       <Skeleton w="80%" h={12} />
@@ -95,7 +102,7 @@ export function SkeletonCard({ media = true }: { media?: boolean }) {
 /** Gentle repeating pulse (e.g. an unseen story ring). */
 export function Pulse({ children, active = true, style }: { children: React.ReactNode; active?: boolean; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(1)).current;
-  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm, active]);
+  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })]), { iterations: 3 }); loop.start(); return () => loop.stop(); }, [rm, active]);
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 
@@ -187,7 +194,7 @@ export function Fx({ on, kind, trigger, loop, changesOnly = false, children, sty
     v.setValue(0);
     const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: ms.speed, bounciness: kind === 'stamp' ? Math.min(6, ms.bounce) : ms.bounce })
       : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : ms.ms ?? DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
-    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
+    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })]), { iterations: 3 }); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
   // Same element type when off: switching View ↔ Animated.View would unmount the children (videos restart, inputs lose focus).

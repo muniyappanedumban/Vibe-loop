@@ -34,7 +34,7 @@ main { min-width: 0; }
 .crumb { margin-bottom: 2px; }
 .env { font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 99px; background: #FFF1E6; color: #b2541a; border: 1px solid #FFD9BE; }
 .iconbtn { width: 38px; height: 38px; border-radius: 99px; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; }
-.content { padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 20px; max-width: 1280px; }
+.content { padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 20px; max-width: 1280px; min-width: 0; overflow-x: auto; }      /* wide tables (Roles, Users) scroll inside the page instead of pushing it past the screen: sweep 19 Dec */
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r2); padding: 20px 22px; box-shadow: 0 1px 2px rgba(18,15,36,.03), 0 8px 24px -12px rgba(18,15,36,.08); }
 .card-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px; }
@@ -424,6 +424,7 @@ img, svg, video, canvas { max-width: 100%; }
 .menubtn, .scrim { display: none; }
 .toptitle { min-width: 0; }
 .toptitle h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1280px) { .toptitle h1 { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; } }      /* deep test 20 Dec: long page names were cut at 1024 (21 pages) */
 .content { width: 100%; padding-inline: clamp(12px, 3vw, 36px); }
 .top { gap: 12px; padding-inline: clamp(12px, 3vw, 36px); }
 .card { min-width: 0; padding: clamp(14px, 2.2vw, 22px); }
@@ -460,7 +461,10 @@ code { overflow-wrap: anywhere; }
   table { scrollbar-width: thin; background: linear-gradient(to right, var(--surface) 30%, transparent) left / 28px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, transparent) right / 28px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.18), transparent) left / 12px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.18), transparent) right / 12px 100% no-repeat scroll; }
   /* SKYLINE_ON_CHECK #12/#13: a card's header controls wrap under the title, tab rows scroll inside, file inputs fit */
   .card-h { flex-wrap: wrap; row-gap: 8px; } .card-h > .row { flex-wrap: wrap; min-width: 0; max-width: 100%; }
-  .card-h .tabs { max-width: 100%; overflow-x: auto; }
+  .card-h .tabs, .tabs { max-width: 100%; flex-wrap: wrap; }   /* 19 Dec phone check: a tab row wraps onto a second line, so no tab hides off the edge */
+  table td:empty { min-width: 0; padding: 0; }   /* an empty cell takes no width, so the switch column stays on screen */
+  table td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 110px; }   /* long setting keys wrap */
+  .row > input:only-of-type, .row > input[style*="flex"] { flex-basis: 100%; }   /* a row's growing field gets its own line instead of 3 letters */
   input[type=file] { max-width: 100%; min-width: 0; }
   .hero { flex-direction: column; align-items: flex-start; padding: 22px; }
   .hero h2 { font-size: 22px; }
@@ -726,3 +730,24 @@ button.chip { border: 1px solid transparent; padding: 6px 12px; font: inherit; f
 .search > input, .search > input:focus { background: transparent !important; backdrop-filter: none !important; }   /* glass: one box, not a box in a box */
 /* A label above its box (company details, price parts) */
 label.col { display: inline-flex; flex-direction: column; gap: 4px; width: min(300px, 100%); margin: 0 14px 12px 0; vertical-align: top; font-size: 13px; } label.col > :is(input, select, textarea) { width: 100%; }
+
+/* Round E (owner 19 Dec, "DESIGN APPROVED"): LOOPVIB look, logo 3, no green. */
+:root { --mint: #ff6a4d; --lime: #ffb21e; --violet: #6a4dff; --bg: #f3f6ff; --card: #fff; --ink: #0e1838; --muted: #5b6690; --line: #e3e8f7; --accent: #2f6bff; --violet: #6a4dff; --coral: #ff6a4d; --sun: #ffb21e; }
+:root[data-theme="dark"], .dark { --bg: #0b1022; --card: #151c36; --ink: #eef2ff; --muted: #9aa6d1; --line: #232c50; --accent: #6f9bff; }
+h1, h2, .brand b { font-family: Fraunces, Georgia, "Times New Roman", serif; font-weight: 900; letter-spacing: -0.02em; }
+.card, .panel { border-radius: 22px; }
+nav a.on { background: var(--accent); color: #fff; }
+/* Round E, tighter (owner 19 Dec): smaller type and spacing to match the app's scale; menu icons blue-led. */
+body { font-size: 13px; }
+.top { padding: 12px 28px; } .top h1 { font-size: 19px; }
+.card { padding: 16px 18px; }
+nav a { padding: 6px 10px; gap: 9px; font-size: 13px; }
+.side { padding: 16px 12px; }
+table { font-size: 13px; } th, td { padding-top: 7px; padding-bottom: 7px; }
+.side nav svg, nav a svg { color: var(--accent); }
+nav a.on svg { color: #fff; }
+/* 19 Dec compact look (features.lookCompact): soft lavender page, white 18px cards, 12px padding, thin border, light shadow */
+html[data-compact="1"] body { background: #F6F4FF; }
+html[data-compact="1"] .card { border-radius: 18px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(18,15,36,.05); }
+html[data-compact="1"] .card-h { margin-bottom: 8px; }
+html[data-compact="1"] .grid { gap: 12px; }

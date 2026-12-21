@@ -14,7 +14,7 @@ export default function RajiLabelCard() {
   const [d, setD] = useState<View | null>(null); const [f, setF] = useState<Words | null>(null); const [news, setNews] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const take = (v: View) => { setD(v); const w = v.next ?? v.live; setF(w); setNews((w.whatsNew ?? []).join('\n')); };
   useEffect(() => { api<View>('/admin/raji/label').then(take).catch(e => setMsg((e as Error).message)); }, []);
-  const run = async (path: string, method: string, body?: unknown, done = 'Saved.') => {
+  const run = async (path: string, method: string, body?: unknown, done = 'Saved successfully.') => {
     setBusy(true); setMsg('');
     try { take(await api<View>(path, { method, ...(body ? { body } : {}) })); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };

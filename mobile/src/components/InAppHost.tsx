@@ -2,6 +2,7 @@
 // GET /inapp/messages?screen=&module= and shows at most one message at a time (no overlapping), honouring
 // duration, dismiss and CTA. Commercial kinds never in Hush (the server filters; the app double-checks), nothing over
 // calls/sign-in/payments. Older servers (404) → nothing.
+import { vfs, vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -42,15 +43,15 @@ export function InAppHost() {
   const close = (ev: 'dismiss' | 'click') => { release('inapp'); track(m.id, m.version, ev, { kind: 'inapp' }); if (ev === 'click' && m.cta) openLink(m.cta.deepLink || m.cta.url); setM(null); };
   const fg = m.colors?.fg ?? '#FFFFFF'; const bg = m.colors?.bg ?? '#1B2F86';
   const body = (<>
-    <View style={{ flex: 1 }}>{m.title ? <Text style={{ color: fg, fontWeight: '800', fontSize: 15 }}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: m.title ? 2 : 0, lineHeight: 19 }}>{m.text}</Text>
+    <View style={{ flex: 1 }}>{m.title ? <Text style={{ color: fg, fontWeight: '800', fontSize: vfs(15) }}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: m.title ? 2 : 0, lineHeight: 19 }}>{m.text}</Text>
       {m.cta ? <Pressable onPress={() => close('click')} accessibilityRole="link"><Text style={{ color: fg, fontWeight: '800', marginTop: 6, textDecorationLine: 'underline' }}>{m.cta.label}</Text></Pressable> : null}</View>
     {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.InAppHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color={fg} /></Pressable> : null}
   </>);
   if (m.kind === 'popup' || m.kind === 'fullscreen') return (
     <MoModal visible transparent={m.kind === 'popup'} animationType="fade" onRequestClose={() => close('dismiss')}>
-      <View style={{ flex: 1, backgroundColor: m.kind === 'popup' ? 'rgba(0,0,0,0.5)' : bg, justifyContent: 'center', padding: 24 }}>
-        <View style={{ backgroundColor: bg, borderRadius: 22, padding: 20 }}>
-          {m.title ? <Text style={[T.h2, { color: fg }]}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: 8, fontSize: 16, lineHeight: 22 }}>{m.text}</Text>
+      <View style={{ flex: 1, backgroundColor: m.kind === 'popup' ? 'rgba(0,0,0,0.5)' : bg, justifyContent: 'center', padding: vsp(24) }}>
+        <View style={{ backgroundColor: bg, borderRadius: 22, padding: vsp(20) }}>
+          {m.title ? <Text style={[T.h2, { color: fg }]}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: 8, fontSize: vfs(16), lineHeight: 22 }}>{m.text}</Text>
           {m.cta ? <Btn title={m.cta.label} style={{ marginTop: 16 }} onPress={() => close('click')} /> : null}
           <Btn kind="ghost" title={$t("app.components.InAppHost.close", "Close")} style={{ marginTop: 8 }} onPress={() => close('dismiss')} />
         </View>
@@ -59,7 +60,7 @@ export function InAppHost() {
   const pos = m.kind === 'toast_bottom' ? { bottom: 110 } : { top: 56 };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, ...pos }}>
-      <View accessibilityRole="alert" style={{ backgroundColor: bg, borderRadius: m.kind === 'card' ? 20 : 14, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, elevation: 6 }}>{body}</View>
+      <View accessibilityRole="alert" style={{ backgroundColor: bg, borderRadius: m.kind === 'card' ? 20 : 14, padding: vsp(12), flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 12, elevation: 6 }}>{body}</View>
     </View>
   );
 }

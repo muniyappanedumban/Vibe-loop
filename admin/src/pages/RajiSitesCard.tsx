@@ -12,7 +12,7 @@ export default function RajiSitesCard() {
   const load = useCallback(() => api<Doc>('/admin/rji/sites').then(setD).catch(e => setMsg((e as Error).message)), []);
   useEffect(() => { void load(); }, [load]);
   if (!d) return <Card title="Websites RAJI may use"><p>{msg || 'Loading…'}</p></Card>;
-  const put = async (body: Partial<Omit<Doc, 'note'>>) => { setBusy(true); setMsg(''); try { setD(await api<Doc>('/admin/rji/sites', { method: 'PUT', body })); setMsg('Saved'); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
+  const put = async (body: Partial<Omit<Doc, 'note'>>) => { setBusy(true); setMsg(''); try { setD(await api<Doc>('/admin/rji/sites', { method: 'PUT', body })); setMsg('Saved successfully.'); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); } };
   const set = (i: number, x: Partial<Site>) => put({ items: d.items.map((s, n) => (n === i ? { ...s, ...x } : s)) });
   const tick = (i: number, k: 'allowed' | 'read' | 'fill' | 'on') => <td><input type="checkbox" aria-label={`${d.items[i].host} ${k}`} checked={d.items[i][k]} disabled={busy || (k === 'on' && !d.items[i].allowed)} onChange={e => set(i, k === 'allowed' && !e.target.checked ? { allowed: false, on: false } : { [k]: e.target.checked })} /></td>;
   const limit = (k: 'perDay' | 'yesMin', label: string, max: number) => <label>{label} <input key={String(d[k])} className="narrow" type="number" min={1} max={max} defaultValue={d[k] ?? ''} placeholder="not set" disabled={busy} onBlur={e => num(e.target.value) !== d[k] && put({ [k]: num(e.target.value) })} /></label>;

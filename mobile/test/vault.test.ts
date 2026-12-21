@@ -79,7 +79,7 @@ test('every stack screen goes through gate(), and gate() through the vault gate'
 test('the chat screens are gated where they are exported, and the bare screen is not', () => {
   const at: Record<string, string> = { ChatRoom: 'chat/screens/Chats.tsx', ChatMedia: 'chat/screens/ChatMedia.tsx', GroupInfo: 'chat/screens/GroupInfo.tsx', SnapView: 'chat/screens/Parity.tsx', WatchParty: 'screens/Chains.tsx' };
   assert.deepEqual(Object.keys(at).sort(), [...CHAT_SCREENS].sort());
-  for (const [n, f] of Object.entries(at)) { const s = read('src/' + f); const inner = n === 'WatchParty' ? "withParams\\(WatchPartyScreen, \\['convId'\\], 'Watch party'\\)" : n + 'Screen';
+  for (const [n, f] of Object.entries(at)) { const s = read('src/' + f); const inner = n === 'WatchParty' ? "withParams\\(WatchPartyScreen, \\['convId'\\], 'Watch party'\\)" : n === 'ChatRoom' ? "withParams\\(ChatRoomScreen, \\[\\], 'Chat', [^\\n]*\\)" : n + 'Screen';
     assert.match(s, new RegExp(`^export const ${n} = withVault\\('${n}', ${inner}\\);$`, 'm'), n); assert.match(s, new RegExp(`^function ${n}Screen\\(`, 'm'), n);
     assert.equal([...s.matchAll(new RegExp(`\\b${n}Screen\\b`, 'g'))].length, 2, n + 'Screen is named only where it is made and where it is wrapped'); assert.match(s, /import \{[^}]*\bwithVault\b[^}]*\} from '[./]*components\/VaultGate'/); assert.doesNotMatch(s, /export \* |export default|(const|function|let) withVault\b/); }
 });

@@ -1,10 +1,10 @@
 // Drivers of the shop and the buyer's map (server: shop_drivers.py; switches shop, shopDrivers, shopLiveMap, all OFF). Only rules here, no phone: test/shopDriver.test.ts.
 import type { Needs, Times } from './types';
 export type Paper = { id: string | null; kind: string; state: 'missing' | 'added' | 'accepted' | 'renewing' | 'again' | 'ended'; until: number | null; reason: string | null };
-export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
+export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four' | 'truck'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
   online: boolean; onSince: number | null; reason: string | null; sentAt: number | null; papers: Paper[]; missing: string[]; cannot: string | null; places: boolean; maxKm: number; atOnce: number };
-export type At = { lat: number; lng: number };
-export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: boolean; landmark: string };
+export type At = { lat: number; lng: number; mock?: boolean; fixAt?: number };
+export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: boolean; openBox?: boolean; landmark: string };
 export type JobState = 'open' | 'taken' | 'picked' | 'at_door' | 'delivered' | 'going_back' | 'came_back' | 'cancelled';
 export type Home = { rings?: number; rangAt?: number; waitUntil?: number; neighbour?: 'asked' | 'yes' | 'no' };
 export type Job = { id: string; work: string; state: JobState; from: string; area: string; trip: number | null; minutes: number | null; away: number | null; packets: number; cashPaise: number; cashAt?: 'picked' | 'delivered'; cashTo?: 'store' | 'loopvib'; payPaise: number | null; dueAt: number | null; sameWay?: boolean;
@@ -40,7 +40,7 @@ export const NEXT: Partial<Record<JobState, { to: JobState; name: string }>> = {
 export const STATE: Record<JobState, string> = { open: 'Waiting for a driver', taken: 'Go to the store', picked: 'On the way', at_door: 'At the door', delivered: 'Delivered', going_back: 'Take it back', came_back: 'Back at the store', cancelled: 'Cancelled' };
 export const BUYER: Record<string, string> = { open: 'Packed, looking for a driver', taken: 'Driver goes to the store', picked: 'On the way to you', at_door: 'At your door', delivered: 'Delivered', going_back: 'Going back to the store', came_back: 'Back at the store', cancelled: 'Cancelled', late: 'Running late' };
 export const WHY: Record<string, string> = { rain: 'Rain', traffic: 'Traffic', store: 'Store still packing', vehicle: 'Vehicle trouble', other: 'Something else' };
-export const WISH: [keyof Omit<Wishes, 'landmark'>, string][] = [['leave', 'Leave it at the door'], ['noBell', "Don't ring the bell"], ['call', 'Call me when you arrive'], ['noBag', 'No plastic bag']];
+export const WISH: [keyof Omit<Wishes, 'landmark'>, string][] = [['leave', 'Leave it at the door'], ['noBell', "Don't ring the bell"], ['call', 'Call me when you arrive'], ['noBag', 'No plastic bag'], ['openBox', 'Open the box at my door']];
 export const wishLines = (w?: Partial<Wishes> | null) => (w ? [...WISH.filter(([k]) => w[k]).map(([, n]) => n), w.landmark ? `Look for: ${w.landmark}` : ''].filter(Boolean) : []);
 
 /** Nobody at home: what may happen now. The server has the same rule; here it only names the reason a button is grey. */

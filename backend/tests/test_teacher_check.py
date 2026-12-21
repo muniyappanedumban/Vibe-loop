@@ -7,7 +7,7 @@ from app.db import SessionLocal
 from app.trust_models import TrustCheck, TrustDoc, TrustSeal
 from tests.conftest import login
 from tests.test_loop_sessions import body, put_rule
-from tests.test_trust import blob_dir, notice, on as trust_on, staff, upload  # noqa: F401
+from tests.test_trust import accept, blob_dir, notice, on as trust_on, staff, upload  # noqa: F401
 
 pytestmark = pytest.mark.usefixtures("dated", "blob_dir")
 
@@ -40,6 +40,7 @@ def test_ask_yes_shown_where_they_teach_and_taken_back(client, admin, riya, u1, 
     assert client.get("/me/teacher-check", headers=riya).json()["state"] == "in_review" and "teacherChecked" not in host()
     q = next(x for x in client.get("/admin/trust/queue", headers=staff).json()["items"] if x["id"] == k.json()["id"])
     assert client.post(f"/admin/trust/checks/{q['id']}/decide", headers=riya, json={"action": "approve", "seen": q["seen"]}).status_code == 403
+    accept(client, staff, "usr_riya", did)
     assert client.post(f"/admin/trust/checks/{q['id']}/decide", headers=staff, json={"action": "approve", "seen": q["seen"]}).status_code == 200
     assert host()["teacherChecked"] is True and row()["teacherChecked"] is True and client.get("/me/teacher-check", headers=riya).json()["state"] == "checked"
     assert "school" not in str(host()) and "City College" not in client.get(f"/loop-sessions/{sid}", headers=u1).text

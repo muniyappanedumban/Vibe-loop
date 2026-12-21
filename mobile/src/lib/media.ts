@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
 import { smaller, type Shrinker } from './smallPhoto';
+import { smallerVideos, type VideoShrinker } from './smallVideo';
 import { opening } from './ownWindow';
 import { offInSettings } from './permission';
 import { askEachOn, askQuality, originalQuality, pickerQuality } from './uploadQuality';
@@ -63,7 +64,9 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   if (r.canceled || !r.assets?.length) return [];
   const got = r.assets.slice(0, max); const film = films && got.length === 1 && !crop ? await filmOf(got[0]) : undefined;
   const ready = tool ? await smaller(got, tool, q, $t('app.lib.media.photo_not_opened', 'This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.'), u => { try { new File(u).delete(); } catch {} }) : got;
-  return ready.map(a => ({ ...toPicked(a, maxVid, maxBytes), ...(film ? { film } : {}) }));
+  const vtool: VideoShrinker | null = Platform.OS === 'android' && !o.original && (useConfig.getState().cfg.features as any)?.videoShrink === true ? requireOptionalNativeModule('VlVideo') : null;   // M09, OFF; no part in the build = as picked
+  const sent = vtool ? await smallerVideos(ready, vtool, u => { try { new File(u).delete(); } catch {} }) : ready;
+  return sent.map(a => ({ ...toPicked(a, maxVid, maxBytes), ...(film ? { film } : {}) }));
 }
 
 /** The film of one picked photo as a file of its own, or undefined: an iPhone hands it over, an Android phone keeps it at the end of the photo. */

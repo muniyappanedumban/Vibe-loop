@@ -26,7 +26,7 @@ export function PersonBilling() {
       {msg ? <p className="small" role="status">{msg}</p> : null}
       {found.map(u => <button key={u.id} className="btn sm ghost" onClick={() => { setFound([]); setId(u.id); }}>{u.handle} · {u.name}</button>)}
     </Card>
-    {id ? <Bills key={id} id={id} say={setMsg} /> : null}
+    {id ? <Bills key={id} id={id} say={setMsg} /> : <Card title="What shows here"><p className="muted">Search for one person above. Their plans and memberships, orders with receipts, and refunds then show here, read from the payment records. Nothing is shown until you choose a person, and opening their billing is recorded.</p></Card>}
   </div>;
 }
 

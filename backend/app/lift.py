@@ -59,7 +59,10 @@ def open_at(db: Session, part: str, state: str | None, district: str | None) -> 
 def limits(db: Session, service: str, state: str | None, district: str | None) -> dict | None:
     """{start, least, most} in paise (least and most for each km), or None: not set, so this kind isn't there."""
     v = next((x[service] for x in _near(_kv(db, PRICES), state, district) if service in x), None)
-    return v if isinstance(v, dict) and all(isinstance(v.get(k), int) for k in ("start", "least", "most")) else None
+    v = v if isinstance(v, dict) and all(isinstance(v.get(k), int) for k in ("start", "least", "most")) else None
+    for f in LIMITS: v = f(db, service, state, district, v) if v else v      # vibeloop6 (lift_rides): busy hours raise "most"
+    return v
+LIMITS: list = []
 def money():
     """vibeloop5's lift_money: person_fee(db, u, service, price, state, district) -> {amount, gst} or None (not set); driver_why(db, uid, vehicle) -> reason or None; start_pay(db, u, o) -> dict. None: not there, so nothing can be booked."""
     try: from . import lift_money; return lift_money
@@ -198,6 +201,7 @@ def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int
     c = cfg(db); box = c["maxKm"] / 90; kinds = L.VEHICLES if service == "parcel" else (service,)
     rows = db.execute(select(ShopDriver, V).join(V, V.user_id == ShopDriver.user_id).where(ShopDriver.state == "open", ShopDriver.on_since.isnot(None), ShopDriver.store_id.is_(None), V.state == "open", V.kind.in_(kinds), ShopDriver.lat.between(a.lat - box, a.lat + box), ShopDriver.lng.between(a.lng - box, a.lng + box)).order_by(func.power(ShopDriver.lat - a.lat, 2) + func.power((ShopDriver.lng - a.lng) * math.cos(math.radians(a.lat)), 2), V.id).limit(500)).all()
     rows = sorted(((m2(d.lat, d.lng, a.lat, a.lng), d, v) for d, v in rows), key=lambda x: x[0]); out, had = [], set()
+    for f in ORDER: rows = f(db, rows)      # vibeloop6 (lift_rides, liftPriority): the admin's weight for stars, only the order changes
     for far, d, v in rows:
         if len(out) >= most: break
         if d.user_id in had or far > d.km * 1000: continue
@@ -340,6 +344,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from . import lift_times as LT
     from .shop_cases import must_buy
     must_buy(db, u); place = where(db, b.from_.lat, b.from_.lng); p = {"state": place[0], "district": place[1]}; check(db, u, b.service, *place); now = M.now_ms()
+    for f in ASK_GUARD: f(db, u, b.from_.lat, b.from_.lng)      # vibeloop6 (map_guard): service areas
     if b.service == "way" and not b.tripId: raise HTTPException(422, "Choose somebody who goes that way")
     if b.tripId and b.service not in ("way", "parcel"): raise HTTPException(422, "Own-way drops are booked as such")
     if b.women and (not on(db, u, "liftWomen") or not open_at(db, "liftWomen", *place) or not is_woman(db, u)): raise HTTPException(409, "Women only is for women, where it is available")
@@ -444,12 +449,17 @@ def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depe
     if not b.yes: a.state, a.answered_at = "no", M.now_ms(); ring.stop(db, o.id, u.id); db.commit(); return {"ok": True}
     check(db, u, o.service, o.state_code, o.district); v = db.get(V, a.vehicle_id)
     if why := cannot(db, u, v, o.service, _kg(o)) or ("You have another order at that time" if busy(db, u.id, o.begin_at, o.end_at, o.trip_id, o.id) else None): raise HTTPException(409, why)
+    for f in BEFORE_YES: f(db, o, u)      # vibeloop6 (lift_more): rest limits
     lim = limits(db, o.service, o.state_code, o.district); n = o.seats if o.service == "way" else 1; lo, hi = fare(lim, lim["least"], o.km, n), fare(lim, lim["most"], o.km, n); t = db.get(T, o.trip_id) if o.trip_id else None
     price = b.price if b.price is not None else o.offer if o.offer is not None else fare(lim, min(max((t.per_km if t else v.per_km) or lim["least"], lim["least"]), lim["most"]), o.km, n)
     if not lo <= price <= hi: raise HTTPException(422, {"code": "price", "message": "The price must stay between the smallest and the biggest", "least": lo, "most": hi})
     a.state, a.price, a.answered_at = "yes", price, M.now_ms(); o.until_at = min(o.begin_at, max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)) if o.later_at else max(o.until_at, M.now_ms() + rule(db, "liftPickMin", place={"state": o.state_code, "district": o.district}) * MIN)
     ring.stop(db, o.id, u.id); tell(db, o.person_id, f"{_first(u)} can take you" if o.service != "parcel" else f"{_first(u)} can bring it", f"{o.number}: choose and it is yours", o.id); db.commit(); return {"ok": True, "price": price}
 class StepIn(BaseModel): to: Literal["here", "riding", "done"]; code: str = Field("", max_length=6); photo: str | None = Field(None, max_length=400)
+ORDER: list = []      # vibeloop6 (lift_rides): f(db, [(metres, driver, vehicle)]) -> the same rows in the admin's order
+ASK_GUARD: list = []      # vibeloop6 (map_guard): f(db, u, lat, lng) -> 404 outside the service areas
+PLACE_GUARD: list = []      # vibeloop6 (map_guard): f(db, driver, mock, fix_at) -> 422/409 for a fake or old place
+BEFORE_YES: list = []      # f(db, order, driver) -> 409 to stop a yes
 BEFORE_STEP: list = []      # vibeloop7: f(db, order, to, photo) -> 409 when a parcel's proof is missing
 @router.post("/lift/orders/{oid}/step")
 def step(oid: str, b: StepIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -553,6 +563,9 @@ def decide_vehicle(db: Session, a: M.User, vid: str, to: Literal["open", "refuse
     if v.state == to: return v
     if v.state not in {"open": ("waiting", "paused"), "refused": ("waiting",), "paused": ("open",)}[to]: raise HTTPException(409, "This can't be done now")
     if to != "open" and len(reason.strip()) < 3: raise HTTPException(422, "Say why")
+    from . import paper_log as PL
+    if to == "open": PL.may_finish(db, a)
+    PL.add(db, a, "vehicle", "final", v.user_id, {"open": "yes", "refused": "no", "paused": "paused"}[to], ref=vid, kind="vehicle", reason="" if to == "open" else reason, remark=reason)
     v.state, v.reason, v.decided_by, v.decided_at = to, reason.strip()[:300], a.id, M.now_ms(); tell(db, v.user_id, {"open": "Your vehicle is ready", "refused": "Your vehicle needs a change", "paused": "Your vehicle is paused"}[to], v.reason or v.name, v.id, "LiftVehicles"); audit(db, a.handle, "lift.vehicle", f"{vid}: {to}"); db.flush()
     if to == "refused" and (f := getattr(money(), "vehicle_refused", None)): f(db, v, reason.strip()[:300])      # the opening amount goes back
     return v

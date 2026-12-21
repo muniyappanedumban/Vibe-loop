@@ -12,6 +12,7 @@ import { confirm } from '../../lib/dialog';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import { S } from '../../theme/tokens';
+import { TourSpot } from '../../components/Tour';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { justSwiped, SwipeRow } from '../../components/SwipeRow';
@@ -19,6 +20,7 @@ import { ListSkeleton } from '../../lib/motion';
 import { Tip } from '../../components/Tip';
 import { CC } from '../theme';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
+import { DSwitch } from '../../components/ModuleSwitch';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, CTop, ct, useCToast, when } from '../ui';
 import { type Filter, inInbox, rowsOf, type Side } from '../inbox';
 import { useOwn, useOwnLook, useOwnWord } from '../../lib/own';
@@ -32,12 +34,15 @@ import { behindLock } from '../starRules';
 import { chat, Conv, Msg, useChat } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
+import { NightTop, useNight } from '../night/NightKit';
+import { HushRaji } from '../night/HushRaji';
 import { ElderOffer } from '../ElderMode';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
 export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
+  const night = useNight();
   const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
@@ -81,7 +86,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
   const title = view === 'requests' ? asksName : view === 'archived' ? $t(K + 'archived', 'Archived') : side === 'glow' ? $t(K + 'messages', 'Messages') : own ? word('talks', 'Chats') : $t(K + 'chats', 'Chats');
   const tools = <View style={{ flexDirection: 'row', gap: S.sm }}>
     <CIconBtn size={44} name="more" label={$t(K + 'more', 'More')} onPress={() => setMore(!more)} />
-    <CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></View>;
+    <TourSpot id="hush.new"><CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></TourSpot></View>;
   const card = sky ? { backgroundColor: sky.glass ? sky.glass.fill : sky.c.surface, borderRadius: sky.radius.card, borderWidth: sky.glass ? 1 : 0, borderColor: sky.glass ? sky.glass.line : sky.c.line, paddingHorizontal: sky.space.l, paddingVertical: sky.space.xs, overflow: 'hidden' as const } : undefined;
   const line = { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: sky?.c.line ?? CC.line };
   const none = q.trim() ? $t(K + 'none_found', 'Nothing found') : view === 'requests' ? $t(K + 'no_requests', 'No message requests') : view === 'archived' ? $t(K + 'no_archived', 'Nothing archived') : f !== 'all' ? $t(K + 'none_here', 'No chats here') : $t(K + 'no_chats', 'No chats yet');
@@ -91,7 +96,13 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
+          : night && side === 'hush' ? <NightTop title={title} right={<><DSwitch active="chat" dark />{tools}</>}
+              sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : $t('app.chat.night.calm', 'All caught up')}
+              faces={all.filter(c => !c.archived).slice(0, 8).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
+              pinned={all.filter(c => c.pinned).map(c => ({ id: c.id, name: c.title, seed: c.members[0]?.id ?? c.id }))}
+              onOpen={id => navigation.navigate('ChatRoom', { id })} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
+        {side === 'hush' && !back ? <HushRaji navigation={navigation} /> : null}
         {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
@@ -109,7 +120,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
           <CRow icon="folder" title={kept.length ? `${$t(K + 'archived', 'Archived')} · ${kept.length}` : $t(K + 'archived', 'Archived')} onPress={() => { setMore(false); setView('archived'); }} />
         </CCard> : null}
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text accessibilityRole="alert" style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text>
-          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
+          <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? $t('app.chat.screens.ChatListSimple.couldn_t_load_chats', 'Couldn’t load chats') }))} /></View> : null}
         {top ? <TalkFaces rows={top.faces} marked={marked} onOpen={open} onHold={setMenu} onAdd={write} /> : null}
         {!back && !q && asks.length ? <CCard style={{ marginBottom: S.md, paddingVertical: S.xs }}><CRow icon="shield" title={asksName} sub={own ? (asks.length === 1 ? $t('app.components.OwnLook.one_hello', '1 person wants to talk') : $t('app.components.OwnLook.n_hello', '{n} people want to talk').replace('{n}', String(asks.length))) : asks.slice(0, 2).map(c => c.title).join(', ')} onPress={() => setView('requests')}
           right={<Text style={{ fontWeight: '700', color: CC.ink }}>{asks.length}</Text>} /></CCard> : null}
@@ -147,7 +158,7 @@ export default function ChatListSimple({ navigation, side = 'hush', pushed }: { 
         {all.length > 1 && view === 'chats' ? <View style={{ marginTop: S.md }}><Tip id="hush-swipe" app="hush" dark text={$t(K + 'tip', 'Swipe a chat to pin, mute or archive it. Holding it shows the same choices.')} /></View> : null}
       </CScreen>
       {menu ? <View accessibilityViewIsModal style={{ position: 'absolute', left: 14, right: 14, bottom: 110 }}><CCard>
-        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{menu.title}</Text>
+        <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{menu.title}</Text>
         {([['pin', menu.pinned ? $t(K + 'unpin', 'Unpin') : $t(K + 'pin', 'Pin'), () => pin(menu)], ['mute', menu.muted ? $t(K + 'unmute', 'Unmute') : $t(K + 'mute', 'Mute'), () => mute(menu)],
           ['bell', isUnread(menu) ? $t(K + 'mark_read', 'Mark as read') : $t(K + 'mark_unread', 'Mark as unread'), () => readMark(menu)],
           ['folder', menu.archived ? $t(K + 'unarchive', 'Move back') : $t(K + 'archive', 'Archive'), () => archive(menu)],
