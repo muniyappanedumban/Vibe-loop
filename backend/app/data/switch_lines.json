@@ -5423,6 +5423,36 @@
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
     "ready": false
   },
+  "streetOfDay": {
+    "name": "Street of the day",
+    "line": "The most-seen public post near you from the last day.",
+    "ready": false
+  },
+  "thenNow": {
+    "name": "Then and now",
+    "line": "Your oldest and newest post at the same spot, side by side.",
+    "ready": false
+  },
+  "photoWalk": {
+    "name": "Photo walk",
+    "line": "Public photo posts nearby, put in walking order.",
+    "ready": false
+  },
+  "draftSync": {
+    "name": "Drafts on two phones",
+    "line": "Unfinished posts are kept so another phone can carry on; at most 10.",
+    "ready": false
+  },
+  "localHero": {
+    "name": "Local hero",
+    "line": "Thank a person who helps your neighbourhood, once a month each.",
+    "ready": false
+  },
+  "kindFirst": {
+    "name": "Kind comments first",
+    "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.",
+    "ready": false
+  },
   "peopleMarks": {
     "name": "People's map marks",
     "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny.",

@@ -13,6 +13,7 @@ from .feature_registry import META as _META
 
 router = APIRouter(tags=["comment-mood"])
 _BASE["features"].setdefault("commentMood", False); _META["commentMood"] = ("glow", "vibeloop3", "normal", [])
+_BASE["features"].setdefault("kindFirst", False); _META["kindFirst"] = ("glow", "vibeloop3", "normal", [])  # routes_feed.list_comments
 GOOD = re.compile(r"\b(love|loved|lovely|great|awesome|nice|beautiful|super|amazing|best|thanks|thank you|wow|good|cute|superb|mast|badhiya|accha|achha|shandar|"
                   r"semma|arumai|nalla|azhagu|sooper)\b|बहुत अच्छा|सुंदर|शानदार|அருமை|சூப்பர்|அழகு|நல்ல|❤|😍|👏|🔥", re.I)
 BAD = re.compile(r"\b(hate|bad|worst|ugly|boring|fake|stupid|waste|trash|poor|bekar|bakwas|ganda|mosam|kevalam|waste of time)\b|बेकार|बकवास|மோசம்|கேவலம்|👎|😡", re.I)
