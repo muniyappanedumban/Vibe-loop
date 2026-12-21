@@ -27,13 +27,14 @@ export const promoTap = (id: string) => { try { sessionStorage.setItem(KEY, id);
 export const promoSignup = () => { try { const id = sessionStorage.getItem(KEY); if (id) { sessionStorage.removeItem(KEY); count(id, 'signup'); } } catch { /* private window */ } };
 export const PROMO_PAGES: readonly string[] = ['hush', 'glow', 'raji'];
 /** page: which page asks. A product page shows only what staff put on it: no older "web" campaign is borrowed there. */
-export function WebPromo({ page = 'home' }: { page?: string }) {
+export function WebPromo({ page = 'home', title }: { page?: string; title?: string }) {
   const [ps, setPs] = useState<Promo[]>([]);
   useEffect(() => { if (!config.apiBaseUrl) return; const ctrl = new AbortController();
     const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}${page === 'home' ? '' : `&page=${page}`}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : null).then(cleanPromos);
     ask('landing').then(x => x.length || page !== 'home' ? x : ask('web')).then(setPs).catch(() => undefined);      // this page's own place first, then the older "web" one, never both
     return () => ctrl.abort(); }, [page]);
+  if (title) return ps.length ? <section className="section" aria-labelledby={`promo-${page}`}><div className="container"><h2 id={`promo-${page}`}>{title}</h2><ul className="banners">{ps.map(p => <Banner key={p.id} p={p} />)}</ul></div></section> : null;      // idea 12: a named slot, drawn only when staff put a story in it
   if (ps.length < 2) return ps[0] ? <One p={ps[0]} /> : null;
   return <section className="section" aria-label="From our brands and partners"><div className="container"><ul className="banners">{ps.map(p => <Banner key={p.id} p={p} />)}</ul></div></section>;
 }

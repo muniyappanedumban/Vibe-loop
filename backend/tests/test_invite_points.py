@@ -28,4 +28,4 @@ def test_points_use_and_admin(client, riya, admin, on, monkeypatch):
     assert client.post("/me/invite/points/use", headers=riya, json={"what": "partyExtra"}).status_code == 409
     assert client.get("/admin/invite-points/asks", headers=riya).status_code == 403
     items = client.get("/admin/invite-points/asks", headers=admin).json()["items"]; assert items[0]["what"] == "adCredit"
-    assert client.post(f"/admin/invite-points/asks/{items[0]['key']}", headers=admin, json={"done": True}).json()["ok"]
+    assert client.post(f"/admin/invite-points/asks/{items[0]['key'].replace(':', '/')}", headers=admin, json={"done": True}).json()["ok"]

@@ -187,7 +187,7 @@ def unsay(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 # Idea 9 (owner yes 21 Dec via vibeloop1, features.invitePoints, OFF): points for friends who really joined (real_friends above).
 # Points only: never cash, never sent anywhere. They can be asked for as one ad credit or one Party extra; the request waits for
 # an admin (marketing), who gives it by hand. GET /me/invite/points   POST /me/invite/points/use {what}
-# Admin: GET /admin/invite-points/asks   POST /admin/invite-points/asks/{key} {done}. KV "invite_pts" uid {spent}, "invite_ask" uid:ms.
+# Admin: GET /admin/invite-points/asks   POST /admin/invite-points/asks/{uid}/{at} {done}. KV "invite_pts" uid {spent}, "invite_ask" uid:ms.
 from typing import Literal  # noqa: E402
 from .perms import perm  # noqa: E402
 PTS, ASK = "invite_pts", "invite_ask"
@@ -224,8 +224,8 @@ def asks(a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
 
 class Done(BaseModel): done: bool = True
 
-@router.post("/admin/invite-points/asks/{key}")
-def ask_done(key: str, b: Done, a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
-    r = db.get(M.KV, (ASK, key))
+@router.post("/admin/invite-points/asks/{uid}/{at}")
+def ask_done(uid: str, at: int, b: Done, a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
+    key = f"{uid}:{at}"; r = db.get(M.KV, (ASK, key))
     if not r: raise HTTPException(404, "Not found")
     r.value = {**(r.value or {}), "done": b.done}; audit(db, a.handle, "invite.points_done", key); db.commit(); return {"ok": True}
