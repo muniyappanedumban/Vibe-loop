@@ -134,6 +134,7 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
+  const tplOn = useFeature('postTemplate');   // 21 Dec (vibeloop8): a post's layout (never its words or pictures) opens in Make
   const me = useSession(s => s.activeId);
   const { toast, show } = useToast();
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
@@ -168,6 +169,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/template`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
           {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />

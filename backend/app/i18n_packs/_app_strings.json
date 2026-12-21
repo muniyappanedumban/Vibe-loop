@@ -19082,5 +19082,12 @@
   "app.chat.screens.GroupInfo.city": "City",
   "app.chat.screens.GroupInfo.save_place": "Save the place",
   "app.chat.screens.PublicGroups.state": "State",
-  "app.chat.screens.PublicGroups.city": "City"
+  "app.chat.screens.PublicGroups.city": "City",
+  "app.components.VoiceBits.style_calm": "Calm",
+  "app.components.VoiceBits.style_loud": "Loud",
+  "app.components.VoiceBits.style_sunny": "Sunny",
+  "app.components.VoiceBits.style_fresh": "Fresh",
+  "app.components.VoiceBits.style_deep": "Deep",
+  "app.screens.PostMedia.use_layout": "Use this layout",
+  "app.common.remove": "Remove"
 }
