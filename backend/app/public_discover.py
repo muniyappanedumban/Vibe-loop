@@ -151,6 +151,7 @@ def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, 
     if not discover_on(db): return not_found(req)
     from . import site_extras as X
     c = S.cfg(req); narrow = X.watch_where(db, lang, state); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC, *narrow).order_by(M.Post.at.desc(), M.Post.id)
+    page_ids: list = []
     if narrow and not page: page_ids = list(db.scalars(vids.limit(PAGE * 2)))      # a language or state: fresh, not the shared cache
     if page:      # the next screenful as the page is scrolled (vl9 21 Dec): only the cards, no cache, never past 40 pages
         cards = _cards(c, _items(db, list(db.scalars(vids.offset(page * PAGE).limit(PAGE * 2)))))

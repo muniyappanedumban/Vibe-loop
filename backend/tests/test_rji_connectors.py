@@ -16,4 +16,5 @@ def test_connectors(client, riya, admin, monkeypatch):
         assert client.get("/rji/connect/google/start", headers=riya).status_code == 404
         st = client.get("/rji/connect/github/start", headers=riya).json(); assert "client_id=Iv1.test" in st["url"] and "password" in st["say"]
     assert client.get("/rji/connect/github/back?code=abcd&state=nope-nope-nope", headers=riya).status_code == 400
-    assert client.delete("/rji/connectors/github", headers=riya).json()["ok"]
+    gone = client.delete("/rji/connectors/github", headers=riya)
+    assert gone.json()["ok"]

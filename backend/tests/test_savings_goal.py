@@ -13,7 +13,8 @@ def test_goal_tracker(client, admin, riya):
     other = login(client, "u1@demo.vibeloop.app")
     assert client.get("/me/savings-goals", headers=other).json()["items"] == []
     assert client.put(f"/me/savings-goals/{g['id']}", headers=other, json={"saved": 1}).status_code == 404
-    assert client.delete(f"/me/savings-goals/{g['id']}", headers=riya).json()["items"] == []
+    gone = client.delete(f"/me/savings-goals/{g['id']}", headers=riya)
+    assert gone.json()["items"] == []
 
 
 def test_seller_league(client, admin, riya):

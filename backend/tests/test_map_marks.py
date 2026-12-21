@@ -13,4 +13,5 @@ def test_marks(client, riya, monkeypatch):
     assert client.get("/map/marks?lat=13.5&lng=78.159&km=1", headers=riya).json()["marks"] == []
     assert client.post(f"/map/marks/{k}/vote", headers=riya, json={"yes": False}).json() == {"yes": 0, "no": 1}
     assert client.get("/map/marks?lat=12.128&lng=78.159&km=1", headers=riya).json()["marks"] == []
-    assert client.delete(f"/map/marks/{k}", headers=riya).json()["ok"] is True
+    gone = client.delete(f"/map/marks/{k}", headers=riya)
+    assert gone.json()["ok"] is True
