@@ -60,8 +60,8 @@ def test_the_morning_note_adds_up_and_names_nobody(client, riya, admin, on):
         n = W.note(db, now); x = {l["id"]: l for l in n["lines"]}; num = lambda d, i: d["from"][i]["n"]
         got = lambda d: next((f["paise"] for f in d["in"]["from"] if f["what"] == "subscription"), 0); assert got(x) - got(before) == 49900      # the test payment isn't money
         assert num(x["failed"], 0) - num(before["failed"], 0) == 3 and num(x["failed"], 1) - num(before["failed"], 1) == 1 and num(x["waiting"], 0) - num(before["waiting"], 0) == 1
-        assert uid not in str(n) and "o_w1" not in str(n) and all(l["from"] for l in n["lines"] if l["id"] in ("in", "failed", "waiting", "ending")); db.rollback()
-    assert [l["id"] for l in client.get("/admin/rji/morning", headers=admin).json()["lines"] if l["id"] != "joining"] == ["in", "failed", "waiting", "odd", "ending"]
+        assert uid not in str(n) and "o_w1" not in str(n) and all(l["from"] for l in n["lines"] if l["id"] in ("in", "failed", "waiting", "ending", "checks")) and "UPI reference" in x["checks"]["say"]; db.rollback()
+    assert [l["id"] for l in client.get("/admin/rji/morning", headers=admin).json()["lines"] if l["id"] != "joining"] == ["in", "failed", "waiting", "odd", "ending", "checks"]
 
 def test_an_account_that_waits_is_told_the_facts_only(client, riya, on, monkeypatch):
     on(rajiWhy=True); say = lambda **j: (monkeypatch.setattr(W, "_join", lambda db, u: {"state": "wait", "amount": 12345, "need": None, "payment": None, **j}), _why(client, riya, feature="uhd_download").json())[1]

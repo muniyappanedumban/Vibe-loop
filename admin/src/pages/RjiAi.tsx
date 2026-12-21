@@ -52,6 +52,9 @@ export const NEW_PARTS: [string, string][] = [
   ['rajiWhy', 'Why is this closed, and help with a payment'],
   ['rajiBills', 'Find my bills'],
   ['rajiMorning', 'Morning note for staff'],
+  ['rajiPayLang', 'Pay said in your own language'],
+  ['rajiPayHelp', 'Help with an order: status, cancel, UPI reference, problem'],
+  ['billReader', 'Read a bill photo: amount, due date'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
