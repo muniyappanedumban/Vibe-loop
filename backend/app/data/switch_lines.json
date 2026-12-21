@@ -4119,6 +4119,22 @@
     "name": "Posting: place card",
     "line": "A post shows a card of a VibeMap place the author picked."
   },
+  "bizMorning": {
+    "name": "Shop: morning card",
+    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
+  },
+  "bizGstMonth": {
+    "name": "Shop: GST month helper",
+    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
+  },
+  "bizKhataNudge": {
+    "name": "Shop: credit reminder",
+    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
+  },
+  "bizClosing": {
+    "name": "Shop: closing summary",
+    "line": "The day's sales by pay way and the cash written, with any difference."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
