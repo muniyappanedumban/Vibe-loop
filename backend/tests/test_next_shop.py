@@ -36,17 +36,22 @@ def test_helper_trust_off_and_unknown(shop, monkeypatch):
 
 
 def test_shop_counter_chat_and_bill(shop, monkeypatch):
-    x = shop; u = f"/shop/stores/{x.sid}/counter"
+    x = shop; u = f"/shop/stores/{x.sid}/counter"; v = f"/shop/stores/{x.sid}/counters"
     assert x.c.post(u, headers=x.buyer).status_code == 404      # OFF
     monkeypatch.setitem(BASE["features"], "shopCounter", True)
-    cid = ok(x.c.post(u, headers=x.buyer))["chat"]; assert ok(x.c.post(u, headers=x.buyer))["chat"] == cid
+    assert ok(x.c.get(u, headers=x.buyer))["chat"] is None
+    cid = ok(x.c.post(u, headers=x.buyer))["chat"]; assert ok(x.c.post(u, headers=x.buyer))["chat"] == cid      # the one 1:1 chat with the store
+    assert ok(x.c.post(f"/shop/stores/{x.sid}/chat", headers=x.buyer, json={}))["convId"] == cid      # the same chat as the store's chat button
     assert x.c.post(u, headers=x.seller).status_code == 404      # a store does not start it
-    assert x.c.post(f"/shop/counter/{cid}/bill", headers=x.buyer, json={"lines": [{"productId": x.rice, "qty": 2}]}).status_code == 403
-    assert x.c.post(f"/shop/counter/{cid}/bill", headers=x.seller, json={"lines": [{"productId": "prd_none", "qty": 1}]}).status_code == 404
-    bill = ok(x.c.post(f"/shop/counter/{cid}/bill", headers=x.seller, json={"lines": [{"productId": x.rice, "qty": 2}]}))["bill"]
-    assert bill["total"] == 2 * bill["lines"][0]["price"] and ok(x.c.get(f"/shop/counter/{cid}", headers=x.buyer))["bill"] == bill
-    assert x.c.get(f"/shop/counter/{cid}", headers=x.other).status_code == 404
+    assert [i["chat"] for i in ok(x.c.get(v, headers=x.seller))["items"]] == [cid]
+    assert x.c.get(v, headers=x.other).status_code in (403, 404)
+    assert x.c.post(f"{v}/{cid}/bill", headers=x.buyer, json={"lines": [{"productId": x.rice, "qty": 2}]}).status_code in (403, 404)
+    assert x.c.post(f"{v}/{cid}/bill", headers=x.seller, json={"lines": [{"productId": "prd_none", "qty": 1}]}).status_code == 404
+    bill = ok(x.c.post(f"{v}/{cid}/bill", headers=x.seller, json={"lines": [{"productId": x.rice, "qty": 2}]}))["bill"]
+    assert bill["total"] == 2 * bill["lines"][0]["price"] and ok(x.c.get(u, headers=x.buyer))["bill"] == bill
+    assert ok(x.c.get(u, headers=x.other))["bill"] is None
 
 
 def test_trip_shop_jobs_needs_own_trip(shop):
     assert shop.c.get("/lift/trips/ltr_none/shop-jobs", headers=shop.buyer).status_code == 404
+

@@ -1,3 +1,4 @@
+import { GroupStart } from '../../shop/NextShop';
 import { toIsoDate } from '../../lib/whenField';
 import { BestBeforeLine } from '../../shop/Gap20';
 import { ShopHeader as Header } from './bits';
@@ -75,7 +76,7 @@ export function ShopProduct({ route, navigation }: any) {
     <ShownBy productId={d.id} navigation={navigation} />
     {tell ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Product.what_is_wrong", "What is wrong?")}</Text><View style={[wrap, gap]}>{WHY().map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View><View style={gap}><Field label={$t("app.screens.shop.Product.tell_us_more_optional", "Tell us more (optional)")} value={text} onChangeText={setText} multiline maxLength={500} /></View><Btn title={$t("app.screens.shop.Product.send", "Send")} disabled={!why || busy} onPress={report} /></Card> : null}
   </View>;
-  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><PriceAlert id={d.id} /><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
+  return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><PriceAlert id={d.id} /><GroupStart store={d.store.id} product={d.id} show={show} /><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
 }
 
 /** Gap part 11 (features.priceHistory, OFF): the lowest and highest real price of 90 days, and an alert told once. The line itself is in Others (shop.prices). */

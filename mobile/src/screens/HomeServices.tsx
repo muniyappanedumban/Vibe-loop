@@ -2,6 +2,7 @@
 // HomeServices: kinds and helpers near. HomeHelper: one helper, then time, address, price and Book. HomeBooking: one visit, for both sides. HomeSetup: the helper's own page. Money goes straight to the helper.
 import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
+import { HelperRecord } from '../shop/NextShop';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -110,6 +111,7 @@ export function HomeHelper({ navigation, route }: any) {
       {cook || guide || way === 'person' ? <><Head>{$t(K + 'people', 'How many people?')}</Head><View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}><Btn small kind="ghost" title={$t(K + 'less', 'One less')} disabled={people <= 1} onPress={() => setPeople(people - 1)} /><Text style={T.h3} accessibilityLiveRegion="polite">{people}</Text><Btn small kind="ghost" title={$t(K + 'plus', 'One more')} disabled={people >= 500} onPress={() => setPeople(people + 1)} /></View></> : null}
       {cook ? <><Head>{$t(K + 'food', 'The food')}</Head><View style={wrap}>{['breakfast', 'lunch', 'snacks', 'dinner'].map(m => <Chip key={m} label={mealWord(m, $t)} active={meals.includes(m)} onPress={() => setMeals(flip(meals, m))} />)}</View><View style={[wrap, gap]}>{(h.food.length ? h.food : ['veg', 'egg', 'nonveg', 'jain', 'south', 'north']).map(f => <Chip key={f} label={foodWord(f, $t)} active={food.includes(f)} onPress={() => setFood(flip(food, f))} />)}</View>
         <Field label={$t(K + 'dishes', 'Dishes, allergies, not too spicy ...')} value={dishes} maxLength={300} multiline onChangeText={setDishes} style={gap} /><ToggleRow label={$t(K + 'bring', 'The cook brings the vegetables and rice')} value={bring} onChange={setBring} /></> : null}
+      <HelperRecord id={id} />
       {h.reviewsList.length ? <><Head>{$t(K + 'reviews', 'What people say')}</Head>{h.reviewsList.filter(r => r.text).slice(0, 5).map(r => <Card key={r.id} style={{ marginBottom: S.sm }}><SkyStars n={r.rating} /><Text style={T.body}>{r.text}</Text></Card>)}</> : null}
       <Next title={soon && soon > Date.now() ? $t(K + 'at_t', 'Today at {t}').replace('{t}', timeOf(soon)) : $t(K + 'to_time', 'Choose the time')} go={() => { if (soon && soon > Date.now()) { setAt(soon); setMore([]); setStep(2); } else setStep(1); }} /></> : null}
     {step === 1 ? <><Head>{way === 'week' || way === 'month' ? $t(K + 'first_day', 'First day') : $t(K + 'day', 'Day')}</Head><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingBottom: S.sm }}>{days.slice(0, 60).map(d => <Chip key={d} label={d === dayOf(Date.now()) ? $t(K + 'today', 'Today') : dayShort(d)} active={d === d0} onPress={() => { setDay(d); setAt(null); setMore([]); }} />)}</ScrollView>

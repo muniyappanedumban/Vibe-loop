@@ -41,6 +41,7 @@ import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
 import { ShopDesk } from './pages/ShopDesk';
+import { ShopStarter } from './pages/ShopStarter';
 import { exactHref, type ExactItem } from './exact';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
@@ -3206,7 +3207,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
   shopdispatch: ShopDispatch,
-  shop: ShopDesk,
+  shop: () => <><ShopDesk /><ShopStarter /></>,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,
