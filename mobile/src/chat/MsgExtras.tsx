@@ -94,5 +94,10 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
   const free = freeMB();      // L567: say so before a download that may not fit (the phone keeps ~200 MB for itself)
   if (free != null && mb > 0 && mb + 200 > free) lines.push(`\nYour phone has about ${Math.max(0, Math.round(free))} MB free. This file may not fit; free some space first.`);
-  confirm({ title: RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', message: lines.join('\n'), ok: 'Open' }).then(yes => { if (yes) Linking.openURL(url).catch(() => {}); });
+  const ask = (risky: boolean) => confirm({ title: risky ? $t('app.chat.MsgExtras.check_first', 'Check before opening') : $t('app.chat.MsgExtras.open_file', 'Open file?'), message: lines.join('\n'), ok: $t('app.chat.MsgExtras.open', 'Open') }).then(yes => { if (yes) Linking.openURL(url).catch(() => {}); });
+  if (fromMe) return ask(false);
+  // RAJI Shield (next phase, OFF unless rjiShield): the file's name and type only, never its contents; the phone's own rule above still stands when it says nothing
+  Promise.race([call<{ level: string; why: string[]; advice: string }>('POST', '/rji/shield/file', { name, mime: att.mime ?? '', size: att.size ?? 0 }), new Promise<null>(r => setTimeout(() => r(null), 2500))])
+    .then(v => { if (v && v.level !== 'none') lines.push(`\n${$t('app.chat.MsgExtras.raji_says', 'RAJI Shield')}: ${[...v.why, v.advice].filter(Boolean).join('. ')}`); return ask(RISKY.test(name) || !!v && v.level !== 'none'); })
+    .catch(() => ask(RISKY.test(name)));
 }
