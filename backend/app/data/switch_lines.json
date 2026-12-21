@@ -1523,122 +1523,6 @@
     "name": "Videos page looks",
     "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
   },
-  "shopKhata": {
-    "name": "Credit book",
-    "line": "A store writes what a buyer owes and what was settled. Notes only, no money moves."
-  },
-  "shopBottles": {
-    "name": "Bottle returns",
-    "line": "A store notes bottles or cans to bring back; the buyer sees them."
-  },
-  "shopPool": {
-    "name": "Street delivery run",
-    "line": "Neighbours on one PIN join the store's next run. Only counts are shown."
-  },
-  "shopListMatch": {
-    "name": "List to cart",
-    "line": "A typed or photo-read list finds the store's products."
-  },
-  "shopStory": {
-    "name": "Store offer of the day",
-    "line": "A store shows one offer line for 24 hours."
-  },
-  "storeTryHome": {
-    "name": "Try at home",
-    "line": "A buyer asks to try clothes or shoes at home; the store says yes or no."
-  },
-  "sizePassport": {
-    "name": "My sizes",
-    "line": "One saved set of sizes for every store."
-  },
-  "wishShare": {
-    "name": "Share my wish list",
-    "line": "Family opens a read-only link to the wish list."
-  },
-  "storeLive": {
-    "name": "Store live hour",
-    "line": "A store shows when it goes live next."
-  },
-  "passportQuest": {
-    "name": "Weekly store quest",
-    "line": "Buy from the admin's number of stores this week for a Passport stamp."
-  },
-  "shopLooks": {
-    "name": "My looks",
-    "line": "Products from different stores saved as one look."
-  },
-  "storeLevel": {
-    "name": "Store levels",
-    "line": "Bronze, silver or gold from real orders and stars."
-  },
-  "makerCorner": {
-    "name": "Handmade corner",
-    "line": "Handmade stores, by state."
-  },
-  "homeDays": {
-    "name": "Helper days",
-    "line": "A customer marks the days a regular helper came."
-  },
-  "homeLeave": {
-    "name": "Helper leave",
-    "line": "A helper asks for a day off; customers answer."
-  },
-  "homeMenu": {
-    "name": "Menu for the cook",
-    "line": "A weekly menu the cook sees."
-  },
-  "homeNeeds": {
-    "name": "Cook's grocery list",
-    "line": "The cook asks; the customer approves."
-  },
-  "homeSkills": {
-    "name": "Helper skills",
-    "line": "Skills a helper names; staff mark them seen."
-  },
-  "homeChecklist": {
-    "name": "Visit checklist",
-    "line": "Tasks for a visit that the helper ticks."
-  },
-  "homeCard": {
-    "name": "Helper ID card",
-    "line": "A card made from what LoopVib already checked."
-  },
-  "homeGifts": {
-    "name": "Festival gift notes",
-    "line": "A customer's own notes of gifts given. No money moves."
-  },
-  "homeCareLog": {
-    "name": "Elder care diary",
-    "line": "The helper writes a note at each visit for the family."
-  },
-  "liftCommute": {
-    "name": "Daily route",
-    "line": "A saved weekly route to look for lifts again quickly."
-  },
-  "liftLuggage": {
-    "name": "Bag size",
-    "line": "The person tells the driver the bag size."
-  },
-  "liftPets": {
-    "name": "Pets",
-    "line": "The person says a pet comes; drivers who accept pets see it."
-  },
-  "liftSpot": {
-    "name": "Pick-up photo",
-    "line": "A photo of the exact pick-up spot."
-  },
-  "liftCheck": {
-    "name": "Are you OK?",
-    "line": "When a started lift stops too long, the person is asked; Help calls 112 and tells staff."
-  },
-  "liftQueue": {
-    "name": "Driver queue",
-    "line": "A fair queue of drivers at places the admin names."
-  },
-  "liftGreen": {
-    "name": "Shared-lift savings",
-    "line": "Shared lifts and an estimate of CO2 saved."
-  },
   "shopHygiene": {
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
@@ -2344,14 +2228,6 @@
   "rajiSkillMaker": {"name": "RAJI skill maker", "line": "RAJI turns one sentence into a skill the person can check and save."},
   "rajiCrew": {"name": "RAJI crew", "line": "Research, sales, writing and planner helpers work on one goal in one thread."},
   "rajiLoopResearch": {"name": "RAJI LoopVib research", "line": "Finds the best open stores and items on LoopVib by kind and town."},
-  "rajiSkillChains": {"name": "RAJI skill chains", "line": "RAJI runs two or three of a person's skills in a row; each waits until the person checks the one before."},
-  "rajiSharedSkills": {"name": "Shared RAJI skills", "line": "People can share a RAJI skill; others add a copy with one tap. Admin can hide any shared skill."},
-  "rajiCrewSchedule": {"name": "RAJI skill times", "line": "A RAJI skill runs at a set hour on chosen days; the result waits in RAJI. Nothing is sent."},
-  "rajiReplyDrafts": {"name": "RAJI reply drafts", "line": "RAJI drafts replies to comments on a person's own posts; the person edits and sends each one."},
-  "rajiPriceWatch": {"name": "RAJI price alerts", "line": "RAJI shows a person's Shop price alerts with each item's price line (needs priceHistory)."},
-  "studioChapters": {"name": "Video chapters", "line": "Named chapters on a person's own video post; people watching see the list and jump to a part."},
-  "studioSafeZone": {"name": "Clear of the buttons", "line": "Before posting, the editor warns when words or stickers sit under the app's buttons, with a one-tap fix."},
-  "studioAngles": {"name": "Two-camera cut", "line": "Two videos of the same moment are lined up by their sound, and the editor switches between them at a tap."},
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
@@ -4639,7 +4515,7 @@
   "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
   "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
   "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
-  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."}, "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."}, "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."}, "adHealth": {"name": "Ad health score", "line": "Each campaign gets a score out of 100 with up to three simple fixes."}, "pincodeAds": {"name": "Ads by pincode", "line": "A campaign may list pincodes and shows only to people whose saved address has one."}, "matchMode": {"name": "Ads during matches", "line": "A campaign may pause or show a little more while a big match is on."}, "salaryWeek": {"name": "Salary-week ads", "line": "A campaign may show a little more in the first week of the month."}, "shelfAds": {"name": "Ads that open the shop", "line": "Tapping the ad opens the advertiser's own Shop store."}, "stockPause": {"name": "Pause when sold out", "line": "A campaign sits out while its product has nothing left in stock."}, "rivalBlock": {"name": "No rival right after", "line": "A campaign is not shown right after an ad of a business it named as a rival."}, "adDailyHush": {"name": "Yesterday's ads in Hush", "line": "A business gets yesterday's spend, views and clicks as a Hush notice."}, "adCreditGift": {"name": "Gift ad balance", "line": "A business may give part of its ad balance to a partner, after finance staff approve."}, "webSlotPrices": {"name": "Website slot prices", "line": "Staff keep a price for each website ad place, for later; website ads are not charged now."}, "leadCallback": {"name": "Lead call-back times", "line": "People who answer a lead form pick a call-back time the business offered."}, "leadWaiting": {"name": "Leads waiting", "line": "A business sees leads still untouched after a few hours, with a ready first reply."}, "leadQuote": {"name": "Quote from a lead", "line": "A business turns a lead into a priced quote with GST to share."}, "leadBoard": {"name": "Lead board", "line": "Leads shown in columns by step: new, contacted, interested, won."}, "leadLeague": {"name": "Lead team league", "line": "Leads won by each team member over the last 7 days."}, "leadConsent": {"name": "Lead consent history", "line": "When the person agreed to what, so the business knows if it may message them."}, "leadFestival": {"name": "Festival lead forms", "line": "Ready words for Diwali, Pongal, Onam, Eid, Christmas and Durga Puja forms."}, "leadCostAlert": {"name": "Cost per lead alert", "line": "A business sets a most-per-lead amount and sees when a form costs more."}, "placeHolidays": {"name": "Place holiday days", "line": "A claimed place lists the days it is closed, such as festivals."}, "placeBusy": {"name": "Busy or quiet now", "line": "People tap I am here; the place shows busy, usual or quiet, from counts only."}, "placeQA": {"name": "Questions about a place", "line": "People ask about a place and the business that claimed it answers."}, "placeAccess": {"name": "Parking and access", "line": "A claimed place says if it has parking, a ramp, a lift and a toilet."}, "placeMenu": {"name": "Price board", "line": "A claimed place shows its price list or menu."}, "placeOffers": {"name": "Offers near you", "line": "Offers of claimed places in the district, until they end."}, "placeBadges": {"name": "Place check badges", "line": "A place shows if it is claimed, has GST on file and was visited by staff."}, "placeTips": {"name": "Tips from people", "line": "Short tips about a place from people who went there."}, "townPages": {"name": "Town pages", "line": "One page per district with its places by kind and how many are claimed."}, "webAds": {"name": "Ads on the website", "line": "Public website pages show chosen campaigns and house ads, marked Sponsored, per slot; views and clicks counted, never charged."}, "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."}, "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
+  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."}, "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."}, "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."}, "webAds": {"name": "Ads on the website", "line": "Public website pages show chosen campaigns and house ads, marked Sponsored, per slot; views and clicks counted, never charged."}, "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."}, "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
   "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
   "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
   "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
@@ -4663,7 +4539,6 @@
   "healthBoard": {"name": "Health board", "line": "Real crash and slow-screen counts next to each switch. Next phase.", "ready": false},
   "inAppBrowser": {"name": "Open links inside the app", "line": "Links from posts and chats open in a sheet after the link check.", "ready": false},
   "kiranaCatalogue": {"name": "Corner shop catalogue", "line": "Corner shops list items in two minutes. Next phase.", "ready": false},
-  "routeStory": {"name": "Trip story maker", "line": "Turns a person's own trip posts into a moving loop map story, in the way of travelling they pick. Next phase.", "ready": false},
   "mapMemories": {"name": "Your posts on a map", "line": "Your own posts shown as pins on your private trip map. Next phase.", "ready": false},
   "matchRooms": {"name": "Match watch rooms", "line": "Live match party rooms by state team. Next phase.", "ready": false},
   "monsoonAlerts": {"name": "Rain and road notes", "line": "Rain and road notes from real posts on the map. Next phase.", "ready": false},
@@ -4691,66 +4566,8 @@
   "rajiReelCart": {"name": "RAJI: shopping list from a reel", "line": "RAJI finds groceries named in a reel and suggests Shop items. Nothing goes in the cart until the person says yes."},
   "rajiSpendGuard": {"name": "RAJI: spending limit per task", "line": "A person sets how much RAJI may spend on one task. RAJI stops and asks again before going over."},
   "rajiConnectors": {"name": "RAJI: link mail, calendar, Notion, GitHub", "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."},
-<<<<<<< HEAD
   "petSounds": "Pets: sound library the admin fills",
   "petStickers": "Pets: word stickers per feeling",
   "petMagic": "Pets: photo looks picked for pets",
-  "petStories": "Pets: your posts and stories linked to your pet",
-  "rajiErrands": "RAJI: one sentence or voice note becomes ordered steps",
-  "rajiPacker": "RAJI: packing list for a trip",
-  "rajiGifts": "RAJI: gift ideas from the Shop within a budget",
-  "rajiRecap": "RAJI: three lines for the day's card",
-  "rajiCoach": "RAJI: one small habit change for the week",
-  "myDayMonthPdf": "My Day: save my activity as a PDF, made on the phone",
-  "petPassport": "Pets: vaccine card from what you marked done",
-  "petVisits": "Pets: your notes of vet visits",
-  "petSpend": "Pets: spending on your pet with month totals",
-  "petBirthday": "Pets: birthday countdown and party captions",
-  "petMemory": "Pets: a page to remember a pet",
-  "petSitterSheet": "Pets: care sheet for a sitter",
-  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
-  "callAgenda": {"name": "Call agenda", "line": "Write up to three points before a call; both people see them during the call."}
-||||||| 1f817e44a
-  "petSounds": "Pets: sound library the admin fills",
-  "petStickers": "Pets: word stickers per feeling",
-  "petMagic": "Pets: photo looks picked for pets",
-  "petStories": "Pets: your posts and stories linked to your pet",
-  "rajiErrands": "RAJI: one sentence or voice note becomes ordered steps",
-  "rajiPacker": "RAJI: packing list for a trip",
-  "rajiGifts": "RAJI: gift ideas from the Shop within a budget",
-  "rajiRecap": "RAJI: three lines for the day's card",
-  "rajiCoach": "RAJI: one small habit change for the week",
-  "myDayMonthPdf": "My Day: save my activity as a PDF, made on the phone",
-  "petPassport": "Pets: vaccine card from what you marked done",
-  "petVisits": "Pets: your notes of vet visits",
-  "petSpend": "Pets: spending on your pet with month totals",
-  "petBirthday": "Pets: birthday countdown and party captions",
-  "petMemory": "Pets: a page to remember a pet",
-  "petSitterSheet": "Pets: care sheet for a sitter"
-=======
-  "petSounds": {"name": "Sound library the admin fills", "line": "Pets: sound library the admin fills. Off as shipped."},
-  "petStickers": {"name": "Word stickers per feeling", "line": "Pets: word stickers per feeling. Off as shipped."},
-  "petMagic": {"name": "Photo looks picked for pets", "line": "Pets: photo looks picked for pets. Off as shipped."},
-  "petStories": {"name": "Your posts and stories linked to your pet", "line": "Pets: your posts and stories linked to your pet. Off as shipped."},
-  "rajiErrands": {"name": "One sentence or voice note becomes ordered steps", "line": "RAJI: one sentence or voice note becomes ordered steps. Off as shipped."},
-  "rajiPacker": {"name": "Packing list for a trip", "line": "RAJI: packing list for a trip. Off as shipped."},
-  "rajiGifts": {"name": "Gift ideas from the Shop within a budget", "line": "RAJI: gift ideas from the Shop within a budget. Off as shipped."},
-  "rajiRecap": {"name": "Three lines for the day's card", "line": "RAJI: three lines for the day's card. Off as shipped."},
-  "rajiCoach": {"name": "One small habit change for the week", "line": "RAJI: one small habit change for the week. Off as shipped."},
-  "myDayMonthPdf": {"name": "Save my activity as a PDF, made on the phone", "line": "My Day: save my activity as a PDF, made on the phone. Off as shipped."},
-  "petPassport": {"name": "Vaccine card from what you marked done", "line": "Pets: vaccine card from what you marked done. Off as shipped."},
-  "petVisits": {"name": "Your notes of vet visits", "line": "Pets: your notes of vet visits. Off as shipped."},
-  "petSpend": {"name": "Spending on your pet with month totals", "line": "Pets: spending on your pet with month totals. Off as shipped."},
-  "petBirthday": {"name": "Birthday countdown and party captions", "line": "Pets: birthday countdown and party captions. Off as shipped."},
-  "petMemory": {"name": "A page to remember a pet", "line": "Pets: a page to remember a pet. Off as shipped."},
-  "petSitterSheet": {"name": "Care sheet for a sitter", "line": "Pets: care sheet for a sitter. Off as shipped."},
-  "myDayGratitude": {"name": "Three good things each night", "line": "My Day: three good things each night. Off as shipped."},
-  "myDayStudy": {"name": "Study planner to the exam", "line": "My Day: study planner to the exam. Off as shipped."},
-  "myDayBudget": {"name": "Spend limit for today", "line": "My Day: spend limit for today. Off as shipped."},
-  "myDayWeekend": {"name": "Weekend planner", "line": "My Day: weekend planner. Off as shipped."},
-  "myDayCommute": {"name": "Leave-by time", "line": "My Day: leave-by time. Off as shipped."},
-  "contentKeywords": {"name": "Keywords for each public post", "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."},
-  "keywordSuggest": {"name": "Keyword and title help before posting", "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."},
-  "keywordSignal": {"name": "Keywords as a search and feed signal", "line": "Search and the feed may use how well a post's keywords match. Off as shipped."}
->>>>>>> refs/keep/vl10-np-21
+  "petStories": "Pets: your posts and stories linked to your pet"
 }
