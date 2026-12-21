@@ -14,7 +14,7 @@ from .routes_money import feature_on
 router = APIRouter()
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
-PLACES = ("feed", "explore", "settings")  # never in Hush, calls or Vault. "settings" (the end of Control Room) has our own ads only: nobody can buy it
+PLACES = ("feed", "explore", "settings", "site")  # never in Hush, calls or Vault. "settings" (the end of Control Room) and "site" (the public video website, vl9 21 Dec) have our own ads only: nobody can buy them
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}
 

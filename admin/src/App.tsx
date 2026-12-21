@@ -2275,7 +2275,7 @@ function CountriesPage() {
   }}</Gate>;
 }
 
-const PLACES = ['feed', 'explore', 'settings'];      // the server refuses any other, e.g. the old chat_list
+const PLACES = ['feed', 'explore', 'settings', 'site'];      // site: our own ads on the public video website (vl9 21 Dec), only ads the admin ticks      // the server refuses any other, e.g. the old chat_list
 function BoostsPage() {
   const cfgOk = useMay()('config.read'); const ads = useApi<AdRow[]>('/admin/ads');
   const sl = useApi<AdSlabs>('/admin/ads/slabs');

@@ -77,12 +77,27 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 .vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
 .vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
-.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+.vs>section{min-width:0}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
 MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
 
-def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "") -> HTMLResponse:
+def _site_ad(db: Session | None) -> str:
+    """vl9 21 Dec: one of our own ads (house ads) on the public video website: only ads the admin ticked "site" for, only while ads are live
+    (Promotion Centre master switch). No sign-in, so nothing about the visitor is used: no targeting, no tracking, no paid campaigns."""
+    if db is None: return ""
+    from .promo_settings import live
+    if not live(db): return ""
+    ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if "site" in (a.places or [])]  # noqa: E712
+    if not ads: return ""
+    a = ads[int(M.now_ms() // 60000) % len(ads)]; __import__("app.house_ads", fromlist=["count"]).count(a.id)
+    url = a.url if (a.url or "").startswith("https://") else ""
+    btn = f'<a class="vs-adbtn" href="{E(url)}" rel="sponsored noopener">{E(a.cta or "Learn more")}</a>' if url else ""
+    return (f'<aside class="vs-ad" aria-label="Sponsored"><small>Sponsored · {E(a.sponsor)}</small><b>{E(a.title)}</b>'
+            f'{f"<p>{E(a.body)}</p>" if a.body else ""}{btn}</aside>')
+
+
+def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "", db: Session | None = None) -> HTMLResponse:
     """One layout for every discover page: menu on the left, topics on top, a grid of cards (owner 21 Dec, LoopVib's own look)."""
     from urllib.parse import quote
     c = S.cfg(req); b = E(c["base"])
@@ -90,7 +105,7 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
     chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
     grid = cards or f'<p class="muted">{E(empty)}</p>'
     body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section><div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
-            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section></div>')
+            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section>{_site_ad(db)}</div>')
     return page(req, f"{title} on LoopVib", about, body, path, index=False)
 
 
@@ -98,7 +113,7 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
 def watch(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     ids = _ids(db, "watch", select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC).order_by(M.Post.at.desc()))
-    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(S.cfg(req), _items(db, ids)), "No public videos yet.")
+    return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(S.cfg(req), _items(db, ids)), "No public videos yet.", db=db)
 
 
 @router.get("/trending", response_class=HTMLResponse)
@@ -106,7 +121,7 @@ def trending(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     since = M.now_ms() - 7 * DAY
     ids = _ids(db, "trending", select(M.PostReaction.post_id).join(M.Post, M.Post.id == M.PostReaction.post_id).where(M.Post.at >= since, *PUBLIC).group_by(M.PostReaction.post_id).order_by(func.count().desc(), M.PostReaction.post_id))
-    return _show(req, "trending", "/trending", "Trending this week", "Public Drops from the last 7 days with the most reactions.", _cards(S.cfg(req), _items(db, ids)), "Nothing is trending yet.")
+    return _show(req, "trending", "/trending", "Trending this week", "Public Drops from the last 7 days with the most reactions.", _cards(S.cfg(req), _items(db, ids)), "Nothing is trending yet.", db=db)
 
 
 @router.get("/categories", response_class=HTMLResponse)
@@ -114,7 +129,7 @@ def categories(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     from urllib.parse import quote
     c = S.cfg(req); cards = "".join(f'<a class="vs-cat" href="{E(c["base"])}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)   # the app's own list: what people type themselves is never a heading here
-    return _show(req, "categories", "/categories", "Categories", "Browse public Drops by interest.", cards, "")
+    return _show(req, "categories", "/categories", "Categories", "Browse public Drops by interest.", cards, "", db=db)
 
 
 @router.get("/c/{name}", response_class=HTMLResponse)
@@ -122,7 +137,7 @@ def category(name: str, req: Request, db: Session = Depends(get_db)):
     if not discover_on(db) or name not in INTERESTS: return not_found(req)      # made-up names never reach the posts table or fill the cache
     from urllib.parse import quote
     ids = _ids(db, f"c:{name}", select(M.Post.id).where(M.Post.interest == name, *PUBLIC).order_by(M.Post.at.desc()))
-    return _show(req, "category", f"/c/{quote(name, safe='')}", name, f"Public Drops about {name}.", _cards(S.cfg(req), _items(db, ids)), "No public Drops here yet.", chip=name)
+    return _show(req, "category", f"/c/{quote(name, safe='')}", name, f"Public Drops about {name}.", _cards(S.cfg(req), _items(db, ids)), "No public Drops here yet.", chip=name, db=db)
 
 
 @router.get("/communities", response_class=HTMLResponse)
@@ -131,7 +146,7 @@ def communities(req: Request, db: Session = Depends(get_db)):
     rows = db.execute(select(M.Town, M.User).join(M.User, M.User.id == M.Town.owner_id).where(M.Town.open.is_(True), M.Town.approval.is_(False), M.Town.suspended.is_(False),
         S.chose_search()).order_by(M.Town.name, M.Town.id).limit(60)).all()
     cards = "".join(f'<div class="vs-hood"><b>{E(t.name)}</b><p class="muted">{E((t.about or "")[:140])}</p></div>' for t, u in rows if S.indexable_user(u) and shown(u))
-    return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the LoopVib app.", cards, "No open Hoods yet.")
+    return _show(req, "communities", "/communities", "Communities", "Open Hoods that anyone can join in the LoopVib app.", cards, "No open Hoods yet.", db=db)
 
 
 # ---------------- embeds

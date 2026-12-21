@@ -111,3 +111,19 @@ def test_the_author_turns_embedding_off_for_one_drop(client, admin, riya):
     s = client.get(f"/posts/{pid}/share-settings", headers=riya).json(); assert s["allowEmbed"] is False and "allowDuets" in s and "allowDownloads" in s
     assert client.put(f"/posts/{pid}/embed-settings", headers=admin, json={"allow": True}).status_code == 404     # only the author
     client.put(f"/posts/{pid}/embed-settings", headers=riya, json={"allow": True}); assert client.get(url).status_code == 200
+
+
+def test_site_ad_only_when_the_admin_ticks_site(client):
+    """vl9 21 Dec: our own ads on the public video website, only those ticked "site"; never a paid campaign; nothing without ads live."""
+    from app.db import SessionLocal
+    from app import models as M
+    from app.public_discover import _site_ad
+    with SessionLocal() as db:
+        assert _site_ad(db) == "" or "Sponsored" in _site_ad(db)
+        db.add(M.Ad(id="site-t1", title="Our festival", body="", cta="See", url="https://example.org/f", sponsor="LoopVib", places=["feed"], active=True)); db.commit()
+        assert "Our festival" not in _site_ad(db)
+        a = db.get(M.Ad, "site-t1"); a.places = ["site"]; db.commit()
+        out = _site_ad(db)
+        from app.promo_settings import live
+        assert ("Our festival" in out and 'rel="sponsored noopener"' in out) if live(db) else out == ""
+        db.delete(a); db.commit()
