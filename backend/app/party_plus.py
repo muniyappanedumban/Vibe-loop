@@ -286,3 +286,51 @@ def put_limits(b: LimitsIn, a: M.User = Depends(perm("config.write")), db: Sessi
     if not diff: db.rollback(); return {"limits": now}
     r.value = new; audit(db, a.handle, "party.limits", f"({b.reason}): " + "; ".join(f"{k}: {now[k]} → {new[k]}" for k in diff)); db.commit(); cache.delete(CACHE_KEY)
     return {"limits": new}
+
+
+# NP 60 Party sing-along (features.partyKaraoke, next_phase.py, OFF; admin + per person + per state through the Feature Center).
+# The host types or pastes the words (optional [mm:ss] at a line's start); they live only in today's party and go with it. No song catalogue,
+# nothing fetched. Everyone in the party gets the lines and which one is now, from the party's own video position.
+import re as _re
+_TS = _re.compile(r"^\s*\[(\d{1,2}):(\d{2})(?:\.(\d{1,2}))?\]\s*")
+
+class LyricsIn(BaseModel):
+    title: str = Field("", max_length=80)
+    text: str = Field(..., min_length=1, max_length=12000)
+
+def lyric_lines(text: str) -> list[dict]:
+    out = []
+    for raw in text.splitlines()[:300]:
+        m = _TS.match(raw); t = None
+        if m: t = int(m[1]) * 60 + int(m[2]) + (int(m[3]) / (10 ** len(m[3])) if m[3] else 0); raw = raw[m.end():]
+        w = raw.strip()[:120]
+        if w: out.append({"t": t, "words": w})
+    return out
+
+def now_line(lines: list[dict], pos: float) -> int | None:
+    i = None
+    for n, x in enumerate(lines):
+        if x["t"] is not None and x["t"] <= pos: i = n
+    return i
+
+@router.put("/conv/{cid}/party/lyrics")
+def set_lyrics(cid: str, b: LyricsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke"); c, r = _host(db, u, cid)
+    lines = lyric_lines(b.text)
+    if not lines: raise HTTPException(400, "Add some words")
+    st = _set(db, r, sing={"title": b.title.strip(), "lines": lines})
+    _tell(db, c, st, {"type": "party.sing", "convId": c.id}); return {"ok": True, "lines": len(lines)}
+
+@router.delete("/conv/{cid}/party/lyrics")
+def clear_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke"); c, r = _host(db, u, cid)
+    st = _set(db, r, sing=None); _tell(db, c, st, {"type": "party.sing", "convId": c.id}); return {"ok": True}
+
+@router.get("/conv/{cid}/party/lyrics")
+def get_lyrics(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyKaraoke")
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or not may_see(db, u, c): raise HTTPException(404, "No watch-party in this chat")
+    sing = r.value.get("sing")
+    if not sing: return {"title": "", "lines": [], "now": None}
+    return {**sing, "now": now_line(sing["lines"], shown(r.value).get("pos", 0.0))}
