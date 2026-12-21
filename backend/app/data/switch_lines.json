@@ -4179,6 +4179,7 @@
   "vidShortsLink": {"name": "A short video links to its full video", "line": "A short video links to its full video. Off until the admin switches it on."},
   "vidShelf": {"name": "Offline shelf of videos kept for later", "line": "Offline shelf of videos kept for later. Off until the admin switches it on."},
   "vidTogether": {"name": "Watch together from the video player", "line": "Watch together from the video player. Off until the admin switches it on."},
+  "vidFeedSound": {"name": "Feed videos keep your sound choice", "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."},
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
