@@ -2,7 +2,7 @@
 // Also the activity view (day, week, month). The numbers come from this phone's own store and are never sent.
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Alert, Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
 import { BirthDateCard } from '../components/BirthDateCard';
@@ -81,6 +81,7 @@ function useDays(last: string, count: number) {
 const SPAN = { day: 1, week: 7, month: 30 } as const;
 export const MyDayActivity = () => <MyDayPart part="activityView" title={$t(K + 'p_view', 'My activity')}>{() => <View_ />}</MyDayPart>;
 function View_() {
+  const pdfOn = useSwitch('myDayMonthPdf');
   const [span, setSpan] = useState<keyof typeof SPAN>('week'); const today = dayOf(), s = useDays(today, SPAN[span]);
   const t = totals(s.days ?? []), dates = daysUpTo(today, SPAN[span]), bars = (s.days ?? []).map(minutesOf), top = Math.max(30, ...bars);
   const rows: [string, string, boolean][] = [
@@ -94,6 +95,17 @@ function View_() {
         {bars.map((b, i) => <View key={dates[i]} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', height: Math.max(3, b / top * 84), borderRadius: 4, backgroundColor: b ? C.violet : C.line }} />{span === 'week' ? <Text style={T.small}>{+dates[i].slice(8)}</Text> : null}</View>)}</View> : null}
       {some.map(([l, v]) => <View key={l} accessible style={{ flexDirection: 'row', minHeight: 40, alignItems: 'center', gap: 8 }}><Text style={[T.body, { flex: 1 }]}>{l.charAt(0).toUpperCase() + l.slice(1)}</Text><Text style={T.h3}>{v}</Text></View>)}
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'estimate', 'Distance from steps is an estimate. Steps during a walk are also in the step count.')}</Text>
+      {pdfOn ? <Btn small kind="ghost" style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="download" title={$t(K + 'pdf', 'Save as PDF')} onPress={() => monthPdf($t(K + 'title', 'My Day'), `${dates[0]} – ${today}`, some.map(([l, v]) => [l, v]))} /> : null}
       <Btn small kind="ghost" style={{ marginTop: S.md, alignSelf: 'flex-start' }} icon="send" title={$t(K + 'send', 'Send as text')} onPress={() => { Share.share({ message: [$t(K + 'title', 'My Day'), `${dates[0]} – ${today}`, ...some.map(([l, v]) => `${l}: ${v}`)].join('\n') }).catch(() => {}); }} />
     </Card>}</>;
+}
+
+/** Month as a PDF (myDayMonthPdf, OFF; owner's yes 21 Dec). Made on the phone by the system print page, which can save a PDF; nothing goes to the server.
+ *  Works from the next app build (expo-print); before that the button says so. */
+function monthPdf(title: string, span: string, rows: [string, string][]) {
+  const esc = (x: string) => x.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+  const html = `<html><body style="font-family:sans-serif;padding:24px"><h1>${esc(title)}</h1><p>${esc(span)}</p><table style="width:100%;border-collapse:collapse">${rows.map(([l, v]) => `<tr><td style="padding:8px;border-bottom:1px solid #ddd">${esc(l)}</td><td style="padding:8px;border-bottom:1px solid #ddd;text-align:right"><b>${esc(v)}</b></td></tr>`).join('')}</table><p style="color:#666;font-size:12px">${esc($t(K + 'estimate_pdf', 'Distances are estimates. Only you have this file.'))}</p></body></html>`;
+  let P: any = null; try { P = require('expo-print'); } catch { P = null; }
+  if (!P?.printAsync) { Alert.alert($t(K + 'pdf', 'Save as PDF'), $t(K + 'pdf_later', 'This works after the next app update.')); return; }
+  P.printAsync({ html }).catch(() => {});
 }

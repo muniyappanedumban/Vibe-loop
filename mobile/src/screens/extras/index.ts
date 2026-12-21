@@ -626,3 +626,5 @@ Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });
 import { CreatorRewards } from '../CreatorRewards';
 Object.assign(ADDON_SCREENS, { CreatorRewards });
 ADDON_ENTRIES.push({ route: 'CreatorRewards', title: 'Creator rewards', sub: 'Levels, milestones and seasons', icon: 'star', module: 'glow' });
+import { RajiLife } from '../RajiLife';
+Object.assign(ADDON_SCREENS, { RajiLife });

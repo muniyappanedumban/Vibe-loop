@@ -51,6 +51,7 @@ PARTS = {
 }
 ADULT_PARTS = frozenset({"calories"})         # owner: calorie numbers for adults only
 AGES = (13, 16, 18)
+BASE["features"].setdefault("myDayMonthPdf", False); META["myDayMonthPdf"] = ("core", "vibeloop10", "low", ["myDayActivityView"])   # month as a PDF, made on the phone (expo-print, next app build)
 BASE["features"].setdefault("myDay", False); META["myDay"] = ("core", "vibeloop-myday", "medium", [])
 for _id, (_sw, _needs) in PARTS.items():
     BASE["features"].setdefault(_sw, False); META[_sw] = ("core", "vibeloop-myday", "medium", ["myDay", *_needs])

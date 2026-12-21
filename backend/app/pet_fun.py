@@ -6,6 +6,12 @@ Switches, all OFF, all only while Pet Corner (and the part they extend) is on:
   petMagic      the names of the photo looks the camera already has, picked for pets; the look itself runs on the phone (lensFx).
   petStories   the owner links their own posts and stories to a pet; the pet page lists them. Anyone opening a post still goes through the
                normal post check, so a private post stays private. Unlinking is always allowed.
+  petPassport  vaccines, deworming and vet visits the owner marked done in the care list, as a card with a link code to show a vet.
+  petVisits    the owner's own notes of each vet visit, newest first; RAJI shows the first line of each as the short note.
+  petSpend     the owner's spending on the pet (food, vet, grooming, toys, other), with month totals.
+  petBirthday  the pet's birthday: days to go and caption ideas for the party card.
+  petMemory    a quiet page to remember a pet that has passed; the owner writes the words.
+  petSitterSheet  a care sheet for a sitter from the care list, to share by the owner's tap.
 Admin: GET/PUT /admin/pets/fun (sounds, stickers)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -20,7 +26,7 @@ from .security import audit, current_user
 from . import pet_care as PC
 from .addons.routes_addons_b12 import B12Pet
 
-for _k, _d in (("petSounds", []), ("petStickers", []), ("petMagic", []), ("petStories", [])):
+for _k, _d in (("petSounds", []), ("petStickers", []), ("petMagic", []), ("petStories", []), ("petPassport", ["petRoutine"]), ("petVisits", []), ("petSpend", []), ("petBirthday", []), ("petMemory", []), ("petSitterSheet", ["petRoutine"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop10", "normal", _d)
 router = APIRouter(tags=["pets"])
 CFG = "petfun_admin"
@@ -91,3 +97,86 @@ def link_post(pid: str, b: LinkIn, u: M.User = Depends(current_user), db: Sessio
 @router.delete("/pets/fun/{pid}/posts/{post}")
 def unlink_post(pid: str, post: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     PC._own(db, u, pid); row = kv_lock(db, NS_ST, pid); row.value = {"posts": [i for i in _ids(db, pid) if i != post]}; db.commit(); return {"posts": row.value["posts"][::-1]}
+
+
+BOOK = "petbook"; SPEND_KINDS = ("food", "vet", "grooming", "toys", "other")
+def _book(db: Session, u: M.User, pid: str) -> dict:
+    r = db.get(M.KV, (BOOK, f"{u.id}:{pid}")); return dict((r.value if r else None) or {})
+def _put(db: Session, u: M.User, pid: str, **kw) -> dict:
+    row = kv_lock(db, BOOK, f"{u.id}:{pid}"); row.value = {**(row.value or {}), **kw}; db.commit(); return row.value
+def _plan(db: Session, u: M.User, pid: str) -> dict:
+    r = db.get(M.KV, (PC.PLAN, f"{u.id}:{pid}")); return dict((r.value if r else None) or {})
+
+@router.get("/pets/fun/{pid}/passport")
+def passport(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petPassport"); p = PC._own(db, u, pid); v = _plan(db, u, pid)
+    due = [{"kind": c["kind"], "title": c["title"], "next": c["next"]} for c in v.get("care") or [] if c["kind"] in ("vaccine", "deworming")]
+    import hashlib
+    code = hashlib.sha256(f"{p.id}:{len(v.get('log') or [])}".encode()).hexdigest()[:8].upper()
+    return {"name": p.name, "species": p.species, "done": (v.get("log") or [])[::-1], "due": sorted(due, key=lambda x: x["next"]), "code": code, "note": "From what you marked done. Not a vet certificate."}
+
+class VisitIn(BaseModel): at: int = Field(gt=0); text: str = Field(min_length=1, max_length=2000)
+@router.get("/pets/fun/{pid}/visits")
+def visits(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petVisits"); PC._own(db, u, pid); vs = _book(db, u, pid).get("visits") or []
+    return {"visits": [{**x, "short": x["text"].split("\n")[0].split(". ")[0][:120]} for x in sorted(vs, key=lambda x: -x["at"])]}
+@router.post("/pets/fun/{pid}/visits")
+def visit_add(pid: str, b: VisitIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petVisits"); PC._own(db, u, pid); vs = (_book(db, u, pid).get("visits") or [])[-199:]
+    import uuid
+    _put(db, u, pid, visits=[*vs, {"id": uuid.uuid4().hex[:10], "at": b.at, "text": b.text.strip()}]); return visits(pid, u, db)
+@router.delete("/pets/fun/{pid}/visits/{vid}")
+def visit_del(pid: str, vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    PC._own(db, u, pid); _put(db, u, pid, visits=[x for x in _book(db, u, pid).get("visits") or [] if x["id"] != vid]); return {"ok": True}
+
+class SpendIn(BaseModel): kind: str = Field(pattern="^(food|vet|grooming|toys|other)$"); paise: int = Field(gt=0, le=100_000_000); at: int = Field(gt=0); note: str = Field("", max_length=80)
+def month_totals(rows: list) -> list[dict]:
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); out: dict = {}
+    for r in rows:
+        m = dt.datetime.fromtimestamp(r["at"] / 1000, ist).strftime("%Y-%m"); o = out.setdefault(m, {"month": m, "total": 0, "by": {}})
+        o["total"] += r["paise"]; o["by"][r["kind"]] = o["by"].get(r["kind"], 0) + r["paise"]
+    return sorted(out.values(), key=lambda x: x["month"], reverse=True)
+@router.get("/pets/fun/{pid}/spend")
+def spend(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petSpend"); PC._own(db, u, pid); rows = _book(db, u, pid).get("spend") or []
+    return {"rows": sorted(rows, key=lambda x: -x["at"])[:100], "months": month_totals(rows), "kinds": list(SPEND_KINDS)}
+@router.post("/pets/fun/{pid}/spend")
+def spend_add(pid: str, b: SpendIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petSpend"); PC._own(db, u, pid); import uuid
+    _put(db, u, pid, spend=[*(_book(db, u, pid).get("spend") or [])[-999:], {"id": uuid.uuid4().hex[:10], **b.model_dump()}]); return spend(pid, u, db)
+@router.delete("/pets/fun/{pid}/spend/{sid}")
+def spend_del(pid: str, sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    PC._own(db, u, pid); _put(db, u, pid, spend=[x for x in _book(db, u, pid).get("spend") or [] if x["id"] != sid]); return {"ok": True}
+
+class BdayIn(BaseModel): month: int = Field(ge=1, le=12); day: int = Field(ge=1, le=31)
+CAPTIONS = ["Happy birthday, {n}!", "{n} is one year more wonderful", "Party time for {n}", "Cake for me, {n}?"]
+def days_to(month: int, day: int, now_ms: int) -> int:
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); today = dt.datetime.fromtimestamp(now_ms / 1000, ist).date()
+    for y in (today.year, today.year + 1, today.year + 2):
+        try: d = dt.date(y, month, day)
+        except ValueError: d = dt.date(y, month, 28)          # 29 Feb in a normal year
+        if d >= today: return (d - today).days
+    return 0
+@router.get("/pets/fun/{pid}/birthday")
+def birthday(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petBirthday"); p = PC._own(db, u, pid); b = _book(db, u, pid).get("birthday")
+    return {"birthday": b, "daysTo": days_to(b["month"], b["day"], M.now_ms()) if b else None, "captions": [c.replace("{n}", p.name) for c in CAPTIONS]}
+@router.put("/pets/fun/{pid}/birthday")
+def birthday_set(pid: str, b: BdayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petBirthday"); PC._own(db, u, pid); _put(db, u, pid, birthday=b.model_dump()); return birthday(pid, u, db)
+
+class MemoryIn(BaseModel): words: str = Field("", max_length=1000); on: bool = True
+@router.get("/pets/fun/{pid}/memory")
+def memory(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petMemory"); p = PC._own(db, u, pid); return {"name": p.name, "photo": p.media_url, "memory": _book(db, u, pid).get("memory")}
+@router.put("/pets/fun/{pid}/memory")
+def memory_set(pid: str, b: MemoryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petMemory"); PC._own(db, u, pid); _put(db, u, pid, memory={"words": b.words.strip(), "at": M.now_ms()} if b.on else None); return memory(pid, u, db)
+
+@router.get("/pets/fun/{pid}/sitter")
+def sitter(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petSitterSheet"); p = PC._own(db, u, pid); care = _plan(db, u, pid).get("care") or []
+    lines = [f"Care sheet for {p.name} ({p.species})"] + [f"- {c['title']}" + (f" (every {c['every']} days)" if c["every"] else "") for c in care]
+    return {"text": "\n".join(lines + ["", "In an emergency call a vet first, then me."]), "items": len(care)}
