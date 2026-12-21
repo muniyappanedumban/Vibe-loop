@@ -211,6 +211,7 @@
 /admin/moods/reports/{rid}
 /admin/reports/{rid}
 /admin/reports/{rid}/proof
+/admin/reports/{rid}/shots
 /admin/case-files/report/{cid}/{name}
 /admin/reviews/{rid}
 /admin/rights/assets/{aid}
