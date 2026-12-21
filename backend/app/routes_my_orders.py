@@ -54,6 +54,11 @@ def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
                   "support": support_email(db), "open": order_open.see(db, o)})
+    if o.provider == "upi_direct":      # paid to the company's UPI ID (pay_direct): the link while open, and whether a UTR was sent
+        from .pay_direct import NS, intent
+        u = db.get(M.KV, (NS, o.id)); d["direct"] = {**(intent(db, o) if o.status == "created" and (db.get(M.KV, ("money", "direct")) or M.KV(value={})).value.get("upiId") else {}),
+                                                     "utr": ((u.value if u else None) or {}).get("state")}
+    d["canCancel"] = o.status == "created"
     return d
 
 
