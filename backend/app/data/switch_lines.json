@@ -3759,6 +3759,22 @@
     "name": "Return pickup and restock",
     "line": "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine."
   },
+  "kiranaCatalogue": {
+    "name": "Starter list for small shops",
+    "line": "A small shop ticks items from the admin's list and adds its own prices."
+  },
+  "groupBuy": {
+    "name": "Group buy",
+    "line": "Neighbours gather for one product until the store's count is reached; each then buys in their own order."
+  },
+  "homeTrust": {
+    "name": "Helper record",
+    "line": "Customers see a helper's finished visits and real stars before booking."
+  },
+  "shopHero": {
+    "name": "Trusted nearby",
+    "line": "A badge for helpers with the admin's lowest finished visits and stars."
+  },
   "moduleRules": {
     "name": "Rules and hours of each part",
     "line": "Rules, name, icon and open hours of each part, set by the admin in English, Tamil and Hindi; people open them by the Rules icon."
