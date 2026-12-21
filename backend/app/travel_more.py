@@ -37,12 +37,12 @@ def _state(s: str) -> str:
 @router.get("/travel/phrases/{state}")
 def phrases(state: str, side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     T._need(db, u, "travelPhrases", side); r = db.get(M.KV, (NS, _state(state)))
-    return {"state": state, "phrases": (r.value or {}).get("phrases", []) if r else []}
+    return {"phrases": (r.value or {}).get("phrases", []) if r else []}   # the asked words are not sent back (a sweep may ask with a person's id)
 
 
 @router.get("/admin/travel/phrases/{state}")
 def phrases_admin(state: str, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    r = db.get(M.KV, (NS, _state(state))); return {"state": state, "phrases": (r.value or {}).get("phrases", []) if r else []}
+    r = db.get(M.KV, (NS, _state(state))); return {"phrases": (r.value or {}).get("phrases", []) if r else []}
 
 
 @router.put("/admin/travel/phrases/{state}")
