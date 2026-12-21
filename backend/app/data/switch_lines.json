@@ -3971,6 +3971,126 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
+  "payReminder": {
+    "name": "Money: unpaid orders",
+    "line": "Shows orders a person started but did not pay, with a Not now button that hides one for a day."
+  },
+  "upiAppMemory": {
+    "name": "Money: my UPI app",
+    "line": "Remembers which UPI app the person chose last time."
+  },
+  "counterQr": {
+    "name": "Shop: counter QR",
+    "line": "A store shows a QR with the amount; the buyer pays the store's own UPI ID directly."
+  },
+  "payDoctor": {
+    "name": "Money: why a payment failed",
+    "line": "Tells the person in plain words why a payment did not go through and what to do next."
+  },
+  "savedPayees": {
+    "name": "Money: paid before",
+    "line": "A list of the people and stores the person has paid before, with the last amount."
+  },
+  "payPauseDays": {
+    "name": "Money: pause days",
+    "line": "Finance picks days (like bank holidays) when chosen kinds of payment can't start."
+  },
+  "trustBadge": {
+    "name": "Money: how it was checked",
+    "line": "A receipt says whether the gateway confirmed the payment or finance checked the UPI payment."
+  },
+  "gstinCheck": {
+    "name": "GST: check a GSTIN",
+    "line": "Checks that a GSTIN is typed right. It does not look it up on the GST portal."
+  },
+  "hsnFinder": {
+    "name": "GST: product and service codes",
+    "line": "Finance keeps a list of HSN and SAC codes; people search it by word."
+  },
+  "eInvoicePack": {
+    "name": "GST: e-invoice file",
+    "line": "A monthly file of business sales, ready for finance to upload to the e-invoice portal themselves."
+  },
+  "gstMismatch": {
+    "name": "GST: sales and books",
+    "line": "Compares the GST kept at each sale with the GST in the books, month by month."
+  },
+  "yearPack": {
+    "name": "Money: year-end files",
+    "line": "Every finance file for one financial year in one zip, for the CA."
+  },
+  "rcmBook": {
+    "name": "GST: reverse charge book",
+    "line": "Purchases where LoopVib pays the GST itself, with the total due."
+  },
+  "supplySplit": {
+    "name": "GST: tax split",
+    "line": "Shows whether a sale has CGST and SGST or IGST, and why."
+  },
+  "taxSchedule": {
+    "name": "GST: rate changes ahead",
+    "line": "Finance sets a new GST rate with the date it starts."
+  },
+  "cashForecast": {
+    "name": "Finance: next 30 days",
+    "line": "Money in the bank, money the gateways still hold, and payouts asked for."
+  },
+  "budgetActual": {
+    "name": "Finance: budget and actual",
+    "line": "Finance sets a monthly budget per cost and sees what was really spent."
+  },
+  "vendorBills": {
+    "name": "Finance: supplier bills",
+    "line": "Staff add supplier bills; someone else approves them, and two people approve big ones."
+  },
+  "settleTracker": {
+    "name": "Finance: gateway payouts",
+    "line": "What each gateway took, what it paid to the bank, and what is still waiting."
+  },
+  "feeExplorer": {
+    "name": "Finance: gateway fees",
+    "line": "What each gateway charged in fees each month."
+  },
+  "sellerStatement": {
+    "name": "Money: my sales",
+    "line": "A seller sees their sales, refunds and money paid out for the month."
+  },
+  "refundCost": {
+    "name": "Finance: refund costs",
+    "line": "How much refunds cost, by reason and kind."
+  },
+  "financeScore": {
+    "name": "Finance: health score",
+    "line": "One number from open work: payments to check, problems open, late payouts."
+  },
+  "walletGoals": {
+    "name": "Money: saving goals",
+    "line": "A person names a goal and marks what they put aside. No money moves."
+  },
+  "familySpends": {
+    "name": "Money: family spending",
+    "line": "A person can let a family member see their spending totals, and stop it any time."
+  },
+  "selfSpendLimit": {
+    "name": "Money: my spending limit",
+    "line": "A person sets their own daily or weekly limit; a payment above it stops."
+  },
+  "cashbackList": {
+    "name": "Money: paid back to me",
+    "line": "A list of money paid back to the person, with the reason."
+  },
+  "walletFreeze": {
+    "name": "Money: freeze my payments",
+    "line": "A person freezes their own payments in one tap, for example if the phone is lost."
+  },
+  "moneyStatement": {
+    "name": "Money: my statement",
+    "line": "The person's payments for the month, to share."
+  },
+  "spendCategories": {
+    "name": "Money: my month by kind",
+    "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
