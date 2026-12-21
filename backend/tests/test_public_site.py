@@ -138,3 +138,20 @@ def test_store_links_and_other_apps_come_from_app_family_admin(client):
     assert "loopvib://qr/abcdefghijkl" in client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "iPhone"}).text
     with SessionLocal() as db: db.delete(db.get(M.KV, (NS, "live"))); db.commit()
     cache.delete("site_family")
+
+
+def test_glow_videos_page(client, riya, monkeypatch):
+    """glowWeb (OFF): public videos and photos grid; only creators who chose search engines; the creator page shows a video's picture."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app import config
+    assert client.get("/_site/videos").status_code == 404
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "glowWeb", True); cache.clear()
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "sunset ride"}).json()["id"]
+    db = SessionLocal(); p = db.get(M.Post, pid); r = db.get(M.User, p.author_id)
+    p.media_url, p.media_kind, p.media = "/media/v9.mp4", "video", [{"url": "/media/v9.mp4", "kind": "video", "poster": "/media/v9_poster.jpg"}]
+    r.social = {**(r.social or {}), "privacy": {**((r.social or {}).get("privacy") or {}), "searchEngines": False}}; db.commit()
+    assert "sunset ride" not in client.get("/_site/videos").text                      # not chosen: stays out
+    r.social = {**r.social, "privacy": {**r.social["privacy"], "searchEngines": True}}; db.commit(); h = r.handle.lstrip("@"); db.close()
+    v = client.get("/_site/videos").text; assert "sunset ride" in v and "/media/v9_poster.jpg" in v and f"/p/{pid}" in v
+    assert "/media/v9_poster.jpg" in client.get(f"/_site/@{h}").text

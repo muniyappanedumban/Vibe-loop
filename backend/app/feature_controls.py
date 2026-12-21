@@ -42,6 +42,7 @@ NOBODY = {"accountLife", "opsDesk", "adminGovernance", "placeLaunch", "rajiAhead
           "travelBookLinks",      # is a station's own site shown: asked while a place is written out, no person in it (travel._site)
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
+          "glowWeb",      # the public website asks with no person (public_site.videos)
           "madeInDharmapuri",      # idea 12: the public website asks for the monthly story with no person (promotions.mirror)
           "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
           "rootedWarning",      # staff: the pinning page says if the warning is on (app_packages.py); no person in it

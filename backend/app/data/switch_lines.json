@@ -4546,6 +4546,7 @@
   "invitePoints": {"name": "Invite points", "line": "Points for friends who really joined; used for an ad credit or a Party extra that staff give. Never cash.", "ready": false},
   "madeWithFooter": {"name": "Made with LoopVib on bills", "line": "A small LoopVib line and link at the foot of bills a business shares.", "ready": false},
   "affiliateUpiDirect": {"name": "Promote link paid by UPI", "line": "The seller pays the creator's share straight from their own UPI app. LoopVib holds no money.", "ready": false},
+  "glowWeb": {"name": "Glow videos on the website", "line": "A public page of Glow videos and photos. Only creators who chose to be found by search engines.", "ready": false},
   "madeInDharmapuri": {"name": "Made in Dharmapuri", "line": "A monthly local-business story on the website, chosen by staff.", "ready": false},
   "tripStory": {"name": "Trip story", "line": "Shared live location turns into a map story after arrival. Next phase.", "ready": false},
   "villageListing": {"name": "Small shops on the map", "line": "Small shops listed free on the map. Next phase.", "ready": false},

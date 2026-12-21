@@ -246,6 +246,7 @@ META["shopShipping"] = ("money", "vibeloop4", "normal", ["bizCatalog"])      # o
 META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
+META["glowWeb"] = ("reach", "vibeloop9", "normal", [])      # owner 21 Dec: Glow videos on the website, OFF
 META["madeInDharmapuri"] = ("reach", "vibeloop9", "normal", ["campaignMirror"])      # idea 12: monthly "Made in Dharmapuri" story slot, OFF
 META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decisions #32: web campaigns on the public site, OFF
 META["makeSend"] = ("reach", "vibeloop3", "normal", [])      # make and send: one form for staff, OFF
