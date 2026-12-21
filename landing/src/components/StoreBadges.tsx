@@ -3,8 +3,10 @@ import { useSiteLook, type SiteLook } from '../lib/siteLook';
 
 /** Where to get the app. A store is linked only once staff saved its address (admin Websites → App store links); until then the
  *  site says so plainly and never links to a page that does not exist. */
+/** LoopVib's own Google Play page (owner 21 Dec): shown until staff save another address. */
+export const LOOPVIB_PLAY = 'https://play.google.com/store/apps/details?id=app.vibeloop.mobile';
 export function storeState(look: SiteLook | null): { play: string; appStore: string; any: boolean } {
-  const play = look?.stores?.play ?? '', appStore = look?.stores?.appStore ?? '';
+  const play = look?.stores?.play || LOOPVIB_PLAY, appStore = look?.stores?.appStore ?? '';
   return { play, appStore, any: !!(play || appStore) };
 }
 

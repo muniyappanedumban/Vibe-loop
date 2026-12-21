@@ -6,7 +6,7 @@ import { ArrowLink, CtaBand, CtaLink, Faq, tileStyle } from '../components/ui';
 import { AppPhone } from '../components/ThemedTour';
 import { ShortAnswer } from '../components/Answers';
 import { MapGraphic } from '../components/MapGraphic';
-import { StoreBadges } from '../components/StoreBadges';
+import { StoreBadges, storeState } from '../components/StoreBadges';
 import { LearnRouteSection } from '../components/LearnRouteSection';
 import { WebPromo } from '../components/WebPromo';
 import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features';
@@ -61,6 +61,7 @@ export default function Home() {
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
+              <a className="btn btn--ghost-night" href={storeState(look).play} rel="noopener" target="_blank">Get it on Google Play</a>
             </div>
           </div>
           <div>
