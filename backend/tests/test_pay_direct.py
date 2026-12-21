@@ -75,3 +75,23 @@ def test_an_unpaid_payment_can_be_cancelled_and_never_paid_after(client, admin, 
     p = _order("pd4")["orderId"]
     assert client.post(f"/admin/money/orders/{p}/void", headers=riya, json={"why": "test"}).status_code in (401, 403)
     assert ok(client.post(f"/admin/money/orders/{p}/void", headers=admin, json={"why": "buyer asked"}))["status"] == "voided"
+
+def test_the_bank_statement_shows_which_utr_came(client, admin, riya, on):
+    import datetime as dt
+    ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", **R}))
+    oid = _order("pd5", 250)["orderId"]; ok(client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "555566667777"}))
+    day = dt.date.today().isoformat()
+    r = ok(client.post("/admin/money/bank-check", headers=admin, json={"rows": [{"date": day, "amount": 250, "text": "UPI/555566667777/riya"}, {"date": day, "amount": 251, "text": "UPI/555566667777"}]}))
+    assert r["utrSeen"] == [{"orderId": oid, "utr": "555566667777", "amount": 250}]
+    with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # shown only: finance still marks it
+    now = M.now_ms(); assert "555566667777" in client.get(f"/admin/money/files/utr-checks?from={now - 86_400_000}&to={now + 1000}", headers=admin).text
+
+def test_gstr3b_adds_sales_and_takes_off_credit_notes(client, admin):
+    from app.gst import TaxSnapshot as T
+    with SessionLocal() as db:
+        db.add_all([T(source="subscription", ref="t3b:1", gross=11800, taxable=10000, rate_bps=1800, cgst=900, sgst=900, igst=0, place_of_supply="33", test_mode=False),
+                    T(source="subscription", ref="t3b:2", gross=1180, taxable=1000, rate_bps=1800, cgst=0, sgst=0, igst=180, place_of_supply="29", test_mode=False),
+                    T(source="refund", ref="t3b:3", gross=-1180, taxable=-1000, rate_bps=1800, cgst=-90, sgst=-90, igst=0, place_of_supply="33", test_mode=False),
+                    T(source="subscription", ref="t3b:4", gross=999, taxable=999, rate_bps=1800, cgst=1, sgst=1, igst=0, place_of_supply="33", test_mode=True)]); db.commit()
+    now = M.now_ms(); rows = client.get(f"/admin/money/files/gstr3b?from={now - 60_000}&to={now + 60_000}", headers=admin).text.strip().splitlines()
+    assert "3.1(a) outward taxable,18,,,100.00,1.80,8.10,8.10" in rows and "\"3.2 to unregistered, other state\",18,29,,10.00,1.80,0.00,0.00" in rows      # test sales left out
