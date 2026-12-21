@@ -101,6 +101,7 @@ def without_off(req: Request, base: str, markup: str, whole: bool = False) -> st
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 me_router = APIRouter()
 me_router.include_router(SS.router)   # /admin/site/*
+MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="lvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient></defs><g transform="translate(32 32) scale(0.95) translate(-35 -30)"><g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" fill="none" stroke="url(#lvg)" stroke-width="6.5"/></g><path d="M46 12q6 2 8 8M49 4q10 3 13 13" fill="none" stroke="url(#lvg)" stroke-opacity=".72" stroke-width="4.5" stroke-linecap="round"/></g></svg>'      # the LoopVib mark (brand/loopvib-mark.svg), the same as the website and the app
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("LoopVib is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
@@ -217,7 +218,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>{f'<p class="muted" role="note" style="text-align:center;margin:0;padding:10px">{words}</p>' if words else ""}"""
     watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
-    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">loop<b>vib</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
+    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none">{MARK}<span style="font-weight:800;font-size:20px;letter-spacing:-.03em">Loop<b style="color:#7C5CFF">Vib</b></span></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
 <a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}{more("header")}</nav>
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search LoopVib"></form></header><main>"""
     foot = f"""</main><footer><div><b>LoopVib</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a>{"".join(f' · <a href="{E(c["base"])}/legal/{k}">{n}</a>' for k, n in (("privacy", "Privacy"), ("terms", "Terms")) if k in legal_live())}{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""
