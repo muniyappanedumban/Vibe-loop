@@ -1,3 +1,4 @@
+import { StarterPart } from './NextShop';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 // The store's products: the list, one product, and adding many (photos, one sentence, a list, one by one). The same form for all of them.
 import { BestBeforeEdit } from './Gap20';
@@ -31,15 +32,17 @@ async function asksFor(kinds: (string | null)[]): Promise<Record<string, Ask[]>>
 export function ShopStoreProducts({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), { store } = useStore(id); const [tab, setTab] = useState(''), [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Item[]>([]), [next, setNext] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]); const l = useLoad(id ? () => keep.products(id, tab, ask) : null, [id, tab, ask]); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]); useEffect(() => navigation.addListener?.('focus', l.load), [l.load]);
+  const { toast, show } = useToast();
   const items = [...(l.v?.items ?? []), ...more]; const manyOn = useSwitch('shopManyPictures'), adOn = useSwitch('adPictures'), pictures = manyOn && adOn;
-  return <Frame id={id} page="ShopStoreProducts" store={store} title={$t(K + 'products', 'Products')} right={<Btn small icon="plus" title={$t(K + 'add', 'Add')} onPress={() => navigation.navigate('ShopStoreAdd', { id })} />}>
+  return <><Frame id={id} page="ShopStoreProducts" store={store} title={$t(K + 'products', 'Products')} right={<Btn small icon="plus" title={$t(K + 'add', 'Add')} onPress={() => navigation.navigate('ShopStoreAdd', { id })} />}>
     <Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /><View style={[wrap, { marginVertical: S.md }]}>{(['', 'live', 'waiting', 'draft', 'hidden', 'refused'] as const).map(s => <Chip key={s || 'all'} label={s ? IW(s) : $t(K + 'all', 'All')} active={tab === s} onPress={() => setTab(s)} />)}</View>
+    <StarterPart id={id} show={show} onAdded={l.load} />
     {pictures && items.length ? <View style={{ alignItems: 'flex-start', marginBottom: S.md }}><Chip icon="image" label={$t('app.shop.many.title', 'Pictures for many products')} onPress={() => goTo(navigation, 'ShopStoreManyPictures', { id })} /></View> : null}
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? (tab || ask ? $t(K + 'no_match', 'Nothing here.') : $t(K + 'no_products', 'No products yet. Add one, or many at once from photos.')) : null} />
     {items.map(p => <Card key={p.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopStoreProduct', { id, product: p.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={p.pictures[0]} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{p.name}</Text>
       <Text style={T.small}>{[p.price != null ? inr(p.price) : $t(K + 'no_price', 'No price'), p.variants.filter(v => v.active).length ? $t(K + 'n_sizes', '{n} sizes').replace('{n}', String(p.variants.filter(v => v.active).length)) : p.stock != null ? $t(K + 'left', '{n} left').replace('{n}', String(p.stock)) : ''].filter(Boolean).join(', ')}</Text>{p.reason ? <Text style={[T.small, { color: C.danger }]}>{p.reason}</Text> : null}</View><Tag label={IW(p.state)} /></View></Card>)}
     {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.products(id, tab, ask, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}
-  </Frame>;
+  </Frame>{toast}</>;
 }
 
 /** Reads a barcode with the camera. Nothing is kept of the picture. */

@@ -1,4 +1,5 @@
 // One store, every day: today, its orders, one order (server: routes_shop_store.py, /today in shop_store_tools.py).
+import { CounterInbox } from './NextShop';
 import React, { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
@@ -54,8 +55,9 @@ export function ShopStoreOrders({ navigation, route }: any) {
   useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]); useEffect(() => { if (route?.params?.state != null) setTab(route.params.state); }, [route?.params?.state]);
   const l = useLoad(id ? () => keep.orders(id, tab, ask) : null, [id, tab, ask]); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]);
   useEffect(() => { const t = setInterval(l.load, 30000); const f = navigation.addListener?.('focus', l.load); return () => { clearInterval(t); f?.(); }; }, [l.load]);
-  const items = [...(l.v?.items ?? []), ...more], c = l.v?.counts ?? {};
-  return <Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'orders', 'Orders')}>
+  const items = [...(l.v?.items ?? []), ...more], c = l.v?.counts ?? {}; const { toast, show } = useToast();
+  return <><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'orders', 'Orders')}>
+    <CounterInbox id={id} navigation={navigation} show={show} />
     <Field label={$t(K + 'find_order', 'Find an order')} value={q} onChangeText={setQ} placeholder={$t(K + 'find_order_ph', 'Number or product')} />
     <View style={[wrap, { marginVertical: S.md }]}>{TABS.filter(t => !t || t === 'problem' || c[t] || t === tab || ['placed', 'accepted', 'packed'].includes(t)).map(t => <Chip key={t || 'all'} label={(t === '' ? $t(K + 'all', 'All') : t === 'problem' ? $t(K + 'problems', 'Problems') : PW(t)) + (t && c[t] ? ` ${c[t]}` : '')} active={tab === t} onPress={() => setTab(t)} />)}</View>
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? $t(K + 'no_orders', 'No orders here.') : null} />
@@ -63,7 +65,7 @@ export function ShopStoreOrders({ navigation, route }: any) {
       <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{what(o)}</Text><Text style={T.small} numberOfLines={1}>{[o.number, SERVICE(o.service)[0], o.laterAt ? when(o.laterAt) : when(o.at)].join(' · ')}</Text>{m != null ? <Text style={[T.small, { color: m < 2 ? C.danger : C.violet, fontWeight: '700' }]}>{m ? $t(K + 'answer_in', 'Answer within {n} min').replace('{n}', String(m)) : $t(K + 'time_over', 'The time to answer is over')}</Text> : null}</View>
       <View style={{ alignItems: 'flex-end', gap: 4 }}><Text style={[T.body, { fontWeight: '700' }]}>{inr(o.total)}</Text><Tag label={PW(o.state)} /></View></View></Card>; })}
     {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.orders(id, tab, ask, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}
-  </Frame>;
+  </Frame>{toast}</>;
 }
 
 export function ShopStoreOrder({ navigation, route }: any) {

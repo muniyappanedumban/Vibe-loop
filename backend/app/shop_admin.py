@@ -78,6 +78,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopSuppliers": ("Suppliers and stock orders", "A store keeps its suppliers, orders stock from them and counts what came in.", "Who sells"),
     "kiranaCatalogue": ("Starter list for small shops", "A small shop ticks items from the admin's list and adds its own prices.", "Who sells"),
     "groupBuy": ("Group buy", "Neighbours gather for one product until the store's count is reached; each then buys in their own order.", "Ways to buy"),
+    "shopCounter": ("Shop counter in Hush", "A customer opens a chat with a store; the store sends a bill of its own products to put in the cart.", "Ways to buy"),
+    "multiStop": ("One trip, many stops", "A Lift driver's own trip that takes parcels sees shop deliveries on its way.", "Delivery"),
     "homeTrust": ("Helper record", "Customers see a helper's finished visits and real stars before booking.", "Who sells"),
     "shopHero": ("Trusted nearby", "A badge for helpers with the admin's lowest finished visits and stars.", "Who sells"),
     "shopReturnPickup": ("Return pickup and restock", "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine.", "Ways to buy"),
