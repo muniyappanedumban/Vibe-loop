@@ -5088,18 +5088,6 @@
     "name": "Day times",
     "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
   },
-  "petPlaydates": {
-    "name": "Pet playdates",
-    "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."
-  },
-  "petAdoption": {
-    "name": "Pet adoption board",
-    "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."
-  },
-  "petDiet": {
-    "name": "Pet food amounts",
-    "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."
-  },
   "captionLangs": {
     "name": "Captions in more languages",
     "line": "Authors add the caption in more languages; each viewer sees their own language."
@@ -5425,16 +5413,8 @@
     "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.",
     "ready": false
   },
-  "teenQuiet": {
-    "name": "Teen quiet hours",
-    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
-    "ready": false
-  },
-  "trustedContacts": {
-    "name": "Trusted contacts",
-    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
-    "ready": false
-  },
+  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
+  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
@@ -5799,12 +5779,37 @@
     "line": "A QR code that opens the Google Play page, drawn on the page",
     "ready": false
   },
-  "versionPairs": {
-    "name": "Version pairs",
-    "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."
+  "linkCardStyle": {
+    "name": "Link card look",
+    "line": "Big, small or text-only link cards, chosen by each person",
+    "ready": false
   },
-  "rajiScript": {
-    "name": "RAJI writes my script",
-    "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."
-  }
+  "readLater": {
+    "name": "Read later",
+    "line": "Keep links to read later",
+    "ready": false
+  },
+  "shortLinks": {
+    "name": "Short links",
+    "line": "A person's own short link that opens after the safety check",
+    "ready": false
+  },
+  "linkStats": {
+    "name": "Short link opens",
+    "line": "How often each short link was opened, per day; nothing about who opened it",
+    "ready": false
+  },
+  "deadLinks": {
+    "name": "Dead-link notice",
+    "line": "Shows a person which of their own posts link to a page that is gone",
+    "ready": false
+  },
+  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
+  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
+  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
+  "petPlaydates": {"name": "Pet playdates", "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."},
+  "petAdoption": {"name": "Pet adoption board", "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."},
+  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
+  "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
+  "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."}
 }

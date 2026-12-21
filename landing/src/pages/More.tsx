@@ -89,3 +89,13 @@ export function Partners() {
     <p><CtaLink to="/contact?topic=partners" id="partners_contact">Send us a message</CtaLink></p>
   </Page>;
 }
+
+/** landingStories (OFF, owner 22 Dec): real creator stories staff typed in (texts "stories": "Name | story" per line). Empty = not found. */
+export function Stories() {
+  const look = useSiteLook();
+  const rows = (look?.texts?.stories || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(([n, t]) => n && t);
+  if (!on(look, 'landingStories') || !rows.length) return <NotFound />;
+  return <Page label="Stories" title="Creators on LoopVib" lead="In their own words.">
+    {rows.map(([n, t], i) => <blockquote key={i}><p>{t}</p><footer>{n}</footer></blockquote>)}
+  </Page>;
+}
