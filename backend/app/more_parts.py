@@ -30,7 +30,7 @@ Home      homeDays    a customer marks the days a regular helper came           
           homeChecklist tasks for one visit; the helper ticks them                            GET|PUT /home/bookings/{bid}/checklist · POST …/checklist/{i}
           homeCard    a helper's ID card made from what LoopVib already checked               GET /home/helpers/{sid}/card
           homeGifts   a customer's own note of festival gifts given (no money moves)          GET|POST /home/helpers/{sid}/gifts
-          homeCareLog a visit diary the helper writes for the family                          GET|POST /home/bookings/{bid}/log
+          homeCareLog a visit diary the helper writes for the family                          GET /home/bookings/{bid}/diary · POST …/diary/new
 """
 import copy
 import re
@@ -491,7 +491,10 @@ def needs_add(sid: str, b: NeedsIn, u: M.User = Depends(WRITE), db: Session = De
     if _side(db, u, s) != "helper" or not bk or bk.store_id != s.id or not bk.user_id: raise HTTPException(404, "Not found")
     b.customer = bk.user_id
     def f(v):
-        have = v.setdefault("items", []); have += [i.strip()[:60] for i in b.items if i.strip() and i.strip() not in have]; del have[:-60]
+        have = v.setdefault("items", [])
+        for i in (x.strip()[:60] for x in b.items):
+            if i and i.lower() not in {h.lower() for h in have}: have.append(i)      # "Rice" twice, or "rice" after "Rice", is one line
+        del have[:-60]
     _put(db, "home_needs", f"{s.id}:{b.customer}", f); F.tell(db, b.customer, s.name, "Groceries asked for the kitchen", s.id, "HomeHelper"); db.commit(); return {"ok": True}
 @router.post("/home/helpers/{sid}/needs/approve")
 def needs_approve(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -569,11 +572,11 @@ def gift_add(sid: str, b: GiftIn, u: M.User = Depends(WRITE), db: Session = Depe
     _put(db, "home_gifts", f"{s.id}:{u.id}", f); db.commit(); return {"ok": True}
 
 class LogIn(BaseModel): text: str = Field(min_length=2, max_length=400)
-@router.get("/home/bookings/{bid}/log")
+@router.get("/home/bookings/{bid}/diary")
 def care_log(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     b, s, side = _bk(db, u, bid, "homeCareLog"); it = _val(db, "home_carelog", b.id).get("items", [])
     return {"items": it, "side": side, "raji": f"{len(it)} notes. Latest: {it[-1]['text'][:80]}" if it else None}
-@router.post("/home/bookings/{bid}/log")
+@router.post("/home/bookings/{bid}/diary/new")      # /{bid}/{word} is home_services' steps
 def care_add(bid: str, b: LogIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     bk, s, side = _bk(db, u, bid, "homeCareLog")
     if side != "helper": raise HTTPException(404, "Not found")
