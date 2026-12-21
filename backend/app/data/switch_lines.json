@@ -5088,6 +5088,30 @@
     "name": "Day times",
     "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
   },
+  "petPlaydates": {
+    "name": "Pet playdates",
+    "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."
+  },
+  "petAdoption": {
+    "name": "Pet adoption board",
+    "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."
+  },
+  "petDiet": {
+    "name": "Pet food amounts",
+    "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."
+  },
+  "rajiFamily": {
+    "name": "RAJI family list",
+    "line": "One shared family list; each member accepts and gets add or view. Off as shipped."
+  },
+  "rajiFormFill": {
+    "name": "Form filler",
+    "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."
+  },
+  "meaningSearch": {
+    "name": "Search by meaning",
+    "line": "Glow post results ordered by what the words mean, using a free model on our own server. Off as shipped."
+  },
   "captionLangs": {
     "name": "Captions in more languages",
     "line": "Authors add the caption in more languages; each viewer sees their own language."
@@ -5413,8 +5437,16 @@
     "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.",
     "ready": false
   },
-  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
-  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
+  "teenQuiet": {
+    "name": "Teen quiet hours",
+    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
+    "ready": false
+  },
+  "trustedContacts": {
+    "name": "Trusted contacts",
+    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
+    "ready": false
+  },
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
@@ -5804,36 +5836,132 @@
     "line": "Shows a person which of their own posts link to a page that is gone",
     "ready": false
   },
-  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
-  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
-  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
-  "mapCrowds": {"name": "VibeMap: festival crowds", "line": "People mark a place as crowded now; the mark goes after 6 hours", "ready": false},
-  "mapHours": {"name": "VibeMap: temple and market hours", "line": "People add opening hours for temples and markets; others confirm or deny", "ready": false},
-  "mapOfflineSize": {"name": "VibeMap: offline size", "line": "Choose Small, Medium or Full detail before saving a city for offline use", "ready": false},
-  "mapFlyThrough": {"name": "VibeMap: fly around in 3D", "line": "A slow circle round the 3D city; any touch stops it", "ready": false},
-  "photo360": {"name": "360 photos", "line": "Wide panorama photos open as a look-around view", "ready": false},
-  "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
-  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false},
-  "rjiLinkCheck": {"name": "RAJI: link safety check", "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent", "ready": false},
-  "videoFonts": {"name": "Videos fonts", "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."},
-  "petPlaydates": {"name": "Pet playdates", "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."},
-  "petAdoption": {"name": "Pet adoption board", "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."},
-  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
-  "rajiFamily": {"name": "RAJI family list", "line": "One shared family list; each member accepts and gets add or view. Off as shipped."},
-  "rajiFormFill": {"name": "Form filler", "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."},
-  "bizMorning": {"name": "Shop: morning card", "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."},
-  "bizGstMonth": {"name": "Shop: GST month helper", "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."},
-  "bizKhataNudge": {"name": "Shop: credit reminder", "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."},
-  "bizClosing": {"name": "Shop: closing summary", "line": "The day's sales by pay way and the cash written, with any difference."},
-  "proofKeeper": {"name": "Proof on reports", "line": "People add up to 5 of their own screenshots to their report for the safety team.", "ready": false},
-  "safeWord": {"name": "Safe word", "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.", "ready": false},
-  "fakeSignals": {"name": "Fake-account facts", "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.", "ready": false},
-  "streetOfDay": {"name": "Street of the day", "line": "The most-seen public post near you from the last day.", "ready": false},
-  "thenNow": {"name": "Then and now", "line": "Your oldest and newest post at the same spot, side by side.", "ready": false},
-  "photoWalk": {"name": "Photo walk", "line": "Public photo posts nearby, put in walking order.", "ready": false},
-  "draftSync": {"name": "Drafts on two phones", "line": "Unfinished posts are kept so another phone can carry on; at most 10.", "ready": false},
-  "localHero": {"name": "Local hero", "line": "Thank a person who helps your neighbourhood, once a month each.", "ready": false},
-  "kindFirst": {"name": "Kind comments first", "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.", "ready": false},
-  "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
-  "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."}
+  "landingCounter": {
+    "name": "Website: people count",
+    "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000",
+    "ready": false
+  },
+  "landingLanguages": {
+    "name": "Website: language picker",
+    "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed",
+    "ready": false
+  },
+  "landingStories": {
+    "name": "Website: creator stories",
+    "line": "A page of real creator stories that staff type in; hidden while empty",
+    "ready": false
+  },
+  "mapCrowds": {
+    "name": "VibeMap: festival crowds",
+    "line": "People mark a place as crowded now; the mark goes after 6 hours",
+    "ready": false
+  },
+  "mapHours": {
+    "name": "VibeMap: temple and market hours",
+    "line": "People add opening hours for temples and markets; others confirm or deny",
+    "ready": false
+  },
+  "mapOfflineSize": {
+    "name": "VibeMap: offline size",
+    "line": "Choose Small, Medium or Full detail before saving a city for offline use",
+    "ready": false
+  },
+  "mapFlyThrough": {
+    "name": "VibeMap: fly around in 3D",
+    "line": "A slow circle round the 3D city; any touch stops it",
+    "ready": false
+  },
+  "photo360": {
+    "name": "360 photos",
+    "line": "Wide panorama photos open as a look-around view",
+    "ready": false
+  },
+  "speedAlert": {
+    "name": "VibeMap: speed alert",
+    "line": "The phone buzzes above the speed the person picked; the speed is never sent",
+    "ready": false
+  },
+  "linkShopPrice": {
+    "name": "Shop price on links",
+    "line": "A link to a LoopVib Shop product shows its name and price on the card",
+    "ready": false
+  },
+  "rjiLinkCheck": {
+    "name": "RAJI: link safety check",
+    "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent",
+    "ready": false
+  },
+  "videoFonts": {
+    "name": "Videos fonts",
+    "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."
+  },
+  "bizMorning": {
+    "name": "Shop: morning card",
+    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
+  },
+  "bizGstMonth": {
+    "name": "Shop: GST month helper",
+    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
+  },
+  "bizKhataNudge": {
+    "name": "Shop: credit reminder",
+    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
+  },
+  "bizClosing": {
+    "name": "Shop: closing summary",
+    "line": "The day's sales by pay way and the cash written, with any difference."
+  },
+  "proofKeeper": {
+    "name": "Proof on reports",
+    "line": "People add up to 5 of their own screenshots to their report for the safety team.",
+    "ready": false
+  },
+  "safeWord": {
+    "name": "Safe word",
+    "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.",
+    "ready": false
+  },
+  "fakeSignals": {
+    "name": "Fake-account facts",
+    "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.",
+    "ready": false
+  },
+  "streetOfDay": {
+    "name": "Street of the day",
+    "line": "The most-seen public post near you from the last day.",
+    "ready": false
+  },
+  "thenNow": {
+    "name": "Then and now",
+    "line": "Your oldest and newest post at the same spot, side by side.",
+    "ready": false
+  },
+  "photoWalk": {
+    "name": "Photo walk",
+    "line": "Public photo posts nearby, put in walking order.",
+    "ready": false
+  },
+  "draftSync": {
+    "name": "Drafts on two phones",
+    "line": "Unfinished posts are kept so another phone can carry on; at most 10.",
+    "ready": false
+  },
+  "localHero": {
+    "name": "Local hero",
+    "line": "Thank a person who helps your neighbourhood, once a month each.",
+    "ready": false
+  },
+  "kindFirst": {
+    "name": "Kind comments first",
+    "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.",
+    "ready": false
+  },
+  "versionPairs": {
+    "name": "Version pairs",
+    "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."
+  },
+  "rajiScript": {
+    "name": "RAJI writes my script",
+    "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."
+  }
 }
