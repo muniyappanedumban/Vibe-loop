@@ -396,3 +396,28 @@ def admin_put(b: CfgIn, a: M.User = Depends(perm("marketing.write")), db: Sessio
     if any(v < 0 for v in [*b.caps.values(), *b.fees.values()]) or any(v > 10_000 for v in b.fees.values()): raise HTTPException(400, "Caps 0 or more; fees 0 to 10000 basis points")
     kv_put(db, NS, "cfg", {"matrix": {k: v.model_dump() for k, v in b.matrix.items()}, "caps": b.caps, "fees": b.fees, "by": a.handle, "at": M.now_ms()})
     audit(db, a.handle, "mk.cfg", b.reason[:200]); db.commit(); return admin_get(a, db)
+
+
+# ---------------------------------------------------------------- fees, test mode only (owner 22 Dec: "charges in test mode only, no real money")
+def fees_for(db: Session, c: A.Campaign, days: int = 30) -> dict:
+    """What the admin's fee per part would come to on this campaign's real spend. Shown as TEST: nothing is taken from any wallet."""
+    from .next_ads import own
+    fees = cfg(db)["fees"]; used = sorted(k for k in _uses(own(db, c.id)) if fees.get(k))
+    spent = int(db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.at >= M.now_ms() - days * DAY)) or 0) if used else 0
+    lines = [{"part": k, "bps": int(fees[k]), "paise": spent * int(fees[k]) // 10_000} for k in used]
+    return {"mode": "test", "charged": False, "days": days, "spentPaise": spent, "lines": lines, "totalPaise": sum(x["paise"] for x in lines),
+            "note": "Test only. No money is taken; the owner decides on real charges later."}
+
+
+@router.get("/business/campaigns/{cid}/fees")
+def campaign_fees(cid: str, days: int = Query(30, ge=1, le=365), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .next_ads import _mine
+    return fees_for(db, _mine(db, u, cid), days)
+
+
+@router.get("/admin/marketing/fees")
+def admin_fees(days: int = Query(30, ge=1, le=365), a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)):
+    if not cfg(db)["fees"]: return {"mode": "test", "items": [], "totalPaise": 0}
+    rows = [fees_for(db, c, days) | {"campaign": c.id, "name": c.name} for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("active", "paused"))).limit(500))]
+    rows = [r for r in rows if r["lines"]]
+    return {"mode": "test", "charged": False, "items": rows, "totalPaise": sum(r["totalPaise"] for r in rows)}

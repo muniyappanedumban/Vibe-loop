@@ -188,14 +188,16 @@ export function CampaignMarketing({ cid }: { cid: string }) {
   const [opt, setOpt] = useState<any>(null); const [ap, setAp] = useState<any>(null); const [fun, setFun] = useState<any>(null); const [fat, setFat] = useState<any>(null);
   const [land, setLand] = useState<any>(undefined); const [lift, setLift] = useState<any>(null); const [tgt, setTgt] = useState(''); const [url, setUrl] = useState(''); const [utm, setUtm] = useState<string | null>(null);
   const [lt, setLt] = useState({ title: '', body: '', formId: '' }); const [msg, setMsg] = useState<string | null>(null);
+  const [fee, setFee] = useState<any>(null);
   const load = () => { call<any>('GET', `${p}/optimise`).then(setOpt, () => setOpt(null)); call<any>('GET', `${p}/auto-places`).then(setAp, () => setAp(null)); call<any>('GET', `${p}/funnel`).then(setFun, () => setFun(null));
-    call<any>('GET', `${p}/fatigue`).then(setFat, () => setFat(null)); call<any>('GET', `${p}/lift`).then(setLift, () => setLift(null));
+    call<any>('GET', `${p}/fatigue`).then(setFat, () => setFat(null)); call<any>('GET', `${p}/lift`).then(setLift, () => setLift(null)); call<any>('GET', `${p}/fees`).then(x => setFee(x?.lines?.length ? x : null), () => setFee(null));
     call<any>('GET', `${p}/landing-page`).then(x => { setLand(x ?? null); if (x) setLt({ title: x.title, body: x.body, formId: x.formId ?? '' }); }, () => setLand(undefined)); };
   useEffect(load, [cid]);
   const run = (x: Promise<any>) => x.then(() => { setMsg($t(K + 'saved', 'Saved.')); load(); }, er => setMsg(said(er)));
   if (!opt && !ap && !fun && !fat && land === undefined && !lift) return null;
   const pct = (n: number | null) => (n == null ? '-' : `${n}%`);
   return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'mk', 'Results')}</Text>
+    {fee ? <Text style={T.small}>{$t(K + 'fee_test', 'Fees for these extras (test only, nothing is charged): {n}').replace('{n}', rs(fee.totalPaise))}</Text> : null}
     {opt ? <><Text style={T.small}>{$t(K + 'cpr', 'Cost per result ({what}): {n}').replace('{what}', opt.resultIs).replace('{n}', opt.costPerResult != null ? rs(opt.costPerResult) : '-')} · {$t(K + 'target', 'target')} {opt.target ? rs(opt.target) : '-'}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'target_in', 'Target cost per result, rupees')} keyboardType="decimal-pad" value={tgt} onChangeText={setTgt} /></View>
         <Btn small kind="ghost" title={$t(K + 'apply', 'Apply')} disabled={!(Number(tgt) >= 1)} onPress={() => run(call('POST', `${p}/optimise/set`, { targetPaise: Math.round(Number(tgt) * 100), apply: true }))} /></View>

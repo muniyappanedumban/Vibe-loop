@@ -34,3 +34,6 @@ def test_marketing_plus(client, admin, riya):
     r = client.put("/admin/marketing", headers=admin, json={"matrix": {"mkMetrics": {"plans": ["gold"]}}, "reason": "test"}); assert r.status_code == 200
     assert client.get("/business/ads/metrics", headers=riya).status_code == 404            # riya is not on the gold plan
     assert client.put("/admin/marketing", headers=admin, json={"matrix": {"nope": {}}, "reason": "test"}).status_code == 400
+    assert client.put("/admin/marketing", headers=admin, json={"fees": {"mkAttribution": 500}, "reason": "test"}).status_code == 200
+    f = client.get("/business/campaigns/na_c/fees", headers=riya).json(); assert f["mode"] == "test" and f["charged"] is False
+    assert client.get("/admin/marketing/fees", headers=admin).json()["charged"] is False
