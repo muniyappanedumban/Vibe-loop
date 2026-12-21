@@ -4522,7 +4522,6 @@
   "examMode": {"name": "Exam season mode", "line": "A quieter feed and study groups in exam weeks. Next phase.", "ready": false},
   "familyCircle": {"name": "Family circle", "line": "Family check-ins, pets and location in one private space. Next phase.", "ready": false},
   "farmerMap": {"name": "Farm produce map", "line": "Local produce sellers near you. Next phase.", "ready": false},
-  "featurePlayground": {"name": "Try a switch on yourself", "line": "Staff try a switch on their own account first. Next phase.", "ready": false},
   "festivalBooster": {"name": "Festival ad booster", "line": "Ads timed to each state festival. Next phase.", "ready": false},
   "festivalCalendar": {"name": "Festival calendar", "line": "Festival looks per state, like Pongal and Onam. Next phase.", "ready": false},
   "footfallAds": {"name": "Visits after an ad", "line": "Anonymous visit counts after an ad, with consent. Next phase.", "ready": false},
