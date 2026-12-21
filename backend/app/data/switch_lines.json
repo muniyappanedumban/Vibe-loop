@@ -1519,18 +1519,6 @@
     "name": "Idea board",
     "line": "People can suggest features and vote on them, and staff reply with what will happen to each idea."
   },
-  "videoLooks": {
-    "name": "Videos page looks",
-    "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
-  },
-  "shopHygiene": {
-    "name": "Kitchen hygiene checks",
-    "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
-  },
-  "trendsLocal": {
-    "name": "Local trends",
-    "line": "Trends for a district, a city or a language, not only the state."
-  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
@@ -2227,11 +2215,6 @@
     "name": "RAJI document summary",
     "line": "People can paste a document's text and get a summary and its key lines from RAJI."
   },
-  "studioCharts": {"name": "Charts in videos", "line": "Creators add a bar chart card to a video from their own numbers."},
-  "rajiSkills": {"name": "RAJI skills", "line": "Ready skills and the person's own: find on LoopVib, write a draft, plan, remind."},
-  "rajiSkillMaker": {"name": "RAJI skill maker", "line": "RAJI turns one sentence into a skill the person can check and save."},
-  "rajiCrew": {"name": "RAJI crew", "line": "Research, sales, writing and planner helpers work on one goal in one thread."},
-  "rajiLoopResearch": {"name": "RAJI LoopVib research", "line": "Finds the best open stores and items on LoopVib by kind and town."},
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
@@ -3771,30 +3754,6 @@
     "name": "Return pickup and restock",
     "line": "After the store agrees to a return: how the product comes back, and back on the shelf when it is fine."
   },
-  "kiranaCatalogue": {
-    "name": "Starter list for small shops",
-    "line": "A small shop ticks items from the admin's list and adds its own prices."
-  },
-  "groupBuy": {
-    "name": "Group buy",
-    "line": "Neighbours gather for one product until the store's count is reached; each then buys in their own order."
-  },
-  "shopCounter": {
-    "name": "Shop counter in Hush",
-    "line": "A customer opens a chat with a store; the store sends a bill of its own products to put in the cart."
-  },
-  "multiStop": {
-    "name": "One trip, many stops",
-    "line": "A Lift driver's own trip that takes parcels sees shop deliveries on its way."
-  },
-  "homeTrust": {
-    "name": "Helper record",
-    "line": "Customers see a helper's finished visits and real stars before booking."
-  },
-  "shopHero": {
-    "name": "Trusted nearby",
-    "line": "A badge for helpers with the admin's lowest finished visits and stars."
-  },
   "moduleRules": {
     "name": "Rules and hours of each part",
     "line": "Rules, name, icon and open hours of each part, set by the admin in English, Tamil and Hindi; people open them by the Rules icon."
@@ -3974,10 +3933,6 @@
   "priceHistory": {
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
-  },
-  "leadPriceRules": {
-    "name": "Leads: price rules",
-    "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
   },
   "leadMore": {
     "name": "Leads: tags, tasks and undo",
@@ -4519,10 +4474,33 @@
   "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
   "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
   "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
-  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."}, "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."}, "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."}, "webAds": {"name": "Ads on the website", "line": "Public website pages show chosen campaigns and house ads, marked Sponsored, per slot; views and clicks counted, never charged."}, "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."}, "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
+  "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
   "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
   "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
   "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
+  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
+  "callAgenda": {"name": "Call agenda", "line": "Write up to three points before a call; both people see them during the call."},
+  "partyBreak": {"name": "Party break", "line": "The host calls a 5 or 10 minute break in a watch party; everyone sees when it ends."},
+  "videoLooks": {"name": "Videos page looks", "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."},
+  "shopHygiene": {"name": "Kitchen hygiene checks", "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."},
+  "trendsLocal": {"name": "Local trends", "line": "Trends for a district, a city or a language, not only the state."},
+  "studioCharts": {"name": "Charts in videos", "line": "Creators add a bar chart card to a video from their own numbers."},
+  "rajiSkills": {"name": "RAJI skills", "line": "Ready skills and the person's own: find on LoopVib, write a draft, plan, remind."},
+  "rajiSkillMaker": {"name": "RAJI skill maker", "line": "RAJI turns one sentence into a skill the person can check and save."},
+  "rajiCrew": {"name": "RAJI crew", "line": "Research, sales, writing and planner helpers work on one goal in one thread."},
+  "rajiLoopResearch": {"name": "RAJI LoopVib research", "line": "Finds the best open stores and items on LoopVib by kind and town."},
+  "kiranaCatalogue": {"name": "Corner shop catalogue", "line": "Corner shops list items in two minutes. Next phase.", "ready": false},
+  "groupBuy": {"name": "Group buy", "line": "Neighbours join one order. Money: needs payments on. Next phase.", "ready": false},
+  "shopCounter": {"name": "Shop counter in chat", "line": "Catalogue and bill in a chat the customer starts. Next phase.", "ready": false},
+  "multiStop": {"name": "One trip, many stops", "line": "A ride picks up a shop order on the way. Next phase.", "ready": false},
+  "homeTrust": {"name": "Helper record", "line": "Customers see a helper's finished visits and real stars before booking."},
+  "shopHero": {"name": "Trusted nearby", "line": "A badge for helpers with the admin's lowest finished visits and stars."},
+  "leadPriceRules": {"name": "Leads: price rules", "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."},
+  "sellerLeague": {"name": "Top sellers in your state", "line": "The state's open stores ranked by orders delivered in the last 7 days, beside the creators' league."},
+  "festivalSavings": {"name": "Festival savings goal", "line": "People track their own savings for a festival; the money stays in their bank and only they see it."},
+  "leadPlus": {"name": "Leads: team, welcome, quality", "line": "New leads go to the team in turn, consenting people get a Hush welcome, and lead downloads are limited and logged."},
+  "webAds": {"name": "Ads on the website", "line": "Public website pages show chosen campaigns and house ads, marked Sponsored, per slot; views and clicks counted, never charged."},
+  "districtAds": {"name": "Ads by district", "line": "A campaign may list districts and then shows only to people whose home district is one of them."},
   "abuseRadar": {"name": "Report map for staff", "line": "Reports and spam signals on one staff map, no private text. Next phase.", "ready": false},
   "adTips": {"name": "Ad tips from your numbers", "line": "Advice for a campaign from its own real counts only. Next phase.", "ready": false},
   "billReader": {"name": "Bill reader", "line": "A photo of a paper bill goes into transactions. Next phase.", "ready": false},
@@ -4539,19 +4517,15 @@
   "festivalBooster": {"name": "Festival ad booster", "line": "Ads timed to each state festival. Next phase.", "ready": false},
   "festivalCalendar": {"name": "Festival calendar", "line": "Festival looks per state, like Pongal and Onam. Next phase.", "ready": false},
   "footfallAds": {"name": "Visits after an ad", "line": "Anonymous visit counts after an ad, with consent. Next phase.", "ready": false},
-  "groupBuy": {"name": "Group buy", "line": "Neighbours join one order. Money: needs payments on. Next phase.", "ready": false},
   "healthBoard": {"name": "Health board", "line": "Real crash and slow-screen counts next to each switch. Next phase.", "ready": false},
   "inAppBrowser": {"name": "Open links inside the app", "line": "Links from posts and chats open in a sheet after the link check.", "ready": false},
-  "kiranaCatalogue": {"name": "Corner shop catalogue", "line": "Corner shops list items in two minutes. Next phase.", "ready": false},
   "mapMemories": {"name": "Your posts on a map", "line": "Your own posts shown as pins on your private trip map. Next phase.", "ready": false},
   "matchRooms": {"name": "Match watch rooms", "line": "Live match party rooms by state team. Next phase.", "ready": false},
   "monsoonAlerts": {"name": "Rain and road notes", "line": "Rain and road notes from real posts on the map. Next phase.", "ready": false},
   "motherTongue": {"name": "Mother tongue first", "line": "App, RAJI and captions start in the state language. Next phase.", "ready": false},
-  "multiStop": {"name": "One trip, many stops", "line": "A ride picks up a shop order on the way. Next phase.", "ready": false},
   "partyKaraoke": {"name": "Party sing-along", "line": "Sing along with state songs in a party. Next phase.", "ready": false},
   "postLinks": {"name": "Website on posts", "line": "Creators add a website to a photo, video or post; viewers see a link bar.", "ready": false},
   "regionalAdPacks": {"name": "Ad prices per state", "line": "Staff set ad prices for each state. Next phase.", "ready": false},
-  "shopCounter": {"name": "Shop counter in chat", "line": "Catalogue and bill in a chat the customer starts. Next phase.", "ready": false},
   "splitBill": {"name": "Split a bill", "line": "A group splits a bill and marks shares paid. Money: needs payments on. Next phase.", "ready": false},
   "stateLeague": {"name": "State creator league", "line": "Monthly top creators per state from real counts. Next phase.", "ready": false},
   "statePages": {"name": "State launch pages", "line": "One landing page per state. Next phase.", "ready": false},

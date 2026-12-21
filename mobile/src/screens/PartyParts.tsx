@@ -3,7 +3,7 @@ import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { call, useSession } from '../lib/api';
 import { onEvent, rtSend } from '../lib/realtime';
 import { block } from '../lib/blocked';
@@ -36,6 +36,20 @@ export function PartyHow({ pick, close }: { pick: (m: 'audio' | 'video') => void
   return <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'how', 'How you join')}</Text>
     <View style={[wrap, { marginTop: S.sm }]}><Btn small title={$t(K + 'voice', 'Voice')} icon="mic" onPress={() => pick('audio')} /><Btn small title={$t(K + 'video', 'Voice and video')} icon="users" onPress={() => pick('video')} /><Btn small kind="ghost" title={$t(K + 'watch_only', 'Watch only')} onPress={close} /></View>
     <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'how_note', 'The video gets quieter while you talk.')}</Text></Card>;
+}
+
+// vl6 preview idea 23 (partyBreak, OFF): the host calls a short break; everyone sees the time it ends.
+export function PartyBreak({ convId, state, host }: { convId: string; state: any; host?: boolean }) {
+  const on = useFeature('partyBreak'); const [, tick] = useState(0);
+  const left = Math.max(0, Math.ceil(((state?.breakUntil ?? 0) - Date.now()) / 60_000));
+  useEffect(() => { if (!left) return; const t = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(t); }, [left]);
+  if (!on) return null;
+  const go = (minutes: number) => call('POST', `/conv/${convId}/party/break`, { minutes }).catch(() => {});
+  return <View style={[wrap, { marginTop: S.sm, alignItems: 'center' }]}>
+    {left ? <Text style={T.small}>{$t('app.screens.PartyParts.break_left', 'Break: back in {n} min').replace('{n}', String(left))}</Text> : null}
+    {host ? (left ? <Btn small kind="ghost" title={$t('app.screens.PartyParts.break_end', 'End the break')} onPress={() => go(0)} />
+      : [5, 10].map(m => <Btn key={m} small kind="ghost" title={$t('app.screens.PartyParts.break_n', 'Break {n} min').replace('{n}', String(m))} onPress={() => go(m)} />)) : null}
+  </View>;
 }
 
 export function PartyPanel({ convId, state, me, hostTools, people, join, invite, show }: { convId: string; state: any; me: string | null; hostTools: boolean; people: PartyPerson[]; join: boolean; invite: boolean; show: Show }) {
@@ -79,6 +93,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
         {hostTools ? <ToggleRow label={$t(K + 'only_me', 'Only I control the video')} value={!state.open} onChange={v => send('control', { on: !v })} /> : null}
         <ToggleRow label={$t(K + 'mute_all', 'Mute everyone')} value={people.length > 1 && people.every(p => p.host || p.muted)} onChange={v => send('mute-all', { on: v })} />
         {join ? <ToggleRow label={$t(K + 'lock', 'Lock the party: nobody new can ask to join')} value={!!state.locked} onChange={v => send('lock', { on: v })} /> : null}
+        <PartyBreak convId={convId} state={state} host />
         <Text style={T.small}>{$t(K + 'mute_note', 'Muted people can watch, but not react or write here.')}</Text></View> : null}</Card>
     {invite ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'invite', 'Invite')}</Text>
       {(friends ?? []).filter(f => !here.has(f.id)).slice(0, 20).map(f => <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm }}><Avatar name={f.name} hue={f.hue} uri={f.avatar} size={32} /><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{f.name}</Text>
