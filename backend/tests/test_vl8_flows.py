@@ -44,6 +44,10 @@ def test_lift_parts_on_a_real_ride(lift, admin, monkeypatch):
     o = want(x)
     ok(x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u, json={"bag": "M", "pet": True})); assert see(x, o)["notes"] == {"bag": "M", "pet": True}
     assert x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u, json={"spot": "/media/nothing.jpg"}).status_code == 422
+    from tests.test_v6 import upload_png
+    mine, theirs = upload_png(x.c, x.u), upload_png(x.c, x.u2)
+    assert x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u, json={"spot": theirs}).status_code == 422      # somebody else's photo
+    assert ok(x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u, json={"spot": mine}))["notes"]["spot"] == mine and see(x, o)["notes"]["bag"] == "M"
     assert x.c.post(f"/lift/orders/{o['id']}/notes", headers=x.u2, json={"bag": "S"}).status_code == 404      # somebody else's lift
     yes(x, o); pick(x, o); pay(o); st = see(x, o)
     who = x.d if ok(x.c.get("/lift/work", headers=x.d))["running"] else x.d2
