@@ -1,10 +1,9 @@
-"""Glow ideas (owner 21 Dec "all ok", preview DKUGhKpF), each behind its own switch, all OFF, admin main + per-person:
+"""Glow ideas (owner 21 Dec "all ok", preview DKUGhKpF), each behind its own switch, all OFF, admin main + per-person; glowNearby opens the phone screen:
   streetOfDay  GET /glow/street-of-day?lat&lng     the most-seen public post of the last day within about 5 km
   thenNow      GET /me/then-now?lat&lng            MY oldest and newest post at this spot (about 1 km), side by side
   photoWalk    GET /glow/photo-walk?lat&lng        public photo posts within about 2 km, put in walking order (nearest next)
-  draftSync    GET/PUT/DELETE /me/glow-drafts       my unfinished posts kept on the server, so a second phone can carry on (at most 10)
   localHero    POST /users/{uid}/local-hero {note}  thank a person who helps the neighbourhood; once a month per pair; GET counts
-Only posts the asker may see are returned (viewable_posts). No outside service."""
+Drafts on a second phone already exist (features.drafts, Draftbox), so not repeated. Only posts the asker may see are returned (viewable_posts). No outside service."""
 import math, time
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -17,7 +16,7 @@ from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
 router = APIRouter(tags=["glow-more"])
-for _k in ("streetOfDay", "thenNow", "photoWalk", "draftSync", "localHero"):
+for _k in ("glowNearby", "streetOfDay", "thenNow", "photoWalk", "localHero"):
     _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "vibeloop3", "normal", [])
 DAY = 86_400_000
 
@@ -65,38 +64,6 @@ def photo_walk(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
         left.remove(p); out.append(p); here = (p.lat, p.lng)
     cards = _cards(db, u, out)
     return {"stops": [{"lat": c.get("lat"), "lng": c.get("lng"), "post": c} for c in cards]}
-
-
-class DraftIn(BaseModel):
-    id: str = Field(min_length=1, max_length=40); text: str = Field(default="", max_length=5000); canvas: dict = Field(default_factory=dict)
-
-
-def _drafts(db, u):
-    return db.get(M.KV, ("glow_drafts", u.id))
-
-
-@router.get("/me/glow-drafts")
-def drafts(db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "draftSync"); r = _drafts(db, u); return {"items": r.value.get("items", []) if r else []}
-
-
-@router.put("/me/glow-drafts")
-def save_draft(b: DraftIn, db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "draftSync")
-    import json
-    if len(json.dumps(b.canvas)) > 20_000: raise HTTPException(413, "Draft too large")
-    r = _drafts(db, u); items = [d for d in (r.value.get("items", []) if r else []) if d["id"] != b.id]
-    items = ([{"id": b.id, "text": b.text, "canvas": b.canvas, "at": int(time.time() * 1000)}] + items)[:10]
-    if r: r.value = {"items": items}
-    else: db.add(M.KV(ns="glow_drafts", key=u.id, value={"items": items}))
-    db.commit(); return {"items": items}
-
-
-@router.delete("/me/glow-drafts/{did}")
-def drop_draft(did: str, db: Session = Depends(get_db), u=Depends(current_user)):
-    _on(db, u, "draftSync"); r = _drafts(db, u)
-    if r: r.value = {"items": [d for d in r.value.get("items", []) if d["id"] != did]}; db.commit()
-    return {"ok": True}
 
 
 class HeroIn(BaseModel):

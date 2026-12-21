@@ -1,4 +1,39 @@
 {
+  "studioExtras": {
+    "name": "Studio extras",
+    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.",
+    "ready": false
+  },
+  "oldPhotoFix": {
+    "name": "Old photo fix",
+    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.",
+    "ready": false
+  },
+  "photoBlur": {
+    "name": "Background blur",
+    "line": "Keeps the subject sharp and softly blurs the rest of your photo.",
+    "ready": false
+  },
+  "colourCollage": {
+    "name": "Collage by colour",
+    "line": "Two to nine of your photos in one picture, ordered warm to cool.",
+    "ready": false
+  },
+  "brandKit": {
+    "name": "Brand kit",
+    "line": "Your colours, font and logo kept for the Studio.",
+    "ready": false
+  },
+  "postTemplate": {
+    "name": "Template from a post",
+    "line": "Use the layout of a post you can see, never its words or pictures.",
+    "ready": false
+  },
+  "glowNearby": {
+    "name": "Glow nearby",
+    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.",
+    "ready": false
+  },
   "chatLists": {
     "name": "Your own chat lists",
     "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."

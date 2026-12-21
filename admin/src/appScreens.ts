@@ -20,7 +20,7 @@ export const APP_SCREENS: string[] = [
   'ConfessionBox', 'Connections', 'Consents', 'Constellation', 'ContactNote', 'ContactSupport', 'ContentHub', 'Copilot', 'Copyright',
   'CopyrightReport', 'CountdownTogether', 'Create', 'CreateHub', 'CreateTown', 'CreatorBooks', 'CreatorGrowth', 'CreatorHub',
   'CreatorInsights', 'CreatorLearn', 'CreatorMap', 'CreatorMemory', 'CreatorMilestone', 'CreatorMilestones', 'CreatorPlan', 'CreatorPlanner',
-  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'TripStory', 'TrustedContacts', 'VouchAsk',
+  'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorRewards', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'TripStory', 'TrustedContacts', 'VouchAsk', 'GlowNearby', 'StudioExtras',
   'CuriousCorner', 'CuriousQuestion', 'DailyDigest', 'DailyDoodlePrompt', 'DailySpark', 'DataUse', 'DeactivateAccount', 'DecisionDice',
   'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices', 'DiscoveryReset', 'Downloads',
   'Drafts', 'DriveAlerts', 'DriverCard', 'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverWork', 'DropLabels', 'DropSeries',
