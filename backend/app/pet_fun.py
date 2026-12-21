@@ -180,3 +180,59 @@ def sitter(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     _need(db, u, "petSitterSheet"); p = PC._own(db, u, pid); care = _plan(db, u, pid).get("care") or []
     lines = [f"Care sheet for {p.name} ({p.species})"] + [f"- {c['title']}" + (f" (every {c['every']} days)" if c["every"] else "") for c in care]
     return {"text": "\n".join(lines + ["", "In an emergency call a vet first, then me."]), "items": len(care)}
+
+
+# ---- playdates, adoption, diet (owner's yes 21 Dec; each its own switch, OFF) ----
+for _k, _d in (("petPlaydates", []), ("petAdoption", []), ("petDiet", ["petFood"])):
+    BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop10", "normal", _d)
+OPEN = "petopen"   # KV <pid> = {playdate: {city, note, at}, adopt: {city, note, at}}; the owner opens and closes it; removed with the pet
+KINDS_OPEN = {"playdate": "petPlaydates", "adopt": "petAdoption"}
+
+class OpenIn(BaseModel): city: str = Field(min_length=2, max_length=40); note: str = Field("", max_length=200); on: bool = True
+
+@router.put("/pets/fun/{pid}/open/{kind}")
+def open_set(pid: str, kind: str, b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if kind not in KINDS_OPEN: raise HTTPException(404, "Not found")
+    p = PC._own(db, u, pid)
+    if b.on: _need(db, u, KINDS_OPEN[kind])      # closing is always allowed
+    row = kv_lock(db, OPEN, p.id); v = dict(row.value or {})
+    if b.on: v[kind] = {"city": b.city.strip().title(), "note": b.note.strip(), "at": M.now_ms(), "owner": u.id, "species": p.species}
+    else: v.pop(kind, None)
+    row.value = v; db.commit(); return {"open": {k: x for k, x in v.items() if k in KINDS_OPEN}}
+
+@router.get("/pets/fun/board/{kind}")
+def board(kind: str, city: str, species: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Pets whose owners opened them for a playdate or for adoption, in one city. Blocked people are left out both ways."""
+    if kind not in KINDS_OPEN: raise HTTPException(404, "Not found")
+    _need(db, u, KINDS_OPEN[kind])
+    from sqlalchemy import select
+    from .v2common import blocked_between
+    c = city.strip().title(); out = []
+    rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == OPEN, M.KV.value[kind]["city"].as_string() == c).limit(200)).all()
+    for pid, v in rows:
+        x = (v or {}).get(kind) or {}
+        if species and x.get("species") != species: continue
+        if x.get("owner") == u.id or blocked_between(db, u.id, x.get("owner")): continue
+        p = db.get(B12Pet, pid)
+        if p: out.append({"id": p.id, "name": p.name, "species": p.species, "photo": p.media_url, "note": x.get("note"), "at": x.get("at")})
+    return {"pets": sorted(out, key=lambda r: -(r["at"] or 0))[:100], "say": "Meet in a public place. LoopVib does not check pets or owners." if kind == "playdate" else "Meet the family first. LoopVib does not check pets or owners, and no money is asked here."}
+
+DIET_NOTE = "General amounts for a healthy adult pet. Puppies, kittens, old, pregnant or ill pets: ask a vet."
+@router.get("/pets/fun/{pid}/diet")
+def diet(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Daily food amount from the admin's table (species, weight band -> grams a day), shown only after a named vet checked it (pet_care's check)."""
+    _need(db, u, "petDiet"); p = PC._own(db, u, pid); chk = PC.checked(db)
+    if not chk: return {"ready": False, "say": "Food amounts open after a vet has checked them."}
+    ws = ((_plan(db, u, pid).get("weights")) or [])
+    kg = float(ws[-1]["kg"]) if ws and isinstance(ws[-1], dict) and ws[-1].get("kg") else None   # newest is last
+    table = [r for r in (cfg(db).get("diet") or []) if r.get("species") == p.species]
+    row = next((r for r in table if kg is not None and r["fromKg"] <= kg < r["toKg"]), None)
+    return {"ready": True, "kg": kg, "grams": row["grams"] if row else None, "meals": row.get("meals", 2) if row else None, "say": DIET_NOTE if row else "Add your pet's weight in the weight log to see an amount.", "checked": chk}
+
+class DietRow(BaseModel): species: str = Field(max_length=12); fromKg: float = Field(ge=0, le=200); toKg: float = Field(gt=0, le=200); grams: int = Field(gt=0, le=5000); meals: int = Field(2, ge=1, le=6)
+class DietIn(BaseModel): rows: list[DietRow] = Field(max_length=200)
+
+@router.put("/admin/pets/diet")
+def admin_diet(b: DietIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    row = kv_lock(db, "config", CFG); v = dict(row.value or {}); v["diet"] = [r.model_dump() for r in b.rows if r.toKg > r.fromKg]; row.value = v
+    audit(db, a.id, "pets.diet", f"{len(v['diet'])} rows"); db.commit(); return {"diet": v["diet"]}
