@@ -18297,5 +18297,9 @@
   "app.chat.NextParts.board": "Board",
   "app.chat.NextParts.board_title": "Draw together",
   "app.chat.NextParts.close": "Close",
-  "app.chat.screens.Chats.new_account": "New account: first message from this person"
+  "app.chat.screens.Chats.new_account": "New account: first message from this person",
+  "app.chat.NextParts.agenda_hint": "Up to 3 points, one per line",
+  "app.chat.NextParts.agenda_save": "Save points",
+  "app.chat.NextParts.agenda_edit": "Change points",
+  "app.chat.NextParts.agenda_add": "Add call points"
 }

@@ -26,5 +26,7 @@ IDEAS = [
     (55, None, "hush", "vibeloop6", "campus_buzz.py"), (56, "farmerMap", "map", "vibeloop6", ""), (57, "statePages", "landing", "vibeloop9", ""),
     (58, "districtInvites", "glow", "vibeloop6", ""), (59, "kiranaCatalogue", "shop", "vibeloop8", ""), (60, "partyKaraoke", "party", "vibeloop7", ""),
 ]
-NEW_KEYS = [k for _, k, *_ in IDEAS if k]
+# vl6 preview ideas (owner yes 21 Dec via vibeloop1, page DKUGhKpFVNdGVSPUrGXU3t): only the ones no module covers yet get a key.
+IDEAS_VL6 = [("b11", "callAgenda", "hush", "vibeloop6", "")]
+NEW_KEYS = [k for _, k, *_ in IDEAS + IDEAS_VL6 if k]
 MONEY = {"splitBill", "groupBuy", "creatorSplit"}   # also need the payments switch; nothing moves money until the owner says so
