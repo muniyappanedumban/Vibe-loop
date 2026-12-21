@@ -218,14 +218,14 @@ export function HelperOwnMore({ id, show }: { id: string; show: Show }) {
 /** One visit: the checklist, the care diary, groceries the cook asks for. */
 export function BookingMore({ id, store, helper, show }: { id: string; store: string; helper: boolean; show: Show }) {
   const on = { check: useSwitch('homeChecklist'), log: useSwitch('homeCareLog'), needs: useSwitch('homeNeeds') }; const u = `/home/bookings/${enc(id)}`;
-  const ck = useGet<{ items: { text: string; done: boolean }[]; raji?: string | null }>(on.check, `${u}/checklist`), lg = useGet<{ items: { text: string; at: number }[]; raji?: string | null }>(on.log, `${u}/log`);
+  const ck = useGet<{ items: { text: string; done: boolean }[]; raji?: string | null }>(on.check, `${u}/checklist`), lg = useGet<{ items: { text: string; at: number }[]; raji?: string | null }>(on.log, `${u}/diary`);
   const [tasks, setTasks] = useState(''); const [note, setNote] = useState(''); const [need, setNeed] = useState(''); const { busy, run } = useRun(show);
   if (!on.check && !on.log && !on.needs) return null;
   return <View>
     {ck.v ? <Card style={gap}><Head t={$t(K + 'checklist', 'Checklist')} />{ck.v.items.map((x, i) => <Row key={i} icon={x.done ? 'check' : 'plus'} title={x.text} onPress={helper ? () => run(async () => { await call('POST', `${u}/checklist/${i}`); ck.load(); }) : undefined} />)}<Raji t={ck.v.raji} />
       {!helper ? <><Field label={$t(K + 'tasks', 'Tasks, one a line')} value={tasks} multiline maxLength={1200} onChangeText={setTasks} /><Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || !tasks.trim()} onPress={() => run(async () => { await call('PUT', `${u}/checklist`, { items: tasks.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20) }); setTasks(''); ck.load(); })} /></> : null}</Card> : null}
     {lg.v ? <Card style={gap}><Head t={$t(K + 'care_log', 'Visit diary')} />{lg.v.items.slice(-10).map((x, i) => <Row key={i} icon="book" title={x.text} sub={dateTime(x.at)} />)}<Raji t={lg.v.raji} />
-      {helper ? <><Field label={$t(K + 'log_note', 'How was today?')} value={note} multiline maxLength={400} onChangeText={setNote} /><Btn small style={gap} title={$t(K + 'add', 'Add')} disabled={busy || note.trim().length < 2} onPress={() => run(async () => { await call('POST', `${u}/log`, { text: note.trim() }); setNote(''); lg.load(); })} /></> : null}</Card> : null}
+      {helper ? <><Field label={$t(K + 'log_note', 'How was today?')} value={note} multiline maxLength={400} onChangeText={setNote} /><Btn small style={gap} title={$t(K + 'add', 'Add')} disabled={busy || note.trim().length < 2} onPress={() => run(async () => { await call('POST', `${u}/diary/new`, { text: note.trim() }); setNote(''); lg.load(); })} /></> : null}</Card> : null}
     {on.needs && helper ? <Card style={gap}><Head t={$t(K + 'ask_groceries', 'Ask for groceries')} /><Field label={$t(K + 'items_comma', 'Items, comma between')} value={need} maxLength={600} onChangeText={setNeed} />
       <Btn small style={gap} title={$t(K + 'send', 'Send')} disabled={busy || !need.trim()} onPress={() => run(async () => { await call('POST', `/home/helpers/${enc(store)}/needs`, { booking: id, items: need.split(',').map(x => x.trim()).filter(Boolean).slice(0, 30) }); setNeed(''); }, $t(K + 'sent', 'Sent'))} /></Card> : null}
   </View>;
