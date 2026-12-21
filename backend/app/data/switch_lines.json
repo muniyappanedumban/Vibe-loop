@@ -4091,6 +4091,22 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
+  "bizMorning": {
+    "name": "Shop: morning card",
+    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
+  },
+  "bizGstMonth": {
+    "name": "Shop: GST month helper",
+    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
+  },
+  "bizKhataNudge": {
+    "name": "Shop: credit reminder",
+    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
+  },
+  "bizClosing": {
+    "name": "Shop: closing summary",
+    "line": "The day's sales by pay way and the cash written, with any difference."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
