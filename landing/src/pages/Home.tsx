@@ -13,6 +13,7 @@ import { FEATURE_GROUPS, featureBySlug, type Feature } from '../content/features
 import { say, useSiteLook, withText } from '../lib/siteLook';
 import { MADE_IN } from '../content/company';
 import { SiteTagline } from '../components/SiteTagline';
+import { WatchStrip } from '../components/WatchStrip';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 
@@ -76,6 +77,7 @@ export default function Home() {
       </section>
 
       <ShortAnswer path="/" />
+      <WatchStrip />
 
       {/* E. Ecosystem */}
       <section className="section" aria-labelledby="eco-title">

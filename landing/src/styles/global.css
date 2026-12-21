@@ -624,3 +624,7 @@ html[data-off~="adsWeb"] [aria-labelledby="aweb"] { display: none; }
 /* Taglines on the website (19 Dec): shown only when the admin's taglines switch is on */
 .site-tagline { display: flex; align-items: center; gap: .6rem; margin: .75rem 0 0; font-weight: 700; letter-spacing: .01em; color: var(--sun, #ffb21e); }
 .site-tagline__marks { display: inline-flex; gap: .35rem; color: currentColor; }
+
+.watch-strip__chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 8px; margin-top: var(--s-4); }
+.watch-strip__chips a { flex: none; padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.watch-strip__chips a:first-child { background: #1B2A7A; color: #fff; }
