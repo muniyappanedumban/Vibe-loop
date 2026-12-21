@@ -27,6 +27,7 @@ BASE["features"].setdefault("businessList", False); META.setdefault("businessLis
 router = APIRouter(tags=["business"]); P = T.TravelPlace; CLAIM, AWAY, HID, MINE = "bizclaim", "bizremove", "bizhidden", "bizlists"; WRITE = write_limit("react"); PAGE = 30
 LIMITS = {"bizListKm": 5, "bizListAsks": 5, "bizLists": 10, "bizListItems": 100}      # user_app.SETTINGS: the admin changes them
 KINDS = {k: (T.NEAR_NAMES[k], T.NEAR[k]) for k in ("food", "shops", "health", "money", "fuel")} | {"stays": ("Hotels and stays", T.KINDS["travelStays"]), **{k: (v[1], v[2]) for k, v in T.MORE.items() if k in ("rental", "charge", "fit", "pets")}, **T.BUSINESS}
+KINDS["farm"] = ("Farm produce and markets", ("marketplace",))     # next phase 56 farmerMap (OFF): markets from the open map data; shown only with the switch
 SOURCE = "OpenStreetMap contributors, ODbL"
 WHY = {"closed": "It is closed for good", "home": "It is a private home", "wrong": "It was never there", "owner": "I own it and don't want it listed"}
 
@@ -102,7 +103,9 @@ def _companies(db: Session, u: M.User, q: str, state: str) -> list[dict]:
 def listing(district: str = Query("", max_length=90), pin: str = Query("", pattern=r"^([1-9]\d{5})?$"), lat: float | None = Query(None, ge=6, le=38), lng: float | None = Query(None, ge=68, le=98), km: float | None = Query(None, gt=0, le=25), kind: str = Query("", max_length=10), q: str = Query("", max_length=60), open: bool = False, page: int = Query(0, ge=0, le=100),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); q = " ".join(q.lower().split()); shut = T.hidden_kinds(db, u); kinds = {k: (n, tuple(x for x in v if x not in shut)) for k, (n, v) in KINDS.items()}; kinds = {k: v for k, v in kinds.items() if v[1]}
-    if kind and kind not in KINDS: raise HTTPException(422, "Unknown kind")
+    from .realtime import feature
+    if feature(db, u, "farmerMap") is not True: kinds.pop("farm", None)
+    if kind and (kind not in KINDS or kind == "farm" and "farm" not in kinds): raise HTTPException(422, "Unknown kind")
     at = (lat, lng) if lat is not None and lng is not None else None; reach = min(km or _limit(db, "bizListKm", 25), 25); name = ""; state = ""
     if pin and not at:
         g = db.get(GeoPin, pin)
