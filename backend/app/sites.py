@@ -273,8 +273,9 @@ class AskIn(BaseModel):
 def tidy(t: str) -> str:
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"\b(\w+)\b", lambda m: COMMON.get(m[1].lower(), m[1]), t)
-    t = re.sub(r"\s+([,.!?])", r"\1", t)
-    return re.sub(r"(^|[.!?]\s+)([a-z])", lambda m: m[1] + m[2].upper(), t)
+    t = re.sub(r" ([,.!?])", r"\1", t)      # single spaces here (CodeQL polynomial-redos)
+    t = re.sub(r"([.!?] )([a-z])", lambda m: m[1] + m[2].upper(), t)      # spaces are single here; no \s+ (CodeQL polynomial-redos)
+    return t[:1].upper() + t[1:]
 
 
 @router.post("/me/sites/raji")

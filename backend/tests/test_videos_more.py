@@ -32,7 +32,8 @@ def test_parts(client, riya, admin, monkeypatch):
     assert m["speed"] == 1.5 and m["dataSaver"] is True and m["long"]["id"] == "vm_b" and any(x["id"] == "vm_b" for x in m["sameChannel"])
     assert client.post("/me/videos/shelf/vm_a", headers=admin).status_code == 200
     assert [x["id"] for x in client.get("/me/videos/shelf", headers=admin).json()["items"]] == ["vm_a"]
-    assert client.delete("/me/videos/shelf/vm_a", headers=admin).status_code == 200
+    gone = client.delete("/me/videos/shelf/vm_a", headers=admin)
+    assert gone.status_code == 200
     assert client.put("/me/channel/trailer", headers=riya, json={"postId": "vm_a"}).status_code == 200
     me = client.get("/me", headers=riya).json()["handle"]
     assert client.get(f"/people/{me}/trailer", headers=admin).json()["trailer"]["id"] == "vm_a"

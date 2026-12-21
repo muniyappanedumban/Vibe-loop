@@ -53,8 +53,11 @@ def _write(db: Session, u: M.User, ask: str, text: str) -> str | None:
 
 # ---------------------------------------------------------------- research over LoopVib only
 def _split(q: str) -> tuple[str, str]:
-    m = re.match(r"\s*(.+?)\s+(?:in|near|at)\s+(.+?)\s*$", q, re.I)
-    return (m.group(1), m.group(2)) if m else (q.strip(), "")
+    q = " ".join((q or "")[:300].split()); low = q.lower()      # no backtracking regex (CodeQL polynomial-redos): the first " in / near / at "
+    at = min([i for i in (low.find(f" {w} ") for w in ("in", "near", "at")) if i > 0] or [-1])
+    if at < 0: return q, ""
+    rest = q[at + 1:].split(" ", 1)
+    return (q[:at], rest[1]) if len(rest) > 1 and rest[1] else (q, "")
 
 def _shown(db: Session, me: M.User | None, owner_ids) -> set:
     """Owners who may be shown: not missing, suspended, erased or leaving (leaving.gone_for, the one question before somebody is shown)."""

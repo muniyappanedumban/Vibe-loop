@@ -27,10 +27,10 @@ def _on(db: Session, u: M.User, key: str) -> None:
     if not on_for(db, u) or feature(db, u, key) is not True: raise HTTPException(404, "Not available")
 
 # ---- errands ----
-SPLIT = re.compile(r"\s*(?:,|;|\n|\bthen\b|\band then\b|\bafter that\b|\balso\b|\band\b(?= (?:buy|pay|book|call|get|send|pick|go|take|order|meet|collect|drop)\b))\s*", re.I)
+SPLIT = re.compile(r"(?:,|;|\n|\bthen\b|\band then\b|\bafter that\b|\balso\b|\band\b(?= (?:buy|pay|book|call|get|send|pick|go|take|order|meet|collect|drop)\b))", re.I)      # no \s* around: CodeQL polynomial-redos; the parts are stripped below
 ORDER = (("pay", 1), ("bill", 1), ("book", 2), ("call", 2), ("order", 3), ("buy", 4), ("get", 4), ("pick", 5), ("collect", 5), ("drop", 5), ("go", 6), ("meet", 6))
 def steps(text: str) -> list[dict]:
-    parts = [p.strip(" .") for p in SPLIT.split(text or "") if p and p.strip(" .")][:12]
+    parts = [p.strip().strip(" .").strip() for p in SPLIT.split((text or "")[:2000]) if p and p.strip().strip(" .").strip()][:12]
     def rank(p: str) -> int:
         w = p.lower(); return min([n for k, n in ORDER if re.search(rf"\b{k}", w)] or [9])
     seen, out = set(), []
