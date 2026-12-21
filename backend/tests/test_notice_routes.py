@@ -30,6 +30,7 @@ APP_ROUTES = {
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
     "Sites",      # sites_manager.py contact-form notice; App.tsx needs('sites', Sites)
+    "VouchAsk",      # trusted_contacts.py notice (vibeloop3); App.tsx VouchAsk: needs(.trustedContacts., ...)
 
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -84,6 +85,7 @@ KNOWN_MISSING = {
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
+    "RajiCrew",      # raji_crew2.py:123 (vibeloop10, OFF): the crew screen is not in App.tsx yet; remove when it is registered
     "AdminLawful",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
 }
 
