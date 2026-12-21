@@ -56,11 +56,17 @@ def _split(q: str) -> tuple[str, str]:
     m = re.match(r"\s*(.+?)\s+(?:in|near|at)\s+(.+?)\s*$", q, re.I)
     return (m.group(1), m.group(2)) if m else (q.strip(), "")
 
-def loop_research(db: Session, q: str, limit: int = 5) -> dict:
+def _shown(db: Session, me: M.User | None, owner_ids) -> set:
+    """Owners who may be shown: not missing, suspended, erased or leaving (leaving.gone_for, the one question before somebody is shown)."""
+    from .leaving import gone_for
+    ids = set(owner_ids)
+    return {x.id for x in db.query(M.User).filter(M.User.id.in_(ids)).all() if not gone_for(me, x)} if ids else set()
+
+def loop_research(db: Session, q: str, limit: int = 5, me: M.User | None = None) -> dict:
     kind, town = _split(q); k = f"%{kind.lower()[:40]}%"
     sq = db.query(S.ShopStore).filter(S.ShopStore.state == "open", or_(S.ShopStore.kind.ilike(k), S.ShopStore.name.ilike(k), S.ShopStore.about.ilike(k)))
     if town: t = f"%{town[:60]}%"; sq = sq.filter(or_(S.ShopStore.town.ilike(t), S.ShopStore.district.ilike(t), S.ShopStore.pin == town.strip()))
-    stores = sq.order_by(S.ShopStore.at.desc()).limit(200).all()
+    stores = sq.order_by(S.ShopStore.at.desc()).limit(200).all(); ok = _shown(db, me, [s.owner_id for s in stores]); stores = [s for s in stores if s.owner_id in ok]
     stars: dict[str, tuple[int, int, int]] = {}
     if stores:
         for it in db.query(S.ShopItem).filter(S.ShopItem.store_id.in_([s.id for s in stores]), S.ShopItem.state == "live").all():
@@ -70,14 +76,15 @@ def loop_research(db: Session, q: str, limit: int = 5) -> dict:
     rows = [{"storeId": s.id, "name": s.name, "kind": s.kind, "town": s.town or s.district, "stars": round(score(s)[0], 1) or None, "sold": score(s)[1]} for s in top]
     return {"query": q, "kind": kind, "town": town, "found": len(stores), "items": rows, "source": "LoopVib stores that are open", "rankedBy": "stars, then items sold"}
 
-def shop_find(db: Session, q: str, limit: int = 5) -> list:
+def shop_find(db: Session, q: str, limit: int = 5, me: M.User | None = None) -> list:
     kind, town = _split(q); qq = db.query(S.ShopItem, S.ShopStore).join(S.ShopStore, S.ShopStore.id == S.ShopItem.store_id).filter(S.ShopItem.state == "live", S.ShopStore.state == "open", S.ShopItem.find.ilike(f"%{kind.lower()[:40]}%"))
     if town: qq = qq.filter(or_(S.ShopStore.town.ilike(f"%{town[:60]}%"), S.ShopStore.district.ilike(f"%{town[:60]}%")))
-    return [{"productId": i.product_id, "store": s.name, "brand": i.brand, "sold": i.sold} for i, s in qq.order_by(S.ShopItem.sold.desc()).limit(limit).all()]
+    got = qq.order_by(S.ShopItem.sold.desc()).limit(limit * 4).all(); ok = _shown(db, me, [s.owner_id for _, s in got])
+    return [{"productId": i.product_id, "store": s.name, "brand": i.brand, "sold": i.sold} for i, s in got if s.owner_id in ok][:limit]
 
 @router.get("/raji/research")
 def research(q: str = Query(min_length=2, max_length=120), limit: int = Query(5, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "rajiLoopResearch"); return loop_research(db, q, limit)
+    _on(db, u, "rajiLoopResearch"); return loop_research(db, q, limit, u)
 
 # ---------------------------------------------------------------- skills
 def _places(db: Session) -> tuple[list, list]:
@@ -129,8 +136,8 @@ def run_steps(db: Session, u: M.User, steps: list) -> list:
     out, facts = [], ""
     for s in steps[:8]:
         d, a = s["do"], s.get("arg", "")
-        if d == "research": r = loop_research(db, a); facts += "; ".join(f"{x['name']} ({x['town']})" for x in r["items"]); out.append({"do": d, "result": r})
-        elif d == "shop": r = shop_find(db, a); facts += "; ".join(f"{x['brand'] or x['store']}" for x in r); out.append({"do": d, "result": r})
+        if d == "research": r = loop_research(db, a, me=u); facts += "; ".join(f"{x['name']} ({x['town']})" for x in r["items"]); out.append({"do": d, "result": r})
+        elif d == "shop": r = shop_find(db, a, me=u); facts += "; ".join(f"{x['brand'] or x['store']}" for x in r); out.append({"do": d, "result": r})
         elif d in ("draft", "plan"):
             t = _write(db, u, "Write " + ("a short plan" if d == "plan" else "a short draft") + f": {a}.", facts or a)
             out.append({"do": d, "result": t, "note": None if t else "RAJI can't write right now. The lists above are from LoopVib."})
@@ -168,7 +175,7 @@ def crew(b: CrewIn, u: M.User = Depends(current_user), db: Session = Depends(get
     _on(db, u, "rajiCrew"); from .rji_ai import gate
     gate(db, u, "chat", switches=False); names = dict(HELPERS); thread, facts = [], ""
     for h in [h for h, _ in HELPERS if h in b.helpers]:
-        if h == "research": r = loop_research(db, b.goal); facts = "; ".join(f"{x['name']} ({x['town']})" for x in r["items"]); thread.append({"who": names[h], "text": f"Found {r['found']} on LoopVib.", "result": r})
+        if h == "research": r = loop_research(db, b.goal, me=u); facts = "; ".join(f"{x['name']} ({x['town']})" for x in r["items"]); thread.append({"who": names[h], "text": f"Found {r['found']} on LoopVib.", "result": r})
         elif h == "sales": t = _write(db, u, "Write a short polite enquiry or offer to these businesses.", f"Goal: {b.goal}. Businesses: {facts or 'none found'}"); thread.append({"who": names[h], "text": t or "Can't write right now.", "draft": bool(t)})
         elif h == "writer": t = _write(db, u, "Write a three-line summary for the person.", f"Goal: {b.goal}. Found: {facts or 'none'}"); thread.append({"who": names[h], "text": t or "Can't write right now.", "draft": bool(t)})
         elif h == "planner": thread.append({"who": names[h], "text": "Next: check the list, tap a draft to send it from the approval inbox, or save this as a skill.", "steps": [{"do": "research", "arg": b.goal}, {"do": "draft", "arg": "a short enquiry"}]})

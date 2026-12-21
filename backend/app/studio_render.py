@@ -299,15 +299,6 @@ def bar_or_arrow(la: dict, W: int, H: int):
     return im, round(W * x - tip[0]), round(H * y - tip[1]), "nudge-x" if across else "nudge-y"
 
 
-def _charts_switch() -> None:
-    from .config_resolver import BASE
-    from .feature_registry import META
-    BASE["features"].setdefault("studioCharts", False); META["studioCharts"] = ("core", "vibeloop-studio", "low", [])
-
-
-_charts_switch()
-
-
 def charts_on() -> bool:
     from .db import SessionLocal
     from .realtime import feature

@@ -23,6 +23,7 @@ from .studio_project import URL, CaptionLook, Look, Project, _mine, items, read,
 
 router = APIRouter(tags=["studio"])
 BASE["features"].setdefault("studioSmart", False)
+BASE["features"].setdefault("studioCharts", False)  # owner 21 Dec: a bar chart card in Studio films from the creator's own numbers (studio_render.chart_pic), OFF
 NS, STYLES = "studiolook", "studiostyle"
 PER_DAY, MAX_STYLES, STRIP, STEP = 100, 20, 40, 0.1
 SEC_MOST = 7200
