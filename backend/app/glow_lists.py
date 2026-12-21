@@ -186,3 +186,27 @@ def creator_map(u: M.User = Depends(current_user), db: Session = Depends(get_db)
             if n: out.append({"state": code, "name": name, "creators": n})
         return out
     return {"days": 7, "states": cache.get_or_set("glow:creatormap", 3600, counts)}
+
+
+# idea 8 (owner yes 21 Dec via vibeloop4; features.sellerLeague OFF, per person and per state): the state's sellers by DELIVERED orders in
+# 7 days, beside the creators' league above. Open stores only; a count of real finished order parts, never money or stars.
+BASE["features"].setdefault("sellerLeague", False)
+from .feature_registry import META as _META  # noqa: E402
+_META["sellerLeague"] = ("glow", "vibeloop4", "normal", [])
+
+@router.get("/glow/league/sellers")
+def seller_league(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "sellerLeague"); st = _state(db, u, state)
+    if not st: return {"state": None, "items": [], "note": "Pick a state"}
+    from sqlalchemy import func
+    from .cache import cache
+    from . import models_shop as S
+    def board():
+        since = M.now_ms() - 7 * 86_400_000
+        q = (select(S.ShopStore.id, S.ShopStore.name, S.ShopStore.town, func.count(S.ShopOrderPart.id))
+             .join(S.ShopOrderPart, S.ShopOrderPart.store_id == S.ShopStore.id)
+             .where(S.ShopStore.state_code == st, S.ShopStore.state == "open", S.ShopOrderPart.state == "delivered", S.ShopOrderPart.state_at >= since)
+             .group_by(S.ShopStore.id, S.ShopStore.name, S.ShopStore.town).order_by(func.count(S.ShopOrderPart.id).desc(), S.ShopStore.id).limit(PAGE))
+        return [list(r) for r in db.execute(q).all()]
+    rows = cache.get_or_set(f"glow:sellers:{st}", KEEP, board)
+    return {"state": st, "days": 7, "items": [{"rank": i + 1, "storeId": a, "name": n, "town": t, "delivered": c} for i, (a, n, t, c) in enumerate(rows)]}

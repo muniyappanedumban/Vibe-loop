@@ -34,3 +34,23 @@ def test_ask_open_close(client, riya, admin, monkeypatch):
     assert client.post(f"/upi-requests/{rid}/status", json={"status": "settled"}, headers=riya).json()["status"] == "settled"
     assert client.get(f"/upi-requests/{rid}", headers=admin).json()["status"] == "settled"
     assert client.get(f"/upi-requests/{rid}/link", headers=admin).status_code == 409
+
+
+def test_split_bill_in_a_group(client, riya, admin, monkeypatch):
+    """next phase 28: one request per member, the payer marks paid, only the asker settles; OFF with splitBill off."""
+    on(monkeypatch)
+    with SessionLocal() as db: db.merge(M.Conv(id="cv_split", title="Trip", group=True, members=["usr_riya", "usr_admin", "u1"], created_by="usr_riya", state={})); db.commit()
+    assert client.put("/me/upi-id", json={"upiId": "riya.k@okaxis"}, headers=riya).status_code == 200
+    assert client.post("/conv/cv_split/upi-split", json={"total": 30000}, headers=riya).status_code == 404      # splitBill OFF
+    monkeypatch.setitem(BASE["features"], "splitBill", True); from app.cache import cache; cache.clear()
+    assert client.post(f"/conv/{chat()}/upi-split", json={"total": 30000}, headers=riya).status_code == 400   # not a group
+    assert client.post("/conv/cv_split/upi-split", json={"total": 30000, "shares": {"usr_admin": 40000}}, headers=riya).status_code == 400
+    m = client.post("/conv/cv_split/upi-split", json={"total": 30000, "note": "dinner"}, headers=riya).json(); sid = m["ref"]["upiSplit"]["id"]
+    card = client.get(f"/upi-splits/{sid}", headers=admin).json()
+    assert sorted(x["amount"] for x in card["items"]) == [10000, 10000] and card["settled"] == 0
+    mine = next(x for x in card["items"] if x["mine"])
+    assert "okaxis" in client.get(f"/upi-requests/{mine['id']}/link", headers=admin).json()["url"]
+    assert client.post(f"/upi-requests/{mine['id']}/marked-paid", headers=riya).status_code == 403            # only the payer says it
+    assert client.post(f"/upi-requests/{mine['id']}/marked-paid", headers=admin).json()["markedPaid"] is True
+    assert client.post(f"/upi-requests/{mine['id']}/status", json={"status": "settled"}, headers=riya).status_code == 200
+    assert client.get(f"/upi-splits/{sid}", headers=riya).json()["settled"] == 1
