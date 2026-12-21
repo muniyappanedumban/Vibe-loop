@@ -37,6 +37,8 @@ def _on(db: Session, u: M.User, flag: str) -> None:
     from .realtime import feature
     from .rji_ai import on_for
     if not on_for(db, u) or feature(db, u, flag) is not True: raise HTTPException(404, "Not available")
+    from .rji_ai import gate
+    gate(db, u, "chat", count=False, switches=False)        # as rji_tools: the person's plan and their own RAJI switch still apply
 
 def _doc(db: Session, key: str) -> dict:
     r = db.get(M.KV, (NS, key)); return dict((r.value if r else None) or {})
