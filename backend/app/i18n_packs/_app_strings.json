@@ -1,4 +1,9 @@
 {
+  "app.chat.ChatSafety.shot_added": "Screenshot added to your report",
+  "app.chat.ChatSafety.add_shots": "Add screenshots as proof",
+  "app.chat.ChatSafety.add_shots_sub": "Up to 5 of your own pictures, only for the safety team",
+  "app.screens.TrustedContacts.safe_word": "Safe word: if you send exactly this word in any chat, your trusted contacts are told you may need help. It stays on this phone.",
+  "app.screens.TrustedContacts.safe_word_ph": "A word you would not type by chance",
   "app.screens.TrustedContacts.saved": "Saved",
   "app.screens.TrustedContacts.thanks": "Thank you. Support will decide.",
   "app.screens.TrustedContacts.title": "Trusted contacts",
