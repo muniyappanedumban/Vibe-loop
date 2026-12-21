@@ -18492,5 +18492,9 @@
   "app.components.KeywordHelp.about": "About: {k}",
   "app.components.KeywordHelp.use_short": "Use the short caption",
   "app.components.KeywordHelp.use_explain": "Use the explaining caption",
-  "app.components.KeywordHelp.use_question": "Use the question caption"
+  "app.components.KeywordHelp.use_question": "Use the question caption",
+  "app.screens.RajiLife.speak": "Say it",
+  "app.screens.RajiLife.bills": "Bills coming up",
+  "app.screens.RajiLife.about": "About {d}",
+  "app.screens.RajiLife.bills_none": "No monthly bill found in your payments yet."
 }

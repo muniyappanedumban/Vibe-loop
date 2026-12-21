@@ -6,9 +6,10 @@ import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen } from '../components/UI';
 import { call } from '../lib/api';
+import { SpeakToSearch } from '../components/SpeakToSearch';
 
 const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
-const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach'] as const;
+const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue'] as const;
 
 export function RajiLifeEntry({ navigation }: any) {
   const on = KEYS.map(k => useSwitch(k)).some(Boolean); // eslint-disable-line react-hooks/rules-of-hooks
@@ -16,9 +17,9 @@ export function RajiLifeEntry({ navigation }: any) {
 }
 
 export function RajiLife({ navigation }: any) {
-  const [e, p, g, r, c] = KEYS.map(k => useSwitch(k)); // eslint-disable-line react-hooks/rules-of-hooks
+  const [e, p, g, r, c, bd] = KEYS.map(k => useSwitch(k)); // eslint-disable-line react-hooks/rules-of-hooks
   return <Screen><Header title={$t(K + 'title', 'RAJI for your day')} />
-    {e ? <Errands toTasks={() => navigation.navigate('RjiTasks')} /> : null}{p ? <Packer /> : null}{g ? <Gifts open={(id: string) => navigation.navigate('ShopProduct', { id })} /> : null}{r ? <Recap /> : null}{c ? <Coach /> : null}
+    {e ? <Errands toTasks={() => navigation.navigate('RjiTasks')} /> : null}{p ? <Packer /> : null}{g ? <Gifts open={(id: string) => navigation.navigate('ShopProduct', { id })} /> : null}{r ? <Recap /> : null}{c ? <Coach /> : null}{bd ? <BillsDue /> : null}
   </Screen>;
 }
 
@@ -33,6 +34,7 @@ function Errands({ toTasks }: { toTasks: () => void }) {
   const [text, setText] = useState(''); const a = useAsk<{ steps: { n: number; text: string }[]; say: string }>();
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'errands', 'Errands in order')}</Text>
     <Field label={$t(K + 'errands_q', 'What do you need to do?')} value={text} onChangeText={setText} multiline />
+    <SpeakToSearch say={{ label: $t(K + 'speak', 'Say it'), max: 1200 }} onWords={w => setText(x => (x ? x + ', ' : '') + w)} />
     <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'make_steps', 'Make steps')} disabled={a.busy || text.trim().length < 2} onPress={() => a.ask('/rji/life/errands', { text })} />
     {a.res ? <><Text style={[T.small, { marginTop: S.sm }]}>{a.res.say}</Text>{a.res.steps.map(s => <Text key={s.n} style={T.body}>{s.n}. {s.text}</Text>)}
       {a.res.steps.length ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'to_tasks', 'Open my task list')} onPress={toTasks} /> : null}</> : null}<Err m={a.err} /></Card>;
@@ -80,4 +82,14 @@ function Coach() {
     <View style={wrap}><Btn small kind="ghost" title={$t(K + 'add', 'Add a habit')} disabled={rows.length >= 20} onPress={() => setRows([...rows, { name: '', days: '' }])} />
       <Btn small title={$t(K + 'ask', 'Ask RAJI')} disabled={a.busy || !ok.length} onPress={() => a.ask('/rji/life/coach', { habits: Object.fromEntries(ok.map(r => [r.name.trim(), Math.max(0, Math.min(7, +r.days || 0))])) })} /></View>
     {a.res ? <Text style={[T.body, { marginTop: S.sm }]}>{a.res.tip}</Text> : null}<Err m={a.err} /></Card>;
+}
+
+function BillsDue() {
+  const [d, setD] = useState<{ due: { what: string; about: number; times: number }[]; note: string } | null>(null);
+  React.useEffect(() => { call<any>('GET', '/raji/bills/due').then(setD).catch(() => setD(null)); }, []);
+  if (!d) return null;
+  return <Card style={gap}><Text style={T.h3}>{$t(K + 'bills', 'Bills coming up')}</Text>
+    {d.due.length ? d.due.map(x => <Row key={x.what} icon="calendar" title={x.what.replace(/\b\w/g, c => c.toUpperCase())} sub={$t(K + 'about', 'About {d}').replace('{d}', new Date(x.about).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} />)
+      : <Text style={T.small}>{$t(K + 'bills_none', 'No monthly bill found in your payments yet.')}</Text>}
+    <Text style={[T.tiny, { marginTop: S.sm }]}>{d.note}</Text></Card>;
 }
