@@ -18330,5 +18330,8 @@
   "app.chat.NextParts.q_school": "At school",
   "app.chat.NextParts.q_work": "At work",
   "app.chat.NextParts.q_safe": "Safe",
-  "app.chat.NextParts.q_late": "Running late"
+  "app.chat.NextParts.q_late": "Running late",
+  "app.chat.NextParts.board": "Board",
+  "app.chat.NextParts.board_title": "Draw together",
+  "app.chat.NextParts.close": "Close"
 }
