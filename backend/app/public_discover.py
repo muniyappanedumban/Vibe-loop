@@ -67,7 +67,8 @@ def _cards(c: dict, items: list) -> str:
         video = p.media_kind == "video"; img = _poster(p) if video else p.media_url; words = E((p.text or ("Video" if video else "Post"))[:110])
         pic = f'<img src="{E(img)}" alt="{words}" loading="lazy">' if img else f'<span class="vs-noimg">{words[:40]}</span>'
         face = E((u.name or "L")[:1].upper())
-        out.append(f'<a class="vs-card" href="{E(c["base"])}/p/{E(p.id)}"><span class="vs-thumb">{pic}{"<span class=vs-play aria-hidden=true>▶</span>" if video else ""}</span>'
+        dv = f' data-v="{E(p.media_url)}"' if video and p.media_url else ""
+        out.append(f'<a class="vs-card" href="{E(c["base"])}/p/{E(p.id)}"><span class="vs-thumb"{dv}>{pic}{"<span class=vs-play aria-hidden=true>▶</span>" if video else ""}</span>'
                    f'<span class="vs-meta"><span class="vs-av" aria-hidden="true">{face}</span><span><span class="vs-title">{words}</span>'
                    f'<span class="vs-sub">{E(u.name)}{" ✓" if u.verified else ""}</span><span class="vs-sub">{_views(int(p.views or 0))} · {_ago(p.at)}</span></span></span></a>')
     return "".join(out)
@@ -84,7 +85,7 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 .vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
 .vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
-.vs>section{min-width:0}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+.vs>section{min-width:0}.vs-len{position:absolute;right:6px;bottom:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px}.vs-prev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vs-hr{border:0;border-top:1px solid #8884;margin:10px 0}.vs-you{font-weight:700;padding:6px 14px}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
 MENU = (("watch", "Watch", "▶"), ("flicks", "Flicks", "▮"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
@@ -111,17 +112,37 @@ def _site_ad(db: Session | None, page: str = "") -> str:
             f'{f"<p>{E(a.body)}</p>" if a.body else ""}{btn}</aside>')
 
 
+def _you(db: Session | None, c: dict) -> str:
+    """The signed-in parts (subscriptions, history, playlists, watch later, upload, notifications) live in the web app or the app: one copy only.
+    Links go to the web app while the admin has it live, else to the page with the app."""
+    if db is None: return ""
+    from . import web_properties as WP
+    w = WP.state(db)["webapp"]; live = on(db, "publicSite.webApp") and WP.live(w)
+    go = (lambda s: f'{E(w["url"])}?s={s}') if live else (lambda s: f'{E(c["base"])}/')
+    rows = (("Subscriptions", "Following", "◉"), ("History", "History", "↺"), ("Playlists", "Collections", "≡"), ("Watch later", "Saved", "⏱"), ("Upload", "Create", "+"), ("Notifications", "Notifications", "🔔"))
+    return '<hr class="vs-hr"><span class="vs-you">You</span>' + "".join(f'<a href="{go(s)}" rel="nofollow"><span aria-hidden="true">{i}</span>{n}</a>' for n, s, i in rows)
+
+
+CARD_JS = ("(()=>{const f=s=>{s=Math.round(s);const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};"
+           "const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const t=e.target,v=document.createElement('video');"
+           "v.preload='metadata';v.muted=true;v.src=t.dataset.v;v.onloadedmetadata=()=>{if(isFinite(v.duration)&&v.duration>0){const b=document.createElement('span');b.className='vs-len';b.textContent=f(v.duration);t.appendChild(b)}v.removeAttribute('src');v.load()}}),{rootMargin:'200px'});"
+           "document.querySelectorAll('.vs-thumb[data-v]').forEach(t=>{io.observe(t);if(matchMedia('(hover:hover)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let p;"
+           "t.addEventListener('mouseenter',()=>{p=document.createElement('video');p.className='vs-prev';p.muted=true;p.playsInline=true;p.src=t.dataset.v;p.play().catch(()=>{});t.appendChild(p)});"
+           "t.addEventListener('mouseleave',()=>{p&&p.remove();p=null})}})})()")
+
+
 def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "", db: Session | None = None, top: str = "", after: str = "", tabs: str = "", index: bool = False) -> HTMLResponse:
     """One layout for every discover page: menu on the left, topics on top, a grid of cards (owner 21 Dec, LoopVib's own look)."""
     from urllib.parse import quote
     c = S.cfg(req); b = E(c["base"])
+    you = _you(db, c)
     side = "".join(f'<b aria-current="page"><span aria-hidden="true">{i}</span>{n}</b>' if k == here else f'<a href="{b}/{k}"><span aria-hidden="true">{i}</span>{n}</a>' for k, n, i in MENU)
     chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
     grid = cards or f'<p class="muted">{E(empty)}</p>'
     nav = tabs or f'<nav class="vs-chips" aria-label="Topics">{chips}</nav>'
     head = '' if tabs else f'<div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
-    body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section>{head}'
-            f'{nav}{top}<div class="vs-grid">{grid}</div>{after}</section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
+    body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}{you}</nav><section>{head}'
+            f'{nav}{top}<div class="vs-grid">{grid}</div>{after}<script>{CARD_JS}</script></section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
     return page(req, f"{title} on LoopVib", about, body, path, index=index)
 
 

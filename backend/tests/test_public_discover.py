@@ -155,3 +155,11 @@ def test_video_site_parts(client, admin):
     put(client, admin, **{"publicSite.discover": False})
     assert "vs-tabs" not in client.get(f"/_site/@{h}").text
     assert "vs-watch" not in client.get(f"/_site/p/{pid}").text
+
+
+def test_you_links_and_card_video(client, admin):
+    """vl9 21 Dec: the signed-in parts are links to the web app or app page (no second copy); cards carry the video for the length badge and preview."""
+    seed(); put(client, admin, **{"publicSite.discover": True})
+    w = client.get("/_site/watch").text
+    for n in ("Subscriptions", "History", "Playlists", "Watch later", "Upload", "Notifications"): assert f"</span>{n}</a>" in w, n
+    assert 'data-v="/media/x.mp4"' in w and "vs-len" in w
