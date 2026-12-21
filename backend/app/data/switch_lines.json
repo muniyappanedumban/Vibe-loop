@@ -4170,6 +4170,15 @@
     "name": "Shop: closing summary",
     "line": "The day's sales by pay way and the cash written, with any difference."
   },
+  "vidClip": {"name": "Clip a moment of a video and share it", "line": "Clip a moment of a video and share it. Off until the admin switches it on."},
+  "vidMuteCaps": {"name": "Subtitles turn on when the sound is off", "line": "Subtitles turn on when the sound is off. Off until the admin switches it on."},
+  "vidSpeedMemo": {"name": "Video speed kept for each channel", "line": "Remember the video speed for each channel. Off until the admin switches it on."},
+  "vidSameChannel": {"name": "Next: more from the same channel first", "line": "Next: more from the same channel first. Off until the admin switches it on."},
+  "vidDataSaver": {"name": "Smallest picture on mobile data", "line": "Smallest picture on mobile data. Off until the admin switches it on."},
+  "vidTrailer": {"name": "Channel trailer at the top of a profile", "line": "A channel trailer at the top of a profile. Off until the admin switches it on."},
+  "vidShortsLink": {"name": "A short video links to its full video", "line": "A short video links to its full video. Off until the admin switches it on."},
+  "vidShelf": {"name": "Offline shelf of videos kept for later", "line": "Offline shelf of videos kept for later. Off until the admin switches it on."},
+  "vidTogether": {"name": "Watch together from the video player", "line": "Watch together from the video player. Off until the admin switches it on."},
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
