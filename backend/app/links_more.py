@@ -139,3 +139,17 @@ def dead(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             c = _cached(db, url)
             if c and c.get("error") and c.get("status") == 422 and "isn't there" in str(c.get("error")): out.append({"post": p.id, "url": url})
     return {"links": out[:50], "note": "Found from link previews already made; nothing was fetched for this."}
+
+
+# linkShopPrice (vl9 22 Dec, OFF): a link to one of our own Shop products (?s=ShopProduct&id=...) shows its title and price on the card.
+# Read from our own database only, and only while the item is live. Other stores' links keep shop_links.
+@router.get("/me/links/shop-price")
+def shop_price(url: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "linkShopPrice")
+    from urllib.parse import urlparse, parse_qs
+    from .models_shop import ShopItem
+    q = parse_qs(urlparse(url[:600]).query)
+    if (q.get("s") or [""])[0] != "ShopProduct": return {"product": None}
+    pid = (q.get("id") or [""])[0][:64]; it = db.get(ShopItem, pid) if pid else None
+    p = db.get(M.Product, pid) if it and it.state == "live" else None
+    return {"product": {"id": p.id, "title": p.title, "price": p.price, "currency": p.currency} if p else None}

@@ -20,9 +20,13 @@ export async function removeCity(area: string): Promise<SavedMap[]> {
 }
 
 /** Saves one city. `step(done, total)` after each picture; `stopped()` true ends it and removes what was fetched. */
-export async function saveCity(side: string, area: string, step: (done: number, total: number) => void, stopped: () => boolean = () => false): Promise<SavedMap[]> {
-  const p = await call<Pack>('GET', `/travel/map/offline?side=${side}&area=${encodeURIComponent(area)}`);
-  const list = packTiles(p.zooms); if (!list.length || list.length !== p.count) throw new Error('This city cannot be saved right now.');
+/** `drop` (mapOfflineSize, vl9 22 Dec): leave out the closest 1 or 2 zoom levels to save less ("Small" 2, "Medium" 1, "Full" 0). */
+export const levelZooms = (zooms: Pack['zooms'], drop: number) => { const top = Math.max(...zooms.map(q => q.z)); const k = zooms.filter(q => q.z <= top - drop); return k.length ? k : zooms; };
+export async function saveCity(side: string, area: string, step: (done: number, total: number) => void, stopped: () => boolean = () => false, drop = 0): Promise<SavedMap[]> {
+  const p0 = await call<Pack>('GET', `/travel/map/offline?side=${side}&area=${encodeURIComponent(area)}`);
+  const full = packTiles(p0.zooms); if (!full.length || full.length !== p0.count) throw new Error('This city cannot be saved right now.');
+  const p = { ...p0, zooms: levelZooms(p0.zooms, drop) };
+  const list = packTiles(p.zooms); if (!list.length) throw new Error('This city cannot be saved right now.');
   /* "Save again" (vibeloop8): fetch into a second folder and swap at the end, so a failed or stopped download leaves the saved map as it was */
   const F = fs(); const home = dir(area); const d = home.replace(/\/$/, '.new/'); await F.deleteAsync(d, { idempotent: true }).catch(() => {}); await F.makeDirectoryAsync(d, { intermediates: true });
   let done = 0, failed = 0, next = 0;

@@ -6,7 +6,8 @@ import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, PanResponder, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSpeedAlert } from '../lib/speedAlert';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -41,14 +42,19 @@ export function CityMap({ route, navigation }: any) {
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
   // next phase #2/#12/#51 (owner 21 Dec, all OFF): my posts as pins, my trip as a story, rain and road notes from real public posts nearby. Server: map_notes.py
   const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'), makerOn = useSwitch('routeStory'), marksOn = useSwitch('peopleMarks');
+  const crowdOn = useSwitch('mapCrowds'), hoursOn = useSwitch('mapHours'), sizeOn = useSwitch('mapOfflineSize'), speedOn = useSwitch('speedAlert');      // vl9 22 Dec, each OFF
+  const [markNote, setMarkNote] = useState(''); const [drop, setDrop] = useState(0);
+  /* speedAlert (OFF): lib/speedAlert watches only after a limit is picked; never sent */
+  const [limit, setLimit] = useState(0);
+  useSpeedAlert(speedOn ? limit : 0, kmh => show(`${$t('app.screens.CityMap.too_fast', 'Slow down')}: ${Math.round(kmh)} km/h`, 'err'));
   const MARK_WORDS: Record<string, string> = { ramp: $t('app.screens.CityMap.mark_ramp', 'Ramp'), litStreet: $t('app.screens.CityMap.mark_lit', 'Lit street'), shade: $t('app.screens.CityMap.mark_shade', 'Shade'), toiletClean: $t('app.screens.CityMap.mark_toilet', 'Clean toilet'), water: $t('app.screens.CityMap.mark_water', 'Drinking water') };
   const markKinds: string[] = useConfig(c => (c.cfg as any).defaults?.map?.markKinds) ?? Object.keys(MARK_WORDS); const [marking, setMarking] = useState(false);
-  const addMark = (kind: string) => call('POST', '/map/marks', { lat: mid.lat, lng: mid.lng, kind, note: '' }).then(() => { setMarking(false); show($t('app.screens.CityMap.marked', 'Marked. Others nearby can confirm it.')); showExtra('marks', true); }).catch(e => show(e?.message ?? 'Not marked', 'err'));
+  const addMark = (kind: string) => call('POST', '/map/marks', { lat: mid.lat, lng: mid.lng, kind, note: kind === 'hours' ? markNote : '' }).then(() => { setMarking(false); show($t('app.screens.CityMap.marked', 'Marked. Others nearby can confirm it.')); showExtra('marks', true); }).catch(e => show(e?.message ?? 'Not marked', 'err'));
   const voteMark = (key: string, yes: boolean) => call<any>('POST', `/map/marks/${key}/vote`, { yes }).then(r => show(`${r.yes} yes · ${r.no} no`)).catch(e => show(e?.message ?? 'Not saved', 'err')); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
   const asPin = (p: any, kind: string): TravelItem => ({ id: kind === 'mark' ? `mark:${p.id}` : `post:${p.id}`, name: (p.text || p.place || '').slice(0, 60), kind, hours: '', phone: '', site: '', lat: p.lat, lng: p.lng, km: p.km });
   const showExtra = (k: string, again = false) => { if (extra?.k === k && !again) return setExtra(null);
     const q = k === 'mine' ? call<any>('GET', '/me/map-memories').then(r => r.pins) : k === 'trip' ? call<any>('POST', '/me/trip-story', { fromAt: Date.now() - 3 * 86400000, toAt: Date.now() }).then(r => { show($t('app.screens.CityMap.trip_km', 'Your trip: {n} stops, {km} km').replace('{n}', String(r.stops.length)).replace('{km}', String(r.km))); return r.stops; })
-      : k === 'marks' ? call<any>('GET', `/map/marks?lat=${mid.lat}&lng=${mid.lng}&km=3`).then(r => r.marks.map((m: any) => ({ ...m, id: m.key, text: [MARK_WORDS[m.kind] ?? m.kind, m.note].filter(Boolean).join(' · ') })))
+      : k === 'marks' ? call<any>('GET', `/map/marks?lat=${mid.lat}&lng=${mid.lng}&km=3`).then(r => r.marks.map((m: any) => ({ ...m, id: m.key, text: [(m.kind === 'crowd' ? $t('app.screens.CityMap.mark_crowd', 'Crowded now') : m.kind === 'hours' ? $t('app.screens.CityMap.hours', 'Opening hours') : MARK_WORDS[m.kind] ?? m.kind), m.note].filter(Boolean).join(' · ') })))
       : call<any>('GET', `/map/road-notes?lat=${mid.lat}&lng=${mid.lng}&km=10`).then(r => r.notes);
     q.then((ps: any[]) => { setExtra({ k, pins: ps.map(p => asPin(p, k === 'rain' ? 'alert' : k === 'marks' ? 'mark' : 'post')) }); if (!ps.length && k !== 'marks') show(k === 'rain' ? $t('app.screens.CityMap.no_rain', 'No rain or road posts nearby in the last day.') : $t('app.screens.CityMap.no_mine', 'None of your posts have a place yet.')); }).catch(e => show(e?.message ?? 'Could not load', 'err')); };
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
@@ -63,7 +69,7 @@ export function CityMap({ route, navigation }: any) {
     if (k.length && e?.status == null) { setKept(k); setOff(true); setInfo({ tiles: null, cities: k.map(s => ({ area: s.area, places: s.places.length, lat: s.mid.lat, lng: s.mid.lng })), layers: [], sendPlace: false, googleLink: false, googleMap: false, offline: false }); }
     else setErr(e?.message ?? $t('app.screens.CityMap.could_not_load_the_map', 'Could not load the map')); }); };
   const keepCity = (area: string) => { if (prog) return; stop.current = false; setProg([0, 0]);
-    saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
+    saveCity(side, area, (d, n) => setProg([d, n]), () => stop.current, sizeOn ? drop : 0).then(k => { setKept(k); if (k.some(s => s.area === area)) show($t("app.screens.CityMap.kept", "Saved on this phone. It opens without internet.")); })
       .catch(e => show(e?.message ?? $t('app.screens.CityMap.not_saved', 'Not saved'), 'err')).finally(() => setProg(null)); };
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
@@ -133,6 +139,11 @@ export function CityMap({ route, navigation }: any) {
         {marksOn ? <Chip label={$t('app.screens.CityMap.marks', "People's marks")} icon="pin" active={extra?.k === 'marks'} onPress={() => showExtra('marks')} /> : null}
         {marksOn ? <Chip label={$t('app.screens.CityMap.mark_here', 'Mark this spot')} icon="pin" active={marking} onPress={() => setMarking(!marking)} /> : null}
         {marking ? markKinds.filter(k => MARK_WORDS[k]).map(k => <Chip key={k} label={MARK_WORDS[k]} onPress={() => addMark(k)} />) : null}
+        {speedOn ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><Text style={T.small}>{$t('app.screens.CityMap.speed', 'Speed alert')}</Text>
+          {[0, 40, 60, 80].map(k => <Chip key={`s${k}`} label={k ? `${k} km/h` : $t('app.screens.CityMap.speed_off', 'Off')} active={limit === k} onPress={() => setLimit(k)} />)}</View> : null}
+        {marking && crowdOn ? <Chip label={$t('app.screens.CityMap.mark_crowd', 'Crowded now')} onPress={() => addMark('crowd')} /> : null}
+        {marking && hoursOn ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><TextInput value={markNote} onChangeText={setMarkNote} maxLength={120} placeholder={$t('app.screens.CityMap.hours_hint', 'Temple or market hours, e.g. 6am-12pm, 4pm-9pm')} accessibilityLabel={$t('app.screens.CityMap.hours', 'Opening hours')} style={{ flex: 1, minWidth: 180, borderWidth: 1, borderColor: C.line, borderRadius: 8, padding: 8, color: C.ink }} />
+          <Chip label={$t('app.screens.CityMap.mark_hours', 'Save hours')} onPress={() => markNote.trim() && addMark('hours')} /></View> : null}
         {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
@@ -253,6 +264,7 @@ export function CityMap({ route, navigation }: any) {
               {!prog ? <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.remove", "Remove from phone")} onPress={() => removeCity(city).then(setKept).catch(() => show($t("app.screens.CityMap.remove_failed", "Couldn't remove it. Try again."), 'err'))} /> : null}</View></>
             : <><Text style={T.h3}>{$t("app.screens.CityMap.keep_title", "Use this city without internet")}</Text>
               <Text style={T.small}>{$t("app.screens.CityMap.keep_note", "Saves the map of the city and its places on this phone. Uses storage and data while saving; Wi-Fi is better.")}</Text>
+              {sizeOn && !prog ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>{([[2, $t('app.screens.CityMap.size_small', 'Small')], [1, $t('app.screens.CityMap.size_medium', 'Medium')], [0, $t('app.screens.CityMap.size_full', 'Full detail')]] as const).map(([d, n]) => <Chip key={d} label={n} active={drop === d} onPress={() => setDrop(d)} />)}</View> : null}
               {!prog ? <Btn small icon="download" title={$t("app.screens.CityMap.keep", "Save for offline")} onPress={() => keepCity(city)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /> : null}</>}
           {prog ? <View style={{ marginTop: S.sm }}><Text style={T.small} accessibilityLiveRegion="polite">{prog[1] ? `${$t("app.screens.CityMap.saving", "Saving")} ${prog[0]} / ${prog[1]} · ${$t("app.screens.CityMap.about", "about")} ${packMb(prog[1])} MB` : $t("app.screens.CityMap.starting", "Getting ready…")}</Text>
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 6, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.violet, width: `${prog[1] ? Math.round(prog[0] / prog[1] * 100) : 0}%` }} /></View>

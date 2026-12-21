@@ -16,7 +16,10 @@ from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
 router = APIRouter(tags=["map-marks"])
-NS = "map_marks"; KINDS = ["ramp", "litStreet", "shade", "toiletClean", "water"]
+NS = "map_marks"; KINDS = ["ramp", "litStreet", "shade", "toiletClean", "water", "crowd", "hours"]
+# vl9 22 Dec (VibeMap rows from vl3): "crowd" = festival crowd now, gone after 6 hours (mapCrowds OFF); "hours" = temple or market
+# hours in the note (mapHours OFF). Each kind has its own switch on top of peopleMarks.
+OWN = {"crowd": "mapCrowds", "hours": "mapHours"}; CROWD_MS = 6 * 3600 * 1000
 _BASE["features"].setdefault("peopleMarks", False); _META["peopleMarks"] = ("map", "vibeloop3", "normal", [])
 
 
@@ -36,7 +39,9 @@ class MarkIn(BaseModel):
 def add(b: MarkIn, db: Session = Depends(get_db), u=Depends(current_user)):
     _on(db, u)
     from .user_app import setting
-    if b.kind not in KINDS or b.kind not in (setting(db, "defaults.map.markKinds", u) or KINDS): raise HTTPException(400, "This kind of mark is turned off")
+    from .realtime import feature
+    if b.kind not in KINDS or (b.kind not in OWN and b.kind not in (setting(db, "defaults.map.markKinds", u) or KINDS)) or (b.kind in OWN and feature(db, u, OWN[b.kind]) is not True): raise HTTPException(400, "This kind of mark is turned off")
+    if b.kind == "hours" and not b.note.strip(): raise HTTPException(400, "Write the hours, for example 6am-12pm, 4pm-9pm")
     day = int(time.time() * 1000) - 86400000; c = cell(b.lat, b.lng)
     mine = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{c}:%"))).all() if r.value.get("by") == u.id and r.value.get("at", 0) > day]
     if len(mine) >= 20: raise HTTPException(429, "That's enough marks here for today")
@@ -54,6 +59,7 @@ def near(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180),
         for do in (-1, 0, 1):
             for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{a + da}:{o + do}:%")).limit(500)).all():
                 v = r.value; d = km(lat, lng, v["lat"], v["lng"])
+                if v["kind"] == "crowd" and v.get("at", 0) < int(time.time() * 1000) - CROWD_MS: continue
                 if d <= radius and len(v["no"]) <= len(v["yes"]):
                     out.append({"key": r.key, "lat": v["lat"], "lng": v["lng"], "kind": v["kind"], "note": v["note"], "yes": len(v["yes"]), "no": len(v["no"]), "mine": v["by"] == u.id, "km": round(d, 2)})
     return {"marks": sorted(out, key=lambda x: x["km"])[:200]}

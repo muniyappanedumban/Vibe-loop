@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 // The 3D city inside VibeMap (screens/CityMap) and inside the map video maker (components/MapVideo). Server switch travelCity3d, OFF.
 // Drawn on this phone from our own cut of the open map. Old phones, a low battery (the person's choice) and a phone that can't draw it get the flat map.
 import { vfs, vsp } from '../theme/tokens';
@@ -62,6 +63,9 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
   const rest = () => { held0.current = false; onMove(degrees(midR.current, [camR.current.x, camR.current.y])); };
   const hands = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6, onPanResponderTerminationRequest: () => false, onPanResponderGrant: () => { from.current = camR.current; held0.current = true; setPins([]); },
     onPanResponderMove: (_, g) => setCam(dragCam(from.current, g.dx, g.dy, height, tr.current)), onPanResponderRelease: rest, onPanResponderTerminate: rest }), []);
+  /* mapFlyThrough (vl9 22 Dec, OFF): one slow circle round the middle, 20 s; any touch stops it */
+  const flyOn = useSwitch('mapFlyThrough'); const [flying, setFlying] = useState(false);
+  useEffect(() => { if (!flying) return; const t0 = Date.now(), c0 = camR.current; const id = setInterval(() => { const k = (Date.now() - t0) / 20000; if (k >= 1 || held0.current) { setFlying(false); return; } setCam({ ...c0, turn: c0.turn + k * Math.PI * 2 }); }, 50); return () => clearInterval(id); }, [flying]);
   const still = useMemo(() => ({ cam, light, pick }), [cam, light, pick]); const last = useRef(0);
   const onView = (m: Float32Array, w: number, h: number) => { const t = Date.now(); if (held0.current || !w || t - last.current < 250) return; last.current = t; const out = places.map(p => { const v = metres(midR.current, p); const s = onScreen(m, [v[0], v[1], 14], w, h); return s && Math.hypot(v[0] - cam.x, v[1] - cam.y) < 700 ? { p, ...s } : null; }).filter((x): x is NonNullable<typeof x> => !!x).slice(0, 14);
     setPins(o => (o.length === out.length && o.every((x, i) => x.p.id === out[i].p.id && Math.abs(x.left - out[i].left) < 1 && Math.abs(x.top - out[i].top) < 1) ? o : out)); };
@@ -75,6 +79,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
         {pins.map(x => <Pressable key={x.p.id} onPress={() => onPlace(x.p)} accessibilityRole="button" accessibilityLabel={x.p.name} hitSlop={8} style={{ position: 'absolute', left: x.left - 14, top: x.top - 28, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}><Icon name="pin" size={14} color="#fff" /></Pressable>)}
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
           {([['plus', 0.75, $t('app.components.City3dView.nearer', 'Nearer')], ['minus', 1.33, $t('app.components.City3dView.further', 'Further away')]] as const).map(([n, k, l]) => <Pressable key={n} accessibilityRole="button" accessibilityLabel={l} onPress={() => setCam(c => nearer(c, k))} style={round(false)}>{n === 'plus' ? <Icon name="plus" size={20} color={C.ink} /> : <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: C.ink }} />}</Pressable>)}
+          {flyOn ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.components.City3dView.fly', 'Fly around')} accessibilityState={{ selected: flying }} onPress={() => setFlying(!flying)} style={round(flying)}><Text style={{ fontWeight: '800', color: flying ? '#fff' : C.ink }}>{$t('app.components.City3dView.fly_short', 'Fly')}</Text></Pressable> : null}
           <Pressable accessibilityRole="button" accessibilityState={{ selected: turning }} onPress={() => setTurning(!turning)} style={round(turning)}><Text style={{ fontWeight: '800', fontSize: vfs(13), color: turning ? '#fff' : C.ink }}>{$t('app.components.City3dView.turn', 'Turn')}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={onFlat} style={round(false)}><Text style={{ fontWeight: '800', fontSize: vfs(13), color: C.ink }}>{$t('app.components.City3dView.flat', 'Flat')}</Text></Pressable></View>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
