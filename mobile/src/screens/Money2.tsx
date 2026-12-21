@@ -306,5 +306,5 @@ function PayLabel() {
   return <Text style={T.tiny}>{sky ? $t("app.screens.Money2.pay_securely_sky", "Pay securely") : $t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text>;
 }
 
-const WALLET_KEYS = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends'];
+const WALLET_KEYS = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'];
 function useWalletOn() { return WALLET_KEYS.map(k => useSwitch(k)).some(Boolean); }      // vl5 next phase: the link shows once any tool is on

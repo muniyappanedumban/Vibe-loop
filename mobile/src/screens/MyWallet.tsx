@@ -9,6 +9,7 @@ import { call } from '../lib/api';
 import { useSwitch, t as $t } from '../lib/config';
 import { date } from '../lib/locale';
 import { money } from './MyReceipts';
+import QRCode from 'react-native-qrcode-svg';
 
 const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 const rs = (v: string) => Math.round(Number(v || 0) * 100);
@@ -125,12 +126,60 @@ function Family({ show }: { show: (m: string, k?: any) => void }) {
   </Part>;
 }
 
+
+function CounterQr({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('counterQr'); const [amt, setAmt] = useState(''); const [q, setQ] = useState<{ upi: string; payee: string; amount: number } | null>(null);
+  if (!on) return null;
+  return <Part title={$t('app.wallet.counter_qr', 'Counter QR for my store')}>
+    <Text style={[T.small, { color: C.inkSoft }]}>{$t('app.wallet.counter_note', 'The buyer scans it and pays your store\'s own UPI ID directly.')}</Text>
+    <Field label={$t('app.wallet.amount', 'Amount (₹)')} keyboardType="numeric" value={amt} onChangeText={setAmt} />
+    <Btn small kind="ink" disabled={!amt} title={$t('app.wallet.make_qr', 'Show QR')} style={{ alignSelf: 'flex-start' }}
+      onPress={() => call<any>('GET', `/shop/stores/mine/counter-qr?amount=${rs(amt)}`).then(setQ).catch(x => show(x.message, 'err'))} />
+    {q ? <View style={{ alignItems: 'center', marginTop: S.md }} accessible accessibilityLabel={`${q.payee} ${money(q.amount)}`}><QRCode value={q.upi} size={200} />
+      <Text style={[T.h3, { marginTop: S.sm }]}>{money(q.amount)}</Text><Text style={T.small}>{q.payee}</Text></View> : null}
+  </Part>;
+}
+
+function Cashback() {
+  const on = useSwitch('cashbackList'); const [d, e] = useGet<{ items: { amount: number; why: string; at: number; kind: string }[] }>(on, '/me/wallet/cashback');
+  if (!on) return null;
+  return <Part title={$t('app.wallet.cashback', 'Money paid back to me')} err={e} loading={!d}>
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.cashback_none', 'Nothing paid back yet.')} /> : d?.items.map((x, i) => <Row key={i} icon="download" title={money(x.amount)} sub={`${x.kind.replace(/_/g, ' ')} · ${x.why || ''} · ${date(x.at)}`} />)}
+  </Part>;
+}
+
+function Seller() {
+  const on = useSwitch('sellerStatement'); const m = month(); const [d, e] = useGet<{ sales: number; refunds: number; paidOut: number }>(on, `/me/wallet/statement/seller?month=${m}`);
+  if (!on) return null;
+  return <Part title={$t('app.wallet.seller', 'My sales this month')} err={e} loading={!d}>{d ? <>
+    <Row icon="star" title={$t('app.wallet.sales', 'Sales')} right={<Text style={T.h3}>{money(d.sales)}</Text>} />
+    <Row icon="clock" title={$t('app.wallet.refunds', 'Refunded')} right={<Text style={T.h3}>{money(d.refunds)}</Text>} />
+    <Row icon="download" title={$t('app.wallet.paid_out', 'Paid out to me')} right={<Text style={T.h3}>{money(d.paidOut)}</Text>} />
+  </> : null}</Part>;
+}
+
+function GstTools() {
+  const chk = useSwitch('gstinCheck'); const split = useSwitch('supplySplit'); const [g, setG] = useState(''); const [r, setR] = useState<any>(null);
+  const [st, setSt] = useState(''); const [am, setAm] = useState(''); const [sp, setSp] = useState<any>(null);
+  if (!chk && !split) return null;
+  return <Part title={$t('app.wallet.gst', 'GST helper')}>
+    {chk ? <><Field label="GSTIN" autoCapitalize="characters" maxLength={15} value={g} onChangeText={v => { setG(v); setR(null); }} />
+      <Btn small kind="ghost" disabled={g.length !== 15} title={$t('app.wallet.check', 'Check')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/check-gstin?g=${encodeURIComponent(g)}`).then(setR).catch(() => {})} />
+      {r ? <Text style={[T.small, { color: r.ok ? C.ink : C.danger }]}>{r.why}</Text> : null}</> : null}
+    {split ? <><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+      <View style={{ flex: 1 }}><Field label={$t('app.wallet.state', 'Buyer state')} value={st} onChangeText={setSt} placeholder="TN" /></View>
+      <View style={{ flex: 1 }}><Field label="₹" keyboardType="numeric" value={am} onChangeText={setAm} /></View></View>
+      <Btn small kind="ghost" disabled={!st || !am} title={$t('app.wallet.split', 'Show tax split')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/split?buyerState=${encodeURIComponent(st)}&amount=${rs(am)}`).then(setSp).catch(() => {})} />
+      {sp ? <Text style={T.small}>{sp.why}: {sp.igst != null ? `IGST ${money(sp.igst)}` : `CGST ${money(sp.cgst)} + SGST ${money(sp.sgst)}`} · {$t('app.wallet.taxable', 'taxable')} {money(sp.taxable)}</Text> : null}</> : null}
+  </Part>;
+}
+
 export function MyWallet() {
   const { toast, show } = useToast();
-  const any = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends'].map(k => useSwitch(k)).some(Boolean);
+  const any = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
   return <Screen><Header title={$t('app.wallet.title', 'My money tools')} sub={$t('app.wallet.sub', 'Limits, goals and your month. Nothing here pays or holds money.')} />
     {!any ? <EmptyNote text={$t('app.wallet.none_on', 'These tools are not switched on yet.')} /> : <>
-      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} />
+      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools />
     </>}{toast}
   </Screen>;
 }
