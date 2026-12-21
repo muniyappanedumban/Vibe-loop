@@ -119,11 +119,13 @@ export function NightTop({ title, sub, right, faces, pinned, onOpen }: {
       <Aurora height={600} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(10) }}>
         <SunMark size={34} />
-        <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={{ color: '#fff', fontSize: vfs(28), fontWeight: '800', letterSpacing: -0.5 }}>{title}</Text>
-          {sub ? <Text style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
-        </View>
+        <View style={{ flex: 1 }} />
         {right}
+      </View>
+      {/* 21 Dec: title on its own row under the buttons, so a 360 dp phone never squeezes it to one letter a line */}
+      <View style={{ marginTop: vsp(10) }}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: vfs(28), fontWeight: '800', letterSpacing: -0.5 }}>{title}</Text>
+        {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
       </View>
       {faces.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: vsp(16) }} contentContainerStyle={{ gap: vsp(14) }}>
         {faces.map(f => <Pressable key={f.id} onPress={() => onOpen(f.id)} accessibilityRole="button" accessibilityLabel={f.name} style={{ alignItems: 'center', width: 62 }}>
