@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "promote link paid by UPI (creator_affiliate.owed, vibeloop9, affiliateUpiDirect OFF): only links on the seller's own products; a creator who is leaving is skipped (gone_for); the handle and UPI ID are the ones the creator gave for this": ["GET /affiliate/owed"],
+    "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
     "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
     "pay ways (pay_direct.py, vibeloop5, paySellerUpi / payDirectUpi OFF): the buyer's own order only (404 for anybody else); it names the store the buyer chose and its UPI ID, as a shop page does, never a person": ["GET /shop/orders/{oid}/seller-upi"],
     "cancel an unpaid payment (pay_direct.void, vibeloop5): the caller's own order only; PO.check may run the paid path, which tells the people of that payment as any payment does, and returns no person": ["POST /me/orders/{oid}/cancel"],

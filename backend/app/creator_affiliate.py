@@ -199,10 +199,13 @@ def my_upi(b: UpiIn, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/affiliate/owed")
 def owed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     _direct(db, u); c = cfg(db); out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == "aff_link", M.KV.value["seller"].as_string() == u.id).limit(500)):
         x = r.value; n = _counts(db, x, c); pd = db.get(M.KV, ("aff_paid", x["code"])); paid = int((pd.value or {}).get("paid") or 0) if pd else 0
-        who = db.get(M.User, x["by"]); up = db.get(M.KV, ("aff_upi", x["by"])); vpa = (up.value or {}).get("upiId") if up else ""; left = max(0, n["commission"] - paid)
+        who = db.get(M.User, x["by"])
+        if who and gone_for(None, who): continue      # a creator who is leaving is not shown
+        up = db.get(M.KV, ("aff_upi", x["by"])); vpa = (up.value or {}).get("upiId") if up else ""; left = max(0, n["commission"] - paid)
         pay = "upi://pay?" + urlencode({"pa": vpa, "pn": who.name if who else "", "am": f"{left / 100:.2f}", "cu": "INR", "tn": "Promote link " + x["code"]}, quote_via=quote) if vpa and left else None
         out.append({"code": x["code"], "creator": who.handle if who else None, "product": x["product"], "commission": n["commission"], "paid": paid, "left": left, "upiId": vpa or None, "pay": pay})
     return {"items": out, "note": "You pay the creator from your own UPI app. LoopVib holds no money and does not check the payment."}
