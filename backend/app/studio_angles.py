@@ -53,6 +53,8 @@ class SyncIn(BaseModel): a: str = Field(max_length=120); b: str = Field(max_leng
 @router.post("/studio/angles/sync")
 def sync(body: SyncIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     _on(db, u)
+    from .ai_stop import refuse
+    refuse(db)          # the emergency stop holds every new video job
     from .render import path_of
     from .studio_ffmpeg import binary
     from .studio_smart import _files

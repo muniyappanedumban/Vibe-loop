@@ -5778,5 +5778,13 @@
     "name": "Website: QR on the download page",
     "line": "A QR code that opens the Google Play page, drawn on the page",
     "ready": false
+  },
+  "versionPairs": {
+    "name": "Version pairs",
+    "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."
+  },
+  "rajiScript": {
+    "name": "RAJI writes my script",
+    "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."
   }
 }
