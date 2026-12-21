@@ -84,7 +84,7 @@ def khata_remind(sid: str, buyer: str, u: M.User = Depends(current_user), db: Se
     k = kv_lock(db, "biz_remind", f"{sid}:{buyer}", {}); last = (k.value or {}).get("at", 0)
     if last > M.now_ms() - 3 * DAY: raise HTTPException(429, "A reminder went in the last 3 days")
     db.add(M.Notice(user_id=buyer, module="chat", kind="business", title=st.name[:60], body=f"A gentle note: ₹{open_ / 100:,.2f} is open in our credit book. Thank you!",
-                    route="ShopStore", params={"id": sid}))
+                    route="ShopStorePage", params={"id": sid}))
     k.value = {"at": M.now_ms()}; audit(db, u.handle, "shop.khata_remind", f"{sid} {buyer}"); db.commit(); return {"sent": True, "open": open_}
 
 
