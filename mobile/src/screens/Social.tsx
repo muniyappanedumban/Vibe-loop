@@ -118,7 +118,7 @@ import { isVideoUrl } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { adPages } from '../lib/adPages';
-import { adStay, cameAfter, SponsoredCard, SponsoredPage, useAd, PreRollAd } from '../components/Sponsored';
+import { adStay, cameAfter, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
 import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from '../lib/shareOutside';
@@ -228,7 +228,6 @@ function EarlyLocked({ p }: { p: Post }) {
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
   const lc = useFeature('lookCompact');      // 19 Dec compact action row (lookCompact OFF = today)
   const { hides } = useFocus(); const bare = hides('counts');   // Focus Viewing (OFF)
-  const [preDone, setPreDone] = useState(false);   // vl9 21 Dec: the ad before a video, opened post only (video_pre, OFF)
   const plainCard = (useSimple() || lc) && !inDetail;   // owner 21 Dec: the compact look too   // simple mode: like, comment, share, save on the card; writing a comment is on its page
   const hushOn = useConfig(x => x.cfg.modules.chat !== false); const simpleShare = useSimple() && hushOn;   // Hush switched off: share goes out of the app
   const plinkOn = useSwitch('privateShareLinks'); const codeOn = useSwitch('codePosts');
@@ -374,7 +373,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <Pressable accessibilityRole="button" onPress={tapPicture} accessible={!twoButtons} onLongPress={() => p.kind === 'motion' && !simpleShare && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View>{isDual((p as any).canvas, p.media) ? <DualPhoto onTap={tapPicture} labels={require('../lib/config').useConfig.getState().cfg?.features?.nowThen === true ? (p as any).canvas?.dualLabels : null} layout={dualLayout((p as any).canvas, p.media)!} items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
-          (p as any).mediaKind === 'video' && p.mediaUrl ? <View><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere && (!inDetail || preDone)} />{inDetail && playHere && !preDone ? <PreRollAd near={p.id} h={440} onDone={() => setPreDone(true)} /> : null}</View> :
+          (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} alt={(p.media as any)?.[0]?.alt} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
