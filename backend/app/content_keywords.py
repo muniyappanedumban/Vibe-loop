@@ -36,7 +36,7 @@ STOP = STOP_WORDS | {"a", "an", "the", "is", "it", "in", "on", "of", "to", "at",
                      "been", "being", "had", "would", "could", "should", "today", "now", "like", "follow", "share", "comment", "subscribe", "link", "bio", "video", "post",
                      "ka", "ki", "ke", "ko", "se", "hi", "bhi", "na", "nahi", "toh", "yeh", "woh", "hain", "tha", "thi"}
 WORD = re.compile(r"[#@]?[\w\u0900-\u0DFF]+", re.U)
-GENERIC_TAGS = {"viral", "trending", "fyp", "foryou", "foryoupage", "explore", "instagood", "reels", "like4like", "follow4follow", "followme", "likeforlike"}
+GENERIC_TAGS = {"viral", "trending", "fyp", "foryou", "foryoupage", "explore", "like4like", "follow4follow", "followme", "likeforlike"}
 
 def _cfg(db: Session) -> dict:
     r = db.get(M.KV, ("config", CFG)); v = dict((r.value if r else None) or {})
