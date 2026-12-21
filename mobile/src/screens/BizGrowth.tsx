@@ -50,9 +50,9 @@ export function BizGrowth() {
       <Field label={$t(K + 'find', 'Find by name or tag')} value={q} onChangeText={v => { setQ(v); find(v.trim()); }} maxLength={40} />
       {cust.length ? cust.map(c => <View key={c.id} style={{ gap: 2 }}>
         <Text style={T.small}>@{c.handle} · {$t(K + 'orders', '{n} orders, {d} delivered').replace('{n}', String(c.orders)).replace('{d}', String(c.delivered))} · ₹{Math.round(c.spentPaise / 100)} · {showIsoDate(new Date(c.last).toISOString().slice(0, 10))}{c.tags.length ? ` · ${c.tags.join(', ')}` : ''}</Text>
-        {note?.id === c.id ? <><Field label={$t(K + 'note', 'Note')} value={note.note} onChangeText={v => setNote({ ...note, note: v })} maxLength={500} />
-          <Field label={$t(K + 'tags', 'Tags, with commas')} value={note.tags} onChangeText={v => setNote({ ...note, tags: v })} maxLength={200} />
-          <Btn small title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `/org/buyers/${encodeURIComponent(c.id)}`, { note: note.note, tags: note.tags.split(',').map(s => s.trim()).filter(Boolean) }).then(() => { setNote(null); find(q.trim()); }, e => setMsg(said(e)))} /></>
+        {note && note.id === c.id ? (n => <><Field label={$t(K + 'note', 'Note')} value={n.note} onChangeText={v => setNote({ ...n, note: v })} maxLength={500} />
+          <Field label={$t(K + 'tags', 'Tags, with commas')} value={n.tags} onChangeText={v => setNote({ ...n, tags: v })} maxLength={200} />
+          <Btn small title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `/org/buyers/${encodeURIComponent(c.id)}`, { note: n.note, tags: n.tags.split(',').map(s => s.trim()).filter(Boolean) }).then(() => { setNote(null); find(q.trim()); }, e => setMsg(said(e)))} /></>)(note)
           : <Btn small kind="ghost" title={c.note ? c.note.slice(0, 40) : $t(K + 'add_note', 'Add a note')} onPress={() => setNote({ id: c.id, note: c.note, tags: c.tags.join(', ') })} />}</View>)
         : <Text style={T.small}>{$t(K + 'no_cust', 'No customers yet.')}</Text>}</> : null}
     {auto ? <><Text style={T.h3}>{$t(K + 'auto', 'Automatic Hush messages')}</Text>
