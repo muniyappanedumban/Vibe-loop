@@ -1523,6 +1523,10 @@
     "name": "Videos page looks",
     "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
   },
+  "shopHygiene": {
+    "name": "Kitchen hygiene checks",
+    "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
