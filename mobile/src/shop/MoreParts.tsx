@@ -12,6 +12,7 @@ import { pickMedia, uploadPicked } from '../lib/media';
 import { S, T } from '../theme/tokens';
 import { shop } from './api';
 import { failed, wrap } from './storeKit';
+import { KhataRemind } from './BizMoney';
 
 const K = 'app.more.'; const enc = encodeURIComponent; const gap = { marginTop: S.sm };
 type Show = (m: string, k?: any) => void;
@@ -78,7 +79,7 @@ export function StoreOwnerMore({ id, show }: { id: string; show: Show }) {
   const rows = kind === 'khata' ? kb.v : bb.v;
   return <Section title={$t(K + 'owner_more', 'More for your store')}>
     {on.khata || on.bottles ? <Card><View style={wrap}>{on.khata ? <Chip label={$t(K + 'khata', 'Credit book')} active={kind === 'khata'} onPress={() => setKind('khata')} /> : null}{on.bottles ? <Chip label={$t(K + 'bottles', 'Bottle returns')} active={kind === 'bottles'} onPress={() => setKind('bottles')} /> : null}</View>
-      {(rows?.items ?? []).slice(0, 30).map(r => <Row key={r.buyer} icon="user" title={r.name} right={<Text style={T.body}>{kind === 'khata' ? rupeeText(r.open) : String(r.open)}</Text>} onPress={() => setWho(r.buyer)} />)}<Raji t={rows?.raji} />
+      {(rows?.items ?? []).slice(0, 30).map(r => <Row key={r.buyer} icon="user" title={r.name} right={<View style={wrap}><Text style={T.body}>{kind === 'khata' ? rupeeText(r.open) : String(r.open)}</Text>{kind === 'khata' && r.open > 0 ? <KhataRemind id={id} buyer={r.buyer} show={show} /> : null}</View>} onPress={() => setWho(r.buyer)} />)}<Raji t={rows?.raji} />
       <Field label={$t(K + 'buyer', 'Buyer (@ID or tap a row)')} value={who} maxLength={40} autoCapitalize="none" onChangeText={setWho} />
       <View style={[wrap, { alignItems: 'center' }]}><Field label={kind === 'khata' ? $t(K + 'amount', 'Amount in ₹') : $t(K + 'count', 'How many')} value={amt} keyboardType="decimal-pad" maxLength={10} onChangeText={setAmt} /><Field label={$t(K + 'note', 'Note')} value={note} maxLength={120} onChangeText={setNote} /></View>
       <View style={[wrap, gap]}><Btn small title={kind === 'khata' ? $t(K + 'owes', 'Owes') : $t(K + 'took', 'Took')} disabled={busy || !who || !(Number(amt) > 0)} onPress={() => add(1)} /><Btn small kind="ghost" title={kind === 'khata' ? $t(K + 'settled', 'Settled') : $t(K + 'returned', 'Returned')} disabled={busy || !who || !(Number(amt) > 0)} onPress={() => add(-1)} /></View>
