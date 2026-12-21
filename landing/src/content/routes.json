@@ -334,5 +334,227 @@
     "title": "Join the loop — LoopVib",
     "description": "Create a LoopVib account.",
     "index": false
+  },
+  {
+    "path": "/in",
+    "title": "LoopVib in every state of India",
+    "description": "LoopVib is made in Dharmapuri, Tamil Nadu, for people all over India. Find Glow, Hush and local groups in your state.",
+    "index": true
+  },
+  {
+    "path": "/in/andhra-pradesh",
+    "title": "LoopVib in Andhra Pradesh",
+    "description": "Glow, Hush and local groups for people in Andhra Pradesh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/arunachal-pradesh",
+    "title": "LoopVib in Arunachal Pradesh",
+    "description": "Glow, Hush and local groups for people in Arunachal Pradesh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/assam",
+    "title": "LoopVib in Assam",
+    "description": "Glow, Hush and local groups for people in Assam. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/bihar",
+    "title": "LoopVib in Bihar",
+    "description": "Glow, Hush and local groups for people in Bihar. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/chhattisgarh",
+    "title": "LoopVib in Chhattisgarh",
+    "description": "Glow, Hush and local groups for people in Chhattisgarh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/goa",
+    "title": "LoopVib in Goa",
+    "description": "Glow, Hush and local groups for people in Goa. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/gujarat",
+    "title": "LoopVib in Gujarat",
+    "description": "Glow, Hush and local groups for people in Gujarat. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/haryana",
+    "title": "LoopVib in Haryana",
+    "description": "Glow, Hush and local groups for people in Haryana. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/himachal-pradesh",
+    "title": "LoopVib in Himachal Pradesh",
+    "description": "Glow, Hush and local groups for people in Himachal Pradesh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/jharkhand",
+    "title": "LoopVib in Jharkhand",
+    "description": "Glow, Hush and local groups for people in Jharkhand. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/karnataka",
+    "title": "LoopVib in Karnataka",
+    "description": "Glow, Hush and local groups for people in Karnataka. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/kerala",
+    "title": "LoopVib in Kerala",
+    "description": "Glow, Hush and local groups for people in Kerala. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/madhya-pradesh",
+    "title": "LoopVib in Madhya Pradesh",
+    "description": "Glow, Hush and local groups for people in Madhya Pradesh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/maharashtra",
+    "title": "LoopVib in Maharashtra",
+    "description": "Glow, Hush and local groups for people in Maharashtra. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/manipur",
+    "title": "LoopVib in Manipur",
+    "description": "Glow, Hush and local groups for people in Manipur. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/meghalaya",
+    "title": "LoopVib in Meghalaya",
+    "description": "Glow, Hush and local groups for people in Meghalaya. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/mizoram",
+    "title": "LoopVib in Mizoram",
+    "description": "Glow, Hush and local groups for people in Mizoram. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/nagaland",
+    "title": "LoopVib in Nagaland",
+    "description": "Glow, Hush and local groups for people in Nagaland. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/odisha",
+    "title": "LoopVib in Odisha",
+    "description": "Glow, Hush and local groups for people in Odisha. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/punjab",
+    "title": "LoopVib in Punjab",
+    "description": "Glow, Hush and local groups for people in Punjab. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/rajasthan",
+    "title": "LoopVib in Rajasthan",
+    "description": "Glow, Hush and local groups for people in Rajasthan. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/sikkim",
+    "title": "LoopVib in Sikkim",
+    "description": "Glow, Hush and local groups for people in Sikkim. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/tamil-nadu",
+    "title": "LoopVib in Tamil Nadu",
+    "description": "Glow, Hush and local groups for people in Tamil Nadu. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/telangana",
+    "title": "LoopVib in Telangana",
+    "description": "Glow, Hush and local groups for people in Telangana. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/tripura",
+    "title": "LoopVib in Tripura",
+    "description": "Glow, Hush and local groups for people in Tripura. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/uttar-pradesh",
+    "title": "LoopVib in Uttar Pradesh",
+    "description": "Glow, Hush and local groups for people in Uttar Pradesh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/uttarakhand",
+    "title": "LoopVib in Uttarakhand",
+    "description": "Glow, Hush and local groups for people in Uttarakhand. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/west-bengal",
+    "title": "LoopVib in West Bengal",
+    "description": "Glow, Hush and local groups for people in West Bengal. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/andaman-and-nicobar-islands",
+    "title": "LoopVib in Andaman & Nicobar Islands",
+    "description": "Glow, Hush and local groups for people in Andaman & Nicobar Islands. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/chandigarh",
+    "title": "LoopVib in Chandigarh",
+    "description": "Glow, Hush and local groups for people in Chandigarh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/dadra-and-nagar-haveli-and-daman-and-diu",
+    "title": "LoopVib in Dadra & Nagar Haveli and Daman & Diu",
+    "description": "Glow, Hush and local groups for people in Dadra & Nagar Haveli and Daman & Diu. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/delhi",
+    "title": "LoopVib in Delhi",
+    "description": "Glow, Hush and local groups for people in Delhi. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/jammu-and-kashmir",
+    "title": "LoopVib in Jammu & Kashmir",
+    "description": "Glow, Hush and local groups for people in Jammu & Kashmir. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/ladakh",
+    "title": "LoopVib in Ladakh",
+    "description": "Glow, Hush and local groups for people in Ladakh. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/lakshadweep",
+    "title": "LoopVib in Lakshadweep",
+    "description": "Glow, Hush and local groups for people in Lakshadweep. LoopVib is a social app made in India.",
+    "index": true
+  },
+  {
+    "path": "/in/puducherry",
+    "title": "LoopVib in Puducherry",
+    "description": "Glow, Hush and local groups for people in Puducherry. LoopVib is a social app made in India.",
+    "index": true
   }
 ]

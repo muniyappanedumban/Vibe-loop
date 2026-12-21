@@ -106,7 +106,7 @@ def landing_modules_off(db: Session) -> list[str]:
     from . import config_resolver as R
     cfg = R.resolve(db, None); f, m = cfg["features"], cfg["modules"]; web = live(state(db).get("adsPortal") or {"enabled": False, "url": None}); app = f.get("adsManagerApp") is True
     on = {"glow": m.get("social") is True, "hush": m.get("chat") is True, "raji": f.get("rji") is True, "myDay": f.get("myDay") is True,
-          "ads": app or web, "adsApp": app, "adsWeb": web}
+          "ads": app or web, "adsApp": app, "adsWeb": web, "statePages": f.get("statePages") is True}
     return [k for k, v in on.items() if not v]
 
 def landing_enterprise(db: Session) -> bool:

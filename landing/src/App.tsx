@@ -9,6 +9,7 @@ import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
 import { Enterprise } from './pages/Enterprise';
+import { StatePage, StatesIndex } from './pages/States';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
@@ -50,6 +51,8 @@ export function AppRoutes() {
         <Route path="login/hush" element={<Hideable page="login"><SpaceLogin space="hush" /></Hideable>} />
         <Route path="login/glow" element={<Hideable page="login"><SpaceLogin space="glow" /></Hideable>} />
         <Route path="signup" element={<Hideable page="signup"><Signup /></Hideable>} />
+        <Route path="in" element={<Hideable page="in"><StatesIndex /></Hideable>} />
+        <Route path="in/:slug" element={<Hideable page="in"><StatePage /></Hideable>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
