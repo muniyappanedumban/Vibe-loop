@@ -18823,5 +18823,6 @@
   "app.screens.PartyParts.break_end": "End the break",
   "app.screens.PartyParts.break_n": "Break {n} min",
   "app.screens.PartyParts.best": "Best moments",
-  "app.screens.PartyParts.reacts": "{n} reactions"
+  "app.screens.PartyParts.reacts": "{n} reactions",
+  "app.screens.Money2.money_tools": "My money tools"
 }
