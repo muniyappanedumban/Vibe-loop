@@ -80,9 +80,20 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
+        ["GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
+    "RAJI packing list (vibeloop10, raji_life.py): a list made from what is sent in the request; nothing is read from another person and nothing is kept.":
+        ["POST /rji/life/pack"],
+    "vl8 parts (more_parts.py, 21 Dec, all OFF): looks and makers read products and stores through shop_view.many / visible (away_sql) and seller_gone; a helper's card and grocery list go through _helper, which asks seller_gone (leaving, erased, suspended or blocked: the same 404); the list holds item words, no person": ["POST /shop/me/looks", "GET /shop/makers", "GET /home/helpers/{sid}/needs", "GET /home/helpers/{sid}/card"],
+    "RAJI shared skills and chains (raji_crew2.py, vibeloop2, rajiSharedSkills / rajiSkillChains OFF): shared_list drops owners gone_for the asker through raji_crew._shown; a chain runs the asker's own skills over loop_research/shop_find, which hide gone store owners the same way; nothing is sent to anybody": ["GET /raji/skills/shared", "POST /raji/chains/run"],
+    "video chapters (studio_chapters.py, vibeloop2, studioChapters OFF): the author names chapters on their own video post; no other person is read or shown": ["PUT /posts/{pid}/chapters"],
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
     "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],
+    "RAJI ad suggestions (marketing_plus.py, vibeloop4, mkRaji OFF): the caller's own campaigns by name; no person": ["GET /business/ads/advice"],
+    "place prices and offers (places_next.py, vibeloop4, placeMenu / placeOffers OFF): only the business that claimed the place writes; the answer is its own prices or offer": ["PUT /places/{pid}/menu", "PUT /places/{pid}/offer"],
+    "lead team league (leads_next.py, vibeloop4, leadLeague OFF): the owner's own team members by @name with leads won; only people the owner put in their own team": ["GET /business/leads/league"],
+    "lead team (lead_plus.py, vibeloop4, leadPlus OFF): the form owner names their own team by @name; the answer gives back only the ids they named": ["PUT /lead-forms/{fid}/plus"],
     "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
     "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
     "pay ways (pay_direct.py, vibeloop5, paySellerUpi / payDirectUpi OFF): the buyer's own order only (404 for anybody else); it names the store the buyer chose and its UPI ID, as a shop page does, never a person": ["GET /shop/orders/{oid}/seller-upi"],

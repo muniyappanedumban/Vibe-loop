@@ -65,3 +65,62 @@ def road_notes(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le
                                          M.Post.lat.between(lat - d, lat + d), M.Post.lng.between(lng - d * 1.5, lng + d * 1.5)).order_by(M.Post.at.desc()).limit(300)).all()
     out = [dict(_pin(p), km=round(km(lat, lng, p.lat, p.lng), 1)) for p in ps if WORDS.search(p.text or "") and km(lat, lng, p.lat, p.lng) <= radius]
     return {"notes": out[:50], "from": "public posts, last 24 hours"}
+
+
+# Route trip story maker (owner 21 Dec "all ok", preview DKUGhKpFVNdGVSPUrGXU3t; features.routeStory OFF). The person picks their trip window,
+# the order and which own stops to keep, and a way of travelling; the server rebuilds the stops from THEIR posts (never trusts sent places)
+# and posts one Drop whose canvas.tripStory the app draws as the moving loop map. Home and work are left out unless kept on purpose.
+CARDS = ["board", "days", "photos", "ticket", "stamps", "totals", "crew", "notes", "rain", "hideHome", "pace", "night"]   # 21 Dec: the travel-mode ideas, as story cards
+MODES = ["car", "bike", "train", "bus", "flight", "walk", "boat", "metro", "cycle", "auto"]
+
+
+class StoryIn(BaseModel):
+    fromAt: int = Field(ge=0); toAt: int = Field(ge=0); mode: str = "car"
+    order: list[str] = Field(default_factory=list, max_length=30); title: str = Field(default="", max_length=80)
+    audience: str = Field(default="public", pattern="^(public|circle|only_me)$")
+    cards: list[str] = Field(default_factory=list, max_length=12); cover: str = Field(default="", max_length=60)   # cover: the person's own ticket line (never a real PNR)
+
+
+def story_of(db, u, b: StoryIn) -> dict:
+    if b.mode not in MODES: raise HTTPException(400, "Unknown way of travelling")
+    from .user_app import setting as ua_setting
+    allowed = ua_setting(db, "defaults.travel.routeModes", u) or MODES
+    if b.mode not in allowed: raise HTTPException(403, "This way of travelling is turned off")
+    if b.toAt <= b.fromAt or b.toAt - b.fromAt > 31 * 86400000: raise HTTPException(400, "Pick a trip of up to 31 days")
+    mine = {p.id: p for p in _mine(db, u, b.fromAt, b.toAt, 200)}
+    ids = [i for i in b.order if i in mine] if b.order else list(mine)
+    most = int(ua_setting(db, "limits.routeStoryStops", u) or 20); ids = ids[:most]
+    if len(ids) < 2: raise HTTPException(400, "A trip story needs at least two of your posts with a place")
+    stops = [{"id": i, "lat": round(mine[i].lat, 4), "lng": round(mine[i].lng, 4), "place": mine[i].place, "photo": mine[i].media_url if mine[i].media_kind != "video" else None, "at": mine[i].at} for i in ids]
+    dist = sum(km(x["lat"], x["lng"], y["lat"], y["lng"]) for x, y in zip(stops, stops[1:]))
+    days = max(1, round((stops[-1]["at"] - stops[0]["at"]) / 86400000) + 1)
+    okc = ua_setting(db, "defaults.travel.routeCards", u) or CARDS
+    cards = [c for c in dict.fromkeys(b.cards) if c in CARDS and c in okc]
+    for x in stops:
+        p = mine[x["id"]]; x["note"] = (p.text or "")[:80]
+        if "crew" in cards: x["with"] = [t[1:] for t in (p.tags or []) if isinstance(t, str) and t.startswith("@")][:6] + ([p.collab] if p.collab else [])
+    if "hideHome" in cards:   # the first and last stop keep the line but lose their name and photo
+        for x in (stops[0], stops[-1]): x.update(place=None, photo=None, note="")
+    if "rain" in cards:       # real public posts about rain or roads, within 10 km of a stop and 12 h of it
+        for x in stops:
+            d = 10 / 111.0; near = db.scalars(select(M.Post).where(M.Post.audience == "public", M.Post.hidden.is_(False), M.Post.author_id != u.id,
+                M.Post.at.between(x["at"] - 43200000, x["at"] + 43200000), M.Post.lat.between(x["lat"] - d, x["lat"] + d), M.Post.lng.between(x["lng"] - d * 1.5, x["lng"] + d * 1.5)).limit(50)).all()
+            x["rain"] = sum(1 for q in near if WORDS.search(q.text or ""))
+    return {"mode": b.mode, "stops": stops, "km": round(dist), "days": days, "title": b.title.strip() or None, "cards": cards, "cover": b.cover.strip() or None}
+
+
+@router.post("/me/route-story/preview")
+def route_preview(b: StoryIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "routeStory"); return story_of(db, u, b)
+
+
+@router.post("/me/route-story")
+def route_post(b: StoryIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "routeStory"); ts = story_of(db, u, b)
+    words = ts["title"] or f"{ts['km']} km · {len(ts['stops'])} stops"
+    p = M.Post(author_id=u.id, kind="thought", text=words, audience=b.audience, canvas={"tripStory": ts}); db.add(p); db.commit()
+    return {"id": p.id, "tripStory": ts}
+
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("routeStory", False); _META["routeStory"] = ("glow", "vibeloop3", "privacy", [])

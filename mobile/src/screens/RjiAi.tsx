@@ -31,6 +31,7 @@ import { RjiLeadsCard } from './RjiLeads';
 import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
 import { yesBody } from '../lib/rajiYes';
 import { MoreFields, NO_MORE, TaskList, WaitFor, type TaskExtra } from '../components/RajiTaskList';
+import { RajiLifeEntry } from './RajiLife';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -280,7 +281,7 @@ export function RjiSettings({ navigation }: any) {
         {f('rjiIntegrations') ? <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'LoopVib messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} /> : null}
         <RjiCreateEntry navigation={navigation} />
         <RjiOutreachEntry navigation={navigation} /><RajiCrewEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
-        <RjiLeadsCard />
+        <RjiLeadsCard /><RajiLifeEntry navigation={navigation} />
         <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />

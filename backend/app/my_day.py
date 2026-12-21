@@ -48,9 +48,12 @@ PARTS = {
     # the owner's 37 parts, 16 Dec: all kept on the phone like the rest
     "rings": ("myDayRings", ["myDayHabits"]), "garden": ("myDayGarden", ["myDayVibe"]), "routines": ("myDayRoutines", []), "friend": ("myDayFriend", []), "jars": ("myDayJars", []),
     "timer": ("myDayTimer", []), "head": ("myDayHead", ["rji"]), "energy": ("myDayEnergy", ["rji"]), "brief": ("myDayBrief", ["rji"]),
+    # ideas, 21 Dec: on the phone like the rest
+    "gratitude": ("myDayGratitude", []), "study": ("myDayStudy", []), "budget": ("myDayBudget", []), "weekend": ("myDayWeekend", []), "commute": ("myDayCommute", []),
 }
 ADULT_PARTS = frozenset({"calories"})         # owner: calorie numbers for adults only
 AGES = (13, 16, 18)
+BASE["features"].setdefault("myDayMonthPdf", False); META["myDayMonthPdf"] = ("core", "vibeloop10", "low", ["myDayActivityView"])   # month as a PDF, made on the phone (expo-print, next app build)
 BASE["features"].setdefault("myDay", False); META["myDay"] = ("core", "vibeloop-myday", "medium", [])
 for _id, (_sw, _needs) in PARTS.items():
     BASE["features"].setdefault(_sw, False); META[_sw] = ("core", "vibeloop-myday", "medium", ["myDay", *_needs])

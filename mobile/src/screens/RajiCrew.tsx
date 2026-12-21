@@ -8,6 +8,7 @@ import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
+import { RajiCrewMore, moreTabs } from './RajiCrewMore';
 
 type Step = { do: 'research' | 'shop' | 'draft' | 'remind' | 'plan'; arg: string };
 type Skill = { id: string; name: string; steps: Step[]; by?: string };
@@ -21,14 +22,14 @@ function useSky() { const s = useSkyline('glow'); return { accent: s?.c.accent ?
 const tr = (k: string, d: string) => $t(`app.screens.RajiCrew.${k}`, d);
 
 export function RajiCrewEntry({ navigation }: { navigation: any }) {
-  const on = useConfig(x => F(x).rji === true && (F(x).rajiSkills === true || F(x).rajiCrew === true || F(x).rajiLoopResearch === true));
+  const on = useConfig(x => F(x).rji === true && (F(x).rajiSkills === true || F(x).rajiCrew === true || F(x).rajiLoopResearch === true || F(x).rajiReplyDrafts === true || (F(x).rajiPriceWatch === true && F(x).priceHistory === true)));
   return on ? <Row title={tr('title', 'Skills and crew')} sub={tr('entry', 'Ready skills, helpers that work together, research on LoopVib')} onPress={() => navigation.navigate('RajiCrew')} /> : null;
 }
 
-export function RajiCrew() {
+export function RajiCrew({ route }: any = {}) {
   const f = useConfig(F); const k = useSky(); const { toast, show } = useToast();
-  const tabs = ([['skills', tr('t_skills', 'Skills'), f.rajiSkills], ['crew', tr('t_crew', 'Crew'), f.rajiCrew], ['research', tr('t_research', 'Research'), f.rajiLoopResearch]] as const).filter(t => f.rji === true && t[2] === true);
-  const [tab, setTab] = useState<string>(tabs[0]?.[0] ?? 'skills'); const [busy, setBusy] = useState(false);
+  const tabs = ([['skills', tr('t_skills', 'Skills'), f.rajiSkills], ['crew', tr('t_crew', 'Crew'), f.rajiCrew], ['research', tr('t_research', 'Research'), f.rajiLoopResearch]] as const).filter(t => f.rji === true && t[2] === true).map(t => [t[0], t[1]] as [string, string]).concat(moreTabs(f));
+  const [tab, setTab] = useState<string>(tabs.find(t => t[0] === route?.params?.tab)?.[0] ?? tabs[0]?.[0] ?? 'skills'); const [busy, setBusy] = useState(false);
   const [lib, setLib] = useState<Lib | null>(null); const [err, setErr] = useState<string | null>(null);
   const [line, setLine] = useState(''); const [made, setMade] = useState<{ name: string; steps: Step[] } | null>(null); const [ran, setRan] = useState<Ran[] | null>(null);
   const [goal, setGoal] = useState(''); const [thread, setThread] = useState<Post[] | null>(null);
@@ -79,6 +80,7 @@ export function RajiCrew() {
       {found ? <><Text style={[T.tiny, { color: k.soft, marginTop: 8 }]}>{found.found} {tr('open', 'open shops found')} · {found.rankedBy}</Text>
         {found.items.map((x, i) => <Row key={x.storeId} title={`${i + 1} · ${x.name}`} sub={`${x.town}${x.stars ? ` · ${x.stars} ${tr('stars', 'stars')}` : ''} · ${x.sold} ${tr('sold', 'sold')}`} />)}</> : null}
     </Card> : null}
+    <RajiCrewMore tab={tab} kit={{ f, k, busy, run, show, mine: lib?.mine ?? [], reload: load }} />
     {toast}
   </Screen>;
 }

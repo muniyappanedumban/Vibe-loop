@@ -1,5 +1,6 @@
 /* Ads Desk (#73 admin side): verify advertisers, review campaigns and creatives, and see ad revenue at a glance.
    Credit lines go through maker-checker (a 202 shows "Sent for approval" via api()). Sandbox money on staging. */
+import { AdsPlusCard, MarketingCard, WebAdsCard, NextAdsCard } from './NextAdsCards';
 import { useState } from 'react';
 import { WhichAd } from './StaffTools';
 import { KIT } from '../App';
@@ -62,7 +63,7 @@ export function AdsDesk() {
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{perms.some(p => p === 'marketing' || p === 'marketing.write') ? <AdBundles /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{fin ? <AdsMoney write={perms.includes('finance') || perms.includes('finance.write')} /> : null}{perms.some(p => p.startsWith('moderation')) ? <AdViewDesk /> : null}{perms.some(p => p.startsWith('config')) ? <p className="muted small">The Business API has its own page: <a className="link" href="#/bizapi">Business API</a>.</p> : null}{fin ? <ShopAds /> : null}{perms.some(p => p.startsWith('marketing')) ? <FestivalDates /> : null}
+      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{perms.some(p => p === 'marketing' || p === 'marketing.write') ? <AdBundles /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{fin ? <AdsMoney write={perms.includes('finance') || perms.includes('finance.write')} /> : null}{perms.some(p => p.startsWith('moderation')) ? <AdViewDesk /> : null}{perms.some(p => p.startsWith('config')) ? <p className="muted small">The Business API has its own page: <a className="link" href="#/bizapi">Business API</a>.</p> : null}{fin ? <ShopAds /> : null}{perms.some(p => p.startsWith('marketing')) ? <FestivalDates /> : null}{perms.some(p => p.startsWith('marketing')) ? <><WebAdsCard can={perms.includes('marketing.write') || perms.includes('marketing')} /><NextAdsCard can={perms.includes('marketing.write') || perms.includes('marketing')} /><MarketingCard can={perms.includes('marketing.write') || perms.includes('marketing')} /><AdsPlusCard can={perms.includes('marketing.write') || perms.includes('marketing')} money={perms.some(p => p.startsWith('finance'))} /></> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />

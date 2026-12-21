@@ -26,3 +26,18 @@ def test_other_questions_are_left_alone(monkeypatch):
     monkeypatch.setattr(B, "rows", lambda db, u, m: None); assert ask("show my bill for tea") is None
 
 def test_months(): assert B.when("last month", DAY)[0] == "2026-11" and B.when("in March", DAY)[0] == "2026-03" and B.when("in december", DAY)[0] == "2026-12" and B.when("in March", dt.date(2026, 1, 5))[0] == "2025-03" and B.when("in June 2024", DAY)[0] == "2024-06"
+
+
+def test_due_soon_monthly_only():
+    from app.raji_bills import due_soon
+    D = 86_400_000; now = 100 * D
+    rs = [{"what": "EB bill TNEB", "state": "paid", "at": now - 60 * D}, {"what": "EB bill TNEB", "state": "paid", "at": now - 30 * D},
+          {"what": "Tea shop", "state": "paid", "at": now - 2 * D}, {"what": "Gym", "state": "paid", "at": now - 70 * D}, {"what": "Gym", "state": "paid", "at": now - 10 * D}]
+    d = due_soon(rs, now)
+    assert [x["what"] for x in d] == ["eb bill tneb"] and abs(d[0]["about"] - now) <= D
+
+
+def test_due_route_when_on(client, riya, monkeypatch):
+    from app import rji_ai
+    monkeypatch.setattr(rji_ai, "on_for", lambda db, u: True)
+    r = client.get("/raji/bills/due", headers=riya); assert r.status_code == 200 and "due" in r.json()
