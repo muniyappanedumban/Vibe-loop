@@ -40,7 +40,7 @@ export function CityMap({ route, navigation }: any) {
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
   // next phase #2/#12/#51 (owner 21 Dec, all OFF): my posts as pins, my trip as a story, rain and road notes from real public posts nearby. Server: map_notes.py
-  const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
+  const memOn = useSwitch('mapMemories'), tripOn = useSwitch('tripStory'), rainOn = useSwitch('monsoonAlerts'), makerOn = useSwitch('routeStory'); const [extra, setExtra] = useState<{ k: string; pins: TravelItem[] } | null>(null);
   const asPin = (p: any, kind: string): TravelItem => ({ id: `post:${p.id}`, name: (p.text || p.place || '').slice(0, 60), kind, hours: '', phone: '', site: '', lat: p.lat, lng: p.lng, km: p.km });
   const showExtra = (k: string) => { if (extra?.k === k) return setExtra(null);
     const q = k === 'mine' ? call<any>('GET', '/me/map-memories').then(r => r.pins) : k === 'trip' ? call<any>('POST', '/me/trip-story', { fromAt: Date.now() - 3 * 86400000, toAt: Date.now() }).then(r => { show($t('app.screens.CityMap.trip_km', 'Your trip: {n} stops, {km} km').replace('{n}', String(r.stops.length)).replace('{km}', String(r.km))); return r.stops; })
@@ -125,6 +125,7 @@ export function CityMap({ route, navigation }: any) {
       {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
         {memOn ? <Chip label={$t('app.screens.CityMap.my_posts', 'My posts')} icon="pin" active={extra?.k === 'mine'} onPress={() => showExtra('mine')} /> : null}
         {tripOn ? <Chip label={$t('app.screens.CityMap.trip_story', 'Trip story')} icon="layers" active={extra?.k === 'trip'} onPress={() => showExtra('trip')} /> : null}
+        {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}
       </View> : null}
