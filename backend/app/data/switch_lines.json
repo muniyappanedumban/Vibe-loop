@@ -4480,5 +4480,6 @@
   "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
   "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
   "callAgenda": {"name": "Call agenda", "line": "Write up to three points before a call; both people see them during the call."},
-  "partyBreak": {"name": "Party break", "line": "The host calls a 5 or 10 minute break in a watch party; everyone sees when it ends."}
+  "partyBreak": {"name": "Party break", "line": "The host calls a 5 or 10 minute break in a watch party; everyone sees when it ends."},
+  "partyHighlights": {"name": "Party best moments", "line": "Counts reactions in a watch party by the minute of the video and shows the top moments."}
 }
