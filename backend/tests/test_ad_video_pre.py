@@ -4,10 +4,10 @@ from app.routes_advertisers import policy
 
 
 def test_video_pre_is_a_placement_not_a_new_engine():
-    assert "video_pre" in AU.PLACEMENTS and "video_pre" not in AU.HUSH_PLACEMENTS
+    assert {"video_pre", "video_post"} <= set(AU.PLACEMENTS) and not {"video_pre", "video_post"} & set(AU.HUSH_PLACEMENTS)
 
 
 def test_video_pre_closed_by_default(client):
     from app.db import SessionLocal
     with SessionLocal() as db:
-        assert "video_pre" not in policy(db)["placements"]
+        assert not {"video_pre", "video_post"} & set(policy(db)["placements"])

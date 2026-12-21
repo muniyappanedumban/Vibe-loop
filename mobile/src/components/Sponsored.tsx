@@ -40,7 +40,7 @@ import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
-export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | 'video_pre' | HushPlace;
+export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | 'video_pre' | 'video_post' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
 /** The nine reasons (server: ad_view_rules.AD_REPORT_CODES). */
 export const AD_REPORT_REASONS: [string, string][] = [['misleading', 'Misleading'], ['scam', 'Scam or suspicious link'], ['unsuitable', 'Not suitable'], ['harmful', 'Harmful'], ['impersonation', 'Pretends to be someone else'], ['fake_offer', 'Fake offer'], ['wrong_info', 'Wrong product details'], ['privacy', 'Privacy worry'], ['other', 'Something else']];
@@ -304,8 +304,8 @@ const hst = liveSheet(() => StyleSheet.create({
 /** vl9 21 Dec: a short ad before a long video ("video_pre"), only while the admin has that place open in the ad policy (OFF).
  * Video ads only; "Skip" after 5 s; the post's own video starts when the ad ends or is skipped. No ad: nothing is drawn. */
 export const SKIP_AFTER_S = 5;
-export function PreRollAd({ near, h, onDone }: { near?: string; h: number; onDone: () => void }) {
-  const ad = useAd('video_pre', near); const clip = ad ? adMedia(ad, 'video') : undefined;
+export function PreRollAd({ near, h, onDone, place = 'video_pre' }: { near?: string; h: number; onDone: () => void; /** video_post: after the video ends */ place?: 'video_pre' | 'video_post' }) {
+  const ad = useAd(place, near); const clip = ad ? adMedia(ad, 'video') : undefined;
   const ev = useAdEvents(ad, !!clip); const go = useAdButton(ad, ev.click); const [left, setLeft] = useState(SKIP_AFTER_S);
   const done = useRef(onDone); done.current = onDone;
   useEffect(() => { if (ad !== null && !clip) done.current(); }, [ad, clip]);
