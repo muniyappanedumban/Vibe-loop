@@ -5,6 +5,7 @@ import { Image, ScrollView, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Btn, Header, Screen, useToast } from '../components/UI';
 import { uploadMedia } from '../lib/uploads';
@@ -31,6 +32,7 @@ export function StudioExtras({ navigation }: any) {
   const shown = made ? (made.view?.[made.url] ?? made.url) : null;
   return <Screen><Header title={$t('app.screens.StudioExtras.title', 'Studio extras')} onBack={() => navigation.goBack()} />
     <ScrollView contentContainerStyle={{ padding: 14, gap: 10 }}>
+      <AskRajiBtn about={$t('app.screens.StudioExtras.raji', 'Help me with Studio extras: old photo fix, background blur, collage, brand kit')} />
       {tools.filter(t => f[t[0]] === true).map(t => <Btn key={t[0]} kind="ink" title={t[2]} disabled={busy} onPress={() => run(t[1], t[3])} />)}
       {busy ? <Text style={T.small}>{$t('app.screens.StudioExtras.working', 'Working on it…')}</Text> : null}
       {shown ? <View style={{ gap: 8 }}><Image source={{ uri: mediaUri(shown)! }} style={{ width: '100%', aspectRatio: 1, borderRadius: 12 }} resizeMode="contain" />

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Btn, Chip, Header, Screen, useToast } from '../components/UI';
 import { TextInput } from 'react-native';
@@ -22,6 +23,7 @@ export function TrustedContacts({ navigation }: any) {
   const answer = (rid: string, yes: boolean) => call('POST', `/me/vouch-asks/${rid}`, { yes }).then(() => { setAsks(a => a.filter(x => x.rid !== rid)); show($t('app.screens.TrustedContacts.thanks', 'Thank you. Support will decide.')); }).catch(e => show(e?.message ?? 'Not sent', 'err'));
   return <Screen><Header title={$t('app.screens.TrustedContacts.title', 'Trusted contacts')} onBack={() => navigation.goBack()} />
     <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+      <AskRajiBtn about={$t('app.screens.TrustedContacts.raji', 'How do trusted contacts and the safe word work?')} />
       {asks.map(a => <View key={a.rid} style={{ gap: 8 }}><Text style={T.body}>{$t('app.screens.TrustedContacts.ask', 'Support asks: is @{h} really your friend trying to get back into their account? Only answer if you are sure.').replace('{h}', a.handle ?? '')}</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ink" title={$t('app.screens.TrustedContacts.yes', 'Yes, it is them')} onPress={() => answer(a.rid, true)} /><Btn small kind="ghost" title={$t('app.screens.TrustedContacts.no', "I'm not sure")} onPress={() => answer(a.rid, false)} /></View></View>)}
       <Text style={T.body}>{$t('app.screens.TrustedContacts.how', 'Pick up to {n} friends. If you ever lose your account, support can ask them to confirm it is you. They never see your messages or your password.').replace('{n}', String(most))}</Text>
