@@ -456,10 +456,14 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
 
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests', 'Topics'] as const;
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const GLASS_SCRIM = 'rgba(10,12,30,0.78)';
 function HomeBg() {
   const v = useHomeWallpaper(x => x.value); const may = useConfig(x => x.cfg.appearance?.wallpapers?.home === true);   // only when the admin turned it on (owner, 15 Dec)
+  const glass = useSkyline('glow')?.glass;
   if (!may) return null;
-  return v.startsWith('personal:') ? <Wallpaper mod="social" value={v} url={v.slice(9)} /> : <Wallpaper mod="social" value={v} />;
+  const wp = v.startsWith('personal:') ? <Wallpaper mod="social" value={v} url={v.slice(9)} /> : <Wallpaper mod="social" value={v} />;
+  // vl7 22 Dec: in glass a light picture behind the frosted cards made text faint; GLASS_SCRIM keeps white and soft text at 4.5:1 over pure white
+  return glass ? <View style={StyleSheet.absoluteFill} pointerEvents="none">{wp}<View style={[StyleSheet.absoluteFill, { backgroundColor: GLASS_SCRIM }]} /></View> : wp;
 }
 /** R110 layouts: the Tiles design draws the Glow feed as a two-column grid of square tiles (photo or words); a tap opens the Drop. */
 /** vl1/vl3 20 Dec (first-scroll jank): a grid tile draws its picture only near the screen; the first 8 draw at once, the rest once their place is known */
