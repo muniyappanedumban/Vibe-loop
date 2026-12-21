@@ -1942,3 +1942,4 @@ from . import state_season as _state_season; app.include_router(_state_season.ro
 from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
 from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.router)  # next phase #24: shop offers that open on arrival (vibeloop3, OFF)
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
+from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)

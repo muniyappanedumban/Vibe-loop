@@ -206,6 +206,9 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
     "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
     # read by vibeloop4, 17 Dec: shop_base.store_of with the "accounts" role first
+    # read by vibeloop8, 21 Dec (more_parts.py): each asks shop_base.store_of with the "products" or "orders" role first; try_list lets a buyer see only their own asks
+    "more_parts.py:live_hour_put /shop/stores/{sid}/live-hour", "more_parts.py:maker_put /shop/stores/{sid}/maker", "more_parts.py:story_put /shop/stores/{sid}/story",
+    "more_parts.py:try_answer /shop/stores/{sid}/try/{tid}/answer", "more_parts.py:try_list /shop/stores/{sid}/try",
     "shop_quick.py:missing /shop/stores/{sid}/orders/{pid}/lines/{lid}/missing", "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
 ]
 
