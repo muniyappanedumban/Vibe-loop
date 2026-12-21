@@ -4569,5 +4569,10 @@
   "petSounds": "Pets: sound library the admin fills",
   "petStickers": "Pets: word stickers per feeling",
   "petMagic": "Pets: photo looks picked for pets",
-  "petStories": "Pets: your posts and stories linked to your pet"
+  "petStories": "Pets: your posts and stories linked to your pet",
+  "rajiErrands": "RAJI: one sentence or voice note becomes ordered steps",
+  "rajiPacker": "RAJI: packing list for a trip",
+  "rajiGifts": "RAJI: gift ideas from the Shop within a budget",
+  "rajiRecap": "RAJI: three lines for the day's card",
+  "rajiCoach": "RAJI: one small habit change for the week"
 }
