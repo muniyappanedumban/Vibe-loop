@@ -162,3 +162,48 @@ def cancel_mine(oid: str, b: VoidIn = VoidIn(), u: M.User = Depends(current_user
 
 @router.post("/admin/money/orders/{oid}/void")
 def cancel_staff(oid: str, b: VoidIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)): return void(db, oid, a.handle, b.why)
+
+
+# ---------------------------------------------------------------- a problem with a UPI payment that went to us or to a store (no gateway, so no chargeback)
+# The disputes desk (disputes.py) is for chargebacks a gateway sends. Here the payer says what went wrong; finance answers; nothing moves money:
+# a payment found is marked through the UTR check, money a store owes back through its refund-by-hand record.
+PROBLEM = "pay_problem"; WHAT = {"paid_not_seen": "I paid and it isn't shown", "no_refund": "The store hasn't given my money back", "wrong_amount": "I paid a different amount"}
+
+class ProblemIn(BaseModel):
+    orderId: str = Field(min_length=3, max_length=40); what: str; utr: str | None = Field(None, max_length=12); text: str = Field(min_length=5, max_length=500)
+
+def _which(db: Session, u: M.User, oid: str) -> tuple[str, int, str | None]:
+    """(way, amount, store owner) of the payer's own company-UPI order or seller-UPI shop order."""
+    from .models_shop import ShopOrder as O, ShopOrderPart as P, ShopStore as S
+    o = db.get(M.Order, oid)
+    if o and o.user_id == u.id and o.provider == PROVIDER: return "direct", o.amount, None
+    so = db.get(O, oid)
+    if so and so.buyer_id == u.id and so.pay_way == "seller_upi":
+        p = db.scalars(select(P).where(P.order_id == so.id)).first(); st = db.get(S, p.store_id) if p else None; return "seller", so.total or 0, st.owner_id if st else None
+    raise HTTPException(404, "Payment not found")
+
+@router.post("/me/pay-problems")
+def tell_problem(b: ProblemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.what not in WHAT: raise HTTPException(422, "Choose what went wrong")
+    if b.utr and not UTR.match(b.utr): raise HTTPException(422, "A UTR is 12 digits")
+    way, amount, owner = _which(db, u, b.orderId); r = kv_lock(db, PROBLEM, b.orderId, {})
+    if (r.value or {}).get("state") == "open": raise HTTPException(409, {"code": "open", "message": "You told us already; we are looking at it"})
+    r.value = {"uid": u.id, "way": way, "amount": amount, "what": b.what, "utr": b.utr, "text": b.text.strip(), "state": "open", "at": M.now_ms(), "store": owner}
+    if owner: db.add(M.Notice(user_id=owner, kind="payment", title="A buyer says there is a problem with a UPI payment", body=WHAT[b.what], route="ShopStoreOrders"))
+    audit(db, u.handle, "pay.problem", f"{b.orderId} {b.what}"); db.commit(); return {"ok": True, "state": "open"}
+
+@router.get("/admin/money/pay-problems")
+def problems(state: str = "open", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    out = [{"orderId": r.key, **(r.value or {}), "whatName": WHAT.get((r.value or {}).get("what"), "")} for r in db.scalars(select(M.KV).where(M.KV.ns == PROBLEM).limit(5000)) if (r.value or {}).get("state") == state]
+    return {"items": sorted(out, key=lambda x: x.get("at") or 0)[:500]}
+
+class AnswerIn(BaseModel): state: str; note: str = Field(min_length=3, max_length=500)
+
+@router.post("/admin/money/pay-problems/{oid}")
+def answer_problem(oid: str, b: AnswerIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    if b.state not in ("solved", "turned_down"): raise HTTPException(422, "solved or turned_down")
+    r = kv_lock(db, PROBLEM, oid, {}); v = dict(r.value or {})
+    if v.get("state") != "open": raise HTTPException(404 if not v else 409, "Not open")
+    v.update(state=b.state, by=a.handle, note=b.note, done=M.now_ms()); r.value = v
+    db.add(M.Notice(user_id=v["uid"], kind="payment", title="About your UPI payment", body=b.note[:300], route="MyReceipts"))
+    audit(db, a.handle, "pay.problem_answer", f"{oid} {b.state}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": b.state}

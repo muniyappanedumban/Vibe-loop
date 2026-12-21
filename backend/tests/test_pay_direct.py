@@ -95,3 +95,15 @@ def test_gstr3b_adds_sales_and_takes_off_credit_notes(client, admin):
                     T(source="subscription", ref="t3b:4", gross=999, taxable=999, rate_bps=1800, cgst=1, sgst=1, igst=0, place_of_supply="33", test_mode=True)]); db.commit()
     now = M.now_ms(); rows = client.get(f"/admin/money/files/gstr3b?from={now - 60_000}&to={now + 60_000}", headers=admin).text.strip().splitlines()
     assert "3.1(a) outward taxable,18,,,100.00,1.80,8.10,8.10" in rows and "\"3.2 to unregistered, other state\",18,29,,10.00,1.80,0.00,0.00" in rows      # test sales left out
+
+def test_a_problem_with_a_upi_payment(client, admin, riya, on):
+    ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", **R}))
+    oid = _order("pd6")["orderId"]; body = {"orderId": oid, "what": "paid_not_seen", "utr": "999988887777", "text": "Paid at 10, still pending"}
+    assert client.post("/me/pay-problems", headers=admin, json=body).status_code == 404
+    assert client.post("/me/pay-problems", headers=riya, json={**body, "what": "x"}).status_code == 422
+    assert ok(client.post("/me/pay-problems", headers=riya, json=body))["state"] == "open"
+    assert client.post("/me/pay-problems", headers=riya, json=body).status_code == 409
+    assert oid in [x["orderId"] for x in ok(client.get("/admin/money/pay-problems", headers=admin))["items"]]
+    assert client.post(f"/admin/money/pay-problems/{oid}", headers=riya, json={"state": "solved", "note": "found"}).status_code in (401, 403)
+    assert ok(client.post(f"/admin/money/pay-problems/{oid}", headers=admin, json={"state": "solved", "note": "Found in the bank; marked paid"}))["state"] == "solved"
+    with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # answering moves no money
