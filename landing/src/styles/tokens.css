@@ -210,7 +210,6 @@
   --vl-prism: linear-gradient(160deg, #2f6bff 0%, #6a4dff 70%, #1a1550 100%); --font-title: Fraunces, Georgia, "Times New Roman", serif; --r-lg: 22px; }
 :root[data-theme="dark"] { --bg: #0b1022; --bg-elev: #151c36; --surface: #151c36; --surface-2: #1c2547; --ink: #eef2ff; --ink-soft: #9aa6d1; --line: #232c50; --accent: #6f9bff; --accent-ink: #0b1022; }
 h1, h2, .brand__name, .section-head h2 { font-family: var(--font-title); font-weight: 900; letter-spacing: -0.02em; }
-.brand__name b { color: inherit; }
 
 /* Round E, tighter (owner 19 Dec: text, padding and spacing were too big; match the app's scale). */
 :root { --fs-body: 0.9375rem; --fs-label: 0.8125rem; --fs-caption: 0.75rem; --fs-lead: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
