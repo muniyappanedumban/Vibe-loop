@@ -11,7 +11,8 @@ import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
-import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
+import { GroupExtrasCard } from '../cat10kCards';
+import { GroupStickers } from '../GroupStickers';  // CAT10K M029/M030 extras
 import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
 import { KINDS, kindName, type GroupKind } from '../groupKinds';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
@@ -125,6 +126,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       {!(g as any).parent ? <RoomsPanel cid={id} members={people} admin={admin} navigation={navigation} /> : null}
       <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title={$t("app.chat.screens.GroupInfo.plans_events", "Plans & events")} sub={$t("app.chat.screens.GroupInfo.make_a_plan_everyone_answers_yes_maybe_n", "Make a plan, everyone answers Yes / Maybe / No")} onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
       <GroupExtrasCard cid={id} members={plain} admin={admin} show={show} />
+      <GroupStickers cid={id} />{/* L736 Inside Joke: built but never shown; draws nothing while groupStickers is off */}
       <TopicsCard cid={id} admin={admin} show={show} open={tp => navigation.navigate('GroupThread', { convId: id, topic: tp, title: g.title })} />
       <VoiceRoomCard cid={id} admin={admin} show={show} join={callId => navigation.navigate('GroupCall', { convId: id, callId, media: 'audio', title: g.title })} />
       <RolesCard cid={id} admin={admin} members={plain} show={show} />
