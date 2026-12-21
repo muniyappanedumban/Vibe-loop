@@ -261,7 +261,7 @@ KEPT = {
         "POST /calls/group/{cid}/ring", "POST /calls/{cid}/add", "POST /calls/{cid}/tell-free", "POST /rji/call/{cid}/summary",
     ],
     "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
-        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch",
+        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch", "GET /_site/flicks",
     ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
