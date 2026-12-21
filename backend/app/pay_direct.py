@@ -32,6 +32,9 @@ for _f in ("payDirectUpi", "paySellerUpi"): BASE["features"].setdefault(_f, Fals
 VPA = re.compile(r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$"); UTR = re.compile(r"^[0-9]{12}$")
 
 def _kv(db: Session, key: str) -> dict:
+    if key == "direct":
+        from .pay_config import promote
+        promote(db)      # a guarded change whose cooling-off is over (pay_config)
     r = db.get(M.KV, ("money", key)); return dict(r.value or {}) if r else {}
 
 def mode(db: Session, u: M.User | None, kind: str) -> str:
@@ -44,7 +47,7 @@ def mode(db: Session, u: M.User | None, kind: str) -> str:
 
 def intent(db: Session, o: M.Order) -> dict:
     d = _kv(db, "direct"); q = urlencode({"pa": d["upiId"], "pn": (d.get("payee") or "LoopVib")[:50], "am": f"{o.amount / 100:.2f}", "cu": "INR", "tn": o.id[:35], "tr": o.id[:35]})
-    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
+    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "upiId": d["upiId"], "qrPicture": d.get("qr") or None, "amount": o.amount, "next": "Pay in your UPI app, then type the 12-digit UTR it shows"}
 
 def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, note: str, on_created=None) -> dict | None:
     """Called by routes_money.create_order after its checks (pauses, rupees, amount, shown). None: go on with the gateway."""
@@ -93,14 +96,17 @@ def give_utr(oid: str, b: UtrIn, u: M.User = Depends(current_user), db: Session 
     audit(db, u.handle, "pay.utr", f"{oid}"); db.commit(); return {"ok": True, "state": "waiting"}
 
 class ModesIn(BaseModel):
-    modes: dict[str, str] = {}; upiId: str | None = Field(None, max_length=256); payee: str | None = Field(None, max_length=50); reason: str = Field(min_length=5, max_length=300)
+    modes: dict[str, str] = {}; upiId: str | None = Field(None, max_length=256); payee: str | None = Field(None, max_length=50)
+    qr: str | None = Field(None, max_length=200); accountNo: str | None = Field(None, max_length=18); ifsc: str | None = Field(None, max_length=11); bank: str | None = Field(None, max_length=60)      # owner 22 Dec: typed by the admin, never in code
+    reason: str = Field(min_length=5, max_length=300)
 
 @router.get("/admin/money/pay-modes")
 def get_modes(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     from .money_pauses import NAMES
     m = _kv(db, "modes"); d = _kv(db, "direct")
     return {"kinds": [{"kind": k, "name": n, "mode": m.get(k, "gateway")} for k, n in NAMES.items()], "modes": MODES,
-            "direct": {"upiId": d.get("upiId") or "", "payee": d.get("payee") or "", "needs": None if d.get("upiId") else "Type the company UPI ID first"},
+            "direct": {"upiId": d.get("upiId") or "", "payee": d.get("payee") or "", "qr": d.get("qr") or "", "bank": d.get("bank") or "",
+                       "accountSet": bool(d.get("accountNo")), "accountEnd": (__import__("app.pay_config", fromlist=["x"]).account(d) or "")[-4:], "ifsc": d.get("ifsc") or "", "needs": None if d.get("upiId") else "Type the company UPI ID first"},
             "switches": {"direct": "payDirectUpi", "seller": "paySellerUpi"}}
 
 @router.put("/admin/money/pay-modes")
@@ -110,9 +116,15 @@ def put_modes(b: ModesIn, a: M.User = Depends(perm("finance")), db: Session = De
     if bad: raise HTTPException(422, f"Unknown kind or way: {', '.join(bad)[:200]}")
     if b.upiId is not None and b.upiId and not VPA.match(b.upiId): raise HTTPException(422, "That isn't a UPI ID (name@bank)")
     m = {**_kv(db, "modes"), **b.modes}; kv_put(db, "money", "modes", m)
-    if b.upiId is not None or b.payee is not None:
-        d = _kv(db, "direct"); d.update({k: v for k, v in (("upiId", b.upiId), ("payee", b.payee)) if v is not None}); kv_put(db, "money", "direct", d)
-    audit(db, a.handle, "pay.modes", f"{b.modes} upi={'set' if b.upiId else 'same'}: {b.reason}"[:300]); db.commit(); return get_modes(a, db)
+    if b.qr and not re.fullmatch(r"/media/[\w./-]{1,180}\.(png|jpg|jpeg|webp)", b.qr): raise HTTPException(422, "Upload the QR picture in LoopVib first")
+    if b.accountNo and not re.fullmatch(r"\d{9,18}", b.accountNo): raise HTTPException(422, "An account number is 9 to 18 digits")
+    if b.ifsc and not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", b.ifsc.upper()): raise HTTPException(422, "That isn't an IFSC")
+    from . import pay_config as PC
+    if PC.on(db) and any(v is not None for v in (b.upiId, b.payee, b.qr, b.accountNo, b.ifsc, b.bank)): raise HTTPException(409, {"code": "guarded", "message": "Business payment details change through the approval form (pay config)"})
+    vals = (("upiId", b.upiId), ("payee", b.payee), ("qr", b.qr), ("accountNo", b.accountNo), ("ifsc", b.ifsc.upper() if b.ifsc else b.ifsc), ("bank", b.bank))
+    if any(v is not None for _, v in vals):
+        d = _kv(db, "direct"); d.update(PC.seal({k: v for k, v in vals if v is not None})); kv_put(db, "money", "direct", d)
+    audit(db, a.handle, "pay.modes", f"{b.modes} upi={'set' if b.upiId else 'same'} account={'set' if b.accountNo else 'same'}: {b.reason}"[:300]); db.commit(); return get_modes(a, db)
 
 @router.get("/admin/money/utr-checks")
 def checks(state: str = "waiting", a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
@@ -131,6 +143,8 @@ def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Sessio
     if b.ok and any((x.value or {}).get("utr") == v["utr"] and (x.value or {}).get("state") == "paid" for x in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key != oid))):
         raise HTTPException(409, {"code": "utr_used", "message": "This UTR already paid another order"})
     if b.ok:
+        from . import utr_statement as US
+        if US.on(db, "utrStatementOnly") and not US.seen(db, v["utr"], v.get("amount")): raise HTTPException(409, {"code": "no_statement", "message": "The bank statement doesn't show this UTR and amount yet. Import the statement first"})
         o = mark_paid(db, oid, PROVIDER, v.get("amount"))
         if not o or o.status != "paid": raise HTTPException(409, {"code": "not_paid", "message": "The order could not be marked paid"})
     else:
