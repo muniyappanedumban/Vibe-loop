@@ -290,6 +290,9 @@ SETTINGS = [
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
     _s("limits.inviteFriends", "global", "Invite rewards: friends needed for the gift", "int", 3, True, "features.inviteRewards. A ring around the profile photo, never money.", min=1, max=50),
+    _s("limits.invitePointsPer", "global", "Invite points: points per friend who really joined", "int", 10, True, "features.invitePoints (idea 9). Points only, never cash.", min=1, max=1000),
+    _s("limits.invitePointsAdCredit", "global", "Invite points: points for one ad credit", "int", 50, True, "features.invitePoints. The admin gives the credit by hand.", min=1, max=100000),
+    _s("limits.invitePointsPartyExtra", "global", "Invite points: points for one Party extra", "int", 30, True, "features.invitePoints. The admin gives the extra by hand.", min=1, max=100000),
     _s("limits.inviteActiveDays", "global", "Invite rewards: days a friend must use LoopVib before they count", "int", 7, True, "Their account must be at least this many days old too.", min=3, max=60),
     _s("limits.friendRequestsDay", "hush", "Friend requests a day per person", "int", 20, True, "features.findRequest: one request with a few words. It stops one person asking everybody.", min=1, max=200),
     _s("limits.profileLinks", "global", "Links on a profile, most", "int", 3, True, "Links a person already has stay until they save them again.", min=0, max=3),
