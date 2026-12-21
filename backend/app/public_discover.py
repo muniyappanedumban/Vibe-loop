@@ -82,13 +82,13 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
 
-def _site_ad(db: Session | None) -> str:
+def _site_ad(db: Session | None, page: str = "") -> str:
     """vl9 21 Dec: one of our own ads (house ads) on the public video website: only ads the admin ticked "site" for, only while ads are live
     (Promotion Centre master switch). No sign-in, so nothing about the visitor is used: no targeting, no tracking, no paid campaigns."""
     if db is None: return ""
     from .promo_settings import live
     if not live(db): return ""
-    ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if "site" in (a.places or [])]  # noqa: E712
+    ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if f"site_{page}" in (a.places or [])]  # noqa: E712
     if not ads: return ""
     a = ads[int(M.now_ms() // 60000) % len(ads)]; __import__("app.house_ads", fromlist=["count"]).count(a.id)
     url = a.url if (a.url or "").startswith("https://") else ""
@@ -105,7 +105,7 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
     chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
     grid = cards or f'<p class="muted">{E(empty)}</p>'
     body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section><div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
-            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section>{_site_ad(db)}</div>')
+            f'<nav class="vs-chips" aria-label="Topics">{chips}</nav><div class="vs-grid">{grid}</div></section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
     return page(req, f"{title} on LoopVib", about, body, path, index=False)
 
 

@@ -119,11 +119,12 @@ def test_site_ad_only_when_the_admin_ticks_site(client):
     from app import models as M
     from app.public_discover import _site_ad
     with SessionLocal() as db:
-        assert _site_ad(db) == "" or "Sponsored" in _site_ad(db)
+        assert _site_ad(db, "watch") == "" or "Sponsored" in _site_ad(db, "watch")
         db.add(M.Ad(id="site-t1", title="Our festival", body="", cta="See", url="https://example.org/f", sponsor="LoopVib", places=["feed"], active=True)); db.commit()
-        assert "Our festival" not in _site_ad(db)
-        a = db.get(M.Ad, "site-t1"); a.places = ["site"]; db.commit()
-        out = _site_ad(db)
+        assert "Our festival" not in _site_ad(db, "watch")
+        a = db.get(M.Ad, "site-t1"); a.places = ["site_watch"]; db.commit()
+        assert "Our festival" not in _site_ad(db, "trending")
+        out = _site_ad(db, "watch")
         from app.promo_settings import live
         assert ("Our festival" in out and 'rel="sponsored noopener"' in out) if live(db) else out == ""
         db.delete(a); db.commit()
