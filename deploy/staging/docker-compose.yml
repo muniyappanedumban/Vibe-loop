@@ -7,7 +7,7 @@ services:
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST:?set API_HOST}", ADMIN_HOST: "${ADMIN_HOST:?set ADMIN_HOST}", WEB_HOST: "${WEB_HOST:-www-staging.vibeloop.dendoadd.in}",
-      API_HOST_NEW: "${API_HOST_NEW:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}", WEB_HOST_WWW: "${WEB_HOST_WWW:-}", ADS_HOST_NEW: "${ADS_HOST_NEW:-}", ADS_HOST_WWW: "${ADS_HOST_WWW:-}",   # LoopVib addresses, beside the old
+      API_HOST_NEW: "${API_HOST_NEW:-}", GLOW_HOST: "${GLOW_HOST:-}", ADMIN_HOST_NEW: "${ADMIN_HOST_NEW:-}", WEB_HOST_NEW: "${WEB_HOST_NEW:-}", WEB_HOST_WWW: "${WEB_HOST_WWW:-}", ADS_HOST_NEW: "${ADS_HOST_NEW:-}", ADS_HOST_WWW: "${ADS_HOST_WWW:-}",   # LoopVib addresses, beside the old
       API_ORIGINS_NEW: "${API_HOST_NEW:+https://${API_HOST_NEW} wss://${API_HOST_NEW}}", OLD_PAGES_REDIRECT: "${OLD_PAGES_REDIRECT:-off}",
       SITE_GATE: "${SITE_GATE:-gate_off}", SITE_USER: "${SITE_USER:-loopvib}", SITE_HASH: "${SITE_HASH:-}" }   # password on the admin and website hosts (the deploy sets it)
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]   # web-app: user app web build (publish-web-app.sh)
@@ -42,6 +42,7 @@ services:
       CONTACT_HMAC_KEYS: ${CONTACT_HMAC_KEYS:-}   # "Find people by number" (app/contact_match.py); newest key first; empty: the part answers "not available"
       STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
       CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}${ADS_HOST_NEW:+,https://${ADS_HOST_NEW}}
+      GLOW_HOST: "${GLOW_HOST:-}"   # Glow on its own address: its pages link to themselves there
       HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${ADMIN_HOST}=${ADS_HOST_NEW:-},${WEB_HOST:-www-staging.vibeloop.dendoadd.in}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set

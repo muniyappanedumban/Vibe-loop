@@ -155,3 +155,14 @@ def test_glow_videos_page(client, riya, monkeypatch):
     r.social = {**r.social, "privacy": {**r.social["privacy"], "searchEngines": True}}; db.commit(); h = r.handle.lstrip("@"); db.close()
     v = client.get("/_site/videos").text; assert "sunset ride" in v and "/media/v9_poster.jpg" in v and f"/p/{pid}" in v
     assert "/media/v9_poster.jpg" in client.get(f"/_site/@{h}").text
+
+
+def test_glow_host_links_stay_on_its_own_address(client, monkeypatch):
+    """GLOW_HOST: the Glow pages link to that address; every other host keeps SITE_URL. Caddy sends that host's "/" to /_site/videos."""
+    import pathlib
+    monkeypatch.setenv("GLOW_HOST", "glow.example.in"); monkeypatch.setenv("SITE_URL", "https://www.example.in")
+    assert 'href="https://glow.example.in/' in client.get("/_site/about", headers={"host": "glow.example.in"}).text
+    assert "glow.example.in" not in client.get("/_site/about").text
+    for f in ("production", "staging"):
+        c = (pathlib.Path(__file__).resolve().parents[2] / "deploy" / f / "Caddyfile").read_text()
+        assert "{$GLOW_HOST}" in c and "rewrite @ghome /_site/videos" in c and c.count("{") == c.count("}")
