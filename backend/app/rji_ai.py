@@ -118,6 +118,8 @@ def settings_of(db: Session, u: M.User) -> dict:
 
 def _day() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
 
+BASE["features"].setdefault("rajiInviteBonus", False); META["rajiInviteBonus"] = ("core", "vibeloop10", "normal", ["rji", "inviteAttribution"])
+
 def usage(db: Session, uid: str) -> dict:
     r = db.get(M.KV, (NS, f"use:{uid}:{_day()}")); return dict((r.value if r else None) or {})
 
@@ -134,7 +136,18 @@ def value_for(db: Session, u: M.User, fid: str) -> tuple[str, object]:
     tier = tier_of(db, u); v = entitlements(db)[fid][tier]; a = user_admin(db, u.id)
     if fid in (a.get("off") or []): v = "off"
     elif isinstance(v, int) and isinstance((a.get("limits") or {}).get(fid), int): v = min(v, a["limits"][fid])
+    if isinstance(v, int) and not isinstance(v, bool) and v > 0: v += invite_bonus(db, u)
     return tier, v
+
+
+def invite_bonus(db: Session, u: M.User) -> int:
+    """RAJI allowance for bringing friends (owner via vibeloop4, 21 Dec; features.rajiInviteBonus OFF). Extra uses a day for each real
+    friend counted by the existing invite system (invite_links.real_friends: verified, active, other phones, monthly cap). Amounts are
+    admin settings: limits.rajiBonusPerFriend (default 2) and limits.rajiBonusMost (default 10). Never money."""
+    from .realtime import feature
+    if feature(db, u, "rajiInviteBonus") is not True: return 0
+    from .invite_links import _limit, real_friends
+    return min(real_friends(db, u.id) * _limit(db, "rajiBonusPerFriend", 2), _limit(db, "rajiBonusMost", 10))
 
 def on_for(db: Session, u: M.User | None) -> bool:
     """The master switch, resolved for this person (layers, holds, rollouts)."""
