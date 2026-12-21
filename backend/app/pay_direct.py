@@ -137,3 +137,28 @@ def check(oid: str, b: CheckIn, a: M.User = Depends(perm("finance")), db: Sessio
         db.add(M.Notice(user_id=v["uid"], kind="payment", title="We couldn't find your payment", body="Check the UTR in your UPI app and write to support.", route="MyReceipts"))
     v.update(state="paid" if b.ok else "refused", by=a.handle, note=b.note, done=M.now_ms()); r.value = v
     audit(db, a.handle, "pay.utr_check", f"{oid} {'paid' if b.ok else 'refused'}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": v["state"]}
+
+
+# ---------------------------------------------------------------- cancel a payment that was started and not paid (any way)
+def void(db: Session, oid: str, who: str, why: str, u: M.User | None = None) -> dict:
+    """An open order is asked about once more (the gateway, where it may be asked), then closed as "voided": nothing can pay it from here on.
+    If money arrives for it anyway, mark_paid keeps it voided and raises an alert, so finance gives it back (routes_money.late)."""
+    from . import pay_orders as PO
+    o = db.get(M.Order, oid)
+    if not o or (u is not None and o.user_id != u.id): raise HTTPException(404, "Payment not found")
+    if o.status in PO.UNRESOLVED: raise HTTPException(409, {"code": "unsure", "message": "We are still waiting to hear about this payment. Try again in a minute"})
+    if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "Only a payment that isn't paid can be cancelled"})
+    if o.provider != PROVIDER and PO.may_ask(db, o):
+        o, _ = PO.check(db, oid, who)
+        if o.status != "created": raise HTTPException(409, {"code": "not_open", "status": o.status, "message": "This payment went through meanwhile" if o.status == "paid" else "It can't be cancelled now"})
+    o = PO.locked(db, oid)
+    if o.status != "created": raise HTTPException(409, {"code": "not_open", "message": "It changed meanwhile"})
+    o.status = "voided"; audit(db, who, "order.void", f"{oid} {o.kind} {o.amount}: {why}"[:300]); db.commit(); return {"ok": True, "status": "voided"}
+
+class VoidIn(BaseModel): why: str = Field("I changed my mind", min_length=3, max_length=200)
+
+@router.post("/me/orders/{oid}/cancel")
+def cancel_mine(oid: str, b: VoidIn = VoidIn(), u: M.User = Depends(current_user), db: Session = Depends(get_db)): return void(db, oid, u.handle, b.why, u)
+
+@router.post("/admin/money/orders/{oid}/void")
+def cancel_staff(oid: str, b: VoidIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)): return void(db, oid, a.handle, b.why)

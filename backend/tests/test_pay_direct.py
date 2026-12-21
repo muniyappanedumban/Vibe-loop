@@ -62,3 +62,16 @@ def test_a_shop_order_paid_to_the_stores_own_upi(shop, monkeypatch):
     with SessionLocal() as db:
         from app.models_shop import ShopOrder as O, ShopOrderPart as P
         oo = db.get(O, o["id"]); p = db.scalars(__import__("sqlalchemy").select(P).where(P.order_id == oo.id)).first(); assert SP._cash(oo, p) == "store" and oo.pay_state != "paid"      # the store has the money; it owes our fee
+
+def test_an_unpaid_payment_can_be_cancelled_and_never_paid_after(client, admin, riya, on):
+    from app.routes_money import mark_paid
+    ok(client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", **R}))
+    oid = _order("pd3")["orderId"]
+    assert client.post(f"/me/orders/{oid}/cancel", headers=admin, json={}).status_code == 404      # nobody else's
+    assert ok(client.post(f"/me/orders/{oid}/cancel", headers=riya, json={}))["status"] == "voided"
+    assert client.post(f"/me/orders/{oid}/cancel", headers=riya, json={}).status_code == 409
+    with SessionLocal() as db: mark_paid(db, oid, PD.PROVIDER, 100); db.commit()
+    with SessionLocal() as db: assert db.get(M.Order, oid).status == "voided"      # money that comes anyway is an alert to give back, never "paid"
+    p = _order("pd4")["orderId"]
+    assert client.post(f"/admin/money/orders/{p}/void", headers=riya, json={"why": "test"}).status_code in (401, 403)
+    assert ok(client.post(f"/admin/money/orders/{p}/void", headers=admin, json={"why": "buyer asked"}))["status"] == "voided"

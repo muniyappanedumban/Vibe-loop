@@ -355,3 +355,4 @@
 /admin/risk/flags/{fid}/release
 /admin/risk/flags/{fid}/take
 /admin/money/utr-checks/{oid}
+/admin/money/orders/{oid}/void
