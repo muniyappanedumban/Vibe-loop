@@ -1,6 +1,7 @@
 // City view (maps, owner 13 Dec 2026; off). A map of public places inside Places and travel: drag to move, + and - to zoom, tap a pin.
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { TourSpot } from '../components/Tour';
 import { vfs, vsp } from '../theme/tokens';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
@@ -144,6 +145,7 @@ export function CityMap({ route, navigation }: any) {
         {marking && crowdOn ? <Chip label={$t('app.screens.CityMap.mark_crowd', 'Crowded now')} onPress={() => addMark('crowd')} /> : null}
         {marking && hoursOn ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><TextInput value={markNote} onChangeText={setMarkNote} maxLength={120} placeholder={$t('app.screens.CityMap.hours_hint', 'Temple or market hours, e.g. 6am-12pm, 4pm-9pm')} accessibilityLabel={$t('app.screens.CityMap.hours', 'Opening hours')} style={{ flex: 1, minWidth: 180, borderWidth: 1, borderColor: C.line, borderRadius: 8, padding: 8, color: C.ink }} />
           <Chip label={$t('app.screens.CityMap.mark_hours', 'Save hours')} onPress={() => markNote.trim() && addMark('hours')} /></View> : null}
+        <AskRajiBtn about={$t('app.screens.CityMap.raji', 'Help me with the map: places, marks and routes near me')} />
         {makerOn ? <Chip label={$t('app.screens.TripStory.make', 'Make trip story')} icon="play" onPress={() => navigation.navigate('TripStory')} /> : null}
         {rainOn ? <Chip label={$t('app.screens.CityMap.rain_roads', 'Rain and roads')} icon="pin" active={extra?.k === 'rain'} onPress={() => showExtra('rain')} /> : null}
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setFlt({}); setSel(null); }} />)}

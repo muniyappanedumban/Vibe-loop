@@ -10,6 +10,7 @@ import { saveFile } from '../lib/savePng';
 import { FACT_WORDS, StepsAsk, TripFactCards } from '../components/TripFacts';
 import { mediaUri } from '../lib/mediaUri';
 import { useReduceMotion } from '../lib/motion';
+import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Btn, Chip, Screen, Header, useToast } from '../components/UI';
@@ -116,6 +117,7 @@ export function TripStory({ navigation, route }: any) {
   return (
     <Screen><Header title={$t('app.screens.TripStory.title', 'Trip story')} onBack={() => navigation.goBack()} />
       <ScrollView contentContainerStyle={{ padding: 14, gap: 12 }}>
+        <AskRajiBtn about={$t('app.screens.TripStory.raji', 'Help me make my trip story video')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{[1, 3, 7, 14, 31].map(n => <Chip key={n} label={`${n} ${$t('app.screens.TripStory.days', 'days')}`} active={days === n} onPress={() => setDays(n)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{MODES.filter(m => modes.includes(m)).map(m => <Chip key={m} label={LOOK[m].word} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{Object.keys(CARD_WORDS).filter(k => allowed.includes(k)).map(k => <Chip key={k} label={$t('app.screens.TripStory.card_' + k, CARD_WORDS[k])} active={cards.includes(k)} onPress={() => setCards(cards.includes(k) ? cards.filter(x => x !== k) : [...cards, k])} />)}</View>
