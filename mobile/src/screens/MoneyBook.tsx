@@ -1,5 +1,6 @@
 // My money (moneyBook, OFF; server: money_book.py): one private book for a person; with moneyTogether also a book for a family or a business, shared only with people who said yes.
 // What came in, what went out, bills to pay, limits, reports as files. No money moves here and no amount is suggested.
+import { SavingsGoals } from '../ads/nextPhase';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Image, Text, View } from 'react-native';
@@ -44,7 +45,7 @@ export function MyMoney({ navigation }: any) {
     {d?.together ? <Card style={gap}><Text style={bold()}>{$t('app.money.open', 'Open a shared book')}</Text><Text style={[T.small, { marginTop: 4, marginBottom: S.sm }]}>{$t('app.money.open_sub', 'For a family or a business. Nobody is in it before they say yes.')}</Text>
       <View style={wrap}>{(['family', 'business'] as const).map(k => <Chip key={k} icon={k === 'family' ? 'users' : 'shop'} label={KIND(k)} active={kind === k} onPress={() => setKind(kind === k ? null : k)} />)}</View>
       {kind ? <View style={gap}><Field label={$t('app.money.name', 'Name')} value={name} onChangeText={setName} maxLength={80} /><Btn small title={$t('app.money.make', 'Open it')} disabled={busy || name.trim().length < 2} onPress={open} /></View> : null}</Card> : null}
-    {d ? <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.money.note', 'Only you and the people of a book see what is in it. Our team doesn’t. LoopVib moves no money here.')}</Text> : null}</Screen>{toast}</View>;
+    {d ? <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.money.note', 'Only you and the people of a book see what is in it. Our team doesn’t. LoopVib moves no money here.')}</Text> : null}<SavingsGoals /></Screen>{toast}</View>;
 }
 
 function AddRow({ book, start, done }: { book: BookInfo; start: 'in' | 'out'; done: (words: string | null) => void }) {

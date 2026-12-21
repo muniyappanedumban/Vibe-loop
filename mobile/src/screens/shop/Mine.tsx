@@ -1,3 +1,4 @@
+import { ShopMeMore } from '../../shop/MoreParts';
 // The shop: my shops, my wishes, offers, points, and what a person wants to see (features.shop, OFF; every part has its own switch).
 import { vsp } from '../../theme/tokens';
 import React, { useState } from 'react';
@@ -27,7 +28,7 @@ export function ShopWishes({ navigation }: any) {
   const on = usePart('wishes'), drop = usePart('priceDrop'); const { d, load, put, state } = useLoad(() => (on ? shop.wishes() : Promise.resolve([])), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   if (!on) return <Off title={$t('app.shop.wishes', 'My wishes')} />;
-  return <ShopPage bar onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.my_wishes", "My wishes")} sub={drop ? $t('app.shop.drop_on', 'You are told when a price drops') : undefined} right={<CartButton navigation={navigation} />} />{state}
+  return <ShopPage bar onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.my_wishes", "My wishes")} sub={drop ? $t('app.shop.drop_on', 'You are told when a price drops') : undefined} right={<CartButton navigation={navigation} />} />{state}<ShopMeMore show={show} wishes={(d ?? []).map(p => ({ id: p.id, name: p.name }))} />
     {d && !d.length ? <LoadState empty={$t('app.shop.no_wishes', 'Nothing here yet. Open a product and tap “Add to my wishes”.')} /> : null}
     {d?.map(p => <Card holds key={p.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopProduct', { id: p.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={p.picture} kind={p.kind} size={64} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '700' }}>{p.name}</Text><Text style={T.small}>{notNow(p, $t) ?? rupees(p.price)}</Text></View></View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>{canBuy(p) ? <Chip label={$t("app.screens.shop.Mine.add_to_cart", "Add to cart")} onPress={() => run(async () => { try { await putLine(p.id, null, 1); show($t('app.shop.added', 'Added to the cart')); } catch (e) { if (!needsSize(e)) throw e; navigation.navigate('ShopProduct', { id: p.id }); } })} /> : null}<Chip label={$t("app.screens.shop.Mine.take_off", "Take off")} onPress={() => run(async () => { await shop.wish(p.id, false); put(d.filter(x => x.id !== p.id)); })} /></View></Card>)}</ShopPage>;

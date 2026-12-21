@@ -587,8 +587,9 @@ import { MyBills } from '../MyBills';      // features.ownBills, OFF
 import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
 Object.assign(ADDON_SCREENS, { FamilyPeople });
 import { MyMoney, MoneyBook, MoneySetup, MoneyPeople } from '../MoneyBook';      // features.moneyBook, moneyTogether, OFF
-import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBills';      // features.bizBills, OFF
-Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBills';
+import { MyWallet } from '../MyWallet';      // vl5 next phase money tools, every part its own switch (OFF)      // features.bizBills, OFF
+Object.assign(ADDON_SCREENS, { MyWallet, OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
@@ -625,3 +626,7 @@ Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });
 import { CreatorRewards } from '../CreatorRewards';
 Object.assign(ADDON_SCREENS, { CreatorRewards });
 ADDON_ENTRIES.push({ route: 'CreatorRewards', title: 'Creator rewards', sub: 'Levels, milestones and seasons', icon: 'star', module: 'glow' });
+import { RajiLife } from '../RajiLife';
+Object.assign(ADDON_SCREENS, { RajiLife });
+import { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayWeekend } from '../MyDayExtra';      // My Day ideas (21 Dec), one switch each, OFF
+Object.assign(ADDON_SCREENS, { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayWeekend });

@@ -112,3 +112,17 @@ def test_call_board_lines_between_the_two(client, riya, admin):
     assert client.post("/calls/cb_1/board", headers=a1, json={"clear": True}).json()["count"] == 0
     with SessionLocal() as db: db.get(M.Call, "cb_1").status = "ringing"; db.commit()
     assert client.post("/calls/cb_1/board", headers=riya, json={"strokes": [line]}).status_code == 409
+
+def test_call_agenda_caller_writes_both_read(client, riya, admin):
+    """vl6 preview idea 11 callAgenda (OFF): the caller writes up to three points; both people read them; nobody else does."""
+    a1, a4 = u(client, "u1"), u(client, "u4")
+    ids = {"riya": client.get("/me", headers=riya).json()["id"], "u1": client.get("/me", headers=a1).json()["id"]}
+    with SessionLocal() as db:
+        db.add(M.Call(id="ca_1", caller_id=ids["riya"], callee_id=ids["u1"], media="voice", status="ringing")); db.commit()
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["Rent"]}).status_code == 404        # switch off
+    set_features(client, admin, callAgenda=True)
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["  Rent  due ", "", "Trip"]}).json()["points"] == ["Rent due", "Trip"]
+    assert client.put("/calls/ca_1/agenda", headers=a1, json={"points": ["x"]}).status_code == 404              # only the caller writes
+    assert client.put("/calls/ca_1/agenda", headers=riya, json={"points": ["a", "b", "c", "d"]}).status_code == 422
+    got = client.get("/calls/ca_1/agenda", headers=a1).json(); assert got == {"points": ["Rent due", "Trip"], "mine": False}
+    assert client.get("/calls/ca_1/agenda", headers=a4).status_code == 404

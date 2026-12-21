@@ -1,5 +1,7 @@
 import { PostExtras } from '../components/PostExtras';
 import { vfs, vsp } from '../theme/tokens';
+import { useSession } from '../lib/api';
+import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
@@ -61,6 +63,7 @@ import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
 import { WorthAsk } from './GlowCreator';
 import { ThoughtLinks } from './GlowProfile';
+import { PostChapters } from '../components/PostChapters';
 import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
@@ -129,6 +132,7 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
+  const me = useSession(s => s.activeId);
   const { toast, show } = useToast();
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
@@ -162,6 +166,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
@@ -173,6 +178,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <PostTermsLine postId={p.id} />}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
+          {p.scheduled ? null : <PostChapters id={p.id} mine={!!(p as any).mine} video={(p as any).mediaKind === 'video' || p.kind === 'motion'} show={show} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>{toast}</View>

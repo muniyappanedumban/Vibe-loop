@@ -5,6 +5,7 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /rji/connect/{svc}/back",      # rji_connectors (rajiConnectors OFF): the outside service sends the browser back here; works only with the one-time state saved at start (10 min), which names the person
     "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
     "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
     "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
@@ -113,6 +114,8 @@ PUBLIC = {
     "GET /hls/{mid}/{name}",
     "GET /legal/versions",
     "GET /measure/px.gif",
+    "GET /ads/web/{slot}", "POST /ads/web/{slot}/{cid}/event",      # website ads (next_ads.py, webAds + per slot, OFF): an ad, and its counted view or tap
+    "GET /landing/{cid}", "GET /seo/business-sitemap.xml", "GET /seo/llms.txt", "GET /seo/business/{oid}.json",      # marketing_plus.py (mkLanding, mkSeo, OFF)
     "GET /media/hls/{mid}",
     "GET /media/{name}",
     "GET /metrics",
