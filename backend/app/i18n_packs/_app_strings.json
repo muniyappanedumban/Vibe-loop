@@ -18640,5 +18640,14 @@
   "app.screens.Business.dock_business": "Business",
   "app.ads.next.daily": "Send it every morning at 9",
   "app.places.more.read_board": "Read a photo of the price board",
-  "app.places.more.read_fail": "The photo could not be read. Type the prices in."
+  "app.places.more.read_fail": "The photo could not be read. Type the prices in.",
+  "app.screens.BizKit.health": "Business check: {n} of {of} done",
+  "app.screens.BizKit.low": "Runs low",
+  "app.screens.BizKit.ask": "Ask supplier",
+  "app.screens.BizKit.none_low": "Nothing runs low.",
+  "app.screens.BizKit.tips": "Tips for this month",
+  "app.screens.BizKit.card": "Visiting card",
+  "app.screens.BizKit.hide_qr": "Hide QR code",
+  "app.screens.BizKit.show_qr": "Show QR code",
+  "app.screens.BizKit.share": "Share card"
 }
