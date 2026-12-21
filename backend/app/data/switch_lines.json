@@ -1624,30 +1624,6 @@
     "name": "Videos page looks",
     "line": "The new Videos page in four looks: Clean, Glass, Bold minimal and Cinematic. The admin picks the default and can let people choose."
   },
-  "captionLangs": {
-    "name": "Captions in more languages",
-    "line": "Authors add the caption in more languages; each viewer sees their own language."
-  },
-  "beforeAfter": {
-    "name": "Before and after posts",
-    "line": "A two-photo post shown as one picture with a line to drag between before and after."
-  },
-  "festivalFrame": {
-    "name": "Festival frame",
-    "line": "Posts can wear the border of the festival live in the author's state."
-  },
-  "lookIcons": {
-    "name": "Icon weight",
-    "line": "People can pick thin, regular or bold icons in their look settings."
-  },
-  "lookCorners": {
-    "name": "Corner style",
-    "line": "People can pick round or square corners on cards and buttons."
-  },
-  "lookColourSafe": {
-    "name": "Colour-safe colours",
-    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
-  },
   "shopHygiene": {
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
@@ -5107,6 +5083,34 @@
   "rajiBillDue": {
     "name": "Bills coming up",
     "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."
+  },
+  "myDayTimes": {
+    "name": "Day times",
+    "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
+  },
+  "captionLangs": {
+    "name": "Captions in more languages",
+    "line": "Authors add the caption in more languages; each viewer sees their own language."
+  },
+  "beforeAfter": {
+    "name": "Before and after posts",
+    "line": "A two-photo post shown as one picture with a line to drag between before and after."
+  },
+  "festivalFrame": {
+    "name": "Festival frame",
+    "line": "Posts can wear the border of the festival live in the author's state."
+  },
+  "lookIcons": {
+    "name": "Icon weight",
+    "line": "People can pick thin, regular or bold icons in their look settings."
+  },
+  "lookCorners": {
+    "name": "Corner style",
+    "line": "People can pick round or square corners on cards and buttons."
+  },
+  "lookColourSafe": {
+    "name": "Colour-safe colours",
+    "line": "People with colour blindness can switch to colours that stay easy to tell apart."
   },
   "payReminder": {
     "name": "Money: unpaid orders",

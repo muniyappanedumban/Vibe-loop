@@ -44,6 +44,7 @@ const PARTS: [string, string, IconName, () => string, () => string][] = [
   ['budget', 'MyDayBudget', 'wallet', () => $t(K + 'p_budget', 'Spend limit'), () => $t(K + 'd_budget', 'What is left for today')],
   ['weekend', 'MyDayWeekend', 'calendar', () => $t(K + 'p_weekend', 'Weekend planner'), () => $t(K + 'd_weekend', 'Saturday and Sunday plans')],
   ['commute', 'MyDayCommute', 'clock', () => $t(K + 'p_commute', 'Leave-by time'), () => $t(K + 'd_commute', 'When to start to reach on time')],
+  ['times', 'MyDayTimes', 'clock', () => $t(K + 'p_times', 'Day times'), () => $t(K + 'd_times', 'Sunrise, sunset, prayer times, Rahu kalam')],
   ['brief', 'MyDayBrief', 'bell', () => $t(K + 'p_brief', 'Morning brief'), () => $t(K + 'd_brief', 'RAJI reads out your day')],
   ['head', 'MyDayHead', 'bulb', () => $t(K + 'p_head', 'Empty my head'), () => $t(K + 'd_head', 'Say everything, RAJI sorts it')],
   ['energy', 'MyDayEnergy', 'bolt', () => $t(K + 'p_energy', 'Plan by energy'), () => $t(K + 'd_energy', 'Hard work when you are strong')],
