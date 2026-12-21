@@ -1966,7 +1966,9 @@ from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.route
 from . import post_extras as _post_extras; app.include_router(_post_extras.router)  # owner 21 Dec ideas: captions in more languages, before/after, festival frame (all OFF)
 from . import map_notes as _map_notes; app.include_router(_map_notes.router)
 from . import map_marks as _map_marks; app.include_router(_map_marks.router)
-from . import comment_mood as _comment_mood; app.include_router(_comment_mood.router)  # engagement manager: mood of the comments under my own Drop (vibeloop3, OFF)  # people's map marks: ramps, lit streets, shade, clean toilets, water (vibeloop3, OFF)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
+from . import comment_mood as _comment_mood; app.include_router(_comment_mood.router)
+from . import teen_quiet as _teen_quiet  # noqa: F401  registers teenQuiet
+from . import trusted_contacts as _trusted; app.include_router(_trusted.router)  # Safety: trusted contacts vouch during recovery (vibeloop3, OFF)  # engagement manager: mood of the comments under my own Drop (vibeloop3, OFF)  # people's map marks: ramps, lit streets, shade, clean toilets, water (vibeloop3, OFF)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
