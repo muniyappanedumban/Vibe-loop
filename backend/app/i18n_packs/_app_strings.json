@@ -18816,5 +18816,7 @@
   "app.chat.vault.on_this_phone_only": "On this phone only",
   "app.screens.PartyParts.break_left": "Break: back in {n} min",
   "app.screens.PartyParts.break_end": "End the break",
-  "app.screens.PartyParts.break_n": "Break {n} min"
+  "app.screens.PartyParts.break_n": "Break {n} min",
+  "app.screens.PartyParts.best": "Best moments",
+  "app.screens.PartyParts.reacts": "{n} reactions"
 }

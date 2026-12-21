@@ -52,6 +52,16 @@ export function PartyBreak({ convId, state, host }: { convId: string; state: any
   </View>;
 }
 
+// vl6 preview idea 24 (partyHighlights, OFF): the moments with the most reactions, from the party state.
+export function PartyMoments({ state }: { state: any }) {
+  const on = useFeature('partyHighlights'); const pk: Record<string, number> = state?.peaks ?? {};
+  const top = Object.entries(pk).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (!on || !top.length) return null;
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return <View style={{ marginTop: S.sm }}><Text style={T.h3}>{$t('app.screens.PartyParts.best', 'Best moments')}</Text>
+    {top.map(([b, n]) => <Text key={b} style={T.small}>{mmss(Number(b))} · {$t('app.screens.PartyParts.reacts', '{n} reactions').replace('{n}', String(n))}</Text>)}</View>;
+}
+
 export function PartyPanel({ convId, state, me, hostTools, people, join, invite, show }: { convId: string; state: any; me: string | null; hostTools: boolean; people: PartyPerson[]; join: boolean; invite: boolean; show: Show }) {
   const host = !!me && state.host === me; const [code, setCode] = useState(''); const [wait, setWait] = useState<any[]>([]); const [phone, setPhone] = useState(''); const [asked, setAsked] = useState<string[]>([]); const [who, setWho] = useState<string | null>(null); const [ask, setAsk] = useState<'block' | 'report' | null>(null);
   const friends = useChat(x => x.friends) as any[]; const here = new Set(people.map(p => p.id));
@@ -89,6 +99,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
             : ask === 'block' ? <><Text style={[T.small, { width: '100%' }]}>{$t(K + 'block_ask', 'They can no longer invite, message or call you. They are not told.')}</Text>
               <Btn small kind="danger" title={$t(K + 'block', 'Block')} onPress={() => blockOne(p)} /><Btn small kind="ghost" title={$t(K + 'both', 'Block and report')} onPress={() => both(p)} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAsk(null)} /></>
             : <><Text style={[T.small, { width: '100%' }]}>{$t(K + 'why', 'What is it about?')}</Text>{reasons.map(([r, l]) => <Btn key={r} small kind="ghost" title={l} onPress={() => report(p, r)} />)}<Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAsk(null)} /></>}</View> : null}</View>)}
+      <PartyMoments state={state} />{!host ? <PartyBreak convId={convId} state={state} /> : null}
       {host ? <View style={{ marginTop: S.sm }}>
         {hostTools ? <ToggleRow label={$t(K + 'only_me', 'Only I control the video')} value={!state.open} onChange={v => send('control', { on: !v })} /> : null}
         <ToggleRow label={$t(K + 'mute_all', 'Mute everyone')} value={people.length > 1 && people.every(p => p.host || p.muted)} onChange={v => send('mute-all', { on: v })} />

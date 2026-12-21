@@ -320,6 +320,9 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         try: moji = int(msg.get("moji"))
         except (TypeError, ValueError): return err("rejected", "Bad reaction", t)
         if not 1 <= moji <= 1000: return err("rejected", "Bad reaction", t)
+        if part_on(db, u, "partyHighlights"):   # vl6 preview idea 24 (OFF): count reactions per 10 s of the video, for "Best moments"
+            b = str(int(shown(row.value).get("pos", 0) // 10) * 10); pk = dict(row.value.get("peaks") or {}); pk[b] = pk.get(b, 0) + 1
+            if len(pk) <= 2000: row.value = {**row.value, "peaks": pk}; db.commit()
         publish(others, {"type": "party.react", "convId": c.id, "moji": moji, "userId": u.id, "at": now}); return None
     if t == "party.end":
         if u.id not in c.members and row.value.get("host") != u.id: return err("forbidden", "Only the host can do that", t)

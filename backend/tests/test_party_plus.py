@@ -103,3 +103,18 @@ def test_party_break_host_only(client, riya, monkeypatch):
     r = client.post("/conv/cv_u1/party/break", headers=riya, json={"minutes": 5}).json(); assert r["breakUntil"] > 0
     st = client.get("/conv/cv_u1/party", headers=riya).json(); assert st["breakUntil"] == r["breakUntil"] and st["playing"] is False
     assert client.post("/conv/cv_u1/party/break", headers=riya, json={"minutes": 0}).json()["breakUntil"] == 0
+
+def test_party_highlights_count_reactions(client, riya, monkeypatch):
+    """vl6 preview idea 24 partyHighlights (OFF): reactions are counted per 10 s of the video only while the switch is on."""
+    assert BASE["features"]["partyHighlights"] is False
+    start(client, riya); on(monkeypatch, "watchParty")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as w:
+        w.receive_json(); w.send_json({"type": "party.react", "convId": "cv_u1", "moji": 1})
+        w.send_json({"type": "party.say", "convId": "cv_u1", "text": "x"}); w.receive_json()
+    assert not client.get("/conv/cv_u1/party", headers=riya).json().get("peaks")
+    on(monkeypatch, "partyHighlights")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as w:
+        w.receive_json()
+        for _ in range(3): w.send_json({"type": "party.react", "convId": "cv_u1", "moji": 1})
+        w.send_json({"type": "party.say", "convId": "cv_u1", "text": "x"}); w.receive_json()
+    assert client.get("/conv/cv_u1/party", headers=riya).json()["peaks"] == {"0": 3}
