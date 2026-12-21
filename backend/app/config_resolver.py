@@ -323,6 +323,22 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("rjiLinkCheck", False)  # vl9 21 Dec idea: RAJI: link safety check, OFF
+BASE["features"].setdefault("linkShopPrice", False)  # vl9 21 Dec idea: Shop price on links, OFF
+BASE["features"].setdefault("speedAlert", False)  # vl9 21 Dec idea: VibeMap: speed alert, OFF
+BASE["features"].setdefault("photo360", False)  # vl9 21 Dec idea: 360 photos, OFF
+BASE["features"].setdefault("mapFlyThrough", False)  # vl9 21 Dec idea: VibeMap: fly around in 3D, OFF
+BASE["features"].setdefault("mapOfflineSize", False)  # vl9 21 Dec idea: VibeMap: offline size, OFF
+BASE["features"].setdefault("mapHours", False)  # vl9 21 Dec idea: VibeMap: temple and market hours, OFF
+BASE["features"].setdefault("mapCrowds", False)  # vl9 21 Dec idea: VibeMap: festival crowds, OFF
+BASE["features"].setdefault("landingStories", False)  # vl9 21 Dec idea: Website: creator stories, OFF
+BASE["features"].setdefault("landingLanguages", False)  # vl9 21 Dec idea: Website: language picker, OFF
+BASE["features"].setdefault("landingCounter", False)  # vl9 21 Dec idea: Website: people count, OFF
+BASE["features"].setdefault("deadLinks", False)  # vl9 21 Dec idea: Dead-link notice, OFF
+BASE["features"].setdefault("linkStats", False)  # vl9 21 Dec idea: Short link opens, OFF
+BASE["features"].setdefault("shortLinks", False)  # vl9 21 Dec idea: Short links, OFF
+BASE["features"].setdefault("readLater", False)  # vl9 21 Dec idea: Read later, OFF
+BASE["features"].setdefault("linkCardStyle", False)  # vl9 21 Dec idea: Link card look, OFF
 BASE["features"].setdefault("landingDownloadQr", False)  # vl9 21 Dec idea: Website: QR on the download page, OFF
 BASE["features"].setdefault("webSplitView", False)  # vl9 21 Dec idea: Web: chat list and chat side by side, OFF
 BASE["features"].setdefault("webPopOut", False)  # vl9 21 Dec idea: Web: chat in a new window, OFF

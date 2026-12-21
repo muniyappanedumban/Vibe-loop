@@ -5413,6 +5413,8 @@
     "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.",
     "ready": false
   },
+  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
+  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
@@ -5776,5 +5778,41 @@
     "name": "Website: QR on the download page",
     "line": "A QR code that opens the Google Play page, drawn on the page",
     "ready": false
-  }
+  },
+  "linkCardStyle": {
+    "name": "Link card look",
+    "line": "Big, small or text-only link cards, chosen by each person",
+    "ready": false
+  },
+  "readLater": {
+    "name": "Read later",
+    "line": "Keep links to read later",
+    "ready": false
+  },
+  "shortLinks": {
+    "name": "Short links",
+    "line": "A person's own short link that opens after the safety check",
+    "ready": false
+  },
+  "linkStats": {
+    "name": "Short link opens",
+    "line": "How often each short link was opened, per day; nothing about who opened it",
+    "ready": false
+  },
+  "deadLinks": {
+    "name": "Dead-link notice",
+    "line": "Shows a person which of their own posts link to a page that is gone",
+    "ready": false
+  },
+  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
+  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
+  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
+  "mapCrowds": {"name": "VibeMap: festival crowds", "line": "People mark a place as crowded now; the mark goes after 6 hours", "ready": false},
+  "mapHours": {"name": "VibeMap: temple and market hours", "line": "People add opening hours for temples and markets; others confirm or deny", "ready": false},
+  "mapOfflineSize": {"name": "VibeMap: offline size", "line": "Choose Small, Medium or Full detail before saving a city for offline use", "ready": false},
+  "mapFlyThrough": {"name": "VibeMap: fly around in 3D", "line": "A slow circle round the 3D city; any touch stops it", "ready": false},
+  "photo360": {"name": "360 photos", "line": "Wide panorama photos open as a look-around view", "ready": false},
+  "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
+  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false},
+  "rjiLinkCheck": {"name": "RAJI: link safety check", "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent", "ready": false}
 }

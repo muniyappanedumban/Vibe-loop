@@ -306,6 +306,12 @@
     "index": true
   },
   {
+    "path": "/stories",
+    "title": "Creator stories — LoopVib",
+    "description": "Creators on LoopVib, in their own words.",
+    "index": true
+  },
+  {
     "path": "/partners",
     "title": "Partner with LoopVib",
     "description": "Colleges, shops, groups and NGOs: work with LoopVib on pages, events and community drives.",
