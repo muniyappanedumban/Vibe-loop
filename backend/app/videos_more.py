@@ -9,6 +9,7 @@ per person and per state through the Feature Center. Extends the one player (mob
   vidShortsLink  a short video points to its long one ("Watch the full video")
   vidShelf       an offline shelf: videos kept on the phone for later (only where saving is allowed)
   vidTogether    "Watch together" in the player, into a Hush watch party
+  vidFeedSound   feed cards: after you turn the sound on, the next card that plays keeps it on (phone only)
 Already built, so NOT here: chapters (studioChapters), bedtime stop (player stop timer), More like this (relatedPosts), up next, speed, quality, captions."""
 import copy
 from fastapi import APIRouter, Body, Depends, HTTPException
@@ -21,7 +22,7 @@ from .feature_registry import META
 from .kvutil import kv_lock
 from .security import current_user
 
-PARTS = ("vidClip", "vidMuteCaps", "vidSpeedMemo", "vidSameChannel", "vidDataSaver", "vidTrailer", "vidShortsLink", "vidShelf", "vidTogether")
+PARTS = ("vidClip", "vidMuteCaps", "vidSpeedMemo", "vidSameChannel", "vidDataSaver", "vidTrailer", "vidShortsLink", "vidShelf", "vidTogether", "vidFeedSound")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop5", "normal", []))
 router = APIRouter(tags=["videos-more"])
 NS = "vidmore"; SPEEDS = (0.5, 0.75, 1, 1.25, 1.5, 1.75, 2); SHELF = 50

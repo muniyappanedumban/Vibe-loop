@@ -6,10 +6,12 @@ export function oneTimer() {
 }
 /** One clip in the feed has sound at a time. */
 export function oneVoice() {
-  let owner: symbol | null = null; const subs = new Set<() => void>(); const tell = () => subs.forEach(f => f());
+  let owner: symbol | null = null; let wants = false; const subs = new Set<() => void>(); const tell = () => subs.forEach(f => f());
   return {
     muted: (me: symbol) => owner !== me,
-    set: (me: symbol, sound: boolean) => { owner = sound ? me : owner === me ? null : owner; tell(); },
+    set: (me: symbol, sound: boolean) => { owner = sound ? me : owner === me ? null : owner; wants = sound; tell(); },
+    /** The person's last tap: sound on or off (vidFeedSound: the next card that plays follows it). */
+    wants: () => wants, take: (me: symbol) => { if (owner !== me) { owner = me; tell(); } },
     silence: () => { owner = null; tell(); },
     join: (me: symbol, f: () => void) => { subs.add(f); return () => { subs.delete(f); if (owner === me) owner = null; }; },
   };

@@ -55,7 +55,7 @@ const voice = oneVoice();
 function useLocalVoice(on: boolean) {
   const me = React.useRef(Symbol('clip')).current; const [, bump] = useState(0);
   useEffect(() => { if (!on) return; return voice.join(me, () => bump(x => x + 1)); }, [on, me]);
-  return [voice.muted(me), (unmute: boolean) => voice.set(me, unmute)] as const;
+  return [voice.muted(me), (unmute: boolean) => voice.set(me, unmute), () => voice.take(me)] as const;
 }
 
 /** Opening a post from the feed: the card behind it must go quiet. */
@@ -72,7 +72,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
   const [wide, setWide] = useState(false);
   const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
-  const [localMuted, setLocal] = useLocalVoice(localSound);
+  const [localMuted, setLocal, takeVoice] = useLocalVoice(localSound); const feedMemo = useConfig(c => (c.cfg.features as any).vidFeedSound === true);      // vl5: a feed card follows the last sound tap
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
   const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
   const autoPlay = autoPlayAsked && sw.autoplay;
@@ -83,6 +83,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
   const hostOn = usePlaying(s => s.playing && s.q.at >= 0) && !muted; const fg = front && !hostOn;      // the app's player is heard: a video with sound under it waits
   const wants = autoPlay && active && fg; const playing = wants && !paused && !flick?.paused;
+  useEffect(() => { if (feedMemo && localSound && playing && voice.wants()) takeVoice(); }, [feedMemo, localSound, playing]);
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
