@@ -86,6 +86,13 @@ def _site_ad(db: Session | None, page: str = "") -> str:
     """vl9 21 Dec: one of our own ads (house ads) on the public video website: only ads the admin ticked "site" for, only while ads are live
     (Promotion Centre master switch). No sign-in, so nothing about the visitor is used: no targeting, no tracking, no paid campaigns."""
     if db is None: return ""
+    web = getattr(__import__("app.next_ads", fromlist=["x"]), "web_serve", None)      # vl4's one ad engine for the website (webAds, OFF): house + advertiser campaigns
+    if web and page and (w := (web(f"web_{page}", db) or {}).get("ad")):
+        u = w.get("url") or ""; u = u if u.startswith("https://") else ""; slot = E(str(w.get("slot") or f"web_{page}")); i = E(str(w.get("id") or "")); t = E(str(w.get("token") or ""))
+        go = f'<a class="vs-adbtn" href="{E(u)}" rel="sponsored noopener" data-ev="click">{E(w.get("cta") or "Learn more")}</a>' if u else ""
+        return (f'<aside class="vs-ad" aria-label="Sponsored" data-slot="{slot}" data-id="{i}" data-t="{t}"><small>{E(w.get("label") or "Sponsored")}</small><b>{E(w.get("title") or "")}</b>'
+                f'{"<p>" + E(w.get("body")) + "</p>" if w.get("body") else ""}{go}</aside>'
+                '<script>(()=>{const a=document.querySelector(".vs-ad[data-t]");if(!a)return;const s=k=>fetch("/ads/web/"+a.dataset.slot+"/"+a.dataset.id+"/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:k,token:a.dataset.t}),keepalive:true}).catch(()=>{});s("impression");a.querySelector("[data-ev]")?.addEventListener("click",()=>s("click"))})()</script>')
     from .promo_settings import live
     if not live(db): return ""
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if f"site_{page}" in (a.places or [])]  # noqa: E712
