@@ -285,7 +285,7 @@ WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap
 def flicks(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     c = S.cfg(req); items = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), PAGE)
-    one = lambda p, u: (f'<article class="fl-one">' + (f'<video src="{E(p.media_url)}" muted loop playsinline preload="none"' + (f' poster="{E(_poster(p))}"' if _poster(p) else "") + '></video>' if p.media_url else f'<div class="vs-noplayer">{E((p.text or "Flick")[:60])}</div>')
+    one = lambda p, u: ('<article class="fl-one">' + (f'<video src="{E(p.media_url)}" muted loop playsinline preload="none"' + (f' poster="{E(_poster(p))}"' if _poster(p) else "") + '></video>' if p.media_url else f'<div class="vs-noplayer">{E((p.text or "Flick")[:60])}</div>')
                         + f'<div class="fl-meta"><a href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b></a><p>{E((p.text or "")[:140])}</p><a href="{E(c["base"])}/p/{E(p.id)}">Open</a></div></article>')
     feed = "".join(one(p, u) for p, u in items) or '<p class="muted">No Flicks yet.</p>'
     js = ("(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');if(!v)return;"
