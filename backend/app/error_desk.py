@@ -66,3 +66,30 @@ def decide(fid: str, b: DoneIn, a: M.User = Depends(perm("ops.write")), db: Sess
     r = kv_lock(db, NS, fid); v = dict(r.value); note = O.scrub(b.note.strip(), 500)
     v |= {"solved": b.solved, "back": False if b.solved else v.get("back", False), "log": [*(v.get("log") or []), {"at": M.now_ms(), "by": a.handle, "solved": b.solved, "note": note}][-30:]}
     r.value = v; audit(db, a.handle, "fault.solved" if b.solved else "fault.open", f"{fid} {note}"[:300]); db.commit(); return _out(r)
+
+
+# ---------------------------------------------------------------- next phase #19 Health board (owner 21 Dec; features.healthBoard OFF)
+# Real counts only, from the faults kept above: per area (the first word of the address, as module() gives it) how many came each
+# day, how many are open, and whether the last day is above the days before. Next to it, the switch changes of the same days
+# (Switch Desk history), so staff can see "this switch changed, then that area got worse". Nothing is guessed or linked by itself.
+@router.get("/admin/health-board")
+def health_board(days: int = Query(7, ge=2, le=30), a: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if feature(db, None, "healthBoard") is not True: raise HTTPException(404, "Not found")
+    keep(db); now = M.now_ms(); span = [O._ist_day(now - i * 86_400_000) for i in range(days - 1, -1, -1)]; areas: dict[str, dict] = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS).limit(MOST)):
+        v = r.value or {}; per = v.get("days") or {}
+        if not any(per.get(d) for d in span): continue
+        x = areas.setdefault(v.get("module") or "other", {"area": v.get("module") or "other", "open": 0, "high": 0, "byDay": dict.fromkeys(span, 0)})
+        for d in span: x["byDay"][d] += int(per.get(d, 0))
+        if not v.get("solved"): x["open"] += 1; x["high"] += v.get("severity") == "high"
+    out = []
+    for x in areas.values():
+        c = list(x["byDay"].values()); before = c[:-1]; avg = sum(before) / len(before)
+        out.append({**x, "total": sum(c), "rising": c[-1] > max(2, 2 * avg)})
+    from .feature_registry import history
+    since = now - days * 86_400_000
+    changes = sorted(({"key": k, "kind": h.get("kind"), "at": h.get("at"), "by": h.get("byHandle"), "reason": h.get("reason")}
+                      for k, rows in history(db).items() for h in rows if (h.get("at") or 0) >= since), key=lambda h: -(h["at"] or 0))[:100]
+    return {"days": span, "areas": sorted(out, key=lambda x: (not x["rising"], -x["total"])), "changes": changes, "asOf": now,
+            "note": "Counts of kept faults per area and day. Rising: the last day is over twice the days before (and over 2). Changes are listed, not blamed."}
