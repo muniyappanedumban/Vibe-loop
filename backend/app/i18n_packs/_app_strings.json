@@ -18637,5 +18637,8 @@
   "app.screens.Business.dock_home": "Home",
   "app.screens.Business.dock_leads": "Leads",
   "app.screens.Business.dock_wallet": "Wallet",
-  "app.screens.Business.dock_business": "Business"
+  "app.screens.Business.dock_business": "Business",
+  "app.ads.next.daily": "Send it every morning at 9",
+  "app.places.more.read_board": "Read a photo of the price board",
+  "app.places.more.read_fail": "The photo could not be read. Type the prices in."
 }
