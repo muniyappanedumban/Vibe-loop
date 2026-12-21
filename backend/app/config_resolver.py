@@ -924,6 +924,7 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
 # counter raised after EVERY committed database write (rules, grants, regions, switches, ads, tax... anything), so no input can change unseen.
 # Only time-driven inputs (schedules, campaigns) may lag, by <= PERSON_TTL. Never shared across people (the id is in the key).
 # Off when CONFIG_CACHE_TTL_SEC is 0. Without Redis, another API process sees a write within PERSON_TTL (as the config cache already does).
+_ROW_KEYS = ("id", "role", "state", "city", "country", "profile", "settings", "verified", "suspended", "created_at", "phone_verified", "email_verified", "mfa_required")
 PERSON_TTL, _PERSON, _PERSON_MAX, WRITE_GEN = 5, {}, 20000, "cfg:wgen"
 
 def _person_cached(db: Session, user, k: tuple, compute):
@@ -932,7 +933,7 @@ def _person_cached(db: Session, user, k: tuple, compute):
     ttl = min(PERSON_TTL, CONFIG_CACHE_TTL_SEC)
     if ttl <= 0: return compute()
     import time
-    row = json.dumps({c.key: getattr(user, c.key, None) for c in user.__table__.columns if not c.key.startswith("last_") and c.key != "updated_at"}, sort_keys=True, default=str) if user else ""
+    row = json.dumps([getattr(user, k, None) for k in _ROW_KEYS], sort_keys=True, default=str)   # the caller's own row, only what the rules read (no name, phone, email) if user else ""
     full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row)
     now = time.monotonic(); hit = _PERSON.get(full)
     if hit and hit[0] > now: return hit[1]
