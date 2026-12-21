@@ -117,7 +117,7 @@ function PetStories({ id, open }: { id: string; open: (post: string) => void }) 
   const add = () => { setErr(''); const p = link.trim().split('/').pop() ?? ''; call<{ posts: string[] }>('POST', `/pets/fun/${id}/posts`, { post: p }).then(r => { setIds(r.posts); setLink(''); }).catch(e => setErr(e?.message ?? $t(K + 'fb5', 'That did not work. Try again.'))); };
   const drop = (p: string) => call<{ posts: string[] }>('DELETE', `/pets/fun/${id}/posts/${p}`).then(r => setIds(r.posts)).catch(() => {});
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'stories', 'Pet stories and Loops')}</Text>
-    {ids.length ? ids.map((p, i) => <Row key={p} icon="image" title={$t(K + 'post_n', 'Post {n}').replace('{n}', String(ids.length - i))} onPress={() => open(p)} onLongPress={() => drop(p)} />) : <Text style={T.small}>{$t(K + 'stories_none', 'Link your own posts to this pet.')}</Text>}
+    {ids.length ? ids.map((p, i) => <Row key={p} icon="image" title={$t(K + 'post_n', 'Post {n}').replace('{n}', String(ids.length - i))} onPress={() => open(p)} right={<Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => drop(p)} />} />) : <Text style={T.small}>{$t(K + 'stories_none', 'Link your own posts to this pet.')}</Text>}
     <Field label={$t(K + 'post_link', 'Your post link')} value={link} onChangeText={setLink} />
     <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'link', 'Link')} disabled={!link.trim()} onPress={add} />
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}</Card>;
