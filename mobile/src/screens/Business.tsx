@@ -10,6 +10,7 @@ import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { AdsExtras, BusinessMarketing, CampaignMarketing, CampaignNext, LeadPlusPart } from '../ads/nextPhase';
 import { BizKit } from './BizKit';
+import { BizGrowth } from './BizGrowth';
 import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -134,7 +135,7 @@ export function Business({ navigation }: any) {
         <Card>
           <Row icon="cash" title={$t("app.screens.Business.billing_invoices", "Billing & invoices")} sub={$t("app.screens.Business.gst_details_spend_limit_auto_recharge_ta", "GST details, spend limit, auto-recharge, tax invoices")} onPress={() => navigation.navigate('BusinessBilling')} />
           <Row icon="users" title={$t("app.screens.Business.leads", "Leads")} sub={$t("app.screens.Business.people_who_filled_your_lead_forms", "People who filled your lead forms")} onPress={() => navigation.navigate('BusinessLeads')} />
-        </Card><AdsExtras /><BusinessMarketing /><BizKit />
+        </Card><AdsExtras /><BusinessMarketing /><BizKit /><BizGrowth />
         </CollapsibleSection>
       </>)}
     </Screen>{a ? <FixedFooter><CDock on="home" newLabel={$t("app.screens.Business.new_campaign", "New campaign")} onNew={() => navigation.navigate('BusinessCampaignNew')} items={[

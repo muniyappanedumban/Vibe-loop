@@ -10,6 +10,7 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Btn, Field, Row, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { closedDays } from '../lib/businessSetup';
+import { FriendOffer } from './BizGrowth';
 import { BusinessReviewBlock } from './BusinessMore';
 import { StampCardBlock } from './BusinessStamps';
 import { call, online, useSession } from '../lib/api';
@@ -147,6 +148,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
       <Btn small kind={p.following ? 'ghost' : 'prism'} disabled={busy} title={p.following ? $t('app.screens.BusinessPage.following', 'Following') : $t('app.screens.BusinessPage.follow', 'Follow')} onPress={follow} /></View>
     {p.about ? <Text style={[T.body, { marginTop: 8 }]}>{p.about}</Text> : null}
     {contact}
+    <FriendOffer oid={id} />
     {toast}
   </Card>;
 }

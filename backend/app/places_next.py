@@ -219,6 +219,7 @@ def town(district: str, u: M.User = Depends(current_user), db: Session = Depends
     _need(db, u, "townPages")
     from .travel import TravelPlace as P
     kinds = dict(db.execute(select(P.kind, func.count()).where(P.area == district).group_by(P.kind)).all())
+    if not kinds: raise HTTPException(404, "No places in this town yet")
     claims = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "bizclaim", M.KV.value["state"].as_string() == "yes",
                                                                     M.KV.value["place"].as_string().in_(select(P.id).where(P.area == district)))) or 0
     return {"district": district, "places": sum(kinds.values()), "byKind": kinds, "claimed": claims, "offers": len(offers(district, u, db)["items"]) if feature(db, u, "placeOffers") is True else None}
