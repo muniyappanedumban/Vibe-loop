@@ -9602,6 +9602,8 @@
   "app.components.SoundControls.bar_travel": "Travel sound is on",
   "app.components.SoundControls.bar_headset": "Headset sound is on",
   "app.components.SoundControls.change": "Change",
+  "app.components.PlayerHost.more_like": "More like this",
+  "app.components.PlayerHost.video": "Video",
   "app.components.PlayerHost.not_here": "Playing files from your phone is not available right now.",
   "app.components.PlayerHost.play": "Play",
   "app.components.PlayerHost.pause": "Pause",

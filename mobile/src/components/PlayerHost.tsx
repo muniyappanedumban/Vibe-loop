@@ -8,6 +8,9 @@ import NetInfo from '@react-native-community/netinfo';
 import { useVideoPlayer, VideoAirPlayButton, VideoView } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useConfig } from '../lib/config';
+import { call, online } from '../lib/api';
+import { mediaUri } from '../lib/mediaUri';
+import { isVideoUrl } from '../lib/uploads';
 import { flash } from '../lib/flash';
 import { clipSource } from '../lib/showUrl';
 import { holdQuiet, inCall, onCallsOver, openRoute, useRoute } from '../lib/guard';
@@ -157,6 +160,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
         {it.kind === 'video' ? <><Title t={$t(K + 'tint', 'Colour of the picture')} /><Chips list={[['none', $t(K + 'tint_none', 'As it is')], ['warm', $t(K + 'tint_warm', 'Warm')], ['cool', $t(K + 'tint_cool', 'Cool')], ['rest', $t(K + 'tint_rest', 'Easy on the eyes')]]} at={tint} onPick={v => setTint(v as P.TintKey)} /></> : null}
         <Tracks player={player} />
         <Title t={$t(K + 'stop_after', 'Stop playing after')} /><Chips list={[['off', $t(K + 'off', 'Off')], ...P.STOPS.map(m => [String(m), `${m} ${$t(K + 'min', 'min')}`] as [string, string]), ['end', $t(K + 'this_one', 'This one')]]} at={stop === 'end' ? 'end' : stop ? '' : 'off'} onPick={v => set({ stop: v === 'off' ? null : v === 'end' ? 'end' : { at: Date.now() + Number(v) * 60_000 } })} />
+        <MoreLike post={it.hush ? undefined : it.post} pick={x => { keepNow(); play(x, [x]); setSheet(null); }} />
         {c.next && prefs.next && up.length ? <><Title t={$t(K + 'up_next', 'Next')} />{up.map((x, i) => <Pressable key={x.key} accessibilityRole="button" onPress={() => { keepNow(); set({ q: { ...q, at: q.at + 1 + i }, playing: true }); setSheet(null); }} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={T.body}>{x.title}</Text></Pressable>)}</> : null}
         <Btn small kind="ghost" title={$t(K + 'settings', 'Player settings')} onPress={() => { setSheet(null); set({ open: false }); openRoute('PlayerSettings'); }} /></>}</Sheet> : null}
     </View>
@@ -198,3 +202,13 @@ const st = liveSheet(() => StyleSheet.create({
   foot: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: vsp(12), paddingTop: vsp(6), gap: 8, backgroundColor: 'rgba(0,0,0,0.55)' },
   pill: { minHeight: 44, paddingHorizontal: vsp(14), borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', justifyContent: 'center' }, txt: { color: '#fff', fontWeight: '700', fontSize: vfs(14) },
 }));
+
+/** Owner 21 Dec ("like YouTube"): the watch page's "More like this", from the existing G17 list (features.relatedPosts, OFF); videos only, never Hush. */
+function MoreLike({ post, pick }: { post?: string; pick: (x: { key: string; uri: string; title: string; kind: 'video'; post: string }) => void }) {
+  const on = useConfig(s => (s.cfg.features as any).relatedPosts === true); const [items, setItems] = useState<any[]>([]);
+  useEffect(() => { setItems([]); if (!on || !post || !online()) return; let live = true;
+    call<{ items: any[] }>('GET', `/posts/${encodeURIComponent(post)}/related?limit=9`).then(r => { if (live) setItems((r.items ?? []).filter(p => p.mediaUrl && (p.mediaKind === 'video' || isVideoUrl(p.mediaUrl)))); }).catch(() => {});
+    return () => { live = false; }; }, [on, post]);
+  if (!items.length) return null;
+  return <><Title t={$t(K + 'more_like', 'More like this')} />{items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => pick({ key: `post:${p.id}`, uri: mediaUri(p.mediaUrl)!, title: p.text || '', kind: 'video', post: p.id })} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff' }} numberOfLines={1} adjustsFontSizeToFit>{p.text || $t(K + 'video', 'Video')}</Text></Pressable>)}</>;
+}
