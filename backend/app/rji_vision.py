@@ -218,7 +218,7 @@ def guess_food(bin_: str, model: str, data: bytes, top: int = 3) -> list[dict]:
     script = os.path.join(os.path.dirname(os.path.dirname(__file__)), "scripts", "food_guess.py")
     r = subprocess.run([bin_, "-I", script, model, str(top)], input=data, capture_output=True, timeout=60)
     if r.returncode != 0: raise RuntimeError("food engine failed")
-    return [{"dish": str(x["dish"])[:60], "sure": round(float(x["sure"]), 2)} for x in json.loads(r.stdout)][:top]
+    return [{"dish": str(x["dish"])[:60], "sure": round(float(x["sure"]), 2)} for x in json.loads(r.stdout) if float(x["sure"]) >= 0.2][:top]
 
 @router.post("/rji/vision/food", dependencies=[Depends(_open)])
 def food(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
