@@ -18983,5 +18983,10 @@
  "app.screens.CityMap.size_full": "Full detail",
  "app.components.City3dView.fly": "Fly around",
  "app.components.City3dView.fly_short": "Fly",
- "app.components.HubParts.open_360": "Open the 360 view, drag to look around"
+ "app.components.HubParts.open_360": "Open the 360 view, drag to look around",
+ "app.screens.MyLinks.check_title": "Is this link safe?",
+ "app.screens.MyLinks.check_link": "Link to check",
+ "app.screens.MyLinks.check_danger": "Do not open this link.",
+ "app.screens.MyLinks.check_caution": "Be careful with this link.",
+ "app.screens.MyLinks.check_ok": "Nothing wrong was found, but still take care."
 }

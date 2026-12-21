@@ -323,6 +323,7 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("rjiLinkCheck", False)  # vl9 21 Dec idea: RAJI: link safety check, OFF
 BASE["features"].setdefault("linkShopPrice", False)  # vl9 21 Dec idea: Shop price on links, OFF
 BASE["features"].setdefault("speedAlert", False)  # vl9 21 Dec idea: VibeMap: speed alert, OFF
 BASE["features"].setdefault("photo360", False)  # vl9 21 Dec idea: 360 photos, OFF

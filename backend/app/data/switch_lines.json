@@ -5813,5 +5813,6 @@
   "mapFlyThrough": {"name": "VibeMap: fly around in 3D", "line": "A slow circle round the 3D city; any touch stops it", "ready": false},
   "photo360": {"name": "360 photos", "line": "Wide panorama photos open as a look-around view", "ready": false},
   "speedAlert": {"name": "VibeMap: speed alert", "line": "The phone buzzes above the speed the person picked; the speed is never sent", "ready": false},
-  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false}
+  "linkShopPrice": {"name": "Shop price on links", "line": "A link to a LoopVib Shop product shows its name and price on the card", "ready": false},
+  "rjiLinkCheck": {"name": "RAJI: link safety check", "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent", "ready": false}
 }

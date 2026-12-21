@@ -45,6 +45,7 @@ NOBODY = {"contentKeywords", "keywordSignal", "mkEvents", "mkLanding", "mkSeo", 
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
           "glowWeb",      # the public website asks with no person (public_site.videos)
+          "rjiLinkCheck",      # asked with no person (public website / landing)
           "linkShopPrice",      # asked with no person (public website / landing)
           "speedAlert",      # asked with no person (public website / landing)
           "photo360",      # asked with no person (public website / landing)

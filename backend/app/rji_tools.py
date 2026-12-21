@@ -28,7 +28,8 @@ KEEP = "Reply in the same language and script as the text. Keep names, numbers, 
 TOOLS = (("videoSearch", "Smart Video Search", "rjiVideoSearch", "RjiTools"), ("studio", "RAJI Studio", "rjiStudio", "RjiStudio"), ("meeting", "Meeting Assistant", "rjiMeeting", "RjiTools"),
          ("research", "Research Agent", "rjiTools", "RjiTools"), ("documents", "Smart Documents", "rjiDocuments", "RjiTools"), ("translator", "AI Translator", "rjiTranslate", "RjiAi"),
          ("voice", "Voice Assistant", "rjiVoice", "RjiAi"), ("knowledge", "Personal Knowledge Base", "rjiMemory", "RjiPanel"), ("ads", "Advertisement Assistant", "rjiAds", "RjiCreate"),
-         ("tasks", "Task Automation", "rjiAutomation", "RjiTasks"), ("duet", "Duet (you, a friend and RAJI in one chat)", "rjiDuet", "Chat"))
+         ("tasks", "Task Automation", "rjiAutomation", "RjiTasks"), ("duet", "Duet (you, a friend and RAJI in one chat)", "rjiDuet", "Chat"),
+         ("linkCheck", "Link safety check", "rjiLinkCheck", "MyLinks"))      # vl9 22 Dec: checked on the phone (lib/linkSafety), nothing sent
 
 
 def _gate(db: Session, u: M.User, tool: str | None = None) -> None:

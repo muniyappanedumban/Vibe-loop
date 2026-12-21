@@ -7,9 +7,11 @@ import { call } from '../lib/api';
 import { t as $t, useFeature } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 
+import { checkLink } from '../lib/linkSafety';
+
 export function MyLinks({ navigation }: any) {
   const { show } = useToast();
-  const styleOn = useFeature('linkCardStyle'), laterOn = useFeature('readLater'), shortOn = useFeature('shortLinks'), deadOn = useFeature('deadLinks');
+  const styleOn = useFeature('linkCardStyle'), laterOn = useFeature('readLater'), shortOn = useFeature('shortLinks'), deadOn = useFeature('deadLinks'), checkOn = useFeature('rjiLinkCheck');
   const [style, setStyle] = useState<string | null>(null); const [later, setLater] = useState<any[]>([]); const [short, setShort] = useState<any[]>([]); const [dead, setDead] = useState<any[]>([]);
   const [url, setUrl] = useState('');
   const load = () => {
@@ -30,6 +32,13 @@ export function MyLinks({ navigation }: any) {
           {([['big', $t('app.screens.MyLinks.big', 'Big')], ['small', $t('app.screens.MyLinks.small', 'Small')], ['text', $t('app.screens.MyLinks.text', 'Text only')]] as const).map(([k, n]) =>
             <Btn key={k} small kind={style === k ? undefined : 'ghost'} title={n} onPress={() => act(() => call('PUT', '/me/link-card', { style: k }), $t('app.screens.MyLinks.saved', 'Saved'))} />)}
         </View>
+      </Card> : null}
+      {checkOn ? <Card>
+        <Text style={T.h3}>{$t('app.screens.MyLinks.check_title', 'Is this link safe?')}</Text>
+        <TextInput value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.check_link', 'Link to check')}
+          style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, color: C.ink, marginTop: S.sm }} />
+        {url.trim() ? (() => { const r = checkLink(url.trim()); return <Text style={[T.small, { marginTop: S.sm, color: r.level === 'danger' ? C.pink : C.ink }]} accessibilityLiveRegion="polite">
+          {r.level === 'danger' ? $t('app.screens.MyLinks.check_danger', 'Do not open this link.') : r.level === 'caution' ? $t('app.screens.MyLinks.check_caution', 'Be careful with this link.') : $t('app.screens.MyLinks.check_ok', 'Nothing wrong was found, but still take care.')} {r.site}{r.reasons.length ? ` · ${r.reasons.join(' · ')}` : ''}</Text>; })() : null}
       </Card> : null}
       {laterOn || shortOn ? <Card>
         <TextInput value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" accessibilityLabel={$t('app.screens.MyLinks.link', 'Link')}
