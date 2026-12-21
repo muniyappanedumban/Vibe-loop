@@ -153,12 +153,20 @@ export function NightBand({ title, sub, mark, right, onBack, logo, onLongPress }
       <Aurora height={400} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(12), minHeight: 48 }}>
         {onBack ? <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff2e', borderWidth: 1, borderColor: '#ffffff47', opacity: pressed ? 0.7 : 1 })}><ChatIcon name="back" size={18} color="#fff" /></Pressable> : logo ? <SunMark size={34} /> : null}
+        {!right ? <>
         <Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minWidth: 120, minHeight: 44, justifyContent: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(5) }}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: logo ? 28 : 22, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}>{title}</Text>{mark}</View>
           {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
         </Pressable>
+        </> : null}
+        {right ? <View style={{ flex: 1 }} /> : null}
         {right ? <OnBand.Provider value><View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(8), flexShrink: 0 }}>{right}</View></OnBand.Provider> : null}
       </View>
+      {/* 21 Dec: the title sits under the buttons when there are any, so a narrow phone (360 dp) never squeezes it to one letter a line */}
+      {right ? <View style={{ marginTop: vsp(10) }}><Pressable accessibilityRole="button" disabled={!onLongPress} onLongPress={onLongPress} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: vsp(5) }}><Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: logo ? 28 : 22, fontWeight: '800', letterSpacing: -0.4, flexShrink: 1 }}>{title}</Text>{mark}</View>
+          {sub ? <Text numberOfLines={2} style={{ color: '#ffffffcc', fontSize: vfs(13), fontWeight: '600' }}>{sub}</Text> : null}
+        </Pressable></View> : null}
     </View>
   );
 }
