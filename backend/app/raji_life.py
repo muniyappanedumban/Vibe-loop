@@ -113,3 +113,78 @@ def coach(h: dict[str, int]) -> dict:
 @router.post("/rji/life/coach")
 def habit_coach(b: HabitsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiCoach"); return {**coach(b.habits), "kept": False}
+
+
+# ---- family helper (owner's yes 21 Dec; rajiFamily OFF): one shared family list with a role per member. ----
+# The owner names LoopVib people; each must accept. Roles: "add" (add and tick) or "view". RAJI only adds what a member asks; nothing is sent outside.
+# Stored: KV rjifamily/<owner> = {members: {uid: {role, ok}}, items: [{id, text, by, done, at}]}; leaving or being removed ends access; goes with the owner's account.
+BASE["features"].setdefault("rajiFormFill", False); META["rajiFormFill"] = ("rji", "vibeloop10", "low", ["rji"])   # phone only (mobile lib/formFill.ts)
+BASE["features"].setdefault("rajiFamily", False); META["rajiFamily"] = ("rji", "vibeloop10", "normal", ["rji"])
+FAM = "rjifamily"; MAX_FAM, MAX_ITEMS = 12, 200
+
+def _fam(db: Session, owner: str) -> dict:
+    import copy
+    r = db.get(M.KV, (FAM, owner)); v = copy.deepcopy((r.value if r else None) or {}); v.setdefault("members", {}); v.setdefault("items", []); return v
+
+def _role(v: dict, owner: str, uid: str) -> str | None:
+    if uid == owner: return "owner"
+    m = v["members"].get(uid); return m["role"] if m and m.get("ok") else None
+
+class MemberIn(BaseModel): uid: str = Field(min_length=3, max_length=40); role: str = Field(pattern="^(add|view)$")
+class FamIn(BaseModel): members: list[MemberIn] = Field(max_length=MAX_FAM)
+
+@router.put("/rji/family")
+def fam_set(b: FamIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "rajiFamily")
+    from .kvutil import kv_lock
+    from .v2common import blocked_between
+    row = kv_lock(db, FAM, u.id); v = _fam(db, u.id); old = v["members"]; new = {}
+    for m in b.members:
+        if m.uid == u.id or not db.get(M.User, m.uid) or blocked_between(db, u.id, m.uid): continue
+        new[m.uid] = {"role": m.role, "ok": bool(old.get(m.uid, {}).get("ok"))}
+    v["members"] = new; row.value = v; db.commit(); return {"members": new}
+
+@router.get("/rji/family/invites")
+def fam_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "rajiFamily"); from sqlalchemy import select
+    rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == FAM, M.KV.value["members"][u.id].is_not(None)).limit(20)).all()
+    return {"families": [{"owner": k, "role": (v or {})["members"][u.id]["role"], "ok": (v or {})["members"][u.id].get("ok", False)} for k, v in rows if u.id in ((v or {}).get("members") or {})]}
+
+class AnswerIn(BaseModel): ok: bool
+
+@router.post("/rji/family/{owner}/answer")
+def fam_answer(owner: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Accept, or leave (also after accepting). Leaving is always allowed."""
+    from .kvutil import kv_lock
+    if b.ok: _on(db, u, "rajiFamily")
+    row = kv_lock(db, FAM, owner); v = _fam(db, owner)
+    if u.id not in v["members"]: raise HTTPException(404, "Not found")
+    if b.ok: v["members"][u.id]["ok"] = True
+    else: v["members"].pop(u.id)
+    row.value = v; db.commit(); return {"ok": b.ok}
+
+@router.get("/rji/family/{owner}/items")
+def fam_items(owner: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "rajiFamily"); v = _fam(db, owner); r = _role(v, owner, u.id)
+    if not r: raise HTTPException(404, "Not found")
+    return {"role": r, "items": v["items"][-MAX_ITEMS:][::-1], "members": v["members"] if r == "owner" else None}
+
+class ItemIn(BaseModel): text: str = Field(min_length=1, max_length=120)
+
+@router.post("/rji/family/{owner}/items")
+def fam_add(owner: str, b: ItemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    import uuid
+    _on(db, u, "rajiFamily"); row = kv_lock(db, FAM, owner); v = _fam(db, owner)
+    if _role(v, owner, u.id) not in ("owner", "add"): raise HTTPException(403, "You can only look at this list")
+    v["items"] = [*v["items"], {"id": uuid.uuid4().hex[:10], "text": b.text.strip(), "by": u.id, "done": False, "at": M.now_ms()}][-MAX_ITEMS:]
+    row.value = v; db.commit(); return {"items": v["items"][::-1]}
+
+@router.post("/rji/family/{owner}/items/{iid}/done")
+def fam_done(owner: str, iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    _on(db, u, "rajiFamily"); row = kv_lock(db, FAM, owner); v = _fam(db, owner)
+    if _role(v, owner, u.id) not in ("owner", "add"): raise HTTPException(403, "You can only look at this list")
+    for it in v["items"]:
+        if it["id"] == iid: it["done"] = not it["done"]
+    row.value = v; db.commit(); return {"items": v["items"][::-1]}

@@ -4091,22 +4091,6 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
-  "bizMorning": {
-    "name": "Shop: morning card",
-    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
-  },
-  "bizGstMonth": {
-    "name": "Shop: GST month helper",
-    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
-  },
-  "bizKhataNudge": {
-    "name": "Shop: credit reminder",
-    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
-  },
-  "bizClosing": {
-    "name": "Shop: closing summary",
-    "line": "The day's sales by pay way and the cash written, with any difference."
-  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -5104,6 +5088,42 @@
     "name": "Day times",
     "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."
   },
+  "petPlaydates": {
+    "name": "Pet playdates",
+    "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."
+  },
+  "petAdoption": {
+    "name": "Pet adoption board",
+    "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."
+  },
+  "petDiet": {
+    "name": "Pet food amounts",
+    "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."
+  },
+  "rajiFamily": {
+    "name": "RAJI family list",
+    "line": "One shared family list; each member accepts and gets add or view. Off as shipped."
+  },
+  "rajiFormFill": {
+    "name": "Form filler",
+    "line": "Saved details on the phone matched to a form's questions; tap to copy. Nothing is sent. Off as shipped."
+  },
+  "bizMorning": {
+    "name": "Shop: morning card",
+    "line": "A store sees today's orders, waiting orders, open credit and yesterday's cash in one card."
+  },
+  "bizGstMonth": {
+    "name": "Shop: GST month helper",
+    "line": "A store's taxable sales and GST for the month by rate, ready to give its accountant."
+  },
+  "bizKhataNudge": {
+    "name": "Shop: credit reminder",
+    "line": "A store sends a polite reminder to a buyer with an open credit amount, at most once in 3 days."
+  },
+  "bizClosing": {
+    "name": "Shop: closing summary",
+    "line": "The day's sales by pay way and the cash written, with any difference."
+  },
   "captionLangs": {
     "name": "Captions in more languages",
     "line": "Authors add the caption in more languages; each viewer sees their own language."
@@ -5429,11 +5449,31 @@
     "line": "Staff give the feed, Flicks, search, business and jobs their own ranking weights, including keyword, originality and reliability.",
     "ready": false
   },
-  "proofKeeper": {"name": "Proof on reports", "line": "People add up to 5 of their own screenshots to their report for the safety team.", "ready": false},
-  "safeWord": {"name": "Safe word", "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.", "ready": false},
-  "fakeSignals": {"name": "Fake-account facts", "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.", "ready": false},
-  "teenQuiet": {"name": "Teen quiet hours", "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.", "ready": false},
-  "trustedContacts": {"name": "Trusted contacts", "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.", "ready": false},
+  "proofKeeper": {
+    "name": "Proof on reports",
+    "line": "People add up to 5 of their own screenshots to their report for the safety team.",
+    "ready": false
+  },
+  "safeWord": {
+    "name": "Safe word",
+    "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.",
+    "ready": false
+  },
+  "fakeSignals": {
+    "name": "Fake-account facts",
+    "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.",
+    "ready": false
+  },
+  "teenQuiet": {
+    "name": "Teen quiet hours",
+    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
+    "ready": false
+  },
+  "trustedContacts": {
+    "name": "Trusted contacts",
+    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
+    "ready": false
+  },
   "commentMood": {
     "name": "Comment mood",
     "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
@@ -5823,12 +5863,27 @@
     "line": "Shows a person which of their own posts link to a page that is gone",
     "ready": false
   },
-  "landingCounter": {"name": "Website: people count", "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000", "ready": false},
-  "landingLanguages": {"name": "Website: language picker", "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed", "ready": false},
-  "landingStories": {"name": "Website: creator stories", "line": "A page of real creator stories that staff type in; hidden while empty", "ready": false},
-  "petPlaydates": {"name": "Pet playdates", "line": "Owners open their pet for playdates in their city and see others who did. Off as shipped."},
-  "petAdoption": {"name": "Pet adoption board", "line": "Owners list a pet for adoption in their city; no money is asked. Off as shipped."},
-  "petDiet": {"name": "Pet food amounts", "line": "Daily food amount from the admin's vet-checked table and the pet's weight. Off as shipped."},
-  "versionPairs": {"name": "Version pairs", "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."},
-  "rajiScript": {"name": "RAJI writes my script", "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."}
+  "landingCounter": {
+    "name": "Website: people count",
+    "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000",
+    "ready": false
+  },
+  "landingLanguages": {
+    "name": "Website: language picker",
+    "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed",
+    "ready": false
+  },
+  "landingStories": {
+    "name": "Website: creator stories",
+    "line": "A page of real creator stories that staff type in; hidden while empty",
+    "ready": false
+  },
+  "versionPairs": {
+    "name": "Version pairs",
+    "line": "A video shows a second title or cover to half its viewers for 24 hours; the author keeps the better one."
+  },
+  "rajiScript": {
+    "name": "RAJI writes my script",
+    "line": "On the camera's script screen, RAJI writes lines to read from the topic the person types."
+  }
 }
