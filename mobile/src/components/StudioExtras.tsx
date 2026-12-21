@@ -12,6 +12,7 @@ import { t as $t } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import * as E from '../lib/studioEdit';
+import { unsafeParts } from '../lib/studioSafe';
 
 const K = 'app.components.StudioExtras.'; const w = (k: string, en: string) => $t(K + k, en);
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = { marginBottom: S.md } as const;
@@ -86,4 +87,12 @@ export function StudioChart({ p, t, all, edit, open }: { p: E.Project; t: number
       <Colours label={w('colour', 'Colour')} all={BARS} value={x.layer.color} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, color: v } }))} />
       <View style={[wrap, { marginTop: 8 }]}><Btn small kind="ghost" title={w('start', 'Start here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { at: t }))} /><Btn small kind="ghost" title={w('end', 'End here')} onPress={() => edit(q => E.setItem(q, 'overlay', x.id, { until: t }))} /><Btn small kind="ghost" icon="trash" title={w('out', 'Take out')} onPress={() => edit(q => E.dropItem(q, 'overlay', x.id))} /></View></View>)}
   </Card>;
+}
+
+export function StudioSafe({ p, edit, open }: { p: E.Project; edit: Edit; open: boolean }) {
+  if (!open) return null; const xs = unsafeParts(p);
+  return <Card style={gap}><Text style={[T.h3, { marginBottom: 6 }]}>{w('safe_h', 'Clear of the buttons')}</Text>
+    {xs.length ? <>{xs.map(x => <View key={x.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{x.kind === 'captions' ? w('safe_caps', 'Captions sit under the buttons at the bottom') : `${x.kind === 'overlay' ? w('safe_layer', 'Text on the picture') : w('safe_extra', 'Picture over the film')}${x.label ? ` “${x.label}”` : ''} ${E.clock(x.at)}`}</Text><Btn small kind="ghost" title={w('safe_fix', 'Move it')} onPress={() => edit(x.fix)} /></View>)}
+      {xs.length > 1 ? <Btn small title={w('safe_all', 'Move all')} style={{ marginTop: 8 }} onPress={() => edit(q => xs.reduce((z, x) => x.fix(z), q))} /> : null}</>
+      : <Text style={T.small}>{w('safe_ok', 'Nothing sits under the buttons.')}</Text>}</Card>;
 }

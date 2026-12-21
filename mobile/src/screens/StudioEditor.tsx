@@ -15,7 +15,7 @@ import { mediaUri } from '../components/AudioPlayer';
 import { StudioPlayer } from '../components/StudioPlayer';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { useSkyline } from '../theme/skylineHooks';
-import { COLOURS, Colours, FINISH, isBar, isChart, StudioBars, StudioChart, StudioFinish, StudioFollow, StudioMoves, type Finish } from '../components/StudioExtras';
+import { COLOURS, Colours, FINISH, isBar, isChart, StudioBars, StudioChart, StudioSafe, StudioFinish, StudioFollow, StudioMoves, type Finish } from '../components/StudioExtras';
 import { StudioSmart, useParts, useSeen, type Seen } from '../components/StudioSmart';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -161,7 +161,7 @@ function Editor({ id, navigation }: { id: string; navigation: any }) {
 }
 
 function Panel({ part, tool, p, c, t, all, edit, settle, onAdd, busy, show, sel, library, tapping, onTapping }: { tapping: boolean; onTapping: (v: boolean) => void; part: (k: string) => boolean; tool: Tool; p: E.Project; c?: E.Clip; t: number; all: number; edit: (f: (x: E.Project) => E.Project, tag?: string) => void; settle: () => void; onAdd: (k: 'clips' | 'extra') => void; busy: boolean; show: (m: string, k?: any) => void; sel: (id: string | null) => void; library: boolean }) {
-  const charts = useConfig(x => (x.cfg.features as any).studioCharts === true);
+  const charts = useConfig(x => (x.cfg.features as any).studioCharts === true); const safe = useConfig(x => (x.cfg.features as any).studioSafeZone === true);
   const set = (v: Partial<E.Clip>, tag?: string) => c && edit(q => E.setClip(q, c.id, v), tag && tag + c.id); const i = c ? p.clips.indexOf(c) : -1; const [say, setSay] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const from = useRef(0); const [sounds, setSounds] = useState<{ id: string; title: string; durationSec?: number }[] | null>(null); const [up, setUp] = useState(false); const stickers = useConfig(s => (s.cfg.features as any).photoSticker === true);
   const sound = async (uri: string, mime: string, name: string, k: E.TrackKind, at: number, sec?: number) => { setUp(true); try { const f = await uploadMedia(uri, mime, name); if (f.kind !== 'audio') throw new Error(w('not_sound', 'That file isn’t a sound')); const d = f.durationSec ?? sec ?? all; edit(q => E.addItem(q, k, { at, until: k === 'music' ? Math.max(all, 0.5) : at + d, src: f.url, name: name.replace(/\.\w+$/, '').slice(0, 60), ...(k === 'music' ? { gain: -12, duck: true, again: true, fadeOut: 1 } : { gain: 0 }) })); } catch (e) { show(tell(e), 'err'); } finally { setUp(false); } };
@@ -202,6 +202,7 @@ function Panel({ part, tool, p, c, t, all, edit, settle, onAdd, busy, show, sel,
       {E.items(p, 'overlay').filter(x => !isBar(x) && !isChart(x)).map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 10, paddingTop: vsp(8) }}><Text style={T.body}>{x.layer?.value}  <Text style={T.small}>{E.clock(x.at)}</Text></Text><LevelBar label={w('height', 'Height on the picture')} value={Math.round((x.layer?.y ?? 0.5) * 100)} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, y: v / 100 } }), 'y' + x.id)} /><LevelBar label={w('size', 'Size')} min={20} value={Math.round((x.layer?.scale ?? 1) * 50)} onChange={v => edit(q => E.setItem(q, 'overlay', x.id, { layer: { ...x.layer, scale: v / 50 } }), 's' + x.id)} />{when(x, 'overlay')}</View>)}</Card>
     <StudioBars p={p} t={t} all={all} edit={edit} open={part('bars')} />
     <StudioChart p={p} t={t} all={all} edit={edit} open={charts && part('bars')} />
+    <StudioSafe p={p} edit={edit} open={safe} />
     {part('extra') || E.items(p, 'broll').length ? <Card style={gap}><Text style={[T.h3, { marginBottom: 8 }]}>{w('extra', 'Extra clips and pictures')}</Text><Btn small icon="plus" title={w('extra_add', 'Put one over the film here')} disabled={busy} onPress={() => onAdd('extra')} />
       {E.items(p, 'broll').map(x => <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: C.line, marginTop: 10, paddingTop: vsp(8) }}><Text style={T.body}>{x.name}  <Text style={T.small}>{E.clock(x.at)}</Text></Text><Choices options={[{ key: '1', label: w('full', 'Full picture') }, { key: '0.4', label: w('corner', 'In a corner') }]} value={String(x.w ?? 1)} onChange={v => edit(q => E.setItem(q, 'broll', x.id, v === '1' ? { w: 1, x: 0.5, y: 0.5, xTo: null, mask: null } : { w: 0.4, x: 0.95, y: 0.05 }))} />
         {(x.w ?? 1) < 1 ? <><View style={{ height: 8 }} /><Choices options={[{ key: '', label: w('m_none', 'As it is') }, { key: 'round', label: w('m_round', 'Round corners') }, { key: 'circle', label: w('m_circle', 'Circle') }]} value={x.mask ?? ''} onChange={v => edit(q => E.setItem(q, 'broll', x.id, { mask: v || null }))} />
