@@ -4539,7 +4539,6 @@
   "partyKaraoke": {"name": "Party sing-along", "line": "Sing along with state songs in a party. Next phase.", "ready": false},
   "postLinks": {"name": "Website on posts", "line": "Creators add a website to a photo, video or post; viewers see a link bar.", "ready": false},
   "regionalAdPacks": {"name": "Ad prices per state", "line": "Staff set ad prices for each state. Next phase.", "ready": false},
-  "safeRoute": {"name": "Busier route at night", "line": "Map directions prefer busy, open roads at night. Next phase.", "ready": false},
   "shopCounter": {"name": "Shop counter in chat", "line": "Catalogue and bill in a chat the customer starts. Next phase.", "ready": false},
   "splitBill": {"name": "Split a bill", "line": "A group splits a bill and marks shares paid. Money: needs payments on. Next phase.", "ready": false},
   "stateLeague": {"name": "State creator league", "line": "Monthly top creators per state from real counts. Next phase.", "ready": false},

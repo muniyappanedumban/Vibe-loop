@@ -13,7 +13,7 @@ IDEAS = [
     (16, "creatorSplit", "money", "vibeloop7", ""), (17, None, "glow", "vibeloop3", "regional_trends.py"), (18, None, "admin", "vibeloop3", "feature_registry.py"),
     (19, "healthBoard", "admin", "vibeloop3", ""), (20, None, "rji", "vibeloop10", "my_day.py planner (myDayPlanner)"), (21, "billReader", "rji", "vibeloop10", ""),
     (22, None, "party", "vibeloop10", "routes_micro.py quiz"), (23, None, "rji", "vibeloop10", "rji_translate.py (rjiTranslate)"), (24, "walkUnlock", "map", "vibeloop3", ""),
-    (25, "safeRoute", "map", "vibeloop3", ""), (26, None, "map", "vibeloop3", "place_blinks.py (placeBlinks)"), (27, None, "hush", "vibeloop3", "lostFound"),
+    (25, None, "map", "vibeloop3", "dropped: owner OK 21 Dec, no free route engine"), (26, None, "map", "vibeloop3", "place_blinks.py (placeBlinks)"), (27, None, "hush", "vibeloop3", "lostFound"),
     (28, "splitBill", "money", "vibeloop4", ""), (29, None, "hush", "vibeloop6", "live_location.py"), (30, "callBoard", "hush", "vibeloop6", ""),
     (31, "multiStop", "lift", "vibeloop8", ""), (32, "groupBuy", "money", "vibeloop8", ""), (33, None, "shop", "vibeloop8", "trust_score.py"),
     (34, None, "glow", "vibeloop7", "remix"), (35, None, "glow", "vibeloop7", "3D story maker"), (36, "creatorMap", "glow", "vibeloop7", ""),
