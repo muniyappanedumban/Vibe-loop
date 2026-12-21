@@ -148,7 +148,7 @@ function SellerLeague({ st }: { st: string | null }) {
   useEffect(() => { if (!on || !st) return; call<any>('GET', `/glow/league/sellers?state=${st}`).then(setD).catch(() => setD(null)); }, [on, st]);
   if (!on || !d?.items?.length) return null;
   return <View style={{ marginTop: S.lg }}><Text style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.GlowLists.top_sellers_this_week", "Top sellers this week")}</Text>
-    {d.items.map((x: any) => <Pressable key={x.storeId} accessibilityRole="button" onPress={() => nav.navigate('ShopSearch', { q: x.name })}>
+    {d.items.map((x: any) => <Pressable key={x.storeId} accessibilityRole="button" onPress={() => nav.navigate('ShopStorePage', { id: x.storeId })}>
       <Card style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}><Text style={[T.h3, { minWidth: 32 }]}>{x.rank}</Text>
         <View style={{ flex: 1 }}><Text style={T.body}>{x.name}</Text><Text style={T.small}>{x.town ? `${x.town} · ` : ''}{$t("app.screens.GlowLists.delivered_n", "{n} orders delivered").replace('{n}', String(x.delivered))}</Text></View></Card></Pressable>)}</View>;
 }

@@ -19148,5 +19148,6 @@
   "app.raji.ask_here": "Ask RAJI",
   "app.raji.about_business": "Help me with my ads and my business",
   "app.raji.about_places": "Help me find a place or claim my business",
-  "app.ads.next.raji_leads": "Help me answer and follow up my leads"
+  "app.ads.next.raji_leads": "Help me answer and follow up my leads",
+  "app.ads.next.fee_test": "Fees for these extras (test only, nothing is charged): {n}"
 }
