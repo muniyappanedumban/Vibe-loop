@@ -18496,5 +18496,22 @@
   "app.screens.RajiLife.speak": "Say it",
   "app.screens.RajiLife.bills": "Bills coming up",
   "app.screens.RajiLife.about": "About {d}",
-  "app.screens.RajiLife.bills_none": "No monthly bill found in your payments yet."
+  "app.screens.RajiLife.bills_none": "No monthly bill found in your payments yet.",
+  "app.screens.MyDayExtra.times": "Day times",
+  "app.screens.MyDayExtra.no_place": "Could not find where you are. Allow location and try again.",
+  "app.screens.MyDayExtra.fajr": "Fajr",
+  "app.screens.MyDayExtra.sunrise": "Sunrise",
+  "app.screens.MyDayExtra.dhuhr": "Dhuhr",
+  "app.screens.MyDayExtra.asr": "Asr",
+  "app.screens.MyDayExtra.sunset": "Sunset / Maghrib",
+  "app.screens.MyDayExtra.isha": "Isha",
+  "app.screens.MyDayExtra.times_none": "Sun and prayer times for where you are.",
+  "app.screens.MyDayExtra.rahu": "Rahu kalam",
+  "app.screens.MyDayExtra.asr_std": "Asr: standard",
+  "app.screens.MyDayExtra.asr_hanafi": "Asr: Hanafi",
+  "app.screens.MyDayExtra.update_place": "Update my place",
+  "app.screens.MyDayExtra.use_place": "Use where I am",
+  "app.screens.MyDayExtra.times_note": "Calculated for your place (Fajr and Isha at 18\u00b0). Your mosque or temple may use other times.",
+  "app.screens.MyDay.p_times": "Day times",
+  "app.screens.MyDay.d_times": "Sunrise, sunset, prayer times, Rahu kalam"
 }

@@ -4590,5 +4590,6 @@
   "contentKeywords": {"name": "Keywords for each public post", "line": "Finds the main topic, related words and hashtags from the post's own words. Hush is never read. Off as shipped."},
   "keywordSuggest": {"name": "Keyword and title help before posting", "line": "Title ideas, caption shapes, 3-5 hashtags and a findability score; the creator chooses. Off as shipped."},
   "keywordSignal": {"name": "Keywords as a search and feed signal", "line": "Search and the feed may use how well a post's keywords match. Off as shipped."},
-  "rajiBillDue": {"name": "Bills coming up", "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."}
+  "rajiBillDue": {"name": "Bills coming up", "line": "RAJI guesses the next date of a bill you pay every month, from your own payments. Off as shipped."},
+  "myDayTimes": {"name": "Day times", "line": "Sunrise, sunset, prayer times and Rahu kalam, calculated on the phone for the person's place. Off as shipped."}
 }

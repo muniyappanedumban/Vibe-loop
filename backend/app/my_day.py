@@ -49,7 +49,7 @@ PARTS = {
     "rings": ("myDayRings", ["myDayHabits"]), "garden": ("myDayGarden", ["myDayVibe"]), "routines": ("myDayRoutines", []), "friend": ("myDayFriend", []), "jars": ("myDayJars", []),
     "timer": ("myDayTimer", []), "head": ("myDayHead", ["rji"]), "energy": ("myDayEnergy", ["rji"]), "brief": ("myDayBrief", ["rji"]),
     # ideas, 21 Dec: on the phone like the rest
-    "gratitude": ("myDayGratitude", []), "study": ("myDayStudy", []), "budget": ("myDayBudget", []), "weekend": ("myDayWeekend", []), "commute": ("myDayCommute", []),
+    "gratitude": ("myDayGratitude", []), "study": ("myDayStudy", []), "budget": ("myDayBudget", []), "weekend": ("myDayWeekend", []), "commute": ("myDayCommute", []), "times": ("myDayTimes", []),
 }
 ADULT_PARTS = frozenset({"calories"})         # owner: calorie numbers for adults only
 AGES = (13, 16, 18)
