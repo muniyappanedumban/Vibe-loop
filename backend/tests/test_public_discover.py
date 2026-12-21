@@ -144,5 +144,8 @@ def test_video_site_parts(client, admin):
     s = client.get("/_site/search?q=Public%20Flick&type=videos").text
     assert "Public Flick for Watch" in s and 'aria-current="page">Videos' in s
     assert "Public Flick for Watch" not in client.get("/_site/search?q=Public%20Flick&type=people").text
+    pid = seed(); v = client.get(f"/_site/p/{pid}").text
+    assert "vs-watch" in v and "Up next" in v
     put(client, admin, **{"publicSite.discover": False})
     assert "vs-tabs" not in client.get(f"/_site/@{h}").text
+    assert "vs-watch" not in client.get(f"/_site/p/{pid}").text

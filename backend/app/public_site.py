@@ -544,6 +544,10 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
 {media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u):      # vl9 21 Dec: the video-site page while the public video pages are on
+        out = PD.video_page(req, db, p, u, media, reacts, comments, when, ld)
+        from . import web_views; web_views.count(req, db, p.id); return out
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
         play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""

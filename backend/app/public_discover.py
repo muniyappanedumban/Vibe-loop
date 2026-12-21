@@ -112,7 +112,8 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
     chips = ('<b>All</b>' if here in ("watch", "trending") else f'<a href="{b}/watch">All</a>') + "".join(f'<b>{E(n)}</b>' if n == chip else f'<a href="{b}/c/{E(quote(n, safe=""))}">{E(n)}</a>' for n in INTERESTS)
     grid = cards or f'<p class="muted">{E(empty)}</p>'
     nav = tabs or f'<nav class="vs-chips" aria-label="Topics">{chips}</nav>'
-    body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section><div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
+    head = '' if tabs else f'<div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
+    body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}</nav><section>{head}'
             f'{nav}{top}<div class="vs-grid">{grid}</div>{after}</section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
     return page(req, f"{title} on LoopVib", about, body, path, index=index)
 
@@ -215,3 +216,26 @@ def channel(req: Request, db: Session, u: M.User, tab: str) -> HTMLResponse:
             f'{S.in_web_app(db, "CreatorProfile", u.id, "Follow in LoopVib")}</div></div><nav class="vs-tabs" aria-label="Channel">{tabs}</nav>')
     cards = f'<p>{E((u.bio or "No about text yet.")[:600])}</p>' if tab == "about" else _cards(c, _items(db, list(db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE * 2)))))
     return _show(req, "", f"/@{h}" + ("" if tab == "all" else f"?tab={tab}"), u.name or h, (u.bio or "")[:160], cards, "No public posts yet.", db=db, tabs=head, index=S.indexable_user(u) and tab == "all")
+
+
+# ---------------- one video (vl9 21 Dec): big player, title, channel, views, date, description; "Up next" beside it on computers, under it on phones
+def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reacts: int | None, comments: int, when, ld_head: list) -> HTMLResponse:
+    c = S.cfg(req); h = u.handle.lstrip("@")
+    q = select(M.Post.id).where(M.Post.id != p.id, or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC)
+    near = list(db.scalars((q.where(M.Post.interest == p.interest) if p.interest else q).order_by(M.Post.at.desc()).limit(PAGE)))
+    if len(near) < 6: near += [i for i in db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE)) if i not in near]
+    nums = " · ".join(x for x in (_views(int(p.views or 0)), when.strftime("%d %b %Y"), None if reacts is None else f"{reacts:,} likes", f"{comments:,} comments") if x)
+    tags = " ".join(f"#{E(t)}" for t in (p.tags or []) if isinstance(t, str))
+    main = (f'<section class="vs-watch">{media or "<div class=vs-noplayer>This post has no video.</div>"}<h1 class="vs-vt">{E((p.text or "Video")[:140])}</h1>'
+            f'<div class="vs-chan"><span class="vs-av" aria-hidden="true">{E((u.name or "L")[:1].upper())}</span><div><a href="{E(c["base"])}/@{E(h)}"><b>{E(u.name)}{" ✓" if u.verified else ""}</b></a>'
+            f'<p class="muted" style="margin:0">{E(u.handle)}</p></div>{S.in_web_app(db, "CreatorProfile", u.id, "Follow")}</div>'
+            f'<div class="vs-desc"><b>{E(nums)}</b><p>{E(p.text or "")}</p><p class="muted">{tags}</p><p class="muted">Like, comment, save and share in the LoopVib app.</p></div></section>')
+    side = f'<aside class="vs-next" aria-label="Up next"><h2 class="vs-h2">Up next</h2>{_cards(c, _items(db, near, 12))}</aside>'
+    body = f'<style>{VS_CSS}{WATCH_CSS}</style><div class="vs-one">{main}{side}</div>'
+    return S.page(req, f"{(p.text or 'Video')[:60]} · {u.name} on LoopVib", (p.text or f"A video by {u.name}")[:200], body, f"/p/{p.id}", index=S.indexable_user(u), ld=ld_head)
+
+
+WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;max-width:1440px;margin:0 auto}.vs-watch video,.vs-watch img{width:100%;border-radius:14px;background:#000;aspect-ratio:16/9;object-fit:contain}"
+             ".vs-noplayer{aspect-ratio:16/9;border-radius:14px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);color:#fff;display:grid;place-items:center}.vs-vt{font-size:22px;line-height:1.25;margin:12px 0}"
+             ".vs-desc{background:#8882;border-radius:12px;padding:12px;margin-top:12px}.vs-desc p{margin:6px 0}.vs-next .vs-card{display:grid;grid-template-columns:168px minmax(0,1fr);gap:8px;margin-bottom:10px}"
+             ".vs-next .vs-av{display:none}main:has(.vs-one){max-width:1440px;width:100%}@media (max-width:1000px){.vs-one{grid-template-columns:minmax(0,1fr)}}")
