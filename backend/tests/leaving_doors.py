@@ -82,6 +82,7 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
     "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
+    "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],
     "promote link paid by UPI (creator_affiliate.owed, vibeloop9, affiliateUpiDirect OFF): only links on the seller's own products; a creator who is leaving is skipped (gone_for); the handle and UPI ID are the ones the creator gave for this": ["GET /affiliate/owed"],
     "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
     "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
