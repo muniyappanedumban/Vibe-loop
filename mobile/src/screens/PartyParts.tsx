@@ -12,6 +12,7 @@ import { sendReport } from '../lib/report';
 import { aboutVideo, chatSoFar, type Say } from '../lib/partyRaji';
 import { partyPos } from '../lib/partyClock';
 import { useChat } from '../chat/useChat';
+import { useSwitch } from '../lib/config';
 import { Avatar, Btn, Card, Field, ToggleRow } from '../components/UI';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { C, R, S, T } from '../theme/tokens';
@@ -54,6 +55,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
   const both = (p: PartyPerson) => blockAndReport({ account: () => useSession.getState().activeId, block: () => block(p.id, true), report: () => call('POST', '/reports', { target: p.id, reason: 'Harassment' }) }).then(r => { show(r.words, r.ok ? undefined : 'err'); if (r.ok) { setWho(null); setAsk(null); } return out(p); }).catch(bad);
   const reasons: [string, string][] = [['Spam', $t(K + 'spam', 'Spam')], ['Harassment', $t(K + 'harassment', 'Harassment')], ['Scam', $t(K + 'scam', 'Scam')], ['Impersonation', $t(K + 'impersonation', 'Impersonation')]];
   return <>
+    <PartySing convId={convId} host={host} show={show} />
     {join && host ? <Card style={{ marginBottom: S.md }}>
       {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
         <View style={{ backgroundColor: '#fff', padding: S.sm, borderRadius: R.sm }}><QRCode value={linkOf(code)} size={92} /></View>
@@ -117,4 +119,25 @@ export function PartyRaji({ state, since, people, says, me, talk, go }: { state:
       {state?.postId ? <Btn small kind="ghost" title={$t(K + 'about', 'What are we watching?')} onPress={() => setSay(aboutVideo(state, partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at: since.current }, Date.now()), people.length))} /> : null}
       {talk ? <Btn small kind="ghost" title={$t(K + 'sum', 'Sum up the chat')} onPress={() => setSay(chatSoFar(says, me))} /> : null}
       <Btn small icon="spark" title={$t(K + 'ask', 'Ask or speak')} onPress={() => go('RajiAsk')} /><Btn small kind="ghost" title={$t(K + 'help', 'Help from a person')} onPress={() => go('ContactSupport')} /></View></Card>;
+}
+
+/** NP 60 Party sing-along (features.partyKaraoke, OFF): the host pastes the words ([mm:ss] optional); everyone sees the line that is now. */
+export function PartySing({ convId, host, show }: { convId: string; host: boolean; show: Show }) {
+  const on = useSwitch('partyKaraoke'); const [d, setD] = useState<any>(null); const [text, setText] = useState(''); const [edit, setEdit] = useState(false);
+  const load = () => { call<any>('GET', `/conv/${convId}/party/lyrics`).then(setD).catch(() => setD(null)); };
+  useEffect(() => { if (!on) return; load(); const off = onEvent('party.sing', e => { if (e.convId === convId) load(); }); const t = setInterval(load, 4000); return () => { off(); clearInterval(t); }; }, [on, convId]);
+  if (!on) return null;
+  const save = () => call('PUT', `/conv/${convId}/party/lyrics`, { text }).then(() => { setEdit(false); setText(''); load(); }).catch((e: any) => show(e.message, 'err'));
+  const lines: any[] = d?.lines ?? [];
+  return <Card style={{ marginBottom: S.md }}>
+    <Text accessibilityRole="header" style={T.h3}>{d?.title || $t(K + 'sing', 'Sing along')}</Text>
+    {lines.length ? lines.slice(Math.max(0, (d.now ?? 0) - 1), (d.now ?? 0) + 3).map((l, i) => { const now = d.now != null && lines.indexOf(l) === d.now;
+      return <Text key={i} style={[now ? T.body : T.small, now ? { fontWeight: '700' } : null, { marginTop: S.xs }]}>{l.words}</Text>; })
+      : <Text style={[T.small, { marginTop: S.xs }]}>{host ? $t(K + 'sing_empty_host', 'Paste the words to sing together.') : $t(K + 'sing_empty', 'No words yet.')}</Text>}
+    {host ? (edit ? <View style={{ marginTop: S.sm, gap: S.sm }}>
+      <Field value={text} onChangeText={setText} multiline placeholder={$t(K + 'sing_hint', '[00:12] First line')} />
+      <View style={wrap}><Btn small title={$t(K + 'sing_save', 'Show the words')} onPress={save} /><Btn small title={$t(K + 'sing_cancel', 'Cancel')} onPress={() => setEdit(false)} /></View></View>
+      : <View style={[wrap, { marginTop: S.sm }]}><Btn small title={lines.length ? $t(K + 'sing_change', 'Change words') : $t(K + 'sing_add', 'Add words')} onPress={() => setEdit(true)} />
+        {lines.length ? <Btn small title={$t(K + 'sing_stop', 'Stop sing-along')} onPress={() => call('DELETE', `/conv/${convId}/party/lyrics`).then(load).catch((e: any) => show(e.message, 'err'))} /> : null}</View>) : null}
+  </Card>;
 }
