@@ -137,7 +137,7 @@ function PetBook({ id }: { id: string }) {
   const Share_ = require('react-native').Share;
   return <>
     {pp ? <Card style={gap}><Text style={T.h3}>{$t(K + 'passport', 'Vaccine card')}</Text><Text style={T.small}>{pp.note} · {pp.code}</Text>
-      {pp.done.map((d, i) => <Text key={i} style={T.body}>✓ {d.title} · {dateOf(d.at)}</Text>)}{pp.due.map((d, i) => <Text key={'d' + i} style={T.small}>{$t(K + 'next', 'Next')}: {d.title} · {dateOf(d.next)}</Text>)}
+      {pp.done.map((d, i) => <Row key={i} icon="check" title={d.title} sub={dateOf(d.at)} />)}{pp.due.map((d, i) => <Text key={'d' + i} style={T.small}>{$t(K + 'next', 'Next')}: {d.title} · {dateOf(d.next)}</Text>)}
       <Btn small kind="ghost" icon="send" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'show_vet', 'Share with the vet')} onPress={() => Share_.share({ message: [`${pp.code}`, ...pp.done.map(d => `${d.title}: ${dateOf(d.at)}`)].join('\n') })} /></Card> : null}
     {vs ? <Card style={gap}><Text style={T.h3}>{$t(K + 'visits', 'Vet visits')}</Text>{vs.visits.map(v => <Row key={v.id} title={v.short} sub={dateOf(v.at)} />)}
       <Field label={$t(K + 'visit_note', 'What the vet said')} value={note} onChangeText={setNote} multiline />
