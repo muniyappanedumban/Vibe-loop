@@ -1930,6 +1930,7 @@ from . import shop_fee_papers as _shop_fee_papers; app.include_router(_shop_fee_
 from . import shop_chat as _shop_chat  # noqa: F401  the chat of a shop order: its steps and the bill (shopOrderChat, OFF)
 from . import paper_log as _paper_log; app.include_router(_paper_log.router)  # every decision about a paper, kept for good
 from . import pay_upi as _pay_upi; app.include_router(_pay_upi.router)  # pay with the person's own UPI app (upiIntent, OFF)
+from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
 from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)

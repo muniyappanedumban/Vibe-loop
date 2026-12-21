@@ -33,6 +33,8 @@ def get(db: Session) -> dict:
 
 def rate_for(db: Session, category: str | None) -> int | None:
     """The GST rate finance set for this kind (basis points), or None: then the one rate of the GST settings counts. Confirm each with the CA."""
+    from . import money_next
+    if (x := money_next.scheduled_rate(db, category)) is not None: return x     # dated change already in force (taxSchedule, OFF)
     if not category or not on(db): return None
     v = (get(db).get("rateBps") or {}).get(category); return int(v) if v is not None else None
 
