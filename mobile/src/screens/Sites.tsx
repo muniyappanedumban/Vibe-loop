@@ -14,7 +14,7 @@ import { C, S, T } from '../theme/tokens';
 
 type Block = { type: string; title: string; text: string };
 type Site = { id: string; kind: string; title: string; look: string; fields: Record<string, string>; pages: { name: string; blocks: Block[] }[];
-  links: { label: string; url: string }[]; slug: string; published: boolean; hidden: boolean; link: string | null };
+  links: { label: string; url: string }[]; slug: string; published: boolean; search?: boolean; hidden: boolean; link: string | null };
 type Mine = { sites: Site[]; kinds: Record<string, boolean>; looks: string[]; blocks: string[]; downloads: boolean; print: boolean; raji: boolean };
 
 const KIND_NAME: Record<string, string> = { resume: 'Resume website', business: 'Business site', portfolio: 'Portfolio', bio: 'Link in bio', card: 'Visiting card', idcard: 'Staff or event ID card' };
@@ -46,13 +46,13 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
   const [title, setTitle] = useState(site.title ?? ''); const [look, setLook] = useState(site.look ?? 'blue');
   const [f, setF] = useState<Record<string, string>>(site.fields ?? {});
   const [pages, setPages] = useState(site.pages?.length ? site.pages : [{ name: 'Home', blocks: [] as Block[] }]);
-  const [links, setLinks] = useState(site.links ?? []); const [busy, setBusy] = useState(false); const [notes, setNotes] = useState<string[]>([]);
+  const [links, setLinks] = useState(site.links ?? []); const [search, setSearch] = useState(!!site.search); const [busy, setBusy] = useState(false); const [notes, setNotes] = useState<string[]>([]);
   const many = site.kind === 'business' || site.kind === 'portfolio';
   const ask = async (key: string, mode: 'tidy' | 'shorter' | 'formal') => {
     try { const r = await call<{ text: string }>('POST', '/me/sites/raji', { text: f[key] ?? '', ask: mode }); setF({ ...f, [key]: r.text }); show($t('app.screens.Sites.raji_done', 'RAJI suggested a change: keep it or edit it')); }
     catch (e: any) { show(e.message, 'err'); } };
   const save = async () => { if (!title.trim() || busy) return; setBusy(true);
-    const body = { kind: site.kind, title, look, fields: f, pages: many ? pages : pages.slice(0, 1), links };
+    const body = { kind: site.kind, title, look, fields: f, pages: many ? pages : pages.slice(0, 1), links, search };
     try {
       const r = site.id ? await call<Site>('PUT', `/me/sites/${site.id}`, body) : await call<Site>('POST', '/me/sites', body);
       if (m.raji) { const c = await call<{ notes: string[] }>('GET', `/me/sites/${r.id}/check`); setNotes(c.notes); if (c.notes.length) { setBusy(false); return; } }
@@ -88,6 +88,7 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
       <Btn kind="ghost" title={$t('app.screens.Sites.add_link', 'Add a link')} onPress={() => setLinks([...links, { label: '', url: 'https://' }])} />
     </> : null}
     {site.kind === 'idcard' ? <Text style={T.small}>{$t('app.screens.Sites.not_govt', 'A staff or event card. It is never a government ID, and its back says so.')}</Text> : null}
+    {site.kind !== 'idcard' ? <Btn kind="ghost" title={search ? $t('app.screens.Sites.search_on', 'Shown in search engines: tap to hide') : $t('app.screens.Sites.search_off', 'Hidden from search engines: tap to show')} onPress={() => setSearch(!search)} /> : null}
     {notes.length ? <Card>{notes.map(n => <Text key={n} style={T.small}>• {n}</Text>)}<Btn small kind="ghost" title={$t('app.screens.Sites.save_anyway', 'Save anyway')} onPress={onDone} /></Card> : null}
     <Btn title={$t('app.screens.Sites.save', 'Save')} disabled={busy || !title.trim()} onPress={save} />
     <Btn kind="ghost" title={$t('app.screens.Sites.cancel', 'Cancel')} onPress={onDone} />

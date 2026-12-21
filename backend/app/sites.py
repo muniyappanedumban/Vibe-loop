@@ -103,6 +103,7 @@ class SiteIn(BaseModel):
     pages: list[Page] = Field(default_factory=list, max_length=8)
     links: list[dict] = Field(default_factory=list, max_length=20)
     slug: str | None = Field(default=None, pattern=r"^[a-z0-9-]{3,30}$")
+    search: bool = False      # SEO: the maker chooses to show it in search engines; off by default, never for an ID card
 
 
 def _clean(b: SiteIn) -> dict:
@@ -112,7 +113,7 @@ def _clean(b: SiteIn) -> dict:
     links = [{"label": str(x.get("label") or "")[:40], "url": str(x.get("url") or "")[:300]} for x in b.links
              if re.match(r"^(https://|mailto:|tel:)", str(x.get("url") or ""))]
     if b.kind == "idcard" and GOVT.search(" ".join([b.title, *f.values()])): raise HTTPException(400, "An ID card here is a staff or event card, never a government ID")
-    return {"kind": b.kind, "title": b.title.strip(), "look": b.look, "design": b.design, "fields": f, "pages": pages if b.kind in ("business", "portfolio") else pages[:1], "links": links}
+    return {"kind": b.kind, "title": b.title.strip(), "look": b.look, "design": b.design, "fields": f, "pages": pages if b.kind in ("business", "portfolio") else pages[:1], "links": links, "search": bool(b.search) and b.kind != "idcard"}
 
 
 def _design_ok(db: Session, kind: str, d: str | None) -> bool:
@@ -134,7 +135,7 @@ def _slug(db: Session, want: str | None, title: str, sid: str) -> str:
 
 def view(db: Session, s: dict, req: Request | None = None) -> dict:
     base = _base(req) if req else ""
-    return {**{k: s[k] for k in ("id", "kind", "title", "look", "design", "fields", "pages", "links", "slug", "published")},
+    return {**{k: s.get(k) for k in ("id", "kind", "title", "look", "design", "fields", "pages", "links", "slug", "published", "search")},
             "hidden": bool(s.get("hidden")), "link": f"{base}/s/{s['slug']}" if base and s.get("published") and not s.get("hidden") else None}
 
 
@@ -335,8 +336,29 @@ def public(slug: str, req: Request, page: int = 0, db: Session = Depends(get_db)
     sid = _slug_owner(db, slug[:40]); s = _get(db, sid) if sid else None
     o = db.get(M.User, s["owner"]) if s else None
     if not s or not s.get("published") or s.get("hidden") or not o or o.suspended or not may(db, o, KINDS[s["kind"]]): raise HTTPException(404, "Not found")
-    from .public_site import page as P
-    return P(req, s["title"], (s["fields"].get("summary") or s["fields"].get("tagline") or s["title"])[:160], page_html(s, page), f"/s/{slug}", index=False)
+    from .public_site import page as P, cfg
+    return P(req, s["title"], (s["fields"].get("summary") or s["fields"].get("tagline") or s["fields"].get("about") or s["title"])[:160], page_html(s, page),
+             f"/s/{slug}" + (f"?page={page}" if page else ""), index=bool(s.get("search")) and s["kind"] != "idcard", ld=[ld(s, cfg(req)["base"])])
+
+
+def ld(s: dict, base: str) -> dict:
+    """SEO structured data from what the maker typed: a resume or portfolio is a Person, a business a LocalBusiness, a link page a ProfilePage."""
+    f = s["fields"]; url = f"{base}/s/{s['slug']}"
+    if s["kind"] == "business":
+        return {"@context": "https://schema.org", "@type": "LocalBusiness", "name": s["title"], "url": url, **({"description": f["tagline"]} if f.get("tagline") else {}),
+                **({"telephone": f["phone"]} if f.get("phone") else {}), **({"address": f["place"]} if f.get("place") else {})}
+    person = {"@type": "Person", "name": s["title"], "url": url, **({"jobTitle": f["role"]} if f.get("role") else {}), **({"description": f.get("summary") or f.get("about") or f.get("tagline")} if (f.get("summary") or f.get("about") or f.get("tagline")) else {}),
+              "sameAs": [x["url"] for x in s["links"] if x["url"].startswith("https://")][:10]}
+    return {"@context": "https://schema.org", "@type": "ProfilePage", "mainEntity": person, "url": url}
+
+
+def listed(db: Session) -> list[str]:
+    """For the sitemap: published sites whose maker chose search, not hidden, kind switched on for everyone. ID cards never."""
+    from .feature_center import may as m
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS).limit(20000)).all()
+    out = [r.value for r in rows if isinstance(r.value, dict) and r.value.get("published") and r.value.get("search") and not r.value.get("hidden") and r.value.get("kind") != "idcard"]
+    on = {k: m(db, None, "sites") and m(db, None, v) for k, v in KINDS.items()}
+    return [x["slug"] for x in out if on.get(x["kind"])][:5000]
 
 
 # ---------------- files

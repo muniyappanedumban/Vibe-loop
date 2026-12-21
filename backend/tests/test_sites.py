@@ -78,3 +78,20 @@ def test_kinds_files_raji_admin(client, admin):
     put(client, admin, sitesCards=False)
     assert client.get(f"/me/sites/{card['id']}/download/png", headers=h).status_code == 404
     client.put("/admin/sites/settings", json={"free": [], "max": 20}, headers=admin)
+
+
+def test_search_engines(client, admin, monkeypatch):
+    """SEO: a site is indexed and in the sitemap only when its maker chose search; an ID card never; a paid file is never crawled."""
+    monkeypatch.setenv("SITE_INDEX", "1")
+    put(client, admin, **{k: True for k in KEYS})
+    h = _riya(client)
+    a = client.post("/me/sites", json={**RES, "search": True}, headers=h).json()
+    b = client.post("/me/sites", json={"kind": "card", "title": "Quiet Card", "fields": {}}, headers=h).json()
+    i = client.post("/me/sites", json={"kind": "idcard", "title": "Event Pass", "fields": {}, "search": True}, headers=h).json()
+    for x in (a, b, i): client.post(f"/me/sites/{x['id']}/publish", headers=h)
+    pa = client.get(f"/_site/s/{a['slug']}").text
+    assert "index,follow" in pa and '"@type": "ProfilePage"' in pa.replace('":"', '": "') or '"ProfilePage"' in pa
+    assert "noindex" in client.get(f"/_site/s/{b['slug']}").text and "noindex" in client.get(f"/_site/s/{i['slug']}").text
+    sm = client.get("/_site/sitemap.xml").text
+    assert f"/s/{a['slug']}<" in sm and f"/s/{b['slug']}<" not in sm and f"/s/{i['slug']}<" not in sm
+    assert "Disallow: /s/*/file/" in client.get("/_site/robots.txt").text

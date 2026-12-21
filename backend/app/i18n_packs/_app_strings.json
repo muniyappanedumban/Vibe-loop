@@ -18342,5 +18342,7 @@
  "app.screens.Sites.title": "LoopVib Sites",
  "app.screens.Sites.sub": "Resume websites, business sites, link pages and cards, each with its own link and QR.",
  "app.screens.Sites.empty": "Nothing made yet. Pick what to make above.",
- "app.screens.StudioHub.sites_sub": "Resume website, business site, link page, visiting or ID card, with a link and QR"
+ "app.screens.StudioHub.sites_sub": "Resume website, business site, link page, visiting or ID card, with a link and QR",
+ "app.screens.Sites.search_on": "Shown in search engines: tap to hide",
+ "app.screens.Sites.search_off": "Hidden from search engines: tap to show"
 }
