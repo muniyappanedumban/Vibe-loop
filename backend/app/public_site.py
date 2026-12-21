@@ -101,7 +101,7 @@ def without_off(req: Request, base: str, markup: str, whole: bool = False) -> st
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 me_router = APIRouter()
 me_router.include_router(SS.router)   # /admin/site/*
-MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="lvg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset="1" stop-color="#7C5CFF"/></linearGradient></defs><g transform="translate(32 32) scale(0.95) translate(-35 -30)"><g transform="rotate(-24 30 36)"><rect x="10" y="24" width="40" height="24" rx="12" fill="none" stroke="url(#lvg)" stroke-width="6.5"/></g><path d="M46 12q6 2 8 8M49 4q10 3 13 13" fill="none" stroke="url(#lvg)" stroke-opacity=".72" stroke-width="4.5" stroke-linecap="round"/></g></svg>'      # the LoopVib mark (brand/loopvib-mark.svg), the same as the website and the app
+MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2f6bff"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" pathLength="100" stroke-dasharray="76 24" transform="rotate(-20 32 32)"/><circle cx="32" cy="32" r="7.5" fill="#ffb21e"/></svg>'   # owner 19 Dec: logo 3, Sun in a ring (the app icon)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("LoopVib is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
