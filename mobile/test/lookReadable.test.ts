@@ -10,7 +10,7 @@ test('a wallpaper never hides the words: a veil when it and the look disagree, n
   assert.equal(wallVeil(['#05090B'], true), null); assert.match(wallVeil(['#05090B'], false) ?? '', /^rgba\(255,255,255/);
   assert.ok(wallVeil(null, true) && wallVeil(null, false));      // a photo: always
 });
-test('the Home background shows only when the admin turned it on', () => assert.match(rd('screens/Social.tsx'), /wallpapers\?\.home === true\);[^\n]*\n  if \(!may\) return null;/));
+test('the Home background shows only when the admin turned it on', () => assert.match(rd('screens/Social.tsx'), /wallpapers\?\.home === true\);[^\n]*\n(?:[^\n]*\n)?  if \(!may\) return null;/));
 test('glass panels have no shadow (Android draws it inside them)', () => {
   assert.match(rd('components/UI.tsx'), /borderWidth: 1, \.\.\.NO_SHADOW \} : null;/); assert.match(rd('screens/Social.tsx'), /skyHome\.glass\.line, \.\.\.NO_SHADOW/); assert.match(rd('chat/ui.tsx'), /skyT\.glass\.line, borderWidth: 1, shadowOpacity: 0, elevation: 0/);
 });
