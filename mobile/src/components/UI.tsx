@@ -133,7 +133,7 @@ export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: 
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   const tap = onPress && kind !== 'ghost' ? () => { buzz(); onPress(); } : onPress;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
-  const h = sky ? (small ? 44 : 50) : small ? 42 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
+  const h = sky ? (small ? 44 : 50) : small ? 44 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
   const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
@@ -454,7 +454,7 @@ export function StatStrip({ items, style, motionKey, wrap }: { items: { label: s
 }
 const seg = liveSheet(() => StyleSheet.create({
   track: { flexDirection: 'row', backgroundColor: C.track, borderRadius: 999, padding: vsp(4) },
-  item: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) },
+  item: { flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: vsp(10) },
   on: { backgroundColor: C.surface },
   t: { fontSize: vfs(14), fontWeight: '600', color: C.inkSoft }, tOn: { color: C.ink, fontWeight: '700' },
   strip: { flexDirection: 'row', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingVertical: vsp(14) },
