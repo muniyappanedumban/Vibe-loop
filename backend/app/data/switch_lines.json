@@ -8,6 +8,8 @@
   "feedLatest": {"name": "Glow: Latest first", "line": "A Latest first choice next to For you shows posts in time order, newest at the top."},
   "homeSides": {"name": "Home: a tile for each side", "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."},
   "cameraModes": {"name": "Camera: post, story, clip, live", "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."},
+  "payDirectUpi": {"name": "Pay to the company UPI ID", "line": "Chosen kinds are paid to the company UPI ID; the payer types the UTR and finance checks it."},
+  "paySellerUpi": {"name": "Pay to the seller UPI ID", "line": "Chosen kinds are paid straight to the seller own UPI ID."},
   "upiIntent": {"name": "Pay with own UPI app", "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."},
   "hushNight": {"name": "Hush new look", "line": "The approved Hush look: soft sky at the top, round faces, a sheet for the chat menu. On by default; off brings the old look back."},
   "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},

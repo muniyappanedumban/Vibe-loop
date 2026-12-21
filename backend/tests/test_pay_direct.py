@@ -1,0 +1,45 @@
+"""Pay way per kind (owner 21 Dec): the company's UPI ID with a UTR that finance checks. OFF: every kind stays on the gateway."""
+import pytest
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M, pay_direct as PD
+from app.routes_money import create_order
+
+R = {"reason": "test of the pay ways"}
+
+@pytest.fixture
+def on(monkeypatch): monkeypatch.setitem(BASE["features"], "payDirectUpi", True)
+
+def _order(ref="pd1", amount=100):
+    with SessionLocal() as db:
+        u = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        return create_order(db, u, kind="subscription", ref_id=ref, creator_id=None, amount=amount, currency="INR", provider=None, description="plan")
+
+def test_off_or_unset_keeps_the_gateway(client, admin):
+    with SessionLocal() as db: assert PD.mode(db, None, "subscription") == "gateway"
+    assert client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, **R}).status_code == 200
+    with SessionLocal() as db: assert PD.mode(db, None, "subscription") == "gateway"      # switch OFF
+
+def test_company_upi_utr_and_a_finance_check(client, admin, riya, on):
+    assert client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "bad", **R}).status_code == 422
+    assert client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"nope": "direct"}, **R}).status_code == 422
+    assert client.put("/admin/money/pay-modes", headers=riya, json={"modes": {}, **R}).status_code in (401, 403)
+    with SessionLocal() as db: assert PD.mode(db, None, "subscription") == "gateway"      # no UPI ID yet
+    assert client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "upiId": "company@bank", "payee": "Test Co", **R}).status_code == 200
+    a = _order(); b = _order()
+    assert a["orderId"] == b["orderId"] and a["direct"]["intent"].startswith("upi://pay?pa=company%40bank") and "am=1.00" in a["direct"]["intent"]      # ₹1 too; one order
+    oid = a["orderId"]
+    assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "12345678901x"}).status_code == 422
+    assert client.post(f"/me/orders/{oid}/utr", headers=admin, json={"utr": "123456789012"}).status_code == 404      # not theirs
+    assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "123456789012"}).json()["state"] == "waiting"
+    assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "123456789013"}).status_code == 409
+    assert [x["orderId"] for x in client.get("/admin/money/utr-checks", headers=admin).json()["items"]] == [oid]
+    with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # the payer's word alone pays nothing
+    assert client.post(f"/admin/money/utr-checks/{oid}", headers=riya, json={"ok": True, "note": "seen"}).status_code in (401, 403)
+    assert client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": True, "note": "in the bank statement"}).json()["state"] == "paid"
+    with SessionLocal() as db: assert db.get(M.Order, oid).status == "paid"
+    assert client.post(f"/admin/money/utr-checks/{oid}", headers=admin, json={"ok": True, "note": "again"}).status_code == 409
+    c = _order("pd2")["orderId"]; client.post(f"/me/orders/{c}/utr", headers=riya, json={"utr": "123456789012"})
+    assert client.post(f"/admin/money/utr-checks/{c}", headers=admin, json={"ok": True, "note": "same utr"}).json()["detail"]["code"] == "utr_used"
+    assert client.post(f"/admin/money/utr-checks/{c}", headers=admin, json={"ok": False, "note": "not in the statement"}).json()["state"] == "refused"
+    with SessionLocal() as db: assert db.get(M.Order, c).status == "created"
