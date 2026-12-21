@@ -6,6 +6,8 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Choices, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { date, dateTime, inr, num } from '../../lib/locale';
 import { confirm } from '../../lib/dialog';
+import { askPlace } from '../../lib/placePerm';
+import { call } from '../../lib/api';
 import { t as $t, useSwitch } from '../../lib/config';
 import { canBuy, kmText, minuteText, nextDay, notNow } from '../../shop/rules';
 import { loadMine, shop, SWITCH, usePart, useShop } from '../../shop/api';
@@ -34,9 +36,15 @@ export function ShopWishes({ navigation }: any) {
 export function ShopOffers({ navigation }: any) {
   const on = usePart('offers'); const { d, load, state } = useLoad(() => (on ? shop.offers() : Promise.resolve([])), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const take = async (code: string) => { if (busy) return; setBusy(true); try { keepCart(await shop.setCart({ offer: code })); navigation.navigate('ShopCart'); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const here = async (id: string) => {      // next phase #24 walk-and-unlock: the position goes once, to check the distance; it is not kept
+    if (busy) return; setBusy(true);
+    try { const L = require('expo-location'); if (!(await askPlace(L)).granted) { show($t("app.screens.shop.Mine.no_place", "Allow location to open this offer at the store."), 'err'); return; }
+      const k = await L.getCurrentPositionAsync({ accuracy: L.Accuracy.High }); await call('POST', `/shop/offers/${id}/here`, { lat: k.coords.latitude, lng: k.coords.longitude });
+      show($t("app.screens.shop.Mine.opened", "Offer opened. Use it here.")); load();
+    } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   if (!on) return <Off title={$t('app.shop.offers', 'Offers near you')} />;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.offers_near_you", "Offers near you")} right={<CartButton navigation={navigation} />} />{state}{d && !d.length ? <LoadState empty={$t('app.shop.no_offers', 'No offers for your place now.')} /> : null}
-    {d?.length ? <Card style={{ paddingVertical: vsp(4) }}>{d.map(o => <Row key={o.id} icon="gift" title={o.code ?? o.name} sub={[o.code ? o.name : '', o.text, o.until ? $t('app.shop.until', 'Until {d}').replace('{d}', date(o.until)) : ''].filter(Boolean).join('. ')} right={o.code ? <Chip label={$t("app.screens.shop.Mine.use", "Use")} onPress={() => take(o.code!)} /> : o.store && toStore(navigation, o.store.id) ? <Chip label={$t("app.screens.shop.Mine.open", "Open")} onPress={toStore(navigation, o.store!.id)} /> : undefined} />)}</Card> : null}
+    {d?.length ? <Card style={{ paddingVertical: vsp(4) }}>{d.map(o => <Row key={o.id} icon="gift" title={o.code ?? o.name} sub={[o.code ? o.name : '', o.text, o.until ? $t('app.shop.until', 'Until {d}').replace('{d}', date(o.until)) : ''].filter(Boolean).join('. ')} right={o.arrive ? <Chip label={$t("app.screens.shop.Mine.here", "I'm here")} onPress={() => here(o.id)} /> : o.code ? <Chip label={$t("app.screens.shop.Mine.use", "Use")} onPress={() => take(o.code!)} /> : o.store && toStore(navigation, o.store.id) ? <Chip label={$t("app.screens.shop.Mine.open", "Open")} onPress={toStore(navigation, o.store!.id)} /> : undefined} />)}</Card> : null}
     <Text style={[T.small, gap]}>{$t("app.screens.shop.Mine.an_offer_shows_only_where_it_can_be_used", "An offer shows only where it can be used.")}</Text></ShopPage>;
 }
 

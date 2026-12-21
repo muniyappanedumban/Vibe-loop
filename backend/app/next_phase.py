@@ -8,7 +8,7 @@ IDEAS = [
     (1, "bestMoment", "glow", "vibeloop3", ""), (2, "mapMemories", "glow", "vibeloop3", ""), (3, None, "glow", "vibeloop3", "hushToGlow #368"),
     (4, "adTips", "ads", "vibeloop4", ""), (5, "shopNearMe", "glow", "vibeloop3", ""), (6, None, "party", "vibeloop7", "clear_sound.py"),
     (7, None, "core", "vibeloop3", "low_battery.py"), (8, None, "glow", "vibeloop3", "vibe_capsule.py + vibe_capsule_place.py"), (9, None, "glow", "vibeloop3", "user_app FEED_TABS mood"),
-    (10, "voicePost", "glow", "vibeloop3", ""), (11, None, "rji", "vibeloop10", "rji_assist.py reply (rjiAssist)"), (12, "tripStory", "glow", "vibeloop3", ""),
+    (10, None, "glow", "vibeloop3", "VoiceBits TalkCardButton in Studio caption"), (11, None, "rji", "vibeloop10", "rji_assist.py reply (rjiAssist)"), (12, "tripStory", "glow", "vibeloop3", ""),
     (13, "familyCircle", "hush", "vibeloop6", ""), (14, "boostPost", "ads", "vibeloop4", ""), (15, "shopCounter", "hush", "vibeloop8", ""),
     (16, "creatorSplit", "money", "vibeloop7", ""), (17, None, "glow", "vibeloop3", "regional_trends.py"), (18, None, "admin", "vibeloop3", "feature_registry.py"),
     (19, "healthBoard", "admin", "vibeloop3", ""), (20, None, "rji", "vibeloop10", "my_day.py planner (myDayPlanner)"), (21, "billReader", "rji", "vibeloop10", ""),
