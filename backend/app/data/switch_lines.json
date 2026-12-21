@@ -1,120 +1,19 @@
 {
-  "chatLists": {
-    "name": "Your own chat lists",
-    "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."
-  },
-  "channelThreads": {
-    "name": "Comments under channel posts",
-    "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."
-  },
-  "integrationHealth": {
-    "name": "Provider health and key age",
-    "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."
-  },
-  "channelStats": {
-    "name": "Channel numbers",
-    "line": "A channel owner sees subscribers, new joins, muted, posts and reactions. Counts only, no names."
-  },
-  "profileNotes": {
-    "name": "Profile notes",
-    "line": "A short line over your picture for 24 hours, for everyone or only your Inner Circle."
-  },
-  "newPostRecents": {
-    "name": "New post: recent photos",
-    "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."
-  },
-  "feedLatest": {
-    "name": "Glow: Latest first",
-    "line": "A Latest first choice next to For you shows posts in time order, newest at the top."
-  },
-  "homeSides": {
-    "name": "Home: a tile for each side",
-    "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."
-  },
-  "cameraModes": {
-    "name": "Camera: post, story, clip, live",
-    "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."
-  },
-  "payDirectUpi": {
-    "name": "Pay to the company UPI ID",
-    "line": "Chosen kinds are paid to the company UPI ID; the payer types the UTR and finance checks it."
-  },
-  "paySellerUpi": {
-    "name": "Pay to the seller UPI ID",
-    "line": "Chosen kinds are paid straight to the seller own UPI ID."
-  },
-  "upiIntent": {
-    "name": "Pay with own UPI app",
-    "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."
-  },
-  "hushNight": {
-    "name": "Hush new look",
-    "line": "The approved Hush look: soft sky at the top, round faces, a sheet for the chat menu. On by default; off brings the old look back."
-  },
-  "shopMenu": {
-    "name": "Choices and hours of a dish",
-    "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."
-  },
-  "liftSplit": {
-    "name": "Split the fare",
-    "line": "Up to three friends share a lift; each sees their part and pays the driver."
-  },
-  "liftIncentive": {
-    "name": "Driver targets",
-    "line": "A driver sees trips left to the target and the amount LoopVib set. LoopVib pays it, not the app."
-  },
-  "liftRest": {
-    "name": "Rest for drivers",
-    "line": "After the most driving time in a day, a driver takes no new lift until the next day."
-  },
-  "liftPriority": {
-    "name": "Driver order",
-    "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."
-  },
-  "zoneHeat": {
-    "name": "Zone heat",
-    "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."
-  },
-  "smsTrack": {
-    "name": "SMS delivery status",
-    "line": "Staff see whether each sign-in SMS was taken, delivered or failed, from the SMS company's report. Codes are never shown."
-  },
-  "mapGuard": {
-    "name": "Map guard",
-    "line": "Lifts start only inside the service areas the admin draws. A fake or old place from a driver's phone is not used."
-  },
-  "liftNoShow": {
-    "name": "Wait timer",
-    "line": "At the pick up both see the free waiting minutes, the waiting price after them and when the driver may leave."
-  },
-  "liftSurge": {
-    "name": "Busy hours",
-    "line": "In busy hours set by the admin a driver may ask up to the admin's extra percent; people see it before booking."
-  },
-  "liftHourly": {
-    "name": "Hour packages",
-    "line": "Book a driver for some hours and kilometres at one price the admin lists."
-  },
-  "liftStops": {
-    "name": "Extra stops",
-    "line": "Add up to the admin's number of stops on the way; only the chosen driver sees the points."
-  },
-  "liftForOther": {
-    "name": "Book for someone",
-    "line": "Book a lift for someone else; the driver sees their first name and the booker passes on the code."
-  },
-  "shopFlash": {
-    "name": "Flash sales",
-    "line": "A store sells a product for less for a short time and a set number of pieces. People see a countdown and how many are left."
-  },
-  "shopCake": {
-    "name": "Cakes your way",
-    "line": "At a bakery or café, people write a line for the cake and can ask for eggless in the cart. The store sees it on the order."
-  },
-  "shopEditions": {
-    "name": "Special editions",
-    "line": "A product starts on a day and says how many were made. People can ask to be told."
-  },
+  "chatLists": {"name": "Your own chat lists", "line": "People sort chats into their own lists (Family, Work). On as shipped; switch off to hide the lists."},
+  "channelThreads": {"name": "Comments under channel posts", "line": "A channel owner can let readers comment under each post. Blocks hold; the owner can remove any comment."},
+  "integrationHealth": {"name": "Provider health and key age", "line": "The keys page shows when each provider last worked or failed, and when a key is due to be changed. Dates only, never key values."},
+  "channelStats": {"name": "Channel numbers", "line": "A channel owner sees subscribers, new joins, muted, posts and reactions. Counts only, no names."},
+  "profileNotes": {"name": "Profile notes", "line": "A short line over your picture for 24 hours, for everyone or only your Inner Circle."},
+  "newPostRecents": {"name": "New post: recent photos", "line": "The newest photos and videos on the phone in a row on New post. Tap to pick many, then add."},
+  "feedLatest": {"name": "Glow: Latest first", "line": "A Latest first choice next to For you shows posts in time order, newest at the top."},
+  "homeSides": {"name": "Home: a tile for each side", "line": "Big colour tiles under the greeting open Hush, Shop, Lift and Ads Manager. A tile shows only while its side is on."},
+  "cameraModes": {"name": "Camera: post, story, clip, live", "line": "Pick where a shot goes: post, story, clip or live. Open on the front camera, tools left or right. Needs the Create camera."},
+  "payDirectUpi": {"name": "Pay to the company UPI ID", "line": "Chosen kinds are paid to the company UPI ID; the payer types the UTR and finance checks it."},
+  "paySellerUpi": {"name": "Pay to the seller UPI ID", "line": "Chosen kinds are paid straight to the seller own UPI ID."},
+  "upiIntent": {"name": "Pay with own UPI app", "line": "A checkout can open the person's own UPI app or show a QR code; they approve there."},
+  "hushNight": {"name": "Hush new look", "line": "The approved Hush look: soft sky at the top, round faces, a sheet for the chat menu. On by default; off brings the old look back."},
+  "shopMenu": {"name": "Choices and hours of a dish", "line": "Less spicy, extra cheese: the buyer picks, the kitchen sees it. A dish can be sold only in the hours it is made."},
+  "liftSplit": {"name": "Split the fare", "line": "Up to three friends share a lift; each sees their part and pays the driver."}, "liftIncentive": {"name": "Driver targets", "line": "A driver sees trips left to the target and the amount LoopVib set. LoopVib pays it, not the app."}, "liftRest": {"name": "Rest for drivers", "line": "After the most driving time in a day, a driver takes no new lift until the next day."}, "liftPriority": {"name": "Driver order", "line": "Drivers with good stars are asked a little sooner. The admin sets how many metres a star counts for; nearest first stays the rule."}, "zoneHeat": {"name": "Zone heat", "line": "Staff see Lift and delivery counts by zone, and where asks go unmet. Small counts are hidden; nobody is shown."}, "smsTrack": {"name": "SMS delivery status", "line": "Staff see whether each sign-in SMS was taken, delivered or failed, from the SMS company's report. Codes are never shown."}, "mapGuard": {"name": "Map guard", "line": "Lifts start only inside the service areas the admin draws. A fake or old place from a driver's phone is not used."}, "liftNoShow": {"name": "Wait timer", "line": "At the pick up both see the free waiting minutes, the waiting price after them and when the driver may leave."}, "liftSurge": {"name": "Busy hours", "line": "In busy hours set by the admin a driver may ask up to the admin's extra percent; people see it before booking."}, "liftHourly": {"name": "Hour packages", "line": "Book a driver for some hours and kilometres at one price the admin lists."}, "liftStops": {"name": "Extra stops", "line": "Add up to the admin's number of stops on the way; only the chosen driver sees the points."}, "liftForOther": {"name": "Book for someone", "line": "Book a lift for someone else; the driver sees their first name and the booker passes on the code."}, "shopFlash": {"name": "Flash sales", "line": "A store sells a product for less for a short time and a set number of pieces. People see a countdown and how many are left."}, "shopCake": {"name": "Cakes your way", "line": "At a bakery or café, people write a line for the cake and can ask for eggless in the cart. The store sees it on the order."}, "shopEditions": {"name": "Special editions", "line": "A product starts on a day and says how many were made. People can ask to be told."},
   "ownRaji": {
     "name": "RAJI for our other apps",
     "line": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app."
@@ -4191,22 +4090,10 @@
     "name": "My bills: for the office",
     "line": "Mark bills the office pays and make a list of them with the company name and GST number."
   },
-  "transactions": {
-    "name": "Transactions",
-    "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."
-  },
-  "billPhoto": {
-    "name": "Bills: as a picture",
-    "line": "Save or share a bill as a picture. It says the same as the PDF."
-  },
-  "billSend": {
-    "name": "Bills: send in a Hush chat",
-    "line": "Choose a chat and send the bill there. The person sees first what is on it."
-  },
-  "billHush": {
-    "name": "Bills and payment news in Hush",
-    "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."
-  },
+  "transactions": {"name": "Transactions", "line": "Everything a person paid, got back, waits for or was sent, on one page, each with its bill."},
+  "billPhoto": {"name": "Bills: as a picture", "line": "Save or share a bill as a picture. It says the same as the PDF."},
+  "billSend": {"name": "Bills: send in a Hush chat", "line": "Choose a chat and send the bill there. The person sees first what is on it."},
+  "billHush": {"name": "Bills and payment news in Hush", "line": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off."},
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
@@ -4340,8 +4227,8 @@
     "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
   },
   "payments": {
-    "name": "Payments, the main switch",
-    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
+    "name": "Payments",
+    "line": "The main switch for every payment. Off: nobody sees a price or a pay button, and the server takes no new payment. Receipts, refunds and what was paid stay."
   },
   "pay_subscription": {
     "name": "Pay: Plans",
@@ -4467,46 +4354,20 @@
     "name": "Codes on the joining fee",
     "line": "A person can type a code that lowers the joining fee."
   },
-  "viewIncome": {
-    "name": "Income by views",
-    "line": "Creators earn for views that count. Nothing is earned until you type an amount, limits and a budget."
+  "payments": {
+    "name": "Payments, the main switch",
+    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
   },
-  "adShare": {
-    "name": "Share of ads for creators",
-    "line": "A creator gets a part of an ad shown right after their video. You type the percent."
-  },
-  "memberTerms": {
-    "name": "Memberships for longer",
-    "line": "A creator can also offer 3 months and a year, at a price they type."
-  },
-  "memberGifts": {
-    "name": "Give a membership",
-    "line": "People can give a creator's membership to somebody who follows them and takes presents."
-  },
-  "incomePage": {
-    "name": "One income page",
-    "line": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid."
-  },
-  "moneyBook": {
-    "name": "My money",
-    "line": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it."
-  },
-  "moneyTogether": {
-    "name": "Money for a family or a business",
-    "line": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what."
-  },
-  "bizBills": {
-    "name": "Bills of a business",
-    "line": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers."
-  },
-  "bizBillsMail": {
-    "name": "Bills of a business by e-mail",
-    "line": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day."
-  },
-  "brandBooks": {
-    "name": "Books of our brands",
-    "line": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person."
-  },
+  "viewIncome": {"name": "Income by views", "line": "Creators earn for views that count. Nothing is earned until you type an amount, limits and a budget."},
+  "adShare": {"name": "Share of ads for creators", "line": "A creator gets a part of an ad shown right after their video. You type the percent."},
+  "memberTerms": {"name": "Memberships for longer", "line": "A creator can also offer 3 months and a year, at a price they type."},
+  "memberGifts": {"name": "Give a membership", "line": "People can give a creator's membership to somebody who follows them and takes presents."},
+  "incomePage": {"name": "One income page", "line": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid."},
+  "moneyBook": {"name": "My money", "line": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it."},
+  "moneyTogether": {"name": "Money for a family or a business", "line": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what."},
+  "bizBills": {"name": "Bills of a business", "line": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers."},
+  "bizBillsMail": {"name": "Bills of a business by e-mail", "line": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day."},
+  "brandBooks": {"name": "Books of our brands", "line": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person."},
   "creatorLevels": {
     "name": "Creator levels",
     "line": "A level from the checked views and minutes of the last month. An amount is optional and needs a budget and a second person."
@@ -4527,26 +4388,11 @@
     "line": "One search also finds home helpers and your own shop orders. Nobody else's order is ever shown.",
     "name": "Search: helpers and my orders"
   },
-  "rajiShopping": {
-    "name": "RAJI shopping in Hush",
-    "line": "RAJI finds products from real shops in a chat and shows them as cards. The person chooses and confirms every order."
-  },
-  "rajiJobs": {
-    "name": "RAJI jobs in Hush",
-    "line": "RAJI finds real job posts in a chat and helps a person apply. Nothing is sent without the person's tap."
-  },
-  "rajiSales": {
-    "name": "RAJI sales help for businesses",
-    "line": "RAJI helps a business answer buyers in Hush with its own catalogue and prices. The business approves what is sent."
-  },
-  "rajiUpiOpen": {
-    "name": "RAJI opens UPI to pay",
-    "line": "RAJI prepares a payment and opens the person's UPI app. The person pays there; RAJI never sees the PIN."
-  },
-  "rajiOrders": {
-    "name": "RAJI order updates",
-    "line": "RAJI keeps a person's orders moving: status, reminders and the next step, each one confirmed by the person or the shop."
-  },
+  "rajiShopping": {"name": "RAJI shopping in Hush", "line": "RAJI finds products from real shops in a chat and shows them as cards. The person chooses and confirms every order."},
+  "rajiJobs": {"name": "RAJI jobs in Hush", "line": "RAJI finds real job posts in a chat and helps a person apply. Nothing is sent without the person's tap."},
+  "rajiSales": {"name": "RAJI sales help for businesses", "line": "RAJI helps a business answer buyers in Hush with its own catalogue and prices. The business approves what is sent."},
+  "rajiUpiOpen": {"name": "RAJI opens UPI to pay", "line": "RAJI prepares a payment and opens the person's UPI app. The person pays there; RAJI never sees the PIN."},
+  "rajiOrders": {"name": "RAJI order updates", "line": "RAJI keeps a person's orders moving: status, reminders and the next step, each one confirmed by the person or the shop."},
   "rajiHush": {
     "line": "RAJI in Hush finds real products, businesses, jobs, helpers and your orders as cards. It says when nothing is found.",
     "name": "RAJI: Find inside Hush"
@@ -4611,96 +4457,27 @@
     "name": "Taglines",
     "line": "Short LoopVib lines on the splash, sign-in, welcome, empty and About pages and on each part's home. People can turn them off in Settings."
   },
-  "designSizes": {
-    "name": "Design: Sizes",
-    "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."
-  },
-  "myButtons": {
-    "name": "My buttons",
-    "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."
-  },
-  "faceLens_laceMask": {
-    "name": "Face: Lace mask",
-    "line": "A gold lace eye mask that follows the face in the front camera."
-  },
-  "faceLens_sugarSkull": {
-    "name": "Face: Painted face",
-    "line": "Painted-face lines that follow the face in the front camera."
-  },
-  "faceLens_roseCrown": {
-    "name": "Face: Gold roses",
-    "line": "A crown of gold roses that follows the head in the front camera."
-  },
-  "faceLens_tiger": {
-    "name": "Face: Tiger",
-    "line": "Tiger stripes and whiskers that follow the face in the front camera."
-  },
-  "helpSpelling": {
-    "name": "Help: fix misspelt words",
-    "line": "When no help page fits, RAJI fixes misspelt words and looks again."
-  },
-  "placeLaunch": {
-    "name": "Launch list for a city or state",
-    "line": "Admin steps to tick before a city or state opens; ticking opens nothing."
-  },
-  "commsCalendar": {
-    "name": "Calendar of messages to many people",
-    "line": "Admin view by day: announcements, promotions and posts waiting for a second person."
-  },
-  "accountLife": {
-    "name": "Account states",
-    "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."
-  },
-  "opsDesk": {
-    "name": "Ops desk: shifts and time limits",
-    "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."
-  },
-  "mediaCdn": {
-    "name": "Media through a CDN",
-    "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."
-  },
-  "riskCases": {
-    "name": "Fraud case desk",
-    "line": "Staff take a fraud case to work on it and keep notes, so two people never work one case."
-  },
-  "devDocs": {
-    "name": "Developer page",
-    "line": "A plain page at /developers that explains the business API and webhooks. Docs only; keys are made in the business panel."
-  },
-  "approvalFlows": {
-    "name": "Approval steps",
-    "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."
-  },
-  "travelPnr": {
-    "name": "Live train status and fares",
-    "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."
-  },
-  "travelBooking": {
-    "name": "Booking in LoopVib",
-    "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."
-  },
-  "adminGovernance": {
-    "name": "Admin overview: waiting, roles, health",
-    "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."
-  },
-  "rulePrecedence": {
-    "name": "Rule order",
-    "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."
-  },
-  "configPropagation": {
-    "name": "Settings reach check",
-    "line": "A staff page that shows whether a settings change has reached the app and the server alike."
-  },
-  "rajiPayLang": {
-    "name": "RAJI: pay said in your language",
-    "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."
-  },
-  "rajiMoneyBrief": {
-    "name": "RAJI: staff money brief",
-    "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
-  },
-  "callAgenda": {
-    "name": "Call agenda",
-    "line": "Write up to three points before a call; both people see them during the call."
-  }
+  "designSizes": {"name": "Design: Sizes", "line": "Make one design as a post, a story, a square or a cover picture, and send it straight to Create."},
+  "myButtons": {"name": "My buttons", "line": "People can hide buttons they never use, on top of what you hide. Must-have buttons always stay."},
+  "faceLens_laceMask": {"name": "Face: Lace mask", "line": "A gold lace eye mask that follows the face in the front camera."},
+  "faceLens_sugarSkull": {"name": "Face: Painted face", "line": "Painted-face lines that follow the face in the front camera."},
+  "faceLens_roseCrown": {"name": "Face: Gold roses", "line": "A crown of gold roses that follows the head in the front camera."},
+  "faceLens_tiger": {"name": "Face: Tiger", "line": "Tiger stripes and whiskers that follow the face in the front camera."},
+  "helpSpelling": {"name": "Help: fix misspelt words", "line": "When no help page fits, RAJI fixes misspelt words and looks again."},
+  "placeLaunch": {"name": "Launch list for a city or state", "line": "Admin steps to tick before a city or state opens; ticking opens nothing."},
+  "commsCalendar": {"name": "Calendar of messages to many people", "line": "Admin view by day: announcements, promotions and posts waiting for a second person."},
+  "accountLife": {"name": "Account states", "line": "Staff give an account a state (on hold, under review, restricted, suspended, deactivated) with a reason, dates and history."},
+  "opsDesk": {"name": "Ops desk: shifts and time limits", "line": "Staff see who is on duty and which orders, stores and rides are taking longer than the set time."},
+  "mediaCdn": {"name": "Media through a CDN", "line": "Public pictures and videos load from the CDN address typed in admin. Private files always come from LoopVib."},
+  "riskCases": {"name": "Fraud case desk", "line": "Staff take a fraud case to work on it and keep notes, so two people never work one case."},
+  "devDocs": {"name": "Developer page", "line": "A plain page at /developers that explains the business API and webhooks. Docs only; keys are made in the business panel."},
+  "approvalFlows": {"name": "Approval steps", "line": "The owner adds up to three earlier approvals, each by a different person, before a money or safety change goes through."},
+  "travelPnr": {"name": "Live train status and fares", "line": "Live PNR status and fares from the provider whose key the owner adds in Plugs. Without a key the app says live status is not connected yet."},
+  "travelBooking": {"name": "Booking in LoopVib", "line": "Booking inside the app. It opens only after the booking key is added and the owner switches it on."},
+  "adminGovernance": {"name": "Admin overview: waiting, roles, health", "line": "Staff see everything waiting for a decision, who can do what, each module's health and ad views that were not counted."},
+  "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
+  "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
+  "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
+  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
+  "callAgenda": {"name": "Call agenda", "line": "Write up to three points before a call; both people see them during the call."}
 }
