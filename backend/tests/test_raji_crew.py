@@ -63,3 +63,81 @@ def test_chart_card_draws_own_numbers_and_is_off():
     if t is None: pytest.skip("no font on this machine")
     im, x, y, how = t
     assert im.width < 1080 and 0 <= y <= 1920 - im.height and how == "left" and im.getbbox()
+
+# ---- part 2 (owner 21 Dec, ideas 8-12) ----
+from tests.conftest import login
+@pytest.fixture()
+def arjun(client): return login(client, "u2@demo.vibeloop.app")
+FLAGS2 = ("rajiSkillChains", "rajiSharedSkills", "rajiCrewSchedule", "rajiReplyDrafts", "rajiPriceWatch")
+
+def test_part2_off_by_default(client, riya, on, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "rajiSkills", True)
+    assert all(BASE["features"][k] is False for k in FLAGS2)
+    for path in ("/raji/skills/shared", "/raji/schedule", "/raji/replies", "/raji/pricewatch"): assert client.get(path, headers=riya).status_code == 404
+    assert client.post("/raji/chains/run", headers=riya, json={"ids": ["a", "b"]}).status_code == 404
+
+def _two_skills(client, h):
+    return [client.put("/raji/skills", headers=h, json={"name": n, "steps": [{"do": "research", "arg": "bakery in Salem"}]}).json()["id"] for n in ("one", "two")]
+
+def test_chain_one_step_at_a_time(client, riya, on, monkeypatch):
+    for k in FLAGS + FLAGS2: monkeypatch.setitem(BASE["features"], k, True)
+    ids = _two_skills(client, riya)
+    a = client.post("/raji/chains/run", headers=riya, json={"ids": ids, "at": 0}).json(); assert a["skill"] == "one" and a["next"] == 1
+    b = client.post("/raji/chains/run", headers=riya, json={"ids": ids, "at": 1}).json(); assert b["skill"] == "two" and b["next"] is None
+
+def test_shared_skill_add_and_admin_hide(client, riya, arjun, admin, on, monkeypatch):
+    for k in FLAGS + FLAGS2: monkeypatch.setitem(BASE["features"], k, True)
+    sid = _two_skills(client, riya)[0]; sh = client.post(f"/raji/skills/{sid}/share", headers=riya).json()
+    assert any(x["id"] == sh["id"] for x in client.get("/raji/skills/shared", headers=arjun).json()["items"])
+    assert client.post(f"/raji/skills/shared/{sh['id']}/add", headers=arjun).json()["from"] == sh["id"]
+    assert client.put("/admin/raji/shared-skills", headers=arjun, json={"hidden": [sh["id"]]}).status_code == 403
+    assert client.put("/admin/raji/shared-skills", headers=admin, json={"hidden": [sh["id"]]}).status_code == 200
+    assert client.get("/raji/skills/shared", headers=arjun).json()["items"] == []
+    assert client.post(f"/raji/skills/shared/{sh['id']}/add", headers=arjun).status_code == 404
+
+def test_schedule_runs_once_and_sends_nothing(client, riya, on, monkeypatch):
+    for k in FLAGS + FLAGS2: monkeypatch.setitem(BASE["features"], k, True)
+    from app import raji_crew2 as R
+    sid = _two_skills(client, riya)[0]
+    assert client.put("/raji/schedule", headers=riya, json={"skill": sid, "hour": 8, "days": [0, 1, 2, 3, 4, 5, 6]}).status_code == 200
+    at8 = 1797830000000 - (1797830000000 % 86_400_000) + (8 * 60 - 330) * 60_000 + 60_000      # 08:01 India time
+    with SessionLocal() as db: assert R.run_due(db, at8) == 1 and R.run_due(db, at8 + 60_000) == 0
+    j = client.get("/raji/schedule", headers=riya).json(); assert j["runs"][0]["name"] == "one"
+    monkeypatch.setitem(BASE["features"], "rajiCrewSchedule", False)
+    with SessionLocal() as db: assert R.run_due(db, at8 + 86_400_000) == 0
+
+def test_reply_drafts_only_unanswered_on_my_posts(client, riya, arjun, on, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "rajiReplyDrafts", True)
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Salem mangoes are here"}).json()["id"]
+    c = client.post(f"/posts/{p}/comments", headers=arjun, json={"text": "Where can I buy them?"})
+    assert c.status_code == 200, c.text
+    items = client.get("/raji/replies", headers=riya).json()["items"]; assert [x["text"] for x in items] == ["Where can I buy them?"]
+    assert "Where can I buy them?" not in [x["text"] for x in client.get("/raji/replies", headers=arjun).json()["items"]]
+
+def test_price_watch_needs_shop_price_history(client, riya, on, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "rajiPriceWatch", True)
+    assert client.get("/raji/pricewatch", headers=riya).status_code == 404
+    for k in ("shop", "priceHistory"): monkeypatch.setitem(BASE["features"], k, True)
+    assert client.get("/raji/pricewatch", headers=riya).json()["items"] == []
+
+# ---- Studio chapters (owner 21 Dec, idea 1) ----
+def test_chapters_owner_sets_others_see(client, riya, arjun, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    with SessionLocal() as db:
+        p = M.Post(id="p_chap1", author_id="usr_riya", kind="motion", text="Salem walk", media_kind="video", media_url="/media/abc.mp4"); db.add(p); db.commit()
+    assert client.get("/posts/p_chap1/chapters", headers=riya).status_code == 404       # OFF
+    monkeypatch.setitem(BASE["features"], "studioChapters", True)
+    assert client.put("/posts/p_chap1/chapters", headers=arjun, json={"items": [{"at": 10, "name": "x"}]}).status_code == 404
+    assert client.put("/posts/p_chap1/chapters", headers=riya, json={"items": [{"at": 30, "name": "Market"}, {"at": 32, "name": "Too close"}]}).status_code == 400
+    r = client.put("/posts/p_chap1/chapters", headers=riya, json={"items": [{"at": 30, "name": "Market"}]}).json()
+    assert [x["name"] for x in r["items"]] == ["Start", "Market"]
+    assert [x["at"] for x in client.get("/posts/p_chap1/chapters", headers=arjun).json()["items"]] == [0.0, 30.0]
+
+# ---- Studio two-camera cut (owner 21 Dec, idea 3) ----
+def test_angles_line_up_by_sound_and_off_by_default(client, riya):
+    from app.studio_angles import best_offset
+    a = [0.0] * 300; a[120] = 50.0; a[121] = 30.0           # a clap at 1.2 s in A
+    b = [0.0] * 400; b[270] = 50.0; b[271] = 30.0           # the same clap at 2.7 s in B
+    off, sure = best_offset(a, b, most=3.0); assert abs(off - 1.5) < 0.011 and sure > 0.9
+    assert client.post("/studio/angles/sync", headers=riya, json={"a": "/media/a.mp4", "b": "/media/b.mp4"}).status_code == 404
