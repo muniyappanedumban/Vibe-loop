@@ -1656,6 +1656,14 @@
     "name": "Videos fonts",
     "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."
   },
+  "lookReading": {
+    "name": "Reading look",
+    "line": "People can turn on roomier lines for long posts."
+  },
+  "lookShare": {
+    "name": "Share my look",
+    "line": "People can copy a short code for their look settings and paste a friend's code."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
