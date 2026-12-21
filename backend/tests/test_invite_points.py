@@ -29,3 +29,24 @@ def test_points_use_and_admin(client, riya, admin, on, monkeypatch):
     assert client.get("/admin/invite-points/asks", headers=riya).status_code == 403
     items = client.get("/admin/invite-points/asks", headers=admin).json()["items"]; assert items[0]["what"] == "adCredit"
     assert client.post(f"/admin/invite-points/asks/{items[0]['key'].replace(':', '/')}", headers=admin, json={"done": True}).json()["ok"]
+
+
+def test_district_board_counts_only_districts(client, riya, monkeypatch):
+    """NP 58: districts ranked by real joins this month; never people; under 5 not shown."""
+    from app import models as M, promotions
+    from app.db import SessionLocal
+    from app.geo_india import GeoDistrict
+    assert client.get("/invites/districts", headers=riya).status_code == 404
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "districtInvites", True); cache.clear()
+    with SessionLocal() as db:
+        db.merge(GeoDistrict(id="TN:dharmapuri", state_code="TN", name="Dharmapuri")); db.merge(GeoDistrict(id="KA:mysuru", state_code="KA", name="Mysuru"))
+        users = db.scalars(__import__("sqlalchemy").select(M.User).where(M.User.id != "usr_riya").limit(8)).all()
+        for i, x in enumerate(users): db.merge(M.KV(ns="invited_by", key=x.id, value={"by": "usr_riya", "at": M.now_ms()}))
+        db.commit(); ids = [x.id for x in users]
+    where = {i: ("TN:dharmapuri" if n < 6 else "KA:mysuru") for n, i in enumerate(ids)}; where["usr_riya"] = "TN:dharmapuri"
+    monkeypatch.setattr(promotions, "district_of", lambda p: where.get(p.id, ""))
+    r = client.get("/invites/districts", headers=riya).json()
+    assert [(x["name"], x["joined"]) for x in r["items"]] == [("Dharmapuri", 5)] and r["mine"]["rank"] == 1      # 6 → 5; Mysuru has 2: not shown
+    assert client.get("/invites/districts?state=KA", headers=riya).json()["items"] == []
+    assert "usr_" not in str(r)

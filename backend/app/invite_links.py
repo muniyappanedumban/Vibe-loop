@@ -229,3 +229,35 @@ def ask_done(uid: str, at: int, b: Done, a: M.User = Depends(perm("marketing")),
     key = f"{uid}:{at}"; r = db.get(M.KV, (ASK, key))
     if not r: raise HTTPException(404, "Not found")
     r.value = {**(r.value or {}), "done": b.done}; audit(db, a.handle, "invite.points_done", key); db.commit(); return {"ok": True}
+
+
+# Next phase 58 (owner yes 21 Dec, canvas: "Invite by district — referral leaderboard per district"; features.districtInvites, OFF):
+# districts ranked by how many new people said an invite brought them this month (India time), by the new person's district
+# (profile district, or from their PIN). Only districts, never people: each total is rounded down to 5 and one under 5 is not shown.
+#   GET /invites/districts?state=TN   {month, items: [{district, name, state, joined}], mine: {district, name, joined, rank} | null}
+TOP = 20
+
+@router.get("/invites/districts")
+def district_board(state: str = "", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    import datetime as dt
+    from sqlalchemy import select
+    from .activity import IST
+    from .geo_india import GeoDistrict
+    from .leaving import gone_for
+    from .promotions import district_of
+    from .realtime import feature
+    if feature(db, u, "districtInvites") is not True: raise HTTPException(404, "Not available")
+    now = dt.datetime.now(IST); start = int(dt.datetime(now.year, now.month, 1, tzinfo=IST).timestamp() * 1000)
+    rows = db.scalars(select(M.KV).where(M.KV.ns == BY).limit(200_000)).all()
+    ids = [r.key for r in rows if int((r.value or {}).get("at") or 0) >= start]
+    n: dict[str, int] = {}
+    for i in range(0, len(ids), 1000):
+        for p in db.scalars(select(M.User).where(M.User.id.in_(ids[i:i + 1000]))):
+            if p.suspended or gone_for(None, p) or not (d := district_of(p)): continue
+            n[d] = n.get(d, 0) + 1
+    names = {g.id: g for g in db.scalars(select(GeoDistrict).where(GeoDistrict.id.in_(list(n))))} if n else {}
+    st = state.strip().upper()[:4]
+    board = sorted(((d, c // 5 * 5) for d, c in n.items() if c >= 5 and d in names and (not st or names[d].state_code == st)), key=lambda x: (-x[1], names[x[0]].name))
+    me = district_of(u); rank = next((i + 1 for i, (d, _) in enumerate(board) if d == me), None)
+    item = lambda d, c: {"district": d, "name": names[d].name, "state": names[d].state_code, "joined": c}  # noqa: E731
+    return {"month": now.strftime("%Y-%m"), "items": [item(d, c) for d, c in board[:TOP]], "mine": {**item(me, dict(board)[me]), "rank": rank} if rank else None}
