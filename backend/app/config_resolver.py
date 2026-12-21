@@ -284,7 +284,8 @@ BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn em
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble", "icon"], "words": {}})  # packs shown: vibe = VibeMoji, bubble = BubbleMoji, icon = our line icons; none = all. words: staff's own suggestions, {"chai": ["b12", "i5"]}
 BASE.setdefault("landingHelpAskSettings", {"langs": ["en", "hi", "ta", "hinglish"]})  # Ask LoopVib (decision 9): which language chips the help box shows; unknown codes are dropped
 BASE["features"].setdefault("videoLooks", False)   # owner 21 Dec: the new Videos page looks A-D (vibeloop7 + vibeloop3), OFF = today
-BASE.setdefault("videoLook", {"look": "A", "perPerson": False})   # admin: default look A Clean, B Glass, C Bold minimal, D Cinematic; perPerson lets each person pick in Settings
+BASE["features"].setdefault("videoFonts", False)   # owner 22 Dec (vibeloop7 tab): four free fonts for Videos, OFF = the phone font
+BASE.setdefault("videoLook", {"look": "A", "perPerson": False, "font": ""})   # admin: default look A Clean, B Glass, C Bold minimal, D Cinematic; font: "" phone font | jakarta | outfit | manrope | sora; perPerson lets each person pick in Settings
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
 # Landing website parts the admin can switch off (Switch Desk; vibeloop7's admin audit, 6 Dec). Released, so ON; web_properties tells the site which are off.
 for _k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps"): BASE["features"].setdefault(_k, True)

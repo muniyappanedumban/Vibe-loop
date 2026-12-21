@@ -10,7 +10,7 @@ import { hushSettings, patchHush } from '../chat/hushPrefs';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { useSkyline } from '../theme/skylineHooks';
 import { useFeature, useSwitch } from '../lib/config';
-import { LOOKS, pickLook, usePerPersonLook, useVideoLook } from '../lib/videoLook';
+import { LOOKS, pickLook, usePerPersonLook, useVideoLook, FONTS, pickFont, usePerPersonFont, useVideoFont } from '../lib/videoLook';
 import { NotifTypes } from '../components/PersonRules';
 import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
@@ -166,6 +166,7 @@ function SeoCard() {
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       <VideosLookRow />
+      <VideosFontRow />
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
@@ -282,6 +283,13 @@ function OtherNotifs({ navigation }: any) {
 }
 
 /** owner 21 Dec: each person picks their Videos page look, only when staff allow it (videoLooks + videoLook.perPerson) */
+/** owner 22 Dec: each person picks the Videos font, only when staff allow it (videoFonts + videoLook.perPerson) */
+function VideosFontRow() {
+  const on = usePerPersonFont(); const fam = useVideoFont();
+  if (!on) return null;
+  return <Row icon="text" title={$t('app.screens.System.videos_font', 'Videos font')} sub={fam ?? ''}
+    right={<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{FONTS.map(f => <Btn key={f.key || 'phone'} small kind="ghost" title={f.name} onPress={() => pickFont(f.key)} />)}</ScrollView>} />;
+}
 function VideosLookRow() {
   const on = usePerPersonLook(); const now = useVideoLook();
   if (!on) return null;
