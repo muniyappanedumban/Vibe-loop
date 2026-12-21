@@ -358,3 +358,5 @@
 /admin/money/pay-problems/{oid}
 /admin/leads/price-quote/{fid}
 /admin/ads/gifts/{gid}
+/admin/places/{pid}/tips/{tid}
+/admin/places/{pid}/visited
