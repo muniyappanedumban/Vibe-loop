@@ -58,7 +58,7 @@ def _month(m: str) -> tuple[int, int]:
 @router.get("/shop/stores/{sid}/gst-month")
 def gst_month(sid: str, month: str = Query(pattern=r"^20\d\d-(0[1-9]|1[0-2])$"), fmt: str = Query("json", pattern="^(json|csv)$"),
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    st = _store(db, u, sid, "bizGstMonth"); s, e = _month(month); L = S.ShopOrderLine; P = S.ShopOrderPart; rates: dict[int, list[int]] = {}
+    st = _store(db, u, sid, "bizGstMonth"); s, e = _month(month); L = S.ShopOrderLine; rates: dict[int, list[int]] = {}
     for p, _w in _parts(db, sid, s, e):
         if p.state not in DONE: continue
         for l in db.scalars(select(L).where(L.part_id == p.id)):

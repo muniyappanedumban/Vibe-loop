@@ -18,7 +18,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
-from .security import audit, current_user
+from .security import current_user
 
 PARTS = ("introVideo", "guestbook", "pinnedQ", "verifiedPlace", "crowdVote", "draftCheck", "placeCard")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("glow", "vibeloop5", "normal", []))
