@@ -83,5 +83,18 @@ export function FinanceNext({ write }: { write: boolean }) {
         <button className="btn sm ghost" onClick={() => api<unknown>(`/admin/gst/einvoice-pack?month=${m}`).then(j => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], { type: 'application/json' })); a.download = `einvoice-${m}.json`; a.click(); }, e => setMsg((e as Error).message))}>E-invoice pack {m}</button>
         <button className="btn sm ghost" onClick={async () => { const y = await ask('Financial year starting (e.g. 2026)'); if (y) downloadCsv(`/admin/money/year-pack?fy=${y}`, `loopvib-fy${y}.zip`).catch(e => setMsg((e as Error).message)); }}>Year pack</button>
       </div></KIT.Card>
+    <Read<{ on: boolean; categories: Record<string, number>; returnDays: number; holdNew: boolean }> title="Affiliate commission payouts" path="/admin/affiliate/payout/settings"
+      note="Commission goes to the creator's LoopVib Earn only after delivery and the return window, and is taken back on refund. A rate change needs a second finance person.">{(d, reload) => <>
+      <p className="small">{d.on ? 'On' : 'Off (switch affiliatePayout on the Features page)'} · return window {d.returnDays} days · new credits {d.holdNew ? 'start on hold' : 'are released'}</p>
+      <Table rows={Object.entries(d.categories)} empty="No category rates: the affiliate % applies to all." cols={[['Category', x => x[0]], ['%', x => x[1]]]} />
+      {write ? <div className="row" style={{ gap: 8 }}>
+        <button className="btn sm ghost" onClick={async () => { const v = await json('Rates as {"category id": percent}', d.categories); if (v) api('/admin/affiliate/payout/settings', { method: 'PUT', body: { categories: v } }).then(() => { setMsg('Sent for a second person'); reload(); }, e => setMsg((e as Error).message)); }}>Change rates</button>
+        <button className="btn sm ghost" onClick={() => api('/admin/affiliate/payout/settings', { method: 'PUT', body: { holdNew: !d.holdNew } }).then(() => { setMsg('Sent for a second person'); reload(); }, e => setMsg((e as Error).message))}>{d.holdNew ? 'Release new credits by themselves' : 'Hold new credits'}</button>
+        {d.on ? <button className="btn sm" onClick={() => api<{ credited: number; reversed: number; waiting: number }>('/admin/affiliate/payout/settle', { method: 'POST', body: {} }).then(r => setMsg(`Credited ${r.credited}, taken back ${r.reversed}, waiting ${r.waiting}`), e => setMsg((e as Error).message))}>Settle now</button> : null}
+      </div> : null}</>}</Read>
+    <Read<{ items: { id: string; creatorId: string; kind: string; sale: number; commission: number; status: string }[]; earned: number; reversed: number; held: number }> title={`Affiliate statement, ${m}`} path={`/admin/affiliate/payout/statement?month=${m}`}>{(d, reload) => <>
+      <p className="small">Earned {rs(d.earned)} · taken back {rs(d.reversed)} · on hold {rs(d.held)}</p>
+      <Table rows={d.items} empty="No affiliate credits this month." cols={[['Creator', x => x.creatorId], ['Sale', x => rs(x.sale)], ['Commission', x => rs(x.commission)], ['Status', x => x.status],
+        ['', x => write && x.kind === 'affiliate' && (x.status === 'held' || x.status === 'available') ? <button className="btn sm ghost" onClick={() => send(`/admin/affiliate/payout/credits/${x.id}/${x.status === 'held' ? 'release' : 'hold'}`, 'POST', {}, reload, setMsg)}>{x.status === 'held' ? 'Release' : 'Hold'}</button> : null]]} /></>}</Read>
   </>;
 }
