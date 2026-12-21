@@ -18513,5 +18513,17 @@
   "app.screens.MyDayExtra.use_place": "Use where I am",
   "app.screens.MyDayExtra.times_note": "Calculated for your place (Fajr and Isha at 18\u00b0). Your mosque or temple may use other times.",
   "app.screens.MyDay.p_times": "Day times",
-  "app.screens.MyDay.d_times": "Sunrise, sunset, prayer times, Rahu kalam"
+  "app.screens.MyDay.d_times": "Sunrise, sunset, prayer times, Rahu kalam",
+  "app.screens.PetCare.playdates": "Playdates",
+  "app.screens.PetCare.adoption": "Adoption",
+  "app.screens.PetCare.diet": "Food amount",
+  "app.screens.PetCare.grams": "{g} g a day in {m} meals",
+  "app.screens.PetCare.listed": "Your pet is listed.",
+  "app.screens.PetCare.unlisted": "Your pet is no longer listed.",
+  "app.screens.PetCare.city": "City",
+  "app.screens.PetCare.note": "A short note",
+  "app.screens.PetCare.find": "Find",
+  "app.screens.PetCare.list_mine": "List my pet",
+  "app.screens.PetCare.unlist": "Remove my listing",
+  "app.screens.PetCare.none_city": "No pets listed in this city yet."
 }

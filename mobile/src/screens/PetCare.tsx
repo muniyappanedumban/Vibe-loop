@@ -1,6 +1,6 @@
 // Pets, part 1: one pet's feelings, health signs and food (owner 15 Dec 2026; OFF). Opened from the owner's own pet in Pet Corner.
 // A feeling is always shown as a guess, health never as a diagnosis. Only the owner opens this page; ticked health signs are not kept.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -40,6 +40,7 @@ export function PetCare({ route, navigation }: any) {
       {t === 'mood' ? <Feelings c={c} onMoods={moods => setC({ ...c, moods })} /> : t === 'health' ? <Health c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : t === 'food' ? <Foods c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
       <PetFun toCamera={l => navigation.navigate('NewPost', { petLook: l })} toMotion={() => navigation.navigate('StudioFx')} />
       <PetBook id={id} />
+      <PetOpen id={id} species={c.species} open={(pid: string) => navigation.navigate('PetCare', { id: pid })} />
       <PetStories id={id} open={pid => navigation.navigate('PostDetail', { id: pid })} />
       {c.parts.raji ? <Btn kind="ghost" icon="spark" title={$t(K + 'ask_raji', 'Ask RAJI')} onPress={() => navigation.navigate('RajiAsk')} /> : null}
     </> : null}
@@ -158,4 +159,23 @@ function PetBook({ id }: { id: string }) {
     {st ? <Card style={gap}><Text style={T.h3}>{$t(K + 'sitter', 'Sheet for a sitter')}</Text><Text style={T.small}>{st.text}</Text>
       <Btn small kind="ghost" icon="send" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'share', 'Share')} onPress={() => Share_.share({ message: st.text })} /></Card> : null}
   </>;
+}
+
+/** Playdates, adoption, food amounts (petPlaydates / petAdoption / petDiet, OFF). A part that is off is not shown. */
+function PetOpen({ id, species }: { id: string; species: string; open: (pid: string) => void }) {
+  const play = useSwitch('petPlaydates'), adopt = useSwitch('petAdoption'); const [diet] = useGet2<{ ready: boolean; grams: number | null; meals: number | null; say: string; checked?: Checked }>(`/pets/fun/${id}/diet`);
+  return <>{play ? <Board id={id} species={species} kind="playdate" title={$t(K + 'playdates', 'Playdates')} /> : null}{adopt ? <Board id={id} species={species} kind="adopt" title={$t(K + 'adoption', 'Adoption')} /> : null}
+    {diet ? <Card style={gap}><Text style={T.h3}>{$t(K + 'diet', 'Food amount')}</Text>
+      {diet.ready && diet.grams ? <Text style={T.body}>{$t(K + 'grams', '{g} g a day in {m} meals').replace('{g}', String(diet.grams)).replace('{m}', String(diet.meals))}</Text> : null}
+      <Text style={T.small}>{diet.say}</Text>{diet.checked ? <Text style={[T.tiny, { marginTop: 4 }]}>{checkedLine(diet.checked)}</Text> : null}</Card> : null}</>;
+}
+function Board({ id, species, kind, title }: { id: string; species: string; kind: 'playdate' | 'adopt'; title: string }) {
+  const [city, setCity] = useState(''); const [note, setNote] = useState(''); const [list, setList] = useState<{ pets: { id: string; name: string; species: string; note: string }[]; say: string } | null>(null); const [msg, setMsg] = useState('');
+  const look = () => call<any>('GET', `/pets/fun/board/${kind}?city=${encodeURIComponent(city.trim())}&species=${encodeURIComponent(species)}`).then(setList).catch(e => setMsg(e?.message ?? ''));
+  const set = (on: boolean) => call<any>('PUT', `/pets/fun/${id}/open/${kind}`, { city: city.trim() || 'x', note, on }).then(() => setMsg(on ? $t(K + 'listed', 'Your pet is listed.') : $t(K + 'unlisted', 'Your pet is no longer listed.'))).catch(e => setMsg(e?.message ?? ''));
+  return <Card style={gap}><Text style={T.h3}>{title}</Text>
+    <Field label={$t(K + 'city', 'City')} value={city} onChangeText={setCity} /><Field label={$t(K + 'note', 'A short note')} value={note} onChangeText={setNote} />
+    <View style={wrap}><Btn small title={$t(K + 'find', 'Find')} disabled={city.trim().length < 2} onPress={look} /><Btn small kind="ghost" title={$t(K + 'list_mine', 'List my pet')} disabled={city.trim().length < 2} onPress={() => set(true)} /><Btn small kind="ghost" title={$t(K + 'unlist', 'Remove my listing')} onPress={() => set(false)} /></View>
+    {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
+    {list ? <>{list.pets.map(p => <Row key={p.id} icon="heart" title={p.name} sub={p.note || cap(p.species)} />)}{list.pets.length ? null : <Text style={T.small}>{$t(K + 'none_city', 'No pets listed in this city yet.')}</Text>}<Text style={[T.tiny, { marginTop: S.sm }]}>{list.say}</Text></> : null}</Card>;
 }
