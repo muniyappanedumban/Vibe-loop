@@ -228,6 +228,7 @@ def note(db: Session, now: int | None = None) -> dict:
     out.append({"id": "odd", "say": " ".join(x["say"] for x in odd) or "Nothing looks unusual.", "from": [z for x in odd for z in x["from"]], "page": "money"})
     S = M.Subscription; plans = _n(db, S.status == "active", S.renews_at >= now, S.renews_at < now + 7 * DAY); raji = _n(db, RjiSub.status == "active", RjiSub.ends_at >= now, RjiSub.ends_at < now + 7 * DAY)
     out.append({"id": "ending", "say": f"{_many(plans + raji, 'plan')} will end or renew in the next 7 days." if plans + raji else "No plan ends in the next 7 days.", "from": [{"what": "LoopVib plans", "n": plans}, {"what": "RAJI plans", "n": raji}], "page": "subscriptions"})
+    out.append(_checks(db, s, e))   # merged from the money brief (vibeloop10, 21 Dec): ledger, GST and UPI references, read only
     return {"day": day(1), "lines": out, "rule": "RAJI only reads totals. It never changes a price, gives money back or opens an account."}
 
 @router.get("/admin/rji/morning")
@@ -235,3 +236,18 @@ def morning(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get
     from .realtime import feature
     if feature(db, None, "rjiAdmin") is not True or feature(db, None, "rajiMorning") is not True: raise HTTPException(404, "The morning note is off (switch rajiMorning)")
     return note(db)
+
+
+def _checks(db: Session, s: int, e: int) -> dict:
+    """Ledger mismatches now, GST on yesterday's bills, UPI references waiting for a person. A part that can't be read says so."""
+    frm, parts = [], []
+    try:
+        from .routes_recon import ledger_check; n = len(ledger_check(db)[1]); frm.append({"what": "Ledger mismatches", "n": n}); parts.append(f"{n} ledger mismatches" if n else "the ledger matches")
+    except Exception: parts.append("the ledger check could not be read")
+    try:
+        from .gst import report; g = report(db, s, e)["totals"]; tax = g["cgst"] + g["sgst"] + g["igst"]
+        frm.append({"what": "GST on yesterday's bills", "paise": tax}); parts.append(f"GST {_rs(tax)} on {_many(g['count'], 'bill')}")
+    except Exception: parts.append("GST could not be read")
+    w = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "utr_check", M.KV.value["state"].as_string() == "waiting")) or 0
+    frm.append({"what": "UPI references waiting", "n": w}); parts.append(f"{w} UPI references wait for a person" if w else "no UPI reference waits")
+    return {"id": "checks", "say": "Checks: " + ", ".join(parts) + ".", "from": frm, "page": "recon"}

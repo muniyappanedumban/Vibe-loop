@@ -82,6 +82,8 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
     "pay ways (pay_direct.py, vibeloop5, paySellerUpi / payDirectUpi OFF): the buyer's own order only (404 for anybody else); it names the store the buyer chose and its UPI ID, as a shop page does, never a person": ["GET /shop/orders/{oid}/seller-upi"],
+    "RAJI research, skills and crew runs (raji_crew.py, vibeloop10): the asker's own request only, read from public help and their own RAJI data; nothing is sent to another person": ["GET /raji/research", "PUT /raji/skills", "POST /raji/skills/run", "POST /raji/crew/run"],
+    "RAJI asks the same cancel for the person after they confirm (rji_pay_help.cancel calls pay_direct.cancel_mine, vibeloop10): the caller's own order only, same checks as the door below": ["POST /rji/pay/order/{oid}/cancel"],
     "cancel an unpaid payment (pay_direct.void, vibeloop5): the caller's own order only; PO.check may run the paid path, which tells the people of that payment as any payment does, and returns no person": ["POST /me/orders/{oid}/cancel"],
     "quotations (biz_quotes.py, vibeloop4, bizQuotes OFF): a message in a 1:1 chat both are already in (get_conv), through the ordinary send_into checks": ["POST /conv/{cid}/quotes", "POST /quotes/{qid}/answer"],
     "customer lists (ads_reach.py, vibeloop4, adsCustomerList OFF): users are read only to match hashes; the business gets a count (none under the minimum), never a person": ["POST /business/audience-lists"],

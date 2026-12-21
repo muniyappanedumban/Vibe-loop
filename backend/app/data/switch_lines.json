@@ -4507,7 +4507,6 @@
   "rulePrecedence": {"name": "Rule order", "line": "Settings go country, state, city, area, role, account, narrowest last; safety settings for all never change."},
   "configPropagation": {"name": "Settings reach check", "line": "A staff page that shows whether a settings change has reached the app and the server alike."},
   "rajiPayLang": {"name": "RAJI: pay said in your language", "line": "RAJI understands UPI pay requests in Tamil, Telugu, Kannada, Malayalam, Bengali, Marathi and Gujarati."},
-  "rajiMoneyBrief": {"name": "RAJI: staff money brief", "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."},
   "abuseRadar": {"name": "Report map for staff", "line": "Reports and spam signals on one staff map, no private text. Next phase.", "ready": false},
   "adTips": {"name": "Ad tips from your numbers", "line": "Advice for a campaign from its own real counts only. Next phase.", "ready": false},
   "bestMoment": {"name": "Best moment picker", "line": "Suggests a cover frame, caption and look for a new post, on the phone. Next phase.", "ready": false},
