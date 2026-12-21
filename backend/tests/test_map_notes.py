@@ -50,3 +50,13 @@ def test_raji_opens_trip_maker(client, riya, monkeypatch):
     a = Z.trip_story_answer(db, u, "make my bike trip video for 5 days")
     assert a["open"] == "TripStory" and a["params"] == {"mode": "bike", "days": 5}
     assert Z.trip_story_answer(db, u, "what's the weather") is None; db.close()
+
+
+def test_route_story_cards(client, riya, monkeypatch):
+    t0 = int(time.time() * 1000) - 1000
+    _post(client, riya, "Home start", 9.93, 76.26, "Kochi"); _post(client, riya, "Chai stop", 10.08, 77.06, "Munnar"); _post(client, riya, "Back", 9.95, 76.27, "Kochi")
+    monkeypatch.setitem(BASE["features"], "routeStory", True)
+    r = client.post("/me/route-story/preview", headers=riya, json={"fromAt": t0, "toAt": t0 + 3600000, "mode": "train", "cards": ["board", "hideHome", "rain", "bogus"], "cover": "Coach S4"}).json()
+    assert r["cards"] == ["board", "hideHome", "rain"] and r["cover"] == "Coach S4"
+    assert r["stops"][0]["place"] is None and r["stops"][-1]["place"] is None and r["stops"][1]["note"] == "Chai stop"
+    assert all("rain" in s for s in r["stops"])
