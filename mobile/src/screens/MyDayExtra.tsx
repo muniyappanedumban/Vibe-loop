@@ -1,0 +1,85 @@
+// My Day ideas (owner's yes 21 Dec, IDEAS_vl10_preview.md; each part its own switch, all OFF): three good things, study planner, today's spend limit,
+// weekend planner and leave-by time. Everything stays on this phone; nothing is sent.
+import { t as $t } from '../lib/config';
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Row } from '../components/UI';
+import { MyDayPart, type Act } from '../components/MyDayPart';
+import { dayOf, saveMyDayList, useMyDayList } from '../lib/myDayStore';
+import { studyPlan, spendLeft, leaveBy, type Subject, type Spend } from '../lib/myDayExtra';
+
+const K = 'app.screens.MyDayExtra.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
+const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+
+// ---- three good things ----
+type Good = { day: string; lines: string[] };
+export const MyDayGratitude = () => <MyDayPart part="gratitude" title={$t(K + 'gratitude', 'Three good things')}>{act => <Gratitude act={act} />}</MyDayPart>;
+function Gratitude({ act }: { act: Act }) {
+  const [all, setAll] = useMyDayList<Good[]>('gratitude', []); const today = dayOf(); const mine = all.find(g => g.day === today);
+  const [l, setL] = useState<string[]>(mine?.lines ?? ['', '', '']);
+  const save = () => act(async () => { const next = [...all.filter(g => g.day !== today), { day: today, lines: l.map(x => x.trim()).filter(Boolean) }].slice(-366); await saveMyDayList('gratitude', next); setAll(next); }, $t(K + 'saved', 'Saved'));
+  return <><Card style={gap}><Text style={T.small}>{$t(K + 'gratitude_s', 'Three small good things from today.')}</Text>
+    {l.map((x, i) => <Field key={i} label={`${i + 1}`} value={x} onChangeText={v => setL(l.map((y, j) => j === i ? v : y))} />)}
+    <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!l.some(x => x.trim())} onPress={save} /></Card>
+    {all.filter(g => g.day !== today).slice(-7).reverse().map(g => <Card key={g.day} style={gap}><Text style={T.small}>{g.day}</Text>{g.lines.map((x, i) => <Text key={i} style={T.body}>• {x}</Text>)}</Card>)}</>;
+}
+
+// ---- study planner ----
+export const MyDayStudy = () => <MyDayPart part="study" title={$t(K + 'study', 'Study planner')}>{act => <Study act={act} />}</MyDayPart>;
+function Study({ act }: { act: Act }) {
+  const [subs, setSubs] = useMyDayList<Subject[]>('study', []); const [name, setName] = useState(''); const [topics, setTopics] = useState(''); const [exam, setExam] = useState('');
+  const plan = studyPlan(subs, dayOf());
+  const add = () => act(async () => { const next = [...subs, { name: name.trim(), topics: Math.max(1, Math.min(200, +topics || 1)), done: 0, exam: exam.trim() }].slice(0, 12); await saveMyDayList('study', next); setSubs(next); setName(''); setTopics(''); setExam(''); });
+  const tick = (i: number) => act(async () => { const next = subs.map((s, j) => j === i ? { ...s, done: Math.min(s.topics, s.done + 1) } : s); await saveMyDayList('study', next); setSubs(next); });
+  return <><Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>
+    {plan.length ? plan.map(p => <Row key={p.name} title={p.name} sub={$t(K + 'topics_today', '{n} topics today · {d} days left').replace('{n}', String(p.today)).replace('{d}', String(p.daysLeft))} onPress={() => tick(subs.findIndex(s => s.name === p.name))} />)
+      : <Text style={T.small}>{$t(K + 'study_none', 'Add a subject with its exam date.')}</Text>}
+    <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'study_tip', 'Tap a subject when you finish a topic. A missed day is spread over the days left.')}</Text></Card>
+    <Card style={gap}><Field label={$t(K + 'subject', 'Subject')} value={name} onChangeText={setName} /><Field label={$t(K + 'topics', 'Number of topics')} value={topics} onChangeText={setTopics} keyboardType="number-pad" />
+      <Field label={$t(K + 'exam', 'Exam date (YYYY-MM-DD)')} value={exam} onChangeText={setExam} />
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(exam.trim())} onPress={add} /></Card></>;
+}
+
+// ---- today's spend limit ----
+type Budget = { month: number; spends: Spend[] };
+export const MyDayBudget = () => <MyDayPart part="budget" title={$t(K + 'budget', 'Spend limit for today')}>{act => <BudgetPart act={act} />}</MyDayPart>;
+function BudgetPart({ act }: { act: Act }) {
+  const [b, setB] = useMyDayList<Budget>('budget', { month: 0, spends: [] }); const [m, setM] = useState(b.month ? String(b.month) : ''); const [amt, setAmt] = useState('');
+  const r = spendLeft(b.month, b.spends, dayOf());
+  const put = (next: Budget) => act(async () => { await saveMyDayList('budget', next); setB(next); });
+  return <><Card style={gap}><Text style={T.h3}>{b.month ? inr(Math.max(0, r.today)) : '—'}</Text><Text style={T.small}>{$t(K + 'left_today', 'left to spend today')}</Text>
+    {b.month ? <View style={{ height: 10, borderRadius: 5, backgroundColor: C.line, marginTop: S.sm }}><View style={{ height: 10, borderRadius: 5, width: `${Math.min(100, Math.round(r.spentToday / Math.max(1, r.perDay) * 100))}%`, backgroundColor: r.today < 0 ? C.danger : C.violet }} /></View> : null}
+    {r.today < 0 ? <Text style={[T.small, { color: C.danger, marginTop: S.sm }]}>{$t(K + 'over', 'Over today\'s limit. Tomorrow\'s limit is a little lower.')}</Text> : null}
+    <Field label={$t(K + 'spent', 'I spent (₹)')} value={amt} onChangeText={setAmt} keyboardType="number-pad" />
+    <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!b.month || !(+amt > 0)} onPress={() => { put({ ...b, spends: [...b.spends.filter(s => s.day.slice(0, 7) === dayOf().slice(0, 7)), { day: dayOf(), amount: Math.round(+amt) }] }); setAmt(''); }} /></Card>
+    <Card style={gap}><Field label={$t(K + 'month_money', 'Money for this month (₹)')} value={m} onChangeText={setM} keyboardType="number-pad" />
+      <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={$t(K + 'save', 'Save')} disabled={!(+m > 0)} onPress={() => put({ ...b, month: Math.round(+m) })} /></Card></>;
+}
+
+// ---- weekend planner ----
+type Weekend = { sat: string[]; sun: string[] };
+const IDEAS = ['Walk in a park', 'Visit family', 'Cook something new', 'Movie at home', 'Temple or place of worship', 'Clean one cupboard', 'Call an old friend', 'Play a sport'];
+export const MyDayWeekend = () => <MyDayPart part="weekend" title={$t(K + 'weekend', 'Weekend planner')}>{act => <WeekendPart act={act} />}</MyDayPart>;
+function WeekendPart({ act }: { act: Act }) {
+  const [w, setW] = useMyDayList<Weekend>('weekend', { sat: [], sun: [] }); const [own, setOwn] = useState('');
+  const flip = (d: 'sat' | 'sun', x: string) => act(async () => { const next = { ...w, [d]: w[d].includes(x) ? w[d].filter(y => y !== x) : [...w[d], x].slice(0, 8) }; await saveMyDayList('weekend', next); setW(next); });
+  const all = [...IDEAS.map(i => $t(K + 'idea_' + IDEAS.indexOf(i), i)), ...new Set([...w.sat, ...w.sun].filter(x => !IDEAS.includes(x)))];
+  return <>{(['sat', 'sun'] as const).map(d => <Card key={d} style={gap}><Text style={T.h3}>{d === 'sat' ? $t(K + 'sat', 'Saturday') : $t(K + 'sun', 'Sunday')}</Text>
+    <View style={wrap}>{all.map(x => <Chip key={x} label={x} active={w[d].includes(x)} onPress={() => flip(d, x)} />)}</View></Card>)}
+    <Card style={gap}><Field label={$t(K + 'own_idea', 'Your own plan')} value={own} onChangeText={setOwn} />
+      <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add_sat', 'Add to Saturday')} disabled={!own.trim()} onPress={() => { flip('sat', own.trim()); setOwn(''); }} /></Card></>;
+}
+
+// ---- leave-by time ----
+type Commute = { arrive: string; minutes: number; buffer: number };
+export const MyDayCommute = () => <MyDayPart part="commute" title={$t(K + 'commute', 'Leave-by time')}>{act => <CommutePart act={act} />}</MyDayPart>;
+function CommutePart({ act }: { act: Act }) {
+  const [c, setC] = useMyDayList<Commute>('commute', { arrive: '', minutes: 0, buffer: 10 }); const [a, setA] = useState(c.arrive); const [mins, setMins] = useState(c.minutes ? String(c.minutes) : ''); const [buf, setBuf] = useState(c.buffer);
+  const out = leaveBy(c.arrive, c.minutes, c.buffer);
+  return <><Card style={gap}>{out ? <><Text style={T.h1}>{out}</Text><Text style={T.small}>{$t(K + 'leave_at', 'Leave at this time to reach by {t}.').replace('{t}', c.arrive)}</Text></> : <Text style={T.small}>{$t(K + 'commute_none', 'Add when you must reach and how long the trip takes.')}</Text>}
+    <Text style={[T.tiny, { marginTop: S.sm }]}>{$t(K + 'commute_note', 'Uses the trip time you give. Traffic is not read.')}</Text></Card>
+    <Card style={gap}><Field label={$t(K + 'arrive', 'Reach by (HH:MM)')} value={a} onChangeText={setA} /><Field label={$t(K + 'trip', 'Trip takes (minutes)')} value={mins} onChangeText={setMins} keyboardType="number-pad" />
+      <View style={wrap}>{[0, 10, 20].map(x => <Chip key={x} label={$t(K + 'extra', '+{n} min').replace('{n}', String(x))} active={buf === x} onPress={() => setBuf(x)} />)}</View>
+      <Btn small style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'save', 'Save')} disabled={!/^\d{1,2}:\d{2}$/.test(a.trim()) || !(+mins > 0)} onPress={() => act(async () => { const next = { arrive: a.trim(), minutes: Math.min(600, Math.round(+mins)), buffer: buf }; await saveMyDayList('commute', next); setC(next); })} /></Card></>;
+}
