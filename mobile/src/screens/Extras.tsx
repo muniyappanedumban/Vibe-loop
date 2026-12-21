@@ -323,6 +323,18 @@ function AppearanceCard() {
     </Card>
   );
 }
+/** Owner 21 Dec looks: icon weight, corner style, colour-safe colours. Each shows only when its switch is on; the app restarts once. */
+function LookPack({ a, save }: { a: any; save: (n: any) => void }) {
+  const ic = useSwitch('lookIcons'), co = useSwitch('lookCorners'), cs = useSwitch('lookColourSafe');
+  if (!ic && !co && !cs) return null;
+  return <View style={{ marginTop: 12, gap: 10 }}>
+    {ic ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.icon_weight", "Icon weight")}</Text>
+      <Choices options={[{ key: 'thin', label: $t("app.screens.Extras.thin", "Thin") }, { key: 'regular', label: $t("app.screens.Extras.regular", "Regular") }, { key: 'bold', label: $t("app.screens.Extras.bold", "Bold") }]} value={a.icons ?? 'regular'} onChange={(v: string) => save({ ...a, icons: v })} /></View> : null}
+    {co ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.corners", "Corners")}</Text>
+      <Choices options={[{ key: 'round', label: $t("app.screens.Extras.round", "Round") }, { key: 'square', label: $t("app.screens.Extras.square", "Square") }]} value={a.corners ?? 'round'} onChange={(v: string) => save({ ...a, corners: v })} /></View> : null}
+    {cs ? <Row title={$t("app.screens.Extras.colour_safe", "Colour-safe colours, easier for colour-blind people")} right={<Toggle label={$t("app.screens.Extras.colour_safe", "Colour-safe colours, easier for colour-blind people")} value={a.colours === 'safe'} onChange={(v: boolean) => save({ ...a, colours: v ? 'safe' : 'normal' })} />} /> : null}
+  </View>;
+}
 /** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
 function AccessibilityCard() {
   const fontOn = useConfig(x => x.cfg.features.fontChoice === true);   // OFF until the admin turns it on
@@ -337,6 +349,7 @@ function AccessibilityCard() {
       <View style={{ marginTop: 10 }}><Row title={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} right={<Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} />} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
         <Choices options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
+      <LookPack a={a} save={save} />
       <ComfortToggles />
       <ComfortSyncRow />
     </Card>

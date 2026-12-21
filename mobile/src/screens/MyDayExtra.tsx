@@ -8,6 +8,8 @@ import { Btn, Card, Chip, Field, Row } from '../components/UI';
 import { MyDayPart, type Act } from '../components/MyDayPart';
 import { dayOf, saveMyDayList, useMyDayList } from '../lib/myDayStore';
 import { dateLabel, parseDate } from '../lib/myDayRules';
+import { dayTimes } from '../lib/dayTimes';
+import { hereFor } from '../lib/hereFor';
 import { studyPlan, spendLeft, leaveBy, type Subject, type Spend } from '../lib/myDayExtra';
 
 const K = 'app.screens.MyDayExtra.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
@@ -74,6 +76,22 @@ function WeekendPart({ act }: { act: Act }) {
 }
 
 // ---- leave-by time ----
+type Place = { lat: number; lng: number; name: string; hanafi: boolean };
+export const MyDayTimes = () => <MyDayPart part="times" title={$t(K + 'times', 'Day times')}>{act => <TimesPart act={act} />}</MyDayPart>;
+function TimesPart({ act }: { act: Act }) {
+  const pl = useMyDayList<Place | null>('times', null).value; const [err, setErr] = useState('');
+  const t = pl ? dayTimes(new Date(), pl.lat, pl.lng, pl.hanafi ? 2 : 1) : null; const hm = (d?: Date) => d ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—';
+  const here = () => act(async () => { const h = await hereFor(); if (!h) { setErr($t(K + 'no_place', 'Could not find where you are. Allow location and try again.')); return; } await saveMyDayList('times', { ...h, hanafi: pl?.hanafi ?? false }); });
+  const rows: [string, Date | undefined][] = t ? [[$t(K + 'fajr', 'Fajr'), t.fajr], [$t(K + 'sunrise', 'Sunrise'), t.sunrise], [$t(K + 'dhuhr', 'Dhuhr'), t.dhuhr], [$t(K + 'asr', 'Asr'), t.asr], [$t(K + 'sunset', 'Sunset / Maghrib'), t.sunset], [$t(K + 'isha', 'Isha'), t.isha]] : [];
+  return <><Card style={gap}>{pl ? <Text style={T.small}>{pl.name}</Text> : <Text style={T.small}>{$t(K + 'times_none', 'Sun and prayer times for where you are.')}</Text>}
+    {rows.map(([l, d]) => <Row key={l} title={l} sub={hm(d)} />)}
+    {t?.rahu ? <Row title={$t(K + 'rahu', 'Rahu kalam')} sub={`${hm(t.rahu[0])} – ${hm(t.rahu[1])}`} /> : null}
+    {pl ? <View style={wrap}><Chip label={$t(K + 'asr_std', 'Asr: standard')} active={!pl.hanafi} onPress={() => act(() => saveMyDayList('times', { ...pl, hanafi: false }))} /><Chip label={$t(K + 'asr_hanafi', 'Asr: Hanafi')} active={pl.hanafi} onPress={() => act(() => saveMyDayList('times', { ...pl, hanafi: true }))} /></View> : null}
+    <Btn small kind="ghost" icon="pin" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={pl ? $t(K + 'update_place', 'Update my place') : $t(K + 'use_place', 'Use where I am')} onPress={here} />
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Text style={[T.tiny, { marginTop: S.sm }]}>{$t(K + 'times_note', 'Calculated for your place (Fajr and Isha at 18°). Your mosque or temple may use other times.')}</Text></Card></>;
+}
+
 type Commute = { arrive: string; minutes: number; buffer: number };
 export const MyDayCommute = () => <MyDayPart part="commute" title={$t(K + 'commute', 'Leave-by time')}>{act => <CommutePart act={act} />}</MyDayPart>;
 function CommutePart({ act }: { act: Act }) {

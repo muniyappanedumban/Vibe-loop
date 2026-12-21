@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, loadError, downloadCsv } from '../api';
-import { ask } from '../Ask';
+import { ask, tell } from '../Ask';
 
 const rs = (p: number) => `₹${((p || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const month = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
@@ -24,7 +24,7 @@ async function send(path: string, method: string, body: Record<string, unknown>,
   const reason = await ask('Why? (kept in the action log)'); if (!reason || reason.trim().length < 3) return;
   try { await api(path, { method, body: { ...body, reason } }); setMsg('Saved'); done(); } catch (e) { setMsg((e as Error).message); }
 }
-const json = async (q: string, now: unknown) => { const v = await ask(q, JSON.stringify(now)); if (v === null) return null; try { return JSON.parse(v); } catch { alert('That is not valid JSON'); return null; } };
+const json = async (q: string, now: unknown) => { const v = await ask(q, JSON.stringify(now)); if (v === null) return null; try { return JSON.parse(v); } catch { tell('That is not valid JSON'); return null; } };
 
 export function FinanceNext({ write }: { write: boolean }) {
   const [msg, setMsg] = useState(''); const m = month();
@@ -58,7 +58,7 @@ export function FinanceNext({ write }: { write: boolean }) {
       <Table rows={d.items} empty="No reverse-charge purchases." cols={[['Supplier', x => x.supplier], ['Amount', x => rs(x.amount)], ['GST', x => rs(x.gst)]]} />
       {write ? <button className="btn sm ghost" onClick={async () => { const s = await ask('Supplier'); const a = await ask('Amount (₹)'); if (s && a) send('/admin/gst/rcm', 'POST', { supplier: s, amount: Math.round(Number(a) * 100) }, reload, setMsg); }}>Add purchase</button> : null}</>}</Read>
     <Read<{ items: { category: string; rateBps: number; from: number }[] }> title="GST rate changes ahead" path="/admin/gst/schedule">{(d, reload) => <>
-      <Table rows={d.items} empty="No dated changes." cols={[['Kind', x => x.category], ['Rate %', x => x.rateBps / 100], ['From', x => new Date(x.from).toLocaleDateString('en-IN')]]} />
+      <Table rows={d.items} empty="No dated changes." cols={[['Kind', x => x.category], ['Rate %', x => x.rateBps / 100], ['From', x => new Date(x.from).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })]]} />
       {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('List of {"category","rateBps","from": ms}', d.items); if (v) send('/admin/gst/schedule', 'PUT', { items: v }, reload, setMsg); }}>Edit</button> : null}</>}</Read>
     <Read<{ days: { day: string; kinds: string[]; note: string }[] }> title="Pay pause days" path="/admin/money/pause-days" note="On these days the chosen kinds (none = all) can't start a payment.">{(d, reload) => <>
       <Table rows={d.days} empty="No pause days." cols={[['Day', x => x.day], ['Kinds', x => x.kinds.join(', ') || 'all'], ['Note', x => x.note]]} />
@@ -66,6 +66,17 @@ export function FinanceNext({ write }: { write: boolean }) {
     <Read<{ items: { code: string; words: string; rateBps: number }[] }> title="HSN / SAC codes" path="/gst/codes">{(d, reload) => <>
       <Table rows={d.items} empty="No codes yet." cols={[['Code', x => x.code], ['Words', x => x.words], ['Rate %', x => x.rateBps / 100]]} />
       {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('List of {"code","words","rateBps"}', d.items); if (v) send('/admin/gst/codes', 'PUT', { codes: v }, reload, setMsg); }}>Edit</button> : null}</>}</Read>
+    <Read<{ on: boolean; rules: { id: string; match: Record<string, string>; pricePaise: number; discountBps: number; validFrom: number | null; validTo: number | null; active: boolean }[]; gstNote: string }> title="Lead prices" path="/admin/leads/price-rules"
+      note="Most specific rule wins (business > group > state > category > type). A lead keeps the price it was charged.">{(d, reload) => <>
+      {!d.on ? <p className="muted small">Switch leadPriceRules is off: every lead uses the one lead price.</p> : null}
+      <Table rows={d.rules} empty="No rules: the one lead price applies." cols={[['For', x => Object.entries(x.match).map(([k, v]) => `${k} ${v}`).join(', ') || 'everyone'], ['Price', x => rs(x.pricePaise)],
+        ['Discount', x => x.discountBps ? `${x.discountBps / 100}%` : '—'], ['Dates', x => `${x.validFrom ? new Date(x.validFrom).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '…'} – ${x.validTo ? new Date(x.validTo).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '…'}`], ['On', x => x.active ? 'yes' : 'no']]} />
+      <p className="small muted">{d.gstNote}</p>
+      {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('Rules: list of {"match":{"template"|"category"|"groupId"|"state"|"ownerId": "…"},"pricePaise","discountBps","validFrom","validTo","active"}', d.rules); if (v) send('/admin/leads/price-rules', 'PUT', { rules: v }, reload, setMsg); }}>Edit rules</button> : null}</>}</Read>
+    <Read<{ bySource: Record<string, { leads: number; paise: number; refunded: number }>; total: { leads: number; paise: number; refunded: number } }> title="Lead revenue (30 days)" path="/admin/leads/revenue?days=30">{d => <>
+      <Table rows={Object.entries(d.bySource)} empty="No paid leads in 30 days." cols={[['Source', ([k]) => k], ['Leads', ([, v]) => v.leads], ['Taken', ([, v]) => rs(v.paise)], ['Refunded', ([, v]) => rs(v.refunded)]]} />
+      <p className="small">Total {rs(d.total.paise)} from {d.total.leads} leads.</p>
+      <div className="row wrap">{(['csv', 'xlsx', 'pdf'] as const).map(f => <button key={f} className="btn sm ghost" onClick={() => downloadCsv(`/admin/leads/revenue?days=30&fmt=${f}`, `lead-revenue.${f}`).catch(e => setMsg((e as Error).message))}>{f.toUpperCase()}</button>)}</div></>}</Read>
     <KIT.Card title="Files for the CA">
       <p className="small muted">E-invoice pack (B2B, upload through the IRP yourself) and the whole financial year in one zip. Each download is in the action log.</p>
       <div className="row wrap">

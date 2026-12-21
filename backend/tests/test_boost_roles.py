@@ -174,6 +174,7 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
     "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
     # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches
+    "shop_hygiene.py:appeal /shop/stores/{sid}/hygiene/{cid}/appeal", "shop_hygiene.py:mine /shop/stores/{sid}/hygiene", "shop_hygiene.py:photo /shop/stores/{sid}/hygiene/{cid}/photos/{slot}", "shop_hygiene.py:send /shop/stores/{sid}/hygiene/{cid}/send",
     "shop_many_pictures.py:make /shop/stores/{sid}/many-pictures", "shop_many_pictures.py:may /shop/stores/{sid}/many-pictures",
     # read by vibeloop1, 16 Dec: each asks shop_base.store_of first (the store's own people, the same 404 for everybody else)
     # read by vibeloop9, 16 Dec: both start with _store, which is shop_base.store_of with the "products" role; only products of that store are taken
@@ -242,8 +243,6 @@ def test_every_other_door_to_a_business_is_under_business():
         "site_extras.py:calm /calm", "site_extras.py:festival /festival/{name}", "site_extras.py:playlist /l/{cid}",      # vl9 website ideas: the same public shelves (public_discover._show), public posts only; no business is reached
         "public_site.py:profile /@{handle}", "public_site.py:search /search",
         "spark_boost.py:one /boosts/{bid}",
-        # kitchen hygiene (vibeloop7, 21 Dec, read by vibeloop1): shop_hygiene._mine asks shop_base.store_of first, then the check id must start with that store's id
-        "shop_hygiene.py:appeal /shop/stores/{sid}/hygiene/{cid}/appeal", "shop_hygiene.py:mine /shop/stores/{sid}/hygiene", "shop_hygiene.py:photo /shop/stores/{sid}/hygiene/{cid}/photos/{slot}", "shop_hygiene.py:send /shop/stores/{sid}/hygiene/{cid}/send",
         # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
         "public_site.py:post /p/{pid}",
         "rji_extra.py:marketing /raji/marketing",
