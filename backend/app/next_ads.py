@@ -98,12 +98,14 @@ class OwnIn(BaseModel):
     webSlots: list[str] = Field(default_factory=list, max_length=10)
     pincodes: list[str] = Field(default_factory=list, max_length=200); matchMode: str | None = Field(None, pattern="^(pause|boost)$"); salaryWeek: bool = False
     shelfStore: str | None = Field(None, max_length=40); stockProduct: str | None = Field(None, max_length=40); rivals: list[str] = Field(default_factory=list, max_length=20)   # website placements this campaign may show in (webAds)
+    holdoutPct: int | None = Field(None, ge=5, le=50); repeatOnly: bool = False
+    keywords: list[str] = Field(default_factory=list, max_length=50); negatives: list[str] = Field(default_factory=list, max_length=50)   # adKeywords: search ads only      # marketing_plus: holdout share for lift; returning buyers only
 
 
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
+    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention", "adKeywords")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
 
 
 @router.put("/business/campaigns/{cid}/next")
@@ -114,8 +116,10 @@ def put_own(cid: str, b: OwnIn, u: M.User = Depends(current_user), db: Session =
     if b.weather and b.weather not in WEATHER: raise HTTPException(400, "Pick rain, hot or cold")
     if b.pack and not any(p.get("id") == b.pack for p in cfg(db)["packs"]): raise HTTPException(400, "That audience pack is not offered")
     v = {k: x for k, x in b.model_dump().items() if x not in (None, [], False)}
+    for k in ("keywords", "negatives"): v[k] = sorted({w.strip().lower()[:40] for w in getattr(b, k) if len(w.strip()) >= 2}) or None
     v["districts"] = sorted({d.strip()[:90] for d in b.districts if d.strip()}) or None
     v = {k: x for k, x in v.items() if x is not None}
+    v = {**{k: x for k, x in own(db, cid).items() if k in ("targetCpr", "optFactor", "optLog")}, **v}      # marketing_plus keeps its own keys
     kv_put(db, OWN, cid, v); audit(db, u.handle, "ads.next.own", f"{cid} {sorted(v)}"); db.commit()
     return get_own(cid, u, db)
 

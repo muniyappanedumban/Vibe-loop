@@ -96,3 +96,24 @@ export function LeadsNextCard({ can }: { can: boolean }) {
       try { await api('/admin/leads/next', { method: 'PUT', body: { waitHours: v, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } }} />
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
+
+type Mk = { keys: string[]; on: Record<string, boolean>; matrix: Record<string, { cities: string[]; plans: string[]; placements: string[] }>; caps: Record<string, number>; fees: Record<string, number> };
+/** marketing_plus.py: each part's switch state (turned on in Feature centre, per person and state there), and here its cities, plans,
+    placements (empty = all), a budget cap and a fee. The ads emergency stop still stops all of it. */
+export function MarketingCard({ can }: { can: boolean }) {
+  const { Card, Pill } = KIT; const r = useApi<Mk>('/admin/marketing'); const [msg, setMsg] = useState<string | null>(null);
+  const m = r.data; if (!m) return r.error ? <Card title="Performance marketing"><p className="note">{r.error}</p></Card> : null;
+  const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
+  const save = async (k: string, field: 'cities' | 'plans' | 'placements' | 'cap' | 'fee', v: string) => {
+    const reason = await noted(`Why change ${field} of ${k}? (5 letters or more)`); if (reason === null) return;
+    const matrix = { ...m.matrix }, caps = { ...m.caps }, fees = { ...m.fees };
+    if (field === 'cap') caps[k] = Math.round(Number(v) * 100); else if (field === 'fee') fees[k] = Math.round(Number(v)); else matrix[k] = { cities: [], plans: [], placements: [], ...matrix[k], [field]: list(v) };
+    try { await api('/admin/marketing', { method: 'PUT', body: { matrix, caps, fees, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Performance marketing"><p className="muted small">Empty = everywhere. Caps in rupees; fees in basis points (100 = 1%). Numbers shown to businesses come from stored events only.</p>
+    <div className="scroll"><table className="tbl"><thead><tr><th>Part</th><th>Switch</th><th>Cities (districts)</th><th>Plans</th><th>Placements</th><th>Cap ₹</th><th>Fee bps</th></tr></thead><tbody>
+      {m.keys.map(k => { const x = m.matrix[k] ?? { cities: [], plans: [], placements: [] }; const cell = (f: 'cities' | 'plans' | 'placements') => <input aria-label={`${k} ${f}`} disabled={!can} defaultValue={x[f].join(', ')} onBlur={e => e.target.value !== x[f].join(', ') && void save(k, f, e.target.value)} />;
+        return <tr key={k}><td>{k}</td><td><Pill tone={m.on[k] ? 'amber' : 'gray'}>{m.on[k] ? 'on' : 'off'}</Pill></td><td>{cell('cities')}</td><td>{cell('plans')}</td><td>{cell('placements')}</td>
+          <td><input type="number" min={0} aria-label={`${k} cap`} disabled={!can} defaultValue={(m.caps[k] ?? 0) / 100} onBlur={e => Number(e.target.value) * 100 !== (m.caps[k] ?? 0) && void save(k, 'cap', e.target.value)} /></td>
+          <td><input type="number" min={0} max={10000} aria-label={`${k} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></tr>; })}
+    </tbody></table></div>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}

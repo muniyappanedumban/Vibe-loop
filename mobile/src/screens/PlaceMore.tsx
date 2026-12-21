@@ -6,6 +6,7 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { call } from '../lib/api';
+import { showIsoDate, toIsoDate } from '../lib/whenField';
 import { t as $t } from '../lib/config';
 
 const K = 'app.places.more.'; const e = encodeURIComponent; const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
@@ -27,7 +28,7 @@ export function PlaceMore({ pid }: { pid: string }) {
     {badge ? <View style={wrap}>{badge.claimed ? <Chip label={$t(K + 'b_claimed', 'Claimed')} active /> : null}{badge.gst ? <Chip label={$t(K + 'b_gst', 'GST on file')} active /> : null}{badge.visited ? <Chip label={$t(K + 'b_visit', 'Visited by LoopVib')} active /> : null}</View> : null}
     {busy ? <View style={[wrap, { alignItems: 'center' }]}><Text style={T.body}>{busyWord}{busy.quietHour != null ? ` · ${$t(K + 'quiet_at', 'usually quiet around {h}:00').replace('{h}', String(busy.quietHour))}` : ''}</Text>
       {!tapped ? <Btn small kind="ghost" title={$t(K + 'here', 'I am here')} onPress={() => { setTapped(true); void run(call('POST', `${p}/here`)); }} /> : null}</View> : null}
-    {hol && (hol.closedToday || hol.next.length) ? <Text style={T.small}>{hol.closedToday ? $t(K + 'closed_today', 'Closed today') + ' · ' : ''}{$t(K + 'closed_on', 'Closed on')}: {hol.next.join(', ')}{hol.note ? ` · ${hol.note}` : ''}</Text> : null}
+    {hol && (hol.closedToday || hol.next.length) ? <Text style={T.small}>{hol.closedToday ? $t(K + 'closed_today', 'Closed today') + ' · ' : ''}{$t(K + 'closed_on', 'Closed on')}: {hol.next.map(d => showIsoDate(d)).join(', ')}{hol.note ? ` · ${hol.note}` : ''}</Text> : null}
     {acc ? <Text style={T.small}>{[acc.parking && $t(K + 'parking', 'Parking'), acc.ramp && $t(K + 'ramp', 'Ramp'), acc.lift && $t(K + 'lift', 'Lift'), acc.toilet && $t(K + 'toilet', 'Toilet')].filter(Boolean).join(' · ')}{acc.note ? ` · ${acc.note}` : ''}</Text> : null}
     {menu?.items.length ? <View><Text style={T.h3}>{$t(K + 'menu', 'Prices')}</Text>{menu.items.map((m, i) => <Text key={i} style={T.small}>{m.name} · {rs(m.price)}</Text>)}</View> : null}
     {qa ? <View style={{ gap: S.xs }}><Text style={T.h3}>{$t(K + 'qa', 'Questions')}</Text>
@@ -52,8 +53,8 @@ function OwnerEdit({ pid, done }: { pid: string; done: () => void }) {
   const run = (x: Promise<any>) => x.then(() => { setMsg($t(K + 'saved', 'Saved.')); done(); }, er => { if ((er as any)?.status === 403) setNo(true); else setMsg(er instanceof Error ? er.message : String(er)); });
   if (!open) return <Btn small kind="ghost" title={$t(K + 'edit', 'My place: holidays, access, prices, offer')} onPress={() => setOpen(true)} />;
   return <View style={{ gap: S.sm }}>
-    <Field label={$t(K + 'days', 'Closed days, YYYY-MM-DD with commas')} value={days} onChangeText={setDays} />
-    <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/holidays`, { days: days.split(',').map(x => x.trim()).filter(Boolean) }))} />
+    <Field label={$t(K + 'days', 'Closed days, DD-MM-YYYY with commas')} value={days} onChangeText={setDays} />
+    <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/holidays`, { days: days.split(',').map(x => toIsoDate(x.trim())).filter(Boolean) }))} />
     <View style={wrap}>{(['parking', 'ramp', 'lift', 'toilet'] as const).map(k => <Chip key={k} label={$t(K + k, k)} active={acc[k]} onPress={() => setAcc({ ...acc, [k]: !acc[k] })} />)}</View>
     <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', `${p}/access`, acc))} />
     <Field label={$t(K + 'menu_lines', 'Prices, one per line: name, rupees')} value={menu} onChangeText={setMenu} multiline />

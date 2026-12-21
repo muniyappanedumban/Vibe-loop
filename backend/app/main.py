@@ -1774,6 +1774,7 @@ from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and 
 from . import savings_goal; app.include_router(savings_goal.router)  # festival savings goal: a tracker only, money stays in the person's bank (features.festivalSavings OFF; vibeloop4)
 from . import lead_plus; app.include_router(lead_plus.router)  # leads: team turns, consented Hush welcome, quality, phone search, export limit + log (features.leadPlus OFF; vibeloop4)
 from . import next_ads; app.include_router(next_ads.router)
+from . import marketing_plus; app.include_router(marketing_plus.router)  # performance marketing (owner yes 21 Dec; all OFF; vibeloop4)
 from . import places_next; app.include_router(places_next.router)  # Places group of the 45 ideas (all OFF; vibeloop4)
 from . import leads_next; app.include_router(leads_next.router)  # Leads group of the 45 ideas (all OFF; vibeloop4)
 from . import ads_plus; app.include_router(ads_plus.router)  # Ads Manager group of the 45 ideas (all OFF; vibeloop4)  # next phase ads: election quiet, weather, festival, packs, districts, budget guard, footfall (all OFF; vibeloop4)

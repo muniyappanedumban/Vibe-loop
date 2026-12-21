@@ -19,10 +19,11 @@ const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumF
 /** Above the message box: ask this person for an amount. The first time, your UPI ID. */
 export function UpiAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {
   const [vpa, setVpa] = useState<string | null | undefined>(undefined); const [typed, setTyped] = useState(''); const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
+  const split = useOn('splitBill');
   useEffect(() => { let live = true; call<{ upiId: string | null }>('GET', '/me/upi-id').then(r => { if (live) setVpa(r.upiId); }).catch(e => { if (live) { show(e.message, true); onClose(); } }); return () => { live = false; }; }, []);
   if (vpa === undefined) return null;
   const run = (p: Promise<any>, then: (r: any) => void) => { if (busy) return; setBusy(true); p.then(then).catch(e => show(e.message, true)).finally(() => setBusy(false)); };
-  const paise = paiseOf(amount); const split = useOn('splitBill');
+  const paise = paiseOf(amount);
   return <CCard style={{ gap: S.sm, marginBottom: S.sm }}>
     <Text style={ct.h3}>{$t('app.chat.Upi.ask', 'Ask for money by UPI')}</Text>
     {vpa === null ? <>
@@ -44,7 +45,7 @@ export function UpiAsk({ cid, onClose, show }: { cid: string; onClose: () => voi
 type Share = { id: string; to: string; amount: number; status: 'open' | 'settled' | 'cancelled'; markedPaid: boolean; mine: boolean };
 /** A bill split in a group chat (splitBill, OFF): each share, and "I paid my share" for the payer. The asker closes each share. */
 export function SplitCard({ sid, me, show }: { sid: string; me: boolean; show: Show }) {
-  const on = useOn('splitBill') && useOn('chatUpi'); const [d, setD] = useState<{ total: number; note?: string; iAsked?: boolean; items?: Share[] } | null>(null); const [busy, setBusy] = useState(false);
+  const sb = useOn('splitBill'), cu = useOn('chatUpi'); const on = sb && cu; const [d, setD] = useState<{ total: number; note?: string; iAsked?: boolean; items?: Share[] } | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<any>('GET', `/upi-splits/${sid}`).then(setD).catch(() => setD(null)); useEffect(() => { if (on) load(); }, [on, sid]);
   if (!on || !d) return null;
   const rows = d.items ?? []; const act = (p: Promise<any>) => { if (busy) return; setBusy(true); p.catch(e => show(e.message, true)).finally(() => { setBusy(false); load(); }); };

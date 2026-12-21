@@ -27,7 +27,7 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 router = APIRouter(tags=["ads-plus"])
-KEYS = ("adHealth", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "adDailyHush", "adCreditGift", "webSlotPrices")
+KEYS = ("adKeywords", "adHealth", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "adDailyHush", "adCreditGift", "webSlotPrices")
 for _k in KEYS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("ads", "vibeloop4", "normal", []))
 NS, GIFT = "adsPlus", "adsGift"
 
@@ -58,7 +58,11 @@ def keep_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> str |
         last = db.scalar(select(A.Campaign.advertiser_id).join(A.AdEvent, A.AdEvent.campaign_id == A.Campaign.id)
                          .where(A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression").order_by(A.AdEvent.id.desc()).limit(1))
         if last in o["rivals"]: return "rival"
-    return None
+    if (o.get("keywords") or o.get("negatives")) and (qs := db.info.get("slot_query")) and _on(db, u, "adKeywords"):
+        if any(n in qs for n in o.get("negatives") or []): return "negative"
+        if o.get("keywords") and not any(k in qs for k in o["keywords"]): return "keyword"
+    from .marketing_plus import keep_more as mk
+    return mk(db, u, c, o)
 
 
 def boost_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> float:
@@ -67,7 +71,8 @@ def boost_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> floa
     if o.get("salaryWeek") and _on(db, u, "salaryWeek"):
         from .next_ads import _ist
         if int(_ist(now)[-2:]) <= 7: f *= max(1.0, min(1.5, float(cfg(db)["salaryFactor"])))
-    return f
+    from .marketing_plus import factor
+    return f * factor(db, u, c, o)
 
 
 def check_own(db: Session, u: M.User, b) -> None:

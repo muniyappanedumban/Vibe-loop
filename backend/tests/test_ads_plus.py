@@ -24,3 +24,14 @@ def test_off_then_rules(client, admin, riya):
         assert NA.keep(db, db.get(M.User, "usr_riya"), db.get(A.Campaign, "na_c"), M.now_ms()) == "match"
     assert client.post("/business/ads/gifts", headers=riya, json={"to": "na_a", "amount": 500}).status_code == 400   # not to itself
     assert client.post("/business/ads/yesterday/hush", headers=riya).json()["sent"] is True
+
+
+def test_search_words(client, admin, riya):
+    _setup(); cfg(client, admin, {"features": {"adKeywords": True}})
+    assert client.put("/business/campaigns/na_c/next", headers=riya, json={"keywords": ["Biryani"], "negatives": ["free"]}).json()["keywords"] == ["biryani"]
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); c = db.get(A.Campaign, "na_c")
+        assert NA.keep(db, u, c, M.now_ms()) is None                     # not a search: words don't apply
+        db.info["slot_query"] = "veg biryani near me"; assert NA.keep(db, u, c, M.now_ms()) is None
+        db.info["slot_query"] = "free biryani"; assert NA.keep(db, u, c, M.now_ms()) == "negative"
+        db.info["slot_query"] = "dosa"; assert NA.keep(db, u, c, M.now_ms()) == "keyword"
