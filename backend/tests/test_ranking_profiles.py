@@ -49,3 +49,12 @@ def test_quality_burst_and_comment_mood(client, riya, monkeypatch):
     client.post(f"/posts/{ids[0]}/comments", headers=riya, json={"text": "awesome!"})
     r = client.get(f"/me/posts/{ids[0]}/comment-mood", headers=riya).json()
     assert r["total"] == r["good"] + r["bad"] + r["neutral"]
+
+
+def test_kind_first(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    h = riya; p = client.post("/posts", headers=h, json={"kind": "thought", "text": "hi"}).json()["id"]
+    for t in ("bakwas waste", "ok", "semma super"): client.post(f"/posts/{p}/comments", headers=h, json={"text": t})
+    monkeypatch.setitem(BASE["features"], "kindFirst", True)
+    got = [c["text"] for c in client.get(f"/posts/{p}/comments", headers=h).json()["items"]]
+    assert got == ["semma super", "ok", "bakwas waste"]
