@@ -32,6 +32,10 @@ def on(db: Session, u: M.User) -> bool:
 def _need(db: Session, u: M.User):
     if not on(db, u): raise HTTPException(404, "Not available")
 
+def _need_id(db: Session, u: M.User):
+    from .realtime import feature
+    if not on(db, u) and feature(db, u, "paySellerUpi") is not True: raise HTTPException(404, "Not available")      # a store keeps its UPI ID here too (pay_direct)
+
 def _vpa(u: M.User) -> str | None:
     enc = (u.settings or {}).get("upiIdEnc")
     return C.decrypt(enc) if enc else None
@@ -41,14 +45,14 @@ class VpaIn(BaseModel): upiId: str = Field(default="", max_length=320)
 
 @router.get("/me/upi-id")
 def my_vpa(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u); v = _vpa(u)
+    _need_id(db, u); v = _vpa(u)
     return {"upiId": C.mask(v) if v else None}
 
 @router.put("/me/upi-id")
 def set_vpa(b: VpaIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Save (or with "" remove) the UPI ID people pay you at. Checked for shape only; your UPI app checks the rest."""
     from .private_account import fresh_settings
-    _need(db, u); v = b.upiId.strip()
+    _need_id(db, u); v = b.upiId.strip()
     if v and not VPA.match(v): raise HTTPException(400, "That doesn't look like a UPI ID (name@bank)")
     u = fresh_settings(db, u); s = dict(u.settings or {})
     if v: s["upiIdEnc"] = C.encrypt(v.lower())

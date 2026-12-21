@@ -43,3 +43,22 @@ def test_company_upi_utr_and_a_finance_check(client, admin, riya, on):
     assert client.post(f"/admin/money/utr-checks/{c}", headers=admin, json={"ok": True, "note": "same utr"}).json()["detail"]["code"] == "utr_used"
     assert client.post(f"/admin/money/utr-checks/{c}", headers=admin, json={"ok": False, "note": "not in the statement"}).json()["state"] == "refused"
     with SessionLocal() as db: assert db.get(M.Order, c).status == "created"
+
+from tests.test_shop_orders import shop, ok, put, k  # noqa: E402,F401
+
+def test_a_shop_order_paid_to_the_stores_own_upi(shop, monkeypatch):
+    x = shop
+    for f in ("shopUpi", "paySellerUpi"): monkeypatch.setitem(BASE["features"], f, True)
+    ways = lambda: [w["id"] for w in ok(x.c.get("/shop/pay-ways", headers=x.buyer))]      # noqa: E731
+    ok(put(x, x.dal, 1)); assert "seller_upi" not in ways()      # the admin hasn't chosen it
+    ok(x.c.put("/admin/money/pay-modes", headers=x.admin, json={"modes": {"shop_order": "seller"}, **R}))
+    assert "seller_upi" not in ways()      # the store has no UPI ID yet
+    ok(x.c.put("/me/upi-id", headers=x.seller, json={"upiId": "selvi@bank"}))
+    assert "seller_upi" in ways()
+    c = ok(x.c.get("/shop/cart", headers=x.buyer)); o = ok(x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "seller_upi", "mark": c["mark"]}))
+    got = ok(x.c.get(f"/shop/orders/{o['id']}/seller-upi", headers=x.buyer)); assert got["intent"].startswith("upi://pay?pa=selvi%40bank") and "am=80.00" in got["intent"]
+    assert x.c.get(f"/shop/orders/{o['id']}/seller-upi", headers=x.other).status_code == 404
+    from app import shop_pay as SP
+    with SessionLocal() as db:
+        from app.models_shop import ShopOrder as O, ShopOrderPart as P
+        oo = db.get(O, o["id"]); p = db.scalars(__import__("sqlalchemy").select(P).where(P.order_id == oo.id)).first(); assert SP._cash(oo, p) == "store" and oo.pay_state != "paid"      # the store has the money; it owes our fee

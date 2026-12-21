@@ -59,6 +59,25 @@ def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | N
     return {"orderId": o.id, "status": o.status, "payUrl": None, "sandbox": False, "testMode": False, "direct": intent(db, o),
             "message": "Pay with your UPI app, then type the UTR. Your order is confirmed after our team checks the payment."}
 
+def seller_vpa(db: Session, store) -> str | None:
+    """The store owner's own UPI ID (the one they keep in Hush, chat_upi: encrypted, never shown to anybody else)."""
+    from .chat_upi import _vpa
+    o = db.get(M.User, store.owner_id); return _vpa(o) if o else None
+
+@router.get("/shop/orders/{oid}/seller-upi")
+def seller_upi(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The buyer's link to pay the store itself: its UPI ID, the amount, the order number. Only for the buyer of an open order of that way."""
+    from .models_shop import ShopOrder as O, ShopOrderPart as P, ShopStore as S
+    o = db.get(O, oid)
+    if not o or o.buyer_id != u.id or o.pay_way != "seller_upi": raise HTTPException(404, "Not found")
+    p = db.scalars(select(P).where(P.order_id == o.id)).first()
+    if not p or p.state in ("cancelled", "refused"): raise HTTPException(409, {"code": "not_open", "message": "This order can't be paid now"})
+    st = db.get(S, p.store_id) if p else None; v = seller_vpa(db, st) if st else None
+    if not v: raise HTTPException(409, {"code": "no_upi", "message": "The store has no UPI ID now: pay it at the door, or ask the store"})
+    q = urlencode({"pa": v, "pn": (st.name or "")[:50], "am": f"{o.total / 100:.2f}", "cu": "INR", "tn": o.number[:35]})
+    return {"intent": f"upi://pay?{q}", "qr": f"upi://pay?{q}", "amount": o.total, "store": st.name, "number": o.number,
+            "note": "This money goes straight to the store. Refunds come from the store; LoopVib keeps the record and steps in if it doesn't."}
+
 class UtrIn(BaseModel): utr: str = Field(min_length=12, max_length=12)
 
 @router.post("/me/orders/{oid}/utr")
