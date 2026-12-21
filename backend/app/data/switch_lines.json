@@ -4564,5 +4564,6 @@
   "rajiConnectors": {"name": "RAJI: link mail, calendar, Notion, GitHub", "line": "A person links their own account on that service's sign-in page. LoopVib never sees the password."},
   "petSounds": "Pets: sound library the admin fills",
   "petStickers": "Pets: word stickers per feeling",
-  "petMagic": "Pets: photo looks picked for pets"
+  "petMagic": "Pets: photo looks picked for pets",
+  "petStories": "Pets: your posts and stories linked to your pet"
 }

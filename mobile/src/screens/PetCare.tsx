@@ -39,6 +39,7 @@ export function PetCare({ route, navigation }: any) {
       {tabs.length > 1 ? <View style={[wrap, gap, { marginTop: 0 }]}>{tabs.map(x => <Chip key={x} label={TAB[x]()} active={x === t} onPress={() => setTab(x)} />)}</View> : null}
       {t === 'mood' ? <Feelings c={c} onMoods={moods => setC({ ...c, moods })} /> : t === 'health' ? <Health c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : t === 'food' ? <Foods c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
       <PetFun toCamera={l => navigation.navigate('NewPost', { petLook: l })} />
+      <PetStories id={id} open={pid => navigation.navigate('PostDetail', { id: pid })} />
       {c.parts.raji ? <Btn kind="ghost" icon="spark" title={$t(K + 'ask_raji', 'Ask RAJI')} onPress={() => navigation.navigate('RajiAsk')} /> : null}
     </> : null}
   </Screen>;
@@ -104,4 +105,18 @@ export function PetFun({ toCamera }: { toCamera: (look: string) => void }) {
       {snd.length ? snd.map(s => <Row key={s.url} icon="play" title={s.name} onPress={() => play(s.url)} />) : <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'sounds_none', 'No sounds here yet.')}</Text>}</Card> : null}
     {looks ? <Card style={gap}><Text style={T.h3}>{$t(K + 'magic', 'Magic looks')}</Text><View style={wrap}>{looks.map(l => <Chip key={l} label={cap(l)} onPress={() => toCamera(l)} />)}</View></Card> : null}
   </>;
+}
+
+/** Pet stories (petStories, OFF): the owner's own posts linked to this pet; each opens through the normal post page. */
+function PetStories({ id, open }: { id: string; open: (post: string) => void }) {
+  const [ids, setIds] = useState<string[] | null>(null); const [link, setLink] = useState(''); const [err, setErr] = useState('');
+  useEffect(() => { call<{ posts: string[] }>('GET', `/pets/fun/${id}/posts`).then(r => setIds(r.posts)).catch(() => setIds(null)); }, [id]);
+  if (!ids) return null;
+  const add = () => { setErr(''); const p = link.trim().split('/').pop() ?? ''; call<{ posts: string[] }>('POST', `/pets/fun/${id}/posts`, { post: p }).then(r => { setIds(r.posts); setLink(''); }).catch(e => setErr(e?.message ?? $t(K + 'fb5', 'That did not work. Try again.'))); };
+  const drop = (p: string) => call<{ posts: string[] }>('DELETE', `/pets/fun/${id}/posts/${p}`).then(r => setIds(r.posts)).catch(() => {});
+  return <Card style={gap}><Text style={T.h3}>{$t(K + 'stories', 'Pet stories and Loops')}</Text>
+    {ids.length ? ids.map((p, i) => <Row key={p} icon="image" title={$t(K + 'post_n', 'Post {n}').replace('{n}', String(ids.length - i))} onPress={() => open(p)} onLongPress={() => drop(p)} />) : <Text style={T.small}>{$t(K + 'stories_none', 'Link your own posts to this pet.')}</Text>}
+    <Field label={$t(K + 'post_link', 'Your post link')} value={link} onChangeText={setLink} />
+    <Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'link', 'Link')} disabled={!link.trim()} onPress={add} />
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}</Card>;
 }

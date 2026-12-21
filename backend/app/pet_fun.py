@@ -4,6 +4,8 @@ Switches, all OFF, all only while Pet Corner (and the part they extend) is on:
   petSounds     sound library (home / wild) the admin fills with sound links; empty until the admin adds them. Playing a sound is the owner's tap.
   petStickers   word stickers per feeling ("Feed me!", "Nap time"); admin can add or replace the words.
   petMagic      the names of the photo looks the camera already has, picked for pets; the look itself runs on the phone (lensFx).
+  petStories   the owner links their own posts and stories to a pet; the pet page lists them. Anyone opening a post still goes through the
+               normal post check, so a private post stays private. Unlinking is always allowed.
 Admin: GET/PUT /admin/pets/fun (sounds, stickers)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -16,8 +18,9 @@ from .kvutil import kv_lock
 from .perms import perm
 from .security import audit, current_user
 from . import pet_care as PC
+from .addons.routes_addons_b12 import B12Pet
 
-for _k, _d in (("petSounds", []), ("petStickers", []), ("petMagic", [])):
+for _k, _d in (("petSounds", []), ("petStickers", []), ("petMagic", []), ("petStories", [])):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop10", "normal", _d)
 router = APIRouter(tags=["pets"])
 CFG = "petfun_admin"
@@ -62,3 +65,29 @@ def admin_put(b: FunIn, a: M.User = Depends(perm("config")), db: Session = Depen
     if b.sounds is not None: v["sounds"] = [s.model_dump() for s in b.sounds]
     if b.stickers is not None: v["stickers"] = {k: [w[:30] for w in ws[:10]] for k, ws in b.stickers.items() if k in PC.MOODS}
     row.value = v; audit(db, a.id, "pets.fun", f"{len(v.get('sounds', []))} sounds"); db.commit(); return v
+
+
+NS_ST = "petstories"; MAX_ST = 300
+
+def _ids(db: Session, pid: str) -> list[str]:
+    r = db.get(M.KV, (NS_ST, pid)); return list(((r.value if r else None) or {}).get("posts") or [])
+
+@router.get("/pets/fun/{pid}/posts")
+def pet_posts(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petStories")
+    if not db.get(B12Pet, pid): raise HTTPException(404, "Not found")
+    return {"posts": _ids(db, pid)[::-1]}   # newest first; the phone opens each through the normal post route
+
+class LinkIn(BaseModel):
+    post: str = Field(min_length=1, max_length=64)
+
+@router.post("/pets/fun/{pid}/posts")
+def link_post(pid: str, b: LinkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "petStories"); PC._own(db, u, pid); post = db.get(M.Post, b.post)
+    if not post or post.author_id != u.id: raise HTTPException(404, "Post not found")
+    row = kv_lock(db, NS_ST, pid); ids = [i for i in _ids(db, pid) if i != b.post] + [b.post]
+    row.value = {"posts": ids[-MAX_ST:]}; db.commit(); return {"posts": row.value["posts"][::-1]}
+
+@router.delete("/pets/fun/{pid}/posts/{post}")
+def unlink_post(pid: str, post: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    PC._own(db, u, pid); row = kv_lock(db, NS_ST, pid); row.value = {"posts": [i for i in _ids(db, pid) if i != post]}; db.commit(); return {"posts": row.value["posts"][::-1]}

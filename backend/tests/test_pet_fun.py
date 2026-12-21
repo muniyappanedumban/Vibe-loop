@@ -11,3 +11,7 @@ def test_routes_closed_when_off(client, riya):
 def test_sticker_defaults_cover_moods():
     from app.pet_care import MOODS
     assert set(F.STICKERS) <= set(MOODS)
+
+def test_stories_closed_when_off(client, riya):
+    assert client.get("/pets/fun/x/posts", headers=riya).status_code == 404
+    assert client.post("/pets/fun/x/posts", json={"post": "p"}, headers=riya).status_code == 404
