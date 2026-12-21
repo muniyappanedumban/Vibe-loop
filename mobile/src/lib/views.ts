@@ -15,7 +15,20 @@ const pending = new Map<string, Item>();                                 // accu
 let disabled = false; let timer: ReturnType<typeof setInterval> | null = null; let sending = false;
 
 const key = (id: string, s: ViewSource) => `${id}|${s}`;
+// owner 21 Dec ideas: skip what I've seen (seenSkip OFF). Posts looked at for 1.5 s in the feed are kept on this phone (last 2,000);
+// the feed hides those seen before this app start, so nothing vanishes while scrolling. Cleared at sign-out.
+const SEEN_KEY = 'vl.seenFeed'; let seenFeed: string[] = []; let seenAtStart = new Set<string>();
+const AS = () => require('@react-native-async-storage/async-storage').default;
+try { AS().getItem(SEEN_KEY).then((v: string | null) => { try { seenFeed = JSON.parse(v || '[]'); seenAtStart = new Set(seenFeed); } catch {} }).catch(() => {}); } catch {}
+onLeave(() => { seenFeed = []; seenAtStart = new Set(); try { AS().removeItem(SEEN_KEY).catch(() => {}); } catch {} });
+function keepSeen(id: string) { if (seenFeed.includes(id)) return; seenFeed.push(id); if (seenFeed.length > 2000) seenFeed = seenFeed.slice(-2000); try { AS().setItem(SEEN_KEY, JSON.stringify(seenFeed)).catch(() => {}); } catch {} }
+export const seenBefore = (id: string) => seenAtStart.has(id);
+const PREF = 'vl.seenSkip'; let skipOn = false; const skipSubs = new Set<() => void>();
+try { AS().getItem(PREF).then((v: string | null) => { skipOn = v === '1'; skipSubs.forEach(f => f()); }).catch(() => {}); } catch {}
+export function setSeenSkip(on: boolean) { skipOn = on; try { AS().setItem(PREF, on ? '1' : '0').catch(() => {}); } catch {} skipSubs.forEach(f => f()); }
+export function useSeenSkip(): boolean { const R = require('react'); const [, t] = R.useState(0); R.useEffect(() => { const f = () => t((x: number) => x + 1); skipSubs.add(f); return () => { skipSubs.delete(f); }; }, []); return skipOn; }
 function add(postId: string, source: ViewSource, ms: number, completed = false) {
+  if (source === 'feed' && ms >= 1500) keepSeen(postId);
   const k = key(postId, source); const cur = pending.get(k) ?? { postId, watchMs: 0, completed: false, source };
   cur.watchMs = Math.min(3_600_000, cur.watchMs + Math.max(0, Math.round(ms))); cur.completed = cur.completed || completed; pending.set(k, cur);
 }

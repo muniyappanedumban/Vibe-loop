@@ -91,7 +91,7 @@ import { PlaceStrip } from './Travel';
 import { QuestionCard, LinkCard, LinkBar } from '../components/PostKinds';
 import { DishOnPost } from '../own/Dish';
 import { ProductTags } from '../components/ProductTags';
-import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
+import { viewStart, viewEnd, viewCompleted, flushViews, seenBefore, useSeenSkip } from '../lib/views';
 import { boostEnd, boostStart, dropBoosts, rememberBoosts } from '../lib/boostSeen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -566,7 +566,8 @@ export function Home({ navigation }: any) {
   // live posts carry the same shape as /bootstrap posts; re-read from the store when present so likes/saves stay in sync
   const removedMap = useRemoved(x => x.map); const backTick = useRemoved(x => x.tick); const firstTick = React.useRef(backTick);
   useEffect(() => { if (backTick !== firstTick.current && online()) fetchTab(null); firstTick.current = backTick; }, [backTick]);  // Undo after a refresh: the list on screen no longer has that Drop
-  const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
+  const seenSkipOn = useSwitch('seenSkip'), seenSkipMine = useSeenSkip(); const skipSeen = seenSkipOn && seenSkipMine;   // owner 21 Dec ideas: skip what I've seen (seenSkip OFF, then each person turns it on)
+  const list0 = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local; const list = skipSeen ? list0.filter(p => !seenBefore(p.id)) : list0;
   const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
   const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Tagline place="caughtup" /><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
