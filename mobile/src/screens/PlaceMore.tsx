@@ -9,7 +9,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { call } from '../lib/api';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 
 const K = 'app.places.more.'; const e = encodeURIComponent; const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
@@ -87,5 +87,19 @@ export function TownStrip({ district }: { district: string }) {
   return <View style={{ gap: S.xs, marginTop: S.sm }}>
     {t ? <Text style={T.small}>{$t(K + 'town', '{n} places, {c} claimed').replace('{n}', String(t.places)).replace('{c}', String(t.claimed))} · {Object.entries(t.byKind).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(', ')}</Text> : null}
     {o?.items.length ? <View><Text style={T.h3}>{$t(K + 'offers', 'Offers here')}</Text>{o.items.map(x => <Text key={x.place} style={T.small}>{x.name}: {x.text}</Text>)}</View> : null}
+  </View>;
+}
+
+/** Claim by a code to the phone number the map lists for the place (placeClaimSms, OFF). Without it the photo check by staff stays. */
+export function ClaimSms({ pid, done }: { pid: string; done: () => void }) {
+  const on = useSwitch('placeClaimSms'); const [sent, setSent] = useState<string | null>(null); const [code, setCode] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  if (!on) return null;
+  const fail = (e: any) => setMsg(e?.message ?? $t('app.places.more.fail', 'Not done. Try again.'));
+  return <View style={{ gap: S.sm, marginBottom: S.md }}>
+    <Btn small kind="ghost" title={sent ? $t('app.places.more.sms_again', 'Send the code again') : $t('app.places.more.sms', "Get a code on the place's phone")} onPress={() => call<any>('POST', `/business-list/${encodeURIComponent(pid)}/sms-code`).then(x => { setSent(x.sentTo); setMsg(null); }, fail)} />
+    {sent ? <><Text style={T.small}>{$t('app.places.more.sms_sent', 'Code sent to {n}').replace('{n}', sent)}</Text>
+      <Field label={$t('app.places.more.sms_code', 'The 6-digit code')} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" />
+      <Btn small title={$t('app.places.more.sms_check', 'Check')} disabled={code.length !== 6} onPress={() => call('POST', `/business-list/${encodeURIComponent(pid)}/sms-check`, { code }).then(done, fail)} /></> : null}
+    {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </View>;
 }

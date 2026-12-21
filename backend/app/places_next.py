@@ -12,6 +12,9 @@ The claimed owner (the business behind an approved claim) writes; everybody with
   placeBadges    GET /places/{pid}/badges                                   claimed, GST on file, visited by staff (admin marks)
   placeTips      POST /places/{pid}/tips {text}; GET /places/{pid}/tips    short tips by people (words checked; staff can hide)
   townPages      GET /town-pages/{district}                                      the district's places by kind, claimed count, offers
+  placeClaimSms  POST /business-list/{pid}/sms-code; POST /business-list/{pid}/sms-check {code}: a code to the phone number the map
+                 lists for the place proves it is the business's, with no wait for staff. Sent only through auth_otp.deliver (the one SMS
+                 path, its caps and its staging stop). With this OFF or SMS not set up, the photo check by staff (all_business.mine) is the way.
 Admin: POST /admin/places/{pid}/visited (marketing.write), DELETE /admin/places/{pid}/tips/{tid} (moderation)."""
 import secrets
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -28,7 +31,7 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 router = APIRouter(tags=["places-next"])
-KEYS = ("placeHolidays", "placeBusy", "placeQA", "placeAccess", "placeMenu", "placeOffers", "placeBadges", "placeTips", "townPages")
+KEYS = ("placeHolidays", "placeBusy", "placeQA", "placeAccess", "placeMenu", "placeOffers", "placeBadges", "placeTips", "townPages", "placeClaimSms")
 for _k in KEYS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("places", "vibeloop4", "normal", []))
 NS = "placesNext"; HOUR = 3_600_000
 
@@ -234,3 +237,60 @@ def visited(pid: str, a: M.User = Depends(perm("marketing.write")), db: Session 
 def hide_tip(pid: str, tid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     v = _kv(db, "tips:" + pid); items = [x for x in (v.get("items") or []) if x["id"] != tid]
     kv_put(db, NS, "tips:" + pid, {"items": items}); audit(db, a.handle, "places.tip.hide", f"{pid} {tid}"); db.commit(); return {"hidden": True}
+
+
+# ---------------------------------------------------------------- claim a place with an SMS code (placeClaimSms, OFF)
+SMS_NS, SMS_TTL, SMS_TRIES, SMS_DAY = "claimsms", 600_000, 5, 3
+
+
+def _sms_place(db: Session, u: M.User, pid: str):
+    from . import all_business as AB
+    from .auth_otp import normalize_phone
+    AB._need(db, u); _need(db, u, "placeClaimSms"); p = AB._place(db, pid)
+    org = next(iter(AB._checked(db, owner=u.id)), None)
+    if not org: raise HTTPException(409, "First get your business checked. Then you can say that a place is yours")
+    if AB.claimed(db, [pid]): raise HTTPException(409, "Another business has this place already")
+    phone = normalize_phone(p.phone or "")
+    if not phone: raise HTTPException(409, "The map has no phone number for this place. Send a photo for staff to check instead")
+    return AB, p, org, phone
+
+
+def _hash(code: str, key: str) -> str:
+    import hashlib; return hashlib.sha256(f"{key}:{code}".encode()).hexdigest()
+
+
+@router.post("/business-list/{pid}/sms-code")
+def claim_sms_code(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    AB, p, org, phone = _sms_place(db, u, pid)
+    from .auth_otp import deliver, mask_phone
+    key = f"{pid}:{u.id}"; r = db.get(M.KV, (SMS_NS, key)); v = dict(r.value) if r else {}; now = M.now_ms()
+    sent = [t for t in v.get("sent", []) if t > now - 24 * HOUR]
+    if len(sent) >= SMS_DAY: raise HTTPException(429, "Three codes a day for one place. Try tomorrow, or send a photo for staff to check")
+    if sent and now - sent[-1] < 60_000: raise HTTPException(429, "Wait a minute before asking again")
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    ok = deliver(db, "sms", phone, u.handle, code, "place claim")
+    if ok is None: raise HTTPException(503, "SMS codes are not set up now. Send a photo for staff to check instead")
+    if not ok: raise HTTPException(502, "We couldn't send the SMS just now. Try again in a minute, or send a photo")
+    kv_put(db, SMS_NS, key, {"hash": _hash(code, key), "exp": now + SMS_TTL, "tries": 0, "sent": [*sent, now], "owner": u.id}); audit(db, u.handle, "claimsms.sent", pid); db.commit()
+    return {"sentTo": mask_phone(phone), "minutes": SMS_TTL // 60_000}
+
+
+class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
+
+
+@router.post("/business-list/{pid}/sms-check")
+def claim_sms_check(pid: str, b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    AB, p, org, _ = _sms_place(db, u, pid)
+    key = f"{pid}:{u.id}"; r = db.get(M.KV, (SMS_NS, key), with_for_update=True); v = dict(r.value) if r else {}
+    if not v.get("hash") or v["exp"] < M.now_ms() or v["tries"] >= SMS_TRIES: raise HTTPException(410, "This code has run out. Ask for a new one")
+    if not secrets.compare_digest(v["hash"], _hash(b.code, key)):
+        r.value = {**v, "tries": v["tries"] + 1}; db.commit(); raise HTTPException(422, "That code isn't right")
+    r.value = {k: x for k, x in v.items() if k not in ("hash", "exp", "tries")}
+    c = db.get(M.KV, (AB.CLAIM, key))
+    if c and c.value.get("state") == "yes": raise HTTPException(409, "It is yours already")
+    if not c: AB._ask(db, u, AB.CLAIM, p, {"org": org, "note": "Checked by an SMS code", "photo": None}); c = db.get(M.KV, (AB.CLAIM, key), populate_existing=True)
+    if c.value.get("photo"): AB._photo(db, u.id, pid, None)
+    c.value = {**{k: x for k, x in c.value.items() if k != "photo"}, "org": org, "state": "yes", "answer": "Checked by an SMS code to the place's phone", "by": "sms", "decidedAt": M.now_ms()}
+    db.add(M.Notice(user_id=u.id, kind="business", title="It is yours now", body=f"{p.name}: checked by an SMS code"[:300], route="AllBusiness"))
+    audit(db, u.handle, "claimsms.yes", pid); db.commit()
+    return {"claimed": True}

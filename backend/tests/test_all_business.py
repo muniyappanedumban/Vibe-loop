@@ -81,3 +81,21 @@ def test_farm_markets_only_with_the_switch(world, monkeypatch):
     assert "farm" not in [k["key"] for k in ok(c.get("/business-list?pin=699901", headers=h))["kinds"]]; ok(c.get("/business-list?pin=699901&kind=farm", headers=h), 422)
     monkeypatch.setitem(BASE["features"], "farmerMap", True); monkeypatch.setitem(AB.KINDS, "farm", ("Farm produce and markets", ("restaurant",)))   # the test town has no market
     assert names(c, h, "pin=699901&kind=farm") == ["Anbu Mess"]
+
+
+def test_claim_by_sms_code_uses_the_one_sms_path(world, monkeypatch):
+    """placeClaimSms (OFF): a code to the map's phone number for the place; the fake sender only; staff photo check stays the other way."""
+    from app import auth_otp, places_next as PN
+    c, h = world
+    with SessionLocal() as db: db.get(T.TravelPlace, "bt1").phone = "98765 43210"; db.get(T.TravelPlace, "bt2").phone = ""; db.commit()
+    ok(c.post("/business-list/bt1/sms-code", headers=h), 404)
+    monkeypatch.setitem(BASE["features"], "placeClaimSms", True)
+    monkeypatch.setattr(auth_otp, "deliver", lambda *a, **k: None); ok(c.post("/business-list/bt1/sms-code", headers=h), 503)      # SMS not set up: photo check
+    got = []; monkeypatch.setattr(auth_otp, "deliver", lambda db, ch, to, name, code, kind="": got.append((ch, to, code)) or True)
+    r = ok(c.post("/business-list/bt1/sms-code", headers=h)); assert got[0][:2] == ("sms", "+919876543210") and r["sentTo"].endswith("210") and "98765" not in r["sentTo"]
+    ok(c.post("/business-list/bt1/sms-code", headers=h), 429)                                             # a minute between codes
+    ok(c.post("/business-list/bt1/sms-check", json={"code": "000000" if got[0][2] != "000000" else "111111"}, headers=h), 422)
+    ok(c.post("/business-list/bt1/sms-check", json={"code": got[0][2]}, headers=h))
+    with SessionLocal() as db: v = db.get(M.KV, (AB.CLAIM, "bt1:usr_riya")).value; assert v["state"] == "yes" and v["by"] == "sms"
+    ok(c.post("/business-list/bt2/sms-code", headers=h), 409)                                             # no phone on the map: photo instead
+    with SessionLocal() as db: db.execute(delete(M.KV).where(M.KV.ns == PN.SMS_NS)); db.commit()

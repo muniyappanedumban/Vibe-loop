@@ -4091,7 +4091,10 @@
     "name": "Price history and alerts",
     "line": "Shows a product's lowest and highest real price over 90 days, and tells a person once when it reaches the price they chose."
   },
-  "vidFeedSound": {"name": "Feed videos keep your sound choice", "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."},
+  "vidFeedSound": {
+    "name": "Feed videos keep your sound choice",
+    "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."
+  },
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."
@@ -6127,5 +6130,9 @@
   "bizAutomation": {
     "name": "Automatic Hush messages",
     "line": "Hush messages sent by the owner's own rules when an order moves or a friend joins."
+  },
+  "placeClaimSms": {
+    "name": "Claim a place by SMS code",
+    "line": "A code to the phone number listed for a place proves it is yours; staff photo check stays the other way."
   }
 }

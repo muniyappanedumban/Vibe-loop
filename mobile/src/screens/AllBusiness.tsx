@@ -1,5 +1,5 @@
 // All kinds of business in one list (all_business.py; businessList, OFF): by district, PIN code or distance, "this is mine", taking a listing away, my lists.
-import { PlaceMore, TownStrip } from './PlaceMore';
+import { ClaimSms, PlaceMore, TownStrip } from './PlaceMore';
 import { vsp } from '../theme/tokens';
 import * as Location from 'expo-location';
 import React, { useEffect, useState } from 'react';
@@ -73,7 +73,7 @@ function One({ i, page, lists, close, go, map, kept, done }: { i: Item; page: Pa
     : step === 'list' ? <View style={gap}><View style={wrap}>{lists.map(l => <Chip key={l.id} label={l.name} onPress={() => { if (!busy) put(l); }} />)}</View><Field label={$t(K + 'new_list', 'Name of a new list')} value={text} onChangeText={setText} maxLength={40} /><Btn title={$t(K + 'make', 'Make it and add')} disabled={busy || !text.trim()} onPress={() => put(null)} /></View>
     : <View style={gap}>{step === 'away' ? <View style={wrap}>{whys.map(w => <Chip key={w.key} label={w.name} active={why === w.key} onPress={() => setWhy(w.key)} />)}</View> : null}
       <Field label={step === 'mine' ? $t(K + 'how', 'How can we see that it is yours?') : $t(K + 'else', 'Anything else? (optional)')} value={text} onChangeText={setText} maxLength={300} multiline />
-      {step === 'mine' ? <View style={gap}><Btn small kind="ghost" title={photo ? $t(K + 'photo_other', 'Photo added. Take another') : $t(K + 'photo', 'Add a photo, for example of the shop board')} disabled={busy} onPress={() => run(async () => { const p = await photosUp('gallery', 1); if (p[0]) setPhoto(p[0]); })} /><Text style={T.small}>{$t(K + 'photo_who', 'Optional. Only our team sees it, and it is taken away after the answer. No Aadhaar, please.')}</Text></View> : null}
+      {step === 'mine' ? <ClaimSms pid={i.id} done={() => { call('GET', '/business-list/asked').then(done, () => close()); }} /> : null}{step === 'mine' ? <View style={gap}><Btn small kind="ghost" title={photo ? $t(K + 'photo_other', 'Photo added. Take another') : $t(K + 'photo', 'Add a photo, for example of the shop board')} disabled={busy} onPress={() => run(async () => { const p = await photosUp('gallery', 1); if (p[0]) setPhoto(p[0]); })} /><Text style={T.small}>{$t(K + 'photo_who', 'Optional. Only our team sees it, and it is taken away after the answer. No Aadhaar, please.')}</Text></View> : null}
       <Btn title={$t(K + 'send', 'Send')} disabled={busy || (step === 'mine' ? text.trim().length < 5 : !why)} onPress={() => run(async () => done(await call('POST', `/business-list/${e(i.id)}/${step === 'mine' ? 'mine' : 'remove'}`, step === 'mine' ? { note: text.trim(), photo } : { why, text: text.trim() })))} /></View>}
     {step === '' && i.type === 'place' ? <PlaceMore pid={i.id} /> : null}
     {step === '' && page?.tell && i.type === 'place' && i.lat !== undefined && i.lng !== undefined ? <ReportPlace side="glow" place={{ id: i.id, lat: i.lat, lng: i.lng }} /> : null}
