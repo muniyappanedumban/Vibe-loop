@@ -95,3 +95,37 @@ def test_search_engines(client, admin, monkeypatch):
     sm = client.get("/_site/sitemap.xml").text
     assert f"/s/{a['slug']}<" in sm and f"/s/{b['slug']}<" not in sm and f"/s/{i['slug']}<" not in sm
     assert "Disallow: /s/*/file/" in client.get("/_site/robots.txt").text
+
+
+def test_website_manager(client, admin, monkeypatch):
+    """Versions, backup, search text, page-open counts, contact form, domain check (the fetch is faked: nothing leaves the test), health."""
+    MK = ("sitesVersions", "sitesDomains", "sitesSeo", "sitesAnalytics", "sitesForms")
+    put(client, admin, **{k: True for k in KEYS + MK})
+    h = _riya(client)
+    s = client.post("/me/sites", json={**RES, "kind": "business", "title": "Kavi Bakery"}, headers=h).json()
+    client.put(f"/me/sites/{s['id']}", json={**RES, "kind": "business", "title": "Kavi Bakery 2"}, headers=h)
+    v = client.get(f"/me/sites/{s['id']}/versions", headers=h).json()["versions"]
+    assert v[0]["title"] == "Kavi Bakery"
+    assert client.post(f"/me/sites/{s['id']}/versions/0/restore", headers=h).json()["title"] == "Kavi Bakery"
+    bk = client.get(f"/me/sites/{s['id']}/backup", headers=h).json()
+    assert client.post(f"/me/sites/{s['id']}/backup", json={"data": {**bk, "title": "From backup"}}, headers=h).json()["title"] == "From backup"
+    assert client.post(f"/me/sites/{s['id']}/backup", json={"data": {**bk, "kind": "card"}}, headers=h).status_code == 400
+    client.put(f"/me/sites/{s['id']}/seo", json={"title": "Best cakes in Salem", "description": "Fresh every morning"}, headers=h)
+    client.post(f"/me/sites/{s['id']}/publish", headers=h)
+    page = client.get(f"/_site/s/{s['slug']}").text
+    assert "Best cakes in Salem" in page and "Write to us" in page
+    assert client.get(f"/me/sites/{s['id']}/stats", headers=h).json()["opens"] >= 1
+    assert client.post(f"/_site/s/{s['slug']}/form", json={"name": "Ravi", "contact": "98000 00000", "message": "Cake for Sunday?"}).status_code == 200
+    assert client.get(f"/me/sites/{s['id']}/forms", headers=h).json()["answers"][0]["name"] == "Ravi"
+    d = client.put(f"/me/sites/{s['id']}/domain", json={"domain": "www.kavibakery.in"}, headers=h).json()
+    from app import link_preview as LP
+    monkeypatch.setattr(LP, "fetch", lambda db, url, **k: {"body": d["token"].encode(), "type": "text/plain"})
+    assert client.post(f"/me/sites/{s['id']}/domain/check", headers=h).json()["state"] == "verified"
+    monkeypatch.setattr(LP, "fetch", lambda db, url, **k: {"body": b"wrong", "type": "text/plain"})
+    assert client.post(f"/me/sites/{s['id']}/domain/check", headers=h).json()["state"] == "waiting"
+    assert any(x["domain"] == "www.kavibakery.in" for x in client.get("/admin/sites/domains", headers=admin).json()["domains"])
+    assert client.put(f"/me/sites/{s['id']}/domain", json={"domain": "x.loopvib.app"}, headers=h).status_code == 400
+    assert "checks" in client.get(f"/me/sites/{s['id']}/health", headers=h).json()
+    put(client, admin, sitesForms=False)
+    assert "Write to us" not in client.get(f"/_site/s/{s['slug']}").text
+    assert client.post(f"/_site/s/{s['slug']}/form", json={"name": "A", "contact": "abc"}).status_code == 404

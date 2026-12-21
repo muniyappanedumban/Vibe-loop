@@ -18398,5 +18398,18 @@
  "app.screens.Sites.empty": "Nothing made yet. Pick what to make above.",
  "app.screens.StudioHub.sites_sub": "Resume website, business site, link page, visiting or ID card, with a link and QR",
  "app.screens.Sites.search_on": "Shown in search engines: tap to hide",
- "app.screens.Sites.search_off": "Hidden from search engines: tap to show"
+ "app.screens.Sites.search_off": "Hidden from search engines: tap to show",
+ "app.screens.Sites.manage": "Manage site",
+ "app.screens.Sites.healthy": "Everything looks right.",
+ "app.screens.Sites.opens": "Opened {n} times · {f} messages",
+ "app.screens.Sites.seo_title": "Search title",
+ "app.screens.Sites.seo_desc": "Search description",
+ "app.screens.Sites.seo_save": "Save search text",
+ "app.screens.Sites.domain": "Your own domain, like www.myshop.in",
+ "app.screens.Sites.domain_add": "Link domain",
+ "app.screens.Sites.domain_check": "Check",
+ "app.screens.Sites.checked": "Checked",
+ "app.screens.Sites.domain_say": "Put a file at /.well-known/loopvib-site.txt on your domain with only this in it:",
+ "app.screens.Sites.restore": "Restore",
+ "app.screens.Sites.restored": "Restored"
 }

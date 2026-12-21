@@ -151,7 +151,7 @@ def my_sites(req: Request, u: M.User = Depends(current_user), db: Session = Depe
     rows = [s for s in (_get(db, i) for i in _list(db, u.id)) if s]
     kinds = {k: may(db, u, v) for k, v in KINDS.items()}
     return {"sites": [view(db, s, req) for s in rows], "kinds": kinds, "looks": list(LOOKS), "blocks": list(BLOCKS), "max": settings(db)["max"],
-            "downloads": may(db, u, "sitesDownloads"), "print": may(db, u, "sitesPrint"), "raji": may(db, u, "sitesRaji"),
+            "downloads": may(db, u, "sitesDownloads"), "print": may(db, u, "sitesPrint"), "raji": may(db, u, "sitesRaji"), "manage": {k: may(db, u, "sites" + k.title()) for k in ("versions", "domains", "seo", "analytics", "forms")},
             "designs": {k: v for k, v in DESIGN_SET.items() if kinds.get(k)}}
 
 
@@ -170,6 +170,7 @@ def create(b: SiteIn, req: Request, u: M.User = Depends(current_user), db: Sessi
 def update(sid: str, b: SiteIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = mine(db, u, sid)
     if b.kind != s["kind"]: raise HTTPException(400, "The kind can't change")
+    from . import sites_manager as SM; SM.keep_version(db, s, "edit")      # website manager: the last 10 versions
     if not _design_ok(db, b.kind, b.design): raise HTTPException(400, "That design is not available")
     new = _slug(db, b.slug, b.title, sid) if b.slug and b.slug != s["slug"] else s["slug"]
     if new != s["slug"]:
@@ -337,7 +338,9 @@ def public(slug: str, req: Request, page: int = 0, db: Session = Depends(get_db)
     o = db.get(M.User, s["owner"]) if s else None
     if not s or not s.get("published") or s.get("hidden") or not o or o.suspended or not may(db, o, KINDS[s["kind"]]): raise HTTPException(404, "Not found")
     from .public_site import page as P, cfg
-    return P(req, s["title"], (s["fields"].get("summary") or s["fields"].get("tagline") or s["fields"].get("about") or s["title"])[:160], page_html(s, page),
+    from . import sites_manager as SM
+    SM.count_open(db, s); seo = SM.seo_of(db, s)
+    return P(req, seo.get("title") or s["title"], seo.get("description") or (s["fields"].get("summary") or s["fields"].get("tagline") or s["fields"].get("about") or s["title"])[:160], page_html(s, page) + SM.form_html(db, s),
              f"/s/{slug}" + (f"?page={page}" if page else ""), index=bool(s.get("search")) and s["kind"] != "idcard", ld=[ld(s, cfg(req)["base"])])
 
 

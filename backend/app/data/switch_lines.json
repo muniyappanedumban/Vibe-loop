@@ -4589,5 +4589,10 @@
   "sitesIdCards": {"name": "Staff and event ID cards", "line": "Card designs for staff or events, never a government ID", "ready": false},
   "sitesDownloads": {"name": "Site downloads", "line": "PDF, Word, PNG, JPG and whole-site files, open after payment", "ready": false},
   "sitesPrint": {"name": "Print a site or card", "line": "Send the PDF to a nearby print shop after a size and margin check", "ready": false},
-  "sitesRaji": {"name": "RAJI help for Sites", "line": "Tidy, shorter and formal suggestions and a check before sharing", "ready": false}
+  "sitesRaji": {"name": "RAJI help for Sites", "line": "Tidy, shorter and formal suggestions and a check before sharing", "ready": false},
+  "sitesVersions": {"name": "Sites: versions and backup", "line": "The last 10 versions of each site, restore one, and a backup file", "ready": false},
+  "sitesDomains": {"name": "Sites: your own domain", "line": "Link a domain you own after a check over HTTPS; staff connect it", "ready": false},
+  "sitesSeo": {"name": "Sites: search text", "line": "The maker's own title and description for search engines", "ready": false},
+  "sitesAnalytics": {"name": "Sites: page opens", "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept", "ready": false},
+  "sitesForms": {"name": "Sites: contact form", "line": "A form on the site; answers go only to the maker", "ready": false}
 }

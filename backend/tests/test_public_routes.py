@@ -86,7 +86,7 @@ PUBLIC = {
     "GET /_site/videos",      # Glow on the web: goes to /watch
     "GET /_site/flicks",      # short videos one per screen (publicSite.discover, OFF)
     "GET /_site/l/{cid}", "GET /_site/festival/{name}", "GET /_site/calm", "POST /_site/report/{pid}",      # website ideas (site_extras, each OFF)
-    "GET /_site/s/{slug}", "GET /_site/s/{slug}/file/{fmt}",      # LoopVib Sites: a published site; a paid file by its signed 24-hour link (sites, OFF)
+    "GET /_site/s/{slug}", "GET /_site/s/{slug}/file/{fmt}", "POST /_site/s/{slug}/form",      # LoopVib Sites: a published site; a paid file by its signed 24-hour link (sites, OFF)
     "GET /_site/sitemap.xml",
     "GET /_site/trending",
     "GET /_site/watch",

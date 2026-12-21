@@ -175,6 +175,7 @@ const RightsRegistry = lazy(() => import('./pages/RightsRegistry').then(m => ({ 
 const UploadRights = lazy(() => import('./pages/UploadRights').then(m => ({ default: m.UploadRights })));
 const AdsDesk = lazy(() => import('./pages/AdsDesk').then(m => ({ default: m.AdsDesk })));
 const BizApiDesk = lazy(() => import('./pages/BizApiDesk').then(m => ({ default: m.BizApiDesk })));
+const SitesDesk = lazy(() => import('./pages/SitesDesk').then(m => ({ default: m.SitesDesk })));
 const PromoLinks = lazy(() => import('./pages/PromoLinks').then(m => ({ default: m.PromoLinks })));
 const AssessmentItems = lazy(() => import('./pages/AssessmentItems').then(m => ({ default: m.AssessmentItems })));
 const ReachOverview = lazy(() => import('./pages/ReachOverview').then(m => ({ default: m.ReachOverview })));
@@ -319,6 +320,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
   ['a11y', 'Accessibility'],
+  ['sitesdesk', 'LoopVib Sites'],
   ['placelaunch', 'City and state launch'],
   ['commscal', 'Messages calendar'],
   ['settingstools', 'Settings tools'],
@@ -457,6 +459,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   launch: 'config.read',
   switchdesk: 'config.read',
   a11y: 'config.read',
+  sitesdesk: 'moderation.read',
   placelaunch: 'config.read',
   commscal: 'content.read',
   settingstools: 'config.read',
@@ -3317,6 +3320,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   launch: LaunchControl,
   switchdesk: SwitchDesk,
   a11y: A11yDesk,
+  sitesdesk: SitesDesk,
   placelaunch: PlaceLaunch,
   commscal: CommsCalendar,
   settingstools: SettingsTools,

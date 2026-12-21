@@ -323,6 +323,11 @@ BASE["features"].setdefault("earlyAccess", False)  # L1415 creator early access 
 BASE["features"].setdefault("adsPerson", True)  # owner 12 Dec: ON = this person may run ads; staff turn it OFF per person, region or role (ad_limits)
 BASE["features"].setdefault("taxRules", False)  # owner decision 2 (12 Dec): TDS/TCS, SAC per category, promo credit booking
 BASE["features"].setdefault("glowWeb", False)  # owner 21 Dec: public Glow videos page on the website (/_site/videos)
+BASE["features"].setdefault("sitesForms", False)  # vl9 21 Dec idea: Sites: contact form, OFF
+BASE["features"].setdefault("sitesAnalytics", False)  # vl9 21 Dec idea: Sites: page opens, OFF
+BASE["features"].setdefault("sitesSeo", False)  # vl9 21 Dec idea: Sites: search text, OFF
+BASE["features"].setdefault("sitesDomains", False)  # vl9 21 Dec idea: Sites: your own domain, OFF
+BASE["features"].setdefault("sitesVersions", False)  # vl9 21 Dec idea: Sites: versions and backup, OFF
 BASE["features"].setdefault("sitesRaji", False)  # vl9 21 Dec idea: RAJI help for Sites, OFF
 BASE["features"].setdefault("sitesPrint", False)  # vl9 21 Dec idea: Print a site or card, OFF
 BASE["features"].setdefault("sitesDownloads", False)  # vl9 21 Dec idea: Site downloads, OFF

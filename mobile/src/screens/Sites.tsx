@@ -8,6 +8,7 @@ import { Header, Screen, Card, Btn, LoadState, useToast } from '../components/UI
 import { call, online, ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
+import { dateTime } from '../lib/locale';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { C, S, T } from '../theme/tokens';
@@ -15,7 +16,7 @@ import { C, S, T } from '../theme/tokens';
 type Block = { type: string; title: string; text: string };
 type Site = { id: string; kind: string; title: string; look: string; fields: Record<string, string>; pages: { name: string; blocks: Block[] }[];
   links: { label: string; url: string }[]; slug: string; published: boolean; search?: boolean; hidden: boolean; link: string | null };
-type Mine = { sites: Site[]; kinds: Record<string, boolean>; looks: string[]; blocks: string[]; downloads: boolean; print: boolean; raji: boolean };
+type Mine = { sites: Site[]; kinds: Record<string, boolean>; looks: string[]; blocks: string[]; downloads: boolean; print: boolean; raji: boolean; manage?: Record<string, boolean> };
 
 const KIND_NAME: Record<string, string> = { resume: 'Resume website', business: 'Business site', portfolio: 'Portfolio', bio: 'Link in bio', card: 'Visiting card', idcard: 'Staff or event ID card' };
 const FIELDS: Record<string, [string, string][]> = {
@@ -97,7 +98,7 @@ function Editor({ m, site, onDone }: { m: Mine; site: Partial<Site> & { kind: st
 
 function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edit: () => void }) {
   const { show } = useToast(); const [qr, setQr] = useState<string | null>(null); const [pay, setPay] = useState<PayOrder | null>(null);
-  const [busy, setBusy] = useState(false); const nav = require('../../App').navRef; const payOn = usePayShown('service');   // nothing about paying shows unless the admin shows it
+  const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const nav = require('../../App').navRef; const payOn = usePayShown('service');   // nothing about paying shows unless the admin shows it
   const publish = async (on: boolean) => { try { await call('POST', `/me/sites/${s.id}/publish?on=${on}`); reload(); } catch (e: any) { show(e.message, 'err'); } };
   const share = async () => { try { const r = await call<{ link: string }>('GET', `/me/sites/${s.id}/share`); setQr(r.link); } catch (e: any) { show(e.message, 'err'); } };
   const get = async (fmt: string) => { if (busy) return; setBusy(true);
@@ -134,8 +135,45 @@ function One({ m, s, reload, edit }: { m: Mine; s: Site; reload: () => void; edi
         <Btn small kind="ghost" title={$t('app.screens.Sites.open', 'Open')} onPress={() => Linking.openURL(qr)} />
       </View>
     </View> : null}
+    {Object.values(m.manage ?? {}).some(Boolean) ? (open ? <Manage m={m} s={s} reload={reload} /> : <Btn small kind="ghost" title={$t('app.screens.Sites.manage', 'Manage site')} onPress={() => setOpen(true)} />) : null}
     <PaySheet order={pay} title={$t('app.screens.Sites.pay_title', 'Site download')} onClose={() => { setPay(null); reload(); }} />
   </Card>;
+}
+
+function Manage({ m, s, reload }: { m: Mine; s: Site; reload: () => void }) {
+  const { show } = useToast(); const on = m.manage ?? {}; const [d, setD] = useState<any>(null); const [dom, setDom] = useState(''); const [seo, setSeo] = useState({ title: '', description: '' });
+  const load = async () => {
+    const g = (p: string) => call<any>('GET', `/me/sites/${s.id}/${p}`).catch(() => null);
+    const [health, versions, stats, forms] = await Promise.all([g('health'), on.versions ? g('versions') : null, on.analytics ? g('stats') : null, on.forms ? g('forms') : null]);
+    setD({ health, versions: versions?.versions ?? [], stats, forms: forms?.answers ?? [] }); };
+  useEffect(() => { load(); }, [s.id]);
+  const act = async (fn: () => Promise<any>, ok: string) => { try { const r = await fn(); show(ok); load(); reload(); return r; } catch (e: any) { show(e.message, 'err'); } };
+  if (!d) return null;
+  return <View style={{ gap: S.sm, marginTop: S.sm }}>
+    {d.health ? <View>{d.health.checks.filter((c: any) => !c.ok).map((c: any) => <Text key={c.name} style={T.small}>• {c.fix}</Text>)}
+      {d.health.ok ? <Text style={T.small}>{$t('app.screens.Sites.healthy', 'Everything looks right.')}</Text> : null}</View> : null}
+    {d.stats ? <Text style={T.small}>{$t('app.screens.Sites.opens', 'Opened {n} times · {f} messages').replace('{n}', String(d.stats.opens)).replace('{f}', String(d.stats.forms))}</Text> : null}
+    {d.forms.slice(0, 5).map((f: any, i: number) => <Text key={i} style={T.small}>{f.name} · {f.contact}: {f.message}</Text>)}
+    {on.seo ? <View style={{ gap: 4 }}>
+      <Field label={$t('app.screens.Sites.seo_title', 'Search title')} value={seo.title} onChange={v => setSeo({ ...seo, title: v })} />
+      <Field label={$t('app.screens.Sites.seo_desc', 'Search description')} value={seo.description} onChange={v => setSeo({ ...seo, description: v })} many />
+      <Btn small kind="ghost" title={$t('app.screens.Sites.seo_save', 'Save search text')} onPress={() => act(() => call('PUT', `/me/sites/${s.id}/seo`, seo), $t('app.screens.Sites.saved', 'Saved'))} />
+    </View> : null}
+    {on.domains ? <View style={{ gap: 4 }}>
+      <Field label={$t('app.screens.Sites.domain', 'Your own domain, like www.myshop.in')} value={dom} onChange={setDom} />
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Btn small kind="ghost" title={$t('app.screens.Sites.domain_add', 'Link domain')} onPress={async () => { const r = await act(() => call<any>('PUT', `/me/sites/${s.id}/domain`, { domain: dom }), $t('app.screens.Sites.saved', 'Saved')); if (r) setD((x: any) => ({ ...x, token: r.token })); }} />
+        <Btn small kind="ghost" title={$t('app.screens.Sites.domain_check', 'Check')} onPress={() => act(() => call('POST', `/me/sites/${s.id}/domain/check`), $t('app.screens.Sites.checked', 'Checked'))} />
+      </View>
+      {d.token ? <Text style={T.small} selectable>{$t('app.screens.Sites.domain_say', 'Put a file at /.well-known/loopvib-site.txt on your domain with only this in it:')} {d.token}</Text> : null}
+    </View> : null}
+    {on.versions ? <View style={{ gap: 4 }}>
+      {d.versions.slice(0, 5).map((v: any) => <View key={v.n} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+        <Text style={[T.small, { flex: 1 }]}>{dateTime(v.at * 1000)} · {v.title}</Text>
+        <Btn small kind="ghost" title={$t('app.screens.Sites.restore', 'Restore')} onPress={() => act(() => call('POST', `/me/sites/${s.id}/versions/${v.n}/restore`), $t('app.screens.Sites.restored', 'Restored'))} />
+      </View>)}
+    </View> : null}
+  </View>;
 }
 
 export function Sites() {
