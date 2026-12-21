@@ -26,6 +26,14 @@ B.NUMBERS.setdefault("heatLeast", (5, 2, 100, "Zone heat: a square or zone with 
 STAFF = perm("config.read"); HOUR = 3_600_000; SPANS = {"live": HOUR, "day": 24 * HOUR, "week": 7 * 24 * HOUR}; CELL = 0.05
 KINDS = {"lift_asks": "Lift requests", "lift_unmet": "Lift requests nobody took", "lift_cancelled": "Lifts cancelled", "lift_done": "Lifts finished",
          "parcels": "Parcels sent with Lift", "shop_jobs": "Shop deliveries", "shop_waiting": "Shop deliveries waiting for a driver", "drivers_on": "Delivery people on duty"}
+# Next phase #41 Abuse radar (owner 21 Dec; features.abuseRadar OFF, staff only): reports on PUBLIC posts that carry a place, by zone.
+# Never chats, never private or followers-only posts, never who reported or who was reported; the same "few" rule as above.
+RADAR = {"reports": "Reports on public posts", "reports_open": "Reports on public posts still open"}
+
+
+def radar_on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "abuseRadar") is True
 
 
 def on(db: Session) -> bool:
@@ -71,6 +79,12 @@ def _rows(db: Session, kind: str, since: int):
     if kind == "drivers_on":
         from .models_shop_drivers import ShopDriver as D
         return [(None, lat, lng) for lat, lng in db.execute(select(D.lat, D.lng).where(D.state == "open", D.on_since.isnot(None)))]
+    if kind in RADAR:
+        rs = db.execute(select(M.Report.target).where(M.Report.at >= since, *([M.Report.status == "open"] if kind == "reports_open" else []))).scalars().all()
+        ids = list({t.removeprefix("post:") for t in rs if t and (":" not in t or t.startswith("post:"))})
+        if not ids: return []
+        pts = {i: (lat, lng) for i, lat, lng in db.execute(select(M.Post.id, M.Post.lat, M.Post.lng).where(M.Post.id.in_(ids), M.Post.audience == "public", M.Post.lat.isnot(None)))}
+        return [(None, *pts[t.removeprefix("post:")]) for t in rs if t and t.removeprefix("post:") in pts]
     raise HTTPException(422, "Unknown kind")
 
 
@@ -91,7 +105,7 @@ def heat(db: Session, kind: str, span: str) -> dict:
         cell = {"zone": z, "name": (zs.get(z) or {}).get("name") if z else None}
         if z is None: lat, lng = c[3:].split(","); cell |= {"lat": float(lat), "lng": float(lng), "km": 5}
         cells.append(cell | ({"count": n} if n >= least else {"few": True}))
-    return {"kind": kind, "name": KINDS[kind], "span": span, "from": now - SPANS[span], "asOf": now, "least": least, "cells": cells,
+    return {"kind": kind, "name": {**KINDS, **RADAR}[kind], "span": span, "from": now - SPANS[span], "asOf": now, "least": least, "cells": cells,
             "note": "Counts by the drawn zones; outside them by squares of about 5 km. Delivery people by their own work place, never where they are now."}
 
 
@@ -111,13 +125,13 @@ def balance(db: Session) -> list[dict]:
 @router.get("/admin/heat/kinds")
 def kinds(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
-    return [{"id": k, "name": v} for k, v in KINDS.items()]
+    return [{"id": k, "name": v} for k, v in {**KINDS, **(RADAR if radar_on(db) else {})}.items()]
 
 
 @router.get("/admin/heat")
 def get_heat(kind: str = "lift_asks", span: str = "day", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
-    if kind not in KINDS: raise HTTPException(422, "Unknown kind")
+    if kind not in KINDS and not (kind in RADAR and radar_on(db)): raise HTTPException(422, "Unknown kind")
     return heat(db, kind, span)
 
 

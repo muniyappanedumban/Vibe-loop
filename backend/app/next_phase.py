@@ -18,7 +18,7 @@ IDEAS = [
     (31, "multiStop", "lift", "vibeloop8", ""), (32, "groupBuy", "money", "vibeloop8", ""), (33, None, "shop", "vibeloop8", "trust_score.py"),
     (34, None, "glow", "vibeloop7", "remix"), (35, None, "glow", "vibeloop7", "3D story maker"), (36, "creatorMap", "glow", "vibeloop7", ""),
     (37, "footfallAds", "ads", "vibeloop4", ""), (38, "weatherAds", "ads", "vibeloop4", ""), (39, "budgetGuard", "ads", "vibeloop4", ""),
-    (40, "featurePlayground", "admin", "vibeloop3", ""), (41, "abuseRadar", "admin", "vibeloop3", ""), (42, None, "glow", "vibeloop3", "regional_trends.py worldWindow"),
+    (40, None, "admin", "vibeloop3", "access_v2 allow list (feature_center.lifts: a beta for one person)"), (41, "abuseRadar", "admin", "vibeloop3", ""), (42, None, "glow", "vibeloop3", "regional_trends.py worldWindow"),
     (43, "festivalCalendar", "glow", "vibeloop6", ""), (44, "festivalBooster", "ads", "vibeloop4", ""), (45, "motherTongue", "core", "vibeloop6", ""),
     (46, "stateLeague", "glow", "vibeloop4", ""), (47, "villageListing", "map", "vibeloop6", ""), (48, None, "shop", "vibeloop8", "trust_score.py"),
     (49, "matchRooms", "party", "vibeloop6", ""), (50, "examMode", "glow", "vibeloop6", ""), (51, "monsoonAlerts", "map", "vibeloop3", ""),
