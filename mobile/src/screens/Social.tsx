@@ -1,4 +1,4 @@
-import { useVideoLook } from '../lib/videoLook';
+import { useVideoLook, useVideoFont } from '../lib/videoLook';
 import { TripCards, TripStoryCard } from './TripStory';
 import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
@@ -664,7 +664,8 @@ export function Home({ navigation }: any) {
 /** In a browser a page belongs to its place: a page that moves when the order changes takes the list along. What is on it still belongs to its Flick (the keys below). */
 const pageKey = (p: any, i: number) => (Platform.OS === 'web' ? String(i) : p.id);
 export function Motion({ navigation }: any) {
-  const vlook = useVideoLook();   // owner 21 Dec: Videos looks A-D (videoLooks, OFF = today)
+  const vlook = useVideoLook(); const vfont = useVideoFont();   // Videos fonts (videoFonts OFF = the phone's font)
+    // owner 21 Dec: Videos looks A-D (videoLooks, OFF = today)
   const lookC = useFeature('lookCompact');      // 19 Dec compact look: small pill tabs on videos (lookCompact OFF = today)
   useLiveSync();
   const tr = useT();
@@ -779,7 +780,7 @@ export function Motion({ navigation }: any) {
               {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, tight && s.railBtnS, vlook && vlook.btn]}>{b.moji ? <VibeMoji id={b.moji} size={tight ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={vlook ? vlook.icon : tight ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
-                  {!tight || /^\d/.test(b.n) ? <Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, vlook && vlook.count]}>{b.n}</Text> : null}
+                  {!tight || /^\d/.test(b.n) ? <Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, vlook && vlook.count, vfont ? { fontFamily: vfont } : null]}>{b.n}</Text> : null}
                 </Pressable></TourSpot>))}
               {sound}
               {more}
@@ -791,8 +792,8 @@ export function Motion({ navigation }: any) {
               {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
-                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1 }, vlook && vlook.handle]} numberOfLines={1}>{c.handle}</Text></Mo>
-                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={[s.followBtn, vlook && vlook.follow]}><Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }, vlook && vlook.followText]}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
+                <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={[{ color: '#fff', fontWeight: '700', flexShrink: 1 }, vlook && vlook.handle, vfont ? { fontFamily: vfont } : null]} numberOfLines={1}>{c.handle}</Text></Mo>
+                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} hitSlop={6} style={[s.followBtn, vlook && vlook.follow]}><Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }, vlook && vlook.followText, vfont ? { fontFamily: vfont } : null]}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: vfs(15), lineHeight: 22 }} numberOfLines={REEL_MIN ? 2 : undefined}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
               {(p as any).sponsored ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), marginTop: S.xs }}>{(p as any).sponsoredBy ? $t('app.hoodSponsor.by', 'Sponsored by {name}').replace('{name}', (p as any).sponsoredBy) : $t('app.campaign.sponsored', 'Sponsored')}</Text> : null}

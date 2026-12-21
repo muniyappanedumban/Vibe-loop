@@ -1652,6 +1652,10 @@
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
   },
+  "videoFonts": {
+    "name": "Videos fonts",
+    "line": "Videos text in one of four free fonts; staff pick the default and may let each person choose."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
