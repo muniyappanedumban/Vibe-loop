@@ -1,5 +1,6 @@
 // The media player everywhere (lib/playingNow holds the queue; owner approved 15 Dec): the whole page, and the small bar while other pages are used.
 // One expo-video player for both, so the sound never breaks between them. Sound choices are SoundControls', captions and sizes are lib/stream's.
+import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -56,7 +57,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const [picked, pick] = useQuality(); const [wifi, setWifi] = useState(true); const low = useConfig(s => lowBatteryNow(s.cfg));
   useEffect(() => NetInfo.addEventListener(n => setWifi(n.type !== 'cellular')), []);
   const { src: url, renditions } = useStream(it.uri, (q, all) => P.sizeFor(q, all, { maxHeight: c.limits.maxHeight, wifiHd: prefs.wifiHd, wifi, low }));
-  const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useState(false);
+  const [t, setT] = useState(0); const [len, setLen] = useState(0); const [bad, setBad] = useState(false); const [speed, setSpeed] = useState(1); const [muted, setMuted] = useFlickMuted();   // one remembered sound choice for every player
   const [sheet, setSheet] = useState<null | 'sound' | 'more' | 'save' | 'tv'>(null); const [tint, setTint] = useState<P.TintKey>('none'); const [locked, setLocked] = useState(false); const [shade, setShade] = useState(0); const [bars, setBars] = useState(true); const [fill, setFill] = useState(false);
   const view = useRef<any>(null); const at = useRef({ key: it.key, t: 0, len: 0 });
   const bg = c.background && prefs.background && !it.hush, pip = c.window && prefs.window && it.kind === 'video' && !it.hush; const [vol, setVol] = useState(1); const [callVol, setCallVol] = useState<number | null>(null);
