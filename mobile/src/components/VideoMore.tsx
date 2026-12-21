@@ -32,7 +32,7 @@ export function VideoExtras({ m, post, at, pick }: { m: VMore | null; post: stri
   const go = (c: Card) => pick({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id });
   const clip = async () => { const a = Math.max(0, Math.floor(at)); try { const r = await call<{ link: string }>('POST', `/posts/${encodeURIComponent(post)}/clip`, { from: a, to: a + 30 }); await Share.share({ message: `${$t(K + 'clip_msg', 'Watch this moment on LoopVib')} (${clock(a)}): https://loopvib.com${r.link}` }); } catch { flash($t(K + 'clip_bad', 'This moment can\'t be shared right now.'), 'err'); } };
   const shelf = () => call('POST', `/me/videos/shelf/${encodeURIComponent(post)}`).then(() => flash($t(K + 'shelved', 'Kept on your shelf for later.'), 'ok')).catch((e: any) => flash(e?.message || $t(K + 'shelf_bad', 'Could not keep it.'), 'err'));
-  const row = (c: Card) => <Pressable key={c.id} accessibilityRole="button" onPress={() => go(c)} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={T.body}>{c.text || $t(K + 'video', 'Video')}</Text></Pressable>;
+  const row = (c: Card) => <Pressable key={c.id} accessibilityRole="button" onPress={() => go(c)} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={T.body}>{c.text || $t(K + 'video', 'Video')}</Text></Pressable>;
   return <>
     {m.long ? <Btn small kind="ghost" title={$t(K + 'full', 'Watch the full video')} onPress={() => go(m.long!)} /> : null}
     {has(m, 'vidClip') ? <Btn small kind="ghost" title={$t(K + 'clip', 'Share this moment (30 s)')} onPress={clip} /> : null}
