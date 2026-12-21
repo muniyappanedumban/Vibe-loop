@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, Row, Section } from './UI';
+import { RajiHelpRow } from './RajiHelpRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
@@ -52,6 +53,7 @@ export function DraftTools({ text, media, alts, show }: { text: string; media: n
       {vid ? <Btn small kind="ghost" title={res ? `A ${res.a} · B ${res.b}` : $t(K + 'see_votes', 'See votes')} style={{ alignSelf: 'flex-start' }} onPress={() => call<any>('GET', `/draft-votes/${vid}`).then(r => setRes(r.count)).catch(() => {})} />
         : <Btn small kind="ghost" title={$t(K + 'ask_vote', 'Ask followers to choose (24 h)')} disabled={!text.trim() || !b.trim()} style={{ alignSelf: 'flex-start' }}
           onPress={() => call<{ id: string }>('POST', '/me/draft-votes', { a: text, b }).then(r => { setVid(r.id); show($t(K + 'vote_open', 'Followers can choose for 24 hours')); }).catch((e: any) => show(e?.message ?? 'Error', 'err'))} />}</View> : null}
+    <RajiHelpRow screen="Studio" />
   </Card>;
 }
 

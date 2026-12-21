@@ -122,6 +122,12 @@ def get_trailer(handle: str, u: M.User = Depends(current_user), db: Session = De
     tp = db.get(M.Post, pid) if pid else None
     return {"trailer": _card(tp) if tp and not tp.hidden else None}
 
+@router.get("/me/videos/mine")
+def my_videos(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not (_on(db, u, "vidShortsLink") or _on(db, u, "vidTrailer")): raise HTTPException(404, "Not found")
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False), M.Post.media_url.is_not(None)).order_by(M.Post.at.desc()).limit(40))
+    return {"items": [_card(p) for p in rows if p.media_kind in (None, "video")][:20]}
+
 @router.put("/posts/{pid}/long")
 def put_long(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "vidShortsLink"); _mine(db, u, pid); lid = b.get("longId")
