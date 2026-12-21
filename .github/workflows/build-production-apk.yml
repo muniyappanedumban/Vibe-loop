@@ -26,8 +26,8 @@ jobs:
     defaults: { run: { working-directory: mobile } }
     env:
       APP_VARIANT: production
-      EXPO_PUBLIC_API_URL: https://api.vibeloop.dendoadd.in
-      EXPO_PUBLIC_SITE_HOST: vibeloop.dendoadd.in      # links to the website open the app
+      EXPO_PUBLIC_API_URL: https://api.loopvib.com      # LoopVib domains (21 Dec); production also answers on api.vibeloop.dendoadd.in
+      EXPO_PUBLIC_SITE_HOST: loopvib.com,vibeloop.dendoadd.in      # links to the website open the app (new and old address)
       EXPO_PUBLIC_PIN_SIGN_KEY: ${{ vars.PIN_SIGN_KEY }}      # certificate check: the PUBLIC key from admin, Certificate pinning. Empty: this build never pins
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
     steps:
