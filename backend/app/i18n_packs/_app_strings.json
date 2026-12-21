@@ -19018,7 +19018,6 @@
   "app.screens.BizKit.card": "Visiting card",
   "app.screens.BizKit.hide_qr": "Hide QR code",
   "app.screens.BizKit.show_qr": "Show QR code",
-<<<<<<< HEAD
   "app.screens.BizKit.share": "Share card",
   "app.screens.BizGrowth.failed": "Not done. Try again.",
   "app.screens.BizGrowth.w_acc": "Order accepted",
@@ -19049,11 +19048,7 @@
   "app.screens.BizGrowth.r_on": "On",
   "app.screens.BizGrowth.remove": "Remove",
   "app.screens.BizGrowth.text": "Message",
-  "app.screens.BizGrowth.add": "Add a rule"
-||||||| 76d8f79d9
-  "app.screens.BizKit.share": "Share card"
-=======
-  "app.screens.BizKit.share": "Share card",
+  "app.screens.BizGrowth.add": "Add a rule",
   "app.chat.ChatSafety.shot_added": "Screenshot added to your report",
   "app.chat.ChatSafety.add_shots": "Add screenshots as proof",
   "app.chat.ChatSafety.add_shots_sub": "Up to 5 of your own pictures, only for the safety team",
@@ -19112,5 +19107,4 @@
   "app.components.VoiceBits.style_deep": "Deep",
   "app.screens.PostMedia.use_layout": "Use this layout",
   "app.common.remove": "Remove"
->>>>>>> refs/keep/vl1-next
 }
