@@ -66,10 +66,10 @@ def _cards(c: dict, items: list) -> str:
     return "".join(out)
 
 
-VS_CSS = """.vs{display:grid;grid-template-columns:200px 1fr;gap:24px;max-width:1440px;margin:0 auto}.vs-side{position:sticky;top:12px;align-self:start;display:flex;flex-direction:column;gap:2px}
+VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-right:16px}.vs{display:grid;grid-template-columns:200px 1fr;gap:24px;max-width:1440px;margin:0 auto}.vs-side{position:sticky;top:12px;align-self:start;display:flex;flex-direction:column;gap:2px}
 .vs-side a,.vs-side b{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:10px;text-decoration:none;color:inherit;font-weight:500}.vs-side b{background:rgba(27,42,122,.10);font-weight:700}
-.vs-side a:hover{background:rgba(127,127,127,.12)}.vs-chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}.vs-chips a,.vs-chips b{flex:0 0 auto;padding:6px 14px;border-radius:999px;background:rgba(127,127,127,.14);text-decoration:none;color:inherit;font-size:14px;white-space:nowrap}
-.vs-chips b{background:#1B2A7A;color:#fff}.vs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px 16px}.vs-card{text-decoration:none;color:inherit;display:block}
+.vs-side a:hover{background:rgba(127,127,127,.12)}.vs-chips{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}.vs-chips a,.vs-chips b{flex:0 0 auto;padding:6px 14px;border-radius:999px;background:rgba(127,127,127,.14);text-decoration:none;color:inherit;font-size:14px;white-space:nowrap}
+.vs-chips b{background:#1B2A7A;color:#fff}.vs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:22px 16px}.vs-card{text-decoration:none;color:inherit;display:block}
 .vs-thumb{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#111827}.vs-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .vs-noimg{display:flex;align-items:center;justify-content:center;height:100%;padding:12px;color:#fff;font-weight:600;text-align:center;background:linear-gradient(135deg,#1B2A7A,#C13CA8)}
 .vs-play{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;font-size:11px;padding:3px 7px;border-radius:6px}
@@ -77,8 +77,8 @@ VS_CSS = """.vs{display:grid;grid-template-columns:200px 1fr;gap:24px;max-width:
 .vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
 .vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
-@media (max-width:860px){.vs{grid-template-columns:1fr}.vs-side{position:static;flex-direction:row;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
-@media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
+.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+@media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
 MENU = (("watch", "Watch", "▶"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
 
