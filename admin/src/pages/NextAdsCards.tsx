@@ -86,3 +86,13 @@ export function AdsPlusCard({ can, money }: { can: boolean; money: boolean }) {
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }
+
+/** leads_next.py: after how many hours a new lead counts as waiting (leadWaiting, OFF). */
+export function LeadsNextCard({ can }: { can: boolean }) {
+  const { Card } = KIT; const r = useApi<{ waitHours: number }>('/admin/leads/next'); const [msg, setMsg] = useState<string | null>(null);
+  if (!r.data) return r.error ? <Card title="Leads waiting"><p className="note">{r.error}</p></Card> : null;
+  return <Card title="Leads waiting"><p className="muted small">A lead still new after this many hours shows as waiting to the business (1 to 72). Switches: leadCallback, leadWaiting, leadQuote, leadBoard, leadLeague, leadConsent, leadFestival, leadCostAlert, all OFF in Feature centre.</p>
+    <input type="number" min={1} max={72} aria-label="Hours" disabled={!can} defaultValue={r.data.waitHours} onBlur={async e => { const v = Number(e.target.value); if (v === r.data!.waitHours) return; const reason = await noted('Why change the waiting hours? (5 letters or more)'); if (reason === null) return;
+      try { await api('/admin/leads/next', { method: 'PUT', body: { waitHours: v, reason } }); setMsg('Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } }} />
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}

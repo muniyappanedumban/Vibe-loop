@@ -66,26 +66,70 @@ export function LeadPlusPart() {
   const [forms, setForms] = useState<{ id: string; name: string }[] | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any[]>('GET', '/lead-forms').then(x => setForms((x ?? []).map(f => ({ id: f.id, name: f.name ?? f.title ?? f.id })))).catch(() => setForms(null)); }, []);
   if (!forms?.length) return null;
-  return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'lead_title', 'Lead team and welcome')}</Text>
+  return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'lead_title', 'Lead team and welcome')}</Text><LeadsTop />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{forms.map(f => <Chip key={f.id} label={f.name} active={open === f.id} onPress={() => setOpen(open === f.id ? null : f.id)} />)}</View>
     {open ? <LeadForm key={open} fid={open} /> : null}</Card>;
 }
 
 function LeadForm({ fid }: { fid: string }) {
   const p = `/lead-forms/${enc(fid)}`; const [team, setTeam] = useState(''); const [welcome, setWelcome] = useState(''); const [off, setOff] = useState(false);
-  const [q, setQ] = useState<{ average: number | null } | null>(null); const [phone, setPhone] = useState(''); const [hits, setHits] = useState<any[] | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [q, setQ] = useState<{ average: number | null; items?: { band?: string }[] } | null>(null); const [phone, setPhone] = useState(''); const [hits, setHits] = useState<any[] | null>(null); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { call<{ team: string[]; welcome: string }>('GET', `${p}/plus`).then(x => { setTeam(x.team.join(', ')); setWelcome(x.welcome); }).catch(() => setOff(true));
     call<any>('GET', `${p}/quality`).then(setQ).catch(() => {}); }, [fid]);
-  if (off) return null;
+  if (off) return <LeadNext fid={fid} />;
   return <View style={{ gap: S.sm }}>
     <Field label={$t(K + 'team', 'Team, by @name, with commas (new leads go to each in turn)')} value={team} onChangeText={setTeam} autoCapitalize="none" />
     <Field label={$t(K + 'welcome', 'Welcome message in Hush (sent only to people who agreed)')} value={welcome} onChangeText={setWelcome} maxLength={300} multiline />
     <Btn small title={$t(K + 'save', 'Save')} onPress={() => call('PUT', `${p}/plus`, { team: team.split(',').map(x => x.trim()).filter(Boolean), welcome }).then(() => setMsg($t(K + 'saved', 'Saved.')), e => setMsg(said(e)))} />
-    {q?.average != null ? <Text style={T.small}>{$t(K + 'quality', 'Lead quality: {n} out of 100').replace('{n}', String(q.average))}</Text> : null}
+    {q?.average != null ? <Text style={T.small}>{$t(K + 'quality', 'Lead quality: {n} out of 100').replace('{n}', String(q.average))}{' · '}{['hot', 'warm', 'cold'].map(b => `${(q.items ?? []).filter(i => i.band === b).length} ${b}`).join(', ')}</Text> : null}
     <Field label={$t(K + 'find', 'Find a lead by phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
     <Btn small kind="ghost" title={$t(K + 'search', 'Search')} disabled={phone.replace(/\D/g, '').length < 10} onPress={() => call<any>('GET', `${p}/search?phone=${enc(phone)}`).then(x => setHits(x.items ?? []), e => setMsg(said(e)))} />
     {hits ? hits.length ? hits.map(h => <Text key={h.id} style={T.small}>{h.status}{h.assignee ? ` · ${h.assignee}` : ''} · {new Date(h.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</Text>) : <Text style={T.small}>{$t(K + 'none', 'No lead with that number.')}</Text> : null}
+    <LeadNext fid={fid} />
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
+  </View>;
+}
+
+/** leads_next.py parts of one form: call-back times, board, cost per lead. Each hides when its switch is OFF. */
+function LeadNext({ fid }: { fid: string }) {
+  const p = `/lead-forms/${enc(fid)}`; const [slots, setSlots] = useState<string | null>(null); const [has, setHas] = useState(false);
+  const [board, setBoard] = useState<{ step: string; count: number; items: { id: string; callback?: string }[] }[] | null>(null); const [cost, setCost] = useState<{ perLead: number; maxPaise: number; over: boolean; leads: number } | null>(null);
+  const [max, setMax] = useState(''); const [pick, setPick] = useState<string | null>(null); const [quote, setQuote] = useState<string | null>(null); const [qi, setQi] = useState({ name: '', qty: '1', price: '', gst: '0' });
+  const [cons, setCons] = useState<{ canMessage: boolean; events: { what: string; at: number }[] } | null>(null);
+  useEffect(() => { call<{ slots: string[] }>('GET', `${p}/callback`).then(x => { setHas(true); setSlots(x.slots.join(', ')); }).catch(() => setHas(false));
+    call<any>('GET', `${p}/board`).then(x => setBoard(x.columns)).catch(() => setBoard(null)); call<any>('GET', `${p}/cost-alert`).then(setCost).catch(() => setCost(null)); }, [fid]);
+  useEffect(() => { setCons(null); setQuote(null); if (pick) call<any>('GET', `${p}/responses/${enc(pick)}/consent`).then(setCons).catch(() => setCons(null)); }, [pick]);
+  const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+  return <View style={{ gap: S.sm }}>
+    {has ? <><Field label={$t(K + 'slots', 'Call-back times people can pick, with commas')} value={slots ?? ''} onChangeText={setSlots} />
+      <Btn small kind="ghost" title={$t(K + 'save', 'Save')} onPress={() => void call('PUT', `${p}/callback`, { slots: (slots ?? '').split(',').map(x => x.trim()).filter(Boolean) })} /></> : null}
+    {board ? <><Text style={T.h3}>{$t(K + 'board', 'Lead board')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {board.filter(c => c.count).map(c => <Chip key={c.step} label={`${c.step.replace('_', ' ')} ${c.count}`} active={c.items.some(i => i.id === pick)} onPress={() => setPick(c.items[0]?.id ?? null)} />)}</View>
+      {pick ? <Text style={T.small}>{$t(K + 'lead_open', 'Lead {id}').replace('{id}', pick)}{board.flatMap(c => c.items).find(i => i.id === pick)?.callback ? ` · ${$t(K + 'callback', 'call back')}: ${board.flatMap(c => c.items).find(i => i.id === pick)?.callback}` : ''}</Text> : null}</> : null}
+    {cons ? <View>{cons.events.map((e, i) => <Text key={i} style={T.small}>{when(e.at)} · {e.what}</Text>)}<Text style={T.small}>{cons.canMessage ? $t(K + 'may_msg', 'You may message them.') : $t(K + 'no_msg', 'They did not agree to messages.')}</Text></View> : null}
+    {pick ? <><Text style={T.small}>{$t(K + 'quote', 'Make a quote for this lead')}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 2 }}><Field label={$t(K + 'q_item', 'Item')} value={qi.name} onChangeText={v => setQi({ ...qi, name: v })} /></View>
+        <View style={{ flex: 1 }}><Field label={$t(K + 'q_qty', 'Qty')} keyboardType="number-pad" value={qi.qty} onChangeText={v => setQi({ ...qi, qty: v })} /></View>
+        <View style={{ flex: 1 }}><Field label={$t(K + 'q_price', 'Price ₹')} keyboardType="decimal-pad" value={qi.price} onChangeText={v => setQi({ ...qi, price: v })} /></View>
+        <View style={{ flex: 1 }}><Field label="GST %" keyboardType="decimal-pad" value={qi.gst} onChangeText={v => setQi({ ...qi, gst: v })} /></View></View>
+      <Btn small kind="ghost" title={$t(K + 'q_make', 'Make quote')} disabled={!qi.name.trim() || !(Number(qi.price) >= 0) || !(Number(qi.qty) >= 1)} onPress={() => call<any>('POST', `${p}/responses/${enc(pick)}/quote`, { items: [{ name: qi.name.trim(), qty: Number(qi.qty), price: Math.round(Number(qi.price) * 100) }], gstPct: Number(qi.gst) || 0 }).then(x => setQuote(x.text), e => setQuote(said(e)))} />
+      {quote ? <Text selectable style={T.small}>{quote}</Text> : null}</> : null}
+    {cost ? <><Text style={[T.small, cost.over ? { fontWeight: '700' } : null]}>{$t(K + 'cpl', 'Cost per lead: {n}').replace('{n}', rs(cost.perLead))}{cost.over ? ' · ' + $t(K + 'cpl_over', 'above your limit') : ''}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'cpl_max', 'Most per lead, rupees')} keyboardType="decimal-pad" value={max} onChangeText={setMax} /></View>
+        <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!max} onPress={() => call<any>('PUT', `${p}/cost-alert`, { maxPaise: Math.round(Number(max) * 100) }).then(x => { setCost(x); setMax(''); }, () => {})} /></View></> : null}
+  </View>;
+}
+
+/** Above the forms: leads waiting too long (with a first reply to copy), the team's league, festival words. Each hides when OFF. */
+function LeadsTop() {
+  const [w, setW] = useState<{ hours: number; items: { id: string; waitingHours: number }[]; draft: string } | null>(null); const [lg, setLg] = useState<{ member: string; won: number }[] | null>(null); const [fest, setFest] = useState<{ id: string; name: string; purpose: string; thanks: string }[] | null>(null); const [f, setF] = useState<string | null>(null);
+  useEffect(() => { call<any>('GET', '/business/leads/waiting').then(setW).catch(() => setW(null)); call<any>('GET', '/business/leads/league').then(x => setLg(x.items)).catch(() => setLg(null)); call<any>('GET', '/lead-templates/festival').then(x => setFest(x.items)).catch(() => setFest(null)); }, []);
+  const one = fest?.find(x => x.id === f);
+  return <View style={{ gap: S.sm }}>
+    {w?.items.length ? <><Text style={T.body}>{$t(K + 'waiting', '{n} leads waiting more than {h} hours').replace('{n}', String(w.items.length)).replace('{h}', String(w.hours))}</Text><Text selectable style={T.small}>{w.draft}</Text></> : null}
+    {lg?.length ? <Text style={T.small}>{$t(K + 'league', 'Won this week')}: {lg.map(x => `@${x.member} ${x.won}`).join(' · ')}</Text> : null}
+    {fest ? <><Text style={T.small}>{$t(K + 'festival_words', 'Festival form words')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{fest.map(x => <Chip key={x.id} label={x.name} active={f === x.id} onPress={() => setF(f === x.id ? null : x.id)} />)}</View>
+      {one ? <Text selectable style={T.small}>{one.purpose}{'\n'}{one.thanks}</Text> : null}</> : null}
   </View>;
 }
 
