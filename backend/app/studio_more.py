@@ -17,6 +17,9 @@ from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 
 router = APIRouter(tags=["studio-more"])
+from .studio_looks import SWITCH, NS, colour_vf, look_file, change_photo, photos_pdf, router as _looks      # noqa: F401  the earlier studio_more (looks, colour); kept, not duplicated
+router.include_router(_looks)
+__all__ = ["router", "SWITCH", "NS", "colour_vf", "look_file", "change_photo", "photos_pdf"]
 for _k in ("studioExtras", "oldPhotoFix", "photoBlur", "colourCollage", "brandKit", "postTemplate"):
     _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "vibeloop3", "normal", [])
 

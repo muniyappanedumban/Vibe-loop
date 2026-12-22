@@ -15,7 +15,7 @@ import { mediaUri } from '../components/AudioPlayer';
 import { StudioPlayer } from '../components/StudioPlayer';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { useSkyline } from '../theme/skylineHooks';
-import { COLOURS, Colours, FINISH, isBar, isChart, StudioBars, StudioChart, StudioSafe, StudioAngles, StudioFinish, StudioFollow, StudioMoves, type Finish } from '../components/StudioExtras';
+import { Colours, FINISH, isBar, isChart, StudioBars, StudioChart, StudioSafe, StudioAngles, StudioFinish, StudioFollow, StudioMoves, type Finish } from '../components/StudioExtras';
 import { StudioSmart, useParts, useSeen, type Seen } from '../components/StudioSmart';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';

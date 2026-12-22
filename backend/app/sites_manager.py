@@ -16,7 +16,7 @@ reaches another company's service. Every part has its own switch, OFF; the admin
 import json, re, secrets, time
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -201,8 +201,8 @@ def forms(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def form_html(db: Session, s: dict) -> str:
     o = db.get(M.User, s["owner"])
     if s["kind"] not in ("business", "portfolio", "resume") or not o or not SI.may(db, o, "sitesForms"): return ""
-    return (f'<form class="b sf" method="post" onsubmit="event.preventDefault();var f=new FormData(this);fetch(location.pathname.replace(/\\/$/,\'\')+\'/form\','
-            f'{{method:\'POST\',headers:{{\'Content-Type\':\'application/json\'}},body:JSON.stringify(Object.fromEntries(f))}}).then(function(r){{this.innerHTML=r.ok?\'<p>Sent. Thank you.</p>\':\'<p>Not sent. Try again later.</p>\'}}.bind(this))">'
+    return ('<form class="b sf" method="post" onsubmit="event.preventDefault();var f=new FormData(this);fetch(location.pathname.replace(/\\/$/,\'\')+\'/form\','
+            '{method:\'POST\',headers:{\'Content-Type\':\'application/json\'},body:JSON.stringify(Object.fromEntries(f))}).then(function(r){this.innerHTML=r.ok?\'<p>Sent. Thank you.</p>\':\'<p>Not sent. Try again later.</p>\'}.bind(this))">'
             '<h2>Write to us</h2><input name="name" required maxlength="80" placeholder="Your name" aria-label="Your name">'
             '<input name="contact" required maxlength="120" placeholder="Phone or e-mail" aria-label="Phone or e-mail">'
             '<textarea name="message" maxlength="1000" placeholder="Message" aria-label="Message"></textarea><button>Send</button></form>'

@@ -1,3 +1,4 @@
+import pathlib
 """vl5 money modules, every route (vl10 relay 22 Dec, "0 missing"): with its switches ON no route breaks (never a 500) on an empty or
 unknown input; with them OFF a person's route is closed. Covers money_next (44 ideas), pay_direct, biz_money, lead_price, affiliate_payout."""
 import re
@@ -7,7 +8,7 @@ from app.config_resolver import BASE
 import app.main  # noqa: F401  every router registered
 
 MODS = (money_next, pay_direct, biz_money, lead_price, affiliate_payout)
-KEYS = [k for k, v in BASE["features"].items() if v is False and any(k in open(m.__file__).read() for m in MODS)] + ["creatorAffiliate", "shop"]
+KEYS = [k for k, v in BASE["features"].items() if v is False and any(k in pathlib.Path(m.__file__).read_text() for m in MODS)] + ["creatorAffiliate", "shop"]
 ROUTES = sorted({(m, r.path) for x in MODS for r in x.router.routes for m in getattr(r, "methods", ()) if m in ("GET", "POST", "PUT", "DELETE")})
 
 

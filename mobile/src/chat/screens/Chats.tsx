@@ -87,7 +87,7 @@ import { mentionAbove } from '../../lib/mentionJump';
 import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { TheirSnapScore } from '../SnapScore';
 import { FarRow, RowPlace } from '../FarRow';
-import { useOutbox } from '../../lib/outbox';
+import { retry as retrySend, useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
 import { sizeLabel } from '../../lib/uploadLoop';
 import { useSession } from '../../lib/api';
@@ -132,7 +132,6 @@ import { suggest as hinglish, apply as applyHinglish } from '../../lib/hinglish'
 import { suggest as tanglish } from '../../lib/tanglish';
 import { suggest as indic, SCRIPTS, type Script } from '../../lib/indicTyping';
 import * as Location from 'expo-location';
-import { Share } from 'react-native';
 import { chatLink, popOut } from '../../components/WebExtras';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
@@ -533,7 +532,8 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (mode === 'viewonce' && once === 'sealed') await sendText(txt.trim(), { replyTo: reply?.id, viewOnce: true });
     else if (mode === 'viewonce') await chat.send(id, { text: txt.trim(), replyTo: reply?.id, viewOnce: true, ...(peek === 'three' ? { viewLimit: 3 } : peek === 'hour' ? { viewForSec: 3600 } : {}) } as any);
     else if (priv && privOn) { const mine = txt.trim(); if (sealed) await sendText(`${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', priv.group)}: “${priv.text.slice(0, 200)}”\n${mine}`); else await chat.send(id, { text: mine, privateReplyTo: priv.id } as any); setPriv(null); }   // encrypted: their words go inside the message, our server is not told
-    else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
+    else { const said = txt.trim(), was = reply; if (mode === 'text') { setTxt(''); setReply(null); }   // owner 22 Dec: the box clears at once; a failed send puts the words back
+      try { await sendText(said, { replyTo: was?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined }); } catch (e) { if (mode === 'text') { setTxt(t => t || said); setReply(r => r ?? was); } throw e; } }
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? $t('app.chat.screens.Chats.scheduled_for_1_hour_from_now', 'Scheduled for 1 hour from now') : $t('app.chat.screens.Chats.sent_as_view_once', 'Sent as view-once')); setMode('text'); }
   };
   /** L1284: answer one message with a selfie from the front camera: a photo reply the app shows round. */
@@ -1014,7 +1014,8 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
   const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble face={peer} dim="rgba(255,255,255,.62)" read="#5CE1E6" /></Fx> : null;
   const markTone = v2 && me ? '#FFFFFF' : undefined;   // inside the bubble, beside the time
   const starPin = <>{msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={markTone ?? CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={markTone ?? CC.teal} /> : null}</>;
-  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}>{starPin}<Text style={{ fontSize: vfs(10), color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
+  // owner 22 Dec: a failed send says so and is tapped to try again; the outbox resends under the same id, so never a second copy
+  const inMeta = v2 ? <View onTouchEnd={msg.pending && msg.failed ? () => retrySend(msg.id) : undefined} accessibilityRole={msg.pending && msg.failed ? 'button' : undefined} style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}>{starPin}<Text style={{ fontSize: vfs(10), color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? (msg.failed ? $t('app.chat.screens.Chats.not_sent_retry', 'Not sent · Tap to try again') : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{me && msg.pending && !msg.failed ? <ChatIcon name="clock" size={12} color="rgba(255,255,255,.62)" /> : tick}</View> : null;
   const gr = msg.ref as any; const quoted = msg.replyTo ?? (gr?.type === 'groupReply' ? { text: `${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', gr.group ?? '')}: “${gr.text ?? ''}”` } : null);      // replyPrivately: their words from the group
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
@@ -1040,7 +1041,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {v2 ? null : starPin}{(msg as any).kept ? <Text style={{ fontSize: vfs(10), fontWeight: '700', color: CC.teal }}>{$t("app.chat.screens.Chats.kept", "Kept")}</Text> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
         {msg.unverified ? <Text style={[ct.small, { fontSize: vfs(10), color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
         {msg.keyState ? <Text style={[ct.small, { fontSize: vfs(10), color: msg.keyState === 'changed' ? CC.coral : CC.inkSoft }]}>{keyStateNote(name || 'this person', msg.keyState)}</Text> : null}
-        {v2 ? null : (() => { const t = <Text style={[ct.small, { fontSize: vfs(10) }, skyC && { color: skyC.inkSoft }]}>{msg.pending ? (msg.failed && msg.kind === 'file' && !waitReq ? msg.failed : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited && !v2 ? <Text style={[ct.small, { fontSize: vfs(10) }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: vfs(10) }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status && !v2 ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={false} face={peer} dim={CC.inkSoft} read={'#2B8CFF'} /></Fx> : null}
+        {v2 ? null : (() => { const t = <Text style={[ct.small, { fontSize: vfs(10) }, skyC && { color: skyC.inkSoft }]}>{msg.pending ? (msg.failed && !waitReq ? (msg.kind === 'file' ? msg.failed : $t('app.chat.screens.Chats.not_sent_retry', 'Not sent · Tap to try again')) : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = msg.pending && msg.failed && !waitReq ? <Pressable onPress={() => retrySend(msg.id)} accessibilityRole="button" accessibilityLabel={$t('app.chat.screens.Chats.not_sent_retry', 'Not sent · Tap to try again')}>{t}</Pressable> : ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited && !v2 ? <Text style={[ct.small, { fontSize: vfs(10) }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: vfs(10) }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status && !v2 ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={false} face={peer} dim={CC.inkSoft} read={'#2B8CFF'} /></Fx> : null}
       </View>
     </View>
   );
