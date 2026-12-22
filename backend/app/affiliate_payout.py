@@ -55,6 +55,9 @@ def settle(db: Session, now: int | None = None) -> dict:
     from .creator_affiliate import cfg as aff_cfg
     from .models_recon import Refund as RF
     from .models_shop import ShopItem as SI, ShopOrder as SO, ShopOrderLine as SL, ShopOrderPart as SP, ShopProblem as PB
+    from .shop_opening import sending
+    try: extra = max(0, int(sending(db).get("creatorDays") or 0))      # admin "When money is sent": creators' days after delivery, on top of the return window
+    except Exception: extra = 0
     now = now or M.now_ms(); a, c = aff_cfg(db), cfg(db); win = int(a["windowDays"]) * DAY; out = {"credited": 0, "reversed": 0, "waiting": 0}
     links = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "aff_link"))}
     products = {v.get("product") for v in links.values()}
@@ -74,7 +77,7 @@ def settle(db: Session, now: int | None = None) -> dict:
         if refunded: continue
         item = db.get(SI, ln.product_id); days = 0 if ln.no_return else int((getattr(item, "return_days", None) if item else None) or c["returnDays"])
         open_case = db.scalar(select(PB.id).where(PB.part_id == part.id, PB.state.in_(("open", "staff"))).limit(1))
-        if part.state_at + days * DAY > now or open_case: out["waiting"] += 1; continue
+        if part.state_at + (days + extra) * DAY > now or open_case: out["waiting"] += 1; continue
         gross = int(ln.price) * int(ln.qty); net = round(gross * _pct(c, a["percent"], getattr(item, "kind_id", None)) / 100)
         if net <= 0: continue
         status = "held" if c["holdNew"] or L.held(db, link["by"]) else "available"
