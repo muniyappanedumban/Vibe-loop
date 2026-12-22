@@ -35,7 +35,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { CreatorBridge } from '../components/CreatorBridge';

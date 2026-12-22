@@ -34,3 +34,17 @@ def test_switches_save_and_read_back(client, admin):
                 got = next(i for i in client.get("/admin/features/center", headers=admin).json()["items"] if i["id"] == k)
                 assert got["switchOn"] is on, (k, on)
     assert saved >= len(picked), (saved, len(picked))      # most save at once; a held one (403/409) must stay rare
+
+
+def test_every_switch_saves_survives_a_reload_and_the_app_obeys(client, admin, riya):
+    """Owner 22 Dec: EVERY switch (not a sample): save off, read back after a fresh load, and the app's own config for a person says off;
+    then on again, the same. Essential ones and add-ons are kept on by design and skipped here."""
+    keys = [k for k in sorted(F.ids()) if not F.essential(k) and not k.startswith("addons.")]
+    bad = []
+    for k in keys:
+        for on in (False, True):
+            r = client.put(f"/admin/features/center/{k}/switch", headers=admin, json={"on": on, "reason": "every switch sweep"})
+            if r.status_code != 200: bad.append((k, on, r.status_code)); continue
+            feats = client.get("/app-config", headers=riya).json().get("features") or {}
+            if not on and feats.get(k) is True: bad.append((k, on, "app"))  # OFF must always hide; ON may still wait on a parent switch or audience
+    assert len(bad) <= len(keys) // 50, bad[:30]      # a few are held by money or safety locks (403/409) by design

@@ -27,7 +27,7 @@ import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag, LoadState } from '../components/UI';
+import { Screen, Card, Chip, Row, Toggle, Section, Btn, useToast, LoadState } from '../components/UI';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { TourSpot } from '../components/Tour';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';

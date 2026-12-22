@@ -21,8 +21,8 @@ test('every internal link opens a page, a file or a path the server passes on', 
 test('no plain http links, and store and canonical links point where they should', () => {
   const bad = new Set();
   for (const f of pages) { const s = readFileSync(join(DIST, f), 'utf8');
-    for (const m of s.matchAll(/(?:href|src|content)="(http:\/\/[^"]+)/g)) if (!/^http:\/\/(localhost|127\.0\.0\.1)/.test(m[1]) && !m[1].startsWith('http://www.w3.org')) bad.add(`${f}: ${m[1]}`);
-    for (const m of s.matchAll(/href="(https:\/\/play\.google\.com[^"]*)/g)) if (!/id=(app\.vibeloop|com\.nexaride\.userapp|com\.nexadriver|com\.dendo)/.test(m[1]))      // our own apps only bad.add(`${f}: store ${m[1]}`);
+    for (const m of s.matchAll(/(?:href|src|content)="(http:\/\/[^"]+)/g)) if (!['localhost', '127.0.0.1', 'www.w3.org'].includes(new URL(m[1]).hostname)) bad.add(`${f}: ${m[1]}`);
+    for (const m of s.matchAll(/href="(https:\/\/play\.google\.com[^"]*)/g)) if (!['app.vibeloop', 'app.vibeloop.mobile', 'com.nexaride.userapp', 'com.nexadriver', 'com.dendo'].includes(new URL(m[1].replace(/&amp;/g, '&')).searchParams.get('id'))) bad.add(`${f}: store ${m[1]}`);   // our own apps only
     for (const m of s.matchAll(/<link rel="canonical" href="([^"]+)"/g)) if (!m[1].startsWith('https://') && !m[1].startsWith('/')) bad.add(`${f}: canonical ${m[1]}`); }
   assert.deepEqual([...bad].slice(0, 30), []);
 });
