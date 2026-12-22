@@ -12,7 +12,7 @@ state/district/store through the shop's own SA.on. It extends what is there and 
         GET|POST /shop/stores/{sid}/group-buys {productId, need, hours, key} · POST …/{gid}/join {qty} · POST …/{gid}/leave
   15 shopCounter      the customer asks for a bill in the store's existing 1:1 chat (only the customer can start it); the store sends a bill of its own live
                       products at its own prices; the customer puts it in their cart. Nothing is paid in the chat. Hush stays ad-free
-        POST|GET /shop/stores/{sid}/counter · GET /shop/stores/{sid}/counters · POST …/counters/{cid}/bill {lines:[{productId, qty}]}
+        POST|GET /shop/stores/{sid}/counter · GET /shop/stores/{sid}/bill-counters · POST …/bill-counters/{cid}/bill {lines:[{productId, qty}]}
   31 multiStop        a Lift driver's own open trip that takes parcels sees open shop deliveries whose pick-up and drop lie on its way
                       (lift.along, the admin's multiStopM); taking one is the existing POST /shop-jobs/{jid}/take with all its checks
         GET  /lift/trips/{tid}/shop-jobs
@@ -172,7 +172,7 @@ def counter_mine(sid: str, u: M.User = Depends(current_user), db: Session = Depe
     x = _bill(db, cid) if cid else None
     return {"chat": cid if x else None, "bill": x.get("bill") if x and x.get("store") == s.id and x.get("buyer") == u.id else None}
 
-@router.get("/shop/stores/{sid}/counters")
+@router.get("/shop/stores/{sid}/bill-counters")
 def counters(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Customers who asked this store for a bill, newest first: no names here, the chat itself shows them. The owner's chats only."""
     s = B.store_of(db, u, sid, "orders"); _on(db, u, "shopCounter", s); r = db.get(M.KV, (IDX, s.id)); out = []
@@ -184,7 +184,7 @@ def counters(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
 class BillLine(BaseModel): productId: str = Field(max_length=40); qty: int = Field(ge=1, le=99)
 class BillIn(BaseModel): lines: list[BillLine] = Field(min_length=1, max_length=100)
 
-@router.post("/shop/stores/{sid}/counters/{cid}/bill")
+@router.post("/shop/stores/{sid}/bill-counters/{cid}/bill")
 def counter_bill(sid: str, cid: str, b: BillIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A bill of the store's own live products at its own prices. Sent in the chat by the store's owner; nothing is paid here."""
     from .routes_chat import add_message

@@ -36,7 +36,7 @@ def test_helper_trust_off_and_unknown(shop, monkeypatch):
 
 
 def test_shop_counter_chat_and_bill(shop, monkeypatch):
-    x = shop; u = f"/shop/stores/{x.sid}/counter"; v = f"/shop/stores/{x.sid}/counters"
+    x = shop; u = f"/shop/stores/{x.sid}/counter"; v = f"/shop/stores/{x.sid}/bill-counters"
     assert x.c.post(u, headers=x.buyer).status_code == 404      # OFF
     monkeypatch.setitem(BASE["features"], "shopCounter", True)
     assert ok(x.c.get(u, headers=x.buyer))["chat"] is None
