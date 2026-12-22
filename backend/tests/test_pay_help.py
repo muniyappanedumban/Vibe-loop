@@ -21,12 +21,3 @@ def test_help_and_bank(client, admin, riya, monkeypatch):
     assert client.put("/admin/money/pay-modes", headers=admin, json={"accountNo": "123456789012", "ifsc": "abcd0123456", "bank": "Test Bank", **R}).json()["direct"]["accountEnd"] == "9012"
     assert client.get("/me/pay/bank-transfer", headers=riya).json()["ifsc"] == "ABCD0123456"
 
-
-import pytest  # noqa: E402
-
-@pytest.fixture(autouse=True)
-def _close_open_orders():
-    """Orders are one open per kind and person: close what a test left open, so the next file starts clean."""
-    yield
-    from sqlalchemy import update
-    with SessionLocal() as db: db.execute(update(M.Order).where(M.Order.status == "created", M.Order.kind == "subscription").values(status="voided")); db.commit()

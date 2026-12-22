@@ -185,6 +185,7 @@ PROBLEM = "pay_problem"; WHAT = {"paid_not_seen": "I paid and it isn't shown", "
 
 class ProblemIn(BaseModel):
     orderId: str = Field(min_length=3, max_length=40); what: str; utr: str | None = Field(None, max_length=12); text: str = Field(min_length=5, max_length=500)
+    photos: list[str] = Field(default_factory=list, max_length=4)      # evidence: LoopVib uploads only (/media/...)
 
 def _which(db: Session, u: M.User, oid: str) -> tuple[str, int, str | None]:
     """(way, amount, store owner) of the payer's own company-UPI order or seller-UPI shop order."""
@@ -194,15 +195,21 @@ def _which(db: Session, u: M.User, oid: str) -> tuple[str, int, str | None]:
     so = db.get(O, oid)
     if so and so.buyer_id == u.id and so.pay_way == "seller_upi":
         p = db.scalars(select(P).where(P.order_id == so.id)).first(); st = db.get(S, p.store_id) if p else None; return "seller", so.total or 0, st.owner_id if st else None
+    if o and o.user_id == u.id and _feat(db, u, "payHelpDesk"): return "gateway", o.amount, None      # payment help centre: any own payment
     raise HTTPException(404, "Payment not found")
+
+def _feat(db: Session, u: M.User, k: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, k) is True
 
 @router.post("/me/pay-problems")
 def tell_problem(b: ProblemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.what not in WHAT: raise HTTPException(422, "Choose what went wrong")
     if b.utr and not UTR.match(b.utr): raise HTTPException(422, "A UTR is 12 digits")
+    if any(not re.fullmatch(r"/media/[\w./-]{1,180}", x) for x in b.photos): raise HTTPException(422, "Upload the pictures in LoopVib first")
     way, amount, owner = _which(db, u, b.orderId); r = kv_lock(db, PROBLEM, b.orderId, {})
     if (r.value or {}).get("state") == "open": raise HTTPException(409, {"code": "open", "message": "You told us already; we are looking at it"})
-    r.value = {"uid": u.id, "way": way, "amount": amount, "what": b.what, "utr": b.utr, "text": b.text.strip(), "state": "open", "at": M.now_ms(), "store": owner}
+    r.value = {"uid": u.id, "way": way, "amount": amount, "what": b.what, "utr": b.utr, "text": b.text.strip(), "state": "open", "at": M.now_ms(), "store": owner, "photos": b.photos, "log": [{"what": "opened", "by": u.handle, "at": M.now_ms()}]}
     if owner: db.add(M.Notice(user_id=owner, kind="payment", title="A buyer says there is a problem with a UPI payment", body=WHAT[b.what], route="ShopStoreOrders"))
     audit(db, u.handle, "pay.problem", f"{b.orderId} {b.what}"); db.commit(); return {"ok": True, "state": "open"}
 
@@ -218,6 +225,27 @@ def answer_problem(oid: str, b: AnswerIn, a: M.User = Depends(perm("finance")), 
     if b.state not in ("solved", "turned_down"): raise HTTPException(422, "solved or turned_down")
     r = kv_lock(db, PROBLEM, oid, {}); v = dict(r.value or {})
     if v.get("state") != "open": raise HTTPException(404 if not v else 409, "Not open")
-    v.update(state=b.state, by=a.handle, note=b.note, done=M.now_ms()); r.value = v
+    v.update(state=b.state, by=a.handle, note=b.note, done=M.now_ms(), log=[*(v.get("log") or []), {"what": b.state, "by": a.handle, "note": b.note[:300], "at": M.now_ms()}]); r.value = v
     db.add(M.Notice(user_id=v["uid"], kind="payment", title="About your UPI payment", body=b.note[:300], route="MyReceipts"))
     audit(db, a.handle, "pay.problem_answer", f"{oid} {b.state}: {b.note}"[:300]); db.commit(); return {"ok": True, "state": b.state}
+
+
+class TakeIn(BaseModel): to: str | None = Field(None, max_length=40); escalate: bool = False; note: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/money/pay-problems/{oid}/take")
+def take_problem(oid: str, b: TakeIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """Who works the case, and escalation to a senior (payment help centre ticket flow). Nothing here moves money."""
+    r = kv_lock(db, PROBLEM, oid, {}); v = dict(r.value or {})
+    if v.get("state") != "open": raise HTTPException(404 if not v else 409, "Not open")
+    v["owner"] = b.to or a.handle
+    if b.escalate: v["escalated"] = True
+    v["log"] = [*(v.get("log") or []), {"what": "escalated" if b.escalate else "assigned", "to": v["owner"], "by": a.handle, "note": b.note, "at": M.now_ms()}]; r.value = v
+    audit(db, a.handle, "pay.problem_take", f"{oid} -> {v['owner']}{' escalated' if b.escalate else ''}"); db.commit(); return {"ok": True, "owner": v["owner"], "escalated": bool(v.get("escalated"))}
+
+@router.get("/me/pay-problems")
+def my_problems(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only your own tickets, with the answers (never staff notes about others). Closed while every way to open one is off."""
+    if not any(_feat(db, u, k) for k in ("payHelpDesk", "payDirectUpi", "paySellerUpi")): raise HTTPException(404, "Not found")
+    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == PROBLEM).limit(5000)) if (r.value or {}).get("uid") == u.id]
+    return {"items": sorted(({"orderId": r.key, "what": WHAT.get(r.value.get("what"), ""), "state": r.value.get("state"), "answer": r.value.get("note") if r.value.get("state") != "open" else None,
+                              "at": r.value.get("at"), "steps": [{"what": x["what"], "at": x["at"]} for x in r.value.get("log") or []]} for r in rows), key=lambda x: -(x["at"] or 0))[:100]}

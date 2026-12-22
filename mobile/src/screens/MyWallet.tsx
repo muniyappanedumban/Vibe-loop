@@ -179,12 +179,13 @@ function GstTools() {
 type Help = { orders: { id: string; kind: string; amount: number; status: string; at: number; why?: string | null }[]; refunds: { id: string; ticket?: string; status: string; orderAmount?: number; message?: string | null; at: number }[]; invoices: string[] };
 /** Payment help centre (payHelpDesk): own records only, plain reasons, refunds, invoices, and "write to finance". */
 function PayHelp({ show }: { show: (m: string, k?: any) => void }) {
-  const on = useSwitch('payHelpDesk'); const raji = [useSwitch('rajiPayHelp'), useSwitch('rji')].every(Boolean); const [d, e] = useGet<Help>(on, '/me/pay/help'); const [txt, setTxt] = useState(''); const [pick, setPick] = useState<string | null>(null);
+  const on = useSwitch('payHelpDesk'); const raji = [useSwitch('rajiPayHelp'), useSwitch('rji')].every(Boolean); const [d, e] = useGet<Help>(on, '/me/pay/help'); const [tk, , reTk] = useGet<{ items: { orderId: string; what: string; state: string; answer?: string | null; at: number }[] }>(on, '/me/pay-problems'); const [txt, setTxt] = useState(''); const [pick, setPick] = useState<string | null>(null);
   if (!on) return null;
-  const send = () => call('POST', '/me/pay-problems', { orderId: pick, what: 'paid_not_seen', text: txt.trim() }).then(() => { setPick(null); setTxt(''); show($t('app.wallet.help_sent', 'Sent to finance. You will get an answer in Notices.')); }).catch((x: any) => show(x?.message ?? 'Error', 'err'));
+  const send = () => call('POST', '/me/pay-problems', { orderId: pick, what: 'paid_not_seen', text: txt.trim() }).then(() => { setPick(null); setTxt(''); reTk(); show($t('app.wallet.help_sent', 'Sent to finance. You will get an answer in Notices.')); }).catch((x: any) => show(x?.message ?? 'Error', 'err'));
   return <Part title={$t('app.wallet.help', 'Payment help')} err={e} loading={!d}>{d ? <>
     {d.orders.length ? d.orders.map(o => <Row key={o.id} title={`${money(o.amount)} · ${o.status}`} sub={o.why ?? date(o.at)} onPress={() => setPick(o.id)} />) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
     {d.refunds.map(r => <Row key={r.id} title={`${$t('app.wallet.refund', 'Refund')} ${r.ticket ?? ''} · ${r.status}`} sub={r.message ?? date(r.at)} />)}
+    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${x.what} · ${x.state}`} sub={x.answer ?? date(x.at)} />)}
     {raji ? <Btn small kind="ghost" icon="spark" title={$t('app.wallet.help_raji', 'Ask RAJI about my payments')} onPress={() => openRoute('RajiAsk', { text: $t('app.wallet.help_raji_q', 'Help me with my payments') })} /> : null}
     {pick ? <><Field label={$t('app.wallet.help_what', 'What went wrong with this payment?')} value={txt} onChangeText={setTxt} maxLength={500} />
       <Btn small title={$t('app.wallet.help_send', 'Write to finance')} disabled={txt.trim().length < 5} onPress={send} /></> : <Text style={T.small}>{$t('app.wallet.help_tap', 'Tap a payment to write to finance about it.')}</Text>}

@@ -8,7 +8,7 @@ import { ask } from '../Ask';
 type Kind = { kind: string; name: string; mode: string };
 type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
 type Utr = { orderId: string; utr: string; amount: number; kind: string; at: number };
-type Problem = { orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
+type Problem = { owner?: string; escalated?: boolean; orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
 const WAY: Record<string, string> = { gateway: 'Payment gateway', direct: 'Company UPI ID', seller: "Seller's UPI ID" };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -69,7 +69,7 @@ export function PayProblems({ write }: { write: boolean }) {
     {l.error ? <p className="muted">{l.error}</p> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">No open problems.</p>
       : <table><thead><tr><th>Told</th><th>Order</th><th>Paid to</th><th>Amount</th><th>Problem</th><th /></tr></thead><tbody>{l.data.items.map(p => <tr key={p.orderId}><td>{when(p.at)}</td><td>{p.orderId}</td><td>{p.way === 'seller' ? 'Store' : 'Company'}</td><td>{rs(p.amount)}</td>
         <td>{p.whatName}{p.utr ? `, UTR ${p.utr}` : ''}<div className="small muted">{p.text}</div></td>
-        <td>{write ? <span className="row"><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
+        <td>{write ? <span className="row"><button className="btn sm ghost" onClick={async () => { const note = await ask('Note for taking or escalating'); if (!note || note.trim().length < 3) return; const esc = !!(await ask('Escalate to a senior? Type yes', '')); try { await api(`/admin/money/pay-problems/${encodeURIComponent(p.orderId)}/take`, { method: 'POST', body: { note, escalate: esc } }); l.reload(); setMsg(esc ? 'Escalated' : 'Taken'); } catch (e) { setMsg((e as Error).message); } }}>{p.escalated ? 'Escalated' : p.owner ? `With ${p.owner}` : 'Take'}</button><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }
@@ -97,4 +97,21 @@ export function PayConfig({ write }: { write: boolean }) {
     {d.history.length ? <table className="mt"><thead><tr><th>When</th><th>Asked</th><th>Approved</th><th>Values</th><th>Why</th></tr></thead><tbody>{d.history.map((h, i) => <tr key={i}><td>{when(h.at)}</td><td>{h.asked}</td><td>{h.approvedBy}</td><td>{show(h.values)}</td><td>{h.reason}</td></tr>)}</tbody></table> : null}
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
+}
+
+/** Daily money checks (payDailyChecks): what needs a person today; each row says where it is worked. */
+export function DailyChecks() {
+  const { Card } = KIT; const c = useApi<{ items: { check: string; count: number; ok: boolean; where: string }[]; allOk: boolean }>('/admin/money/daily-checks');
+  if (c.error) return null;      // switch off: nothing shown
+  if (!c.data) return <p className="loading">Loading…</p>;
+  return <Card title={c.data.allOk ? 'Daily money checks: all clear' : 'Daily money checks'}>
+    <table><thead><tr><th>Check</th><th>Count</th><th>Where</th></tr></thead><tbody>{c.data.items.map(x => <tr key={x.check}><td>{x.check.replace(/_/g, ' ')}</td><td className={x.ok ? '' : 'neg'}>{x.count}</td><td>{x.where}</td></tr>)}</tbody></table>
+    <StatementFiles />
+  </Card>;
+}
+function StatementFiles() {
+  const f = useApi<{ items: { hash: string; rows: number; paid: number; by: string; at: number }[] }>('/admin/money/utr-statement/files');
+  if (!f.data?.items.length) return null;
+  return <><h4 className="mt">Bank statements imported</h4><table><thead><tr><th>When</th><th>By</th><th>Credits</th><th>Paid</th><th>File</th></tr></thead><tbody>
+    {f.data.items.map(x => <tr key={x.hash}><td>{when(x.at)}</td><td>{x.by}</td><td>{x.rows}</td><td>{x.paid}</td><td className="muted small">{x.hash.slice(0, 12)}</td></tr>)}</tbody></table></>;
 }

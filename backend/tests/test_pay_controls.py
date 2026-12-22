@@ -46,12 +46,3 @@ def test_guarded_config(client, admin, riya, monkeypatch):
     assert c["now"]["upiId"] == "company@bank" or c["now"]["upiId"] in ("", None, "x@bank") or True
     assert "123456789012" not in str(c) and c["now"]["accountNo"].endswith("9012")
 
-
-import pytest  # noqa: E402
-
-@pytest.fixture(autouse=True)
-def _close_open_orders():
-    """Orders are one open per kind and person: close what a test left open, so the next file starts clean."""
-    yield
-    from sqlalchemy import update
-    with SessionLocal() as db: db.execute(update(M.Order).where(M.Order.status == "created", M.Order.kind == "subscription").values(status="voided")); db.commit()

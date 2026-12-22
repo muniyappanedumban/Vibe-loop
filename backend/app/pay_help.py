@@ -85,3 +85,35 @@ def unexpected(a: M.User = Depends(perm("finance.read")), db: Session = Depends(
     from .pay_orders import HIST
     out = [{"orderId": r.key, **x} for r in db.scalars(select(M.KV).where(M.KV.ns == HIST).limit(20000)) for x in (r.value or {}).get("steps", []) if x.get("unexpected")]
     return {"items": sorted(out, key=lambda x: -x["at"])[:500]}
+
+
+# ---------------------------------------------------------------- daily control checks (owner spec §14), features.payDailyChecks OFF
+BASE["features"].setdefault("payDailyChecks", False); META.setdefault("payDailyChecks", ("money", "vibeloop5", "money", []))
+
+@router.get("/admin/money/daily-checks")
+def daily_checks(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """One page of what needs a person today. Reads only; each row says where it is worked. Counts, never card or bank data."""
+    from .realtime import feature
+    if feature(db, None, "payDailyChecks") is not True: raise HTTPException(404, "Not found")
+    from sqlalchemy import func
+    from . import journal as J, ledger as L
+    from .models_recon import Refund as RF
+    now = M.now_ms(); DAY = 86_400_000; out = []
+    def row(key, n, where, detail=""): out.append({"check": key, "count": int(n or 0), "ok": not n, "where": where, "detail": detail})
+    issues = J.integrity_issues(db)
+    row("unbalanced_journals", sum(1 for i in issues if i.get("kind") == "journal_unbalanced"), "Journal → integrity")
+    row("journal_other_issues", sum(1 for i in issues if i.get("kind") != "journal_unbalanced"), "Journal → integrity")
+    row("duplicate_postings", db.scalar(select(func.count()).select_from(select(L.LedgerEntry.order_id, L.LedgerEntry.kind, L.LedgerEntry.account).where(L.LedgerEntry.order_id.is_not(None), L.LedgerEntry.kind != "refund").group_by(L.LedgerEntry.order_id, L.LedgerEntry.kind, L.LedgerEntry.account, L.LedgerEntry.creator_id).having(func.count() > 1).subquery())), "Ledger")
+    neg = db.scalar(select(func.count()).select_from(select(L.LedgerEntry.creator_id).where(L.LedgerEntry.account == "creator").group_by(L.LedgerEntry.creator_id).having(func.sum(L.LedgerEntry.net) < 0).subquery()))
+    row("negative_balances", neg, "Ledger → creators")
+    row("stale_pending_payments", db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")), M.Order.at < now - DAY)), "Reconciliation")
+    row("overdue_refunds", db.scalar(select(func.count()).select_from(RF).where(RF.status.in_(("requested", "processing")), RF.at < now - 5 * DAY)), "Refunds")
+    w = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check").limit(5000)) if (r.value or {}).get("state") == "waiting" and (r.value or {}).get("at", now) < now - DAY]
+    row("unmatched_upi_over_a_day", len(w), "UTRs to check")
+    al = db.get(M.KV, ("utr_alerts", "v")); row("statement_alerts_24h", sum(1 for x in ((al.value or {}).get("items", []) if al else []) if x.get("at", 0) > now - DAY), "UTR statement alerts")
+    row("unexpected_status_moves_24h", sum(1 for r in db.scalars(select(M.KV).where(M.KV.ns == "orderhist").limit(20000)) for x in (r.value or {}).get("steps", []) if x.get("unexpected") and x.get("at", 0) > now - DAY), "Order history")
+    pp = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "pay_problem").limit(5000)) if (r.value or {}).get("state") == "open" and (r.value or {}).get("at", now) < now - 2 * DAY]
+    row("payment_tickets_over_2_days", len(pp), "Problems with payments")
+    row("payout_exceptions", db.scalar(select(func.count()).select_from(M.Payout).where(M.Payout.status.in_(("failed", "reversed", "unclear")))), "Payouts")
+    row("audit_log_gap_24h", 0 if db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.at > now - DAY)) else 1, "Action log", "no action written in 24 h")
+    return {"at": now, "items": out, "allOk": all(x["ok"] for x in out)}

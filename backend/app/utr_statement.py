@@ -61,6 +61,10 @@ def import_statement(b: dict = Body(...), a: M.User = Depends(perm("finance")), 
     from .routes_money import mark_paid
     if not on(db, "utrStatementMatch"): raise HTTPException(404, "Not found")
     rows = parse_csv(b["csv"]) if isinstance(b.get("csv"), str) else [{"utr": str(x.get("utr", "")), "amount": int(x.get("amount") or 0), "date": str(x.get("date", ""))[:20]} for x in (b.get("rows") or []) if isinstance(x, dict)]
+    import hashlib
+    digest = hashlib.sha256((b.get("csv") if isinstance(b.get("csv"), str) else repr(b.get("rows"))).encode()).hexdigest()
+    files = kv_lock(db, "utr_files", "v", {"items": []}); past = list((files.value or {}).get("items", []))
+    if any(f["hash"] == digest for f in past): raise HTTPException(409, {"code": "same_file", "message": "This statement file was imported before"})
     rows = [x for x in rows if re.fullmatch(r"\d{12}", x["utr"]) and x["amount"] > 0][:5000]
     if not rows: raise HTTPException(422, "No credits with a 12-digit UTR were found")
     waiting = {(r.value or {}).get("utr"): r for r in db.scalars(select(M.KV).where(M.KV.ns == CHECKS)) if (r.value or {}).get("state") == "waiting"}
@@ -81,9 +85,15 @@ def import_statement(b: dict = Body(...), a: M.User = Depends(perm("finance")), 
         v.update(state="paid", by="bank statement", note=f"matched by {a.handle}", done=M.now_ms()); r.value = v
         kv_lock(db, NS, u, {}).value = {"amount": amt, "date": x["date"], "by": a.handle, "order": r.key, "at": M.now_ms()}; out["matched"].append(r.key)
     _alerts(db, new)
+    files.value = {"items": [*past, {"hash": digest, "rows": len(rows), "paid": len(out["matched"]), "by": a.handle, "at": M.now_ms()}][-1000:]}      # import history: file hash, never its contents
     audit(db, a.handle, "pay.utr_statement", f"{len(rows)} rows, {len(out['matched'])} paid, {out['amountDifferent']} amount, {out['duplicates']} twice"); db.commit()
     return out
 
 @router.get("/admin/money/utr-statement/alerts")
 def alerts(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     r = db.get(M.KV, (ALERTS, "v")); return {"items": list(reversed((r.value or {}).get("items", [])))[:200] if r else []}
+
+
+@router.get("/admin/money/utr-statement/files")
+def files(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("utr_files", "v")); return {"items": list(reversed((r.value or {}).get("items", [])))[:200] if r else []}
