@@ -132,7 +132,6 @@ import { suggest as hinglish, apply as applyHinglish } from '../../lib/hinglish'
 import { suggest as tanglish } from '../../lib/tanglish';
 import { suggest as indic, SCRIPTS, type Script } from '../../lib/indicTyping';
 import * as Location from 'expo-location';
-import { Share } from 'react-native';
 import { chatLink, popOut } from '../../components/WebExtras';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';

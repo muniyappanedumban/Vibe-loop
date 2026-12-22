@@ -91,7 +91,7 @@ import { PlaceStrip } from './Travel';
 import { QuestionCard, LinkCard, LinkBar } from '../components/PostKinds';
 import { DishOnPost } from '../own/Dish';
 import { ProductTags } from '../components/ProductTags';
-import { viewStart, viewEnd, viewCompleted, flushViews, seenBefore, useSeenSkip } from '../lib/views';
+import { viewStart, viewEnd, flushViews, seenBefore, useSeenSkip } from '../lib/views';
 import { boostEnd, boostStart, dropBoosts, rememberBoosts } from '../lib/boostSeen';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
