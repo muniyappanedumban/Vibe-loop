@@ -1,11 +1,11 @@
-jest.mock('expo', () => ({ requireOptionalNativeModule: () => ({ state: () => (globalThis as any).__heat }) }));
-jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-jest.mock('../src/lib/config', () => ({ useConfig: { getState: () => ({ cfg: { features: {} } }) } }));
-import { tooHot } from '../src/lib/heat';
+// RAJI heat check (rajiHeatCheck, OFF): the rule that decides when the on-phone model rests.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { isHot } from '../src/lib/heatRule.ts';
 
-test('off: never hot', () => { (globalThis as any).__heat = { level: 6, batteryC: 60 }; expect(tooHot()).toBe(false); expect(tooHot(false)).toBe(false); });
+test('off or no reader: never hot', () => { assert.equal(isHot(false, { level: 6, batteryC: 60 }), false); assert.equal(isHot(true, null), false); });
 test('on: hot by level or battery, cool otherwise', () => {
-  (globalThis as any).__heat = { level: 3, batteryC: 30 }; expect(tooHot(true)).toBe(true);
-  (globalThis as any).__heat = { level: 0, batteryC: 46 }; expect(tooHot(true)).toBe(true);
-  (globalThis as any).__heat = { level: 1, batteryC: 38 }; expect(tooHot(true)).toBe(false);
+  assert.equal(isHot(true, { level: 3, batteryC: 30 }), true);
+  assert.equal(isHot(true, { level: 0, batteryC: 46 }), true);
+  assert.equal(isHot(true, { level: 1, batteryC: 38 }), false);
 });
