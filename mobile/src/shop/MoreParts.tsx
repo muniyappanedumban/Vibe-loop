@@ -30,6 +30,8 @@ function useRun(show: Show) {
   return { busy, run: async (f: () => Promise<unknown>, said?: string) => { if (busy) return; setBusy(true); try { await f(); if (said) show(said); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } } };
 }
 const Head = ({ t }: { t: string }) => <Text style={T.h3}>{t}</Text>;
+/** One plain line when a list has nothing yet, so no card stands empty. */
+const Nothing = ({ n }: { n: number | undefined }) => (n ? null : <Text style={T.small}>{$t(K + 'nothing_yet', 'Nothing here yet.')}</Text>);
 
 // ---------------------------------------------------------------- the store page, for a buyer
 type Story = { story: { text: string; productId?: string | null } | null }; type Badge = { level: string; why: string };
@@ -109,7 +111,7 @@ export function ShopMeMore({ show, wishes }: { show: Show; wishes: { id: string;
     {q ? <Card><Row icon="star" title={q.won ? $t(K + 'quest_won', 'This week’s quest is done') : $t(K + 'quest', 'Weekly quest: {d} of {n} stores').replace('{d}', String(q.done)).replace('{n}', String(q.need))} /><Raji t={q.raji} /></Card> : null}
     {on.sizes && sz.v && mine ? <Card style={gap}><Head t={$t(K + 'sizes', 'My sizes')} /><View style={wrap}>{sz.v.fields.map(f => <Field key={f} label={$t(K + 'size_' + f, f)} value={mine[f] ?? ''} maxLength={12} onChangeText={x => setMine({ ...mine, [f]: x })} />)}</View><Raji t={sz.v.raji} />
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => run(() => call('PUT', '/shop/me/sizes', { sizes: mine }), $t(K + 'saved', 'Saved'))} /></Card> : null}
-    {on.looks ? <Card style={gap}><Head t={$t(K + 'looks', 'My looks')} />{(lk.v?.items ?? []).map(l => <Row key={l.id} icon="layers" title={l.name} sub={`${l.items.map(i => i.name).join(', ')} · ${rupeeText(l.total)}`} right={<Chip label={$t(K + 'remove', 'Remove')} onPress={() => run(async () => { await call('DELETE', `/shop/me/looks/${enc(l.id)}`); lk.load(); })} />} />)}
+    {on.looks ? <Card style={gap}><Head t={$t(K + 'looks', 'My looks')} /><Nothing n={lk.v?.items.length} />{(lk.v?.items ?? []).map(l => <Row key={l.id} icon="layers" title={l.name} sub={`${l.items.map(i => i.name).join(', ')} · ${rupeeText(l.total)}`} right={<Chip label={$t(K + 'remove', 'Remove')} onPress={() => run(async () => { await call('DELETE', `/shop/me/looks/${enc(l.id)}`); lk.load(); })} />} />)}
       {wishes.length > 1 ? <><View style={[wrap, gap]}>{wishes.slice(0, 30).map(w => <Chip key={w.id} label={w.name} active={pick.includes(w.id)} onPress={() => setPick(pick.includes(w.id) ? pick.filter(x => x !== w.id) : [...pick, w.id].slice(0, 8))} />)}</View>
         <Field label={$t(K + 'look_name', 'Name of the look')} value={name} maxLength={40} onChangeText={setName} /><Btn small style={gap} title={$t(K + 'save_look', 'Save the look')} disabled={busy || pick.length < 2 || name.trim().length < 2} onPress={() => run(async () => { await call('POST', '/shop/me/looks', { name: name.trim(), productIds: pick }); setPick([]); setName(''); lk.load(); })} /></>
         : <Text style={T.small}>{$t(K + 'look_hint', 'Add two or more wishes to make a look.')}</Text>}</Card> : null}
@@ -166,7 +168,7 @@ export function LiftOrderMore({ order, show, reload }: { order: Order; show: Sho
 export function LiftQueue({ show }: { show: Show }) {
   const on = useSwitch('liftQueue'); const q = useGet<{ items: { id: string; name: string; waiting: number; mine: number | null }[] }>(on, '/lift/queues'); const { busy, run } = useRun(show);
   if (!on || !q.v?.items.length) return null;
-  return <Card style={{ marginBottom: S.md }}><Head t={$t(K + 'queues', 'Driver queues')} />{q.v.items.map(x => <Row key={x.id} icon="users" title={x.name} sub={x.mine ? $t(K + 'you_are', 'You are number {n}').replace('{n}', String(x.mine)) : $t(K + 'waiting', '{n} waiting').replace('{n}', String(x.waiting))}
+  return <Card style={{ marginBottom: S.md }}><Head t={$t(K + 'queues', 'Driver queues')} /><Nothing n={q.v.items.length} />{q.v.items.map(x => <Row key={x.id} icon="users" title={x.name} sub={x.mine ? $t(K + 'you_are', 'You are number {n}').replace('{n}', String(x.mine)) : $t(K + 'waiting', '{n} waiting').replace('{n}', String(x.waiting))}
     right={<Chip label={x.mine ? $t(K + 'leave', 'Leave') : $t(K + 'join', 'Join')} active={!!x.mine} onPress={() => run(async () => { await call('POST', `/lift/queues/${enc(x.id)}/${x.mine ? 'leave' : 'join'}`); q.load(); })} />} />)}{busy ? null : null}</Card>;
 }
 
@@ -194,7 +196,7 @@ export function HelperMore({ id, show }: { id: string; show: Show }) {
       <Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy} onPress={() => run(() => call('PUT', `${u}/menu`, { days: Object.fromEntries(Object.entries(m).map(([d, x]) => [d, x.split(',').map(y => y.trim()).filter(Boolean).slice(0, 6)])) }), $t(K + 'saved', 'Saved'))} /></Card> : null}
     {needs.v?.items.length ? <Card style={gap}><Head t={$t(K + 'needs', 'The cook asks for')} /><Text style={T.body}>{needs.v.items.join(', ')}</Text>
       <Btn small style={gap} title={$t(K + 'approve', 'Approve and copy the list')} disabled={busy} onPress={() => run(async () => { const r = await call<{ lines: string[] }>('POST', `${u}/needs/approve`); await Share.share({ message: r.lines.join('\n') }); needs.load(); }, $t(K + 'list_hint', 'Paste it in a store’s list to find each item'))} /></Card> : null}
-    {gifts.v ? <Card style={gap}><Head t={$t(K + 'gifts', 'Festival gifts given')} />{gifts.v.items.map((g, i) => <Row key={i} icon="gift" title={g.what} sub={g.day} />)}<Field label={$t(K + 'gift', 'What you gave')} value={gift} maxLength={80} onChangeText={setGift} /><Raji t={gifts.v.raji} />
+    {gifts.v ? <Card style={gap}><Head t={$t(K + 'gifts', 'Festival gifts given')} /><Nothing n={gifts.v.items.length} />{gifts.v.items.map((g, i) => <Row key={i} icon="gift" title={g.what} sub={g.day} />)}<Field label={$t(K + 'gift', 'What you gave')} value={gift} maxLength={80} onChangeText={setGift} /><Raji t={gifts.v.raji} />
       <Btn small style={gap} title={$t(K + 'add', 'Add')} disabled={busy || gift.trim().length < 2} onPress={() => run(async () => { await call('POST', `${u}/gifts`, { what: gift.trim(), day: today() }); setGift(''); gifts.load(); })} /></Card> : null}
   </View>;
 }
@@ -223,7 +225,7 @@ export function BookingMore({ id, store, helper, show }: { id: string; store: st
   const [tasks, setTasks] = useState(''); const [note, setNote] = useState(''); const [need, setNeed] = useState(''); const { busy, run } = useRun(show);
   if (!on.check && !on.log && !on.needs) return null;
   return <View>
-    {ck.v ? <Card style={gap}><Head t={$t(K + 'checklist', 'Checklist')} />{ck.v.items.map((x, i) => <Row key={i} icon={x.done ? 'check' : 'plus'} title={x.text} onPress={helper ? () => run(async () => { await call('POST', `${u}/checklist/${i}`); ck.load(); }) : undefined} />)}<Raji t={ck.v.raji} />
+    {ck.v ? <Card style={gap}><Head t={$t(K + 'checklist', 'Checklist')} /><Nothing n={ck.v.items.length} />{ck.v.items.map((x, i) => <Row key={i} icon={x.done ? 'check' : 'plus'} title={x.text} onPress={helper ? () => run(async () => { await call('POST', `${u}/checklist/${i}`); ck.load(); }) : undefined} />)}<Raji t={ck.v.raji} />
       {!helper ? <><Field label={$t(K + 'tasks', 'Tasks, one a line')} value={tasks} multiline maxLength={1200} onChangeText={setTasks} /><Btn small style={gap} title={$t(K + 'save', 'Save')} disabled={busy || !tasks.trim()} onPress={() => run(async () => { await call('PUT', `${u}/checklist`, { items: tasks.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 20) }); setTasks(''); ck.load(); })} /></> : null}</Card> : null}
     {lg.v ? <Card style={gap}><Head t={$t(K + 'care_log', 'Visit diary')} />{lg.v.items.slice(-10).map((x, i) => <Row key={i} icon="book" title={x.text} sub={dateTime(x.at)} />)}<Raji t={lg.v.raji} />
       {helper ? <><Field label={$t(K + 'log_note', 'How was today?')} value={note} multiline maxLength={400} onChangeText={setNote} /><Btn small style={gap} title={$t(K + 'add', 'Add')} disabled={busy || note.trim().length < 2} onPress={() => run(async () => { await call('POST', `${u}/diary/new`, { text: note.trim() }); setNote(''); lg.load(); })} /></> : null}</Card> : null}
