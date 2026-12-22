@@ -110,7 +110,7 @@ def coach(h: dict[str, int]) -> dict:
     goal = min(7, h[low] + 2)
     return {"tip": f"Try {low} on {goal} days next week, at the same time as {best}, which you already do well." if best != low else f"Try {low} on {goal} days next week.", "focus": low, "goal": goal}
 
-@router.post("/rji/life/coach")
+@router.post("/rji/life/coach", dependencies=[Depends(lambda u=Depends(current_user), db=Depends(get_db): _on(db, u, "rajiCoach"))])
 def habit_coach(b: HabitsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiCoach"); return {**coach(b.habits), "kept": False}
 
@@ -133,7 +133,7 @@ def _role(v: dict, owner: str, uid: str) -> str | None:
 class MemberIn(BaseModel): uid: str = Field(min_length=3, max_length=40); role: str = Field(pattern="^(add|view)$")
 class FamIn(BaseModel): members: list[MemberIn] = Field(max_length=MAX_FAM)
 
-@router.put("/rji/family")
+@router.put("/rji/family", dependencies=[Depends(lambda u=Depends(current_user), db=Depends(get_db): _on(db, u, "rajiFamily"))])
 def fam_set(b: FamIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiFamily")
     from .kvutil import kv_lock

@@ -66,7 +66,13 @@ def start(svc: str, u: M.User = Depends(current_user), db: Session = Depends(get
     return {"url": s["auth"] + "?" + urlencode(q), "say": f"Sign in on {s['name']}'s own page. LoopVib never sees your password."}
 
 
-@router.get("/rji/connect/{svc}/back")
+def _any_on(db: Session = Depends(get_db)) -> None:
+    from .config_resolver import resolve
+    f = resolve(db)["features"]
+    if f.get("rji") is not True or f.get("rajiConnectors") is not True: raise HTTPException(404, "Not available")   # off: no sign-in link is read
+
+
+@router.get("/rji/connect/{svc}/back", dependencies=[Depends(_any_on)])
 def back(svc: str, code: str = Query(min_length=4, max_length=2000), state: str = Query(min_length=10, max_length=80), db: Session = Depends(get_db)):
     st = db.get(M.KV, (STATE, state)); v = (st.value if st else None) or {}
     if not st or v.get("svc") != svc or M.now_ms() - int(v.get("at") or 0) > 600_000: raise HTTPException(400, "This sign-in link has run out. Start again in LoopVib.")
