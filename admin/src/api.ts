@@ -24,7 +24,7 @@ export type KV<T = Record<string, unknown>> = Record<string, T>;
 /** What a page shows when its data would not load. A bare "Not found" from the server means the part is switched off
  *  (switched-off parts answer exactly like a page that does not exist), so the page says that and where the switch is. */
 export const SWITCHED_OFF = 'This part is switched off on the server. Turn it on in Switch desk to use it.';
-export const loadError = (e: Error): string => /^not (found|available)$/i.test(e.message.trim()) ? SWITCHED_OFF : e.message;
+export const loadError = (e: Error | string | null | undefined): string => { const m = typeof e === 'string' ? e : String(e?.message ?? ''); return /^not (found|available)$/i.test(m.trim()) ? SWITCHED_OFF : m; };      // vl9 22 Dec: pages pass a string too (Joining fees crashed)
 export class ApiError extends Error {
   status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
