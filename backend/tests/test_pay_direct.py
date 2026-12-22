@@ -12,7 +12,7 @@ def on(monkeypatch): monkeypatch.setitem(BASE["features"], "payDirectUpi", True)
 
 def _order(ref="pd1", amount=100):
     with SessionLocal() as db:
-        u = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == "riya@vibeloop.app"))
+        u = db.get(M.User, "usr_riya")      # the seed gives riya's address to two accounts (usr_riya_chat too): pick the one the riya fixture signs in as
         return create_order(db, u, kind="subscription", ref_id=ref, creator_id=None, amount=amount, currency="INR", provider=None, description="plan")
 
 def test_off_or_unset_keeps_the_gateway(client, admin):
