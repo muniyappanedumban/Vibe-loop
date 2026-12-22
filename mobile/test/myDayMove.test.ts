@@ -24,6 +24,6 @@ test('totals add days and skip broken values', () => {
 test('steps: the iPhone says why it asks, the Ads app never asks, and a missing birth date can be added on the spot', async () => {
   const { readFileSync } = await import('node:fs'); const src = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
   assert.match(JSON.parse(src('app.json')).expo.ios.infoPlist.NSMotionUsageDescription, /My Day/);
-  assert.match(src('app.config.js'), /IS_ADS \? \['android\.permission\.ACTIVITY_RECOGNITION'\]/);
+  assert.match(src('app.config.js'), /blockedPermissions: .*'android\.permission\.ACTIVITY_RECOGNITION'/);   // 21 Dec first Play release: no app build asks for the step counter
   for (const f of ['src/components/MyDayPart.tsx', 'src/screens/MyDay.tsx']) assert.match(src(f), /p\.why === 'age'.*<BirthDateCard show=\{show\} saved=\{g\.load\}/);
 });
