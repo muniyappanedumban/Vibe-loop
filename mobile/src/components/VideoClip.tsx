@@ -179,7 +179,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
       {sound && !flick?.clean && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: vsp(10) }, ctlLeft != null && { left: ctlLeft, right: undefined }, sideTop != null && { top: ctlTop, left: 14 + 52 + 56 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
-      {sideTop != null ? <SideVolume player={player} muted={muted} onMute={toggle} most={Math.min(1, vol / 100)} bar={barOn && !flick?.clean} style={{ left: 14, top: sideTop }} />   /* owner 21 Dec: the speaker stays visible in the clean picture too; only the volume bar hides */ : (sound || localSound) && !flick?.clean ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }, ctlLeft != null && { left: ctlLeft, right: undefined }]}>
+      {sideTop != null ? <SideVolume player={player} muted={muted} onMute={toggle} most={Math.min(1, vol / 100)} bar={barOn && !flick?.clean} style={{ left: 14, top: sideTop }} />   /* owner 21 Dec: the speaker stays visible in the clean picture too; only the volume bar hides */ : (sound || localSound) ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }, ctlLeft != null && { left: ctlLeft, right: undefined }]}>
         <Ev motionKey="glow.mute_toggle" kind="pop" when={sound && !once && !seek} trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Ev></Pressable> : null}
     </View>
   );
@@ -193,3 +193,9 @@ const s = liveSheet(() => StyleSheet.create({
   clean: { backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(12), paddingVertical: vsp(6), borderRadius: 8 }, cleanT: { color: '#fff', fontWeight: '700', fontSize: vfs(17) },
   neon: { paddingHorizontal: vsp(8) }, neonT: { color: '#fff', fontWeight: '700', fontSize: vfs(22), textShadowColor: '#FF3D9A', textShadowRadius: 12 },
 }));
+
+/** The one speaker icon for every video screen (owner 22 Dec: always visible, same look, state shown at once). */
+export function SpeakerBtn({ muted, onPress, style }: { muted: boolean; onPress: () => void; style?: ViewStyle }) {
+  return <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, { position: 'relative', right: undefined, top: undefined }, style]}>
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable>;
+}
