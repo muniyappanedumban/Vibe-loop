@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { Btn, Card, Chip, Field, Header, Screen } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, Screen, LoadState } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 
 type Series = { id: string; title: string; count: number };
@@ -42,7 +42,7 @@ export function DropSeries({ route, navigation }: any) {
   return <Screen>
     <Header title={$t('app.screens.DropSeries.title', 'Series')} sub={mine ? $t('app.screens.DropSeries.sub_mine', 'Put your Drops in order. Members-only Drops show to your members only.') : undefined} />
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {list && !list.length ? <Text style={T.small}>{$t('app.screens.DropSeries.none', 'No series yet.')}</Text> : null}
+    {list && !list.length ? <LoadState empty={$t('app.screens.DropSeries.none', 'No series yet.')} /> : null}
     {(list ?? []).map(s => <Card key={s.id} style={{ marginTop: S.sm }}>
       <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{`${s.count} ${s.count === 1 ? 'post' : 'posts'}`}</Text></Pressable>
       {mine ? <Btn small kind="ghost" title={$t('app.screens.DropSeries.edit', 'Edit')} disabled={busy} onPress={() => edit(s)} style={{ marginTop: S.xs }} /> : null}

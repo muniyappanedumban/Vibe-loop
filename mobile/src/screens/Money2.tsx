@@ -17,7 +17,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section, Remark, Toggle } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section, Remark, Toggle, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import * as DocumentPicker from 'expo-document-picker';
 import { uploadMedia } from '../lib/uploads';
@@ -74,7 +74,7 @@ export function Purchases({ navigation }: any) {
       <Header title={$t("app.screens.Money2.my_purchases", "My purchases")} sub={$t("app.screens.Money2.files_you_bought_or_claimed_in_the_kiosk", "Files you bought or claimed in the Kiosk")} />
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ListLoading style={{ marginTop: 24 }} />
-        : !xs.length ? <Text style={T.small}>{$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")}</Text>
+        : !xs.length ? <LoadState empty={$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")} />
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
               {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
@@ -272,7 +272,7 @@ export function RefundRequests({ route }: any) {
       </Card> : null}
       {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !rows ? <ListLoading style={{ marginTop: 24 }} />
-        : !rows.length ? <Text style={T.small}>{$t("app.screens.Money2.no_refund_requests", "No refund requests.")}</Text>
+        : !rows.length ? <LoadState empty={$t("app.screens.Money2.no_refund_requests", "No refund requests.")} />
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
             <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}

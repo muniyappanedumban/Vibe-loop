@@ -5,7 +5,7 @@ import { vsp } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Screen, Header, Card, Row, Btn, Chip } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Chip, LoadState } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
@@ -38,7 +38,7 @@ export function GuideList({ navigation, route }: any) {
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.guides", "Guides")} />;
   return <Screen><View testID="guide-list"><Header title={$t("app.screens.CreatorGrowth.guides", "Guides")} sub={$t("app.screens.CreatorGrowth.written_by_the_vibeloop_team", "Written by the LoopVib team")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {items && !items.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")}</Text> : null}
+    {items && !items.length ? <LoadState empty={$t("app.screens.CreatorGrowth.no_guides_here_yet", "No guides here yet.")} /> : null}
     {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }

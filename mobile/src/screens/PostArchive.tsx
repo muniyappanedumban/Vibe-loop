@@ -4,7 +4,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadError, useToast, LoadState } from '../components/UI';
 import { DeletedRow } from './MoreParts'; import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -18,7 +18,7 @@ export function PostArchive({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.PostArchive.archive", "Archive")} sub={$t("app.screens.PostArchive.drops_only_you_can_see", "Drops only you can see")} />
       <DeletedRow navigation={navigation} />
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.PostArchive.nothing_archived_use_archive_in_a_drop_s", "Nothing archived. Use “Archive” in a Drop's menu to hide it without deleting.")}</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.PostArchive.nothing_archived_use_archive_in_a_drop_s", "Nothing archived. Use “Archive” in a Drop's menu to hide it without deleting.")} /> :
         rows.map(p => <Card key={p.id} style={{ marginBottom: 8 }}>
           <Text style={T.body} numberOfLines={3}>{p.text}</Text>
           <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{new Date(p.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })} · {p.kind}</Text>

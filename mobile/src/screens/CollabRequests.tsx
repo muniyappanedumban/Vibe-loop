@@ -4,7 +4,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadError, useToast, LoadState } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -17,7 +17,7 @@ export function CollabRequests({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.CollabRequests.collab_requests", "Collab requests")} sub={$t("app.screens.CollabRequests.your_name_shows_on_a_drop_only_if_you_sa", "Your name shows on a Drop only if you say yes")} />
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.CollabRequests.no_requests_right_now", "No requests right now.")}</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={$t("app.screens.CollabRequests.no_requests_right_now", "No requests right now.")} /> :
         rows.map(r => <Card key={(r.bridge ? 'b' : 'c') + r.postId} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.from.name} (@{String(r.from.handle).replace(/^@/, '')})</Text>
           <Text style={[T.small, { marginVertical: 6 }]} numberOfLines={3}>{r.text}</Text>

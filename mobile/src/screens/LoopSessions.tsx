@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
@@ -77,7 +77,7 @@ export function LoopSessions({ navigation, route }: any) {
         : form ? <NewSession module={module} side={at} o={o} busy={busy} run={run} say={show} done={(s: Session) => { setForm(false); navigation.navigate('LoopSession', { id: s.id }); }} close={() => setForm(false)} />
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
-      {!items ? <ListLoading /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
+      {!items ? <ListLoading /> : !items.length ? <LoadState empty={shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')} />
         : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}${teacher && s.host.teacherChecked ? ` · ${$t('app.teacher.checked', 'Checked by us')}` : ''}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
       {TEACH.includes(module) && o.adult ? <TeacherDoor navigation={navigation} /> : null}

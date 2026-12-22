@@ -7,7 +7,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
 import { BillingDetails } from '../components/BillingDetails';
-import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Chip, useToast, LoadState } from '../components/UI';
 import { useSwitch } from '../lib/config';
 import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { TransactionsBody } from './Transactions';
@@ -35,7 +35,7 @@ function ReceiptList({ navigation }: any) {
   useEffect(() => { load(); }, []);
   return <Screen><MoneyHead sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ListLoading style={{ marginTop: S.lg }} />
-      : !rows.length ? <Text style={T.body}>{$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")}</Text>
+      : !rows.length ? <LoadState empty={$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")} />
       : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
       <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
     {next ? <Btn kind="ghost" title={busy ? $t('app.MyReceipts.loading', 'Loading…') : $t('app.MyReceipts.older_receipts', 'Older receipts')} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
