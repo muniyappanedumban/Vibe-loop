@@ -783,7 +783,7 @@ export function Motion({ navigation }: any) {
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: vfs(13) }}>{l}</Text></Pressable>)}</ScrollView>}</View>
             {under ? null : <View style={[s.rail, { bottom: newLook ? 204 : 188, top: ins.top + 112, justifyContent: 'flex-end' }, tight && { gap: S.sm }, newLook && !tight && { gap: 22 }, vlook && !tight && vlook.rail]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
-                <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
+                <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l === 'Reel2Talk' ? $t('app.components.WatchButtons.talk', 'Send in a chat') : b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, tight && s.railBtnS, vlook && vlook.btn]}>{b.moji ? <VibeMoji id={b.moji} size={tight ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={vlook ? vlook.icon : tight ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
                   {!tight || /^\d/.test(b.n) ? <Text style={[{ color: '#fff', fontWeight: '700', fontSize: vfs(12), textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }, vlook && vlook.count, vfont ? { fontFamily: vfont } : null]}>{b.n}</Text> : null}
                 </Pressable></TourSpot>))}
