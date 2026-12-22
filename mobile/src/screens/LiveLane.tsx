@@ -9,7 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Row, IconBtn, NotReady, useToast, Field } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Row, IconBtn, NotReady, useToast, Field, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
@@ -77,7 +77,7 @@ function ScheduledLives({ navigation }: any) {
           : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}
       </View>
     </Card>)}
-    {list && !list.length ? <Text style={T.small}>{$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")}</Text> : null}
+    {list && !list.length ? <LoadState empty={$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")} /> : null}
     {toast}
   </Section>;
 }

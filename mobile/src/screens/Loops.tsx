@@ -16,7 +16,7 @@ import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
 import { skyHero, noGreen, onSpark, sparkOnHero, skyTint, skylineOn } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
 import { useStore } from '../store/useStore';
@@ -67,7 +67,7 @@ export function LoopsScreen({ navigation }: any) {
             </Card>
           );
         })}
-        {!list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")}</Text> : null}
+        {!list.length ? <LoadState empty={$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")} /> : null}
       </View>
     </Screen>
   );
@@ -334,7 +334,7 @@ export function Archive({ navigation }: any) {
           </View>
         </Card></Mo>
       ))}
-      {!arch.length ? <Text style={T.small}>{$t("app.screens.Loops.nothing_archived_yet", "Nothing archived yet.")}</Text> : null}
+      {!arch.length ? <LoadState empty={$t("app.screens.Loops.nothing_archived_yet", "Nothing archived yet.")} /> : null}
       <Section title={$t("app.screens.Loops.never_again_list", "Never-again list")}>
         {st.neverIdeas.map(i => <Row key={i} icon="close" title={i} tint={C.danger} />)}
       </Section>

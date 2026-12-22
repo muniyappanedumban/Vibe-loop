@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, Screen, Tag, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, Screen, Tag, useToast, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { rupees } from '../lib/earnTools';
 
@@ -23,7 +23,7 @@ export function VibeMarket({ navigation }: any) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>{KINDS.map(k => <Chip key={k.label} label={$t(`app.screens.VibeMarket.k_${k.key ?? 'all'}`, k.label)} active={kind === k.key} onPress={() => setKind(k.key)} />)}</View>
     <Field label={$t('app.screens.VibeMarket.search', 'Search')} value={q} maxLength={60} onChangeText={setQ} onSubmitEditing={load} returnKeyType="search" />
     {no ? <Text style={T.small}>{no}</Text> : !rows ? <Text style={T.small}>{$t('app.screens.VibeMarket.loading', 'Loading…')}</Text>
-      : !rows.length ? <Text style={T.small}>{$t('app.screens.VibeMarket.empty', 'Nothing here yet.')}</Text>
+      : !rows.length ? <LoadState empty={$t('app.screens.VibeMarket.empty', 'Nothing here yet.')} />
       : rows.map(x => <Card key={`${x.kind}:${x.id}`} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate(x.open.screen, x.open.params)}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={2}>{x.title}</Text><Tag label={$t(`app.screens.VibeMarket.k_${x.kind}`, x.kind)} /></View>
         <Text style={T.small}>{x.by.name} · {x.price ? rupees(x.price) : $t('app.screens.VibeMarket.free', 'Free')}{x.minutes ? ` · ${x.minutes} min` : ''}{x.at ? ` · ${new Date(x.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</Text></Card>)}

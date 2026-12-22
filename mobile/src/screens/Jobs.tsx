@@ -6,7 +6,7 @@ import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, LoadError, useToast, LoadState } from '../components/UI';
 import { Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -54,7 +54,7 @@ export function Jobs({ navigation }: any) {
         <Btn small kind="ghost" title="My applications" onPress={() => navigation.navigate('MyApplications')} />
         <Btn small kind="ghost" title="Interviews" onPress={() => navigation.navigate('MyMeetings')} />
       </View>
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>No open jobs match.</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"No open jobs match."} /> :
         rows.map(j => <JobRow key={j.id} j={j} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
     </Screen></View>
   );
@@ -109,7 +109,7 @@ export function MyApplications({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="My applications" />
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>You haven't applied to any jobs yet.</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} /> :
         rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
           <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN')}{a.job?.status && a.job.status !== 'open' ? ` · job ${a.job.status}` : ''}</Text>
@@ -141,7 +141,7 @@ export function MyMeetings({ navigation }: any) {
       <Header title="Interviews & meetings" />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}><Chip label="Upcoming" active={tab === 'upcoming'} onPress={() => setTab('upcoming')} /><Chip label="Past" active={tab === 'past'} onPress={() => setTab('past')} /></View>
       {pages && host ? <Btn small title={$t("app.screens.Meetings.new", "New meeting")} icon="plus" onPress={() => navigation.navigate('MeetingNew')} style={{ marginBottom: 8 }} /> : null}
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>Nothing scheduled.</Text> :
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"Nothing scheduled."} /> :
         rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>
           <Fx on={moBooked && m.myResponse === 'accepted'} kind="stamp" trigger={m.myResponse} changesOnly><Text style={T.h3}>{m.title}</Text></Fx>
           <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>

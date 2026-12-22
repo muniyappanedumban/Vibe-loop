@@ -6,7 +6,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, T, S } from '../theme/tokens';
-import { Screen, Header, Card, Field, Btn, Row, Toggle, Chip } from '../components/UI';
+import { Screen, Header, Card, Field, Btn, Row, Toggle, Chip, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
@@ -90,7 +90,7 @@ export function SpokenSearch({ navigation }: any) {
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.GlowCreator.spoken_q", "Words")} maxLength={60} />
       <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={q.trim().length < 3} onPress={go} style={{ marginVertical: S.sm }} />
       {(items ?? []).map(p => <Card key={p.id} style={{ marginBottom: S.sm }}><Text style={T.body} onPress={() => navigation.navigate('PostDetail', { id: p.id })} numberOfLines={2}>{p.text || $t("app.screens.GlowLists.a_drop", "A Drop")}</Text></Card>)}
-      {items && !items.length ? <Text style={T.small}>{$t("app.screens.GlowLists.no_drops", "Nothing here yet.")}</Text> : null}
+      {items && !items.length ? <LoadState empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} /> : null}
     </>}</Screen>;
 }
 
