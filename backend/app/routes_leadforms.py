@@ -265,8 +265,10 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
         return {"submitted": True, "duplicate": True, "thankYou": f.spec.get("thankYou")}
     LB.charge(db, f, resp)                    # pay per valid lead (idempotent; off by default)
     LB.notify(db, f, resp)                    # Glow + Hush notices and push, no answers in the text
+    from .lead_plus import on_new; on_new(db, f, resp, u)      # leadPlus (OFF): next team member, consented Hush welcome
     joined = LB.do_join(db, f, u, b.join)     # consented join, admin cap
     db.commit()
+    from .lead_plus import welcome; welcome(db, f, resp, u)      # leadPlus (OFF): consented Hush welcome, after the lead is safe
     owner = db.get(M.User, f.owner_id)
     return {"submitted": True, "id": resp.id, "thankYou": f.spec.get("thankYou"),
             "receipt": {"recipient": owner.name if owner else "", "purpose": f.purpose, "shared": sorted(ans), "keptForDays": f.retention_days,
@@ -409,6 +411,7 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                     *row(str(a.get(c, "")) for c in cols)]); n += 1
+    from .lead_plus import count_export; count_export(db, u, f.id, n, "csv")      # leadPlus (OFF): daily limit + log
     audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
 
@@ -499,6 +502,7 @@ def export_file(fid: str, fmt: Literal["xlsx", "pdf"], req: Request, u: M.User =
     from . import lead_billing as LB
     _on(db, u); f = _export_form(db, fid, u, req)
     header, rows = _export_table(db, f, u)
+    from .lead_plus import count_export; count_export(db, u, f.id, len(rows), fmt)
     data, mime = LB.export_bytes(fmt, f"{f.name} · leads", header, rows)
     audit(db, u.handle, "leadform.export", f"{f.id} {len(rows)} {fmt}"); db.commit()
     return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{f.id}.{fmt}"'})

@@ -13,7 +13,7 @@ from .crypto_store import decrypt, encrypt
 log = logging.getLogger("vibeloop.shop"); O, P, LN = S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 ON_MOVE: list = []      # f(db, order, part, from_, to): in the same transaction; from_ is "" for a new order
 PAY: dict = {}          # way -> f(db, u, order) -> what the pay page needs. Empty: every online way is closed
-PAY_WAYS = (("gift", "Gift card", "shopGifts", "Pays the whole order"), ("cash", "Cash on delivery", "shopCash", "Pay when it comes"), ("upi", "UPI", "shopUpi", None), ("cards", "Card or bank", "shopCards", None))
+PAY_WAYS = (("gift", "Gift card", "shopGifts", "Pays the whole order"), ("cash", "Cash on delivery", "shopCash", "Pay when it comes"), ("upi", "UPI", "shopUpi", None), ("cards", "Card or bank", "shopCards", None), ("seller_upi", "UPI to the store", "shopUpi", "Paid straight to the store's own UPI ID"))
 # (from, to) -> who: B buyer, S store, D driver, T the clock, A staff
 MOVES = {("placed", "accepted"): "S", ("placed", "refused"): "S", ("placed", "cancelled"): "BTA", ("accepted", "packed"): "S", ("accepted", "cancelled"): "SBA", ("packed", "picked_up"): "DS", ("packed", "delivered"): "S", ("packed", "cancelled"): "A",
          ("picked_up", "delivered"): "DSB", ("picked_up", "came_back"): "DS", ("came_back", "packed"): "S", ("came_back", "cancelled"): "SA"}
@@ -41,6 +41,10 @@ def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = (), amount: int
         if k == "gift":
             from .shop_gift import left
             if left(db, u.id) >= amount > 0: out.append({"id": k, "name": n, "note": note, "open": True, "why": None})
+            continue
+        if k == "seller_upi":      # owner 21 Dec: one store with its own UPI ID, and the admin sent shop orders to the seller's UPI (pay_direct, paySellerUpi OFF)
+            from .pay_direct import mode, seller_vpa
+            if len(stores) == 1 and mode(db, u, "shop_order") == "seller" and seller_vpa(db, stores[0]): out.append({"id": k, "name": n, "note": note, "open": True, "why": None})
             continue
         if not (cash_ok(db, u, "delivery", amount) if k == "cash" else online): continue
         ok = k == "cash" or k in PAY; out.append({"id": k, "name": n, "note": note, "open": ok, "why": None if ok else "Not open yet"})

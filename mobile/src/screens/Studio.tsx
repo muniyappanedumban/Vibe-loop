@@ -1,4 +1,5 @@
 import { vfs } from '../theme/tokens';
+import { KeywordHelp } from '../components/KeywordHelp';   // vl10 keyword help (keywordSuggest, OFF)
 import { TourSpot } from '../components/Tour';
 import { MovingChoice } from '../components/StoryMore';
 import { QuizPick } from './MoreParts'; import { quizBody } from '../lib/moreParts';
@@ -11,6 +12,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery'; import { RecentShots } from '../components/RecentShots';
 import { publishProblem } from '../lib/publishRules';
 import { mediaUri } from '../lib/mediaUri';
+import { takeDropped } from '../components/WebExtras';
 import { VoicePick, stopText } from '../components/VoiceFx';
 import { voiceOf, voiceStop, waitsForVoice } from '../lib/voiceFx';
 import { colourName } from '../lib/colourName';
@@ -62,6 +64,7 @@ import { MoodPick } from '../components/MoodPick';
 import { useMoods } from '../lib/useMoods';
 import { moodFor } from '../lib/moodList';
 import { AltTexts, useAltOn } from '../components/AltTexts';
+import { DraftTools } from '../components/ProfilePostMore';
 import { anyAlt, moved, newMedia, type Alts } from '../lib/imageAlt';
 import { EditedMedia } from '../components/EditedMedia';
 import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationPicker';
@@ -82,6 +85,7 @@ import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
+import { TalkCardButton } from '../components/VoiceBits';
 import { loadTags, saveTags } from '../lib/tagMemory';
 import { addTag, offerTags, withTags } from '../lib/tagMemoryList';
 import { captionMax } from '../lib/glowGaps';
@@ -131,6 +135,7 @@ export function NewPost({ navigation, route }: any) {
   const presetRef = React.useRef<Taken>({});   // R171: read by the clip reset below, set where the preset is read
   const clearEditOn = !!useSound()[0]?.edit;   // the stronger noise choice (CleanVideo) takes the place of the old chip
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [moodPicked, setMood] = useState<string | null>(null); const moods = useMoods(), simpleMood = useSimple(), mood = simpleMood && !moodPicked ? '' : moodFor(moods, moodPicked ?? 'Happy');
+  const linksOn = useSwitch('postLinks'); const [webLink, setWebLink] = useState('');   // owner 21 Dec (next phase): a website on the post, OFF
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members' | 'chosen'>('public'); const [chosen, setChosen] = useState<Chosen>(NOBODY); const [minTier, setMinTier] = useState<string | null>(null); /* R105: 'members' only with both levels on */ const [heldChoice, setHeldChoice] = useState(false);   // a draft said "only these people": not sent until it is chosen again
   const choose = (a: typeof audience) => { setAudience(a); setHeldChoice(false); };
@@ -146,6 +151,8 @@ export function NewPost({ navigation, route }: any) {
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
   const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const toolsOn = useConfig(c => (c.cfg.features as any).videoTools === true); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom'); const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
+  const dropOn = useFeature('webDragDrop');      // LoopVib web (vl9): files dropped on the window
+  useEffect(() => { if (dropOn && route?.params?.dropped) { const d = takeDropped(); if (d.length) tray.add(d); } }, [route?.params?.dropped]);   // eslint-disable-line react-hooks/exhaustive-deps
   const first = tray.items[0];
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
@@ -204,6 +211,12 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
   // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
   useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); const l = route?.params?.lens; if (typeof l === 'string' && l) setLens(l); navigation.setParams({ captured: undefined, lens: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
+  // 21 Dec (vibeloop8): "Use this layout" from a post (postTemplate, OFF) and the person's brand colours in the caption picker (brandKit, OFF).
+  useEffect(() => { const t = route?.params?.template; if (!t || typeof t !== 'object') return; if (typeof t.lens === 'string' && t.lens) setLens(t.lens); if (typeof t.hue === 'number') setHue(t.hue);
+    if (typeof t.caption?.color === 'string') { setCapColor(t.caption.color); setCapOn(true); } navigation.setParams({ template: undefined }); }, [route?.params?.template]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const brandOn = useFeature('brandKit'); const [brand, setBrand] = useState<string[]>([]);
+  useEffect(() => { if (brandOn) call<{ colours: string[] }>('GET', '/me/brand-kit').then(r => setBrand((r.colours ?? []).filter(c => /^#[0-9A-Fa-f]{6}$/.test(c)).slice(0, 6))).catch(() => setBrand([])); }, [brandOn]);
+  useEffect(() => { const l = route?.params?.petLook; if (typeof l === 'string' && l) { setLens(l); navigation.setParams({ petLook: undefined }); } }, [route?.params?.petLook]);   // vl10 Pets magic looks: open Make with a look chosen
   useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
@@ -367,7 +380,7 @@ export function NewPost({ navigation, route }: any) {
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, ...recipeOf(lens, power, looks), ...blinkLayers, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
         draft.discard(); show(chainOf ? 'Your frame joined the chain' : `Story live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); return;
       }
-      const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', ...(mode === 'thought' && tAspect ? { aspect: tAspect } : {}), text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
+      const body: any = { ...(linksOn && webLink.trim() ? { link: webLink.trim() } : {}), id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', ...(mode === 'thought' && tAspect ? { aspect: tAspect } : {}), text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, ...(local && mode !== 'thought' ? recipeOf(lens, power, looks) : {}), lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, ...membersBody(audience, minTier, myTiers), ...chosenBody(audience, chosen), mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), ...quizBody(pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), quizRight, quizWhy) } : undefined };
       if (trial && tryOk) body.audience = 'trial';      // shown to people who don't follow them first
       if (local?.kind === 'video' && videoType) body.videoType = videoType;
@@ -403,7 +416,7 @@ export function NewPost({ navigation, route }: any) {
     <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   // Simple: the words come right under the photo, where they are seen without scrolling.
-  const captionUp = simple && !!local && mode !== 'thought' && !quick; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /></View>;
+  const captionUp = simple && !!local && mode !== 'thought' && !quick; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /><TalkCardButton onText={t => setText(x => (x ? x + ' ' : '') + t)} onStyle={b => { setMode('thought'); setBg(b); }} /><KeywordHelp text={text} place={place || undefined} onUse={v => setText(v.slice(0, capMax))} /></View>;   // next phase #10: speak the caption (existing Talk Card, its own switches)
   return (
     <FooterHost>
       <Screen bottom={280} noTop>
@@ -478,6 +491,7 @@ export function NewPost({ navigation, route }: any) {
               </View> : null}
               {frame ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><DualPhoto labels={nowThenOn && frame !== 'corner' ? [ntA, ntB] : null} layout={frame} items={tray.items.map(x => ({ url: x.file.uri }))} lens={drawn} place={place} hue={hue} photos={darkroomOn ? tray.apiEdits() : null} h={330} /></View> : null}</View> : null}
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
+            {mode === 'post' ? <DraftTools text={text} media={tray.items.length} alts={Object.values(alts ?? {}).map(String)} show={show} /> : null}
             <MovingChoice file={first?.file} onChange={m => first && tray.replace(first.id, { ...first.file, moving: m })} />
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && audience !== 'chosen' && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice story live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
@@ -609,6 +623,7 @@ export function NewPost({ navigation, route }: any) {
             <Field placeholder={$t("app.screens.Studio.question_e_g_dosa_or_idli", "Question (e.g. Dosa or idli?)")} value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder={$t("app.screens.Studio.options_comma_separated_2_4", "Options, comma separated (2–4)")} value={pollO} onChangeText={setPollO} />
             <QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} />
+            {linksOn ? <Field label={$t("app.screens.Studio.web_link", "Website or link (optional)")} placeholder="https://" value={webLink} onChangeText={setWebLink} autoCapitalize="none" keyboardType="url" maxLength={500} /> : null}
             <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@name" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
             <ProductTagPicker value={shopTags} onChange={setShopTags} />
             <DishPicker value={dish} onChange={setDish} />
@@ -639,7 +654,7 @@ export function NewPost({ navigation, route }: any) {
             : <Btn small kind="ghost" title={$t("app.screens.Studio.pick", "Pick")} onPress={async () => { const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true }); const a = !r.canceled ? r.assets[0] : null; if (a) setCanvasAudio({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'audio/mpeg' }); }} />} />
           <Row icon="text" title={$t("app.screens.Studio.caption_layer", "Caption layer")} sub={$t("app.screens.Studio.big_styled_text_over_your_photo_or_video", "Big styled text over your photo or video")} right={<Toggle value={capOn} onChange={setCapOn} label={$t("app.screens.Studio.caption_layer", "Caption layer")} />} />
           {capOn ? <><Field placeholder={$t("app.screens.Studio.up_to_120_characters", "Up to 120 characters")} value={canvasCap} onChangeText={setCanvasCap} maxLength={120} />
-            <View style={{ flexDirection: 'row', gap: S.sm }}>{['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].map(c => <Pressable accessibilityRole="button" key={c} onPress={() => setCapColor(c)} accessibilityLabel={`${$t("app.lib.colourName.caption", "Caption colour")}: ${colourName(c)}`} accessibilityState={{ selected: capColor === c }} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
+            <View style={{ flexDirection: 'row', gap: S.sm }}>{[...brand, ...['#FFFFFF', '#2FB67C', '#FFC23D', '#FF6B4A', '#5B4CF5'].filter(c => !brand.includes(c))].map(c => <Pressable accessibilityRole="button" key={c} onPress={() => setCapColor(c)} accessibilityLabel={`${$t("app.lib.colourName.caption", "Caption colour")}: ${colourName(c)}`} accessibilityState={{ selected: capColor === c }} hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c, borderWidth: capColor === c ? 3 : 1, borderColor: capColor === c ? C.ink : C.line }} />)}</View></> : null}
         </Card> : null}
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: S.sm }]}>{$t("app.screens.Studio.who_sees_it", "WHO SEES IT")}</Text>

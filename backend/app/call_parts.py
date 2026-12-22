@@ -12,7 +12,7 @@ The phone itself says it is in another call: the server does not guess it from t
 Being told that somebody is free is being told that they are online, so it follows the same rules: friends, not hidden, not blocked."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -21,6 +21,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock, kv_put
 from .ratelimit import write_limit
+from .security import current_user
 
 PARTS = ("callRinging", "callQuickReply", "callWaiting", "callMini", "callAddPeople", "callNoAnswer")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("hush", "vibeloop2", "normal", ["calls"])
@@ -171,3 +172,60 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
         from .vault_privacy import hides
         chat_notice(db, u.id, "call", "Reminder to call back" if hides(db, u.id, other.id) else f"Call {other.name} back", "You asked to be reminded.", "CallLog", {}); sent += 1
     db.commit(); return sent
+
+
+# ---- next phase 30 (owner yes 21 Dec, vibeloop6): callBoard, OFF. A shared drawing board while a two-person call is answered.
+# Lines only (chat_markup.StrokeIn, the same pen as photo markup); kept while the call lasts and for 10 minutes after, then gone. Both sides poll ?after=.
+BOARD, BOARD_MOST, BOARD_KEEP = "call_board", 400, 10 * 60_000
+
+def _board_call(db: Session, u: M.User, cid: str) -> M.Call:
+    c = db.get(M.Call, cid[:40])
+    if not c or u.id not in (c.caller_id, c.callee_id) or not on(db, u, "callBoard"): raise HTTPException(404, "Not found")
+    return c
+
+from .chat_markup import StrokeIn as _Stroke
+
+class BoardIn(BaseModel):
+    strokes: list[_Stroke] = Field(default_factory=list, max_length=40); clear: bool = False
+
+@router.post("/calls/{cid}/board")
+def board_draw(cid: str, b: BoardIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    c = _board_call(db, u, cid)
+    if c.status != "answered": raise HTTPException(409, "The board works during an answered call")
+    row = kv_lock(db, BOARD, c.id, {"lines": []}); now = M.now_ms()
+    lines = [] if b.clear else list((row.value or {}).get("lines") or [])
+    lines += [{"at": now, "by": u.id, **s.model_dump()} for s in b.strokes]
+    row.value = {"lines": lines[-BOARD_MOST:], "cleared": now if b.clear else (row.value or {}).get("cleared", 0)}; db.commit()
+    return {"count": len(row.value["lines"]), "at": now}
+
+@router.get("/calls/{cid}/board")
+def board_read(cid: str, after: int = 0, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _board_call(db, u, cid)
+    if c.status != "answered" and M.now_ms() - int(c.ended_at or 0) > BOARD_KEEP: raise HTTPException(404, "Not found")
+    v = (db.get(M.KV, (BOARD, c.id)) or M.KV(value={})).value or {}
+    return {"lines": [x for x in v.get("lines") or [] if x["at"] > after], "cleared": v.get("cleared", 0)}
+
+
+# ---- vl6 preview idea 11 (owner yes 21 Dec via vibeloop1): callAgenda, OFF. Up to three points the caller writes; both people see them
+# while the call lasts and for 10 minutes after. Plain words only, kept in KV, gone with the board's time limit.
+AGENDA = "call_agenda"
+
+class AgendaIn(BaseModel):
+    points: list[str] = Field(default_factory=list, max_length=3)
+
+@router.put("/calls/{cid}/agenda")
+def agenda_put(cid: str, b: AgendaIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    c = db.get(M.Call, cid[:40])
+    if not c or u.id != c.caller_id or not on(db, u, "callAgenda"): raise HTTPException(404, "Not found")
+    if c.ended_at: raise HTTPException(409, "The call has ended")
+    pts = [" ".join(x.split())[:80] for x in b.points if x and x.strip()]
+    kv_put(db, AGENDA, c.id, {"points": pts}); db.commit()
+    return {"points": pts}
+
+@router.get("/calls/{cid}/agenda")
+def agenda_get(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = db.get(M.Call, cid[:40])
+    if not c or u.id not in (c.caller_id, c.callee_id) or not on(db, u, "callAgenda"): raise HTTPException(404, "Not found")
+    if c.ended_at and M.now_ms() - int(c.ended_at) > BOARD_KEEP: raise HTTPException(404, "Not found")
+    v = (db.get(M.KV, (AGENDA, c.id)) or M.KV(value={})).value or {}
+    return {"points": v.get("points") or [], "mine": u.id == c.caller_id}

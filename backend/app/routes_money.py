@@ -141,6 +141,10 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
+    from . import money_next; money_next.check_pause_day(db, u, kind); money_next.check_self(db, u, amount)   # vl5 next phase: pause days, own freeze/limit (all OFF)
+    from . import pay_direct      # owner 21 Dec: the admin may send this kind to the company's own UPI ID (payDirectUpi, OFF): no gateway then
+    if pay_direct.mode(db, u, kind) == "direct":
+        money_pauses.check_shown(db, u, kind); return pay_direct.start(db, u, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, note=note, on_created=on_created)
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)

@@ -108,6 +108,7 @@ class Cache:
     def clear(self):
         """Local entries only (tests / dev). Redis entries expire by TTL."""
         with self.lock: self.local.clear()
+        from .config_resolver import _PERSON; _PERSON.clear()     # the per-person config cache follows a full clear
 
     def ping(self) -> bool:
         if not self.url: return True

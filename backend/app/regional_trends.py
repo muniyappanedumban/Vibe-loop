@@ -20,6 +20,9 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
+from .config_resolver import BASE as _B
+from .feature_registry import META as _META
+_B["features"].setdefault("trendsLocal", False); _META.setdefault("trendsLocal", ("glow", "vibeloop7", "normal", []))   # owner SEO (e), 21 Dec: trends by district, city, language
 ANA = perm("analytics"); CONTENT = perm("content")
 MIN_VIEWERS = 3
 TAG = re.compile(r"^[\wऀ-෿]{1,40}$")
@@ -41,7 +44,7 @@ def _window(hours: int) -> tuple[int, set]:
     return since, {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, tz).strftime("%Y-%m-%d") for i in range(hours // 24 + 2) for tz in (dt.timezone.utc, ist)}
 
 
-def compute(db: Session, hours: int, state: str | None, country: str | None, limit: int = 20) -> dict:
+def compute(db: Session, hours: int, state: str | None, country: str | None, limit: int = 20, city: str | None = None, district: str | None = None, lang: str | None = None) -> dict:
     """The same answer as compute_reference, counted by the database (scale: never every view of the window in Python). Five grouped queries,
     whatever the number of views: distinct viewers overall; per post, tag and sound, distinct viewers >= MIN_VIEWERS, top `limit`.
     Only public, live, unhidden posts by authors who are neither private (private_rows, unreadable = private) nor leaving count."""
@@ -53,6 +56,9 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
     vq = select(PostView.post_id.label("pid"), PostView.viewer_id.label("vid")).join(M.User, M.User.id == PostView.viewer_id).where(PostView.day.in_(days), PostView.last_at >= since)
     if state: vq = vq.where(M.User.state.in_(codes(state)))
     if country: vq = vq.where(func.upper(func.coalesce(cast(M.User.profile, JSONB)["country"].astext, "")) == country.upper())
+    if city: vq = vq.where(func.lower(M.User.city) == city.strip().lower())
+    if district: vq = vq.where(func.lower(func.coalesce(cast(M.User.profile, JSONB)["district"].astext, "")) == district.strip().lower())
+    if lang: vq = vq.join(M.Post, M.Post.id == PostView.post_id).where(M.Post.lang == lang.lower())
     v = vq.distinct().cte("v")
     total = db.scalar(select(func.count(func.distinct(v.c.vid))))
     if not total: return {"viewers": 0, "tags": [], "sounds": [], "posts": []}
@@ -118,11 +124,19 @@ def curated(db: Session, tags: list[dict], state: str | None) -> list[dict]:
 
 @router.get("/trends/regional")
 def public_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), hours: int = Query(24, ge=1, le=168),
+                  city: str | None = Query(None, max_length=80), district: str | None = Query(None, max_length=90), lang: str | None = Query(None, pattern=r"^[a-zA-Z]{2,3}$"), scope: str | None = Query(None, pattern=r"^(city|district|lang)$"),
                   u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import section_on; section_on(db, u, "discover")      # search stays: it is its own route
     st = (state or u.state or "").upper() or None
-    r = compute(db, hours, st, None, 20)
-    out = {"state": st, "hours": hours, "tags": curated(db, r["tags"], st)[:20], "sounds": r["sounds"][:10]}
+    if scope == "city": city = city or u.city or None
+    if scope == "district": district = district or ((u.profile or {}).get("district") if isinstance(u.profile, dict) else None)
+    if scope == "lang": lang = lang or ((u.settings or {}).get("lang") if isinstance(u.settings, dict) else None)
+    local = {k: x for k, x in (("city", city), ("district", district), ("lang", lang)) if x}
+    if local:
+        from .realtime import feature
+        if feature(db, u, "trendsLocal") is not True: raise HTTPException(404, "Not found")
+    r = compute(db, hours, st, None, 20, **local)
+    out = {"state": st, "hours": hours, **local, "tags": curated(db, r["tags"], st)[:20], "sounds": r["sounds"][:10]}
     if not st: out["note"] = "Set your state in your profile for local trends"
     return out
 

@@ -345,7 +345,7 @@ class CampaignIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
-    placements: list[Literal["feed", "explore", "search", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+    placements: list[Literal["feed", "explore", "search", "flicks", "blinks", "video_pre", "video_post", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
 RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
@@ -770,9 +770,10 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []; live = list(running(db)); blocked = blocked_advertisers(db, u, live)
+    from . import next_ads as NA
     for c in live:
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)   # R170 (b): pools per placement
+        if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))) and not NA.keep(db, u, c, now): cands.append(c)   # next phase ads (next_ads.py, all OFF)   # R170 (b): pools per placement
     db.commit()
     from . import ads_delivery as AD
     what: dict = {}; changed = []
@@ -976,7 +977,7 @@ def _pv_range(db, p, k, v, changes):
 
 
 def _pv_placements(db, p, k, v, changes):
-    if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, search, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
+    if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, search, flicks, blinks, video_pre, video_post, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
     return v
 
 

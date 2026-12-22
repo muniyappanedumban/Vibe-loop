@@ -43,6 +43,9 @@ def test_watch_party(client, riya):
         st = recv_until(w1, "party.start")["state"]; assert st["mediaUrl"] == v["url"] and st["playing"] is True      # it plays from the start, for both
         wr.send_json({"type": "party.sync", "convId": "cv_u1", "playing": True, "pos": 4.5})
         e = recv_until(w1, "party.sync"); assert e["state"]["playing"] and 4.5 <= e["state"]["pos"] < 60
+        wr.send_json({"type": "party.sync", "convId": "cv_u1", "playing": False, "pos": 7.0})          # pause reaches the other phone at the same place
+        e = recv_until(w1, "party.sync"); assert e["state"]["playing"] is False and e["state"]["pos"] == 7.0
+        wr.send_json({"type": "party.sync", "convId": "cv_u1", "playing": True, "pos": 7.0}); assert recv_until(w1, "party.sync")["state"]["playing"] is True
         w1.send_json({"type": "party.react", "convId": "cv_u1", "moji": 42}); assert recv_until(wr, "party.react")["moji"] == 42
         assert 4.5 <= client.get("/conv/cv_u1/party", headers=a1).json()["pos"] < 60
         wr.send_json({"type": "party.end", "convId": "cv_u1"}); recv_until(w1, "party.end")

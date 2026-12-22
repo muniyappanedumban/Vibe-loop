@@ -17,7 +17,7 @@ type Tool = { title: string; sub: string; icon: any; route?: string; params?: an
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const sells = usePayShown('product'), store = useFeature('store') && sells; const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
-  const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures');
+  const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures'); const sitesOn = useFeature('sites');
   const lightOn = useConfig(x => (x.cfg.features as any).photoLight === true), splitOn = useConfig(x => (x.cfg.features as any).swipeSplit === true);
   const films = useConfig(c => (c.cfg.features as any).studioProjects === true); const ready = useConfig(c => (c.cfg.features as any).studioTemplates === true);
   const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0);
@@ -48,6 +48,7 @@ export function StudioHub({ navigation }: any) {
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
     ['Fest & design', [{ title: 'Make from a link', sub: 'Paste a link and make your own design or story about it', icon: 'link', route: fromLink && (designOn || storyOn) ? 'MakerLink' : undefined, params: { tool: designOn ? 'design' : 'story' } },
       { title: 'Design maker', sub: 'Resume, invitation, visiting card or photo card from your words. Picture or PDF', icon: 'text', route: designOn ? 'DesignMaker' : undefined },
+      { title: $t('app.screens.Sites.title', 'LoopVib Sites'), sub: $t('app.screens.StudioHub.sites_sub', 'Resume website, business site, link page, visiting or ID card, with a link and QR'), icon: 'link', route: sitesOn ? 'Sites' : undefined },
       { title: 'Photo Maker', sub: 'Your photo as a comic, sketch, film still, quote or card', icon: 'image', route: photoOn ? 'PhotoMaker' : undefined },
       { title: 'My Style', sub: "Colours that suit you, a week's dress plan and hair ideas from your own photo", icon: 'user', route: styleOn ? 'MyStyle' : undefined },
       { title: $t('app.screens.AdPictures.title', 'Ad pictures'), sub: $t('app.screens.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones'), icon: 'spark', route: adpicOn ? 'AdPictures' : undefined },

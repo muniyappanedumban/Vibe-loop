@@ -1,5 +1,6 @@
 // LoopVib's own buttons on a full-screen video (owner, 15 Dec: Android's own bar looked like an outside player). One set for every page that plays one video:
 // play, 10 seconds back and forward, the bar, mute, speed. Slide up or down on the left for a darker or brighter picture, on the right for the volume.
+import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -55,14 +56,15 @@ export function VideoControls({ player, trim = null, bottom = 12, speeds = true,
   useEffect(() => {
     try { player.timeUpdateEventInterval = 0.5; } catch {} const subs: any[] = [];
     const on = (ev: string, f: (e: any) => void) => { try { subs.push(player.addListener(ev, f)); } catch {} };
-    on('timeUpdate', e => { at.current = e.currentTime; if (seen.current) setT(e.currentTime); });   // hidden bar: no redraw every half second (the screen can rest; vl2 2005 'never idle') on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e)));
+    on('timeUpdate', e => { at.current = e.currentTime; if (seen.current) setT(e.currentTime); });   // hidden bar: no redraw every half second (the screen can rest; vl2 2005 'never idle')
+    on('playingChange', e => setPlaying(!!(e?.isPlaying ?? e))); on('mutedChange', e => setMuted(!!(e?.muted ?? e)));      // vl5: the icons follow the player, whoever changed it
     return () => subs.forEach(x => { try { x?.remove(); } catch {} });
   }, [player]);
   useEffect(() => { if (!shown || !playing) return; const h = setTimeout(() => setShown(false), HIDE_MS); return () => clearTimeout(h); }, [shown, playing, muted, speed, Math.floor(vol * 10)]);
   const lo = trim?.a ?? 0, end = () => read(() => player.duration, 0) || Infinity;
   const go = (to: number) => { const x = Math.max(lo, Math.min(trim?.b || end(), to)); at.current = x; setT(x); try { player.currentTime = x; } catch {} };
   const toggle = (pause = playing) => { try { if (pause) player.pause(); else { if (at.current >= (trim?.b || end()) - 0.3) go(lo); const r: any = player.play(); r?.catch?.(() => {}); } setPlaying(!pause); } catch {} };
-  const mute = (m: boolean) => { setMuted(m); try { player.muted = m; } catch {} };
+  const mute = (m: boolean) => { setMuted(m); setFlickMuted(m); try { player.muted = m; } catch {} };   // remembered for every player
   const loud = (v: number) => { setVol(v); try { player.volume = v; } catch {} if (muted && v > 0) mute(false); };
   return <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="video-controls">
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: shade }]} />

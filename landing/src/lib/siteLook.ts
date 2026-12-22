@@ -21,6 +21,7 @@ export const PRODUCTS: Record<string, string[]> = {
   ads: ['/advertisers'],
   adsApp: [],
   adsWeb: [],
+  statePages: ['/in'],      // next phase 57: one page per state, OFF
 };
 const under = (path: string, page: string) => path === page || path.startsWith(page + '/');
 /** Is this address hidden: its page by staff, or its product switched off? */
@@ -98,7 +99,11 @@ export function useSiteLook(): SiteLook | null {
 }
 
 /** B30: the landing's own words from admin (site look), else the text as built. Plain text only; the server checks the keys. */
-export const say = (look: SiteLook | null, key: string, built: string): string => look?.texts?.[key] || built;
+/** landingLanguages (OFF, owner 22 Dec): a reviewed language staff listed in texts "languages.reviewed"; its words are texts "<code>:<key>". */
+export const LANG_KEY = 'lv.site.lang';
+export const reviewedLangs = (look: SiteLook | null): string[] => look?.live?.landingLanguages ? (look?.texts?.['languages.reviewed'] || '').split(',').map(x => x.trim()).filter(x => /^[a-z]{2}$/.test(x)) : [];
+export const siteLang = (look: SiteLook | null): string => { let c = ''; try { c = typeof localStorage === 'undefined' ? '' : localStorage.getItem(LANG_KEY) || ''; } catch { /* private mode */ } return reviewedLangs(look).includes(c) ? c : 'en'; };
+export const say = (look: SiteLook | null, key: string, built: string): string => { const l = siteLang(look); return (l !== 'en' && look?.texts?.[`${l}:${key}`]) || look?.texts?.[key] || built; };
 /** A line of our brand: staff's words, "-" = not shown, empty = as built. */
 export const brandLine = (look: SiteLook | null, key: 'brand.maker' | 'brand.tagline'): string => { const v = say(look, key, key === 'brand.maker' ? MAKER : TAGLINE); return v === '-' ? '' : v; };
 /** Is this part still "being switched on step by step"? Only the server's yes makes it a part that works today: no answer, or a switch that is off, never does. */

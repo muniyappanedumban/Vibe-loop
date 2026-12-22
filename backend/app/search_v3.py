@@ -237,6 +237,7 @@ def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), ty
     out = run(db, u, q, type, module, limit, {"verified": verified, "following": following, "state": state, "since": since, "kind": kind,
                                                "category": category, "sort": sort if sort != "relevant" else None})
     from .safe_search import apply as _safe; out = _safe(db, u, out)  # EM-13-098
+    from .meaning_search import rerank as _meaning; out = _meaning(db, u, q, out)   # meaningSearch (OFF)
     from . import search_ux
     search_ux.log(db, u, out, module, int((time.perf_counter() - t0) * 1000), private)
     if module == "glow" and out.get("results") and not private:   # private search: nothing is kept against you, no click token either

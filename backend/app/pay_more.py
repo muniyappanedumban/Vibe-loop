@@ -132,7 +132,37 @@ def _ads(db, s, e):
     yield ["time", "advertiser", "kind", "amount", "campaign", "order", "note"]
     for r in db.scalars(select(W).where(W.at >= s, W.at < e).order_by(W.at, W.id).limit(ROWS + 1)): yield [_when(r.at), r.advertiser_id, r.kind, _rs(r.amount), r.campaign_id or "", r.order_id or "", r.note]
 
-FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads}
+def _gstr3b(db, s, e):
+    """GSTR-3B 3.1(a) and 3.2 in one file, from the tax kept at each sale (gst.py, never worked out again); credit notes are taken off. Check with the CA before filing."""
+    from .gst import TaxSnapshot as T, settings as G
+    home = G(db)["stateCode"]; t = {}
+    for x in db.scalars(select(T).where(T.at >= s, T.at < e, T.test_mode.is_(False))):
+        k = ("3.1(a) outward taxable", x.rate_bps, "", ""); v = t.setdefault(k, [0, 0, 0, 0]); v[0] += x.taxable; v[1] += x.igst; v[2] += x.cgst; v[3] += x.sgst
+        if x.place_of_supply != home and not x.buyer_gstin:
+            k = ("3.2 to unregistered, other state", x.rate_bps, x.place_of_supply, ""); v = t.setdefault(k, [0, 0, 0, 0]); v[0] += x.taxable; v[1] += x.igst
+    yield ["section", "rate %", "place of supply", "", "taxable", "igst", "cgst", "sgst"]
+    for k, v in sorted(t.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2])): yield [k[0], f"{k[1] / 100:g}", k[2], k[3], *(_rs(n) for n in v)]
+
+def _tcs_tds(db, s, e):
+    """TCS (GST section 52) and TDS (194-O) kept back from each store's part, as worked out when it was settled (shop_pay.settle). Rates: finance's tax rules."""
+    from .models_shop import ShopSettlement as SE, ShopStore as ST
+    yield ["time", "store", "store name", "part", "sold", "tcs", "tds", "state"]
+    for x, n in db.execute(select(SE, ST.name).join(ST, ST.id == SE.store_id).where(SE.at >= s, SE.at < e).order_by(SE.at, SE.id).limit(ROWS + 1)):
+        m = x.sums or {}
+        if m.get("test"): continue
+        if m.get("tcs") or m.get("tds"): yield [_when(x.at), x.store_id, n, x.part_id, _rs(m.get("sold")), _rs(m.get("tcs")), _rs(m.get("tds")), x.state]
+
+def _payouts(db, s, e):
+    yield ["time", "payout", "creator", "amount", "status", "checked by"]
+    for x in db.scalars(select(M.Payout).where(M.Payout.at >= s, M.Payout.at < e).order_by(M.Payout.at, M.Payout.id).limit(ROWS + 1)): yield [_when(x.at), x.id, x.creator_id, _rs(x.amount_paise), x.status, x.reviewed_by or ""]
+
+def _utr(db, s, e):
+    yield ["time", "order", "kind", "amount", "utr", "state", "checked by", "note"]
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check")):
+        v = r.value or {}
+        if s <= (v.get("at") or 0) < e: yield [_when(v["at"]), r.key, v.get("kind", ""), _rs(v.get("amount")), v.get("utr", ""), v.get("state", ""), v.get("by", ""), v.get("note", "")]
+
+FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads, "gstr3b": _gstr3b, "tcs-tds": _tcs_tds, "payouts": _payouts, "utr-checks": _utr}
 
 @router.get("/admin/money/files/{what}")
 def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -207,8 +237,12 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
             else: rest.append(x)
         books = rest
     wait = [{**x, "day": x["day"].isoformat()} for x in books]
+    utr = []      # company UPI payments waiting for finance (pay_direct): a bank line with the same amount and the payer's UTR in its text. Only shown; finance still marks each one
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "utr_check")):
+        v = r.value or {}
+        if v.get("state") == "waiting" and any(x.amount == v.get("amount") and v.get("utr", "-") in x.text for x in b.rows): utr.append({"orderId": r.key, "utr": v["utr"], "amount": v["amount"]})
     audit(db, a.handle, "money.bank_check", f"{lo} to {hi}: {same} agree, {len(wait)} not at the bank, {len(left)} not in the books"); db.commit()
-    return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat()}
+    return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat(), "utrSeen": utr[:500]}
 
 
 # ---------- the day a gateway should pay out ----------

@@ -56,6 +56,9 @@ class ReverseIn(BaseModel): reason: str = Field(min_length=5, max_length=200)
 def reverse(eid: str, b: ReverseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Book-level correction only: posts the mirror entry. Sub-ledger statuses are not changed — use the business action
     (refund, payout failed, adjustment) when the money movement itself changes."""
+    from . import makerchecker as MC
+    from .realtime import feature
+    if feature(db, None, "payStrictApprovals") is True and (g := MC.gate(db, a, "policy", "journal.reverse", {"eid": eid, "reason": b.reason, "by": a.handle}, 0, f"Reverse journal entry {eid}: {b.reason}"[:300], always=True)): return g
     try: e = J.reverse(db, eid, a.handle, b.reason)
     except LookupError: raise HTTPException(404, "Entry not found")  # noqa: B904
     except ValueError as x: raise HTTPException(409, str(x))  # noqa: B904
@@ -132,3 +135,17 @@ def income(months: int = Query(12, ge=1, le=36), includeTest: bool = False, a: M
     return {"currency": "INR", "unit": "paise", "streams": [{"key": s, "label": STREAMS[s], "total": totals[s]} for s in STREAMS],
             "total": sum(totals.values()), "byEntryKind": by_kind, "byMonth": list(by_month.values()), "includesTest": includeTest, "window": f"last {months} months (IST), from {first}",
             "source": "journal (double-entry books): revenue accounts only; creator payables and advertiser wallets are not income"}
+
+
+from . import makerchecker as _MC  # noqa: E402
+from .config_resolver import BASE as _B  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_B["features"].setdefault("payStrictApprovals", False); _META.setdefault("payStrictApprovals", ("money", "vibeloop5", "money", []))      # owner spec §14: manual journals by two people
+
+_MC.LOOK["journal.reverse"] = "Journal: is this the entry to reverse, and does the reason say what was wrong?"
+
+@_MC.register("journal.reverse")
+def _reverse_approved(db: Session, p: dict, approver: M.User) -> dict:
+    e = J.reverse(db, p["eid"], p.get("by") or approver.handle, p["reason"])
+    if e is None: raise HTTPException(409, "Entry was already reversed")
+    audit(db, approver.handle, "journal.reverse", f"{p['eid']} -> {e.id} {p['reason']} (approved)"); db.commit(); return {"id": e.id}

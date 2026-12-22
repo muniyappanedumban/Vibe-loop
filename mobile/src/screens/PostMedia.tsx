@@ -1,4 +1,9 @@
+import { PostExtras } from '../components/PostExtras';
+import { PlaceCardPick } from '../components/ProfilePostMore';
+import { VideoOwnerTools } from '../components/VideoMore';
 import { vfs, vsp } from '../theme/tokens';
+import { useSession } from '../lib/api';
+import { PostKeywords } from '../components/KeywordHelp';   // vl10 keyword view for the author (contentKeywords, OFF)
 import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { AdultMark } from '../components/AdultMark';
 import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
@@ -30,7 +35,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
-import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { CreatorBridge } from '../components/CreatorBridge';
@@ -60,6 +65,8 @@ import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
 import { WorthAsk } from './GlowCreator';
 import { ThoughtLinks } from './GlowProfile';
+import { PostChapters } from '../components/PostChapters';
+import { PostPair } from '../components/PostPair';
 import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
@@ -89,9 +96,28 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
 }
 
 /** Two photos as one picture: one in the other's corner (a tap on the small one swaps them), next to each other, or one above the other. */
+/** Before and after (beforeAfter, OFF): the after photo over the before one, cut at a line people drag; arrows move it too. */
+function BeforeAfter({ items, h, pic, width, onLayoutW }: { items: any[]; h: number; pic: (i: number, w: number, h: number) => React.ReactNode; width: number; onLayoutW: (w: number) => void }) {
+  const [at, setAt] = useState(0.5); const x0 = useRef(0.5); const atRef = useRef(0.5); const wRef = useRef(width); wRef.current = width;
+  const pan = useRef(PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderGrant: () => { x0.current = atRef.current; },
+    onPanResponderMove: (_e, g) => { const v = Math.max(0.02, Math.min(0.98, x0.current + g.dx / Math.max(1, wRef.current))); atRef.current = v; setAt(v); } })).current;
+  const move = (d: number) => { const v = Math.max(0.02, Math.min(0.98, atRef.current + d)); atRef.current = v; setAt(v); };
+  return <View onLayout={e => onLayoutW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }} {...pan.panHandlers}
+    accessible accessibilityRole="adjustable" accessibilityLabel={$t('app.screens.PostMedia.before_after', 'Before and after')} accessibilityValue={{ min: 0, max: 100, now: Math.round(at * 100) }}
+    onAccessibilityAction={e => move(e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}>
+    {pic(0, width, h)}
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: width * at, overflow: 'hidden' }}>{pic(1, width, h)}</View>
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: width * at - 1, width: 2, backgroundColor: '#fff' }} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: h / 2 - 18, left: width * at - 18, width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontWeight: '800', color: '#0E1838' }}>{'<>'}</Text></View>
+    <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{$t('app.screens.PostMedia.after', 'After')}</Text>
+    <Text style={{ position: 'absolute', right: 10, bottom: 10, color: '#fff', fontWeight: '800', textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{$t('app.screens.PostMedia.before', 'Before')}</Text>
+  </View>;
+}
+
 export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels }: { /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
   const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
+  if (layout === 'slider') return <BeforeAfter items={items} h={h} pic={pic} width={width} onLayoutW={setW} />;
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
     const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
     return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
@@ -109,6 +135,8 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
 
 export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
+  const tplOn = useFeature('postTemplate');   // 21 Dec (vibeloop8): a post's layout (never its words or pictures) opens in Make
+  const me = useSession(s => s.activeId);
   const { toast, show } = useToast();
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
@@ -142,6 +170,8 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          {tplOn ? <Btn small kind="ghost" icon="palette" title={$t('app.screens.PostMedia.use_layout', 'Use this layout')} style={{ marginBottom: S.sm }} onPress={() => call<any>('GET', `/posts/${p.id}/template`).then(t => navigation.navigate('NewPost', { template: t })).catch(e => show(e?.message ?? 'Not available', 'err'))} /> : null}
+          {p.by === me || p.by === 'me' ? <PostKeywords pid={p.id} /> : null}
           <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
@@ -153,6 +183,8 @@ function PostDetailScreen({ navigation, route }: any) {
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <PostTermsLine postId={p.id} />}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
+          {p.scheduled ? null : <PostChapters id={p.id} mine={!!(p as any).mine} video={(p as any).mediaKind === 'video' || p.kind === 'motion'} show={show} />}
+          {p.scheduled ? null : <PostPair id={p.id} mine={!!(p as any).mine} video={(p as any).mediaKind === 'video' || p.kind === 'motion'} show={show} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>{toast}</View>
@@ -314,6 +346,9 @@ export function EditPost({ navigation, route }: any) {
               <Btn small kind="ghost" title={$t("app.r187.keep_editing", "Keep editing")} disabled={busy} onPress={() => setAskVersion(false)} />
             </View>
           </Card> : null}
+          <PostExtras post={p} />
+          <PlaceCardPick post={p} show={show} />
+          <VideoOwnerTools post={p} show={show} />
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
         </>)}
       </Screen>

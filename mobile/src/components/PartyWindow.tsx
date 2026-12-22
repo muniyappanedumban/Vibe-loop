@@ -1,4 +1,5 @@
 // The party in a small window while the person uses other pages (partyWindow, OFF). The same video part as the party page, so it stays in step with everyone.
+import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -26,7 +27,7 @@ export function PartyWindow() {
 }
 
 function Small({ now, me }: { now: PartyNow; me: string }) {
-  const { convId, state, at } = now; const ref = useRef<any>(null); const [muted, setMuted] = useState(false); const last = useRef(now); last.current = now;
+  const { convId, state, at } = now; const ref = useRef<any>(null); const [muted, setMuted] = useFlickMuted(); const last = useRef(now); last.current = now;
   useEffect(() => {
     let live = true; const put = (s: any) => { openPartyWindow(convId, last.current.who, s, Date.now()); ref.current?.apply?.(s); };
     const over = (say: string) => { closePartyWindow(); flash(say); };

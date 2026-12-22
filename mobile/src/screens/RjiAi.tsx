@@ -20,6 +20,7 @@ import { useRajiHere } from '../lib/rajiHere';
 import { useSimple } from '../lib/simple';
 import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
+import { RajiCrewEntry } from './RajiCrew';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
 import { RajiOwnWords } from '../components/RajiOwnWords';
@@ -30,6 +31,7 @@ import { RjiLeadsCard } from './RjiLeads';
 import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
 import { yesBody } from '../lib/rajiYes';
 import { MoreFields, NO_MORE, TaskList, WaitFor, type TaskExtra } from '../components/RajiTaskList';
+import { RajiLifeEntry } from './RajiLife';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -278,8 +280,8 @@ export function RjiSettings({ navigation }: any) {
         {adsOn && f('rjiAds') ? <Row title={$t('app.screens.RjiSettings.ads', 'Advertising assistant')} sub={$t('app.screens.RjiSettings.adssub', 'Draft campaigns, read verified ad numbers')} onPress={() => navigation.navigate('RjiAds')} /> : null}
         {f('rjiIntegrations') ? <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'LoopVib messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} /> : null}
         <RjiCreateEntry navigation={navigation} />
-        <RjiOutreachEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
-        <RjiLeadsCard />
+        <RjiOutreachEntry navigation={navigation} /><RajiCrewEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
+        <RjiLeadsCard /><RajiLifeEntry navigation={navigation} />
         <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />
@@ -587,7 +589,7 @@ export function RjiSupport({ route }: any) {
 type StudioCap = { tier: string; clipsPerMonth: number; usedThisMonth: number; maxSec: number; renderer: string; voices: string[]; lipSync: boolean; voiceClone: boolean; hasVoiceSample: boolean; cloneAllowed?: boolean; limits: string[] };
 type Clip = { id: string; status: string; at: number; lang: string; sec: number; out?: string | null; error?: string | null; label: string };
 export function RjiStudio() {
-  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const { toast, show } = useToast(); const navigation = useNavigation<any>();
+  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiStudio === true); const k = useSky(); const fx = useConfig(x => (x.cfg.features as any).videoRender === true); const { toast, show } = useToast(); const navigation = useNavigation<any>();
   const [cap, setCap] = useState<StudioCap | null>(null); const [clips, setClips] = useState<Clip[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null); const [script, setScript] = useState(''); const [likeness, setLikeness] = useState(false); const [character, setCharacter] = useState(false);
   const load = () => Promise.all([call<StudioCap>('GET', '/rji/studio/capabilities'), call<{ items: Clip[] }>('GET', '/rji/studio/jobs')]).then(([c, j]) => { setCap(c); setClips(j.items); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb31', 'Could not load')));
@@ -617,7 +619,7 @@ export function RjiStudio() {
           onPress={() => call<{ note: string }>('POST', '/rji/studio/voice-sample/allow-clone', { allow: !cap.cloneAllowed, consentText: 'This is my own voice and I allow RAJI to clone it for my clips.' }).then(r => { show(r.note); return load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb35', 'Not done')))} /> : null}
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiStudio.consent', 'Say: “This is my own voice and I allow RAJI to clone it for my clips.”')}</Text></Card> : null}
       {(clips ?? []).map(c => <Card key={c.id}><Row title={`${c.status === 'done' ? 'Ready' : c.status === 'engine_waiting' ? 'Waiting for the server renderer' : c.status} · ${c.sec}s · ${c.lang}`} sub={`${c.label} · ${when(c.at)}${c.error ? ' · ' + c.error : ''}`} tint={c.status === 'done' ? k.accent : k.soft}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}{c.out && fx ? <Chip label={$t('app.screens.RjiStudio.edit', 'Edit')} color={k.accent} onPress={() => navigation.navigate('StudioFx', { mediaUrl: c.out })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
     </> : null}
   </Screen>{toast}</View>;
 }

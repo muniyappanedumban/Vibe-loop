@@ -29,6 +29,7 @@ from .security import audit, current_user
 
 BASE["features"].setdefault("creatorAffiliate", False)
 META["creatorAffiliate"] = ("money", "vibeloop10", "high", [])
+BASE["features"].setdefault("affiliateUpiDirect", False); META["affiliateUpiDirect"] = ("money", "vibeloop9", "high", ["creatorAffiliate"])
 router = APIRouter()
 DEFAULTS = {"percent": 5.0, "windowDays": 7, "linksPerDay": 20}
 DAY = 86_400_000
@@ -107,7 +108,7 @@ def make(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session
 @router.get("/affiliate/links")
 def links(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); r = db.get(M.KV, ("aff_by", u.id)); c = cfg(db)
-    out = [{**x.value, "title": (p.title if (p := db.get(M.Product, x.value["product"])) else None), **_counts(db, x.value, c)} for code in ((r.value if r else {}).get("codes") or []) if (x := db.get(M.KV, ("aff_link", code)))]
+    out = [{**x.value, "title": (p.title if (p := db.get(M.Product, x.value["product"])) else None), **_counts(db, x.value, c), **({"sellerNotedPaid": int(pd.value.get("paid") or 0)} if (pd := db.get(M.KV, ("aff_paid", code))) else {})} for code in ((r.value if r else {}).get("codes") or []) if (x := db.get(M.KV, ("aff_link", code)))]
     return {"items": out, "percent": c["percent"], "windowDays": c["windowDays"]}
 
 
@@ -170,6 +171,57 @@ def pause(code: str, b: PauseIn, a: M.User = Depends(perm("finance")), db: Sessi
     if not r: raise HTTPException(404, "No such link")
     r.value = {**r.value, "paused": b.paused}; audit(db, a.handle, "affiliate.pause", f"{code} paused={b.paused} ({b.reason})"); db.commit()
     return r.value
+
+
+# Idea 11 (owner yes 21 Dec via vibeloop1, features.affiliateUpiDirect, OFF; admin + per person): the seller pays the creator's
+# commission straight from their own UPI app to the creator's own UPI ID. LoopVib holds no money, takes no cut, checks no payment:
+# it shows what the statement above comes to and keeps what each side typed.
+#   PUT /affiliate/upi {upiId}           creator: my UPI ID (empty takes it away)
+#   GET /affiliate/owed                  seller: each link on my products, the commission, what I noted as paid, and a UPI link to pay
+#   POST /affiliate/owed/{code}/paid {amount, utr}   seller notes a payment made in their UPI app
+# KV "aff_upi"/uid {upiId} · "aff_paid"/code {paid, log}
+import re  # noqa: E402
+from urllib.parse import quote, urlencode  # noqa: E402
+VPA, UTR = re.compile(r"^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}$"), re.compile(r"^[0-9]{12}$")
+
+def _direct(db: Session, u: M.User):
+    _on(db, u)
+    if feature(db, u, "affiliateUpiDirect") is not True: raise HTTPException(404, "Not available")
+
+class UpiIn(BaseModel):
+    upiId: str = Field("", max_length=320)
+
+@router.put("/affiliate/upi")
+def my_upi(b: UpiIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _direct(db, u); v = b.upiId.strip()
+    if v and not VPA.match(v): raise HTTPException(400, "That isn't a UPI ID")
+    kv_put(db, "aff_upi", u.id, {"upiId": v}); audit(db, u.handle, "affiliate.upi", "set" if v else "removed"); db.commit(); return {"upiId": v}
+
+@router.get("/affiliate/owed")
+def owed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
+    _direct(db, u); c = cfg(db); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "aff_link", M.KV.value["seller"].as_string() == u.id).limit(500)):
+        x = r.value; n = _counts(db, x, c); pd = db.get(M.KV, ("aff_paid", x["code"])); paid = int((pd.value or {}).get("paid") or 0) if pd else 0
+        who = db.get(M.User, x["by"])
+        if who and gone_for(None, who): continue      # a creator who is leaving is not shown
+        up = db.get(M.KV, ("aff_upi", x["by"])); vpa = (up.value or {}).get("upiId") if up else ""; left = max(0, n["commission"] - paid)
+        pay = "upi://pay?" + urlencode({"pa": vpa, "pn": who.name if who else "", "am": f"{left / 100:.2f}", "cu": "INR", "tn": "Promote link " + x["code"]}, quote_via=quote) if vpa and left else None
+        out.append({"code": x["code"], "creator": who.handle if who else None, "product": x["product"], "commission": n["commission"], "paid": paid, "left": left, "upiId": vpa or None, "pay": pay})
+    return {"items": out, "note": "You pay the creator from your own UPI app. LoopVib holds no money and does not check the payment."}
+
+class PaidIn(BaseModel):
+    amount: int = Field(gt=0, le=10_000_000_00)
+    utr: str = Field("", max_length=12)
+
+@router.post("/affiliate/owed/{code}/paid")
+def note_paid(code: str, b: PaidIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _direct(db, u); r = db.get(M.KV, ("aff_link", code))
+    if not r or r.value.get("seller") != u.id: raise HTTPException(404, "No such link")
+    if b.utr and not UTR.match(b.utr): raise HTTPException(400, "The UTR is the 12 digits your UPI app shows")
+    p = kv_lock(db, "aff_paid", code, {"paid": 0, "log": []}); v = p.value
+    p.value = {"paid": int(v.get("paid") or 0) + b.amount, "log": [*(v.get("log") or [])[-49:], {"amount": b.amount, "utr": b.utr, "at": M.now_ms()}]}
+    audit(db, u.handle, "affiliate.paid_noted", f"{code} {b.amount}"); db.commit(); return {"paid": p.value["paid"]}
 
 
 def _register():

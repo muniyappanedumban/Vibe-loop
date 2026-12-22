@@ -13,6 +13,7 @@ import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
+import RajiCrewCard from './RajiCrewCard';
 import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
@@ -31,7 +32,8 @@ type Person = { user: { id: string; handle: string }; tier: string; admin: { tie
 type Models = { paidOpen?: boolean; servers?: string[]; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelSha256: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
 type VoiceCfg = { wakeModel?: { version: string; files: unknown[] }; wakeFetch?: { quiet: boolean; cellular: boolean; userButton: boolean }; maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
-type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
+type ShieldKind = 'chat' | 'call' | 'video' | 'link' | 'file';
+type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; kinds?: Record<ShieldKind, boolean>; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
 type Desk = { sections: { key: string; name: string; on: boolean; page: string }[]; queues: { what: string; n: number; page: string }[]; numbers: Record<string, any>; suggestions: string[];
   summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[]; ahead?: { kind: string; text: string; why: string; page: string }[] | null };
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
@@ -50,6 +52,9 @@ export const NEW_PARTS: [string, string][] = [
   ['rajiWhy', 'Why is this closed, and help with a payment'],
   ['rajiBills', 'Find my bills'],
   ['rajiMorning', 'Morning note for staff'],
+  ['rajiPayLang', 'Pay said in your own language'],
+  ['rajiPayHelp', 'Help with an order: status, cancel, UPI reference, problem'],
+  ['billReader', 'Read a bill photo: amount, due date'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
@@ -171,6 +176,7 @@ export function RjiAi() {
         </tbody></table></>}
     </Card>}
     {tab === 'Overview' && <RajiLabelCard />}
+    {tab === 'Overview' && <RajiCrewCard />}
     {tab === 'Models' && <PaidAiCard />}
     {tab === 'Models' && <RjiModelRollbackCard onDone={() => run(async () => setModels(await api<Models>('/admin/rji/models')))} />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
@@ -229,6 +235,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Admin gets an alert from level</td><td className="row" style={{ gap: 6 }}>{(['caution', 'warning', 'danger'] as const).map(l => <button key={l} className={'chip' + (shield.adminAlertLevel === l ? ' on' : '')} disabled={busy} onClick={() => saveShield({ adminAlertLevel: l })}>{l}</button>)}</td></tr>
         <tr><td>People get a notification (warning and danger)</td><td><Toggle on={shield.notifyUsers} label="notify people" disabled={busy} onClick={() => saveShield({ notifyUsers: !shield.notifyUsers })} /></td></tr>
+        {(['chat', 'call', 'video', 'link', 'file'] as ShieldKind[]).map(k => <tr key={k}><td>{({ chat: 'Likely spam label on chats', call: 'Likely spam on incoming calls', video: 'Likely spam label on videos', link: 'Warning before a bad link or page opens', file: 'Warning before an APK or risky file opens' })[k]}</td><td><Toggle on={shield.kinds?.[k] !== false} label={k} disabled={busy} onClick={() => saveShield({ kinds: { [k]: shield.kinds?.[k] === false } })} /></td></tr>)}
         <tr><td>Extra words to watch (comma separated)</td><td><input aria-label="extra keywords" defaultValue={shield.extraKeywords.join(', ')} disabled={busy} onBlur={e => saveShield({ extraKeywords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
         <tr><td>Keep a person's flags (days)</td><td><input className="narrow" aria-label="keep days" defaultValue={shield.keepDays} disabled={busy} onBlur={e => Number(e.target.value) !== shield.keepDays && saveShield({ keepDays: Number(e.target.value) })} /></td></tr>
         <tr><td>Patterns</td><td className="muted">{shield.patterns.join(', ')}</td></tr>

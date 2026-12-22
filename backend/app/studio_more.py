@@ -1,169 +1,135 @@
-"""Studio tools, parts 13, 16 and 17 of the owner's 37 (16 Dec): video colour (videoColour), split for Moods (moodSplit), change or shrink a file (fileChange).
-The jobs wait in the same queue as every Studio tool (studio_jobs.py) and are made by the same engine (studio_ffmpeg.py); here are their rules and their filters.
-
-LOOKS  KV ("videolook", "<uid>:<id>") {id, owner, name, n, d, at}: a .cube file the person brings. Only its numbers are kept (checked, at most 25 steps a side), never the
-       file; at most 5. Only the owner can use it. GET/POST /studio/looks, DELETE /studio/looks/{id}.
-PREVIEW POST /studio/colour/preview: one picture of the person's own video with the colour on it, sent back and not kept."""
-import base64, math, os, re, subprocess, sys, tempfile
-from array import array
+"""Studio ideas (owner 21 Dec "all ok", preview DKUGhKpF), each behind its own switch, all OFF, admin main + per-person.
+Already in the app, so not repeated: beat cut (video_ops snaps cuts to beats), face/text follow (vl2), voice captions (autoCaptions),
+export sizes (magic-edit /sizes), Talk Card (voice_bits). New here, on the person's OWN photos only, classical OpenCV/Pillow, nothing leaves the server:
+  oldPhotoFix   POST /studio/old-photo {url}       less noise and dust, faded colour and contrast brought back
+  photoBlur     POST /studio/blur-back {url, box?} the subject (the box, or the middle of the picture) kept sharp, the rest softly blurred
+  colourCollage POST /studio/colour-collage {urls} 2-9 photos in one picture, ordered by colour (warm to cool)
+  brandKit      GET/PUT /me/brand-kit {colours, font, logo}  my colours, font and logo kept for the Studio
+  postTemplate  GET /posts/{pid}/template          the layout of a post I may see (format, caption place and colour, look), never its words or pictures
+Each new picture is private until posted (magic_edit.shown)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .ratelimit import write_limit
-from .security import audit, current_user
+from .security import current_user
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
 
-router = APIRouter(tags=["studio"])
-NS = "videolook"; LOOKS_MAX, STEPS_MAX, CUBE_MAX = 5, 25, 4_000_000
-SWITCH = {"colour": "videoColour", "gif": "fileChange", "shrink": "fileChange", "photo_change": "fileChange", "photos_pdf": "fileChange", "project": "studioProjects"}      # a tool of these types needs its own switch too
-SIZES = {"big": (4096, 90), "medium": (2048, 82), "small": (1280, 74)}      # longest side, quality
+router = APIRouter(tags=["studio-more"])
+from .studio_looks import SWITCH, NS, colour_vf, look_file, change_photo, photos_pdf, router as _looks      # noqa: F401  the earlier studio_more (looks, colour); kept, not duplicated
+router.include_router(_looks)
+__all__ = ["router", "SWITCH", "NS", "colour_vf", "look_file", "change_photo", "photos_pdf"]
+for _k in ("studioExtras", "oldPhotoFix", "photoBlur", "colourCollage", "brandKit", "postTemplate"):
+    _BASE["features"].setdefault(_k, False); _META[_k] = ("glow", "vibeloop3", "normal", [])
 
 
-# ---------------------------------------------------------------- a look file
-def read_cube(text: str) -> tuple[int, array]:
-    """The colour table of a .cube file as (steps a side, numbers r g b, red running fastest) or ValueError with a plain reason."""
-    n = None; a = array("f"); bad = ValueError("This file is not a .cube look")
-    for line in text.splitlines():
-        line = line.split("#", 1)[0].strip()
-        if not line: continue
-        if line[0].isdigit() or line[0] in "-.":
-            try: r = [float(x) for x in line.split()]
-            except ValueError: raise bad
-            if len(r) != 3 or not all(math.isfinite(x) for x in r): raise bad
-            a.extend(max(0.0, min(1.0, x)) for x in r)
-            if n and len(a) > 3 * n ** 3: raise ValueError("This look file has too many lines")
-            continue
-        k, _, v = line.partition(" ")
-        if k == "LUT_3D_SIZE":
-            if not v.strip().isdigit() or not 2 <= int(v) <= 65: raise ValueError("A look file has 2 to 65 steps")
-            n = int(v)
-        elif k == "LUT_1D_SIZE": raise ValueError("This is a 1D look file. Please use a 3D one")
-        elif k == "DOMAIN_MIN" and v.split() and any(x.strip("0.") for x in v.split()) or k == "DOMAIN_MAX" and any(x.rstrip("0").rstrip(".") != "1" for x in v.split()): raise ValueError("Only looks for ordinary video (0 to 1) work")
-    if not n or len(a) != 3 * n ** 3: raise ValueError("This look file is not complete")
-    if n <= STEPS_MAX: return n, a
-    m = STEPS_MAX; at = [(min(int(x), n - 2), x - min(int(x), n - 2)) for x in (i * (n - 1) / (m - 1) for i in range(m))]; out = array("f")      # fewer steps, the colours between them worked out
-    for bi, bf in at:
-        for gi, gf in at:
-            for ri, rf in at:
-                for c in range(3):
-                    v = 0.0
-                    for db, wb in ((0, 1 - bf), (1, bf)):
-                        for dg, wg in ((0, 1 - gf), (1, gf)):
-                            q = 3 * (((bi + db) * n + gi + dg) * n + ri) + c; v += wb * wg * (a[q] * (1 - rf) + a[q + 3] * rf)
-                    out.append(v)
-    return m, out
-
-def packed(a: array) -> str:
-    w = array("H", (round(x * 65535) for x in a))
-    if sys.byteorder == "big": w.byteswap()
-    return base64.b64encode(w.tobytes()).decode()
-
-def cube_text(v: dict) -> str:
-    w = array("H"); w.frombytes(base64.b64decode(v["d"]))
-    if sys.byteorder == "big": w.byteswap()
-    return f"LUT_3D_SIZE {v['n']}\n" + "".join("%.5f %.5f %.5f\n" % (w[i] / 65535, w[i + 1] / 65535, w[i + 2] / 65535) for i in range(0, len(w), 3))
-
-def _need(db: Session, u: M.User):
+def _on(db, u, k):
     from .realtime import feature
-    if not (feature(db, u, "studioJobs") and feature(db, u, "videoColour") is True): raise HTTPException(404, "Not available")
-
-def own_looks(db: Session, uid: str) -> list: return [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{uid}:", autoescape=True)).order_by(M.KV.key).limit(LOOKS_MAX + 5))]
-
-class LookIn(BaseModel): name: str = Field(min_length=1, max_length=40); text: str = Field(min_length=20, max_length=CUBE_MAX)
-
-@router.get("/studio/looks")
-def looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u); return {"items": [{"id": v["id"], "name": v["name"]} for v in own_looks(db, u.id)], "max": LOOKS_MAX}
-
-@router.post("/studio/looks")
-def add_look(b: LookIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    _need(db, u)
-    if len(own_looks(db, u.id)) >= LOOKS_MAX: raise HTTPException(409, f"You can keep {LOOKS_MAX} looks. Delete one first.")
-    try: n, a = read_cube(b.text)
-    except ValueError as e: raise HTTPException(422, str(e))
-    name = " ".join(re.sub(r"\.cube$", "", b.name, flags=re.I).split())[:40] or "My look"; lid = M.nid("look")
-    db.add(M.KV(ns=NS, key=f"{u.id}:{lid}", value={"id": lid, "owner": u.id, "name": name, "n": n, "d": packed(a), "at": M.now_ms()}))
-    audit(db, u.handle, "studio.look", lid); db.commit(); return {"id": lid, "name": name}
-
-@router.delete("/studio/looks/{lid}")
-def drop_look(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    r = db.get(M.KV, (NS, f"{u.id}:{lid[:60]}"))
-    if r: db.delete(r); db.commit()
-    return {"ok": True}
+    if feature(db, u, k) is not True: raise HTTPException(404, "Not available")
 
 
-# ---------------------------------------------------------------- filters
-def colour_vf(p: dict, cube: str | None) -> str:
-    """Temperature, tint and the look, in that order. Nothing chosen: the picture as it is."""
-    t, g, s = float(p.get("temp") or 0), float(p.get("tint") or 0), max(0.0, min(1.0, float(p.get("strength", 100)) / 100)); f = []
-    if t: f.append(f"colortemperature=temperature={round(6500 - t * 25 if t > 0 else 6500 - t * 55)}:pl=1")
-    if g: f.append(f"colorbalance=gm={-g / 100 * 0.3:.3f}:gs={-g / 100 * 0.1:.3f}:gh={-g / 100 * 0.1:.3f}")
-    if cube and s > 0: f.append("format=gbrp" + (f",lut3d=file={cube}" if s >= 1 else f",split[la][lb];[lb]lut3d=file={cube}[lc];[lc][la]blend=all_mode=normal:all_opacity={s:.2f}"))
-    return ",".join(f + ["format=yuv420p"]) if f else ""
-
-def look_file(owner: str, lid: str | None, tmp: str) -> str | None:
-    """The person's look written out for the engine; None: none chosen, or deleted since."""
-    if not lid: return None
-    from .db import SessionLocal
-    with SessionLocal() as db: r = db.get(M.KV, (NS, f"{owner}:{lid}")); v = dict(r.value) if r else None
-    if not v: return None
-    path = os.path.join(tmp, "look.cube")
-    with open(path, "w") as f: f.write(cube_text(v))
-    return path
-
-class ColourIn(BaseModel):
-    src: str = Field(pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$"); temp: int = Field(default=0, ge=-100, le=100); tint: int = Field(default=0, ge=-100, le=100); strength: int = Field(default=100, ge=0, le=100); look: str | None = Field(default=None, max_length=60); at: float = Field(default=0, ge=0, le=7200)
-
-@router.post("/studio/colour/preview")
-def preview(b: ColourIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    from .ai_stop import refuse
-    from .render import path_of, release
-    from .studio_ffmpeg import ONLY, binary
-    _need(db, u); refuse(db)
-    mf = db.get(M.MediaFile, b.src[7:].split(".")[0])
-    if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(404, "Choose a video of yours")
-    if mf.scan_status != "clean": raise HTTPException(409, "This file is still being checked")
-    e = binary()
-    if not e: raise HTTPException(503, "Studio tools aren't ready yet")
-    if b.look and not db.get(M.KV, (NS, f"{u.id}:{b.look}")): raise HTTPException(404, "That look is gone")
-    dur = mf.duration_sec or 0; uid = u.id; db.commit(); src = path_of(b.src)
-    if not src: raise HTTPException(404, "Choose a video of yours")
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "p.jpg"); vf = colour_vf(b.model_dump(), look_file(uid, b.look, tmp))
-        try: subprocess.run([e, "-hide_banner", "-nostdin", "-y", "-ss", f"{min(b.at, max(0, dur - 0.2)):.2f}", *ONLY, "-i", src, "-map", "0:v:0", "-frames:v", "1", "-vf", "scale='min(540,iw)':-2" + ("," + vf if vf else ""), "-c:v", "mjpeg", "-pix_fmt", "yuvj420p", "-q:v", "4", "-f", "image2", "-update", "1", out], capture_output=True, timeout=25, check=True)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired): raise HTTPException(422, "This picture could not be made")
-        finally: release(src)
-        if not os.path.exists(out): raise HTTPException(422, "There is no picture at that moment")
-        with open(out, "rb") as f: return {"jpg": base64.b64encode(f.read()).decode()}
+def _photo(db, u, url):
+    from . import magic_edit as ME
+    mf = ME._own(db, u, url)
+    if mf.kind != "image": raise HTTPException(400, "Choose a photo")
+    return mf, ME.load(ME._file(url))
 
 
-# ---------------------------------------------------------------- photos and papers
-def change_photo(src: str, out: str, fmt: str, size: str):
-    """Another type or a smaller copy. Nothing of the photo's hidden notes (place, phone) goes along."""
-    from PIL import Image, ImageOps
-    from . import image_limits  # noqa: F401
-    side, q = SIZES.get(size, SIZES["big"])
-    with Image.open(src) as i:
-        i = ImageOps.exif_transpose(i); i.thumbnail((side, side), Image.LANCZOS)
-        if fmt == "jpg":
-            if i.mode in ("RGBA", "LA", "P"): i = i.convert("RGBA"); paper = Image.new("RGB", i.size, "white"); paper.paste(i, mask=i.split()[-1]); i = paper
-            i.convert("RGB").save(out, "JPEG", quality=q, optimize=True)
-        elif fmt == "webp": (i if i.mode in ("RGB", "RGBA") else i.convert("RGBA")).save(out, "WEBP", quality=q)
-        else: (i if i.mode in ("RGB", "RGBA", "L") else i.convert("RGBA")).save(out, "PNG", optimize=True)
+def _out(db, u, img, src):
+    from . import magic_edit as ME
+    url = ME._save(db, u, img, src); return {"url": url, "view": ME.shown(db, url, u.id)}
 
-def photos_pdf(paths: list[str], out: str):
-    """One photo on each A4 page, whole, upright or lying down as the photo is."""
-    from PIL import Image, ImageOps
-    from reportlab.lib.utils import ImageReader
-    from reportlab.pdfgen import canvas
-    from . import image_limits  # noqa: F401
-    import io
-    c = canvas.Canvas(out); c.setTitle("Photos")
-    for p in paths:
-        with Image.open(p) as i:
-            i = ImageOps.exif_transpose(i).convert("RGB"); i.thumbnail((2200, 2200), Image.LANCZOS); w, h = (842, 595) if i.width > i.height else (595, 842)
-            k = min((w - 48) / i.width, (h - 48) / i.height); b = io.BytesIO(); i.save(b, "JPEG", quality=85); b.seek(0)
-            c.setPageSize((w, h)); c.drawImage(ImageReader(b), (w - i.width * k) / 2, (h - i.height * k) / 2, i.width * k, i.height * k); c.showPage()
-    c.save()
+
+def restore(img):
+    import cv2
+    img = cv2.fastNlMeansDenoisingColored(img, None, 6, 6, 7, 21)
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB); l, a, b = cv2.split(lab)
+    l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l)
+    img = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
+    soft = cv2.GaussianBlur(img, (0, 0), 2); return cv2.addWeighted(img, 1.4, soft, -0.4, 0)
+
+
+def blur_back(img, box=None):
+    import cv2, numpy as np
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = box or (0.2, 0.1, 0.8, 0.95)
+    rect = (int(x0 * w), int(y0 * h), max(2, int((x1 - x0) * w)), max(2, int((y1 - y0) * h)))
+    mask = np.zeros((h, w), np.uint8); bg, fg = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    try: cv2.grabCut(img, mask, rect, bg, fg, 3, cv2.GC_INIT_WITH_RECT); keep = np.where((mask == 1) | (mask == 3), 1.0, 0.0)
+    except cv2.error: keep = np.zeros((h, w)); keep[rect[1]:rect[1] + rect[3], rect[0]:rect[0] + rect[2]] = 1.0
+    keep = cv2.GaussianBlur(keep, (0, 0), 6)[..., None]
+    k = max(15, (min(h, w) // 25) | 1)
+    return (img * keep + cv2.GaussianBlur(img, (k, k), 0) * (1 - keep)).astype("uint8")
+
+
+def collage(imgs):
+    import cv2, numpy as np, math
+    def hue(i): return float(cv2.cvtColor(cv2.resize(i, (1, 1), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)[0, 0, 0])
+    imgs = sorted(imgs, key=lambda i: (hue(i) + 20) % 180)          # reds and oranges first, blues last
+    n = len(imgs); cols = math.ceil(math.sqrt(n)); rows = math.ceil(n / cols); s = 400
+    out = np.full((rows * s, cols * s, 3), 255, np.uint8)
+    for j, i in enumerate(imgs):
+        h, w = i.shape[:2]; c = min(h, w); sq = i[(h - c) // 2:(h - c) // 2 + c, (w - c) // 2:(w - c) // 2 + c]
+        r, q = divmod(j, cols); out[r * s:(r + 1) * s, q * s:(q + 1) * s] = cv2.resize(sq, (s, s))
+    return out
+
+
+class PicIn(BaseModel):
+    url: str = Field(min_length=3, max_length=300); box: tuple[float, float, float, float] | None = None
+
+
+@router.post("/studio/old-photo")
+def old_photo(b: PicIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "oldPhotoFix"); mf, img = _photo(db, u, b.url); return _out(db, u, restore(img), mf)
+
+
+@router.post("/studio/blur-back")
+def blur_back_ep(b: PicIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "photoBlur")
+    if b.box and not (0 <= b.box[0] < b.box[2] <= 1 and 0 <= b.box[1] < b.box[3] <= 1): raise HTTPException(400, "Bad box")
+    mf, img = _photo(db, u, b.url); return _out(db, u, blur_back(img, b.box), mf)
+
+
+class UrlsIn(BaseModel):
+    urls: list[str] = Field(min_length=2, max_length=9)
+
+
+@router.post("/studio/colour-collage")
+def colour_collage(b: UrlsIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "colourCollage"); got = [_photo(db, u, x) for x in dict.fromkeys(b.urls)]
+    if len(got) < 2: raise HTTPException(400, "Choose at least two photos")
+    return _out(db, u, collage([i for _, i in got]), got[0][0])
+
+
+class KitIn(BaseModel):
+    colours: list[str] = Field(default_factory=list, max_length=6); font: str = Field(default="", max_length=40); logo: str = Field(default="", max_length=300)
+
+
+@router.get("/me/brand-kit")
+def get_kit(db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "brandKit"); r = db.get(M.KV, ("brand_kit", u.id)); return r.value if r else {"colours": [], "font": "", "logo": ""}
+
+
+@router.put("/me/brand-kit")
+def put_kit(b: KitIn, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "brandKit"); import re
+    if any(not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in b.colours): raise HTTPException(400, "Colours look like #RRGGBB")
+    if b.logo:
+        from . import magic_edit as ME; ME._own(db, u, b.logo)
+    r = db.get(M.KV, ("brand_kit", u.id)); v = b.model_dump()
+    if r: r.value = v
+    else: db.add(M.KV(ns="brand_kit", key=u.id, value=v))
+    db.commit(); return v
+
+
+
+
+@router.get("/posts/{pid}/template")
+def template(pid: str, db: Session = Depends(get_db), u=Depends(current_user)):
+    _on(db, u, "postTemplate")
+    from .routes_feed import viewable_post
+    p = viewable_post(db, pid, u); cv = p.canvas or {}
+    cap = cv.get("caption") if isinstance(cv.get("caption"), dict) else {}
+    return {"kind": p.kind, "lens": p.lens, "bg": p.bg, "hue": p.hue, "slides": p.slides,
+            "caption": {k: cap[k] for k in ("color", "y", "font", "size") if k in cap}}

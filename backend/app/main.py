@@ -66,12 +66,16 @@ def start_loops(stop):
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
+    from .ads_plus import daily_loop as ads_daily; jobs.start("adsdaily", ads_daily, stop)   # adDailyHush (OFF): yesterday's ads at 9 for those who chose it
+    from .biz_growth import loop as biz_auto; jobs.start("bizauto", biz_auto, stop)   # bizAutomation (OFF): Hush messages of the business rules
     from .media_costs import loop as mediacost_loop; jobs.start("mediacost", mediacost_loop, stop)   # media traffic counted for the cost model (only while mediaCostModel is on)
+    from .content_keywords import loop as keywords_loop; jobs.start("keywords", keywords_loop, stop)   # keywords + ranking signals for new public posts (only while contentKeywords is on)
     from .after_restore import loop as leavers_loop; jobs.start("leavers", leavers_loop, stop)  # who was erased, kept outside the database: a restored backup has forgotten it
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     from .conv_members import copy_loop as members_loop; jobs.start("members", members_loop, stop)  # R164: fills conv_members once membersTable is on
     from .pulse import adoption_loop; jobs.start("adoption", adoption_loop, stop)  # #54: feature_use keeps 35 days
     from .hush_business import loop as hushbiz_loop; jobs.start("hushbiz", hushbiz_loop, stop)  # Hush Business offers beyond the first batch (OFF unless hushBusiness)
+    from .raji_crew2 import loop as rajisched_loop; jobs.start("rajisched", rajisched_loop, stop)  # RAJI crew schedule (OFF unless rajiCrewSchedule)
     from .support_age import loop as supportage_loop; jobs.start("supportage", supportage_loop, stop)  # R67 ticket rules by age (OFF unless supportAgeRules)
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
@@ -798,7 +802,7 @@ class PostPoll(BaseModel):
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)
 class PostHook(BaseModel): id: str = Field(min_length=1, max_length=20); topic: str = Field(default='', max_length=200)  # L1101 3-second hook (features.hookTemplates)
 from .chosen_posts import ChosenIn as _ChosenIn
-class PostIn(BaseModel): chosen: _ChosenIn | None = None; minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=10000); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; hook: PostHook | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
+class PostIn(BaseModel): chosen: _ChosenIn | None = None; minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=10000); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; hook: PostHook | None = None; link: str | None = Field(default=None, max_length=500); _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
@@ -880,7 +884,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     from .interactions import defaults_for_new
-    data.pop('minTier', None); data.pop('hook', None); data.pop('chosen', None)
+    data.pop('minTier', None); data.pop('hook', None); data.pop('chosen', None); data.pop('link', None)
     from .language_pulse import detect as _lang_of; data['lang'] = _lang_of(data.get('text'))   # L1151: stored for every new post (cheap, no AI); read only while languagePulse is ON
     p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
     if b.audience == 'trial': from .trial_videos import begin as _trial; _trial(db, p, u); db.flush()
@@ -896,6 +900,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         if not ht: raise HTTPException(400, 'That hook is no longer available')
         hook_text = fill(ht['pattern'], b.hook.topic); _safety(db, u, "flicks", hook_text, [], "post")   # shown over a public Flick: the same text rules as the caption
         p.canvas = {**(p.canvas or {}), 'hook': {'id': ht['id'], 'text': hook_text, 'style': ht['style'], 'sec': SECONDS}}
+    if b.link and (b.kind or '') != 'link':   # owner 21 Dec (next phase): a website on a photo/video/post; features.postLinks OFF, same checks as link posts
+        from .feature_center import may as _may
+        if _may(db, u, "postLinks"): from .routes_post_kinds import clean_link; p.canvas = {**(p.canvas or {}), 'link': clean_link(db, b.link)}
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
@@ -1484,6 +1491,8 @@ from . import error_codes; error_codes.install(app)
 from . import business_site; app.include_router(business_site.router)
 from . import account_kinds; app.include_router(account_kinds.router)  # what each kind of account gets: read only
 from . import biz_webpage, biz_extra; app.include_router(biz_webpage.router); app.include_router(biz_extra.router)  # a business's website page; suppliers, places, "I am coming" (bizWebPage, bizSuppliers, bizPlaces, bizEvents, OFF)
+from . import biz_kit; app.include_router(biz_kit.router)  # reorder, health, season tips, card kit (bizReorder, bizHealth, bizSeasonTips, bizCardKit, OFF)
+from . import biz_growth; app.include_router(biz_growth.router)  # referral, customers, automation (bizReferral, bizBuyers, bizAutomation, OFF)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
@@ -1560,7 +1569,12 @@ from . import profile_song; app.include_router(profile_song.router)  # audit A/P
 from . import profile_theme; app.include_router(profile_theme.router)  # audit A/P2 profile looks (OFF)
 from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
-from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
+from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)
+from . import site_extras; app.include_router(site_extras.router); app.include_router(site_extras.site)
+from . import landing_extras; app.include_router(landing_extras.router)   # vl9 22 Dec: website counter, languages, stories (each OFF)
+from . import sites as _sites; app.include_router(_sites.router); app.include_router(_sites.site)
+from . import sites_manager as _sm; app.include_router(_sm.router); app.include_router(_sm.site)
+from . import links_more as _lm; app.include_router(_lm.router)  # vl9 21 Dec: website ideas, each OFF  # public website (SEO/GEO) under /_site + /me/seo
 from . import web_views; app.include_router(web_views.router)  # web opens of a Drop, for its author (features.publicSite.views, OFF)
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
@@ -1647,6 +1661,7 @@ from . import device_qr_pair; app.include_router(device_qr_pair.router)  # owner
 from . import reel_suggest; app.include_router(reel_suggest.router)  # owner 12 Dec (c): reel hashtag/caption suggestions (reelSuggest OFF)
 from . import script_together; app.include_router(script_together.router)  # L1257 Script Together (scriptTogether OFF)
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
+from . import lead_price as _lead_price; app.include_router(_lead_price.router)  # lead price rules + revenue by source (leadPriceRules OFF)
 from . import routes_invoice_register as _inv_reg; app.include_router(_inv_reg.router)  # R193 invoice register (invoiceRegister, OFF)
 from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)
 from . import early_access as _early; app.include_router(_early.router)  # L1415 creator early access (earlyAccess, OFF)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)
@@ -1765,6 +1780,13 @@ from . import app_tours; app.include_router(app_tours.router)  # guided tours an
 from . import app_taglines; app.include_router(app_taglines.router)  # taglines on splash, sign-in, empty pages and each part (features.taglines OFF; vibeloop7)
 from . import account_life; app.include_router(account_life.router)  # account states (features.accountLife OFF; vibeloop4)
 from . import ops_desk; app.include_router(ops_desk.router)  # staff shifts and time limits (features.opsDesk OFF; vibeloop4)
+from . import savings_goal; app.include_router(savings_goal.router)  # festival savings goal: a tracker only, money stays in the person's bank (features.festivalSavings OFF; vibeloop4)
+from . import lead_plus; app.include_router(lead_plus.router)  # leads: team turns, consented Hush welcome, quality, phone search, export limit + log (features.leadPlus OFF; vibeloop4)
+from . import next_ads; app.include_router(next_ads.router)
+from . import marketing_plus; app.include_router(marketing_plus.router)  # performance marketing (owner yes 21 Dec; all OFF; vibeloop4)
+from . import places_next; app.include_router(places_next.router)  # Places group of the 45 ideas (all OFF; vibeloop4)
+from . import leads_next; app.include_router(leads_next.router)  # Leads group of the 45 ideas (all OFF; vibeloop4)
+from . import ads_plus; app.include_router(ads_plus.router)  # Ads Manager group of the 45 ideas (all OFF; vibeloop4)  # next phase ads: election quiet, weather, festival, packs, districts, budget guard, footfall (all OFF; vibeloop4)
 from . import governance; app.include_router(governance.router)  # waiting list, who can do what, module health, refused ad views (features.adminGovernance OFF; vibeloop4)
 from . import media_cdn; app.include_router(media_cdn.router)  # public media through a CDN address (features.mediaCdn OFF; vibeloop7)
 from . import place_blinks; app.include_router(place_blinks.router)  # gap L1327 City Blinks: live Blinks for everyone at one place name (features.placeBlinks OFF; vibeloop4)
@@ -1803,6 +1825,8 @@ from . import content_licence; app.include_router(content_licence.router)  # L14
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
 from . import shop_driver_tips; app.include_router(shop_driver_tips.router)  # thank-you to the delivery person (owner 19 Dec), OFF
 from . import trip_tickets; app.include_router(trip_tickets.router)  # My tickets + refund tracker (owner 19 Dec), OFF
+from . import travel_more; app.include_router(travel_more.router)  # language card, hidden gems, plan from a post (owner 21 Dec), OFF
+from . import trip_facts; app.include_router(trip_facts.router)  # staff-typed trip story facts: heights, tolls, tides (owner 21 Dec), OFF
 from . import raji_commerce_switches  # noqa: F401  Hush x RAJI commerce switches (19 Dec, OFF)
 from . import rji_extra, raji_paper, raji_folders; app.include_router(raji_folders.router); app.include_router(rji_extra.router); app.include_router(raji_paper.router); from . import raji_trust, rji_pictures; app.include_router(raji_trust.router); app.include_router(rji_pictures.router)      # Catch me up, Talk to RAJI, marketing helper (16 Dec; all OFF)
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
@@ -1816,6 +1840,11 @@ from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (o
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
+from . import raji_crew; app.include_router(raji_crew.router)
+from . import raji_crew2; app.include_router(raji_crew2.router)
+from . import studio_chapters; app.include_router(studio_chapters.router)
+from . import studio_angles; app.include_router(studio_angles.router)
+from . import version_pairs; app.include_router(version_pairs.router)  # owner 21 Dec: RAJI skills, skill maker, crew, LoopVib research; all OFF
 from . import near_copies as _near; app.include_router(_near.router)      # the same video posted twice: a staff list (OFF)
 from . import ads_plan as _apl; app.include_router(_apl.router)      # Ads Manager by plan (adsManagerPlan, OFF)
 from . import view_quality as _cv; app.include_router(_cv.router)      # which views count for income (qualifiedViews, OFF)
@@ -1825,6 +1854,7 @@ from . import rji_gateway; app.include_router(rji_gateway.router); from . import
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)
 from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic questions, fixed answers only when asked (OFF)
 from . import pet_care; app.include_router(pet_care.router)   # Pets, part 1: feelings, health signs, food, RAJI for pets (OFF)
+from . import pet_fun; app.include_router(pet_fun.router)   # Pets, part 3: sounds, stickers, magic looks (OFF)
 from . import rji_day; app.include_router(rji_day.router)   # My Day part "raji": the next hours and tomorrow from own reminders (OFF)
 from . import raji_save; app.include_router(raji_save.router)   # save a RAJI answer as PDF or Excel; ideas for a lead form's questions (both OFF)
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
@@ -1843,11 +1873,20 @@ from . import launch_control as _launch; app.include_router(_launch.router)  # L
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import place_launch as _place_launch; app.include_router(_place_launch.router)  # city and state launch checklist (owner audit 20 Dec), features.placeLaunch OFF
+from . import rji_pay_help as _rph; app.include_router(_rph.router)  # RAJI help with payments (features.rajiPayHelp, OFF)
+from . import raji_box as _rbox; app.include_router(_rbox.router)  # RAJI own computer: switch + admin only (features.rajiOwnComputer, OFF)
+from . import rji_reel_cart as _rrc; app.include_router(_rrc.router)  # RAJI reel to shopping list (features.rajiReelCart, OFF)
+from . import raji_life as _rlf; app.include_router(_rlf.router)  # RAJI life helpers: errands, packer, gifts, recap, coach (all OFF)
+from . import content_keywords as _ckw; app.include_router(_ckw.router)  # keyword intelligence: per-post keywords, creator suggestions, SEO score, search signal (all OFF)
+from . import meaning_search as _msr; app.include_router(_msr.router)  # meaning search: re-orders Glow post results by meaning (free model, OFF)
+from . import raji_bills as _rbl; app.include_router(_rbl.router)  # RAJI bill due dates from the person's own paid list (rajiBillDue, OFF)
+from . import rji_connectors as _rcon; app.include_router(_rcon.router)  # RAJI outside connectors, OAuth (features.rajiConnectors, OFF)
 from . import comms_calendar as _comms_cal; app.include_router(_comms_cal.router)  # what goes out to many people, by day (owner audit 20 Dec), features.commsCalendar OFF
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_gift as _shop_gift; app.include_router(_shop_gift.router); _shop_gift.ready()  # gift cards (shopGifts, OFF)
 from . import shop_hubs as _shop_hubs; app.include_router(_shop_hubs.router)  # quick-delivery hubs (shopHubs, OFF)
 from . import shop_supply as _shop_supply; app.include_router(_shop_supply.router)  # suppliers, stock orders, return pickup (shopSuppliers, shopReturnPickup, OFF)
+from . import next_shop as _next_shop; app.include_router(_next_shop.router)  # next phase shop lane: starter list, helper record, trusted nearby, group buy (all OFF)
 from . import module_rules as _module_rules; app.include_router(_module_rules.router)  # rules, names, icons, hours of modules and sections (moduleRules, OFF)
 from . import shop_parcel_more as _shop_parcel_more; app.include_router(_shop_parcel_more.router)  # parcel proof, size, returns (parcelProof/Size/Returns, OFF)
 from . import shop_gift_wrap as _shop_gift_wrap; app.include_router(_shop_gift_wrap.router)  # gift wrap and note (shopGiftWrap, OFF)
@@ -1920,6 +1959,15 @@ from . import shop_fee_papers as _shop_fee_papers; app.include_router(_shop_fee_
 from . import shop_chat as _shop_chat  # noqa: F401  the chat of a shop order: its steps and the bill (shopOrderChat, OFF)
 from . import paper_log as _paper_log; app.include_router(_paper_log.router)  # every decision about a paper, kept for good
 from . import pay_upi as _pay_upi; app.include_router(_pay_upi.router)  # pay with the person's own UPI app (upiIntent, OFF)
+from . import profile_post_more as _ppm; app.include_router(_ppm.router)  # vl5: profile + posting ideas from vl7 preview, all OFF
+from . import videos_more as _vm; app.include_router(_vm.router)  # vl5: Videos 10 ideas (vl3 preview), all OFF
+from . import affiliate_payout as _ap; app.include_router(_ap.router)  # vl5: affiliate commission payout rule, OFF
+from . import utr_statement as _us; app.include_router(_us.router)  # vl5: direct UPI paid only on the bank statement, OFF
+from . import pay_help as _ph; app.include_router(_ph.router)  # vl5: payment help centre + bank transfer details, OFF
+from . import pay_config as _pc; app.include_router(_pc.router)  # vl5: business UPI/bank details, encrypted, maker-checker + cooling-off, OFF
+from . import biz_money as _biz_money; app.include_router(_biz_money.router)  # vl5: business morning card, GST month, khata reminder, closing (OFF)
+from . import money_next as _money_next; app.include_router(_money_next.router)  # vl5 next phase: 31 money switches, all OFF
+from . import pay_direct as _pay_direct; app.include_router(_pay_direct.router)  # pay way per kind; company UPI ID + UTR check (payDirectUpi, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
 from . import profile_notes as _profile_notes; app.include_router(_profile_notes.router)  # a 24 h line on the profile (profileNotes, OFF)
@@ -1927,3 +1975,18 @@ from . import route_index as _route_index; _route_index.install(app.router)  # l
 from . import shop_gap20 as _shop_gap20; app.include_router(_shop_gap20.router)  # owner audit 20 Dec gaps (all OFF)
 
 from . import user360 as _user360; app.include_router(_user360.router)  # S20 one page per person for staff
+from . import state_season as _state_season; app.include_router(_state_season.router)  # festivals, state language, exam weeks per state (vibeloop6, next phase, OFF)
+from . import family_circle as _family_circle; app.include_router(_family_circle.router)  # family check-ins in a Hush group (vibeloop6, next phase, OFF)
+from . import walk_unlock as _walk_unlock; app.include_router(_walk_unlock.router)  # next phase #24: shop offers that open on arrival (vibeloop3, OFF)
+from . import post_extras as _post_extras; app.include_router(_post_extras.router)  # owner 21 Dec ideas: captions in more languages, before/after, festival frame (all OFF)
+from . import map_notes as _map_notes; app.include_router(_map_notes.router)
+from . import map_marks as _map_marks; app.include_router(_map_marks.router)
+from . import comment_mood as _comment_mood; app.include_router(_comment_mood.router)
+import importlib as _il; _il.import_module(".teen_quiet", __package__)  # registers teenQuiet
+from . import safety_more as _safety_more; app.include_router(_safety_more.router)  # proof on reports, safe-word SOS, fake-account facts (vibeloop3, OFF)
+from . import glow_more as _glow_more; app.include_router(_glow_more.router)  # street of the day, then and now, photo walk, drafts on two phones, local hero (vibeloop3, OFF)
+from . import studio_more as _studio_more; app.include_router(_studio_more.router)  # old photo fix, background blur, colour collage, brand kit, post template (vibeloop3, OFF)
+from . import trusted_contacts as _trusted; app.include_router(_trusted.router)  # Safety: trusted contacts vouch during recovery (vibeloop3, OFF)  # engagement manager: mood of the comments under my own Drop (vibeloop3, OFF)  # people's map marks: ramps, lit streets, shade, clean toilets, water (vibeloop3, OFF)  # next phase #2/#12/#51: map memories, trip story, road notes (vibeloop3, OFF)
+from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
+from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
+from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)

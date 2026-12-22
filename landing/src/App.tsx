@@ -9,11 +9,13 @@ import { Advertisers, Business, Creators } from './pages/Audience';
 import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
 import { Enterprise } from './pages/Enterprise';
+import { StatePage, StatesIndex } from './pages/States';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { Download } from './pages/Download';
 import { ProductDetail, ProductsIndex } from './pages/Products';
+import { Accessibility, Compare, Partners, Press, Status, Stories } from './pages/More';
 
 /** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
 function Hideable({ children }: { page: string; children: React.ReactElement }) { return pathHidden(useSiteLook(), useLocation().pathname) ? <NotFound /> : children; }
@@ -41,6 +43,12 @@ export function AppRoutes() {
         <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
         <Route path="help" element={<Help />} />
         <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
+        <Route path="compare" element={<Compare />} />
+        <Route path="press" element={<Press />} />
+        <Route path="status" element={<Status />} />
+        <Route path="accessibility" element={<Accessibility />} />
+        <Route path="partners" element={<Partners />} />
+        <Route path="stories" element={<Stories />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
@@ -50,6 +58,8 @@ export function AppRoutes() {
         <Route path="login/hush" element={<Hideable page="login"><SpaceLogin space="hush" /></Hideable>} />
         <Route path="login/glow" element={<Hideable page="login"><SpaceLogin space="glow" /></Hideable>} />
         <Route path="signup" element={<Hideable page="signup"><Signup /></Hideable>} />
+        <Route path="in" element={<Hideable page="in"><StatesIndex /></Hideable>} />
+        <Route path="in/:slug" element={<Hideable page="in"><StatePage /></Hideable>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

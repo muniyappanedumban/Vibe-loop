@@ -66,7 +66,7 @@ def _held(db: Session, key: str) -> tuple:
 
 # ---------------------------------------------------------------- rules
 class RuleIn(BaseModel):
-    id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment", "lead"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
+    id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment", "lead", "ticket"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
     when: Literal["always", "away", "keywords"] = "always"; keywords: list[str] = Field(default_factory=list, max_length=20)
     hours: dict | None = None; text: str = Field(default="", max_length=600); on: bool = True
     then: Literal["reply", "remind", "notify"] = "reply"; inMin: int = Field(default=60, ge=5, le=10080)      # remind: a reminder to myself after inMin minutes; notify: one notice. Neither sends anything to anybody
@@ -85,6 +85,8 @@ def put_rule(b: RuleIn, u: M.User = Depends(current_user), db: Session = Depends
     g = gate(db, u, "automations", count=False, switches=False)
     if b.when == "keywords" and not b.keywords: raise HTTPException(422, "Give at least one keyword")
     if b.kind == "lead" and b.then == "reply": raise HTTPException(422, "Replies to leads are set under Leads. A lead rule can remind you or tell you.")
+    from .realtime import feature
+    if b.kind == "ticket" and (b.then == "reply" or feature(db, u, "rajiTicketRules") is not True): raise HTTPException(422, "A refund-request rule can remind you or tell you." if b.then == "reply" else "Not available")
     if b.hours is not None and not (isinstance(b.hours, dict) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("from", ""))) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("to", "")))): raise HTTPException(422, "hours need from and to as HH:MM")
     row = kv_lock(db, NS, f"rules:{u.id}", {"items": []}); items = list((row.value or {}).get("items") or [])
     it = {**b.model_dump(), "id": b.id or M.nid("rule"), "at": M.now_ms(), "keywords": [k.strip().lower()[:40] for k in b.keywords if k.strip()][:20]}
@@ -141,6 +143,22 @@ def _matching(rules: list, kind: str, text: str, now: int) -> dict | None:
 
 BASE["features"].setdefault("rjiBusinessFacts", False)      # owner 12 Dec: replies may use the owner's own public business page and product list
 META["rjiBusinessFacts"] = ("rji", "vibeloop10", "medium", ["rji"])
+
+BASE["features"].setdefault("rajiTicketRules", False)      # a rule that reminds or tells a shop owner when a buyer asks for a refund (vibeloop10, 22 Dec)
+META["rajiTicketRules"] = ("rji", "vibeloop10", "low", ["rji"])
+
+def on_ticket(db: Session, o: M.Order, code: str) -> None:
+    """A buyer asked for a refund on a shop owner's order: the owner's matching rule reminds or tells them. Nothing is sent to the buyer. The caller commits."""
+    try:
+        from .realtime import feature
+        owner = db.get(M.User, o.creator_id) if o.creator_id else None
+        if not owner or feature(db, owner, "rajiTicketRules") is not True: return
+        from .rji_ai import on_for
+        if not on_for(db, owner): return
+        if (rule := _matching(rules_of(db, owner.id), "ticket", "", M.now_ms())) and rule.get("then") in ("remind", "notify"):
+            who = db.get(M.User, o.user_id); run_note(db, owner, rule, code, who.handle if who else None)
+    except Exception: log.exception("rji ticket rule %s", code)
+
 
 def business_facts(db: Session, owner: M.User) -> str:
     """The owner's OWN public facts, for their own replies: live business page (about, opening hours, website) and active products with prices.
@@ -248,7 +266,7 @@ def _ran(db: Session, owner: M.User, rule: dict, where: str, who: str | None, di
 
 def run_note(db: Session, owner: M.User, rule: dict, where: str, who: str | None) -> bool:
     """A rule that reminds or tells the person instead of replying. Once an hour for the same rule and the same chat, post or form, so a busy chat is one notice."""
-    now = M.now_ms(); kind = {"dm": "message", "comment": "comment", "lead": "lead"}[rule["kind"]]; by = f"@{who}" if who else "someone"
+    now = M.now_ms(); kind = {"dm": "message", "comment": "comment", "lead": "lead", "ticket": "refund request"}[rule["kind"]]; by = f"@{who}" if who else "someone"
     if any(x["rule"] == rule["id"] and x["where"] == where and now - x["at"] < 3_600_000 for x in _items(db, f"runs:{owner.id}")): return False
     text = (rule.get("text") or "").strip()[:200] or (f"Reply to the {kind} from {by}" if rule["then"] == "remind" else f"New {kind} from {by}")
     if rule["then"] == "remind":

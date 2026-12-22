@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { sure } from '../Ask';
 import { api, useApi } from '../api';
 import { AppQuality } from './AppQuality';
-import { ErrorDesk } from './ErrorDesk';
+import { ErrorDesk, HealthBoard } from './ErrorDesk';
 
 type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
 type Sender = Probe & { plug: string | null; sent: number; failed: number };
@@ -100,6 +100,7 @@ export function VitalsPage() {
     <AppQuality />
     <WhoIsTold />
     <ErrorDesk />
+    <HealthBoard />
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
         {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>

@@ -59,12 +59,15 @@ export function mostUsed(allowed: readonly string[], starter: readonly string[],
 export const STARTER = ['switchdesk', 'simpleplaces', 'users', 'moderation', 'approvals', 'payouts', 'adsdesk', 'supportdesk'] as const;
 
 /** The groups of the Switch desk (owner, 15 Dec: one long list is hard to use). Every switch is in exactly one. */
-export const SWITCH_GROUPS = [['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['raji', 'RAJI'], ['business', 'Business'], ['shared', 'Whole app']] as const;
+export const SWITCH_GROUPS = [['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['raji', 'RAJI'], ['business', 'Business'], ['website', 'Websites'], ['map', 'VibeMap'], ['links', 'Links'], ['shared', 'Whole app']] as const;
 export type SwitchGroup = (typeof SWITCH_GROUPS)[number][0];
 export function switchGroup(key: string, place?: string | null): Exclude<SwitchGroup, 'all'> {
   const k = key.split('.').pop() ?? key;
   if (/^(rji|raji)/.test(k)) return 'raji';
   if (/^(biz|business|shop|ads?([A-Z]|$)|enterprise|ent[A-Z]|leads?([A-Z]|$)|hiring|store[A-Z]|onetap|oneTap|marketplace|campaign)/.test(k)) return 'business';
+  if (/^(landing|site[A-Z]|sites?$|web[A-Z]|publicSite)/.test(k)) return 'website';      // vl9 22 Dec: smaller groups, owner "keep it simple"
+  if (/^(map[A-Z]|travel|vibeMap|cityMap|peopleMarks|speedAlert|monsoon)/.test(k)) return 'map';
+  if (/^(link[A-Z]|links?$|readLater|shortLinks|deadLinks)/.test(k)) return 'links';
   const p = (place ?? '').toLowerCase();
   if (p.startsWith('glow') || key.startsWith('glow.')) return 'glow';
   if (p.startsWith('hush') || key.startsWith('hush.') || /^(chat|call|mood)[A-Z]/.test(k)) return 'hush';

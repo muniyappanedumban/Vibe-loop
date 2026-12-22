@@ -35,7 +35,7 @@ import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
   dayOf } from './api';
 import { toXlsx, printPdf } from './exporters';
@@ -568,7 +568,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
           {!existing ? <Bundles pick={b => setD({ ...d, placements: b.placements, budget: String(b.price / 100), dailyCap: '', end: toIstInput(fromIstInput(d.start || toIstInput(Date.now() + 3600_000)) + b.days * 86_400_000) })} /> : null}
           {/* Hush placements are listed only when LoopVib has switched at least one on (approved Hush ad-free policy otherwise) */}
-          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
+          {(([['Glow', PLACEMENTS.map(p => [p, PLACE_LABEL[p] ?? p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by LoopVib'}</label>; })}
@@ -942,7 +942,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
   const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup') && payShown(c, 'ad_topup')).catch(() => false), []).data === true;   // 12 Dec sweep
-  const [gstin, setGstin] = useState<string | null>(null);
+  const [gstin, setGstin] = useState<string | null>(null); const [cap, setCap] = useState<string | null>(null);
   // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while LoopVib has adCoupons on. Owner only on the server (biz_access).
   const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
   const [code, setCode] = useState(''); const promo = useAction(); const [gotPromo, setGotPromo] = useState<number | null>(null);
@@ -964,7 +964,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   return (
     <section data-mscreen="BillingPage" className="page">
       <h1>Billing</h1>
-      <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.setAside != null ? <><Stat label="Set aside" value={rupees(b.data.setAside)} note="What your campaigns may still spend" /><Stat label="Free for a new campaign" value={rupees(b.data.freeForNew ?? 0)} /></> : null}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
+      <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{typeof b.data?.spentThisMonth === 'number' && <Stat label="Spent this month" value={rupees(b.data.spentThisMonth)} note={b.data.spendLimitMonth != null ? `Cap ${rupees(b.data.spendLimitMonth)}` : undefined} />}{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.setAside != null ? <><Stat label="Set aside" value={rupees(b.data.setAside)} note="What your campaigns may still spend" /><Stat label="Free for a new campaign" value={rupees(b.data.freeForNew ?? 0)} /></> : null}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
       {(topupOn || promoOn.data) && <div className="card">
         <h2>{topupOn ? 'Add funds' : 'Ad credit'}</h2>
         {topupOn && <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until LoopVib enables live payments.</p>}
@@ -985,11 +985,12 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <AutoTopup min={adv.policy?.minTopup ?? 50000} pay={topupOn} />
       <Gate q={b}>{bd => (
         <form className="card" onSubmit={e => { e.preventDefault(); save.run(async () => {
-          b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: bd.spendLimitMonth ?? null,
+          b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: cap == null ? bd.spendLimitMonth ?? null : cap.trim() === '' ? null : Math.round(Number(cap) * 100),
             rechargeOn: false, rechargeBelow: 0, rechargeAmount: 0 } }));
         }); }}>
-          <h2>Tax details</h2>
+          <h2>Tax details and spend cap</h2>
           <Field label="GSTIN (optional)" hint="Add it to get GST tax invoices with input credit."><input value={gstin ?? bd.gstin ?? ''} onChange={e => setGstin(e.target.value.toUpperCase())} maxLength={15} /></Field>
+          <Field label="Monthly spend cap (₹, optional)" hint="Ads pause for the rest of the month once this much is spent. Leave empty for no cap."><input type="number" min={0} step="1" value={cap ?? (bd.spendLimitMonth != null ? String(bd.spendLimitMonth / 100) : '')} onChange={e => setCap(e.target.value)} /></Field>
           <FormError err={save.err} />
           <button className="btn" disabled={save.busy}>{save.busy ? 'Saving…' : 'Save'}</button>
         </form>
@@ -1002,8 +1003,23 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       ) : <Empty title="No wallet activity yet" />}
       <button className="btn btn--link" onClick={refresh}>Refresh balance</button>
       <Refunds adv={adv} />
+      <LeadCharges />
     </section>
   );
+}
+
+/** Lead charges (vl5 lead_price.py): what the wallet paid for leads, deposits and refunds. Hidden while lead billing is off (404). */
+function LeadCharges() {
+  const q = useLoad(() => api<{ items: { at: number; kind: string; amount: number; form: string; formId: string | null }[]; summary: { leads: number; spentPaise: number; refundedPaise: number } }>('/me/leads/purchases').catch(() => null), []);
+  if (!q.data) return null;
+  const d = q.data;
+  return (<div data-mscreen="LeadCharges">
+    <h2>Lead charges</h2>
+    <p className="muted small">Last 30 days: {d.summary.leads} leads, {rupees(d.summary.spentPaise)} spent, {rupees(d.summary.refundedPaise)} refunded.</p>
+    {d.items.length ? <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">What</th><th scope="col">Form</th><th scope="col">Amount</th></tr></thead>
+      <tbody>{d.items.map((x, i) => <tr key={i}><td className="nowrap">{when(x.at)}</td><td>{x.kind === 'lead' ? 'Lead' : x.kind === 'refund' ? 'Refund' : 'Deposit'}</td><td>{x.form || '—'}</td><td className={x.amount < 0 ? 'neg' : 'pos'}>{rupees(x.amount)}</td></tr>)}</tbody></table></div>
+      : <Empty title="No lead charges yet" />}
+  </div>);
 }
 
 /** Refund requests for wallet top-ups (PR #340 /me/refund-requests). Finance reviews each one; spent budget can't be refunded.
@@ -1029,7 +1045,7 @@ function Refunds({ adv }: { adv: Advertiser }) {
     <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Progress</th><th scope="col">Refunded</th></tr></thead>
       <tbody>{rs.map(r => <tr key={r.id}><td>{r.ticket}</td><td className="small">{r.orderId.slice(0, 10)} · {rupees(r.orderAmount)}</td><td>{r.reason.replace(/_/g, ' ')}</td>
         <td><ol className="timeline" aria-label={`Refund request ${r.ticket} progress`}>{refundSteps(r.status).map(st => <li key={st.key} className={`timeline__${st.state}`} aria-current={st.state === 'current' ? 'step' : undefined}>{st.label}</li>)}</ol>
-          {r.message && <p className="muted small">{r.message}</p>}</td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : null}</Gate>
+          {r.message && <p className="muted small">{r.message}</p>}</td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : <Empty title="No refund requests" />}</Gate>
   </div>);
 }
 

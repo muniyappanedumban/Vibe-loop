@@ -101,6 +101,7 @@ def without_off(req: Request, base: str, markup: str, whole: bool = False) -> st
 router = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 me_router = APIRouter()
 me_router.include_router(SS.router)   # /admin/site/*
+MARK = '<svg width="34" height="34" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2f6bff"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" pathLength="100" stroke-dasharray="76 24" transform="rotate(-20 32 32)"/><circle cx="32" cy="32" r="7.5" fill="#ffb21e"/></svg>'   # owner 19 Dec: logo 3, Sun in a ring (the app icon)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
 CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("LoopVib is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
@@ -146,7 +147,9 @@ def marketing(path: str):
 
 
 def cfg(req: Request) -> dict:
-    base = os.environ.get("SITE_URL", "").rstrip("/") or (html.escape(str(req.base_url).rstrip("/"), quote=True) + "/_site")      # the host the caller names: nothing but an address
+    gh = os.environ.get("GLOW_HOST", "").strip().lower()
+    if gh and req.headers.get("host", "").split(":")[0].lower() == gh: base = f"https://{gh}"      # Glow on its own address: links stay there
+    else: base = os.environ.get("SITE_URL", "").rstrip("/") or (html.escape(str(req.base_url).rstrip("/"), quote=True) + "/_site")      # the host the caller names: nothing but an address
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 
@@ -215,7 +218,7 @@ def page(req: Request, title: str, desc: str, body: str, path: str = "/", index:
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc[:200])}"><meta name="twitter:image" content="{E(img)}">
 <style>{CSS}</style>{_ld(org)}{''.join(_ld(x) for x in (ld or []))}</head><body>{f'<p class="muted" role="note" style="text-align:center;margin:0;padding:10px">{words}</p>' if words else ""}"""
     watch = f'<a href="{E(c["base"])}/watch">Watch</a>' if getattr(req.state, "discover", False) else ""
-    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/">loop<b>vib</b></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
+    nav = f"""<header class="top"><a class="brand" href="{E(c['base'])}/" style="display:inline-flex;align-items:center;gap:10px;text-decoration:none">{MARK}<span style="font-weight:800;font-size:20px;letter-spacing:-.03em">Loop<b style="color:#7C5CFF">Vib</b></span></a><nav><a href="{E(c['base'])}/glow">Glow</a><a href="{E(c['base'])}/hush">Hush</a>
 <a href="{E(c['base'])}/features">Features</a><a href="{E(c['base'])}/safety">Safety</a><a href="{E(c['base'])}/help">Help</a>{watch}{more("header")}</nav>
 <form action="{E(c['base'])}/search" role="search"><input name="q" placeholder="Search creators and Drops" aria-label="Search LoopVib"></form></header><main>"""
     foot = f"""</main><footer><div><b>LoopVib</b> · <a href="{E(c['base'])}/about">About</a> · <a href="{E(c['base'])}/blog">Blog</a> · <a href="{E(c['base'])}/help">Help</a>{"".join(f' · <a href="{E(c["base"])}/legal/{k}">{n}</a>' for k, n in (("privacy", "Privacy"), ("terms", "Terms")) if k in legal_live())}{more("footer")}</div>{f'<p class="muted">{E(look["note"])}</p>' if look.get("note") else ""}<p class="credit">{E(CREDIT)}</p></footer></body></html>"""
@@ -445,7 +448,7 @@ def legal(slug: str, req: Request, db: Session = Depends(get_db)): return _one(r
 
 
 @router.get("/@{handle}", response_class=HTMLResponse)
-def profile(handle: str, req: Request, db: Session = Depends(get_db)):
+def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     u = find_by_handle(db, handle)
     if not u:      # the @ID was changed: its old link leads to the new one while the old @ID is reserved
@@ -453,11 +456,14 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
         from fastapi.responses import RedirectResponse
         if _visible_user(n := moved_to(db, handle)): return RedirectResponse(f'{cfg(req)["base"]}/@{n.handle.lstrip("@")}', status_code=302)
     if not _visible_user(u): return not_found(req)
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u): return PD.channel(req, db, u, tab if tab in ("all", "videos", "flicks", "about") else "all")      # vl9 21 Dec: video-site channel page while the public video pages are on
     c = cfg(req); idx = indexable_user(u)
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
-    grid = "".join(f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop")[:80])}" loading="lazy" width="320" height="320">' if p.media_url and p.media_kind != "video" else "") +
+    from .share_page import poster_of
+    grid = "".join(f'<a class="card post" href="{E(c["base"])}/p/{E(p.id)}">' + (f'<img src="{E(pic)}" alt="{E((p.text or "Drop")[:80])}" loading="lazy" width="320" height="320">' if (pic := (poster_of(p) if p.media_kind == "video" else p.media_url) if p.media_url else None) else "") +
                    f'<p>{E((p.text or "")[:140])}</p></a>' for p in posts)
     h = u.handle.lstrip("@")
     ld = [{"@context": "https://schema.org", "@type": "ProfilePage", "dateModified": datetime.now(timezone.utc).isoformat(),
@@ -467,6 +473,32 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
 <p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
     return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
+
+
+@router.get("/videos")
+def videos(req: Request):
+    """Glow on the web: the video list is the Watch page (public_discover.watch), never a second copy of it."""
+    from fastapi.responses import RedirectResponse
+    return RedirectResponse(cfg(req)["base"] + "/watch", status_code=301)
+
+
+def like_this(db: Session, c: dict, p: M.Post) -> str:
+    """Glow on the web: up to six public videos or photos from other creators with one of this post's #tags (features.glowWeb)."""
+    from .realtime import feature
+    from .share_page import poster_of
+    tags = [x for x in (p.tags or []) if isinstance(x, str) and re.fullmatch(r"[\w-]{1,40}", x)][:3]
+    if not tags or feature(db, None, "glowWeb") is not True: return ""
+    from sqlalchemy import String as _S, cast
+    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
+                                           M.Post.media_url.is_not(None), or_(*[cast(M.Post.tags, _S).like('%"' + x.replace("_", "\\_") + '"%', escape="\\") for x in tags]),
+                                           M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
+                      .order_by(M.Post.at.desc()).limit(18)).all()
+    people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({q.author_id for q in rows} or {""})))}
+    out = [q for q in rows if indexable_user(people.get(q.author_id))][:6]
+    def one(q):
+        pic = poster_of(q) if q.media_kind == "video" else q.media_url; w = E((q.text or "Video")[:80])
+        return f'<a class="card post" href="{E(c["base"])}/p/{E(q.id)}">' + (f'<img src="{E(pic)}" alt="{w}" loading="lazy" width="240" height="300">' if pic else "") + f'<p>{w}</p><p class="muted">{E(people[q.author_id].name)}</p></a>'
+    return f'<section><h2>More like this</h2><div class="grid">{"".join(map(one, out))}</div></section>' if out else ""
 
 
 @router.get("/qr/{token}", response_class=HTMLResponse)
@@ -511,12 +543,19 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+    if p.media_kind == "video" and p.media_url:      # SEO (vl9 21 Dec): search engines read a video as a video
+        ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": (p.text or f"A video by {u.name}")[:110], "description": (p.text or f"A video by {u.name} on LoopVib")[:300],
+                   "uploadDate": when.isoformat(), "thumbnailUrl": poster or f"{c['base']}/og-image.png", "url": f"{c['base']}/p/{p.id}", "author": ld[0]["author"]})
+    from . import public_discover as PD
+    if PD.discover_on(db) and PD.shown(u):      # vl9 21 Dec: the video-site page while the public video pages are on
+        out = PD.video_page(req, db, p, u, media, reacts, comments, when, ld)
+        from . import web_views; web_views.count(req, db, p.id); return out
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
         play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
         counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
-        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}'
+        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
         out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
                         image=p.media_url if p.media_url and p.media_kind != "video" else poster, video=p.media_url if p.media_kind == "video" else None, raji=raji)
         SP.want_poster(db, p)
@@ -532,7 +571,7 @@ def _rank(q: str, u: M.User, followers: int) -> tuple:
 
 
 @router.get("/search", response_class=HTMLResponse)
-def search(req: Request, q: str = Query("", max_length=60), db: Session = Depends(get_db)):
+def search(req: Request, q: str = Query("", max_length=60), type: str = Query("all", max_length=8), db: Session = Depends(get_db)):
     from .ratelimit import client_ip, limiter
     from .routes_search2 import esc, has, norm
     c = cfg(req); qq = norm(q).lstrip("@"); people, posts = [], []
@@ -551,6 +590,14 @@ def search(req: Request, q: str = Query("", max_length=60), db: Session = Depend
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
         posts = [p for p in rows if indexable_user(authors.get(p.author_id))][:12]
+    from . import public_discover as PD
+    if PD.discover_on(db):      # vl9 21 Dec: results in the video-site look, with All / Videos / Creators filters
+        from urllib.parse import quote
+        t = type if type in ("all", "videos", "people") else "all"; qs = E(quote(q))
+        tabs = f'<h1 style="margin:0 0 4px">Search{(": " + E(q)) if q else ""}</h1><nav class="vs-tabs" aria-label="Filter">' + "".join(f'<b aria-current="page">{n}</b>' if k == t else f'<a href="{E(c["base"])}/search?q={qs}&amp;type={k}">{n}</a>' for k, n in (("all", "All"), ("videos", "Videos"), ("people", "Creators"))) + "</nav>"
+        vids = [(p, authors[p.author_id]) for p in posts if t != "people" and (t == "all" or p.media_kind == "video" or p.kind == "motion") and PD.shown(authors.get(p.author_id))]
+        ppl = "" if t == "videos" else "".join(f'<a class="vs-hood" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><p class="muted">{E(u.handle)}</p></a>' for u in people)
+        return PD._show(req, "", "/search", f"Search{(' for ' + q) if q else ''}", "Search public LoopVib creators and videos.", ppl + PD._cards(c, vids), "Nothing found. Try another word.", db=db, tabs=tabs)
     pr = "".join(f'<a class="card" href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b><br><span class="muted">{E(u.handle)}</span></a>' for u in people)
     po = "".join(f'<a class="card" href="{E(c["base"])}/p/{E(p.id)}">{E((p.text or "Drop")[:120])}</a>' for p in posts)
     body = f"<h1>Search{(': ' + E(q)) if q else ''}</h1><h2>Creators</h2><div class='grid'>{pr or '<p class=muted>No public creators found.</p>'}</div><h2>Drops</h2><div class='grid'>{po or '<p class=muted>No public Drops found.</p>'}</div>"
@@ -576,7 +623,7 @@ def robots(req: Request):
     lines = [f"# LoopVib · {CREDIT}", ""]
     for b in SEARCH_BOTS: lines += [f"User-agent: {b}", "Allow: /", "Disallow: /search", ""]
     for b in TRAINING_BOTS: lines += [f"User-agent: {b}", "Allow: /" if c["train"] else "Disallow: /", ""]
-    lines += ["User-agent: *", "Allow: /", "Disallow: /search", "", f"Sitemap: {c['base']}/sitemap.xml"]
+    lines += ["User-agent: *", "Allow: /", "Disallow: /search", "Disallow: /s/*/file/", "", f"Sitemap: {c['base']}/sitemap.xml"]      # a paid Sites file is never crawled
     if (m := os.environ.get("MARKETING_URL", "").rstrip("/")): lines.append(f"Sitemap: {m}/sitemap.xml")   # landing/ marketing site
     return PlainTextResponse("\n".join(lines) + "\n")
 
@@ -594,6 +641,9 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
+        from . import public_discover as PD, sites as SI
+        if PD.discover_on(db): urls += [(f"{c['base']}{x}", None, "daily") for x in ("/watch", "/trending", "/flicks", "/categories", "/communities")]      # the public video pages
+        urls += [(f"{c['base']}/s/{slug}", None, "weekly") for slug in SI.listed(db)]      # LoopVib Sites the maker chose to show in search
         from .biz_webpage import listed
         urls += [(c["base"] + path, at, "weekly") for path, at in listed(db)]      # business pages staff said yes to (bizWebPage)
     if (getattr(req.state, "look", None) or {}).get("hideFromSearch"): urls = []

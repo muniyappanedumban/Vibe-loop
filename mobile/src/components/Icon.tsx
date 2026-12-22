@@ -100,6 +100,7 @@ function IconRaw({ name, size = ICON.size, color = C.ink, stroke = 1.8, duo = tr
   const gid = 'gi' + React.useId().replace(/[^a-zA-Z0-9]/g, '');
   const clean = useFeature('lookCompact');      // owner 19 Dec: modern clean line icons, no haze, one stroke (lookCompact OFF = today)
   if (clean) stroke = Math.max(stroke, 2);
+  if ((globalThis as any).__iconStroke) stroke = (globalThis as any).__iconStroke;      // the person's icon weight (lookIcons, OFF)
   const fill = duo && !clean && !LINE_ONLY.has(name);
   // On dark surfaces (white strokes) the glow is a white haze; on light surfaces it is the brand prism.
   const [a, b] = isLight(color) ? ['#FFFFFF', '#FFFFFF'] : [PRISM[0], PRISM[2]];

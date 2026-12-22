@@ -294,7 +294,7 @@ def public_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db
 
 # ---------------------------------------------------------------- when money is sent
 SENDING = {"storeDays": ("Stores: days after delivery", "", "number", 2), "newDays": ("Stores: days, in the first month", "Counts before Gold. Empty: the same", "number", None), "goldDays": ("Stores: days, Gold and higher", "Plans with the level Gold, Platinum or Diamond. Empty: the same", "number", None),
-           "driverDays": ("Delivery people: days after delivery", "", "number", 2), "creatorDays": ("Creators: days after delivery", "Nothing uses this yet: the shop pays no creators", "number", 2), "least": ("Smallest amount to send", "Less waits for the next day", "paise", None), "stopOwing": ("Open penalty: no new orders until it is paid", "", "switch", True)}
+           "driverDays": ("Delivery people: days after delivery", "", "number", 2), "creatorDays": ("Creators: days after delivery", "Affiliate payouts: added after the return window", "number", 2), "least": ("Smallest amount to send", "Less waits for the next day", "paise", None), "stopOwing": ("Open penalty: no new orders until it is paid", "", "switch", True)}
 FIXED = [("feeFirst", "Our fee is taken off first", "Always"), ("problemWaits", "A buyer reported a problem: that order waits", "Always"), ("earned", "Earned money is still sent when a penalty is open", "Always")]
 def sending(db: Session) -> dict: v = _kv(db, SEND); return {k: v.get(k, x[3]) for k, x in SENDING.items()}
 

@@ -38,11 +38,14 @@ def kinds_json(db: Session) -> list[dict]:
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
     from .code_desk import not_for
-    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows) - not_for(db, u.id, rows); out = []
+    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; gone = B.used_up(db, u.id, rows); shut = not_for(db, u.id, rows); out = []
+    from .walk_unlock import locked, on as _walk_on      # next phase #24: an arrive offer is listed shut, with "come to the store" (switch ON only)
+    wait = (locked(db, u.id, [o for o in rows if o["id"] not in gone]) - not_for(db, u.id, [{**o, "arrive": None} for o in rows])) if _walk_on(db, u) else set()
+    live = ({o["id"] for o in rows} - gone - shut) | wait
     for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.id.in_(live)).order_by(S.ShopOffer.at.desc()).limit(50)):
         s = db.get(ST, o.store_id) if o.store_id else None
         if s and (s.state != "open" or B.seller_gone(db, u, s)): continue
-        out.append({"id": o.id, "code": o.code, "name": o.name, "text": o.text, "until": o.until_at, "store": {"id": s.id, "name": s.name} if s else None})
+        out.append({"id": o.id, "code": o.code, "name": o.name, "text": o.text, "until": o.until_at, "store": {"id": s.id, "name": s.name} if s else None, **({"arrive": True, "lat": s.lat, "lng": s.lng} if o.id in wait and s else {})})
     return out
 
 @router.get("/shop/home")

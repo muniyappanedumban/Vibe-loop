@@ -20,6 +20,12 @@ test('one clip in the feed has sound at a time (row 564)', () => {
   v.set(a, true); leave(); assert.ok(v.muted(a), 'a clip that left the screen is quiet');
   assert.match(src('components/VideoClip.tsx'), /voice\.muted\(me\)/);
 });
+test('vidFeedSound: the next feed card follows the last sound tap', () => {
+  const v = oneVoice(); const a = Symbol('a'), b = Symbol('b');
+  assert.equal(v.wants(), false); v.set(a, true); assert.equal(v.wants(), true);
+  v.take(b); assert.ok(v.muted(a) && !v.muted(b));
+  v.set(b, false); assert.equal(v.wants(), false); assert.ok(v.muted(b));
+});
 test('follow back is offered for a new follower only (row 569)', () => {
   const n = { kind: 'follow', params: { id: 'u2' } };
   assert.equal(followBackId(n, [], []), 'u2');

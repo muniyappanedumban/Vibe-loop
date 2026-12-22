@@ -144,10 +144,10 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
         with SessionLocal() as db: assert db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) is None
 
 # ---- complete: whoever starts a program or an outside AI call has a row ----
-KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
+KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
          "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks", "dubbing.py": "asks",
-         "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
+         "studio_looks.py": "asks", "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
@@ -161,7 +161,7 @@ KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
-         "studio_more.py": "asks",
+         "studio_angles.py": "asks",
          "ad_pictures.py": "never stopped: moves the layers of the person's own ad picture (ffmpeg, no shell, 150 s), no AI",
          "maker_video.py": "never stopped: joins the person's own finished slides into a video, no AI",
          "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",

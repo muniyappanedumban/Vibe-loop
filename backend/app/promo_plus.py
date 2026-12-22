@@ -77,7 +77,7 @@ def validate(db: Session, b) -> None:
         raise HTTPException(400, "Website places show to visitors who aren't signed in: no audience rules there")
 
 
-SITE_PAGES = ("home", "hush", "glow", "raji", "features", "products", "creators", "business", "advertisers", "about")      # pages of the public website with a place for one promotion
+SITE_PAGES = ("home", "hush", "glow", "raji", "features", "products", "creators", "business", "advertisers", "about", "local")      # local: idea 12, the monthly "Made in Dharmapuri" story (features.madeInDharmapuri)      # pages of the public website with a place for one promotion
 MOST_DAYS = 60      # a yearly promotion is a festival or a season, not the whole year
 
 def window(p, now: int) -> tuple[int | None, int | None]:

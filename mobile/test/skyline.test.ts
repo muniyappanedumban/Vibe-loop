@@ -71,3 +71,14 @@ test('nothing saved yet = the server default (ON), so a new person is not reload
   assert.match(s, /export const SKYLINE_UNSAVED = true;/); assert.match(s, /v === null \? SKYLINE_UNSAVED : v === '1'/);
   assert.match(readFileSync(new URL('../../backend/app/config_resolver.py', import.meta.url), 'utf8'), /BASE\["features"\]\["skyline"\] = True/);   // the two defaults move together
 });
+
+test('glass over a home picture: the scrim keeps text and soft text at 4.5:1 even over pure white (vl7 22 Dec)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  const m = s.match(/const GLASS_SCRIM = 'rgba\((\d+),(\d+),(\d+),([\d.]+)\)'/); assert.ok(m, 'GLASS_SCRIM');
+  const [r, g, b, a] = m!.slice(1).map(Number); const mix = (x: number[], y: number[], k: number) => x.map((v, i) => v * (1 - k) + y[i] * k);
+  const under = mix(mix([255, 255, 255], [r, g, b], a), [255, 255, 255], 0.13);            // picture (white), scrim, then the 13% glass fill
+  const L = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (x: number[], y: number[]) => { const [p, q] = [L(x), L(y)].sort((u, v) => v - u); return (p + 0.05) / (q + 0.05); };
+  assert.ok(ratio([255, 255, 255], under) >= 4.5); assert.ok(ratio(mix(under, [255, 255, 255], 0.8), under) >= 4.5);
+});

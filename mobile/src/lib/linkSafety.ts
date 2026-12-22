@@ -5,6 +5,8 @@ import { confirm, notify } from './dialog';
 import { Linking } from 'react-native';
 import { call, online } from './api';
 import { rememberLink } from './linksOpened';
+import { openInApp } from './linkSheet';
+import { feature } from './config';
 
 let blocked: Set<string> | null = null; let loading: Promise<void> | null = null;
 async function loadList() {
@@ -55,7 +57,7 @@ export async function openLinkSafely(raw: string) {
   const c = checkLink(raw);
   const title = c.level === 'danger' ? 'This link may be harmful' : c.level === 'caution' ? 'Check this link' : 'Open link?';
   const msg = [`Goes to: ${c.site || c.url}${c.host && c.host !== c.site ? `\n(${c.host})` : ''}`, ...c.reasons, c.level !== 'info' ? 'Never enter passwords, OTPs or UPI PINs on a site you reached from a message.' : ''].filter(Boolean).join('\n\n');
-  const open = () => { if (c.host) rememberLink(c.url); if (c.host) Linking.openURL(c.url).catch(() => {}); };
+  const open = () => { if (c.host) rememberLink(c.url); if (c.host && !openInApp(c.url, feature('inAppBrowser'))) Linking.openURL(c.url).catch(() => {}); };   // in-app sheet when ON (next phase)
   if (!c.host) { notify(title, msg); return; }
   if (await confirm({ title, message: msg, ok: c.level === 'danger' ? 'Open anyway' : 'Open', destructive: c.level === 'danger' })) open();
 }

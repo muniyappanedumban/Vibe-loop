@@ -80,6 +80,37 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "refund-request rule (rji_auto.on_ticket, vibeloop10, rajiTicketRules OFF): the shop owner's own notice names the buyer's handle on that owner's own order; nothing is sent to the buyer": ["POST /me/refund-requests"],
+    "claim a place by SMS code (places_next.py, vibeloop4, placeClaimSms OFF): the person claims for their own checked business; the answer is only {claimed: true}, nobody else is named": ["POST /business-list/{pid}/sms-check"],
+    "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],
+    "Trusted contacts (trusted_contacts.py, vibeloop3, trustedContacts OFF): a person who lost their account named you as a trusted contact; you see only their name and handle to say yes or no, for 7 days": ["GET /me/vouch-asks"],
+    "LoopVib Sites contact form (sites_manager.py, vibeloop9, sitesForms OFF): the visitor types their own name and contact to write to the site's maker; it goes to that maker only and is kept 180 days": ["POST /_site/s/{slug}/form"],
+    "Pets part 3 (vibeloop10, pet_fun.py): every route opens only for the pet's own owner (pet_care._own), except the playdate/adoption board, which lists only pets their owners opened, leaves out blocked people both ways and drops a listing with the pet, and all it keeps is in KV petbook/petstories, removed with the pet and the account (pet_care.forget_pet).":
+        ["GET /pets/fun/board/{kind}", "GET /pets/fun/{pid}/birthday", "PUT /pets/fun/{pid}/birthday", "GET /pets/fun/{pid}/memory", "PUT /pets/fun/{pid}/memory", "GET /pets/fun/{pid}/passport"],
+    "RAJI packing list (vibeloop10, raji_life.py): a list made from what is sent in the request; nothing is read from another person and nothing is kept.":
+        ["POST /rji/life/pack"],
+    "vl8 parts (more_parts.py, 21 Dec, all OFF): looks and makers read products and stores through shop_view.many / visible (away_sql) and seller_gone; a helper's card and grocery list go through _helper, which asks seller_gone (leaving, erased, suspended or blocked: the same 404); the list holds item words, no person": ["POST /shop/me/looks", "GET /shop/makers", "GET /home/helpers/{sid}/needs", "GET /home/helpers/{sid}/card"],
+    "RAJI shared skills and chains (raji_crew2.py, vibeloop2, rajiSharedSkills / rajiSkillChains OFF): shared_list drops owners gone_for the asker through raji_crew._shown; a chain runs the asker's own skills over loop_research/shop_find, which hide gone store owners the same way; nothing is sent to anybody": ["GET /raji/skills/shared", "POST /raji/chains/run"],
+    "video chapters (studio_chapters.py, vibeloop2, studioChapters OFF): the author names chapters on their own video post; no other person is read or shown": ["PUT /posts/{pid}/chapters"],
+    "split bills (chat_upi.py, vibeloop4, splitBill + chatUpi OFF): a message in a group chat the caller is in (get_conv), through the ordinary send_into checks; the card lists members of that chat only": ["POST /conv/{cid}/upi-split", "GET /upi-splits/{sid}"],
+    "festival savings goal (savings_goal.py, vibeloop4, festivalSavings OFF): the caller's own numbers only; it returns no other person": ["POST /me/savings-goals"],
+    "website ads (next_ads.py, vibeloop4, webAds + per-slot OFF): public, no sign-in; returns one campaign's ad text and link only, never a person or their data": ["GET /ads/web/{slot}"],
+    "RAJI ad suggestions (marketing_plus.py, vibeloop4, mkRaji OFF): the caller's own campaigns by name; no person": ["GET /business/ads/advice"],
+    "place prices and offers (places_next.py, vibeloop4, placeMenu / placeOffers OFF): only the business that claimed the place writes; the answer is its own prices or offer": ["PUT /places/{pid}/menu", "PUT /places/{pid}/offer"],
+    "lead team league (leads_next.py, vibeloop4, leadLeague OFF): the owner's own team members by @name with leads won; only people the owner put in their own team": ["GET /business/leads/league"],
+    "lead team (lead_plus.py, vibeloop4, leadPlus OFF): the form owner names their own team by @name; the answer gives back only the ids they named": ["PUT /lead-forms/{fid}/plus"],
+    "business bills (money_bills.py, vibeloop9 footer, madeWithFooter OFF): the caller's own bill only (_mine); the footer reads the book owner's switch and returns no person": ["GET /me/money-bills/{did}/pdf", "POST /me/money-bills/{did}/mail"],
+    "State League (glow_lists.py, vibeloop7, stateLeague OFF): names only creators that regional_trends.compute already counts (public, not private, not leaving), minus people the viewer blocked": ["GET /glow/league"],
+    "pay ways (pay_direct.py, vibeloop5, paySellerUpi / payDirectUpi OFF): the buyer's own order only (404 for anybody else); it names the store the buyer chose and its UPI ID, as a shop page does, never a person": ["GET /shop/orders/{oid}/seller-upi"],
+    "profile + posting (profile_post_more.py, vibeloop5, guestbook / placeCard OFF): a guestbook note goes to that profile's owner only, waiting for their yes; a place card names a map place on the author's own post, never a person": ["POST /people/{handle}/guestbook", "PUT /posts/{pid}/place"],
+    "store desk (biz_money.py, vibeloop5, bizMorning / bizGstMonth OFF): the store's own staff only (store_of role); it names the store, totals only, never a buyer": ["GET /shop/stores/{sid}/gst-month", "GET /shop/stores/{sid}/morning"],
+    "money next (money_next.py, vibeloop5, all OFF): family spends only for people who shared theirs with the asker (consent, can be taken back), totals only; a counter QR names the asker's own store and its UPI ID": ["GET /me/wallet/family", "GET /shop/stores/{sid}/counter-qr"],
+    "lead purchases (lead_price.py, vibeloop5, lead billing OFF): the business's own ad wallet only; it names its own forms, never a person who answered": ["GET /me/leads/purchases"],
+    "RAJI leads spend (rji_leads.mine reads lead_price.spend_summary, vibeloop10/vibeloop5): the asker's own lead wallet as totals only (leads, paise spent, paise given back); no buyer is named": ["GET /rji/leads"],
+    "RAJI research, skills and crew runs (raji_crew.py, vibeloop10): the asker's own request only, read from public help and their own RAJI data; nothing is sent to another person": ["GET /raji/research", "PUT /raji/skills", "POST /raji/skills/run", "POST /raji/crew/run"],
+    "RAJI asks the same cancel for the person after they confirm (rji_pay_help.cancel calls pay_direct.cancel_mine, vibeloop10): the caller's own order only, same checks as the door below": ["POST /rji/pay/order/{oid}/cancel"],
+    "RAJI tells finance about a payment problem for the person after they confirm (rji_pay_help.problem calls pay_direct.tell_problem, vibeloop5): the caller's own order only (404 for anybody else); it tells the store owner of that order, as the buyer's own report does, and returns no person": ["POST /rji/pay/problem"],
+    "cancel an unpaid payment (pay_direct.void, vibeloop5): the caller's own order only; PO.check may run the paid path, which tells the people of that payment as any payment does, and returns no person": ["POST /me/orders/{oid}/cancel"],
     "quotations (biz_quotes.py, vibeloop4, bizQuotes OFF): a message in a 1:1 chat both are already in (get_conv), through the ordinary send_into checks": ["POST /conv/{cid}/quotes", "POST /quotes/{qid}/answer"],
     "customer lists (ads_reach.py, vibeloop4, adsCustomerList OFF): users are read only to match hashes; the business gets a count (none under the minimum), never a person": ["POST /business/audience-lists"],
     "Clear chat (chat_story_extras.py, vibeloop4, clearChat OFF): only marks the caller's own copy as cleared after get_conv checks membership; it returns no person and sends no message": ["POST /conv/{cid}/clear"],
@@ -251,7 +282,7 @@ KEPT = {
         "POST /calls/group/{cid}/ring", "POST /calls/{cid}/add", "POST /calls/{cid}/tell-free", "POST /rji/call/{cid}/summary",
     ],
     "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
-        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch",
+        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch", "GET /_site/flicks", "GET /_site/calm", "GET /_site/festival/{name}", "GET /_site/l/{cid}",
     ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
@@ -370,7 +401,7 @@ KEPT = {
         "GET /public/promos/web",
     ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/go", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
+        "GET /travel/gems", "POST /travel/plan-from-post", "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/go", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /meetings/{mid}/pay", "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",
@@ -456,7 +487,7 @@ KEPT = {
     "the shop's reviews (shop_reviews.py, vibeloop8): every list is filtered by _open(), which asks away_sql, suspended and deletedAt of the writer before a name is read; a store's own list too": [
         "GET /shop/products/{pid}/reviews", "GET /shop/stores/{sid}/reviews"],
     "Shop (16 Dec), read by vibeloop3. What a buyer sees of stores and products: every list and page asks shop_view.visible or shop_base.seller_gone first, which leave out a store whose owner is blocked either way, suspended or leaving; a line in the cart keeps only the product's name and says it isn't sold any more": [
-        "GET /shop/cart", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "PUT /shop/cart/lines", "POST /shop/addresses"],
+        "GET /shop/cart", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "POST /rji/reel-list/add", "PUT /shop/cart/lines", "POST /shop/addresses"],
     "Shop, read by vibeloop3. A store and its own people (shop_base.store_of, the same 404 for everybody else): their own store, products and sizes; a buyer's name in an order goes through gone_for (routes_shop_store.part_json). A buyer may still cancel an order that was begun": [
         "GET /shop/mine", "GET /shop/stores/{sid}/products", "PATCH /shop/stores/{sid}", "PATCH /shop/stores/{sid}/products/{pid}", "POST /shop/stores", "POST /shop/stores/{sid}/close", "POST /shop/stores/{sid}/open", "POST /shop/stores/{sid}/orders/{pid}/{step}", "POST /shop/stores/{sid}/pause", "POST /shop/stores/{sid}/products", "POST /shop/stores/{sid}/products/many", "POST /shop/stores/{sid}/send", "PUT /shop/stores/{sid}/products/{pid}/variants", "POST /shop/orders/{oid}/parts/{pid}/cancel"],
     "Shop for a business's own program, read by vibeloop3: a key reaches only the stores of its business, never one whose owner is leaving (shop_keys._store), and an order shows no name, address or phone": [

@@ -299,6 +299,37 @@ def bar_or_arrow(la: dict, W: int, H: int):
     return im, round(W * x - tip[0]), round(H * y - tip[1]), "nudge-x" if across else "nudge-y"
 
 
+def charts_on() -> bool:
+    from .db import SessionLocal
+    from .realtime import feature
+    with SessionLocal() as db: return feature(db, None, "studioCharts") is True
+
+
+def chart_pic(la: dict, W: int, H: int):
+    """A bar chart card (owner 21 Dec, "charts in videos"; features.studioCharts OFF): a title and up to 8 bars from the person's own numbers.
+    Drawn here with the same fonts as name bars; nothing is fetched. (picture, left, top, how it comes) or None when a font isn't here or no numbers."""
+    from PIL import Image, ImageDraw
+    from .layer_export import _hex
+    from .timeline_render import _num as n
+    rows = [(" ".join(str(b.get("label") or "").split())[:24], float(b["value"])) for b in (la.get("bars") or [])[:8]
+            if isinstance(b, dict) and isinstance(b.get("value"), (int, float)) and b["value"] >= 0]
+    if not rows: return None
+    col = la.get("color") if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(la.get("color") or "")) else "#1F3FBF"; rgb = _hex(col)[:3]
+    k = n(la.get("scale"), 0.3, 3, 1); px = max(10, round(min(W, H) * 0.034 * k)); title = " ".join(str(la.get("value") or "").split())[:50]
+    f, g = _font_of(title or "0", round(px * 1.25)), _font_of(" ".join(r[0] for r in rows) + "0123456789", px)
+    if f is None or g is None: return None
+    w = round(W * 0.84); pad = round(px * 0.9); lab = max(g.getlength(r[0]) for r in rows) + pad; bh = round(px * 1.5); top = pad + (round(px * 1.9) if title else 0)
+    h = top + len(rows) * (bh + round(px * 0.5)) + pad; im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, w - 1, h - 1), round(px * 0.6), fill=(255, 255, 255, 236))
+    if title: d.text((pad, pad + px * 1.1), title, font=f, anchor="ls", fill=(12, 18, 36, 255))
+    most = max(r[1] for r in rows) or 1; room = w - pad * 2 - lab - g.getlength("0000000")
+    for i, (name, v) in enumerate(rows):
+        y = top + i * (bh + round(px * 0.5)); d.text((pad, y + bh / 2), name, font=g, anchor="lm", fill=(40, 46, 60, 255))
+        x0 = pad + lab; x1 = x0 + max(4, room * v / most); d.rounded_rectangle((x0, y, x1, y + bh), round(bh * 0.25), fill=(*rgb, 255))
+        d.text((x1 + px * 0.4, y + bh / 2), f"{v:,.0f}" if v == int(v) else f"{v:,.1f}", font=g, anchor="lm", fill=(12, 18, 36, 255))
+    return im, round((W - w) / 2), min(H - h, max(0, round(H * n(la.get("y"), 0, 1, 0.3) - h / 2))), "left"
+
+
 def clear_of_words(p: Project, W: int, H: int, total: float, at: float, until: float, top: int, h: int, up: bool) -> int:
     """Where a name bar stands when captions come while it is there: above them, never under them. up: the mark is at the bottom, so the captions stand a little higher."""
     y0 = round(H * (CAP_AT[p.captions.place] - (0.1 if up and p.captions.place == "bottom" else 0))); lo, hi = H, 0
@@ -466,6 +497,9 @@ def run(job: dict) -> dict:
             for k, i in enumerate(items(p, "overlay")):
                 la = (i.model_extra or {}).get("layer"); until = min(i.until, total)
                 if not isinstance(la, dict) or until <= i.at: continue
+                if la.get("kind") == "chart":      # owner 21 Dec: charts in videos, only while features.studioCharts is on
+                    if not charts_on() or (t := chart_pic(la, W, H)) is None: missed += 1; continue
+                    f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0], f); layers.append({"path": f, "x": t[1], "y": t[2], "how": t[3], "at": i.at, "until": until}); continue
                 if la.get("kind") in ("name", "point"):
                     if (t := bar_or_arrow(la, W, H)) is None: missed += 1; continue
                     y = clear_of_words(p, W, H, total, i.at, until, t[2], t[0].height, "bottom" in str((job.get("watermark") or {}).get("position") or "bottom_right") and bool(job.get("watermark"))) if la["kind"] == "name" else t[2]

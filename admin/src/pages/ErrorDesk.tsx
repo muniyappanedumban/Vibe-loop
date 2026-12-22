@@ -37,3 +37,19 @@ function Line({ f, write, reload }: { f: Fault; write: boolean; reload: () => vo
           <button className="btn sm prism" disabled={busy} onClick={() => void send(!f.solved)}>{f.solved ? 'Open again' : 'Solved'}</button>{!f.solved ? <button className="btn sm ghost" disabled={busy || !note.trim()} onClick={() => void send(false)}>Save note</button> : null}</div> : null}
         {msg ? <p className="note" role="status">{msg}</p> : null}</details></td><td>{f.count}</td><td /></tr>;
 }
+
+/* Next phase #19 Health board (features.healthBoard, OFF → the server answers 404 and nothing shows). GET /admin/health-board. Real counts only. */
+type Area = { area: string; open: number; high: number; total: number; rising: boolean; byDay: Record<string, number> };
+type Board = { days: string[]; areas: Area[]; changes: { key: string; kind: string; at: number; by: string; reason: string }[]; note: string };
+export function HealthBoard() {
+  const { Card, Pill } = KIT; const [days, setDays] = useState('7'); const r = useApi<Board>(`/admin/health-board?days=${days}`);
+  if (!r.data) return null; const b = r.data;
+  return <Card title="Health board" extra={<select aria-label="How many days" value={days} onChange={e => setDays(e.target.value)}><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>}>
+    <p className="muted small">{b.note}</p>
+    {!b.areas.length ? <p className="muted mt">No faults in these days.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl mt"><thead><tr><th>Area</th>{b.days.map(d => <th key={d}>{d.slice(5)}</th>)}<th>Open</th><th /></tr></thead><tbody>
+      {b.areas.map(a => <tr key={a.area}><td>{a.area}</td>{b.days.map(d => <td key={d}>{a.byDay[d] || ''}</td>)}<td>{a.open}{a.high ? ` (${a.high} serious)` : ''}</td><td>{a.rising ? <Pill tone="red">Rising</Pill> : null}</td></tr>)}
+    </tbody></table></div>}
+    <h4 className="mt">Switch changes in these days</h4>
+    {!b.changes.length ? <p className="muted">None.</p> : <ul className="small">{b.changes.map((c, i) => <li key={i}>{when(c.at)} · {c.key} · {c.kind} · {c.by}{c.reason ? ` · ${c.reason}` : ''}</li>)}</ul>}
+  </Card>;
+}

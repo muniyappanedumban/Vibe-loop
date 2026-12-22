@@ -169,6 +169,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
     assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
     assert client.put("/admin/affiliate/settings", headers=admin, json={"percent": 7, "windowDays": 10, "linksPerDay": 20}).status_code == 202      # affiliate commission: always a second person
+    assert client.put("/admin/affiliate/payout/settings", headers=admin, json={"categories": {"k1": 8}}).status_code == 202      # affiliate payout rates (vl5): always a second person
+    for k in ("payConfigGuard", "payStrictApprovals"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    assert client.put("/admin/money/pay-config", headers=admin, json={"upiId": "gate@bank", "reason": "gate calls"}).status_code == 202      # business UPI/bank details (vl5)
+    assert client.post("/admin/journal/je_gate/reverse", headers=admin, json={"reason": "gate calls"}).status_code == 202      # journal reversal while payStrictApprovals is on (vl5)
     from app.enterprise_models import EntCompany      # a company's spending limit (a second person while approvals are on) and its price (always)
     for k in ("enterprise", "entSlabs"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()

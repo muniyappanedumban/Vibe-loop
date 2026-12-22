@@ -1,4 +1,6 @@
+import { StoreMore } from './MoreParts';
 // A store as people see it: what it sells, when it is open, how to reach it (server: GET /shop/stores/{id}, /shop/search?store=).
+import { StoreExtras } from './NextShop';
 import { moduleOfStore, TourSpot, useTourModule } from '../components/Tour';
 import { ShopBar } from '../screens/shop/ShopBar';
 import { vsp } from '../theme/tokens';
@@ -46,5 +48,7 @@ export function ShopStorePage({ navigation, route }: any) {
       {next ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Chip label={$t(K + 'more', 'Show more')} onPress={() => find(next).then(r => { setMore(m => [...m, ...r.items]); setNext(r.next); }).catch(() => {})} /></View> : null}</Section>
     {v.siteUrl || v.appUrl ? <Section title={$t(K + 'p_own', 'Their own pages')}><Card>{v.siteUrl ? <Row icon="globe" title={hostOf(v.siteUrl)} sub={$t(K + 'p_site', 'Website')} onPress={() => out(v.siteUrl!)} /> : null}{v.appUrl ? <Row icon="link" title={hostOf(v.appUrl)} sub={$t(K + 'p_app', 'App')} onPress={() => out(v.appUrl!)} /> : null}</Card></Section> : null}
     <Section title={$t(K + 'p_where', 'Where and when')}><Card>{v.address ? <Text style={T.body}>{v.address}</Text> : null}{v.lat != null && v.lng != null ? <View style={{ marginVertical: S.md }}><MapPreview lat={v.lat} lng={v.lng} name={v.name} /></View> : null}{hourLines(v.hours ?? {}).map(h => <View key={h.days.join()} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, paddingVertical: vsp(3) }}><Text style={T.small}>{DAYWORD(h.days)}</Text><Text style={[T.small, { color: C.ink }]}>{h.times}</Text></View>)}</Card></Section>
+    <StoreExtras id={id} navigation={navigation} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
+    <StoreMore id={id} show={show} products={items.map(x => ({ id: x.id, name: x.name }))} />
     <Section title={$t(K + 'p_share', 'Share this store')}><Card>{code ? <View style={{ alignItems: 'center' }} accessible accessibilityLabel={$t(K + 'p_qr', 'Code of this store')}><View style={{ backgroundColor: '#FFFFFF', padding: S.lg, borderRadius: R.lg }}><QRCode value={storeLink(id)} size={180} color="#0E1838" backgroundColor="#FFFFFF" /></View><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'p_qr_note', 'Scan it with the camera of a phone that has LoopVib.')}</Text></View> : null}<View style={[wrap, code ? { marginTop: S.md } : null]}>{code ? null : <Btn small kind="ghost" title={$t(K + 'p_code', 'Show the code')} onPress={() => setCode(true)} />}<Btn small kind="ghost" icon="copy" title={$t(K + 'p_copy', 'Copy the link')} onPress={() => Clipboard.setStringAsync(storeLink(id)).then(() => show($t(K + 'p_copied', 'Link copied')))} /></View></Card></Section></> : null}{compact ? <View style={{ height: 84 }} /> : null}</Screen>{compact ? <ShopBar tour={moduleOfStore(v?.kind)} /> : null}{toast}</View>;
 }

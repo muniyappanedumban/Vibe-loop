@@ -72,7 +72,8 @@ def validate(override: dict) -> str | None:
     am = a.get("amoled", {})
     if set(am) - {"enabled"} or any(not isinstance(v, bool) for v in am.values()): return "appearance.amoled has enabled (true/false)"
     sc = a.get("schedule", {})
-    if set(sc) - {"from", "to"} or any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values()): return "appearance.schedule has from/to as HH:MM"
+    sun = sc.get("from") == "sunset" and sc.get("to") == "sunrise"   # owner 21 Dec ideas: dark from sunset to sunrise (the phone works out the times)
+    if set(sc) - {"from", "to"} or (not sun and any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values())): return "appearance.schedule has from/to as HH:MM, or sunset/sunrise"
     if sc.get("from") and sc.get("from") == sc.get("to"): return "appearance.schedule from and to must differ"
     modes = a.get("modes", {})
     if set(modes) - {"social", "chat"}: return "appearance.modes has social and chat"

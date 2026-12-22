@@ -251,6 +251,8 @@ Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, Travel
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RajiCrew } from "../RajiCrew";
+Object.assign(ADDON_SCREENS, { RajiCrew })      // RAJI skills, crew, LoopVib research (owner 21 Dec, all OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
 import { RajiFolders } from '../RajiFolders';
@@ -455,6 +457,14 @@ ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festiv
   { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food posts of the state you pick', icon: 'flame', module: 'glow' },
   { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
   { route: 'LookSearch', title: 'Search by emoji', sub: 'Posts that use an emoji', icon: 'palette', module: 'glow' });
+// Kitchen hygiene checks (owner 21 Dec; shop_hygiene.py, shopHygiene OFF): opened from the store's notice
+import { ShopHygiene } from '../ShopHygiene';
+Object.assign(ADDON_SCREENS, { ShopHygiene });
+// NP 36 Creator Map + NP 46 State League (next phase, vibeloop7; glow_lists.py), OFF
+import { StateLeague, CreatorMap } from '../GlowLists';
+Object.assign(ADDON_SCREENS, { StateLeague, CreatorMap });
+ADDON_ENTRIES.push({ route: 'StateLeague', title: 'State League', sub: "This week's creators by state", icon: 'star', module: 'glow' },
+  { route: 'CreatorMap', title: 'Creator Map', sub: 'Creators in each state', icon: 'globe', module: 'glow' });
 // Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
 import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
 Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });
@@ -577,8 +587,9 @@ import { MyBills } from '../MyBills';      // features.ownBills, OFF
 import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
 Object.assign(ADDON_SCREENS, { FamilyPeople });
 import { MyMoney, MoneyBook, MoneySetup, MoneyPeople } from '../MoneyBook';      // features.moneyBook, moneyTogether, OFF
-import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBills';      // features.bizBills, OFF
-Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook } from '../MoneyBills';
+import { MyWallet } from '../MyWallet';      // vl5 next phase money tools, every part its own switch (OFF)      // features.bizBills, OFF
+Object.assign(ADDON_SCREENS, { MyWallet, OwnApp, MyBills, Transaction, BillSend, MyMoney, MoneyBook, MoneySetup, MoneyPeople, MoneyBills, MoneyBill, MoneyBillEdit, MoneyBillLook, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
@@ -615,3 +626,7 @@ Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });
 import { CreatorRewards } from '../CreatorRewards';
 Object.assign(ADDON_SCREENS, { CreatorRewards });
 ADDON_ENTRIES.push({ route: 'CreatorRewards', title: 'Creator rewards', sub: 'Levels, milestones and seasons', icon: 'star', module: 'glow' });
+import { RajiLife } from '../RajiLife';
+Object.assign(ADDON_SCREENS, { RajiLife });
+import { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend } from '../MyDayExtra';      // My Day ideas (21 Dec), one switch each, OFF
+Object.assign(ADDON_SCREENS, { MyDayBudget, MyDayCommute, MyDayGratitude, MyDayStudy, MyDayTimes, MyDayWeekend });

@@ -3,7 +3,7 @@ import { vfs } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { call, useSession } from '../lib/api';
 import { onEvent, rtSend } from '../lib/realtime';
 import { block } from '../lib/blocked';
@@ -12,6 +12,7 @@ import { sendReport } from '../lib/report';
 import { aboutVideo, chatSoFar, type Say } from '../lib/partyRaji';
 import { partyPos } from '../lib/partyClock';
 import { useChat } from '../chat/useChat';
+import { useSwitch } from '../lib/config';
 import { Avatar, Btn, Card, Field, ToggleRow } from '../components/UI';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { C, R, S, T } from '../theme/tokens';
@@ -37,6 +38,30 @@ export function PartyHow({ pick, close }: { pick: (m: 'audio' | 'video') => void
     <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'how_note', 'The video gets quieter while you talk.')}</Text></Card>;
 }
 
+// vl6 preview idea 23 (partyBreak, OFF): the host calls a short break; everyone sees the time it ends.
+export function PartyBreak({ convId, state, host }: { convId: string; state: any; host?: boolean }) {
+  const on = useFeature('partyBreak'); const [, tick] = useState(0);
+  const left = Math.max(0, Math.ceil(((state?.breakUntil ?? 0) - Date.now()) / 60_000));
+  useEffect(() => { if (!left) return; const t = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(t); }, [left]);
+  if (!on) return null;
+  const go = (minutes: number) => call('POST', `/conv/${convId}/party/break`, { minutes }).catch(() => {});
+  return <View style={[wrap, { marginTop: S.sm, alignItems: 'center' }]}>
+    {left ? <Text style={T.small}>{$t('app.screens.PartyParts.break_left', 'Break: back in {n} min').replace('{n}', String(left))}</Text> : null}
+    {host ? (left ? <Btn small kind="ghost" title={$t('app.screens.PartyParts.break_end', 'End the break')} onPress={() => go(0)} />
+      : [5, 10].map(m => <Btn key={m} small kind="ghost" title={$t('app.screens.PartyParts.break_n', 'Break {n} min').replace('{n}', String(m))} onPress={() => go(m)} />)) : null}
+  </View>;
+}
+
+// vl6 preview idea 24 (partyHighlights, OFF): the moments with the most reactions, from the party state.
+export function PartyMoments({ state }: { state: any }) {
+  const on = useFeature('partyHighlights'); const pk: Record<string, number> = state?.peaks ?? {};
+  const top = Object.entries(pk).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (!on || !top.length) return null;
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  return <View style={{ marginTop: S.sm }}><Text style={T.h3}>{$t('app.screens.PartyParts.best', 'Best moments')}</Text>
+    {top.map(([b, n]) => <Text key={b} style={T.small}>{mmss(Number(b))} · {$t('app.screens.PartyParts.reacts', '{n} reactions').replace('{n}', String(n))}</Text>)}</View>;
+}
+
 export function PartyPanel({ convId, state, me, hostTools, people, join, invite, show }: { convId: string; state: any; me: string | null; hostTools: boolean; people: PartyPerson[]; join: boolean; invite: boolean; show: Show }) {
   const host = !!me && state.host === me; const [code, setCode] = useState(''); const [wait, setWait] = useState<any[]>([]); const [phone, setPhone] = useState(''); const [asked, setAsked] = useState<string[]>([]); const [who, setWho] = useState<string | null>(null); const [ask, setAsk] = useState<'block' | 'report' | null>(null);
   const friends = useChat(x => x.friends) as any[]; const here = new Set(people.map(p => p.id));
@@ -54,6 +79,7 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
   const both = (p: PartyPerson) => blockAndReport({ account: () => useSession.getState().activeId, block: () => block(p.id, true), report: () => call('POST', '/reports', { target: p.id, reason: 'Harassment' }) }).then(r => { show(r.words, r.ok ? undefined : 'err'); if (r.ok) { setWho(null); setAsk(null); } return out(p); }).catch(bad);
   const reasons: [string, string][] = [['Spam', $t(K + 'spam', 'Spam')], ['Harassment', $t(K + 'harassment', 'Harassment')], ['Scam', $t(K + 'scam', 'Scam')], ['Impersonation', $t(K + 'impersonation', 'Impersonation')]];
   return <>
+    <PartySing convId={convId} host={host} show={show} />
     {join && host ? <Card style={{ marginBottom: S.md }}>
       {code ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
         <View style={{ backgroundColor: '#fff', padding: S.sm, borderRadius: R.sm }}><QRCode value={linkOf(code)} size={92} /></View>
@@ -73,10 +99,12 @@ export function PartyPanel({ convId, state, me, hostTools, people, join, invite,
             : ask === 'block' ? <><Text style={[T.small, { width: '100%' }]}>{$t(K + 'block_ask', 'They can no longer invite, message or call you. They are not told.')}</Text>
               <Btn small kind="danger" title={$t(K + 'block', 'Block')} onPress={() => blockOne(p)} /><Btn small kind="ghost" title={$t(K + 'both', 'Block and report')} onPress={() => both(p)} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAsk(null)} /></>
             : <><Text style={[T.small, { width: '100%' }]}>{$t(K + 'why', 'What is it about?')}</Text>{reasons.map(([r, l]) => <Btn key={r} small kind="ghost" title={l} onPress={() => report(p, r)} />)}<Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setAsk(null)} /></>}</View> : null}</View>)}
+      <PartyMoments state={state} />{!host ? <PartyBreak convId={convId} state={state} /> : null}
       {host ? <View style={{ marginTop: S.sm }}>
         {hostTools ? <ToggleRow label={$t(K + 'only_me', 'Only I control the video')} value={!state.open} onChange={v => send('control', { on: !v })} /> : null}
         <ToggleRow label={$t(K + 'mute_all', 'Mute everyone')} value={people.length > 1 && people.every(p => p.host || p.muted)} onChange={v => send('mute-all', { on: v })} />
         {join ? <ToggleRow label={$t(K + 'lock', 'Lock the party: nobody new can ask to join')} value={!!state.locked} onChange={v => send('lock', { on: v })} /> : null}
+        <PartyBreak convId={convId} state={state} host />
         <Text style={T.small}>{$t(K + 'mute_note', 'Muted people can watch, but not react or write here.')}</Text></View> : null}</Card>
     {invite ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'invite', 'Invite')}</Text>
       {(friends ?? []).filter(f => !here.has(f.id)).slice(0, 20).map(f => <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm }}><Avatar name={f.name} hue={f.hue} uri={f.avatar} size={32} /><Text style={[T.body, { flex: 1 }]} numberOfLines={1}>{f.name}</Text>
@@ -117,4 +145,25 @@ export function PartyRaji({ state, since, people, says, me, talk, go }: { state:
       {state?.postId ? <Btn small kind="ghost" title={$t(K + 'about', 'What are we watching?')} onPress={() => setSay(aboutVideo(state, partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at: since.current }, Date.now()), people.length))} /> : null}
       {talk ? <Btn small kind="ghost" title={$t(K + 'sum', 'Sum up the chat')} onPress={() => setSay(chatSoFar(says, me))} /> : null}
       <Btn small icon="spark" title={$t(K + 'ask', 'Ask or speak')} onPress={() => go('RajiAsk')} /><Btn small kind="ghost" title={$t(K + 'help', 'Help from a person')} onPress={() => go('ContactSupport')} /></View></Card>;
+}
+
+/** NP 60 Party sing-along (features.partyKaraoke, OFF): the host pastes the words ([mm:ss] optional); everyone sees the line that is now. */
+export function PartySing({ convId, host, show }: { convId: string; host: boolean; show: Show }) {
+  const on = useSwitch('partyKaraoke'); const [d, setD] = useState<any>(null); const [text, setText] = useState(''); const [edit, setEdit] = useState(false);
+  const load = () => { call<any>('GET', `/conv/${convId}/party/lyrics`).then(setD).catch(() => setD(null)); };
+  useEffect(() => { if (!on) return; load(); const off = onEvent('party.sing', e => { if (e.convId === convId) load(); }); const t = setInterval(load, 4000); return () => { off(); clearInterval(t); }; }, [on, convId]);
+  if (!on) return null;
+  const save = () => call('PUT', `/conv/${convId}/party/lyrics`, { text }).then(() => { setEdit(false); setText(''); load(); }).catch((e: any) => show(e.message, 'err'));
+  const lines: any[] = d?.lines ?? [];
+  return <Card style={{ marginBottom: S.md }}>
+    <Text accessibilityRole="header" style={T.h3}>{d?.title || $t(K + 'sing', 'Sing along')}</Text>
+    {lines.length ? lines.slice(Math.max(0, (d.now ?? 0) - 1), (d.now ?? 0) + 3).map((l, i) => { const now = d.now != null && lines.indexOf(l) === d.now;
+      return <Text key={i} style={[now ? T.body : T.small, now ? { fontWeight: '700' } : null, { marginTop: S.xs }]}>{l.words}</Text>; })
+      : <Text style={[T.small, { marginTop: S.xs }]}>{host ? $t(K + 'sing_empty_host', 'Paste the words to sing together.') : $t(K + 'sing_empty', 'No words yet.')}</Text>}
+    {host ? (edit ? <View style={{ marginTop: S.sm, gap: S.sm }}>
+      <Field value={text} onChangeText={setText} multiline placeholder={$t(K + 'sing_hint', '[00:12] First line')} />
+      <View style={wrap}><Btn small title={$t(K + 'sing_save', 'Show the words')} onPress={save} /><Btn small title={$t(K + 'sing_cancel', 'Cancel')} onPress={() => setEdit(false)} /></View></View>
+      : <View style={[wrap, { marginTop: S.sm }]}><Btn small title={lines.length ? $t(K + 'sing_change', 'Change words') : $t(K + 'sing_add', 'Add words')} onPress={() => setEdit(true)} />
+        {lines.length ? <Btn small title={$t(K + 'sing_stop', 'Stop sing-along')} onPress={() => call('DELETE', `/conv/${convId}/party/lyrics`).then(load).catch((e: any) => show(e.message, 'err'))} /> : null}</View>) : null}
+  </Card>;
 }

@@ -13,7 +13,7 @@ import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, useWindowDimensions, Text, Pressable, Image, Linking, Animated } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { HomeWidgetHost } from './src/components/HomeWidget';
-import { RajiSide } from './src/components/RajiSide';
+import { RajiDot, RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -58,6 +58,7 @@ import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, O
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
+import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { DriverPlaceHost } from './src/shop/DriverScreens';
 import { HelpHost } from './src/screens/HelpNow';
@@ -166,6 +167,10 @@ import { TravelPlace, TravelList, TravelSettings } from './src/screens/Travel';
 import { Trips, Trip } from './src/screens/Trips';
 import { TravelGuide } from './src/screens/TravelGuide';
 import { CityMap } from './src/screens/CityMap';
+import { TripStory } from './src/screens/TripStory';
+import { TrustedContacts } from './src/screens/TrustedContacts';
+import { GlowNearby } from './src/screens/GlowNearby';
+import { StudioExtras } from './src/screens/StudioExtras';
 import { Spotlight } from './src/screens/Spotlight';
 import { VibeId } from './src/screens/VibeId';
 import { Constellation } from './src/screens/Constellation';
@@ -180,7 +185,10 @@ import { MakeCamera } from './src/screens/MakeCamera';
 import { ForgeTeam } from './src/screens/ForgeTeam';
 import { CreatorTeam } from './src/screens/CreatorTeam';
 import { ScriptTogether } from './src/screens/ScriptTogether';   // L1257 (scriptTogether, OFF)   // L1557 (creatorTeams, OFF)
-import { StickerStore } from './src/screens/StickerStore';   // L199 (stickerStore, OFF)
+import { StickerStore } from './src/screens/StickerStore';
+import { Sites } from './src/screens/Sites';
+import { MyLinks } from './src/screens/MyLinks';   // links: card look, read later, short links, stats, dead links (each OFF)
+import { WebExtras } from './src/components/WebExtras';   // web: keys, desktop notices, text size (each OFF)   // LoopVib Sites (sites, OFF)   // L199 (stickerStore, OFF)
 import { DropSeries } from './src/screens/DropSeries';   // L850 (dropSeries, OFF)
 import { GreenScreen } from './src/screens/GreenScreen';
 import { SlowMagic } from './src/screens/SlowMagic';
@@ -241,7 +249,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
   AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
+  TripStory: needs('routeStory', TripStory), TrustedContacts: needs('trustedContacts', TrustedContacts), GlowNearby: needs('glowNearby', GlowNearby), StudioExtras: needs('studioExtras', StudioExtras), VouchAsk: needs('trustedContacts', TrustedContacts), CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Sites: needs('sites', Sites), MyLinks: needs('readLater', MyLinks), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   TrialVideos, Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
@@ -286,6 +294,7 @@ export const STACK_SCREENS = Object.keys(STACK);
 startParity(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
+import { bootMark } from './src/lib/bootMarks';
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
 // RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
 setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
@@ -345,6 +354,7 @@ const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', Cha
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  bootMark('appRender');
   const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const col = webCol(Platform.OS, useWindowDimensions().width, desk);   // owner 20 Dec: wide browser without the rail, one centred column for header, page and tab bar
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
@@ -420,7 +430,9 @@ export default function App() {
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
         </View><RajiSide navRef={navRef} /></View>
+        <RajiDot navRef={navRef} />
       </NavigationContainer>
+      <WebExtras />
       <TourNow />
       </AppErrorBoundary>
       <ConsentGate />
@@ -433,6 +445,7 @@ export default function App() {
       <AnnouncementHost />
       <LiveShareHost /><DriverPlaceHost /><HelpHost navRef={navRef} /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
+      <LinkSheetHost />
       <FlashHost />
       <LeaveDialog />
       <DialogHost hush={chatRoot} />

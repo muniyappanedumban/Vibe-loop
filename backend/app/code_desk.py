@@ -53,6 +53,7 @@ def not_for(db: Session, uid: str, rows: list[dict]) -> set[str]:
         ids = _accounts(db, uid)
         old = db.scalar(select(P.id).join(O, O.id == P.order_id).where(O.buyer_id.in_(ids), P.state.not_in(GONE)).limit(1)) if kind == "shop" else db.scalar(select(L.LiftOrder.id).where(L.LiftOrder.person_id.in_(ids), L.LiftOrder.state.in_(("booked", "here", "riding", "done"))).limit(1))
         if old: out |= {o["id"] for o in rows if o.get("firstOnly") and (o.get("for") or "shop") == kind}
+    from .walk_unlock import locked; out |= locked(db, uid, rows)      # next phase #24: arrive offers stay shut until the person came to the store
     return out
 
 

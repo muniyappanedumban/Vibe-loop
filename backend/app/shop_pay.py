@@ -450,7 +450,7 @@ def store_bill(sid: str, pid: str, format: Literal["json", "pdf", "xlsx", "png"]
 
 
 # ---------------------------------------------------------------- money to stores, and money back
-def _cash(o: O, p: P) -> str: return "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") or (p.quote or {}).get("cashTo") == "store" else "driver"
+def _cash(o: O, p: P) -> str: return "store" if o.pay_way == "seller_upi" else "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") or (p.quote or {}).get("cashTo") == "store" else "driver"
 
 def _fee(o: O) -> dict | None: return next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)
 def _fee_at(db: Session, o: O, p: P) -> int:

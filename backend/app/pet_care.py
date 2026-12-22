@@ -124,6 +124,9 @@ def moods_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 def forget_pet(db: Session, owner: str, pid: str) -> None:
     if r := db.get(M.KV, (NS, f"{owner}:{pid}")): db.delete(r)
+    if r := db.get(M.KV, ("petstories", pid)): db.delete(r)
+    if r := db.get(M.KV, ("petbook", f"{owner}:{pid}")): db.delete(r)
+    if r := db.get(M.KV, ("petopen", pid)): db.delete(r)   # pet_fun: open for playdates / adoption   # pet_fun: visits, spending, birthday, memory   # pet_fun: posts linked to this pet
 
 class SignsIn(BaseModel): signs: list[str] = Field(default_factory=list, max_length=len(SIGNS))
 @router.post("/pets/care/{pid}/health")
@@ -261,6 +264,7 @@ def care_done(pid: str, cid: str, u: M.User = Depends(write_limit("assistant")),
         while c["next"] <= t: c["next"] += c["every"] * DAY_MS
         c.update(last=t, reminded=None)
     else: care.remove(c)
+    if c["kind"] in ("vaccine", "deworming", "vet"): v["log"] = [*(v.get("log") or []), {"kind": c["kind"], "title": c["title"], "at": t}][-200:]   # pet_fun passport
     row.value = {**v, "care": care}; db.commit(); return {"care": care}
 
 @router.delete("/pets/plan/{pid}/care/{cid}")

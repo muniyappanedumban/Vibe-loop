@@ -57,7 +57,12 @@ ADVICE = {"en": {"caution": "Take a moment. Do not pay or share anything until y
 SAFE_REPLY = {"en": "I don't share OTPs, PINs, card details or documents over chat. If this is genuine, I will check through the official app or number myself.",
               "hi": "मैं चैट पर OTP, PIN, कार्ड विवरण या दस्तावेज़ नहीं भेजता/भेजती। अगर यह सही है तो मैं आधिकारिक ऐप या नंबर से स्वयं जाँच लूँगा/लूँगी।",
               "hi-Latn": "Main chat par OTP, PIN, card details ya documents nahi bhejta/bhejti. Agar yeh sahi hai to main official app ya number se khud check kar lunga/lungi."}
-DEFAULTS = {"adminAlertLevel": "danger", "notifyUsers": True, "extraKeywords": [], "keepDays": 30}
+DEFAULTS = {"adminAlertLevel": "danger", "notifyUsers": True, "extraKeywords": [], "keepDays": 30,
+            "kinds": {"chat": True, "call": True, "video": True, "link": True, "file": True}}   # next phase 21 Dec (owner): each kind of check has its own admin switch
+# Spam and risky files (next phase, owner 21 Dec, vibeloop6): signals from LoopVib's own records only, no outside service, nothing read from encrypted chats.
+RISKY_EXT = {"apk": 3, "xapk": 3, "apks": 3, "exe": 3, "msi": 3, "bat": 3, "cmd": 3, "scr": 3, "vbs": 3, "js": 2, "jar": 2, "ps1": 3, "sh": 2, "dmg": 2, "pkg": 2, "iso": 2, "lnk": 3, "hta": 3,
+             "docm": 2, "xlsm": 2, "pptm": 2, "zip": 1, "rar": 1, "7z": 1}
+MEDIA_EXT = {"jpg", "jpeg", "png", "gif", "webp", "heic", "mp4", "mov", "m4a", "mp3", "pdf", "txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx"}
 TAKE_ME_THERE = [{"label": "Safety alerts and rules", "page": "safetydesk"}, {"label": "Blocked content", "page": "safetyrules"}, {"label": "Mod queue", "page": "moderation"}, {"label": "Members", "page": "users"},
                  {"label": "Hush and Hoods", "page": "chat"}, {"label": "Ads desk", "page": "adsdesk"}, {"label": "Approvals", "page": "approvals"}, {"label": "Money switches", "page": "money"}, {"label": "Public website", "page": "publicwebsite"}, {"label": "RAJI", "page": "rjiai"}]
 
@@ -141,6 +146,38 @@ def after_post(db: Session, p: M.Post, u: M.User) -> None:
         audit(db, "rji", "rji.shield.post", f"{p.id} {v['level']} {','.join(v['categories'])}"); db.commit()
     except Exception: db.rollback(); log.exception("rji shield post failed")
 
+def kind_on(db: Session, kind: str) -> bool:
+    return bool({**DEFAULTS["kinds"], **(config(db).get("kinds") or {})}.get(kind, True))
+
+def file_risk(name: str, mime: str = "", size: int = 0) -> dict:
+    """A file someone is about to open: by its name and type only (the contents are never read). APKs and programs are the danger."""
+    n = (name or "").strip().lower(); parts = [x for x in n.split(".")[1:] if x]; ext = parts[-1] if parts else ""; why = []; score = RISKY_EXT.get(ext, 0)
+    if score: why.append(f"a .{ext} file can install or run a program")
+    if len(parts) >= 2 and parts[-2] in MEDIA_EXT and score: score += 2; why.append(f"named like a .{parts[-2]} but is a .{ext}")
+    if "android.package-archive" in (mime or "") or "x-msdownload" in (mime or "") or "x-executable" in (mime or ""): score = max(score, 3); why.append("its type is an app installer")
+    if ext and mime.startswith(("image/", "video/")) and ext not in MEDIA_EXT: score += 1; why.append("its type and its name do not match")
+    level = "danger" if score >= 5 else "warning" if score >= 3 else "caution" if score >= 1 else "none"
+    return {"level": level, "score": score, "categories": ["file"] if score else [], "why": why[:4]}
+
+def spam_signals(db: Session, sender: M.User, to: M.User) -> dict:
+    """Likely spam: many new people messaged or called in a day, calls hung up within seconds, open reports, a new account. Counts only, from LoopVib's own records."""
+    from .v2common import are_friends
+    day = M.now_ms() - 86_400_000; why = []; score = 0
+    calls = db.execute(select(M.Call.callee_id, M.Call.answered_at, M.Call.ended_at).where(M.Call.caller_id == sender.id, M.Call.started_at > day).limit(500)).all()
+    people = len({c[0] for c in calls}); short = sum(1 for c in calls if c[1] and c[2] and c[2] - c[1] < 10_000)
+    convs = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == sender.id, M.ChatMsg.at > day)) or 0
+    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == sender.id, M.Report.status == "open")) or 0
+    days = max(0, (M.now_ms() - int(sender.created_at or M.now_ms())) // 86_400_000)
+    if people >= 20: score += 2; why.append(f"called {people} people today")
+    if short >= 5: score += 1; why.append(f"{short} calls ended within seconds today")
+    if convs >= 30: score += 2; why.append(f"messaged in {convs} chats today")
+    if reports: score += min(3, reports); why.append(f"{reports} open report(s)")
+    if days < 7 and score: score += 1; why.append(f"account {days} days old")
+    if are_friends(db, sender.id, to.id): score = max(0, score - 2)
+    new = days < 7 and not are_friends(db, sender.id, to.id)   # vl6 idea 49: the "New account" tag, shown even when nothing else looks wrong
+    return {"likelySpam": score >= 3, "score": score, "why": why, "newAccount": new}
+
+
 def caller_summary(db: Session, caller: M.User, callee: M.User) -> dict | None:
     """What the callee's phone shows before accept. None when the callee's Shield is off."""
     if not _on_for(db, callee): return None
@@ -150,7 +187,9 @@ def caller_summary(db: Session, caller: M.User, callee: M.User) -> dict | None:
     first = not db.scalar(select(M.Call.id).where(((M.Call.caller_id == caller.id) & (M.Call.callee_id == callee.id)) | ((M.Call.caller_id == callee.id) & (M.Call.callee_id == caller.id))).limit(1))
     verdict = "trusted" if friends and not reports else "caution" if (reports or days < 7) else "unknown"
     why = ([] if friends else ["not a friend"]) + ([f"account {days} days old"] if days < 30 else []) + ([f"{reports} open report(s)"] if reports else []) + (["first call between you"] if first else []) + ([] if caller.phone_verified else ["phone not verified"])
-    return {"verdict": verdict, "friend": friends, "accountDays": int(days), "phoneVerified": bool(caller.phone_verified), "openReports": int(reports), "firstCall": first, "sameState": bool(caller.state and caller.state == callee.state), "why": why,
+    spam = spam_signals(db, caller, callee) if kind_on(db, "call") else {"likelySpam": False, "why": []}
+    if spam["likelySpam"]: verdict = "caution"; why = why + [w for w in spam["why"] if w not in why]
+    return {"verdict": verdict, "likelySpam": spam["likelySpam"], "friend": friends, "accountDays": int(days), "phoneVerified": bool(caller.phone_verified), "openReports": int(reports), "firstCall": first, "sameState": bool(caller.state and caller.state == callee.state), "why": why,
             "advice": {"trusted": "A friend. Answer as usual.", "unknown": "Not a friend. Never share OTPs, PINs or money on a call. RAJI can answer first if you turned auto-answer on.", "caution": "Be careful. Let it go to RAJI or voicemail, or reject."}[verdict],
             "note": "Signals from LoopVib's own data only: no phone-number lookup, no outside service."}
 
@@ -174,6 +213,7 @@ def check(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depends(g
     v = scan(text, b.kind, config(db)["extraKeywords"])      # the other side's words are scanned as written (masking would hide the very "OTP" the rule looks for); nothing of them is stored
     mask(text)
     out = {**v, "lang": lang, "advice": advice(v["level"], lang) if v["level"] != "none" else "", "safeReply": (SAFE_REPLY.get(lang) or SAFE_REPLY.get(base(lang)) or SAFE_REPLY["en"]) if v["level"] != "none" else None}
+    if b.kind == "link" and not kind_on(db, "link"): return {"level": "none", "score": 0, "categories": [], "why": [], "lang": lang, "advice": "", "safeReply": None}
     if b.kind == "document": out["documentNote"] = "RAJI Shield cannot tell a real document from a fake one. It can only say whether this request for a document looks like a known scam. Never send ID photos to someone you have not verified."
     if b.kind == "payment": out["paymentNote"] = "Pay only inside LoopVib or an app you opened yourself. Nobody genuine asks for an OTP, a PIN or a fee to receive money."
     return out
@@ -187,6 +227,29 @@ def caller(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not ringing: raise HTTPException(404, "Person not found")          # audit 12 Dec: was any person's report count and account age, for anyone who asked
     return caller_summary(db, other, u) or {"verdict": "unknown", "why": [], "note": "RAJI Shield is off for you"}
 
+class FileIn(BaseModel): name: str = Field(min_length=1, max_length=200); mime: str = Field(default="", max_length=120); size: int = Field(default=0, ge=0)
+
+@router.post("/rji/shield/file")
+def check_file(b: FileIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Before a file in Hush is opened or saved: works on encrypted chats too, as only the name and type the phone already shows are sent."""
+    from .rji_ai import gate, settings_of
+    gate(db, u, "shield", count=False)
+    if not kind_on(db, "file"): return {"level": "none", "score": 0, "categories": [], "why": []}
+    v = file_risk(b.name, b.mime, b.size); lang = base(settings_of(db, u).get("lang"))
+    return {**v, "advice": ("Only install apps from the Play Store. An app sent in a chat can read your messages and OTPs." if v["level"] in ("warning", "danger") else advice(v["level"], lang)) if v["level"] != "none" else ""}
+
+@router.get("/rji/shield/sender/{uid}")
+def sender(uid: str, kind: Literal["chat", "video"] = "chat", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The "Likely spam" label on a chat or a video from somebody: only for a person who has already written to you."""
+    from .rji_ai import gate
+    gate(db, u, "shield", count=False)
+    other = db.get(M.User, uid[:40])
+    cids = db.scalars(select(M.ChatMsg.conv_id).where(M.ChatMsg.sender == other.id).distinct().limit(300)).all() if other else []
+    wrote = any(u.id in (c.members or []) for c in db.scalars(select(M.Conv).where(M.Conv.id.in_(cids)))) if cids else False
+    if not wrote: raise HTTPException(404, "Person not found")
+    if not kind_on(db, kind) or not _on_for(db, u): return {"likelySpam": False, "why": []}
+    return spam_signals(db, other, u)
+
 @router.delete("/rji/shield/{sid}")
 def forget(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
@@ -195,7 +258,7 @@ def forget(sid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 
 # ---------------------------------------------------------------- admin
-class CfgIn(BaseModel): adminAlertLevel: Literal["caution", "warning", "danger"] | None = None; notifyUsers: bool | None = None; extraKeywords: list[str] | None = Field(default=None, max_length=50); keepDays: int | None = Field(default=None, ge=1, le=365)
+class CfgIn(BaseModel): kinds: dict[Literal["chat", "call", "video", "link", "file"], bool] | None = None; adminAlertLevel: Literal["caution", "warning", "danger"] | None = None; notifyUsers: bool | None = None; extraKeywords: list[str] | None = Field(default=None, max_length=50); keepDays: int | None = Field(default=None, ge=1, le=365)
 
 @router.get("/admin/rji/shield")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
@@ -205,7 +268,7 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     row = kv_lock(db, NS, "shield", {}); v = {**DEFAULTS, **dict(row.value or {})}
     for k in DEFAULTS:
-        if getattr(b, k) is not None: v[k] = [x.strip()[:40] for x in b.extraKeywords if x.strip()] if k == "extraKeywords" else getattr(b, k)
+        if getattr(b, k) is not None: v[k] = [x.strip()[:40] for x in b.extraKeywords if x.strip()] if k == "extraKeywords" else {**DEFAULTS["kinds"], **dict(v.get("kinds") or {}), **b.kinds} if k == "kinds" else getattr(b, k)
     row.value = v; audit(db, staff.handle, "rji.shield.config", ",".join(k for k in DEFAULTS if getattr(b, k) is not None)); db.commit(); return admin_get(db)
 
 @router.get("/admin/rji/shield/overview")

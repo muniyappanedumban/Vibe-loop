@@ -15,6 +15,7 @@ from .security import current_user
 
 BASE["features"].setdefault("voiceIntro", False); BASE["features"].setdefault("voiceCaption", False); BASE["features"].setdefault("talkCard", False)      # talkCard: the app part only (speech.py does the words)
 META["voiceIntro"] = ("glow", "vibeloop4", "normal", []); META["voiceCaption"] = ("glow", "vibeloop4", "normal", []); META["talkCard"] = ("hush", "vibeloop4", "normal", [])
+BASE["features"].setdefault("talkCardStyles", False); META["talkCardStyles"] = ("glow", "vibeloop8", "normal", ["talkCard"])   # 21 Dec: ready card looks after Talk Card (app only)
 router = APIRouter()
 INTRO_SEC, CAPTION_SEC = 30, 60
 

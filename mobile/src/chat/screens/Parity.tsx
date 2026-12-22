@@ -1,4 +1,5 @@
 import { vfs, vsp, LOOK } from '../../theme/tokens';
+import { CallAgenda, CallBoard } from '../NextParts';
 import { PlayOnce } from '../PaperAndMore';
 import { SeenList } from '../../screens/MoreParts';
 import { StoryComments } from '../../components/StoryMore';
@@ -106,7 +107,8 @@ const CAP: Record<string, () => string> = { mute: () => $t('app.chat.CallParts.c
 const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); const words = useContext(CallNew);
   const lc = useFeature('lookCompact');      // 19 Dec compact look: 56 px keys, 24 px line icons (lookCompact OFF = today)
   const b = <CallPress accessibilityRole="button" onPress={onPress} style={[cs.btn, lc && { width: vsp(56), height: vsp(56), borderRadius: vsp(28) }, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={lc ? LOOK.icon : 28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></CallPress>;
-  return words && CAP[icon] ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: vfs(13), fontWeight: '700' }}>{CAP[icon]()}</Text></View> : b;
+  // owner 22 Dec, alignment: with words under the keys every key keeps the same height (a blank line where a key has no word), so mute, speaker and the rest sit on one line
+  return words ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: vfs(13), fontWeight: '700' }}>{CAP[icon] ? CAP[icon]() : ' '}</Text></View> : b;
 };
 /** A word under Answer, Decline and End, only in the new call page (the row stays level then). */
 const Cap = ({ word, children }: { word: string; children: React.ReactNode }) => (useContext(CallNew) ? <View style={{ alignItems: 'center', gap: 5 }}>{children}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: vfs(13), fontWeight: '700' }}>{word}</Text></View> : <>{children}</>);
@@ -353,6 +355,8 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       </View>
       <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: vsp(16) }}>
         {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
+        {['calling', 'ringing', 'connected'].includes(state) ? <CallAgenda callId={callId.current} caller={isCaller} /> : null}
+        {state === 'connected' ? <View style={{ alignItems: 'center', marginBottom: 4 }}><CallBoard callId={callId.current} /></View> : null}
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
         {state === 'incoming' && !swipeAnswerOn ? <Cap word={$t("app.chat.screens.Parity.answer", "Answer")}><Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable></Cap> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
