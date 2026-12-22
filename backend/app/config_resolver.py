@@ -935,7 +935,10 @@ def _person_cached(db: Session, user, k: tuple, compute):
     if ttl <= 0: return compute()
     import time
     row = json.dumps([getattr(user, k, None) for k in _ROW_KEYS], sort_keys=True, default=str)   # the caller's own row, only what the rules read (no name, phone, email) if user else ""
-    full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row)
+    from .feature_center import group_rules
+    from .people_groups import any_of
+    keys = sorted({g["k"] for g in group_rules(db)}) if user else []      # who is in a group comes from its owner's own answer, not always a row of ours: asked each time, so who left is out at once (test_people_groups)
+    full = (*k, cache.peek(WRITE_GEN), meta_cached(db, CONFIG_CACHE_TTL_SEC)["ver"], json.dumps(user_layer(db, user.id) if user else None, sort_keys=True, default=str), row, tuple(sorted(any_of(db, user.id, keys))) if keys else ())
     now = time.monotonic(); hit = _PERSON.get(full)
     if hit and hit[0] > now: return hit[1]
     out = compute()
