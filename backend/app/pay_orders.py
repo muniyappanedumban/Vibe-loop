@@ -244,3 +244,55 @@ def loop(stop: threading.Event, every_sec: int = 60):
             send_due(db)
         except Exception: log.exception("payment mails failed"); db.rollback()
         finally: db.close()
+
+
+# ---------------------------------------------------------------- status history (owner payment spec §4, vl5 22 Dec)
+# Every change of an order's status is written down, append-only, with the change it was and whether the move is an allowed one.
+# Nothing is refused here (the callers keep their own rules); a move outside ALLOWED is kept with "unexpected" and shows in the
+# daily control check (GET /admin/money/order-history/unexpected). KV ns "orderhist", one row per order: {"steps": [...]}.
+ALLOWED = {
+    None: {"creating", "created"},
+    "creating": {"created", "unknown", "failed"},
+    "created": {"paid", "failed", "expired", "voided", "unknown", "cancelled"},
+    "unknown": {"created", "paid", "failed", "expired"},
+    "failed": {"paid"}, "expired": {"paid"},
+    "paid": {"refunded", "partially_refunded", "chargeback", "disputed"},
+    "partially_refunded": {"refunded", "chargeback", "disputed"},
+    "disputed": {"paid", "chargeback", "refunded"},
+    "chargeback": {"paid"}, "voided": set(), "refunded": set(), "cancelled": set(),
+}
+HIST = "orderhist"; _pending: list = []
+
+def allowed(was: str | None, now: str) -> bool:
+    return now in ALLOWED.get(was, set())
+
+def _note_changes(session, flush_context, instances=None) -> None:
+    from sqlalchemy import inspect as _insp
+    for o in list(session.new) + list(session.dirty):
+        if not isinstance(o, M.Order): continue
+        h = _insp(o).attrs.status.history
+        if not h.has_changes() and o not in session.new: continue
+        was = h.deleted[0] if h.deleted else None; now = o.status
+        if was == now: continue
+        session.info.setdefault("order_steps", []).append((o, was, now))      # the id of a new order is set by the flush
+
+def _write_steps(session, flush_context) -> None:
+    steps = session.info.pop("order_steps", None)
+    if not steps: return
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    t = M.KV.__table__; now = M.now_ms()
+    for o, was, st in steps:
+        oid = o.id
+        if not oid: continue
+        step = {"from": was, "to": st, "at": now, **({} if allowed(was, st) else {"unexpected": True})}
+        session.execute(pg_insert(t).values(ns=HIST, key=oid, value={"steps": []}).on_conflict_do_nothing(index_elements=[t.c.ns, t.c.key]))
+        cur = session.execute(select(t.c.value).where(t.c.ns == HIST, t.c.key == oid).with_for_update()).scalar() or {}
+        session.execute(t.update().where(t.c.ns == HIST, t.c.key == oid).values(value={"steps": [*(cur.get("steps") or []), step][-200:]}))
+
+def history(db: Session, oid: str) -> list[dict]:
+    r = db.get(M.KV, (HIST, oid)); return list((r.value or {}).get("steps", [])) if r else []
+
+from sqlalchemy import event as _event  # noqa: E402
+from sqlalchemy.orm import Session as _S  # noqa: E402
+_event.listen(_S, "before_flush", _note_changes)
+_event.listen(_S, "after_flush", _write_steps)

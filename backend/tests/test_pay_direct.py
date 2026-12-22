@@ -31,7 +31,7 @@ def test_company_upi_utr_and_a_finance_check(client, admin, riya, on):
     oid = a["orderId"]
     assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "12345678901x"}).status_code == 422
     assert client.post(f"/me/orders/{oid}/utr", headers=admin, json={"utr": "123456789012"}).status_code == 404      # not theirs
-    assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "123456789012"}).json()["state"] == "waiting"
+    _r = client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "123456789012"}); assert _r.json().get("state") == "waiting", _r.text
     assert client.post(f"/me/orders/{oid}/utr", headers=riya, json={"utr": "123456789013"}).status_code == 409
     assert [x["orderId"] for x in client.get("/admin/money/utr-checks", headers=admin).json()["items"]] == [oid]
     with SessionLocal() as db: assert db.get(M.Order, oid).status == "created"      # the payer's word alone pays nothing

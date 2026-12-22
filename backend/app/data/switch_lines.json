@@ -4093,6 +4093,13 @@
   },
   "vidFeedSound": {"name": "Feed videos keep your sound choice", "line": "After you turn the sound on, the next feed video keeps it on. Off until the admin switches it on."},
   "affiliatePayout": {"name": "Affiliate commission payouts", "line": "Affiliate commission goes to LoopVib Earn after delivery and the return window, is taken back on refund, with a monthly statement."},
+  "utrStatementMatch": {"name": "UPI paid from the bank statement", "line": "Finance imports the bank statement; a credit with the same UTR and amount pays the waiting UPI order."},
+  "utrStatementOnly": {"name": "UPI paid only with the statement", "line": "Staff cannot mark a UPI payment paid unless the bank statement already shows that UTR and amount."},
+  "payHelpDesk": {"name": "Payment help centre", "line": "A person sees why a payment failed, refund state, statement and invoices, and can write to finance."},
+  "payBankTransfer": {"name": "Pay by bank transfer", "line": "Shows the company bank account and IFSC, typed by the admin, only to people this is on for."},
+  "payConfigGuard": {"name": "Guarded business payment details", "line": "UPI ID, QR and bank account change only with a second finance person and a waiting time."},
+  "payDailyChecks": {"name": "Daily money checks", "line": "One finance page each day: unbalanced books, duplicates, stale payments, late refunds and open tickets."},
+  "payStrictApprovals": {"name": "Two people for book corrections", "line": "Reversing a journal entry needs a second finance person to approve it."},
   "leadPriceRules": {
     "name": "Leads: price rules",
     "line": "Finance sets lead prices by type, category, group, state or business, with discounts and dates. A charged lead keeps its price."

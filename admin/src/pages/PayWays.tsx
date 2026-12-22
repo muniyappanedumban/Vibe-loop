@@ -2,13 +2,13 @@
    the UTRs payers sent for company UPI payments, and problems payers told us about. Switches payDirectUpi and paySellerUpi stay OFF until turned on. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, uploadFile, useApi } from '../api';
 import { ask } from '../Ask';
 
 type Kind = { kind: string; name: string; mode: string };
-type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null } };
+type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
 type Utr = { orderId: string; utr: string; amount: number; kind: string; at: number };
-type Problem = { orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
+type Problem = { owner?: string; escalated?: boolean; orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
 const WAY: Record<string, string> = { gateway: 'Payment gateway', direct: 'Company UPI ID', seller: "Seller's UPI ID" };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -28,6 +28,11 @@ export function PayWays({ write }: { write: boolean }) {
     <div className="row wrap"><span>Company UPI ID: <b>{d.direct.upiId || 'not set'}</b>{d.direct.payee ? ` (${d.direct.payee})` : ''}</span>
       {write ? <button className="btn sm ghost" disabled={busy} onClick={async () => { const v = await ask('Company UPI ID (name@bank)', d.direct.upiId); if (v === null) return; const p = await ask('Name the payer sees', d.direct.payee || 'LoopVib'); if (p === null) return; void save({ upiId: v.trim(), payee: p.trim() }); }}>Change</button> : null}
       {d.direct.needs ? <span className="muted small">{d.direct.needs}</span> : null}</div>
+    <div className="row wrap"><span>UPI QR picture: <b>{d.direct.qr ? 'uploaded' : 'not set'}</b></span>
+      {write ? <label className="btn sm ghost">Upload QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const u = await uploadFile(f); void save({ qr: u.url }); } catch (x) { setMsg((x as Error).message); } }} /></label> : null}</div>
+    <div className="row wrap"><span>Bank account for bank transfers: <b>{d.direct.accountSet ? `…${d.direct.accountEnd} · ${d.direct.ifsc}${d.direct.bank ? ` · ${d.direct.bank}` : ''}` : 'not set'}</b></span>
+      {write ? <button className="btn sm ghost" disabled={busy} onClick={async () => { const n = await ask('Account number'); if (!n) return; const i = await ask('IFSC', d.direct.ifsc || ''); if (!i) return; const b = await ask('Bank name', d.direct.bank || ''); void save({ accountNo: n.trim(), ifsc: i.trim(), bank: (b || '').trim() }); }}>Change</button> : null}
+      <span className="muted small">Shown only to people the switch payBankTransfer is on for (per person on the Features page).</span></div>
     <table className="mt"><thead><tr><th>Payment</th><th>Paid through</th></tr></thead><tbody>
       {d.kinds.map(k => <tr key={k.kind}><td>{k.name}</td><td>{write
         ? <select aria-label={`How ${k.name} is paid`} value={k.mode} disabled={busy} onChange={e => void save({ modes: { [k.kind]: e.target.value } })}>{d.modes.map(w => <option key={w} value={w}>{WAY[w] ?? w}</option>)}</select>
@@ -44,6 +49,8 @@ export function UtrChecks({ write }: { write: boolean }) {
   };
   return <Card title="UTRs to check">
     <p className="small muted">Payments to the company UPI ID. Mark one paid only when the bank statement shows the same amount and UTR. "Compare with the bank" lists the ones it finds.</p>
+    {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api<{ rows: number; matched: string[]; amountDifferent: number; duplicates: number; noOrder: number; alreadyPaid: number }>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); l.reload(); setMsg(`${r.rows} credits: ${r.matched.length} paid, ${r.amountDifferent} amount different, ${r.duplicates} seen twice, ${r.noOrder} no order, ${r.alreadyPaid} already paid`); } catch (x) { setMsg((x as Error).message); } }} /></label>
+      <span className="muted small">A credit with the same UTR and amount pays its order (switch utrStatementMatch). With utrStatementOnly on, "Paid" works only after the statement shows it.</span></div> : null}
     {l.error ? <p className="muted">{l.error}</p> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
       : <table><thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th /></tr></thead><tbody>{l.data.items.map(u => <tr key={u.orderId}><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td><td>{u.utr}</td>
         <td>{write ? <span className="row"><button className="btn sm" onClick={() => void decide(u, true)}>Paid</button><button className="btn sm ghost" onClick={() => void decide(u, false)}>Not found</button></span> : null}</td></tr>)}</tbody></table>}
@@ -62,7 +69,49 @@ export function PayProblems({ write }: { write: boolean }) {
     {l.error ? <p className="muted">{l.error}</p> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">No open problems.</p>
       : <table><thead><tr><th>Told</th><th>Order</th><th>Paid to</th><th>Amount</th><th>Problem</th><th /></tr></thead><tbody>{l.data.items.map(p => <tr key={p.orderId}><td>{when(p.at)}</td><td>{p.orderId}</td><td>{p.way === 'seller' ? 'Store' : 'Company'}</td><td>{rs(p.amount)}</td>
         <td>{p.whatName}{p.utr ? `, UTR ${p.utr}` : ''}<div className="small muted">{p.text}</div></td>
-        <td>{write ? <span className="row"><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
+        <td>{write ? <span className="row"><button className="btn sm ghost" onClick={async () => { const note = await ask('Note for taking or escalating'); if (!note || note.trim().length < 3) return; const esc = !!(await ask('Escalate to a senior? Type yes', '')); try { await api(`/admin/money/pay-problems/${encodeURIComponent(p.orderId)}/take`, { method: 'POST', body: { note, escalate: esc } }); l.reload(); setMsg(esc ? 'Escalated' : 'Taken'); } catch (e) { setMsg((e as Error).message); } }}>{p.escalated ? 'Escalated' : p.owner ? `With ${p.owner}` : 'Take'}</button><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
+}
+
+type Cfg = { on: boolean; now: Record<string, string | null>; pending: { values: Record<string, string | null>; from: number; approvedBy: string } | null; history: { values: Record<string, string | null>; asked: string; approvedBy: string; from: number; reason: string; at: number }[] };
+/** Business payment details under control (payConfigGuard): a second finance person approves, then a waiting time; the account number is always masked. */
+export function PayConfig({ write }: { write: boolean }) {
+  const { Card } = KIT; const c = useApi<Cfg>('/admin/money/pay-config'); const [msg, setMsg] = useState('');
+  const change = async () => {
+    const upiId = await ask('New business UPI ID (blank: keep)'); if (upiId === null) return;
+    const accountNo = await ask('New account number (blank: keep)'); if (accountNo === null) return;
+    const ifsc = accountNo ? await ask('IFSC') : ''; const hours = await ask('Waiting time before it is used (hours, 0–168)', '24'); const reason = await ask('Why? (kept in the action log)');
+    if (!reason || reason.trim().length < 5) return;
+    const body: Record<string, unknown> = { reason, coolHours: Number(hours || 24) }; if (upiId) body.upiId = upiId.trim(); if (accountNo) { body.accountNo = accountNo.trim(); body.ifsc = (ifsc || '').trim(); }
+    try { const r = await api<{ approvalRequired?: boolean }>('/admin/money/pay-config', { method: 'PUT', body }); setMsg(r.approvalRequired ? 'Sent: a different finance person must approve it' : 'Saved'); c.reload(); } catch (e) { setMsg((e as Error).message); }
+  };
+  if (c.error) return <Card title="Business payment details"><p className="muted">{c.error}</p></Card>;
+  if (!c.data) return <p className="loading">Loading…</p>;
+  const d = c.data; const show = (v: Record<string, string | null>) => [v.upiId, v.payee, v.accountNo, v.ifsc, v.bank].filter(Boolean).join(' · ') || 'not set';
+  return <Card title="Business payment details">
+    <p className="small muted">{d.on ? 'Changes need a second finance person, then wait before use.' : 'Off (payConfigGuard): changes go through "How each payment is paid".'} The account number is kept encrypted and shown masked.</p>
+    <p>In use: <b>{show(d.now)}</b></p>
+    {d.pending ? <p>Waiting until {when(d.pending.from)}: <b>{show(d.pending.values)}</b> (approved by {d.pending.approvedBy})</p> : null}
+    {write && d.on ? <button className="btn sm" onClick={() => void change()}>Ask for a change</button> : null}
+    {d.history.length ? <table className="mt"><thead><tr><th>When</th><th>Asked</th><th>Approved</th><th>Values</th><th>Why</th></tr></thead><tbody>{d.history.map((h, i) => <tr key={i}><td>{when(h.at)}</td><td>{h.asked}</td><td>{h.approvedBy}</td><td>{show(h.values)}</td><td>{h.reason}</td></tr>)}</tbody></table> : null}
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card>;
+}
+
+/** Daily money checks (payDailyChecks): what needs a person today; each row says where it is worked. */
+export function DailyChecks() {
+  const { Card } = KIT; const c = useApi<{ items: { check: string; count: number; ok: boolean; where: string }[]; allOk: boolean }>('/admin/money/daily-checks');
+  if (c.error) return null;      // switch off: nothing shown
+  if (!c.data) return <p className="loading">Loading…</p>;
+  return <Card title={c.data.allOk ? 'Daily money checks: all clear' : 'Daily money checks'}>
+    <table><thead><tr><th>Check</th><th>Count</th><th>Where</th></tr></thead><tbody>{c.data.items.map(x => <tr key={x.check}><td>{x.check.replace(/_/g, ' ')}</td><td className={x.ok ? '' : 'neg'}>{x.count}</td><td>{x.where}</td></tr>)}</tbody></table>
+    <StatementFiles />
+  </Card>;
+}
+function StatementFiles() {
+  const f = useApi<{ items: { hash: string; rows: number; paid: number; by: string; at: number }[] }>('/admin/money/utr-statement/files');
+  if (!f.data?.items.length) return null;
+  return <><h4 className="mt">Bank statements imported</h4><table><thead><tr><th>When</th><th>By</th><th>Credits</th><th>Paid</th><th>File</th></tr></thead><tbody>
+    {f.data.items.map(x => <tr key={x.hash}><td>{when(x.at)}</td><td>{x.by}</td><td>{x.rows}</td><td>{x.paid}</td><td className="muted small">{x.hash.slice(0, 12)}</td></tr>)}</tbody></table></>;
 }

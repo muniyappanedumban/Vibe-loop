@@ -2,6 +2,7 @@
 // (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
 import React, { useEffect, useState } from 'react';
 import { RajiHelpRow } from '../components/RajiHelpRow';
+import { openRoute } from '../lib/guard';
 import { View, Text, Share } from 'react-native';
 import { Screen, Header, Card, Row, Btn, Chip, Field, useToast } from '../components/UI';
 import { ListLoading, EmptyNote } from '../components/ListStates';
@@ -175,12 +176,34 @@ function GstTools() {
   </Part>;
 }
 
+type Help = { orders: { id: string; kind: string; amount: number; status: string; at: number; why?: string | null }[]; refunds: { id: string; ticket?: string; status: string; orderAmount?: number; message?: string | null; at: number }[]; invoices: string[] };
+/** Payment help centre (payHelpDesk): own records only, plain reasons, refunds, invoices, and "write to finance". */
+function PayHelp({ show }: { show: (m: string, k?: any) => void }) {
+  const on = useSwitch('payHelpDesk'); const raji = [useSwitch('rajiPayHelp'), useSwitch('rji')].every(Boolean); const [d, e] = useGet<Help>(on, '/me/pay/help'); const [tk, , reTk] = useGet<{ items: { orderId: string; what: string; state: string; answer?: string | null; at: number }[] }>(on, '/me/pay-problems'); const [txt, setTxt] = useState(''); const [pick, setPick] = useState<string | null>(null);
+  if (!on) return null;
+  const send = () => call('POST', '/me/pay-problems', { orderId: pick, what: 'paid_not_seen', text: txt.trim() }).then(() => { setPick(null); setTxt(''); reTk(); show($t('app.wallet.help_sent', 'Sent to finance. You will get an answer in Notices.')); }).catch((x: any) => show(x?.message ?? 'Error', 'err'));
+  return <Part title={$t('app.wallet.help', 'Payment help')} err={e} loading={!d}>{d ? <>
+    {d.orders.length ? d.orders.map(o => <Row key={o.id} title={`${money(o.amount)} · ${o.status}`} sub={o.why ?? date(o.at)} onPress={() => setPick(o.id)} />) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
+    {d.refunds.map(r => <Row key={r.id} title={`${$t('app.wallet.refund', 'Refund')} ${r.ticket ?? ''} · ${r.status}`} sub={r.message ?? date(r.at)} />)}
+    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${x.what} · ${x.state}`} sub={x.answer ?? date(x.at)} />)}
+    {raji ? <Btn small kind="ghost" icon="spark" title={$t('app.wallet.help_raji', 'Ask RAJI about my payments')} onPress={() => openRoute('RajiAsk', { text: $t('app.wallet.help_raji_q', 'Help me with my payments') })} /> : null}
+    {pick ? <><Field label={$t('app.wallet.help_what', 'What went wrong with this payment?')} value={txt} onChangeText={setTxt} maxLength={500} />
+      <Btn small title={$t('app.wallet.help_send', 'Write to finance')} disabled={txt.trim().length < 5} onPress={send} /></> : <Text style={T.small}>{$t('app.wallet.help_tap', 'Tap a payment to write to finance about it.')}</Text>}
+  </> : null}</Part>;
+}
+/** The company bank account, only for people payBankTransfer is on for. */
+function BankTransfer() {
+  const on = useSwitch('payBankTransfer'); const [d] = useGet<{ payee: string; accountNo: string; ifsc: string; bank: string; note: string }>(on, '/me/pay/bank-transfer');
+  if (!on || !d) return null;
+  return <Part title={$t('app.wallet.bank', 'Pay by bank transfer')}><Row title={d.payee || d.bank} sub={`${d.accountNo} · ${d.ifsc}`} /><Text style={T.small}>{d.note}</Text></Part>;
+}
+
 export function MyWallet() {
   const { toast, show } = useToast();
-  const any = ['payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
+  const any = ['payHelpDesk', 'payBankTransfer', 'payReminder', 'selfSpendLimit', 'walletFreeze', 'walletGoals', 'spendCategories', 'moneyStatement', 'savedPayees', 'upiAppMemory', 'familySpends', 'counterQr', 'cashbackList', 'sellerStatement', 'gstinCheck', 'supplySplit'].map(k => useSwitch(k)).some(Boolean);
   return <Screen><Header title={$t('app.wallet.title', 'My money tools')} sub={$t('app.wallet.sub', 'Limits, goals and your month. Nothing here pays or holds money.')} />
     {!any ? <EmptyNote text={$t('app.wallet.none_on', 'These tools are not switched on yet.')} /> : <>
-      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools /><RajiHelpRow screen="MyWallet" />
+      <Unpaid show={show} /><Limit show={show} /><Freeze show={show} /><Month show={show} /><Goals show={show} /><Payees /><UpiApp show={show} /><Family show={show} /><Seller /><CounterQr show={show} /><Cashback /><GstTools /><PayHelp show={show} /><BankTransfer /><RajiHelpRow screen="MyWallet" />
     </>}{toast}
   </Screen>;
 }
