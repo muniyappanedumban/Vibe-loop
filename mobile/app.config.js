@@ -50,7 +50,7 @@ module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.vibeloop.ads'
     ...googleFile(androidId),   // Firebase (FCM) config: push notifications
     // Draw-over-other-apps is pulled in by a dependency; LoopVib never needs it (Play policy review flag).
     // The step counter is only for My Day, so the Ads app does not ask for it.
-    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACTIVITY_RECOGNITION', 'android.permission.READ_CONTACTS'],      // 21 Dec, first Play release: step counter and contact picker are off, so Play gets no health or contacts permission
+    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', ...(IS_ADS ? ['android.permission.ACTIVITY_RECOGNITION'] : [])],
   },
   // iOS: ONE app (app.vibeloop.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
   // TestFlight only and show as "LoopVib β" on the home screen; Android keeps the separate .staging package.
