@@ -147,7 +147,7 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
 KNOWN = {"rji_vision.py": "asks", "meaning_search.py": "asks", "read_text.py": "never stopped: reads the words in a photo with a plain program (Tesseract), no AI", "captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
          "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks", "dubbing.py": "asks",
-         "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
+         "studio_looks.py": "asks", "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",

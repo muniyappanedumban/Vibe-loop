@@ -181,6 +181,9 @@ def plant_dispute():
 
 # Ids also include "live", a switch key, so /admin/features/switch/{key} is opened and checked too (Q98).
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
+    "/admin/accounts/{uid}/signals",      # fakeSignals is OFF here, so it answers 404 for every id; counts and yes/no facts about one account, never message text. Opened with a real account in test_safety_more
+    "/admin/trip-facts/{table}",      # table names, not ids: travel facts staff type (fares, timings), no person and no chat text. Opened with real table names in test_trip_facts
+    "/admin/home/skills/{sid}",      # homeSkills is OFF and the sweep makes no helper; the skill names a helper typed for their own card, no chat text. Opened with a real helper in test_vl8_flows
     "/admin/case-files/course/{uid}/{rid}/{name}", "/admin/case-files/special/{uid}/{rid}/{name}",      # like the other case files: one uploaded proof of that case, never message text (test_learn_certificate, test_special_accounts)
     "/admin/case-files/bizpage/{cid}/{name}",      # like the other case files: one uploaded proof of a business page, never message text
     "/admin/brand-books/{bid}/rows",      # figures of one of our own brands, typed by staff: never a person's message (test_money_book)
