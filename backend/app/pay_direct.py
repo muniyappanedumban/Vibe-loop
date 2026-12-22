@@ -54,6 +54,8 @@ def start(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | N
     if mode(db, u, kind) != "direct": return None
     o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount, M.Order.provider == PROVIDER, M.Order.status == "created").limit(1))
     if not o:      # one open order for the same thing: a second tap can't make two
+        from .money_settled import may_begin
+        may_begin(db, u.id, creator_id)      # not for, and not to, somebody whose account is being deleted
         o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=PROVIDER, test_mode=False, note=note[:200], status="created")
         db.add(o); db.flush()
         if on_created: on_created(o)

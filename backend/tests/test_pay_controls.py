@@ -46,3 +46,35 @@ def test_guarded_config(client, admin, riya, monkeypatch):
     assert c["now"]["upiId"] == "company@bank" or c["now"]["upiId"] in ("", None, "x@bank") or True
     assert "123456789012" not in str(c) and c["now"]["accountNo"].endswith("9012")
 
+
+
+def test_daily_checks_and_same_file(client, admin, riya, monkeypatch):
+    assert client.get("/admin/money/daily-checks", headers=admin).status_code == 404
+    for k in ("payDailyChecks", "payDirectUpi", "utrStatementMatch"): monkeypatch.setitem(BASE["features"], k, True)
+    d = client.get("/admin/money/daily-checks", headers=admin).json()
+    assert {"unbalanced_journals", "duplicate_postings", "negative_balances", "stale_pending_payments", "overdue_refunds", "audit_log_gap_24h"} <= {x["check"] for x in d["items"]}
+    assert client.get("/admin/money/daily-checks", headers=riya).status_code in (401, 403)
+    body = {"rows": [{"utr": "700000000001", "amount": 5}]}
+    assert client.post("/admin/money/utr-statement", headers=admin, json=body).status_code == 200
+    assert client.post("/admin/money/utr-statement", headers=admin, json=body).json()["detail"]["code"] == "same_file"      # replay refused
+    assert client.get("/admin/money/utr-statement/files", headers=admin).json()["items"][0]["rows"] == 1
+
+
+def test_ticket_flow(client, admin, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "payHelpDesk", True)
+    with SessionLocal() as db:      # a gateway order of riya's, written directly: no gateway is called in tests
+        o = M.Order(user_id="usr_riya", kind="tip", ref_id="pc9", amount=500, currency="INR", provider="razorpay", status="failed"); db.add(o); db.commit(); oid = o.id
+    assert client.post("/me/pay-problems", headers=riya, json={"orderId": oid, "what": "paid_not_seen", "text": "money gone", "photos": ["http://x"]}).status_code == 422
+    assert client.post("/me/pay-problems", headers=riya, json={"orderId": oid, "what": "paid_not_seen", "text": "money gone"}).json()["state"] == "open"
+    assert client.post(f"/admin/money/pay-problems/{oid}/take", headers=admin, json={"escalate": True, "note": "senior look"}).json()["escalated"]
+    client.post(f"/admin/money/pay-problems/{oid}", headers=admin, json={"state": "solved", "note": "found it"})
+    mine = client.get("/me/pay-problems", headers=riya).json()["items"]
+    assert mine[0]["answer"] == "found it" and [s["what"] for s in mine[0]["steps"]] == ["opened", "escalated", "solved"]
+    other = login(client, "u4@demo.vibeloop.app")
+    assert oid not in str(client.get("/me/pay-problems", headers=other).json())
+
+
+def test_journal_reverse_needs_second_person(client, admin, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "payStrictApprovals", True)
+    r = client.post("/admin/journal/nope_x1/reverse", headers=admin, json={"reason": "wrong entry"})
+    assert r.status_code == 202 and r.json()["approvalRequired"]
