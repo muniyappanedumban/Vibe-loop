@@ -911,7 +911,8 @@ def _resolve(db: Session, user: M.User | None = None, country: str | None = None
     if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
     from .feature_registry import CLIENT
     # country is not part of the key: _resolve_now answers every viewer as COUNTRY (India only), so "IN" and None were the same question asked twice
-    k = ("resolved", user.id if user else None, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
+    from . import first_release as _fr      # the release kill switches (env) are part of the answer, so part of the key
+    k = ("resolved", user.id if user else None, lang, slab, narrow, zone, (_fr.on(), _fr.no_ads(), _fr.no_payments(), _fr.no_health(), _fr.no_lifereel()), *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
     if m is not None and k in m: return m[k]
     out = _person_cached(db, user, k, lambda: _resolve_now(db, user, country, lang, slab, narrow, client, zone))
     if m is not None: m[k] = out
