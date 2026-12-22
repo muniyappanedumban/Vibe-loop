@@ -50,7 +50,7 @@ def cancel(oid: str, b: CancelIn, u: M.User = Depends(current_user), db: Session
     return {"result": cancel_mine(oid, VoidIn(why=b.why), u, db), "say": "Cancel asked. Your order page shows what happened."}
 
 
-@router.post("/rji/pay/order/{oid}/utr")
+@router.post("/rji/pay/order/{oid}/utr", dependencies=[Depends(lambda u=Depends(current_user), db=Depends(get_db): _on(db, u))])
 def utr(oid: str, b: UtrIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); _sure(b.confirm)
     if b.typed is not True: raise HTTPException(422, "Please type the 12-digit UPI reference yourself.")

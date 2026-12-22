@@ -85,7 +85,12 @@ def shop_find(db: Session, q: str, limit: int = 5, me: M.User | None = None) -> 
     got = qq.order_by(S.ShopItem.sold.desc()).limit(limit * 4).all(); ok = _shown(db, me, [s.owner_id for _, s in got])
     return [{"productId": i.product_id, "store": s.name, "brand": i.brand, "sold": i.sold} for i, s in got if s.owner_id in ok][:limit]
 
-@router.get("/raji/research")
+def _gate(flag: str):
+    def dep(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> None: _on(db, u, flag)   # the switch is asked before the body is judged
+    return Depends(dep)
+
+
+@router.get("/raji/research", dependencies=[_gate("rajiLoopResearch")])
 def research(q: str = Query(min_length=2, max_length=120), limit: int = Query(5, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiLoopResearch"); return loop_research(db, q, limit, u)
 
@@ -117,7 +122,7 @@ def skills(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"mine": _doc(db, f"skills:{u.id}").get("items") or [], "ready": ready, "readyTotal": total, "actions": ACTIONS,
             "note": "Skills find, write and plan. They never send, post, pay or book: you tap to do that."}
 
-@router.put("/raji/skills")
+@router.put("/raji/skills", dependencies=[_gate("rajiSkills")])
 def save_skill(b: SkillIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiSkills")
     row = kv_lock(db, NS, f"skills:{u.id}", {"items": []}); items = list((row.value or {}).get("items") or [])
@@ -149,7 +154,7 @@ def run_steps(db: Session, u: M.User, steps: list) -> list:
 
 class RunIn(BaseModel): steps: list[Step] = Field(min_length=1, max_length=8)
 
-@router.post("/raji/skills/run")
+@router.post("/raji/skills/run", dependencies=[_gate("rajiSkills")])
 def run_skill(b: RunIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "rajiSkills"); from .rji_ai import gate
     gate(db, u, "chat", switches=False); return {"steps": run_steps(db, u, [s.model_dump() for s in b.steps])}
