@@ -6,7 +6,7 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
-import { Btn, Header, Screen, useToast } from '../components/UI';
+import { Btn, Header, LoadState, Screen, useToast } from '../components/UI';
 import { askPlace } from '../lib/placePerm';
 import { placeNow } from '../lib/placeNow';
 
@@ -17,20 +17,24 @@ const Row = ({ p, nav }: { p: Post; nav: any }) => <Pressable accessibilityRole=
 
 export function GlowNearby({ navigation }: any) {
   const f = useConfig(c => c.cfg.features as any); const { toast, show } = useToast();
-  const [day, setDay] = useState<Post | null>(null); const [tn, setTn] = useState<any>(null); const [walk, setWalk] = useState<Post[]>([]); 
+  const [day, setDay] = useState<Post | null>(null); const [tn, setTn] = useState<any>(null); const [walk, setWalk] = useState<Post[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const load = async () => {
     if (!(f.streetOfDay === true || f.thenNow === true || f.photoWalk === true)) return;
     const p = await askPlace(Location as any); if (!p.granted) return show($t('app.screens.GlowNearby.loc_off', 'Location is off'), 'err');
     const at = await placeNow(Location as any); if (!at) return show($t('app.screens.GlowNearby.no_place', 'Your place could not be found. Try again outside.'), 'err');
-    const q = `?lat=${at.lat}&lng=${at.lng}`;
-    if (f.streetOfDay === true) call<any>('GET', '/glow/street-of-day' + q).then(r => setDay(r.post)).catch(() => {});
-    if (f.thenNow === true) call<any>('GET', '/me/then-now' + q).then(setTn).catch(() => {});
-    if (f.photoWalk === true) call<any>('GET', '/glow/photo-walk' + q).then(r => setWalk(r.stops.map((s: any) => s.post))).catch(() => {});
+    const q = `?lat=${at.lat}&lng=${at.lng}`; setBusy(true); setErr(null);
+    const bad = (e: any) => setErr(e?.message ?? $t('app.screens.GlowNearby.err', 'Could not load. Try again.'));
+    await Promise.all([
+      f.streetOfDay === true ? call<any>('GET', '/glow/street-of-day' + q).then(r => setDay(r.post)).catch(bad) : null,
+      f.thenNow === true ? call<any>('GET', '/me/then-now' + q).then(setTn).catch(bad) : null,
+      f.photoWalk === true ? call<any>('GET', '/glow/photo-walk' + q).then(r => setWalk(r.stops.map((s: any) => s.post))).catch(bad) : null]);
+    setBusy(false);
   };
   useEffect(() => { load(); }, []);
   const H = ({ s }: { s: string }) => <Text style={[T.h3 ?? T.body, { marginTop: 8 }]} numberOfLines={1} adjustsFontSizeToFit>{s}</Text>;
   return <Screen><Header title={$t('app.screens.GlowNearby.title', 'Glow nearby')} onBack={() => navigation.goBack()} />
     <ScrollView contentContainerStyle={{ padding: 14, gap: 4 }}>
+      <LoadState loading={busy} err={err} onRetry={load} />
       <AskRajiBtn about={$t('app.screens.GlowNearby.raji', 'Help me with Glow nearby: street of the day, then and now, photo walk')} />
       {f.streetOfDay === true ? <View><H s={$t('app.screens.GlowNearby.street', 'Street of the day')} />{day ? <Row p={day} nav={navigation} /> : <Text style={T.small}>{$t('app.screens.GlowNearby.street_none', 'Nothing near you today yet.')}</Text>}</View> : null}
       {f.thenNow === true ? <View><H s={$t('app.screens.GlowNearby.then_now', 'Then and now')} />{tn?.then ? <>

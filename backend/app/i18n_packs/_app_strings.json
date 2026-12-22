@@ -715,6 +715,8 @@
   "app.screens.GlowLists.an_emoji": "An emoji",
   "app.screens.GlowLists.desi_sub": "Drops from the state and language you pick",
   "app.screens.GlowLists.desi_vibes": "Desi Vibes",
+  "app.screens.GlowNearby.err": "Could not load. Try again.",
+  "app.screens.TrustedContacts.err": "Could not load. Try again.",
   "app.screens.GlowLists.emoji_sub": "Find Drops that use an emoji",
   "app.screens.GlowLists.emoji_title": "Search by emoji",
   "app.screens.GlowLists.festival_flow": "Festival Flow", "app.screens.System.seen_skip": "Skip posts I've seen", "app.screens.System.seen_skip_sub": "Your feed leaves out posts you looked at before", "app.screens.Extras.reading_look": "Reading look: roomier lines for long posts", "app.screens.Extras.look_code": "My look code, for a friend to paste", "app.screens.Extras.paste_code": "Paste a look code", "app.screens.Extras.use_code": "Use this look", "app.screens.Extras.bad_code": "That code isn't a look code. Check it and paste again.", "app.screens.System.videos_font": "Videos font", "app.screens.Discover.scope_state": "My state", "app.screens.Discover.scope_district": "My district", "app.screens.Discover.scope_city": "My city", "app.screens.Discover.scope_lang": "My language", "app.screens.Extras.icon_weight": "Icon weight", "app.screens.Extras.thin": "Thin", "app.screens.Extras.regular": "Regular", "app.screens.Extras.bold": "Bold", "app.screens.Extras.corners": "Corners", "app.screens.Extras.round": "Round", "app.screens.Extras.square": "Square", "app.screens.Extras.colour_safe": "Colour-safe colours, easier for colour-blind people",
