@@ -19170,5 +19170,6 @@
   "app.ads.screens.none": "No campaigns yet. Start one in the web Ads Manager. It shows here once it is sent for review.",
   "app.ads.screens.billing": "Billing",
   "app.ads.screens.no_invoices": "No invoices yet. They appear after your first payment.",
-  "app.chat.screens.Chats.not_sent_retry": "Not sent · Tap to try again"
+  "app.chat.screens.Chats.not_sent_retry": "Not sent · Tap to try again",
+  "app.screens.RjiStudio.edit": "Edit"
 }

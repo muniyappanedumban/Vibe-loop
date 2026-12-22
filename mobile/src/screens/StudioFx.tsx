@@ -22,10 +22,11 @@ const OPS: [Op, string, string][] = [['audiogram', 'Audiogram', 'Waveform video 
 /** Another account starts with a fresh page. */
 export function StudioFx(p: any) { const me = useSession(s => s.activeId); return <Effects key={me ?? ''} {...p} />; }
 
-function Effects({ navigation }: any) {
-  const { toast, show } = useToast(); const [op, setOp] = useState<Op>('motion');
+function Effects({ navigation, route }: any) {
+  const given: string | undefined = route?.params?.mediaUrl;      // a finished RAJI Studio clip, edited before posting
+  const { toast, show } = useToast(); const [op, setOp] = useState<Op>(given ? 'lowerthird' : 'motion');
   const lib = useConfig(c => (c.cfg.features as any).motionLibrary === true); const [preset, setPreset] = useState(''); const [photo, setPhoto] = useState(false);   // R132 screen 23
-  const [src, setSrc] = useState<{ url: string; name: string } | null>(null); const [img, setImg] = useState<{ url: string } | null>(null);
+  const [src, setSrc] = useState<{ url: string; name: string } | null>(given ? { url: given, name: 'RAJI clip' } : null); const [img, setImg] = useState<{ url: string } | null>(null);
   const [effect, setEffect] = useState<'zoom' | 'pan' | 'parallax'>('zoom'); const [secs, setSecs] = useState('6'); const [at, setAt] = useState('1'); const [zoom, setZoom] = useState(true);
   const [title, setTitle] = useState(''); const [sub, setSub] = useState(''); const [from, setFrom] = useState('0'); const [to, setTo] = useState('1000'); const [label, setLabel] = useState('');
   const [heights, setHeights] = useState<number[]>([720]); const [height, setHeight] = useState(720);
