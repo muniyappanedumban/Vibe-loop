@@ -70,7 +70,8 @@ def create(b: ReqIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category="refund", target_type="order", target_id=o.id, details=f"{b.reason}\n{b.note.strip()}",
                  evidence=[], priority="high", status="open", at=now, updated_at=now,
                  history=[{"at": now, "status": "open", "public": "We got your refund request. Finance reviews it, usually within 3 working days."}])
-    db.add(t); db.flush(); audit(db, u.handle, "refund_request.create", f"{t.code} order {o.id} {b.reason}"); db.commit()
+    db.add(t); db.flush(); audit(db, u.handle, "refund_request.create", f"{t.code} order {o.id} {b.reason}")
+    from .rji_auto import on_ticket; on_ticket(db, o, t.code); db.commit()
     return rj(db, t)
 
 def open_for(db: Session, o: M.Order, why: str) -> M.Ticket | None:
