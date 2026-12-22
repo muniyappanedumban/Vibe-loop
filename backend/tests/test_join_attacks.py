@@ -47,9 +47,14 @@ def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
         except Exception: late.append(mp); continue      # stuck or failed: asked again alone below, never skipped
         if x: got.append(x)
     ex.shutdown(wait=False, cancel_futures=True)
+    import concurrent.futures as cf
+    cf.wait([f for _, f in futs], timeout=120)      # every thread ends (or is cancelled) before the real client goes on: a thread left reading kv blocked the next DROP TABLE and every read behind it (CI 50960788781)
     for c in made:
-        try: c.close()
+        try: c.__exit__(None, None, None) if getattr(c, "portal", None) else c.close()      # ends the client's portal thread and its open requests, not only the socket
         except Exception: pass
+    made.clear()
+    from tests.conftest import _end_other_backends
+    _end_other_backends()      # a thread that still holds a connection (and its kv read lock) is ended here, before the real client's requests and the next DROP TABLE kv
     for m, p in late:      # the same two calls, alone, with the real client
         if client.request(m, p, json=None if m == "GET" else {}).status_code == 401: got.append((1, (m, p, 0)))
     def again(m, p):      # a thread's answer that was not 401/join_fee (e.g. two threads seeding one table at once) is asked again alone, with the real client
