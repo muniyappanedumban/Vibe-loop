@@ -365,3 +365,5 @@
 /admin/travel/phrases/{state}
 /admin/sites/{sid}/hide
 /admin/trip-facts/{table}
+/admin/money/pay-problems/{oid}/take
+/admin/affiliate/payout/credits/{eid}/{act}

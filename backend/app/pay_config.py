@@ -61,6 +61,8 @@ def promote(db: Session) -> None:
     db.delete(p); db.flush()
 
 
+MC.LOOK["pay.config"] = "Business payment details: is the new UPI ID, QR or account the company's own (checked outside LoopVib), and the waiting time as asked?"
+
 @MC.register("pay.config")
 def _apply(db: Session, payload: dict, approver: M.User) -> dict:
     vals = seal(check(payload["values"])); hours = int(payload.get("coolHours", 24)); now = M.now_ms()

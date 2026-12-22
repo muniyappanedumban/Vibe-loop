@@ -142,6 +142,8 @@ from .config_resolver import BASE as _B  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _B["features"].setdefault("payStrictApprovals", False); _META.setdefault("payStrictApprovals", ("money", "vibeloop5", "money", []))      # owner spec §14: manual journals by two people
 
+_MC.LOOK["journal.reverse"] = "Journal: is this the entry to reverse, and does the reason say what was wrong?"
+
 @_MC.register("journal.reverse")
 def _reverse_approved(db: Session, p: dict, approver: M.User) -> dict:
     e = J.reverse(db, p["eid"], p.get("by") or approver.handle, p["reason"])
