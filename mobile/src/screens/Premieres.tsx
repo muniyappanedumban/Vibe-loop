@@ -1,5 +1,6 @@
 // Community Premiere (audit B/59; server: glow_premiere.py): a public video everybody watches at the same second. The server says where the
 // video is; the phone asks again every 15 seconds while the screen is open. Switch: features.communityPremiere (off).
+import { SpeakerBtn } from '../components/VideoClip';
 import { useFlickMuted, setFlickMuted } from '../lib/sound';
 import { useOneSound } from '../lib/oneSound';
 import { t as $t } from '../lib/config';
@@ -8,7 +9,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Pill } from '../components/VideoControls';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call, useSession } from '../lib/api';
@@ -47,7 +47,7 @@ function Together({ uri, at, playing }: { uri: string; at: { sec: number; got: n
   useEffect(() => { try { const to = jumpTo(player.currentTime, at.sec + (Date.now() - at.got) / 1000); if (to !== null) player.currentTime = to; if (playing) player.play(); else player.pause(); } catch { /* the player is gone */ } }, [at, playing, player]);
   const [muted, setMuted] = useFlickMuted(); useEffect(() => { try { player.muted = muted; } catch { /* gone */ } }, [player, muted]); const mute = () => setMuted(!muted);
   return <><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
-    <View style={{ position: 'absolute', right: S.sm, bottom: S.sm }}><Pill label={muted ? $t('app.components.VideoControls.sound_on', 'Sound on') : $t('app.components.VideoControls.mute', 'Mute')} on={muted} onPress={mute} /></View></>;
+    <View style={{ position: 'absolute', right: S.sm, bottom: S.sm }}><SpeakerBtn muted={muted} onPress={mute} /></View></>;
 }
 
 export function PremiereView({ navigation, route }: any) {
