@@ -6,6 +6,7 @@ import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen } from '../components/UI';
 import { call } from '../lib/api';
+import { notify } from '../lib/dialog';
 import { SpeakToSearch } from '../components/SpeakToSearch';
 import { useSession } from '../lib/api';
 import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
@@ -102,15 +103,17 @@ function Family() {
   const [d, setD] = useState<{ role: string; items: { id: string; text: string; done: boolean }[] } | null>(null); const [text, setText] = useState(''); const [uid, setUid] = useState('');
   const load = (o: string) => { setOwner(o); call<any>('GET', `/rji/family/${o}/items`).then(setD).catch(() => setD(null)); };
   React.useEffect(() => { if (me) load(me); call<any>('GET', '/rji/family/invites').then(r => setInv(r.families)).catch(() => {}); }, [me]);
+  const failed = (e: any) => notify($t(K + 'family_fail', 'That did not go through'), String(e?.message || ''));
   const can = d?.role === 'owner' || d?.role === 'add';
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'family', 'Family list')}</Text>
     {inv.length ? <View style={wrap}>{me ? <Chip label={$t(K + 'mine', 'My list')} active={owner === me} onPress={() => load(me)} /> : null}{inv.map(f => f.ok ? <Chip key={f.owner} label={$t(K + 'family_of', 'Family list')} active={owner === f.owner} onPress={() => load(f.owner)} />
-      : <Btn key={f.owner} small title={$t(K + 'join', 'Join a family list')} onPress={() => call('POST', `/rji/family/${f.owner}/answer`, { ok: true }).then(() => load(f.owner)).catch(() => {})} />)}</View> : null}
-    {d?.items.map(it => <Row key={it.id} icon={it.done ? 'check' : 'layers'} title={it.text} onPress={can ? () => call<any>('POST', `/rji/family/${owner}/items/${it.id}/done`).then(r => setD({ ...d, items: r.items })).catch(() => {}) : undefined} />)}
-    {can ? <><Field label={$t(K + 'add_item', 'Add to the list')} value={text} onChangeText={setText} /><Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!text.trim()} onPress={() => call<any>('POST', `/rji/family/${owner}/items`, { text }).then(r => { setD({ ...d!, items: r.items }); setText(''); }).catch(() => {})} /></> : null}
-    {owner && owner !== me ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'leave', 'Leave this list')} onPress={() => call('POST', `/rji/family/${owner}/answer`, { ok: false }).then(() => me && load(me)).catch(() => {})} /> : null}
+      : <Btn key={f.owner} small title={$t(K + 'join', 'Join a family list')} onPress={() => call('POST', `/rji/family/${f.owner}/answer`, { ok: true }).then(() => load(f.owner)).catch(failed)} />)}</View> : null}
+    {d && !d.items.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'family_empty', 'Nothing on this list yet.')}</Text> : null}
+    {d?.items.map(it => <Row key={it.id} icon={it.done ? 'check' : 'layers'} title={it.text} onPress={can ? () => call<any>('POST', `/rji/family/${owner}/items/${it.id}/done`).then(r => setD({ ...d, items: r.items })).catch(failed) : undefined} />)}
+    {can ? <><Field label={$t(K + 'add_item', 'Add to the list')} value={text} onChangeText={setText} /><Btn small style={{ alignSelf: 'flex-start' }} title={$t(K + 'add', 'Add')} disabled={!text.trim()} onPress={() => call<any>('POST', `/rji/family/${owner}/items`, { text }).then(r => { setD({ ...d!, items: r.items }); setText(''); }).catch(failed)} /></> : null}
+    {owner && owner !== me ? <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t(K + 'leave', 'Leave this list')} onPress={() => call('POST', `/rji/family/${owner}/answer`, { ok: false }).then(() => me && load(me)).catch(failed)} /> : null}
     {d?.role === 'owner' ? <><Field label={$t(K + 'member', 'Add a member (their LoopVib ID)')} value={uid} onChangeText={setUid} />
-      <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={$t(K + 'invite', 'Invite to add')} disabled={uid.trim().length < 3} onPress={() => call<any>('GET', `/rji/family/${me}/items`).then(r => call('PUT', '/rji/family', { members: [...Object.entries(r.members ?? {}).map(([k, m]: any) => ({ uid: k, role: m.role })), { uid: uid.trim(), role: 'add' }] })).then(() => setUid('')).catch(() => {})} /></> : null}
+      <Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={$t(K + 'invite', 'Invite to add')} disabled={uid.trim().length < 3} onPress={() => call<any>('GET', `/rji/family/${me}/items`).then(r => call('PUT', '/rji/family', { members: [...Object.entries(r.members ?? {}).map(([k, m]: any) => ({ uid: k, role: m.role })), { uid: uid.trim(), role: 'add' }] })).then(() => setUid('')).catch(failed)} /></> : null}
   </Card>;
 }
 
