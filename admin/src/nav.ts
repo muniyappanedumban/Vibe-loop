@@ -26,6 +26,7 @@ export type NavGroup = typeof NAV_GROUPS[number] | 'Other';
 
 export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   dashboard: 'Overview',
+  wayfinder: 'Overview',
   moments: 'Glow',
   sections: 'Navigation & Screens',
   websites: 'Websites',
@@ -341,6 +342,7 @@ export const HELP: Record<string, string> = {  // one page per line
   postdesk: 'Browse recent Glow posts and take one down, the same way a report does; the author is told and the report audit line is written.',
   controltower: 'One read over advertising: house and external campaigns apart, review queue, which pool each placement serves, zones, prices and budgets, recent changes.',
   assessq: 'Write and publish the questions of the Assessment Centre tests.',
+  wayfinder: 'Learn Route: say what you want to do and see the way to the page, step by step.',
   learnroute: 'Learn Route categories and listings: add, check with a second person, publish, archive.',
   explog: 'A permanent record of experiments and what was learnt; kept after the feature is removed.',
   shopdispatch: 'Nearest free drivers, assign, move before pickup, and batches of one store going the same way.',

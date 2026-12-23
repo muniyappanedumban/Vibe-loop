@@ -4,6 +4,8 @@ export const V2_GROUPS = ['Overview', 'People', 'Growth', 'App', 'Control', 'Ins
 export type V2Group = typeof V2_GROUPS[number] | 'Other';
 export const V2_GROUP_OF: Record<string, V2Group> = {
   dashboard: 'Overview',
+  wayfinder: 'Overview',
+  personbilling: 'People',
   users: 'People',
   moderation: 'Control',
   postdesk: 'Control',      // AD3 post desk: the moderation.read page, same group as moderation

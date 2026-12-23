@@ -9,12 +9,12 @@ export type Section = typeof SECTIONS[number];
 
 /** section number → [sub-section, page keys in order]. A page key appears once in the whole tree. */
 export const TREE: Record<number, [string, string][]> = {
-  1: [['Overview', 'dashboard search statusnotices pulse'], ['Waiting for approval', 'approvals settingsapprovals']],
+  1: [['Overview', 'dashboard wayfinder search statusnotices pulse'], ['Waiting for approval', 'approvals settingsapprovals']],
   2: [['People', 'users accountlife accounttools identity kyc otp peopledesk'], ['Roles and staff', 'roles staffaccess accessdesk special team'], ['Trust and appeals', 'trustdesk professioncerts appeals']],
   3: [['App settings', 'userapp simpleplaces myday limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'], ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods'], ['RAJI', 'rjiai aimodels'], ['Media, filters and emoji', 'uploads sounds gifs render presets smartfilters filtermanager stickerpacks stickers emoji vibemarks hooks badges'], ['Studio, games and calls', 'studioadmin maker gamesdesk gamerewards callsdesk calls realtime'], ['Learn Route', 'learnroute assessq internships competitions'], ['Extras', 'extras addondesk']],
   4: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'], ['Copyright and rights', 'copyright rights uploadrights'], ['Safety', 'childsafety safetydesk safetytools']],
   5: [['Shop', 'shop shopdelivery shopdispatch'], ['Store and creators', 'stash plugs promos creators'], ['Pricing and fees', 'joinfees workpricing compare coupons commission slabs']],
-  6: [['Payments', 'paymethods money finance cashflow txmon recon'], ['Plans and subscriptions', 'plans subsdesk monetization creatorincome brandbooks'], ['Payouts, refunds and disputes', 'payouts refunds disputes'], ['Tax and books', 'taxdesk earn revenue']],
+  6: [['Payments', 'paymethods money finance cashflow txmon recon'], ['Plans and subscriptions', 'plans subsdesk personbilling monetization creatorincome brandbooks'], ['Payouts, refunds and disputes', 'payouts refunds disputes'], ['Tax and books', 'taxdesk earn revenue']],
   7: [['Ads and review', 'adsdesk promocentre branddesk campaigns adspricing'], ['Enterprise and Business API', 'enterprise bizapi'], ['Reach and promotion', 'reach controltower sparkboost boosts promolinks onetap mktplans']],
   8: [['Messages to people', 'push announcements commscal'], ['Support and complaints', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
   9: [['Reports', 'analytics bi trends']],
