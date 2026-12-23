@@ -12,7 +12,7 @@ export const WORDS: Record<string, string> = {
   payouts: 'withdraw withdrawal cashout pay creator money', refunds: 'refund money back return cancel payment', txmon: 'transaction order failed payment razorpay paid',
   recon: 'reconcile settlement mismatch', paymethods: 'razorpay upi gateway', plugs: 'razorpay msg91 api key provider gateway integration', taxdesk: 'gst invoice tax bill',
   moderation: 'reported post complaint abuse remove delete', childsafety: 'csam minor child', copyright: 'dmca takedown stolen', appeals: 'unban wrong ban',
-  flags: 'kill switch stop maintenance down', switches: 'reels flicks stories feature toggle enable disable turn on off', roles: 'staff access permission employee admin',
+  flags: 'kill switch stop maintenance down', switches: 'flicks stories feature toggle enable disable turn on off', roles: 'staff access permission employee admin',
   push: 'notification alert', announcements: 'banner message everyone', audit: 'who changed log activity', health: 'server slow down uptime', incidents: 'outage',
   hooddesk: 'local group community',
   learnroute: 'course class institute tuition learn listings categories', coupons: 'discount offer promo code', adsdesk: 'advertisement review approve ad',
