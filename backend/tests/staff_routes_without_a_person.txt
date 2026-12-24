@@ -239,6 +239,7 @@
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
 /admin/towns/{tid}/transfer
+/admin/turn-on/{key}
 /admin/users/by-short-id/{sid}
 /admin/vibemoji/pictures/{mid}
 /admin/vibemarks/{mid}

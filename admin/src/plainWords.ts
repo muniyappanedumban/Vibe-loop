@@ -90,6 +90,6 @@ export function plainHelp(h: string, path = ''): string {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 /** One choice of a list: "routeStory" → "Route story"; short codes and numbers stay as they are. */
-export const plainChoice = (o: unknown): string => { const s = String(o); return /^[a-z]+([A-Z_][A-Za-z]*)+$/.test(s) || /^[a-z]{4,}$/.test(s) ? words(s) : s; };
+export const plainChoice = (o: unknown): string => { const s = String(o); return /^[a-z]+[A-Z_][A-Za-z_]*$/.test(s) || /^[a-z]{4,}$/.test(s) ? words(s) : s; };
 /** Any switch or setting key as words. */
 export const keyInWords = words;
