@@ -37,8 +37,6 @@ export function checkValue(s: Setting, v: J): string | null {
   }
 }
 
-const HUSH_RELATED = ['moodMedia', 'chatMedia', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'fadeChat', 'viewOnce', 'snaps', 'statuses'];
-const GLOW_RELATED = ['lenses', 'storyViewers', 'followRequests', 'liveCamera', 'polls', 'live'];
 const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Whole app' } as const;
 
 /** Help text without the build-ticket prefix ("R164: ", "vlq #378: "), so staff read a plain sentence. */
@@ -90,7 +88,6 @@ export function UserAppSettingsPage() {
     const t = q.trim().toLowerCase();
     const rows = ss.filter(s => (t ? true : s.module === mod) && (s.label + ' ' + s.path + ' ' + s.help).toLowerCase().includes(t));
     if (t) { const first = (s: Setting) => s.label.toLowerCase().split(/[^a-z0-9]+/).some(x => x.startsWith(t.split(/\s+/)[0])) ? 0 : 1; rows.sort((a, b) => first(a) - first(b)); }      // a word of the name first
-    const related = mod === 'hush' ? HUSH_RELATED : mod === 'glow' ? GLOW_RELATED : [];
     return <>
       <LayerBar e={e} note="What people start with, and the limits, in Glow, Hush and the whole app. “Checked by the server” holds for everyone. “Starting value” is what a new person begins with and may change. Nothing changes until you press Save." />
       {errs.length > 0 && <div className="errbox" role="alert">{errs.length} value{errs.length > 1 ? 's' : ''} cannot be saved as written. Fix: {errs.map(s => s.label).join(', ')}</div>}
@@ -101,12 +98,7 @@ export function UserAppSettingsPage() {
         {rows.map(s => <SettingRow key={s.path} s={s} eff={eff} draft={e.draft} upd={e.upd} disabled={e.isLang} />)}
         {!t && mod === 'global' && <DefaultLanguage />}
       </Card>
-      {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
-        {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b title={`features.${k}`}>{FEATURE_DESC[k] ?? keyWords(k)}</b></div>
-            {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
-            <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
-      </Card>}
+      <p className="note">On/off switches for each feature are in <a className="link" href="#/switches">All switches</a>.</p>
     </>;
   }}</Gate>;
 }
@@ -174,6 +166,7 @@ export function AllSwitchesPage() {
             <div className="grow"><b title={`${r.sec}.${r.k}`}>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}</div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
+            {set ? <button className="iconbtn sm" aria-label={`Put ${words(r).name} back to normal`} title="Put back to normal" onClick={() => e.upd(d => { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; })}><Icon name="x" size={13} /></button> : null}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
             <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}

@@ -1849,18 +1849,11 @@ function LimitsPage() {
       {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d[sec][k]; })}><Icon name="x" size={13} /></button>}</Field>;
   };
   return <Gate rs={e.rs}>{() => <>
-    <LayerBar e={e} note="A switch turns a whole part of the app on or off; the server enforces it. Limits and fees are the numbers the app and the server use. Nothing changes until you press Save." />
+    <LayerBar e={e} note="Limits and fees are the numbers the app and the server use. Nothing changes until you press Save." />
+    <p className="note">Looking for an on/off switch? They are all in <a className="link" href="#/switches">All switches</a>.</p>
     <div className="grid g2">
-      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES) && e.eff.features[k] !== true).length} off</Pill>}>
-        {FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES)).map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b title={`features.${k}`}>{FEATURE_DESC[k] ?? keyWords(k)}</b></div><Src set={!!set} />
-            {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
-            <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
-      </Card>
-      <div className="grid">
-        <Card title="Limits">{Object.keys(e.eff.limits).map(k => num('limits', k))}</Card>
-        <Card title="Fees">{Object.keys(e.eff.fees).map(k => num('fees', k))}<p className="note">The platform fee is written as a part of 1 (0.1 = 10%). Today it is {(Number(e.eff.fees.platformFee) * 100).toFixed(1)}%.</p></Card>
-      </div>
+      <Card title="Limits">{Object.keys(e.eff.limits).map(k => num('limits', k))}</Card>
+      <Card title="Fees">{Object.keys(e.eff.fees).map(k => num('fees', k))}<p className="note">The platform fee is written as a part of 1 (0.1 = 10%). Today it is {(Number(e.eff.fees.platformFee) * 100).toFixed(1)}%.</p></Card>
     </div>
   </>}</Gate>;
 }
@@ -3046,7 +3039,7 @@ function E2eePage() {
             <li>Each message is sealed with <b>NaCl box</b> (X25519 + XSalsa20-Poly1305) to the recipient’s device public key.</li>
             <li><b>No forward secrecy yet</b> — a leaked device private key could decrypt that device’s past messages. A ratchet (Signal-style) is not built.</li>
             <li>Keys live on devices; a new device without the old key can’t read old encrypted history.</li>
-            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/limits">Limits and groups</a>.</li>
+            <li>Turn the whole thing off with <code>features.e2ee</code> in <a className="link" href="#/switches">All switches</a>.</li>
           </ul></Card>
       </div>
       {d.note && <p className="note">{d.note}</p>}
