@@ -61,17 +61,17 @@ function Finder({ pages, pick }: { pages: WfPage[]; pick: (h: string) => void })
 
 /** The menu drawn again on the left, the directions on the right; the marked line joins the section to the page. */
 function RouteBoard({ page, pages, sections, say, does }: { page: WfPage; pages: WfPage[]; sections: Props['sections']; say: Props['say']; does: string | null }) {
-  const [open, setOpen] = useState(page.section); const url = `${location.origin}${location.pathname}#/${page.key}`;
+  const [open, setOpen] = useState(page.section); const [cat, setCat] = useState(page.sub); const url = `${location.origin}${location.pathname}#/${page.key}`;
   const copy = async () => { try { await navigator.clipboard.writeText(asText(page, url)); say('Directions copied'); } catch { say('Error: the browser blocked copying'); } };
   const row = useRef<HTMLAnchorElement>(null); const menu = useRef<HTMLDivElement>(null);
   useEffect(() => { const m = menu.current, r = row.current; if (m && r) m.scrollTop += r.getBoundingClientRect().top - m.getBoundingClientRect().top - m.clientHeight * .6; }, []);   // only the drawn menu scrolls, never the page
   return <div className="card wf-board">
     <div className="wf-menu" ref={menu} role="group" aria-label="The menu, with the way marked">
       {sections.map(s => { const its = pages.filter(p => p.section === s.name); if (!its.length) return null; const isOpen = open === s.name, way = page.section === s.name;
-        return <Fragment key={s.name}><button className={'wf-sec' + (way ? ' way' : '')} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : s.name)}><span>{s.name}</span>{way ? <i className="wf-n">1</i> : <em>{its.length}</em>}</button>
+        return <Fragment key={s.name}><button className={'wf-sec' + (way ? ' way' : '')} aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? '' : s.name); setCat(way ? page.sub : ''); }}><span>{s.name}</span>{way ? <i className="wf-n">1</i> : <em>{its.length}</em>}</button>
           {isOpen ? <div className={'wf-in' + (way ? ' way' : '')}>{s.subs.map(sb => { const xs = its.filter(p => p.sub === sb); if (!xs.length) return null; const here = way && page.sub === sb;
-            return <Fragment key={sb}>{sb ? <div className={'wf-sub' + (here ? ' way' : '')}>{sb}{here ? <i className="wf-n">2</i> : null}</div> : null}
-              {xs.map(p => <a key={p.key} ref={p.key === page.key ? row : undefined} href={pageLink(p.key)} aria-current={p.key === page.key ? 'true' : undefined} className={p.key === page.key ? 'on' : ''}><Icon name={p.key} size={17} /><span>{p.name}</span>{p.key === page.key ? <i className="wf-n">{page.sub ? 3 : 2}</i> : p.needs ? <Icon name="key" size={14} /> : null}</a>)}</Fragment>; })}</div> : null}</Fragment>; })}
+            return <Fragment key={sb}>{sb ? <button className={'wf-sub' + (here ? ' way' : '')} aria-expanded={cat === sb} onClick={() => setCat(cat === sb ? '' : sb)}><span>{sb}</span>{here ? <i className="wf-n">2</i> : <em>{xs.length}</em>}</button> : null}
+              {sb && cat !== sb ? null : xs.map(p => <a key={p.key} ref={p.key === page.key ? row : undefined} href={pageLink(p.key)} aria-current={p.key === page.key ? 'true' : undefined} className={p.key === page.key ? 'on' : ''}><Icon name={p.key} size={17} /><span>{p.name}</span>{p.key === page.key ? <i className="wf-n">{page.sub ? 3 : 2}</i> : p.needs ? <Icon name="key" size={14} /> : null}</a>)}</Fragment>; })}</div> : null}</Fragment>; })}
     </div>
     <div className="wf-dir" aria-live="polite">
       <h2>{page.name}</h2>
@@ -79,7 +79,7 @@ function RouteBoard({ page, pages, sections, say, does }: { page: WfPage; pages:
       {does ? <p className="wf-does"><b>In this step:</b> {does}</p> : null}
       <ol>
         <li><span>Open <b>{page.section}</b> in the menu.</span></li>
-        {page.sub ? <li><span>Look under <b>{page.sub}</b>.</span></li> : null}
+        {page.sub ? <li><span>Below it, open <b>{page.sub}</b>.</span></li> : null}
         <li><span>Press <b>{page.name}</b>.</span></li>
       </ol>
       {page.needs ? <p className="wf-lock"><Icon name="key" size={18} /><span>Your role cannot open this page. Ask the owner for <code>{page.needs.split('|').join(' or ')}</code> in Roles and permissions.</span></p> : null}
@@ -119,11 +119,11 @@ function AllPages({ pages, sections, locked }: { pages: WfPage[]; sections: Prop
 }
 
 const BASICS: [string, string][] = [
-  ['The menu', 'Pages are kept in numbered sections. One section is open at a time; the number beside it is how many pages it holds.'],
+  ['The menu', 'Pages are kept in numbered sections. Press a section to see its categories, then a category to see its pages. One of each is open at a time.'],
   ['Favourites', 'Press the star beside a page in the menu. It then stays at the top of the menu on this browser.'],
   ['Search', 'Press Ctrl and K together, or use the box at the top. It finds pages, settings, people and ads.'],
   ['Help for one page', 'Press “? Help” beside a page’s title to read what the page is for.'],
-  ['Numbers beside a page', 'They count what is waiting on that page, such as open reports or payout requests.'],
+  ['Numbers beside a page', 'They count what is waiting there, such as open reports or payout requests. A closed section shows the total of its pages.'],
   ['Reasons', 'Many changes ask for a reason. Write what happened and why: it is kept in Change history with your name.'],
   ['A second person', 'Some changes, such as money and publishing, need another staff member to approve them. That is a safety rule, not an error.'],
   ['The look', 'Choose light, dark or glass with the list at the top right. It changes only your own screen.'],

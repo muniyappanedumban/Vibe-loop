@@ -89,7 +89,7 @@ export const pageLink = (key: string) => `#/wayfinder/${key}`;
 export const taskLink = (id: string, step = 1) => `#/wayfinder?task=${id}${step > 1 ? `&step=${step}` : ''}`;
 
 /** The directions as text, to paste into a chat. */
-export const asText = (p: WfPage, address: string): string => [`How to open ${p.name}`, `1. In the menu, open "${p.section}".`, ...(p.sub ? [`2. Look under "${p.sub}".`] : []), `${p.sub ? 3 : 2}. Press "${p.name}".`, address].join('\n');
+export const asText = (p: WfPage, address: string): string => [`How to open ${p.name}`, `1. In the menu, open "${p.section}".`, ...(p.sub ? [`2. Below it, open "${p.sub}".`] : []), `${p.sub ? 3 : 2}. Press "${p.name}".`, address].join('\n');
 
 /** Ticks of a daily task: this browser only, and gone the next day. */
 type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };

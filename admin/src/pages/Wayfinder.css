@@ -22,7 +22,7 @@
 .wf-sec.way { color: var(--accentInk); position: sticky; z-index: 2; top: -14px; background: var(--bg); }
 .wf-in { position: relative; padding: 0 0 8px 12px; margin-left: 10px; } .wf-in::before { content: ""; position: absolute; left: 0; top: 0; bottom: 8px; width: 3px; border-radius: 3px; background: var(--line); }
 .wf-in.way::before { background: var(--accent); transform-origin: top; animation: wf-draw .5s ease-out both; }
-.wf-sub { display: flex; justify-content: space-between; align-items: center; min-height: 28px; padding: 6px 10px 2px; font-size: 12px; font-weight: 650; color: var(--inkSoft); } .wf-sub.way { color: var(--accentInk); }
+.wf-sub { all: unset; box-sizing: border-box; display: flex; width: 100%; justify-content: space-between; align-items: center; min-height: 34px; padding: 4px 10px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; } .wf-sub:hover { background: var(--accentSoft); } .wf-sub:focus-visible { outline: 3px solid #E5488A; outline-offset: -2px; } .wf-sub em { font-style: normal; font-size: 12px; color: var(--inkSoft); } .wf-sub.way { color: var(--accentInk); }
 .wf-in a { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 6px 10px; border-radius: 12px; font-weight: 500; } .wf-in a span { flex: 1; min-width: 0; } .wf-in a:hover { background: var(--accentSoft); }
 .wf-in a.on { background: #1B2A7A; color: #fff; font-weight: 650; animation: wf-land .35s .4s ease-out both; }
 .wf-n { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #1B2A7A; color: #fff; font-style: normal; font-size: 12px; font-weight: 700; } .wf-in a.on .wf-n { background: #fff; color: #1B2A7A; }
@@ -56,6 +56,6 @@
 @media (max-width: 900px) {
   .wf-tip { display: none; }
   .wf-board { grid-template-columns: 1fr; } .wf-dir { order: -1; padding: 20px 18px; } .wf-menu { height: 380px; border-right: 0; border-top: 1px solid var(--line); }
-  .wf-sec, .wf-in a, .wf-all li a, .wf-pop a, .wf-tabs a { min-height: 44px; } .wf-pop a { display: inline-flex; align-items: center; } .wf-find kbd { display: none; } .wf .wf-find input { font-size: 16px; }
+  .wf-sec, .wf-sub, .wf-in a, .wf-all li a, .wf-pop a, .wf-tabs a { min-height: 44px; } .wf-pop a { display: inline-flex; align-items: center; } .wf-find kbd { display: none; } .wf .wf-find input { font-size: 16px; }
   .wf-tasks li a { display: inline-block; padding: 6px 0; } .wf-act .btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
 }

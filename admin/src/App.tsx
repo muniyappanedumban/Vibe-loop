@@ -7,7 +7,7 @@ import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
-import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
@@ -65,7 +65,7 @@ import { applyAdminMotion, wireClickMoments } from './motion';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20, hasFolders } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
@@ -3122,27 +3122,34 @@ GUIDES.push(
     <>Keep <code>features.push</code> on in Limits and groups. FCM tokens are stored but not sent to yet — use Expo tokens.</>,
     <>In Push notifications enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
-/** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
+/** The sidebar: section > category > page, each a dropdown with one open at a time, and starred favourites on top (kept on this browser).
+    The section and category of the page you are on open by themselves. A section with a single category shows its pages at once (hasFolders). */
 function SideNav({ pages, slug, badge, v2 = false, n20 = false, n14 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean; n14?: boolean }) {
-  const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
+  const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs); const box = useRef<HTMLElement>(null);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const M = n14 ? MENU14 : MENU20; n20 = n20 || n14;      // the owner's 14 parts, or the numbered sections: the same pages
-  const ql = f.trim().toLowerCase();
-  const [open, setOpen] = useState<string>(() => M.of(slug)); useEffect(() => { setOpen(M.of(slug)); }, [slug, n14]);
-  const [lit, setLit] = useState('');      // Learn Route, "Show me in the menu": open the section of the page and light its row
-  useEffect(() => { const f = (e: Event) => { const k = (e as CustomEvent<string>).detail; setF(''); setOpen(M.of(k)); setLit(k); }; addEventListener(SHOW_IN_MENU, f); return () => removeEventListener(SHOW_IN_MENU, f); }, [M]);
+  const of = (k: string): string => n20 ? M.of(k) : v2 ? v2GroupOf(k) : groupOf(k); const subOf = (k: string) => n20 && hasFolders(M, M.of(k)) ? M.sub(k) : '';
+  const ql = f.trim().toLowerCase(); const mode = `${n14}${n20}${v2}`;
+  const [open, setOpen] = useState(() => ({ part: of(slug), sub: subOf(slug) })); const show = (k: string) => setOpen({ part: of(k), sub: subOf(k) });
+  useEffect(() => show(slug), [slug, mode]);
+  const [lit, setLit] = useState('');      // Learn Route, "Show me in the menu": open the way to the page and light its row
+  useEffect(() => { const f = (e: Event) => { const k = (e as CustomEvent<string>).detail; setF(''); show(k); setLit(k); }; addEventListener(SHOW_IN_MENU, f); return () => removeEventListener(SHOW_IN_MENU, f); }, [mode]);
   useEffect(() => { if (!lit) return; const r = requestAnimationFrame(() => document.querySelector('.sidenavrow.lit')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); const t = setTimeout(() => setLit(''), 4000); return () => { cancelAnimationFrame(r); clearTimeout(t); }; }, [lit]);
+  // Closing the section above moves the one just pressed: keep it, and what it opened, in view.
+  useEffect(() => { const b = box.current; (b?.querySelector('.navfold[data-open] .navfold[data-open]') ?? b?.querySelector('.navpart[data-open]'))?.scrollIntoView({ block: 'nearest' }); b?.querySelector('.navpart a.on')?.scrollIntoView({ block: 'nearest' }); }, [open]);
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className={'sidenavrow' + (k === lit ? ' lit' : '')}><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
-  const fav = shown.filter(([k]) => favs.includes(k));
-  return <nav>
+  type Rows = typeof shown;
+  const fold = (cls: string, name: string, its: Rows, isOpen: boolean, flip: () => void, body: () => ReactNode) => { const waits = its.reduce((n, [k]) => n + (badge[k] ?? 0), 0); const here = its.some(([k]) => k === slug);
+    return <div key={name} className={'navfold ' + cls + (here ? ' here' : '')} data-open={isOpen || undefined}><button aria-expanded={isOpen} onClick={flip}><span>{name}</span>{waits && !isOpen ? <em title={`${waits} waiting`}>{waits}</em> : null}<i aria-hidden="true" /></button>{isOpen ? <div className="navin">{body()}</div> : null}</div>; };
+  const fav = shown.filter(([k]) => favs.includes(k)); const parts: readonly string[] = n20 ? M.parts : v2 ? V2_GROUPS : NAV_GROUPS;
+  return <nav ref={box}>
     {n20 ? null : <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />}   {/* numbered sidebar: the header search finds pages, so there is one search box */}
-    {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {(n20 ? [...M.parts, 'Other'] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? M.of(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
-      if (!n20) return <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment>;
-      const isOpen = !!ql || open === g;   // numbered sidebar: one section open at a time; a search opens every section with a match
-      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? M.subs(g).map(sb => { const its = items.filter(([k]) => M.sub(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); return its.length ? <Fragment key={sb}><div className="navsub">{sb}</div>{its.map(link)}</Fragment> : null; }) : null}</Fragment>; })}
+    {fav.length ? <div className="navfavs"><h6 className="navh">Favourites</h6>{fav.map(link)}</div> : null}
+    {[...parts, 'Other'].map(g => { const items = shown.filter(([k]) => of(k) === g); if (!items.length) return null; const isOpen = !!ql || open.part === g;      // a filter opens every section with a match
+      return fold('navpart', g, items, isOpen, () => setOpen(isOpen ? { part: '', sub: '' } : { part: g, sub: of(slug) === g ? subOf(slug) : '' }), () => !n20 || !hasFolders(M, g) ? (n20 ? [...items].sort((a, b) => byTreeOrder(a[0], b[0])) : items).map(link)
+        : M.subs(g).map(sb => { const its = items.filter(([k]) => M.sub(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); const on = !!ql || open.sub === sb; return its.length ? fold('navcat', sb, its, on, () => setOpen({ part: g, sub: on ? '' : sb }), () => its.map(link)) : null; })); })}
   </nav>;
 }
 
@@ -3151,7 +3158,7 @@ function WayfinderPage() {
   const say = useContext(ToastCtx); const mine = useContext(PermCtx); const hid = useHiddenPages(); const f = useApi<LayersRes>('/admin/config/layers').data?.layers.base?.features;
   const M = f?.adminMenu14 === true ? MENU14 : MENU20; const flat = f?.adminMenu14 !== true && f?.adminNav20 === false; const v2 = f?.adminLayoutV2 === true;      // the same order of choice as SideNav
   const place = (k: string) => flat ? (v2 ? v2GroupOf(k) : groupOf(k)) : M.of(k);
-  const pages = PAGES.filter(([k]) => k !== 'wayfinder' && !HIDDEN_PAGES.includes(k) && !hid.includes(k)).map(([k, name]) => ({ key: k, name, help: HELP[k] ?? '', section: place(k), sub: flat ? '' : M.sub(k),
+  const pages = PAGES.filter(([k]) => k !== 'wayfinder' && !HIDDEN_PAGES.includes(k) && !hid.includes(k)).map(([k, name]) => ({ key: k, name, help: HELP[k] ?? '', section: place(k), sub: !flat && hasFolders(M, M.of(k)) ? M.sub(k) : '',
     needs: !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mine?.perms.includes(x)) ? null : PAGE_PERM[k]! })).sort((a, b) => flat ? 0 : byTreeOrder(a.key, b.key));
   const names: readonly string[] = flat ? (v2 ? V2_GROUPS : NAV_GROUPS) : M.parts;
   return <Wayfinder pages={pages} say={say} sections={[...names, 'Other'].map(name => ({ name, subs: flat ? [''] : [...M.subs(name), ''] }))} />;
