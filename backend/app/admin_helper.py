@@ -2,9 +2,9 @@
 
 A staff member asks in their own words; the answer is a page, a switch or a setting that really exists. It is chosen from the panel's own
 lists and never written by a model, so it cannot invent a setting. It changes nothing: the panel shows the real switch beside the answer.
-  POST /admin/helper/find   {q}             up to 8 answers, best first; `sure` false = only the nearest ones
-  POST /admin/helper/right  {q, kind, id}   this was the right one: the same words find it first from now on, for all staff (or kind "none")
-  GET  /admin/helper        how it is doing: phrases learned, questions nobody found an answer to, whether search by meaning is ready
+  POST /admin/helper/find   {q}             (config.read) up to 8 answers, best first; `sure` false = only the nearest ones
+  POST /admin/helper/right  {q, kind, id}   (config.write) this was the right one: the same words find it first from now on, for all staff (or kind "none")
+  GET  /admin/helper        (config.read) how it is doing: phrases learned, questions nobody found an answer to, whether search by meaning is ready
 
 How it ranks: the words (names first, rarer words count more), other ways to say them in English, Tamil and Tamil in English letters
 (data/admin_words.txt), one spelling slip, what staff taught it, and the meaning, from a free text model on our own AI server (nomic-embed-text,
@@ -20,13 +20,14 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import SessionLocal, get_db
 from .kvutil import kv_lock, kv_put
-from .perms import perm, user_perms
+from .perms import perm
 from .raji_meaning import stem, words
 from .security import audit
 
 router = APIRouter(tags=["admin"])
 log = logging.getLogger("vibeloop.helper")
-STAFF = perm()
+READ = perm("config.read")       # asking changes nothing, but the answers show what is on and off
+WRITE = perm("config.write")     # what one person teaches it, all staff get
 DATA = Path(__file__).parent / "data"
 MODEL = "nomic-embed-text"
 NS = "adminHelper"
@@ -228,13 +229,13 @@ class FindIn(BaseModel):
 
 
 @router.post("/admin/helper/find")
-def find(b: FindIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def find(b: FindIn, a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .config_resolver import resolve
     from .user_app import BY_PATH, get
-    cat = catalogue(); near = by_meaning(db, b.q, cat); sees = "config.read" in user_perms(db, a)
-    cfg = resolve(db, None, narrow=False) if sees else {}; f = cfg.get("features") or {}
+    cat = catalogue(); near = by_meaning(db, b.q, cat)
+    cfg = resolve(db, None, narrow=False); f = cfg.get("features") or {}
     said = set(words(b.q)); want = "off" if said & OFF_WORDS else "on" if said & ON_WORDS else None
-    got = [(s, r) for s, r in rank(b.q, cat, near, taught(_doc(db), _phrase(b.q)), f, want) if sees or r["kind"] == "page"][:8]
+    got = rank(b.q, cat, near, taught(_doc(db), _phrase(b.q)), f, want)[:8]
     items = []
     for s, r in got:
         x = {"kind": r["kind"], "id": r["id"], "name": r["name"], "purpose": r["text"], "score": round(s, 3)}
@@ -251,7 +252,7 @@ class RightIn(BaseModel):
 
 
 @router.post("/admin/helper/right")
-def right(b: RightIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def right(b: RightIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     ws = _phrase(b.q)
     if b.kind != "none" and not any(r["kind"] == b.kind and r["id"] == b.id for r in catalogue()["rows"]): raise HTTPException(404, "There is no such page, switch or setting")
     if not ws: return {"ok": True, "kept": False}      # nothing but small words or numbers
@@ -265,6 +266,6 @@ def right(b: RightIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db))
 
 
 @router.get("/admin/helper")
-def about(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def about(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     d = _doc(db); cat = catalogue(); r = db.get(M.KV, (NS, "meaning"))
     return {"answers": len(cat["rows"]), "learned": len(d.get("right") or []), "missed": [" ".join(x["w"]) for x in d.get("missed") or []][:20], "meaning": bool(r and (r.value or {}).get("sig") == cat["sig"])}

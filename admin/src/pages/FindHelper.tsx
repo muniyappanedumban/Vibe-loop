@@ -11,7 +11,7 @@ import './FindHelper.css';
 type Line = { id: number; q: string; hello?: boolean; found?: Found; error?: string; more?: boolean; taught?: string };
 export type PageAbout = { name: string; place: string; locked: boolean };
 
-export function FindHelper({ page }: { page: (key: string) => PageAbout | null }) {
+export function FindHelper({ page, canTeach }: { page: (key: string) => PageAbout | null; canTeach: boolean }) {
   const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [lines, setLines] = useState<Line[]>([]); const [busy, setBusy] = useState(false);
   const box = useRef<HTMLInputElement>(null); const btn = useRef<HTMLButtonElement>(null); const log = useRef<HTMLDivElement>(null); const n = useRef(0);
   useEffect(() => { if (open) box.current?.focus(); }, [open]);
@@ -39,7 +39,7 @@ export function FindHelper({ page }: { page: (key: string) => PageAbout | null }
           {l.hello ? <p className="fh-a">Hello. Tell me what you want to change or see, and I will bring you the page or the switch.</p>
             : l.error ? <p className="fh-a" role="alert">I could not look that up. {l.error}</p>
               : !l.found ? <p className="fh-a fh-wait">Looking…</p>
-                : <Answers l={l} f={l.found} page={page} more={() => put(l.id, { more: true })} teach={x => teach(l, x)} />}</div>)}
+                : <Answers l={l} f={l.found} page={page} more={() => put(l.id, { more: true })} teach={canTeach ? x => teach(l, x) : null} />}</div>)}
       </div>
       <form onSubmit={e => { e.preventDefault(); void ask(q); }}><input ref={box} value={q} maxLength={300} onChange={e => setQ(e.target.value)} placeholder="What do you want to do?" aria-label="What do you want to do?" autoComplete="off" />
         <button type="submit" className="btn prism" disabled={busy || !q.trim()}>Find</button></form>
@@ -47,14 +47,14 @@ export function FindHelper({ page }: { page: (key: string) => PageAbout | null }
   </>;
 }
 
-function Answers({ l, f, page, more, teach }: { l: Line; f: Found; page: (k: string) => PageAbout | null; more: () => void; teach: (x: Item | null) => void }) {
+function Answers({ l, f, page, more, teach }: { l: Line; f: Found; page: (k: string) => PageAbout | null; more: () => void; teach: ((x: Item | null) => void) | null }) {
   const items = f.items.filter(x => x.kind !== 'page' || page(x.id)); const show = l.more ? items : items.slice(0, FIRST);
   return <><p className="fh-a">{say({ ...f, items })}</p>
     {show.length ? <ul>{show.map(x => <li key={x.kind + x.id}><One x={x} page={page} /><div className="fh-do">
       <a className="btn sm ghost" href={linkOf(x)}>{x.kind === 'page' ? 'Open the page' : x.kind === 'setting' ? 'Open this setting' : 'More about this switch'}</a>
-      {l.taught === x.kind + x.id ? <span role="status">Thanks. I will remember that.</span> : !l.taught ? <button type="button" className="linkbtn" onClick={() => teach(x)}>This is the one</button> : null}</div></li>)}</ul> : null}
+      {l.taught === x.kind + x.id ? <span role="status">Thanks. I will remember that.</span> : teach && !l.taught ? <button type="button" className="linkbtn" onClick={() => teach(x)}>This is the one</button> : null}</div></li>)}</ul> : null}
     {items.length > show.length ? <button type="button" className="btn sm ghost" onClick={more}>Show {items.length - show.length} more</button> : null}
-    {l.taught === 'none' ? <p className="fh-a" role="status">Noted. It is on the list of things nobody could find.</p> : !l.taught ? <button type="button" className="linkbtn" onClick={() => teach(null)}>None of these</button> : null}</>;
+    {l.taught === 'none' ? <p className="fh-a" role="status">Noted. It is on the list of things nobody could find.</p> : teach && !l.taught ? <button type="button" className="linkbtn" onClick={() => teach(null)}>None of these</button> : null}</>;
 }
 
 function One({ x, page }: { x: Item; page: (k: string) => PageAbout | null }) {
