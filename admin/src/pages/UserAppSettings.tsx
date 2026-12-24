@@ -1,6 +1,6 @@
 /* User App Settings + All switches. Uses the shared layer editor from App.tsx (via KIT) so every save goes through
    PUT /admin/config/{layer}: server-validated, bumps the config version and writes the audit log. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { KIT } from '../App';
 import { nameSwitches, plainChoice, plainHelp, plainLabel } from '../plainWords';
@@ -78,7 +78,8 @@ export function UserAppSettingsPage() {
   const e = useLayerEditor();
   const schema = useApi<Schema>('/admin/user-app/schema'); const fc = useApi<{ items: About[] }>('/admin/features/center');
   const [mod, setMod] = useState<'glow' | 'hush' | 'global'>('glow');
-  const [q, setQ] = useState('');
+  const link = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '';      // #/userapp?q=…: one setting, from the Find helper
+  const [q, setQ] = useState(link); useEffect(() => { const f = () => { if (location.hash.startsWith('#/userapp')) setQ(link()); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return <Gate rs={[...e.rs, schema]}>{() => {
     nameSwitches(fc.data?.items ?? []); const ss = schema.data!.settings.map(s => ({ ...s, label: plainLabel(s.label, s.path) }));
     const eff = cfgMerge(cfgMerge(baseFromSchema(ss), e.inherited), e.draft);

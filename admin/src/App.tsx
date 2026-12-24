@@ -78,7 +78,7 @@ import { MainSwitches } from './pages/MainSwitches';
 import { HiddenParts, SwitchHere, TurnOn } from './TurnOn';
 import { Enterprise } from './pages/Enterprise';
 import { AdminPages, useHiddenPages } from './pages/AdminPages';
-import { SHOW_IN_MENU } from './wayfinder';
+import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
@@ -3495,6 +3495,7 @@ function Console() {
         <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><View key={afresh} /></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
+      {mp.data ? <FindHelper page={k => { const p = PAGES.find(x => x[0] === k); return p && !HIDDEN_PAGES.includes(k) && !hid.includes(k) ? { name: p[1], place: n20 ? sectionOf(k).replace(/^\d+ /, '') : groupOf(k), locked: !can(k) } : null; }} /> : null}
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>
   </ToastCtx.Provider></RouteCtx.Provider>;

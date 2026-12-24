@@ -63,6 +63,8 @@ const HELP: Record<string, string> = {
   'security.atoDetection': 'When many wrong passwords are tried, password sign-in stops for a while and the owner of the account is told.', 'security.newDeviceAlerts': 'The person is told when their account is opened on a new phone.', 'limits.rajiBonusPerFriend': 'Never money.', 'limits.rajiBonusMost': 'However many friends somebody invites, never more than this.',
   'limits.waImportMedia': 'Off: only the words are brought over.', 'limits.groupNotifyWindowMin': 'A group that is not opened sends one notification, then waits this long.', 'limits.mentionsNotifyMax': 'Names after this many stay in the text, but those people get no notification.', 'limits.postColoursPerMin': 'For searching photos by colour. Raise it if new photos take long to be found.',
 };
+/** The names and notes written by hand, by setting: the Find helper on the server searches them too (scripts/helper-pages.mjs). */
+export const settingWords = () => ({ label: LABEL, help: HELP });
 /** A setting's name without programmers' short forms. */
 export function plainLabel(l: string, path = ''): string {
   if (LABEL[path]) return LABEL[path];
