@@ -4,7 +4,6 @@ import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emo
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
-import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';

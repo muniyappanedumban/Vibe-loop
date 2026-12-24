@@ -76,7 +76,7 @@ function DefaultLanguage() {
 }
 
 export function UserAppSettingsPage() {
-  const { useLayerEditor, LayerBar, Gate, Card, Pill, Toggle, Search, cfgMerge, FEATURE_DESC } = KIT;
+  const { useLayerEditor, LayerBar, Gate, Card, Search, cfgMerge } = KIT;
   const e = useLayerEditor();
   const schema = useApi<Schema>('/admin/user-app/schema');
   const [mod, setMod] = useState<'glow' | 'hush' | 'global'>('glow');
