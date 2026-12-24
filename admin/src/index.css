@@ -761,3 +761,38 @@ html[data-compact="1"] body { background: #F6F4FF; }
 html[data-compact="1"] .card { border-radius: 18px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(18,15,36,.05); }
 html[data-compact="1"] .card-h { margin-bottom: 8px; }
 html[data-compact="1"] .grid { gap: 12px; }
+
+/* Owner 24 Dec ("the alignment is too bad"): a field is its name with its box under it, always the same width, so boxes stand in straight columns.
+   Every bare <label>name <input></label> gets it; a layout that says something else (.zmbar, .fgrid, .lbl, style=…) keeps its own. */
+:where(.content) label:where(:not(.lbl, .btn, .col, .inline, .chip, .grow, [style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)):not(:has(> input[type=checkbox]))) {
+  display: inline-flex; flex-direction: column; justify-content: flex-end; align-items: stretch; flex-wrap: nowrap; gap: 6px; width: min(280px, 100%); margin: 0 20px 16px 0; vertical-align: bottom; line-height: 1.4; }
+.content label.row:not([style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)):not(:has(> input[type=checkbox])) { display: inline-flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; flex-wrap: nowrap; }
+.content label:not(.lbl, .btn, .inline, .chip, [style]):not(:has(> input[type=checkbox])) > :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea) { width: 100% !important; min-width: 0; min-height: 38px; flex: 0 0 auto; }
+:where(.content) label:where(:not([style]):has(> textarea)) { width: min(580px, 100%); }
+/* in a line of tools the line sets the gaps; in a grid the column sets the width; in a table the cell does */
+.content .row:has(> label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)) { align-items: flex-end; gap: 12px 16px; }
+.content :is(.row, .card-h) > label:not([style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)) { width: auto; min-width: min(180px, 100%); margin: 0; }
+.content .row:has(> label > :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)) > label:has(> input[type=checkbox]) { padding-bottom: 10px; }
+:where(.content :is(.grid, .fgrid, .g2, .g3, td, .fctl)) > label:where(:not([style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea))) { width: 100%; margin: 0; }
+.content .card-h > label:not([style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea)) { flex-direction: row; align-items: center; } .content .card-h > label:not([style]) > :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea) { width: auto !important; }
+.content label.inline { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 20px 12px 0; }
+/* a tick box: box, gap, words */
+:where(.content) label:where(:not(.btn, .row, [style])) > :where(input[type=checkbox], input[type=radio]) { margin: 0 8px 0 0; vertical-align: -2px; }
+:where(.content .card > label:not([style]):has(> input[type=checkbox])) { display: block; margin: 0 0 14px; line-height: 1.5; }
+/* the button that ends a form stands on the same line as the last box, not against it */
+:where(.content .card) > label + .btn { vertical-align: bottom; margin-bottom: 18px; }
+/* a card's title on the left, everything that belongs to it together on the right */
+.content .card-h { gap: 8px; } .content .card-h > :is(h2, h3, b):first-child { margin-right: auto; }
+
+/* A part that is off, with its switch (TurnOn.tsx) */
+.turnon { display: flex; align-items: center; gap: 16px; padding: 12px 0; }
+.turnon .grow { min-width: 0; } .turnon small { display: block; color: var(--inkSoft); font-size: 12.5px; line-height: 1.5; max-width: 75ch; margin-top: 2px; }
+.turnon + .turnon { border-top: 1px solid var(--line); } .turnon .turnon__msg { color: var(--ink); font-weight: 600; }
+/* a named box written with .lbl: the same width as every other box */
+.content label.lbl:not([style]):has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea)) { display: inline-flex; flex-direction: column; justify-content: flex-end; gap: 6px; width: min(280px, 100%); margin: 0 20px 16px 0; vertical-align: bottom; }
+.content label.lbl:not([style]) > :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), select, textarea) { width: 100%; min-height: 38px; }
+/* what a page is for: one plain line on top of every page */
+.pagewhy { margin: 0 0 20px; max-width: 78ch; font-size: 15px; line-height: 1.55; color: var(--ink); } .pagewhy span { color: var(--inkSoft); }
+/* a row with a name and one box or switch: the box is always the same width, on the right edge */
+.content .frow > :is(input:not([type=checkbox], [type=radio], [type=range]), select) { width: 220px; flex: 0 0 auto; min-height: 38px; } .content .frow > input[type=number] { width: 140px; }
+@media (max-width: 640px) { .content .frow > select, .content .frow > input:not([type=checkbox], [type=radio], [type=range], [type=number]) { width: 100%; } }

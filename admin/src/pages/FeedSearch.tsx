@@ -5,6 +5,8 @@
 import { useEffect, useState } from 'react';
 import PulseCard from './PulseCard';
 import { KIT } from '../App';
+import { keyInWords } from '../plainWords';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { Interests } from './Interests';
 import { FsiAnalytics } from './FsiAnalytics';
@@ -14,11 +16,15 @@ type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<stri
 type Hist = { version: number; by: string; at: number; note: string };
 type Hit = { type: string; id: string; title: string; sub: string; match: string };
 type Test = { normalized: string; expandedWith: string[]; results: Hit[]; related: Hit[]; restricted?: boolean };
-const WEIGHT_HELP: Record<string, string> = { organicReach: 'Passed on by people (shares per view)', newCreator: 'New creators get a chance', followConversion: 'Follows that came after the post', quality: 'Finished post: media, caption, tags, place', spamBurst: 'Pushes down: more than 5 posts in an hour', keyword: 'Post matches what people search (0 = off)', originality: 'Own work, not copied (0 = off)', reliability: 'Accurate, not misleading (0 = off)', recency: 'Fresh posts', relationship: 'People you know', interaction: 'Authors you engage with', engagement: 'Good conversations',
-  completion: 'Watched to the end', category: 'Matches chosen interests', search: 'Matches recent searches', skip: 'Penalty: authors you keep skipping', language: 'In a language they said they read (feedLanguages)', location: 'From their state (locationDiscovery)' };
-const NUM_HELP: Record<string, string> = { activityDays: 'Activity window (days of history used)', seenDays: 'Treat as already seen for (days)', seenPenalty: 'How much seen posts sink (0–1)',
-  coldStartViews: 'New-user threshold (views)', discoveryShare: 'Page share for people you don’t follow (0–0.8)', halfLifeHours: 'Freshness half-life (hours)',
-  maxPerAuthorPerPage: 'Max posts per author per page', maxSameCategoryRun: 'Max same-topic run', pageSize: 'Page size', windowDays: 'Candidate window (days)' };
+/** What each number does, in words: [name, what a higher number means]. */
+const WEIGHT: Record<string, [string, string]> = { recency: ['New posts', 'Higher: fresh posts come first.'], relationship: ['People they know', 'Higher: more posts from friends and people they follow.'], interaction: ['Authors they like', 'Higher: more from authors whose posts they like or answer.'], engagement: ['Posts with good talk', 'Higher: more posts with many comments and answers.'],
+  completion: ['Watched to the end', 'Higher: more videos that people finish.'], category: ['Their interests', 'Higher: more posts about topics they chose.'], search: ['What they searched', 'Higher: more posts about their last searches.'], skip: ['Authors they skip', 'Higher: such authors are shown less.'], language: ['Their language', 'Higher: more posts in the languages they read.'], location: ['Their state', 'Higher: more posts from where they live.'],
+  organicReach: ['Shared by people', 'Higher: more posts that others pass on.'], newCreator: ['New creators', 'Higher: new creators are seen more.'], followConversion: ['Posts that win followers', 'Higher: more posts after which people followed the author.'], quality: ['Complete posts', 'Higher: more posts with a picture, words, tags and a place.'], spamBurst: ['Too many posts at once', 'Higher: somebody with more than 5 posts in an hour is shown less.'],
+  keyword: ['Words people search', 'Higher: more posts that fit what people search. 0 = off.'], originality: ['Own work', 'Higher: more posts that are not copied. 0 = off.'], reliability: ['Correct posts', 'Higher: misleading posts are shown less. 0 = off.'] };
+const NUM: Record<string, [string, string]> = { activityDays: ['Days of history we look at', 'What somebody did in these days decides their feed.'], seenDays: ['Days a post counts as seen', 'A post they saw is shown less for this long.'], seenPenalty: ['How far a seen post sinks', '0 = not at all, 1 = to the bottom.'],
+  coldStartViews: ['Views before we know somebody', 'Until then a new person sees popular posts.'], discoveryShare: ['Posts from people they don’t follow', '0.3 means 3 of 10 posts.'], halfLifeHours: ['Hours until a post is half as fresh', 'Lower: older posts sink faster.'],
+  maxPerAuthorPerPage: ['Most posts of one author on a page', 'So one person does not fill the feed.'], maxSameCategoryRun: ['Most posts in a row on one topic', 'So the feed stays mixed.'], pageSize: ['Posts loaded at a time', 'More is slower on a weak network.'], windowDays: ['Oldest post that may be shown (days)', 'Older posts are found by search only.'] };
+const wName = (k: string) => WEIGHT[k]?.[0] ?? keyInWords(k); const nName = (k: string) => NUM[k]?.[0] ?? keyInWords(k);
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function FeedSearch() {
@@ -46,13 +52,13 @@ export function FeedSearch() {
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
       {tab === 'analytics' ? <FsiAnalytics module={module} /> : tab === 'interests' ? <Interests module={module} /> : tab === 'ranking' ? <>
-        <Card title={`Ranking weights · v${c?.version ?? '…'}`}>
+        <Card title="What decides the order of posts">
           {!c ? <p className="muted">{cfg.error ?? 'Loading…'}</p> : <table><tbody>
-            {Object.keys(c.weights).map(k => <tr key={k}><td><b>{k}</b><div className="small muted">{WEIGHT_HELP[k] ?? ''}</div></td>
-              <td><input type="range" min={0} max={5} step={0.1} value={w[k] ?? c.weights[k]} onChange={e => setW({ ...w, [k]: +e.target.value })} aria-label={k} /></td>
+            {Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b><div className="small muted">{WEIGHT[k]?.[1] ?? ''}</div></td>
+              <td><input type="range" min={0} max={5} step={0.1} value={w[k] ?? c.weights[k]} onChange={e => setW({ ...w, [k]: +e.target.value })} aria-label={wName(k)} /></td>
               <td className="num">{(w[k] ?? c.weights[k]).toFixed(1)}</td></tr>)}
-            {Object.keys(NUM_HELP).filter(k => k in c).map(k => <tr key={k}><td><b>{k}</b><div className="small muted">{NUM_HELP[k]}</div></td>
-              <td colSpan={2}><input type="number" step="any" min={cfg.data!.limits[k]?.[0]} max={cfg.data!.limits[k]?.[1]} value={edit[k] ?? (c[k] as number)} onChange={e => setEdit({ ...edit, [k]: +e.target.value })} aria-label={k} />
+            {Object.keys(NUM).filter(k => k in c).map(k => <tr key={k}><td><b>{nName(k)}</b><div className="small muted">{NUM[k][1]}</div></td>
+              <td colSpan={2}><input type="number" step="any" min={cfg.data!.limits[k]?.[0]} max={cfg.data!.limits[k]?.[1]} value={edit[k] ?? (c[k] as number)} onChange={e => setEdit({ ...edit, [k]: +e.target.value })} aria-label={nName(k)} />
                 <span className="small muted"> {cfg.data!.limits[k]?.join('–')}</span></td></tr>)}
           </tbody></table>}
           <div className="row mt"><input placeholder="What changed and why" value={note} onChange={e => setNote(e.target.value)} />
@@ -103,8 +109,8 @@ function Profiles({ c, module, note, done }: { c: Cfg; module: string; note: str
   const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `ranking profile: ${sf}`, changes: { profiles: { ...all, [sf]: cur } } } })
     .then(() => { setP({}); setMsg('Saved as a new version'); done(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved'));
   return <Card title="Ranking by surface" extra={<div className="row">{SURF.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} onClick={() => { setSf(x); setP({}); }}>{x}</button>)}</div>}>
-    <p className="muted small">Used only when the switch rankingProfiles is on. A weight left unset here uses the main weight above.</p>
-    <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{k}</b></td>
+    <p className="muted small">A weight left unset here uses the main weight above.</p> <SwitchHere k={'rankingProfiles'} />
+    <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b></td>
       <td><input type="range" min={0} max={5} step={0.1} value={cur[k] ?? c.weights[k]} onChange={e => setP({ ...p, [k]: +e.target.value })} aria-label={`${sf} ${k}`} /></td>
       <td className="num">{(cur[k] ?? c.weights[k]).toFixed(1)}{k in cur ? '' : ' (main)'}</td></tr>)}</tbody></table>
     <div className="row mt"><button className="btn sm prism" disabled={!Object.keys(p).length} onClick={save}>Save {sf}</button>{msg ? <span className="small">{msg}</span> : null}</div>

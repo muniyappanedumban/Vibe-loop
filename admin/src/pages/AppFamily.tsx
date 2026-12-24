@@ -6,6 +6,7 @@ import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
+import { Off } from '../TurnOn';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
 type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
@@ -97,7 +98,7 @@ export function AppFamily() {
   const { Card, Pill, Toggle } = KIT;
   const v = useApi<View>('/admin/app-family'); const [edit, setEdit] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [sec, setSec] = useState<(Section & { reason: string }) | null>(null);
-  if (v.error) return <p className="muted">{v.error}</p>;
+  if (v.error) return <Off r={v} />;
   if (!v.data) return <p className="muted">Loading…</p>;
   const { live, pending, history, taps, secondPerson, canSwitchSecondPerson, confirmOff, me } = v.data;
   const own = (c: any) => c.byId === me; const canSelf = (c: any) => !secondPerson && c.needsSecond === false;
@@ -135,7 +136,7 @@ export function AppFamily() {
       <p className="muted small">The switch hides the whole thing (section and top-corner icon). {secondPerson ? 'Every change goes live only after a second person approves.' : 'Second person is off: whoever proposes a change can approve it, as a separate step.'}</p>
     </Card>
     <Card title="Second person must approve" extra={canSwitchSecondPerson ? <Toggle label="Second person must approve" on={secondPerson} onClick={switchSecond} /> : <Pill tone={secondPerson ? 'green' : 'amber'}>{secondPerson ? 'on' : 'off'}</Pill>}>
-      <p className="muted small">Only the owner can change this, and every change is in the audit trail. It covers Our Apps only: prices and price rules always need a second person.</p>
+      <p className="muted small">Only the owner can change this, and every change is kept in the history. It covers Our Apps only: prices and price rules always need a second person.</p>
     </Card>
     <Card title={`Waiting for approval (${pending.length})`}>
       {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>

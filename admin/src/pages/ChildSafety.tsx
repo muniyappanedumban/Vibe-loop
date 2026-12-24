@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Policy = { contact: string; agencyRegistered: boolean };
 type Ready = { policy: Policy; launchReady: boolean; checks: { key: string; label: string; ok: boolean; count?: number }[] };
@@ -34,11 +35,11 @@ export function ChildSafety() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Cases">
       <p className="note">File the report on the authority’s own site first, then record its number here. Nothing is sent from this page.</p>
-      {cs.error ? <p role="alert">{cs.error}</p> : !cs.data ? <p className="muted">Loading…</p> : !cs.data.items.length ? <p className="muted">No child-safety cases.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Case</th><th>Status</th><th>Reports</th><th>Act</th></tr></thead>
+      {cs.error ? <Off r={cs} /> : !cs.data ? <p className="muted">Loading…</p> : !cs.data.items.length ? <p className="muted">No child-safety cases.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Case</th><th>Status</th><th>Reports</th><th>Act</th></tr></thead>
         <tbody>{cs.data.items.map(c => <CaseRow key={c.id} c={c} agencies={cs.data!.agencies} act={act} busy={busy} />)}</tbody></table></div>}
     </Card>
     <Card title="Ready for the public launch?" extra={rd.data ? <Pill tone={rd.data.launchReady ? 'mint' : 'red'}>{rd.data.launchReady ? 'Ready' : 'Not ready'}</Pill> : null}>
-      {rd.error ? <p role="alert">{rd.error}</p> : <ul className="small">{(rd.data?.checks ?? []).map(c => <li key={c.key}><b>{c.ok ? 'Done' : 'Missing'}:</b> {c.label}{c.count != null ? ` (${c.count})` : ''}</li>)}</ul>}
+      {rd.error ? <Off r={rd} /> : <ul className="small">{(rd.data?.checks ?? []).map(c => <li key={c.key}><b>{c.ok ? 'Done' : 'Missing'}:</b> {c.label}{c.count != null ? ` (${c.count})` : ''}</li>)}</ul>}
       <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Who files reports" placeholder="Who files reports (name or role)" maxLength={120} value={pol.contact} onChange={e => setEdit({ ...edit, contact: e.target.value })} />
         <label className="small"><input type="checkbox" checked={pol.agencyRegistered} onChange={e => setEdit({ ...edit, agencyRegistered: e.target.checked })} /> Our account with the authority is registered</label>
         <input aria-label="Reason for the change" placeholder="Reason (needed)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />

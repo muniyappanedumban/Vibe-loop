@@ -23,6 +23,7 @@ import RajiSourcesCard from './RajiSourcesCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
+import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
@@ -42,7 +43,7 @@ type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupe
 type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
-const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
+const ENGINES: [string, string][] = [['rji', 'RAJI itself'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
 /** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
 export const NEW_PARTS: [string, string][] = [
   ['rjiYes', 'A clear yes, with a receipt'],
@@ -133,7 +134,7 @@ export function RjiAi() {
       <div className="kpis"><Kpi label="People with RAJI settings" value={String(ov.people.withSettings)} /><Kpi label="Active today" value={String(ov.people.activeToday)} /><Kpi label="Requests today" value={String(ov.requestsToday)} /><Kpi label="Actions today (medium/high risk)" value={String(ov.actionsToday)} /></div>
       <Card title="Engines" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
         <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
-        <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI master is on.</p>
+        <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI itself is on.</p>
       </Card>
       <Card title="New parts">
         <table className="tbl"><tbody>{NEW_PARTS.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
@@ -323,7 +324,7 @@ export function RjiAi() {
       </tbody></table>
     </Card>}
     {tab === 'Audience' && <Card title="Matched audience for your own promotions (mobile numbers)">
-      <p className="muted">Show a promotion only to people whose numbers you upload, if enough of them match. Numbers are turned into the app's blind index and never stored or shown back; you see only a count. A promotion needs at least the floor of matched people, so it can never target one person. You confirm a lawful basis. This switch (rjiMatchedAudience) is off until the owner signs off the data-protection basis.</p>
+      <p className="muted">Show a promotion only to people whose numbers you upload, if enough of them match. Numbers are turned into the app's blind index and never stored or shown back; you see only a count. A promotion needs at least the floor of matched people, so it can never target one person. You confirm a lawful basis. It stays off until the owner has approved the data-protection reason.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><input aria-label="promotion id" placeholder="Promotion id (Promotion Centre)" value={audPid} onChange={e => setAudPid(e.target.value)} /><button disabled={busy || !audPid} onClick={loadAud}>Load</button></div>
       {aud?.dpdpNote && <p className="muted" style={{ fontStyle: 'italic' }}>{aud.dpdpNote}</p>}
       {aud && (aud.has ? <p className="muted">Reaches {aud.matched} people · floor {aud.floor} · attested · basis: {aud.consent}</p> : <p className="muted">No matched audience on this promotion.</p>)}
@@ -345,7 +346,7 @@ export function RjiAi() {
       <h4>App links the person may open by voice</h4>
       <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
-    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RAJI" extra={<Pill tone="gray">switch: rjiSuperAgent</Pill>}>
+    {tab === 'Super agent' && agent && <Card title="Super agent: one help desk, people and RAJI"> <SwitchHere k={'rjiSuperAgent'} />
       <p className="muted">{agent.note} Each person can also turn Help or Account checks off in their own RAJI settings; their OFF wins.</p>
       <table className="tbl"><tbody>
         <tr><td>Open a ticket by itself when a person is needed</td><td><Toggle on={agent.autoQueue} label="auto queue" disabled={busy} onClick={() => saveAgent({ autoQueue: !agent.autoQueue })} /></td></tr>
@@ -362,7 +363,7 @@ export function RjiAi() {
       <table className="tbl"><thead><tr><th>Topic</th><th>Reply (empty = RAJI answers from the help pages)</th></tr></thead><tbody>{agent.categories.filter(c => !agent.humanOnly.includes(c)).map(c => <tr key={c}><td>{c}</td>
         <td><input aria-label={`${c} saved reply`} style={{ width: '100%' }} defaultValue={agent.playbooks[c] ?? ''} disabled={busy} onBlur={e => e.target.value !== (agent.playbooks[c] ?? '') && saveAgent({ playbooks: { ...agent.playbooks, [c]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
-    {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)" extra={<Pill tone="gray">switch: rjiVision</Pill>}>
+    {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)"> <SwitchHere k={'rjiVision'} />
       <p className="muted">{vision.note}</p>
       <table className="tbl"><tbody>
         <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{d}</button>)}</td></tr>

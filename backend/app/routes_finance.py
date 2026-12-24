@@ -91,4 +91,4 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
             "refunds": refund_block, "settlements": settlements, "liabilities": liabilities,
             "notes": ["Live-mode, non-demo orders only; test-mode payments are excluded.",
                       "Creator share = order amount − platform fee, reduced pro rata by processed refunds. Payouts in review count as pending, approved ones as paid out.",
-                      "Settlement figures come from the latest comparison run in Reconcile — run one after each provider settlement."]}
+                      "These numbers come from the last check on the page Match payments. Run it again after each payout of the payment company."]}

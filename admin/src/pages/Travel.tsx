@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { TravelRoute } from './TravelRoute';
 import { TravelGo } from './TravelGo';
 import { TravelLines } from './TravelLines';
@@ -152,7 +153,7 @@ type Veh = { id: string; name: string; wheels: number; fuel: string; seats: numb
 function ShopDesk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
   const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Veh[]; waiting: number }>(`/admin/shop-vehicles?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (v: Veh, ok: boolean) => { await run(() => api(`/admin/shop-vehicles/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
-  if (!d.data) return d.error ? <Card title="Vehicles from rental shops"><p role="alert">{d.error}</p></Card> : null;
+  if (!d.data) return d.error ? <Card title="Vehicles from rental shops"><Off r={d} /></Card> : null;
   return <Card title="Vehicles from rental shops" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">People see a vehicle only after you accept it. First check the shop's rental licence number in the transport office's record. Refusing needs a reason: the shop reads it.</p>
     <div className="row">{([['new', 'Waiting'], ['ok', 'Accepted'], ['refused', 'Refused']] as const).map(([k, t]) => <button key={k} className={'btn sm ' + (state === k ? '' : 'ghost')} aria-pressed={state === k} onClick={() => setState(k)}>{t}</button>)}</div>

@@ -21,13 +21,13 @@ ROLE_LABELS = {"super_admin": "Platform Admin", "support": "Support Agent", "sup
 LEGACY = {"admin": "super_admin"}  # pre-matrix role name keeps working with super_admin grants
 
 AREAS = {
-    "users": "Members: look up / suspend accounts", "moderation": "Reports, appeals, scan queue, add-on moderation",
+    "users": "Members: look up / suspend accounts", "moderation": "Reports, appeals, safety checks and extra features",
     "content": "Pages, blog, announcements", "support": "Reviews, Speak Up, help desk", "finance": "Payouts, refunds, reconciliation, store, plans",
     "marketing": "Promos, Boosts (sponsored cards), campaigns",
     "config": "Switches, app settings, zones, languages, integrations", "security": "Sessions, 2FA, abuse, E2EE",
     "privacy": "Privacy requests, retention", "ops": "Realtime, calls, push, uploads, health", "audit": "Paper trail",
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
-    "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
+    "languages": "Translations and language packs", "pricing": "Prices: prepare a new price (publishing is a separate right)",
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
     "papers_final": "Papers: the final yes (a store, a driver, a vehicle, a check, payout details). Whoever only checks papers does not have it",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
@@ -37,7 +37,7 @@ AREAS = {
     "income_review": "Creators' income: look at one person's earnings", "income_adjust": "Creators' income: a change by hand, with a reason", "income_approve": "Creators' income: close and approve a month",
     "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
     "joining": "Joining and fees: who waits, a place to check, opening or closing one account, what each kind of account gets (amounts need Pricing, rules need Finance)",
-    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
+    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. The owner gives this to one named person at a time",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]

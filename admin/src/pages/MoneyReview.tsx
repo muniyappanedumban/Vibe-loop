@@ -23,7 +23,7 @@ export function DisputeReview() {
   const save = async (x: Dispute, lines: string[]) => { setBusy(true); setMsg(null);
     try { await api(`/admin/money/disputes/${encodeURIComponent(x.id)}/lines`, { method: 'POST', body: { lines } }); setMsg('Saved. The other purchases on this order work again.'); d.reload(); }
     catch (e) { setMsg(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
-  if (d.error) return <ApiErr msg={d.error} retry={d.reload} />;
+  if (d.error) return <ApiErr msg={d.error} off={d.off} retry={d.reload} />;
   const rows = (d.data ?? []).filter(x => x.pausedLines.length);
   return <Card title={`Unlocks under review · ${rows.length}`}>
     {msg ? <p className="small" role="status">{msg}</p> : null}

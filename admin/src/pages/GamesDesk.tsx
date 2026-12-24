@@ -46,8 +46,8 @@ export function GamesDesk() {
   return (
     <div className="grid">
       <Card title="Games in chats" extra={<Pill tone={master ? 'mint' : 'amber'}>{master ? 'ON' : 'OFF'}</Pill>}>
-        <p className="muted">The master is above every game: with it off, no game can be started, joined, played or read. A game shows to a person only
-          while the master and its own switch are on and they haven't turned it off for themselves. All {games.filter(g => !g.aliasOf).length} games start OFF.</p>
+        <p className="muted">The first switch is for all games: with it off, nobody can start or play any. A game shows to a person only
+          while that switch and its own switch are on and they haven't turned it off for themselves. All {games.filter(g => !g.aliasOf).length} games start OFF.</p>
         <div className="row">
           <Toggle on={master} disabled={busy} label="Games master" onClick={() => setFeat('chatGames', !master)} />
           <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, ...Object.fromEntries(games.map(g => [`game_${g.id}`, !allOn])) } } }), allOn ? 'All games OFF' : 'All games ON')}>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { istToMs } from '../schedules';
 
 type Breach = { id: string; title: string; detail: string; status: string; dataTypes?: string[]; usersAffected?: number; usersListed: number; usersPending: boolean; usersNotified?: number; usersNotifiedAt?: number;
@@ -48,6 +49,6 @@ export function Breaches() {
         <input aria-label="Kinds of data" placeholder="Data, e.g. email, phone" value={f.types} onChange={e => setF({ ...f, types: e.target.value })} /><input aria-label="How many people" type="number" min={0} placeholder="How many people" value={f.affected} onChange={e => setF({ ...f, affected: e.target.value })} /></div>
       <textarea aria-label="Details" rows={3} maxLength={5000} placeholder="Details" value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
       <button className="btn sm" disabled={busy || f.title.trim().length < 3} onClick={open}>Record</button>{msg ? <p role="alert" className="small">{msg}</p> : null}</Card>
-    {r.error ? <p role="alert">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">No breaches recorded.</p> : r.data.map(b => <One key={b.id} b={b} done={r.reload} />)}
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">No breaches recorded.</p> : r.data.map(b => <One key={b.id} b={b} done={r.reload} />)}
   </div>;
 }

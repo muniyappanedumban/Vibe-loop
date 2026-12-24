@@ -16,7 +16,7 @@ type Live = { live: boolean; gateways: { name: string; set: boolean; webhookSet:
 /** Taking real money from customers: are the keys there, test or live, and the owner's switch (OFF until the owner activates a payment company). Keys are never shown. */
 export function PayLive() {
   const { ApiErr } = KIT; const q = useApi<Live>('/admin/money/live'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
+  if (q.error) return <ApiErr msg={q.error} off={q.off} retry={q.reload} />;
   if (!q.data) return null;
   const set = async (on: boolean) => { if (on && !(await sure('Allow live payments? Customers will then pay real money when live keys are set.'))) return; setBusy(true); setMsg('');
     try { await api('/admin/money/live', { method: 'PUT', body: { on } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -30,7 +30,7 @@ export function PayLive() {
 /** What is true about sending here, instead of a fixed sentence. */
 export function PayoutRail() {
   const { ApiErr } = KIT; const q = useApi<Info>('/admin/payouts/send-screen'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
+  if (q.error) return <ApiErr msg={q.error} off={q.off} retry={q.reload} />;
   if (!q.data) return null;
   const on = q.data.providers.filter(p => p.configured);
   const live = async (v: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/payouts/live', { method: 'PUT', body: { on: v } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -69,7 +69,7 @@ const amountIs = (s: string, want: number) => /^\d{1,9}(\.\d{1,2})?$/.test(s.tri
 export function PayoutSend({ id, close, changed }: { id: string; close: () => void; changed: () => void }) {
   const { Card, ApiErr } = KIT; const q = useApi<Info>(`/admin/payouts/send-screen?pid=${encodeURIComponent(id)}`);
   const [prov, setProv] = useState(''); const [who, setWho] = useState(''); const [amt, setAmt] = useState(''); const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState<{ bad: boolean; text: string } | null>(null);
-  if (q.error && !q.data) return <Card title={id}><ApiErr msg={q.error} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
+  if (q.error && !q.data) return <Card title={id}><ApiErr msg={q.error} off={q.off} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
   const p = q.data?.payout; if (!q.data || !p) return <Card title={id}><p className="muted">Loading…</p></Card>;
   const sel = q.data.providers.find(x => x.name === prov); const okWho = who.trim() === p.creator; const okAmt = amountIs(amt, p.amount);
   const send = async () => { setBusy(true); setDone(null);
@@ -84,7 +84,7 @@ export function PayoutSend({ id, close, changed }: { id: string; close: () => vo
     finally { setBusy(false); q.reload(); changed(); } };
   return <Card title={`Send payout ${p.id}`} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     {done ? <p role={done.bad ? 'alert' : 'status'} className={done.bad ? 'error' : ''}>{done.text}</p> : null}
-    {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : null}
+    {q.error ? <ApiErr msg={q.error} off={q.off} retry={q.reload} /> : null}
     <table><tbody><tr><td>Creator</td><td>{p.creator} · payout details {p.kyc}</td></tr><tr><td>Amount</td><td>{rs(p.amount)}</td></tr><tr><td>Status</td><td>{p.status}</td></tr>
       <tr><td>Hold</td><td>{p.hold ? <b>On hold: {p.hold.reason}, since {when(p.hold.at)} ({p.hold.by})</b> : 'none'}</td></tr>
       <tr><td>Open dispute</td><td>{p.dispute ? <b>{p.dispute.id}, {p.dispute.amount ? rs(p.dispute.amount / 100) : 'amount not given'}, since {when(p.dispute.at)}</b> : 'none'}</td></tr>

@@ -42,8 +42,8 @@ def readiness(db: Session) -> dict:
     hashes = db.scalar(select(func.count()).select_from(M.BlockedHash)) or 0
     checks = [
         {"key": "scanner", "label": "A media scanner is connected and switched on", "ok": bool(scanner.get("enabled"))},
-        {"key": "hashBlocklist", "label": "Uploads are checked against the hash blocklist", "ok": bool(ua(db, "safety.hashBlocklist"))},
-        {"key": "hashList", "label": "A known-abuse hash list is loaded (vendor / authority)", "ok": hashes > 0, "count": hashes},
+        {"key": "hashBlocklist", "label": "Uploads are compared with the list of known bad files", "ok": bool(ua(db, "safety.hashBlocklist"))},
+        {"key": "hashList", "label": "An official list of known abuse pictures is loaded", "ok": hashes > 0, "count": hashes},
         {"key": "reportingContact", "label": "A named staff contact files reports to the authority", "ok": bool(pol.get("contact"))},
         {"key": "agencyAccount", "label": "The reporting account with the authority (NCMEC / NCRP) is registered", "ok": bool(pol.get("agencyRegistered"))},
         {"key": "drill", "label": "A test case has been run end to end (hold + report recorded)", "ok": bool(pol.get("drillAt"))},

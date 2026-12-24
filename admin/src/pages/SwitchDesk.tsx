@@ -68,7 +68,15 @@ export function SwitchDesk() {
   const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more ? 300 : 12);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
-    const w = words(k); const sens = (reg ?? []).find(r => r.key === k)?.sensitivity; const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
+    const w = words(k);
+    if (on && !k.startsWith('addons.') && !(k in ON_NOTE)) {      // owner 24 Dec: turning on asks nothing and brings what it needs with it
+      setFlip(k); setNote(null);
+      try { const r = await api<{ on: boolean; also: { name: string }[]; note: string | null }>(`/admin/turn-on/${encodeURIComponent(k)}`, { method: 'PUT' }); setNote(r.on ? `Saved successfully. ${w.name} is now ON.${r.also.length ? ` Also turned on, because it needs them: ${r.also.map(x => x.name).join(', ')}.` : ''}` : r.note); }
+      catch (e) { setNote(e instanceof ApprovalPending ? `${w.name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
+      finally { await loadAbout(); if (key === k) await load(k); setFlip(null); }
+      return;
+    }
+    const sens = (reg ?? []).find(r => r.key === k)?.sensitivity; const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
     const why = await (asks ? ask : noted)(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
     if (why === null) return; if (why.trim().length < 5) { setNote('Not changed: write a reason of 5 characters or more.'); return; }
     setFlip(k); setNote(null);

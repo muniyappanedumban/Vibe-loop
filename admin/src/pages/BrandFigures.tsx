@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, TurnOn } from '../TurnOn';
 import { ask } from '../Ask';
 import { toPaise } from '../enterpriseDesk';
 import { rupees, todayIST } from '../financeHome';
@@ -23,7 +24,7 @@ const why = async () => { const r = (await ask('Why? (kept in the audit log)'))?
 export function BrandFigures() {
   const { Card } = KIT; const p = useApi<{ role: string; perms: string[] }>('/admin/me/permissions').data; const may = !!p?.perms.includes('finance.write'); const h = useApi<Head>(may ? '/admin/brand-figures' : null); const [brand, setBrand] = useState('');
   if (!may) return null; const title = 'Figures of our other apps';
-  if (h.error) return <Card title={title}><p className="muted small">{/not available|not found/i.test(h.error) ? `Off. Turn on “${title}” in Switches.` : h.error}</p></Card>;
+  if (h.error) return <Card title={title}>{h.off ? <TurnOn k={h.off} title={title} then={h.reload} /> : <Off r={h} />}</Card>;
   if (!h.data) return <Card title={title}><p className="muted">Loading…</p></Card>; const keys = Object.keys(h.data.brands); const b = brand || keys[0];
   return <Card title={title} extra={keys.length ? <select aria-label="App" value={b} onChange={e => setBrand(e.target.value)}>{keys.map(k => <option key={k} value={k}>{h.data!.brands[k]}</option>)}</select> : null}>{b ? <App key={b} b={b} h={h.data} owner={p?.role === 'owner'} /> : <p className="muted">No app is open to you. The owner can add you.</p>}</Card>;
 }
@@ -42,7 +43,7 @@ function App({ b, h, owner }: { b: string; h: Head; owner: boolean }) {
     {send === undefined ? <p className="small" role="alert">One number can’t be read. Use 1200 or 1200.50; counts are whole numbers.</p> : null}
     <div className="row wrap"><label className="small">Load a file <input type="file" accept=".csv,text/csv" disabled={busy} onChange={e => { void check(e.target.files?.[0]); e.target.value = ''; }} /></label><a className="btn sm ghost" download={`${b}.csv`} href={`data:text/csv,${encodeURIComponent(['month', ...Object.keys(names)].join(',') + '\n')}`}>An empty file to fill in</a><span className="muted small">In the file, money is in paise: ₹1 is 100.</span></div>
     {file ? <div className="note"><p className="small">This would be written:</p>{Object.entries(file.months).map(([m, ks]) => <p key={m} className="small"><b>{m}</b>: {ks.map(k => names[k] ?? k).join(', ') || 'nothing'}</p>)}<div className="row"><button className="btn sm prism" disabled={busy} onClick={write}>Write these months</button><button className="btn sm ghost" onClick={() => setFile(null)}>Don’t write</button></div></div> : null}
-    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nothing is written yet.</p> : <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Month</th>{Object.entries(names).map(([k, n]) => <th key={k} className="r">{n}</th>)}</tr></thead><tbody>{r.data.items.map(x => <tr key={x.month}><td style={{ whiteSpace: 'nowrap' }}>{x.month}</td>{Object.keys(names).map(k => <td key={k} className="r num" title={x.values[k] ? `${x.values[k].by}, ${new Date(x.values[k].at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : undefined}>{x.values[k] ? show(k, x.values[k].n) : '–'}</td>)}</tr>)}</tbody></table></div>}
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nothing is written yet.</p> : <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Month</th>{Object.entries(names).map(([k, n]) => <th key={k} className="r">{n}</th>)}</tr></thead><tbody>{r.data.items.map(x => <tr key={x.month}><td style={{ whiteSpace: 'nowrap' }}>{x.month}</td>{Object.keys(names).map(k => <td key={k} className="r num" title={x.values[k] ? `${x.values[k].by}, ${new Date(x.values[k].at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : undefined}>{x.values[k] ? show(k, x.values[k].n) : '–'}</td>)}</tr>)}</tbody></table></div>}
     {owner ? <Who b={b} /> : null}</div>;
 }
 

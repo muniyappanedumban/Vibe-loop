@@ -5,6 +5,7 @@ import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError } from '../api';
+import { TurnOn } from '../TurnOn';
 import { areaText, bodyOf, CLASSES, dayStart, dayText, districtText, emptyZone, formOf, idFor, PLACES, STAGES, type ZoneForm, type ZoneRule } from '../adZoneForm';
 
 type Named = { code: string; name: string }; type District = { id: string; name: string };
@@ -18,7 +19,7 @@ export function AdZoneRules() {
   const [form, setForm] = useState<ZoneForm | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setD(await api('/admin/adzones')); } catch (e) { if (hidden(e)) setGone(true); else setMsg(msgOf(e)); } }, []);
   useEffect(() => { load(); api<Named[]>('/geo/states').then(setStates).catch(() => setStates([])); }, [load]);
-  if (gone) return <Card title="Ad zones"><p className="note" role="status">Ad zones are switched off. Turn on "adZones" in the Switch desk to use this card.</p></Card>;
+  if (gone) return <Card title="Ad zones"><TurnOn k="adZones" title="Ad zones" /></Card>;
   const names = new Map(states.map(s => [s.code, s.name]));
   const send = async (f: ZoneForm, id: string, question: string) => {
     const b = bodyOf(f); if (typeof b === 'string') { setMsg(b); return; }
@@ -30,7 +31,7 @@ export function AdZoneRules() {
   };
   return <Card title="Ad zones" extra={d ? <Pill tone={d.on ? 'mint' : 'amber'}>{d.on ? 'ON' : 'OFF'}</Pill> : undefined}>
     <p className="muted">A zone is a place with its own ad rules. People are placed by the state, district and PIN in their account, never by GPS. Inside a zone only the ads you allow are shown.</p>
-    {d && !d.on ? <p className="muted">Zones are off. Turn on “adZones” in All switches to make or change one.</p> : null}
+    {d && !d.on ? <TurnOn k="adZones" title="Ad zones" /> : null}
     {d?.zones.length ? <table className="tbl"><thead><tr><th>Zone</th><th>Place</th><th>Days</th><th>Shown today</th><th>State</th><th /></tr></thead>
       <tbody>{d.zones.map(z => <tr key={z.id}><td>{z.name}</td><td>{areaText(z.area, names)}</td>
         <td>{z.from || z.to ? `${z.from ? dayText(z.from) : 'Now'} to ${z.to ? dayText(z.to - 1) : 'no end'}` : 'Always'}</td>
@@ -84,7 +85,7 @@ export function AdInstalls() {
   useEffect(() => { let on = true; setRows(null); setErr(null); const now = Date.now(), since = dayStart(dayText(now)) - (days - 1) * 86_400_000;
     api<{ measured: Row[] }>(`/admin/installtrack/report?since=${since}&until=${now}&by=${by}`).then(r => { if (on) setRows(r.measured); }).catch(e => { if (!on) return; if (hidden(e)) setGone(true); else setErr(msgOf(e)); });
     return () => { on = false; }; }, [by, days]);
-  if (gone) return <Card title="App installs"><p className="note" role="status">App installs from ads are switched off. Turn on "installTrack" in the Switch desk to use this card.</p></Card>;
+  if (gone) return <Card title="App installs"><TurnOn k="installTrack" title="App installs from ads" /></Card>;
   const n = (v: number | undefined) => (v ?? 0).toLocaleString('en-IN');
   return <Card title="App installs">
     <p className="muted">Counts reported by each app’s own server. Nothing here is estimated. New events arrive only while “installTrack” is on and the app’s product allows it.</p>

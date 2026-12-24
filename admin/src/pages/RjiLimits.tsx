@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, TurnOn } from '../TurnOn';
 
 type P = { month?: number; year?: number }; type Tiers = Record<string, P>;
 const PAID = ['plus', 'pro', 'business']; const paise = (v: string) => (v.trim() ? Math.round(Number(v) * 100) : undefined);
@@ -18,10 +19,10 @@ export function RjiPrices() {
   const [area, setArea] = useState(''); const [uid, setUid] = useState(''); const [one, setOne] = useState<{ uid: string; prices: Tiers } | null>(null);
   const go = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(''); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const put = (areas: Record<string, Tiers>) => go(async () => { await api('/admin/rji/prices', { method: 'PUT', body: { areas } }); r.reload(); });
-  if (!r.data) return <Card title="Prices by area and person">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="Prices by area and person">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const head = <thead><tr><th />{PAID.flatMap(t => [<th key={t + 'm'}>{t} / month</th>, <th key={t + 'y'}>{t} / year</th>])}</tr></thead>;
   return <Card title="Prices by area and person">
-    <p className="muted small">{r.data.on ? 'On.' : 'Off: everybody sees the usual price. Turn on “RAJI prices by area and person, and monthly limits” in Switches.'} Empty = the usual price. A person’s own price wins over the area’s.</p>
+    <p className="muted small">An empty box means the usual price. A person’s own price wins over the area’s.</p>{r.data.on ? null : <TurnOn k="rjiPricesLimits" title="RAJI prices by area and person" then={r.reload} />}
     <table className="tbl">{head}<tbody>{Object.entries(r.data.areas).map(([a, t]) => <Row key={a + JSON.stringify(t)} name={a} value={t} busy={busy} save={x => put({ ...r.data!.areas, [a]: x })} />)}</tbody></table>
     <div className="row"><input aria-label="area" placeholder="State code (TN) or zone" list="rji-zones" value={area} onChange={e => setArea(e.target.value.toUpperCase())} /><datalist id="rji-zones">{r.data.zones.map(z => <option key={z} value={z} />)}</datalist>
       <input className="narrow" type="number" min={1} aria-label="plus monthly price for the new area" placeholder="Plus ₹" id="rji-new" /><button className="btn sm" disabled={busy || !area.trim()} onClick={() => { const v = paise((document.getElementById('rji-new') as HTMLInputElement).value); if (v) void put({ ...r.data!.areas, [area.trim()]: { plus: { month: v } } }); else setMsg('Type a Plus price first.'); }}>Add area</button></div>
@@ -33,7 +34,7 @@ export function RjiPrices() {
 
 export function RjiLimits() {
   const { Card } = KIT; const r = useApi<{ on: boolean; limits: Record<string, Limit>; features: Record<string, string> }>('/admin/rji/limits'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (!r.data) return <Card title="Limits for the month">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="Limits for the month">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const d = r.data, tiers = Object.keys(d.limits);
   const save = async (t: string, x: Partial<Limit>) => { setBusy(true); setMsg(''); try { await api('/admin/rji/limits', { method: 'PUT', body: { [t]: { ...d.limits[t], ...x } } }); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const cell = (t: string, name: string, v: number, on: (n: number) => void) => <td key={t}><input key={v} className="narrow" type="number" min={0} aria-label={`${t} ${name}`} disabled={busy} defaultValue={v || ''} placeholder="no limit" onBlur={e => Number(e.target.value || 0) !== v && on(Number(e.target.value || 0))} /></td>;

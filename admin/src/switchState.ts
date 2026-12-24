@@ -33,3 +33,10 @@ export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads
 
 /** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
 export const isGameSwitch = (k: string): boolean => /(?:^games?|Games?)(?![a-z])/.test(k);
+
+/** Everything a feature depends on that is OFF now, also what those need in turn. A circle of needs ends. "sealed" never comes along: phones can't read it (backend turn_on.ALONE). */
+export function offNeeds(key: string, reg: { key: string; dependsOn?: string[] }[], isOn: (k: string) => boolean): string[] {
+  const out: string[] = []; const todo = [...(reg.find(r => r.key === key)?.dependsOn ?? [])];
+  while (todo.length) { const k = todo.shift()!; if (k === key || out.includes(k) || isOn(k) || k === 'sealed' || k === 'sealedOnly') continue; out.push(k); todo.push(...(reg.find(r => r.key === k)?.dependsOn ?? [])); }
+  return out;
+}

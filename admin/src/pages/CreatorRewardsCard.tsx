@@ -2,7 +2,9 @@
    Nothing is filled in. An amount needs a budget made in Creators' income, and a new or changed amount waits for a second person. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Item = { id: string; name: string; paise: number; budget: string; views?: number; watch?: number; what?: 'views' | 'watch'; goal?: number; from?: string; to?: string; states?: string[]; levels?: string[]; rules?: string; stopped?: boolean };
 type Part = 'levels' | 'milestones' | 'seasons';
@@ -14,7 +16,7 @@ const list = (s: string) => s.split(/[\s,]+/).filter(Boolean);
 
 export function CreatorRewardsCard() {
   const { Card, Pill } = KIT; const r = useApi<Plan>('/admin/creator-rewards'); const [draft, setDraft] = useState<Plan | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  if (!r.data) return <Card title="Creator rewards">{r.error ? <p className="note">{r.error}</p> : <p className="loading">Loading…</p>}</Card>;
+  if (!r.data) return <Card title="Creator rewards">{r.error ? <Off r={r} /> : <p className="loading">Loading…</p>}</Card>;
   const d = draft ?? r.data; const ids = (['levels', 'milestones', 'seasons'] as Part[]).flatMap(p => d[p].map(x => x.id));
   const put = (p: Part, i: number, x: Partial<Item>) => setDraft({ ...d, [p]: d[p].map((o, n) => n === i ? { ...o, ...x } : o) });
   const run = async (f: () => Promise<unknown>, said: string) => { setBusy(true); setMsg(''); try { const a = await f() as { approvalRequired?: boolean } | undefined; setMsg(a?.approvalRequired ? 'Sent to a second person. Nothing changes until they say yes.' : said); setDraft(null); setReason(''); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -22,7 +24,7 @@ export function CreatorRewardsCard() {
   const num = (label: string, v: number | undefined, set: (n: number) => void, min = 0) => <label className="small">{label} <input className="narrow" type="number" min={min} value={v ?? 0} onChange={e => set(Math.max(min, Math.floor(Number(e.target.value) || 0)))} /></label>;
   return <Card title="Creator rewards">
     <p className="muted">Only checked views and minutes count. An amount is optional: without one the person gets the recognition only. Nothing is paid from here.</p>
-    {PARTS.map(([p, title, help]) => <section key={p} style={{ marginTop: 16 }}><h4>{title} <Pill tone={r.data!.on[p] ? 'mint' : 'gray'}>{r.data!.on[p] ? 'on' : 'off'}</Pill></h4><p className="muted small">{help}</p>
+    {PARTS.map(([p, title, help]) => <section key={p} style={{ marginTop: 16 }}><h4>{title}</h4><p className="muted small">{help}</p><SwitchHere k={{ levels: 'creatorLevels', milestones: 'creatorMilestones', seasons: 'creatorSeasons' }[p]} />
       {d[p].map((x, i) => <div key={i} className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
         <label className="small">Name <input value={x.name} maxLength={60} onChange={e => put(p, i, { name: e.target.value })} /></label>
         {p === 'levels' ? <>{num('Views in the month', x.views, v => put(p, i, { views: v }))}{num('Minutes in the month', x.watch, v => put(p, i, { watch: v }))}</> : <>{num('Goal', x.goal, v => put(p, i, { goal: v }), 1)}<label className="small">Counts <select value={x.what} onChange={e => put(p, i, { what: e.target.value as 'views' })}><option value="views">views</option><option value="watch">minutes</option></select></label></>}

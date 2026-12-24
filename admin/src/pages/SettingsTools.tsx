@@ -7,6 +7,7 @@ import { noted } from '../noted';
 import { useEffect, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { was, withTag } from '../settingsTag';
 import { WHO, DEVICES, layerKey, withSwitch, changes, say, personProblem, type Layer, type WhoKind } from '../settingsTools';
 
@@ -46,7 +47,7 @@ function ControlTree() {
   const t = useApi<Tree>('/admin/config/tree'); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const desc = FEATURE_DESC as Record<string, string>;
   const mods = useMemo(() => (t.data?.modules ?? []).map(m => ({ ...m, features: m.features.filter(f => !q || (f.key + ' ' + (desc[f.key] ?? '')).toLowerCase().includes(q.toLowerCase())) })).filter(m => m.features.length), [t.data, q, desc]);
-  if (t.error) return <Card title="Control tree"><p className="muted">{t.error}</p></Card>;
+  if (t.error) return <Card title="Control tree"><Off r={t} /></Card>;
   if (!t.data) return <Card title="Control tree"><p className="muted">Loading…</p></Card>;
   return <Card title="Control tree" extra={<Search v={q} set={setQ} ph="Find a feature" />}>
     <p className="muted">Each part of the app and the features under it, as they are for everyone right now. To change one, open Switch desk.</p>

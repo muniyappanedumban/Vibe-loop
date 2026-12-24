@@ -2,6 +2,7 @@
    GET/PUT /admin/onboarding/art. Alt text is required. Needs content.read (view) / content.write (change). */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { keyInWords } from '../plainWords';
 import { api, useApi, uploadFile, API_URL } from '../api';
 
 type Art = Record<string, { url: string; alt: string }>;
@@ -15,7 +16,7 @@ export function OnboardingArtPage() {
 
   const save = async (step: string) => {
     const d = draft[step] ?? { ...(r.data?.art[step] ?? { url: '', alt: '' }) };
-    if (d.alt.trim().length < 3) return setMsg(`${step}: describe the image (alt text, 3–200 characters)`);
+    if (d.alt.trim().length < 3) return setMsg(`${keyInWords(step)}: describe the image (alt text, 3–200 characters)`);
     setBusy(step); setMsg(null);
     try {
       let url = d.url.trim();
@@ -36,11 +37,11 @@ export function OnboardingArtPage() {
         const cur = r.data!.art[step]; const d = draft[step] ?? { url: cur?.url ?? '', alt: cur?.alt ?? '' };
         const set = (p: Partial<typeof d>) => setDraft(x => ({ ...x, [step]: { ...d, ...p } }));
         return <tr key={step}>
-          <td><b>{step}</b></td>
+          <td><b>{keyInWords(step)}</b></td>
           <td>{cur && <img src={src(cur.url)} alt={cur.alt} style={{ height: 48, borderRadius: 6, display: 'block', marginBottom: 4 }} />}
-            <input type="file" accept="image/*" aria-label={`Image for ${step}`} onChange={e => set({ file: e.target.files?.[0] ?? null })} />
+            <input type="file" accept="image/*" aria-label={`Image for ${keyInWords(step)}`} onChange={e => set({ file: e.target.files?.[0] ?? null })} />
             <input placeholder="or https:// URL" value={d.url} maxLength={300} onChange={e => set({ url: e.target.value })} /></td>
-          <td><input placeholder="Describe the image" value={d.alt} maxLength={200} onChange={e => set({ alt: e.target.value })} aria-label={`Alt text for ${step}`} /></td>
+          <td><input placeholder="Describe the image" value={d.alt} maxLength={200} onChange={e => set({ alt: e.target.value })} aria-label={`Description of the image for ${keyInWords(step)}`} /></td>
           <td style={{ whiteSpace: 'nowrap' }}>
             <button className="btn sm ink" disabled={busy === step} onClick={() => save(step)}>{busy === step ? 'Saving…' : 'Save'}</button>{' '}
             {cur && <button className="btn sm ghost" disabled={busy === step} onClick={() => clear(step)}>Remove</button>}

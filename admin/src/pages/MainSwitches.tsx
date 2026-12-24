@@ -5,6 +5,7 @@ import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { sure } from '../Ask';
 
 import { switchNote, type MainSwitch } from '../mainSwitchNote';
@@ -13,7 +14,7 @@ export function MainSwitches() {
   const title = 'Main switches';
   const { Card, Toggle } = KIT;
   const q = useApi<MainSwitch[]>('/admin/main-switches'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  if (q.error) return <Card title={title}><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title={title}><Off r={q} /></Card>;
   if (!q.data) return null;
   const flip = async (s: MainSwitch) => {
     const on = !(s.on || s.heldOff);

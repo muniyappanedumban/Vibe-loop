@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { KIT } from '../App';
+import { nameSwitches, plainChoice, plainHelp, plainLabel } from '../plainWords';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
-import { featureKeys, featureOn, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
+import { featureKeys, featureOn, offNeeds, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
 import { keyWords, switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
 
@@ -39,24 +40,21 @@ export function checkValue(s: Setting, v: J): string | null {
 
 const MOD_LABEL = { glow: 'Glow', hush: 'Hush', global: 'Whole app' } as const;
 
-/** Help text without the build-ticket prefix ("R164: ", "vlq #378: "), so staff read a plain sentence. */
-export const plainHelp = (h: string) => { const t = h.replace(/^\s*(vlq\s*#\d+|[RL]\d+|#\d+)\s*[:.]\s*/i, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
-
 function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draft: J; upd: (f: (d: J) => void) => void; disabled: boolean }) {
-  const { Toggle, Pill } = KIT;
+  const { Toggle, Pill } = KIT; const note = s.help ? plainHelp(s.help, s.path) : '';
   const v = getP(eff, s.path); const set = getP(draft, s.path) !== undefined; const err = set ? checkValue(s, getP(draft, s.path)) : null;
   const put = (x: J) => upd(d => setP(d, s.path, x));
   let input: ReactNode;
   if (s.type === 'bool') input = <Toggle label={s.label} on={!!v} disabled={disabled} onClick={() => put(!v)} />;
   else if (s.type === 'int') input = <input type="number" aria-label={s.label} disabled={disabled} min={s.min} max={s.max} step={1} value={v ?? ''} onChange={ev => put(ev.target.value === '' ? 0 : Number(ev.target.value))} />;
-  else if (s.type === 'enum') input = <select aria-label={s.label} disabled={disabled} value={String(v)} onChange={ev => put(typeof s.options![0] === 'number' ? Number(ev.target.value) : ev.target.value)}>{s.options!.map(o => <option key={o} value={String(o)}>{String(o)}</option>)}</select>;
+  else if (s.type === 'enum') input = <select aria-label={s.label} disabled={disabled} value={String(v)} onChange={ev => put(typeof s.options![0] === 'number' ? Number(ev.target.value) : ev.target.value)}>{s.options!.map(o => <option key={o} value={String(o)}>{plainChoice(o)}</option>)}</select>;
   else if (s.type === 'multi') input = <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxWidth: 520 }}>
     {s.options!.map(o => { const on = (v ?? []).includes(o); return <button key={o} type="button" disabled={disabled} className={'chip lchip' + (on ? ' on' : '')} style={{ opacity: on ? 1 : 0.45, paddingRight: 12 }}
-      aria-pressed={on} onClick={() => put([...((v ?? []) as J[]).filter(x => x !== o && s.options!.includes(x)), ...(on ? [] : [o])])}>{String(o)}</button>; })}
+      aria-pressed={on} onClick={() => put([...((v ?? []) as J[]).filter(x => x !== o && s.options!.includes(x)), ...(on ? [] : [o])])}>{plainChoice(o)}</button>; })}
     <button type="button" className="linkbtn" disabled={disabled} onClick={() => put([...s.options!])}>all</button><button type="button" className="linkbtn" disabled={disabled} onClick={() => put([])}>none</button></div>;
   else input = <input aria-label={s.label} disabled={disabled} value={v ?? ''} maxLength={s.maxLen ?? 20} placeholder={s.type === 'version' ? '1.2.3' : ''} onChange={ev => put(ev.target.value)} />;
   return <div className="frow" data-setting={s.path}>
-    <div className="grow"><b title={s.path}>{s.label}</b>{s.help && <small style={{ display: 'block' }}>{plainHelp(s.help)}</small>}
+    <div className="grow"><b title={s.path}>{s.label}</b>{note && <small style={{ display: 'block' }}>{note}</small>}
       {err && <small style={{ display: 'block', color: '#d33' }} role="alert">{err}</small>}</div>
     {s.enforced ? <Pill tone="mint">Checked by the server</Pill> : <Pill tone="gray">Starting value</Pill>}
     {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
@@ -78,11 +76,11 @@ function DefaultLanguage() {
 export function UserAppSettingsPage() {
   const { useLayerEditor, LayerBar, Gate, Card, Search, cfgMerge } = KIT;
   const e = useLayerEditor();
-  const schema = useApi<Schema>('/admin/user-app/schema');
+  const schema = useApi<Schema>('/admin/user-app/schema'); const fc = useApi<{ items: About[] }>('/admin/features/center');
   const [mod, setMod] = useState<'glow' | 'hush' | 'global'>('glow');
   const [q, setQ] = useState('');
   return <Gate rs={[...e.rs, schema]}>{() => {
-    const ss = schema.data!.settings;
+    nameSwitches(fc.data?.items ?? []); const ss = schema.data!.settings.map(s => ({ ...s, label: plainLabel(s.label, s.path) }));
     const eff = cfgMerge(cfgMerge(baseFromSchema(ss), e.inherited), e.draft);
     const errs = ss.filter(s => getP(e.draft, s.path) !== undefined && checkValue(s, getP(e.draft, s.path)));
     const t = q.trim().toLowerCase();
@@ -132,6 +130,7 @@ export function AllSwitchesPage() {
     const bulk = (on: boolean) => e.upd(d => { for (const r of rows) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
     const clear = () => e.upd(d => { for (const r of rows) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
     const off = rows.filter(r => !isOn(r)).length;
+    const needs = (k: string) => offNeeds(k, reg.data ?? [], x => featureOn(e.eff.features?.[x], x, reg.data));      // turned on together with it
     if (view === 'matrix') {   // R135 §10: every switch against every scope, read-only; edit in the list view with the layer picked
       const layers = (e.lr.data?.layers ?? {}) as Record<string, Record<string, unknown>>; const cols = scopes(layers);
       const fk = rows.filter(r => r.sec === 'features').map(r => r.k), sk = rows.filter(r => r.sec === 'screens').map(r => r.k);
@@ -168,7 +167,7 @@ export function AllSwitchesPage() {
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
             {set ? <button className="iconbtn sm" aria-label={`Put ${words(r).name} back to normal`} title="Put back to normal" onClick={() => e.upd(d => { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; })}><Icon name="x" size={13} /></button> : null}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
-            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
+            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on, ...(on || r.sec !== 'features' ? {} : Object.fromEntries(needs(r.k).map(k => [k, true]))) }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}
       </Card>
     </>;

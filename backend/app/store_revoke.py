@@ -17,7 +17,9 @@ from .security import audit
 router = APIRouter(tags=["store"])
 BASE["features"].setdefault("storeRevoke", False); META["storeRevoke"] = ("money", "vibeloop2", "normal", ["store"])
 
-def on(db: Session) -> bool: return resolve(db, None)["features"].get("storeRevoke") is True
+def on(db: Session) -> bool:
+    from .turn_on import is_on
+    return is_on(resolve(db, None), "storeRevoke")
 
 class RevokeIn(BaseModel): productId: str = Field(max_length=39); userId: str = Field(max_length=40); revoked: bool; reason: str = Field(min_length=5, max_length=300)
 

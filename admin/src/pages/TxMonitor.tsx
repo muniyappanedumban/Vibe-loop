@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
@@ -47,7 +48,7 @@ export function TxMonitor() {
   return (
     <div className="grid">
       <Card title="Payment health" extra={<div className="row">{[1, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
-        {health.error ? <p className="muted">{health.error}</p> : !health.data ? <p className="muted">Loading…</p> : !Object.keys(health.data.providers).length ? <p className="muted">No orders in this window.</p> : (
+        {health.error ? <Off r={health} /> : !health.data ? <p className="muted">Loading…</p> : !Object.keys(health.data.providers).length ? <p className="muted">No orders in this window.</p> : (
           <table><thead><tr><th>Provider</th><th>Orders</th><th>Paid rate</th><th>Paid value</th><th>Stuck &gt;1h</th><th>Webhooks</th></tr></thead>
             <tbody>{Object.entries(health.data.providers).map(([p, h]) => (
               <tr key={p}><td><b>{p}</b></td><td>{h.total}</td><td>{h.paidRate == null ? '—' : `${Math.round(h.paidRate * 100)}%`}</td><td>{inr(h.paidValue)}</td>
@@ -69,9 +70,9 @@ export function TxMonitor() {
           <input type="date" aria-label="from" max={p.to} value={p.from} onChange={e => e.target.value && setP({ from: e.target.value })} /><input type="date" aria-label="to" min={p.from} value={p.to} onChange={e => e.target.value && setP({ to: e.target.value })} />
         </div>
         {q.trim() ? <p className="muted small">A search looks at every day.</p> : null}
-        {by.error ? <p className="muted">{by.error}</p> : by.data?.gateway.length ? <details><summary>Counted by gateway, way to pay, plan and day</summary>{PARTS.map(([k, name]) => by.data![k].length ? <table className="tbl" key={k}>
+        {by.error ? <Off r={by} /> : by.data?.gateway.length ? <details><summary>Counted by gateway, way to pay, plan and day</summary>{PARTS.map(([k, name]) => by.data![k].length ? <table className="tbl" key={k}>
           <thead><tr><th>{name}</th><th>Orders</th><th>Paid</th><th>Paid rate</th><th>Money paid</th></tr></thead><tbody>{by.data![k].map(x => <tr key={x.key ?? ''}><td>{x.name ?? x.key ?? 'not told by the gateway'}</td><td>{x.orders}</td><td>{x.paid}</td><td>{Math.round(x.paidRate * 100)}%</td><td>{inr(x.value)}</td></tr>)}</tbody></table> : null)}</details> : null}
-        {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
+        {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
             <tbody>{list.data.orders.map(o => (
               <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>

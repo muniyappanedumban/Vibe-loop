@@ -15,7 +15,7 @@ export function RefundTools({ reload }: { reload: () => void }) {
   const { Card } = KIT; const { busy, run, said } = useRun(reload); const [days, setDays] = useState(''); const d = Number(days); const ok = Number.isInteger(d) && d >= 1 && d <= 180;
   return <Card title="Refund rules and status">{said}<div className="row" style={{ flexWrap: 'wrap' }}>
     <With perm="refunds.write"><button className="btn sm ghost" disabled={busy} onClick={() => run(async () => { await api('/admin/money/refunds/sync', { method: 'POST' }); return 'Asked the payment company about refunds on their way'; })}>Check refunds on their way</button></With>
-    <With perm="finance.write"><label className="small">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
+    <With perm="finance.write"><label className="small inline">People can ask for a refund for <input aria-label="Days to ask for a refund" inputMode="numeric" placeholder="7" style={{ width: 64 }} value={days} onChange={e => setDays(e.target.value)} /> days after paying</label>
     <button className="btn sm" disabled={busy || !ok} onClick={() => run(async () => { await api('/admin/money/refund-requests/settings', { method: 'PUT', body: { windowDays: d } }); setDays(''); return `Saved: ${d} days`; })}>Save</button></With></div></Card>;
 }
 

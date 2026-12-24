@@ -28,7 +28,8 @@ NS = "finclose"; IST = 19_800_000; DAY = 86_400_000; FIN = perm("finance"); READ
 
 def _on(db: Session):
     from .config_resolver import resolve
-    if resolve(db, None)["features"].get("financeClose") is not True: raise HTTPException(404, "Not available")
+    from .turn_on import is_on
+    if not is_on(resolve(db, None), "financeClose"): raise HTTPException(404, "Not available")
 
 def _span(day: str) -> tuple[int, int]:
     try: d = dt.date.fromisoformat(day)

@@ -15,13 +15,13 @@ export function VibeMarks() {
   const [cat, setCat] = useState('all'); const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<Art>({ light: '', dark: '', alt: '' }); const [msg, setMsg] = useState<string | null>(null);
   const rows = useMemo(() => (lib.data?.marks ?? []).filter(r => (cat === 'all' || r.category === cat) && (!q || (r.id + r.name).toLowerCase().includes(q.toLowerCase()))), [lib.data, cat, q]);
-  if (lib.error) return <ApiErr msg={lib.error} retry={lib.reload} />;
+  if (lib.error) return <ApiErr msg={lib.error} off={lib.off} retry={lib.reload} />;
   if (!lib.data) return <p>Loading…</p>;
   const act = (path: string, body?: unknown, method = 'POST') => { setMsg(null); api(path, { method, body }).then(() => { setMsg('Saved successfully.'); lib.reload(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved')); };
   const counts = { live: lib.data.marks.filter(r => r.live).length, draft: lib.data.marks.filter(r => r.draft).length, text: lib.data.marks.filter(r => !r.icon).length };
   return <>
     <Card title={`VibeMarks · ${lib.data.marks.length} marks`}>
-      <p>{counts.live} with published art · {counts.draft} drafts waiting for a second person · {counts.text} show a text label (no built-in icon yet). The app shows published art only while the <b>vibeMarks</b> switch is on.</p>
+      <p>{counts.live} with published art · {counts.draft} drafts waiting for a second person · {counts.text} show a text label (no built-in icon yet). People see published icons only while Vibe Marks is switched on.</p>
       <div className="row">
         <select value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{c}</option>)}</select>
         <input placeholder="Search id or name" value={q} onChange={e => setQ(e.target.value)} />

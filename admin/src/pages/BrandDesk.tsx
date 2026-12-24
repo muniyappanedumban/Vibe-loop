@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, loadError } from '../api';
+import { TurnOn } from '../TurnOn';
 
 type Part = { key: string; name: string; page: string; number: { name: string; value: number | string } | null };
 type Brand = { id: string; name: string; logoUrl: string; ownership: string; chosen?: string[]; parts: Part[] };
@@ -9,13 +10,13 @@ type Desk = { items: Brand[]; all: { key: string; name: string }[]; canChange: b
 const WHOSE: Record<string, string> = { own: 'Ours', partner: 'Partner', external: 'Advertiser' };
 
 export function BrandDesk() {
-  const { Card, Pill } = KIT; const [d, setD] = useState<Desk | null>(null); const [msg, setMsg] = useState<string | null>(null); const [edit, setEdit] = useState<{ id: string; parts: string[] } | null>(null); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { try { setD(await api<Desk>('/admin/brand-desk')); } catch (e) { setMsg((e as { status?: number }).status === 404 ? 'This page is switched off. Turn on “A section for every brand” in the Switch desk.' : loadError(e as Error)); } }, []);
+  const { Card, Pill } = KIT; const [d, setD] = useState<Desk | null>(null); const [msg, setMsg] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null); const [edit, setEdit] = useState<{ id: string; parts: string[] } | null>(null); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => { try { setD(await api<Desk>('/admin/brand-desk')); setOff(null); setMsg(null); } catch (e) { setOff((e as { off?: string | null }).off ?? null); setMsg(loadError(e as Error)); } }, []);
   useEffect(() => { load(); }, [load]);
   const save = async () => { if (!edit) return; if (why.trim().length < 5) { setMsg('Write why (5 characters or more)'); return; } setBusy(true); setMsg(null);
     try { await api(`/admin/brand-desk/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { parts: edit.parts, reason: why.trim() } }); setEdit(null); setWhy(''); await load(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
-    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {off ? <Card title="A section for every brand"><TurnOn k={off} title="A section for every brand" then={load} /></Card> : msg ? <p className="small" role="status">{msg}</p> : null}
     {!d && !msg ? <p className="muted" role="status">Loading…</p> : null}
     {d && !d.items.length ? <Card title="Brands"><p className="muted">No brand yet. Add one in the <a href="#/promocentre">Promotion centre</a>. Each brand then gets a section here with links to its pages (ads, shop, map, offers) and one number from each, and you can choose which parts it shows.</p></Card> : null}
     {d?.items.map(b => <Card key={b.id} title={b.name} extra={<Pill tone={b.ownership === 'own' ? 'violet' : 'gray'}>{WHOSE[b.ownership] ?? b.ownership}</Pill>}>

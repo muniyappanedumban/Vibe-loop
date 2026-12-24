@@ -15,7 +15,7 @@ export function MyDayMoves({ kind, title, who, say }: { kind: 'workouts' | 'yoga
   };
   const items = list.data?.items ?? [];
   return <Card title={title} extra={<button className="btn sm ghost" disabled={busy} onClick={() => void run(() => api(`${url}/drafts`, { method: 'POST' }), 'Our first texts are in the list. They stay hidden until checked.')}>Add our first texts</button>}>
-    {list.error ? <ApiErr msg={list.error} retry={list.reload} /> : null}
+    {list.error ? <ApiErr msg={list.error} off={list.off} retry={list.reload} /> : null}
     {items.length ? <table><thead><tr><th>Name</th><th>Level</th><th>State</th><th>Checked by</th><th /></tr></thead><tbody>{items.map(r => { const st = recipeState(r);
       return <tr key={r.slug}><td><b>{r.title}</b><div className="muted small">{r.steps.length} steps{r.seated ? ' · on a chair' : ''}</div></td><td>{r.level}</td>
         <td><Pill tone={st === 'shown' ? 'mint' : st === 'checked' ? 'amber' : 'gray'}>{RECIPE_WORDS[st]}</Pill></td><td>{r.checkedBy?.name ? `${r.checkedBy.name}, ${r.checkedBy.role}` : <span className="muted">Nobody yet</span>}</td>

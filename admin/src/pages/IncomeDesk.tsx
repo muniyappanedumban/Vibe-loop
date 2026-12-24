@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 import { KINDS, WHO, amountWords, dayMs, hundredths, indiaMonth, missing, optional, rupees } from '../incomeDesk';
 
 type Rules = { dayMax: number | null; monthMax: number | null; first: 'ads' | 'views'; pay: 'views' | 'minutes'; countedTo?: string; sources: { key: string; name: string; switch: string }[] };
@@ -24,7 +25,7 @@ function useSend(after: () => void) {
 }
 const Say = ({ msg }: { msg: string | null }) => (msg ? <p className="small" role="status">{msg}</p> : null);
 function Part<T>({ q, title, children }: { q: { data: T | null; error: string | null; reload: () => void }; title: string; children: (d: T) => ReactNode }) {
-  const { Card } = KIT; return <Card title={title}>{q.error ? <><p className="small" role="alert">{q.error}</p><button className="btn sm" onClick={q.reload}>Try again</button></> : !q.data ? <p className="muted small" role="status">Loading…</p> : children(q.data)}</Card>;
+  const { Card } = KIT; return <Card title={title}>{q.error ? <><Off r={q} /><button className="btn sm" onClick={q.reload}>Try again</button></> : !q.data ? <p className="muted small" role="status">Loading…</p> : children(q.data)}</Card>;
 }
 const Text = ({ label, value, set, width, ...p }: { label: string; value: string; set: (s: string) => void; width?: number } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'width'>) => <label><span className="small">{label}</span><input {...p} style={width ? { width } : undefined} value={value} onChange={e => set(e.target.value)} /></label>;
 const Pick = ({ label, value, set, options }: { label: string; value: string; set: (s: string) => void; options: [string, string][] }) => <label><span className="small">{label}</span><select value={value} onChange={e => set(e.target.value)}>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>;
@@ -33,7 +34,7 @@ function Limits({ rules, rates, budgets }: { rules: { data: Rules | null; error:
   const { Pill } = KIT; const s = useSend(rules.reload); const [f, setF] = useState<{ day: string; month: string; first: string; pay: string } | null>(null); const [reason, setReason] = useState('');
   return <Part q={rules} title="Limits and what counts">{r => {
     const v = f ?? { day: r.dayMax ? String(r.dayMax / 100) : '', month: r.monthMax ? String(r.monthMax / 100) : '', first: r.first, pay: r.pay }; const d = optional(v.day), m = optional(v.month); const gaps = rates ? missing(r, rates, budgets) : []; const bad = d === undefined || m === undefined || (d && m ? d > m : false);
-    return <>{gaps.length ? <ul className="small" role="note">{gaps.map(x => <li key={x}>{x}</li>)}</ul> : null}<p className="small muted">Each way to earn also has its own switch: {r.sources.map(x => `${x.name} (${x.switch})`).join(', ')}. Views are counted up to {r.countedTo ?? 'no day yet'}.</p>
+    return <>{gaps.length ? <ul className="small" role="note">{gaps.map(x => <li key={x}>{x}</li>)}</ul> : null}<p className="small muted">Views are counted up to {r.countedTo ?? 'no day yet'}. Each way to earn has its own switch:</p><SwitchHere k={r.sources.map(x => x.switch)} />
       <div className="grid2"><Text label="Most for one person in a day, rupees" inputMode="decimal" value={v.day} set={day => setF({ ...v, day })} /><Text label="Most for one person in a month, rupees" inputMode="decimal" value={v.month} set={month => setF({ ...v, month })} />
         <Pick label="Pay by" value={v.pay} set={pay => setF({ ...v, pay })} options={[['views', 'Views'], ['minutes', 'Minutes watched']]} /><Pick label="A view with an ad after it earns" value={v.first} set={first => setF({ ...v, first })} options={[['ads', 'As a share of the ad'], ['views', 'As a view']]} /></div>
       <Text label="Reason (kept in the history)" value={reason} set={setReason} />{bad ? <p className="small" role="alert">Type amounts like 250 or 250.50; a day can’t be more than a month.</p> : null}

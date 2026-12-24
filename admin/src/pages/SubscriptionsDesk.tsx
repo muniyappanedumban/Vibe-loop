@@ -3,6 +3,7 @@ import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { TurnOn } from '../TurnOn';
 import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
@@ -29,7 +30,7 @@ function Files() {
 function PauseDays() {
   const { Card } = KIT; const r = useApi<{ days: number; on: boolean; pausedNow: number }>('/admin/subscriptions/pause-days'); const [v, setV] = useState(''); const [msg, setMsg] = useState(''); const n = Number(v);
   const save = async () => { setMsg(''); try { await api('/admin/subscriptions/pause-days', { method: 'PUT', body: { days: n } }); setV(''); r.reload(); setMsg('Saved successfully.'); } catch (e) { setMsg((e as Error).message); } };
-  return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <><p className="muted small">{r.data.on ? 'On.' : 'Off. Turn on “Pause a plan” in Switches.'} {r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
+  return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <>{r.data.on ? null : <TurnOn k="planPause" title="Pausing a plan" then={r.reload} />}<p className="muted small">{r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
     <div className="row"><label className="small">Longest pause in days (1 to 90) <input inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setV(e.target.value)} /></label><button className="btn sm" disabled={!Number.isInteger(n) || n < 1 || n > 90} onClick={() => void save()}>Save</button></div></>}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Item = { id: string; section: string; title: string; controlledIn: 'admin' | 'server' | 'build'; editable: boolean; configured: boolean | null;
   enabled?: boolean | null; mode?: string | null; updatedAt?: number | null; usedFor?: string; secrets?: Record<string, string>; gaps: string[]; lastDay?: string | null; person?: { handle: string; name: string } | null; required?: boolean; optional?: boolean; without?: string };
@@ -91,13 +92,13 @@ export function AllKeys() {
   return (
     <div className="grid">
       <Card title="All Keys" extra={d ? <div className="row"><Pill tone="green">{d.summary.configured} set</Pill>{(n => <Pill tone={n ? 'red' : 'green'}>{n} missing</Pill>)(d.items.filter(i => i.configured === false && !i.optional).length)}{d.summary.gaps ? <Pill tone="amber">{d.summary.gaps} to fix</Pill> : null}<Pill tone="gray">{d.env}</Pill></div> : null}>
-        <p className="muted small">Every key LoopVib depends on, in one place. Provider keys are edited in <a className="link" href="#/plugs">Plugs</a> (encrypted, kept in the history). Server secrets live in the server environment and build keys in the build system — this page only shows whether they are set. No value is ever shown. Provider keys are optional: an empty one says what works without it.</p>
-        {inv.error ? <p className="muted">{inv.error}</p> : !d ? <p className="muted">Loading…</p> : d.sections.map(s => {
+        <p className="muted small">A key lets LoopVib use an outside service. You change them in <a className="link" href="#/plugs">Plugs</a> . This page only shows whether each one is there, never the key itself. Some are optional: the row says what does not work without it.</p>
+        {inv.error ? <Off r={inv} /> : !d ? <p className="muted">Loading…</p> : d.sections.map(s => {
           const items = d.items.filter(i => i.section === s); if (!items.length) return null;
           return <div key={s} className="mt"><h4>{SECTION[s] ?? s}</h4>
             <table><thead><tr><th>Key</th><th>Status</th><th>Controlled in</th><th>Mode</th><th>Changed</th><th>Last day, who looks after it</th><th>Notes</th></tr></thead>
               <tbody>{items.map(i => <tr key={i.id}>
-                <td><b>{i.title}</b><div className="small muted"><code>{i.id}</code>{i.secrets ? ' · ' + Object.entries(i.secrets).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ') : ''}</div></td>
+                <td><b title={i.id}>{i.title}</b><div className="small muted">{i.secrets ? Object.entries(i.secrets).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ') : ''}</div></td>
                 <td>{i.configured === null ? <Pill tone="gray">tracked</Pill> : i.configured ? <Pill tone="green">set</Pill> : i.optional ? <Pill tone="gray">optional, empty</Pill> : <Pill tone={i.required ? 'red' : 'amber'}>missing</Pill>}{i.enabled === false ? <> <Pill tone="gray">off</Pill></> : null}</td>
                 <td className="small">{i.editable ? <a className="link" href="#/plugs">{WHERE[i.controlledIn]}</a> : WHERE[i.controlledIn]}</td>
                 <td className="small">{i.mode ?? '—'}</td>

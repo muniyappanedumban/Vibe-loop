@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { sure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -31,13 +32,13 @@ function PasswordCode() { const { Card } = KIT; const [v, setV] = useState({ id:
 function ChatHold() { const { Card } = KIT; const r = useApi<{ cid: string; kind: string; reason: string; by: string; at: number }[]>('/admin/conv/holds'); const [v, setV] = useState({ cid: '', kind: 'moderation', why: '' }); const { busy, msg, go } = useDo();
   const put = async () => { if (await go(() => api(`/admin/conv/${encodeURIComponent(v.cid.trim())}/hold`, { method: 'PUT', body: { kind: v.kind, reason: v.why.trim() } }), 'On hold')) setV({ cid: '', kind: 'moderation', why: '' }); r.reload(); };
   return <Card title="Keep a chat’s messages"><p className="note">Messages in a chat on hold aren’t deleted automatically. Staff can’t read them because of it.</p><div className="row"><Text label="Chat id" max={60} v={v.cid} on={cid => setV({ ...v, cid })} /><select aria-label="Kind of hold" value={v.kind} onChange={e => setV({ ...v, kind: e.target.value })}><option value="moderation">for moderation</option><option value="legal">by law</option></select>
-    <Text label="Why" v={v.why} on={why => setV({ ...v, why })} /><button className="btn sm" disabled={busy || !v.cid.trim() || v.why.trim().length < 5} onClick={put}>Keep</button></div>{msg ? <p className="small" role="status">{msg}</p> : null}{r.error ? <p role="alert">{r.error}</p> : null}
+    <Text label="Why" v={v.why} on={why => setV({ ...v, why })} /><button className="btn sm" disabled={busy || !v.cid.trim() || v.why.trim().length < 5} onClick={put}>Keep</button></div>{msg ? <p className="small" role="status">{msg}</p> : null}{r.error ? <Off r={r} /> : null}
     {r.data?.length ? <ul className="small">{r.data.map(h => <li key={h.cid}><code>{h.cid}</code> {h.kind}, {h.reason} ({h.by}, {when(h.at)}) <button className="btn sm ghost" disabled={busy} onClick={async () => { if (!await sure('End this hold? The chat’s messages can be deleted automatically again.')) return; await go(() => api(`/admin/conv/${encodeURIComponent(h.cid)}/hold`, { method: 'DELETE' }), 'Ended'); r.reload(); }}>End</button></li>)}</ul> : null}</Card>; }
 
 type Gate = { stage: boolean; signedOff: boolean; signoff: { text?: string; by?: string; approvedAt?: number | null } | null; testers: string[] };
 function Location() { const { Card } = KIT; const r = useApi<Gate>('/admin/location/gate'); const [who, setWho] = useState(''); const [why, setWhy] = useState(''); const [text, setText] = useState(''); const { busy, msg, go } = useDo(); const ok = why.trim().length >= 10; const d = r.data; const waits = !!d?.signoff?.text && !d.signoff.approvedAt;
   const post = async (p: string, body: unknown, done: string) => { const x = await go(() => api(p, { method: 'POST', body }), done); r.reload(); return x; };
-  return <Card title="Location gate"><p className="note">Places stay closed for everybody except test accounts on a test server. The legal sign-off needs two people and opens nothing by itself.</p>{r.error ? <p role="alert">{r.error}</p> : !d ? <p className="muted">Loading…</p> : <>
+  return <Card title="Location gate"><p className="note">Places stay closed for everybody except test accounts on a test server. The legal sign-off needs two people and opens nothing by itself.</p>{r.error ? <Off r={r} /> : !d ? <p className="muted">Loading…</p> : <>
     <p>{d.stage ? 'This is a registered test server.' : 'This server is not registered for testing, so places are closed.'} {d.signedOff ? 'Signed off.' : waits ? 'The sign-off waits for a second person.' : 'Not signed off.'}</p>
     <Text label="Reason (10 letters or more)" v={why} on={setWhy} /><div className="row mt"><Text label="Id of a test account" max={40} v={who} on={setWho} /><button className="btn sm" disabled={busy || !who.trim() || !ok} onClick={async () => { if (await post('/admin/location/testers', { userId: who.trim(), reason: why.trim() }, 'Added')) setWho(''); }}>Add</button></div>
     <ul className="small">{d.testers.map(t => <li key={t}><code>{t}</code> <button className="btn sm ghost" disabled={busy || !ok} onClick={() => post(`/admin/location/testers/${encodeURIComponent(t)}/remove`, { reason: why.trim() }, 'Removed')}>Remove</button></li>)}</ul>

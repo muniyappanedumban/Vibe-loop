@@ -3,6 +3,7 @@
    POST /admin/match-vibes/{id}/ban keeps one person out of one room. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Match = { id?: string; sport: string; home: string; away: string; startAt: number; venue: string; state?: string };
@@ -24,7 +25,7 @@ export function MatchVibesPage() {
   const keepOut = async () => {
     try { await api(`/admin/match-vibes/${ban.id}/ban`, { method: 'POST', body: { userId: ban.user.trim(), on: true } }); setMsg('Kept out of that room'); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); }
   };
-  return <Card title="Match Vibes" extra={<span className="muted small">No betting, odds or fantasy points. Fans see rooms while the switch matchVibes is on</span>}>
+  return <Card title="Match Vibes"><p className="muted small">Fan rooms for matches. No betting, odds or fantasy points.</p> <SwitchHere k={'matchVibes'} />
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>Sport</th><th>Home</th><th>Away</th><th>Start</th><th>Venue</th><th>Room</th><th /></tr></thead><tbody>
         {items.map((m, i) => <tr key={m.id ?? `new${i}`}>

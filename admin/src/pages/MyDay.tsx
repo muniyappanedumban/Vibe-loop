@@ -145,7 +145,7 @@ function Recipes({ say, done }: { say: (m: string) => void; done: () => void }) 
 export function MyDayPage() {
   const { Card, Kpi, ApiErr } = KIT;
   const d = useApi<MyDayCfg>('/admin/myday'); const [msg, setMsg] = useState<string | null>(null);
-  if (d.error) return <ApiErr msg={d.error} retry={d.reload} />;
+  if (d.error) return <ApiErr msg={d.error} off={d.off} retry={d.reload} />;
   if (!d.data) return <Card title="My Day"><p className="muted">Loading…</p></Card>;
   const say = (m: string) => setMsg(m);
   return <>

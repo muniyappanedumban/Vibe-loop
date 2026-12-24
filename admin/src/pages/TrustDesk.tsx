@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApiError, postDownload, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 import { TrustRules } from './TrustRules';
 import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type Doc } from '../trustDesk';
@@ -31,7 +32,7 @@ function Marks() {
   const r = useApi<{ items: Mark[]; next: string | null }>(`/admin/trust/seals?show=${show}${after ? `&after=${encodeURIComponent(after)}` : ''}`);
   return <Card title="Marks people have" extra={<select aria-label="Which marks" value={show} onChange={e => { setAfter(''); setShow(e.target.value); }}><option value="all">All</option><option value="on">On</option><option value="soon">Ends in 30 days</option><option value="ended">Ended, can be renewed</option><option value="taken">Taken away</option></select>}>
     <p className="muted small">A payment is for the check and for more time. It never gives a mark by itself.</p>
-    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : <table className="tbl stack"><thead><tr><th>Person</th><th>Mark</th><th>Now</th><th>From</th><th>Until</th><th>Paid</th></tr></thead><tbody>
       {r.data.items.map(x => <tr key={`${x.userId}:${x.type}`}><td data-l="Person"><b>{x.handle}</b><div className="small muted mono">{x.userId}</div></td><td data-l="Mark">{SEALS.find(([k]) => k === x.type)?.[1] ?? x.type}</td><td data-l="Now"><Pill tone={MARK[x.state][1]}>{MARK[x.state][0]}</Pill>{x.reason ? <div className="small muted">{x.reason}</div> : null}</td>
         <td data-l="From">{dayYear(x.from)}</td><td data-l="Until">{x.until ? dayYear(x.until) : 'No end'}</td><td data-l="Paid">{x.paid ? 'Yes' : 'No'}</td></tr>)}</tbody></table>}
     {r.data?.next ? <button className="btn sm ghost" onClick={() => setAfter(r.data!.next!)}>Next</button> : null}{after ? <button className="btn sm ghost" onClick={() => setAfter('')}>Back to the first</button> : null}</Card>;

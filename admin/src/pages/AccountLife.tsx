@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { sure } from '../Ask';
 
 type Life = { state: string; reason: string; since: number | null; until: number | null; review: number | null; by: string | null; features: string[] };
@@ -20,7 +21,7 @@ export function AccountLife() {
   const [pick, setPick] = useState<string[]>([]); const [one, setOne] = useState<(One & { id: string }) | null>(null);
   const [to, setTo] = useState(''); const [why, setWhy] = useState(''); const [until, setUntil] = useState(''); const [review, setReview] = useState(''); const [feats, setFeats] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  if (q.error) return <Card title="Account states"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Account states"><Off r={q} /></Card>;
   if (!q.data) return <p className="muted" role="status">Loading…</p>;
   const S = q.data.states; const name = (k: string | null) => (k ? S[k] ?? k : '');
   const body = () => ({ to, reason: why.trim(), until: ms(until), review: ms(review), features: feats.split(/[\s,]+/).filter(Boolean) });

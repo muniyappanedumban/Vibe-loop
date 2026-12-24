@@ -2,13 +2,14 @@
 // and the plan's name and monthly price. The price is typed here in rupees and stored in paise; nothing is charged by this page.
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type Tool = { on: boolean; access: 'free' | 'plan'; perDay: number };
 type Cfg = { switchKey?: string; names?: Record<string, string>; tools: Record<string, Tool>; plan: { name: string; priceMonth: number; on: boolean } };
 
 export default function RajiBusinessCard() {
-  const { Card, Pill } = KIT;
+  const { Card } = KIT;
   const [d, setD] = useState<Cfg | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { api<Cfg>('/admin/raji/business').then(r => { setD(r); setNames(r.names ?? {}); }).catch(e => setMsg((e as Error).message)); }, []);
   const tool = (id: string, patch: Partial<Tool>) => setD(x => x ? { ...x, tools: { ...x.tools, [id]: { ...x.tools[id], ...patch } } } : x);
@@ -17,7 +18,7 @@ export default function RajiBusinessCard() {
     try { const r = await api<Cfg>('/admin/raji/business', { method: 'PUT', body: { tools: d.tools, plan: d.plan } }); setD({ ...r, names }); setMsg('Saved successfully.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  return <Card title="RAJI for business: tools, limits and price" extra={<Pill tone="gray">switch: rajiBusiness</Pill>}>
+  return <Card title="RAJI for business: tools, limits and price"> <SwitchHere k={'rajiBusiness'} />
     <p>Each tool below works only while the switch “rajiBusiness” is on. Nothing here sends, posts or pays for a business; RAJI drafts and the owner decides.</p>
     {d ? <>
       <table className="tbl"><thead><tr><th>Tool</th><th>On</th><th>Who gets it</th><th>Uses a day</th></tr></thead><tbody>

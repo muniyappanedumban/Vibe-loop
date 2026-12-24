@@ -1,6 +1,7 @@
 /* Item 34: how much each part of the app is used, per day and by state. GET /admin/analytics/modules (analytics.read). Numbers only, counted once a night. */
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Item = { key: string; part: string; name: string; total: number; before: number | null; peoplePerDay: number | null; series: { day: string; n: number; people: number }[]; states: Record<string, number> };
 type Stats = { days: number; counted: number; lastDay: string | null; items: Item[]; note: string };
@@ -9,7 +10,7 @@ const change = (x: Item) => x.before == null ? 'Nothing to compare with yet' : x
 
 export function ModuleStats({ days }: { days: number }) {
   const { Card } = KIT; const r = useApi<Stats>(`/admin/analytics/modules?days=${days}`); const d = r.data;
-  if (!d) return <Card title="Use of each part of the app"><p className="muted" role={r.error ? 'alert' : undefined}>{r.error ?? 'Loading…'}</p></Card>;
+  if (!d) return <Card title="Use of each part of the app">{r.error ? <Off r={r} /> : <p className="muted">{'Loading…'}</p>}</Card>;
   return (
     <Card title="Use of each part of the app">
       {!d.counted ? <p className="muted">Nothing counted yet. Each day is counted the day after.</p> : <>

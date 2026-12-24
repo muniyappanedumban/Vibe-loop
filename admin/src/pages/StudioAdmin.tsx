@@ -2,6 +2,7 @@
    The health card says which engine really runs; "stub" means none is installed, so jobs wait. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { MagicAdmin } from './MagicAdmin';
 import { StudioDesk } from './StudioDesk';
@@ -37,7 +38,7 @@ export function StudioAdmin() {
     <StudioDesk /><StudioTemplatesCard />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Studio tools and limits">
-      <p className="muted small">Nothing here shows to people until Studio jobs (features.studioJobs) is on. Higher export quality can also depend on a person's plan.</p>
+      <p className="muted small">People see nothing from here until Studio jobs is on. Higher export quality can also depend on a person's plan.</p> <SwitchHere k={'studioJobs'} />
       {rows ? <><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Tool</th><th>On</th><th>Glow</th><th>Hush</th><th>Best quality</th><th>Per person, per day</th></tr></thead><tbody>
         {Object.entries(rows).filter(([k]) => k !== 'project').map(([k, t]) => <tr key={k}><td>{TOOL_TEXT[k]}</td>
           {(['on', 'glow', 'hush'] as const).map(f => <td key={f}><Toggle label={`${TOOL_TEXT[k]}: ${f}`} on={t[f]} onClick={() => set(k, { [f]: !t[f] })} /></td>)}
@@ -47,7 +48,7 @@ export function StudioAdmin() {
       <button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
     </Card>
     {dl ? <Card title="Downloads of Glow media">
-      <p className="muted small">Only while media downloads (features.mediaDownloads) are on, and only for Drops whose author lets others save them. The author always gets their own file without a watermark. Hush media can never be downloaded.</p>
+      <p className="muted small">Only for Drops whose author lets others save them. The author always gets their own file without a watermark. Hush media can never be downloaded.</p> <SwitchHere k={'mediaDownloads'} />
       <table className="tbl"><tbody>
         <tr><td>Save without watermark is free (no purchase)</td><td><Toggle label="Save without watermark is free" on={dl.cleanFree} disabled={busy} onClick={() => saveDl('cleanFree')} /></td></tr>
         <tr><td>Others' standard saves carry the watermark</td><td><Toggle label="Standard saves carry the watermark" on={dl.watermarkRequired} disabled={busy} onClick={() => saveDl('watermarkRequired')} /></td></tr>
@@ -56,7 +57,7 @@ export function StudioAdmin() {
     <WatermarkCard />
     <MagicAdmin />
     {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
-      {h.engine === 'stub' ? <p className="small">Jobs wait in the queue until a rendering engine is installed.</p> : null}
+      {h.engine === 'stub' ? <p className="small">Videos wait until the video tool is installed on the server.</p> : null}
       <p>{['queued', 'running', 'done', 'failed'].map(s => `${s}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>
     </Card> : null}
   </div>;

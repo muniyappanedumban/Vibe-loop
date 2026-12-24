@@ -3,6 +3,7 @@
    GET/PUT /admin/glow/discovery (config perm; the server checks every range and keeps what isn't sent). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { parseList, emojiTooLong } from '../schedules';
 import { MyAlgorithmCard } from './MyAlgorithmCard';
@@ -37,18 +38,18 @@ export function GlowDiscovery() {
   return <div className="grid">
     <MyAlgorithmCard />
     <Card title="TimeBox">
-      <p className="muted small">People pick a time and get a finite list; nothing more loads. Switch: features.timeBox.</p>
+      <p className="muted small">People pick a time and get a finite list; nothing more loads.</p> <SwitchHere k={'timeBox'} />
       <label className="row small">Time choices (minutes, comma separated, 1–6 values of 1–240) <input aria-label="TimeBox choices" value={dur} onChange={e => setDur(e.target.value)} /></label>
       <div className="row">{num('Custom up to (min)', c.timebox.customMaxMin, 1, 240, n => setC({ ...c, timebox: { ...c.timebox, customMaxMin: n } }))}
         {num('Max items', c.timebox.maxItems, 1, 200, n => setC({ ...c, timebox: { ...c.timebox, maxItems: n } }))}
         {num('Seconds per photo', c.timebox.photoSec, 1, 60, n => setC({ ...c, timebox: { ...c.timebox, photoSec: n } }))}</div>
     </Card>
     <Card title="Discovery Reset">
-      <p className="muted small">What people may clear to start their feed fresh. Switch: features.discoveryReset.</p>
+      <p className="muted small">What people may clear to start their feed fresh.</p> <SwitchHere k={'discoveryReset'} />
       {SCOPES.map(([k, l]) => <label key={k} className="row small"><input type="checkbox" checked={c.reset.scopes.includes(k)} onChange={e => setC({ ...c, reset: { scopes: tick(c.reset.scopes, k, e.target.checked) } })} /> {l}</label>)}
     </Card>
     <Card title="Daily Digest">
-      <p className="muted small">Switch: features.dailyDigest.</p>
+      <p className="muted small">A short summary of the day, once a day.</p> <SwitchHere k={'dailyDigest'} />
       <label className="row small">Hours people may pick (0–23, comma separated) <input aria-label="Digest hours" value={hours} onChange={e => setHours(e.target.value)} /></label>
       <label className="row small">Categories (comma separated, 1–40) <input aria-label="Digest categories" value={cats} onChange={e => setCats(e.target.value)} /></label>
       {num('Max items', c.digest.maxItems, 1, 50, n => setC({ ...c, digest: { ...c.digest, maxItems: n } }))}
@@ -65,11 +66,11 @@ export function GlowDiscovery() {
       <label className="row small"><input type="checkbox" checked={c.pulse.excludeHeld} onChange={e => setC({ ...c, pulse: { ...c.pulse, excludeHeld: e.target.checked } })} /> Leave out held posts</label>
     </Card>
     <Card title="Focus Viewing">
-      <p className="muted small">What stays visible in focus view. Switch: features.focusViewing.</p>
+      <p className="muted small">What stays visible in focus view.</p> <SwitchHere k={'focusViewing'} />
       {PANELS.map(([k, l]) => <label key={k} className="row small"><input type="checkbox" checked={c.focus.panels.includes(k)} onChange={e => setC({ ...c, focus: { panels: tick(c.focus.panels, k, e.target.checked) } })} /> {l}</label>)}
     </Card>
     <Card title={`Mood Discovery · ${c.mood.moods.length} moods`}>
-      <p className="muted small">People give a Drop one of these moods. Higher weight shows first. A mood that is off or removed can't be chosen; posts keep their mood tag. Finding posts by mood: features.moodDiscovery.</p>
+      <p className="muted small">People give a Drop one of these moods. Higher weight shows first. A mood that is off or removed can't be chosen; posts keep their mood tag.</p> <SwitchHere k={'moodDiscovery'} />
       <table className="tbl"><thead><tr><th>Mood</th><th>Emoji</th><th>Category</th><th>Weight</th><th>On</th><th></th></tr></thead><tbody>
         {c.mood.moods.map((m, i) => { const up = (x: Partial<Mood>) => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.map((y, j) => j === i ? { ...y, ...x } : y) } });
           return <tr key={i}><td><input aria-label={`Mood ${i + 1}`} value={m.label} maxLength={30} onChange={e => up({ label: e.target.value })} /></td>

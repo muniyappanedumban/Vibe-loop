@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { SupportProblems } from './SupportProblems';
 import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
@@ -130,7 +131,7 @@ function AgeRules({ go }: { go: Go }) {
   const { Card, Toggle } = KIT;
   const q = useApi<AgeRule[]>('/admin/support/age-rules'); const [rs, setRs] = useState<AgeRule[] | null>(null); const [ran, setRan] = useState<string | null>(null);
   useEffect(() => { if (q.data) setRs(q.data); }, [q.data]);
-  if (q.error) return <Card title="Rules by age"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Rules by age"><Off r={q} /></Card>;
   if (!rs) return null;
   const upd = (i: number, p: Partial<AgeRule>) => setRs(rs.map((r, j) => j === i ? { ...r, ...p, ...(p.when ? { do: STEPS[p.when][0] } : {}) } : r));
   const bad = rulesProblem(rs); const dirty = JSON.stringify(rs) !== JSON.stringify(q.data);

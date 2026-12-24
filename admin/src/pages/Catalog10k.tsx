@@ -36,7 +36,7 @@ export function Catalog10k() {
   return (
     <div className="grid">
       <Card title="Entire catalogue" extra={<Pill tone={killed ? 'red' : 'violet'}>{killed ? 'Everything off' : 'On'}</Pill>}>
-        <p className="small muted">10,000 entries. An entry is on only when the catalogue, its module and its section are on for that app. Off always wins; Global off overrides Hush and Glow.</p>
+        <p className="small muted">10,000 entries. A feature works only when the whole catalogue, its part and its section are all on. If one of them is off, it is off.</p>
         <div className="row mt">{toggles('*', sum.data.catalogue)}
           <button className="btn sm danger" onClick={async () => { if (await ask('Type EMERGENCY to switch every catalogue entry off for everyone') === 'EMERGENCY') put([{ key: '*', app: 'global', on: false }], 'EMERGENCY'); }}>Emergency disable</button>
           <button className="btn sm" onClick={async () => { if (await ask('Type RESET to turn every switch back on') === 'RESET') { await api('/admin/catalog10k/switch?confirm=RESET', { method: 'DELETE' }); sum.reload(); setSec(null); } }}>Reset all</button></div>

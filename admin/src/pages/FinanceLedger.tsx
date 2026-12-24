@@ -26,12 +26,12 @@ export function FinanceLedger() {
   const p = pos.data?.period;
   return (
     <>
-      <Card title="Gateway fees & settlements" extra={<div className="row" style={{ gap: 8, alignItems: 'center' }}><Toggle label="Include test money" on={test} onClick={() => setTest(!test)} />{pos.data ? <Pill tone={pos.data.trialBalanced ? 'green' : 'red'}>{pos.data.trialBalanced ? 'books balanced' : 'books NOT balanced'}</Pill> : null}</div>}>
+      <Card title="Payment company fees and payouts to us" extra={<div className="row" style={{ gap: 8, alignItems: 'center' }}><Toggle label="Include test money" on={test} onClick={() => setTest(!test)} />{pos.data ? <Pill tone={pos.data.trialBalanced ? 'green' : 'red'}>{pos.data.trialBalanced ? 'books balanced' : 'books NOT balanced'}</Pill> : null}</div>}>
         {pos.error ? <p className="muted small">{missing(pos.error) ? 'Fees & settlements arrive with the ledger update (LS-6/7).' : pos.error}</p> : !p ? <p className="muted">Loading…</p> : (<>
           <div className="kpis">
             <Kpi label={`Net billings · ${from} → ${to}`} value={inr(p.netBillings)} sub={`${inr(p.billings)} billed · ${inr(p.refunds)} refunded`} />
-            <Kpi label="Settled by gateway" value={inr(p.settled)} />
-            <Kpi label="Gateway fees (MDR)" value={inr(p.gatewayFees)} sub={`+ GST on fees ${inr(p.gatewayFeeTax)}`} tone={p.gatewayFees ? 'bad' : ''} />
+            <Kpi label="Sent to our bank" value={inr(p.settled)} />
+            <Kpi label="Payment company fees" value={inr(p.gatewayFees)} sub={`+ GST on fees ${inr(p.gatewayFeeTax)}`} tone={p.gatewayFees ? 'bad' : ''} />
             <Kpi label="Effective MDR" value={p.effectiveMdrBps == null ? '—' : `${(p.effectiveMdrBps / 100).toFixed(2)}%`} />
             {p.recognisedAfterFees != null ? <Kpi label="Recognised after fees" value={inr(p.recognisedAfterFees)} tone="good" /> : null}
           </div>
@@ -39,7 +39,7 @@ export function FinanceLedger() {
             <tbody>{pos.data!.months.map(m => <tr key={m.month}><td>{m.month}</td><td className="num">{inr(m.billings)}</td><td className="num">{inr(m.settled)}</td><td className="num">{inr(m.gatewayFees)}</td><td className="num">{m.effectiveMdrBps == null ? '—' : `${(m.effectiveMdrBps / 100).toFixed(2)}%`}</td></tr>)}</tbody></table> : null}
         </>)}
         <div className="row mt" style={{ gap: 8, alignItems: 'center' }}>
-          <label className="lbl" style={{ margin: 0 }}>Days<input type="number" min={1} max={60} value={days} onChange={e => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} style={{ width: 70 }} /></label>
+          <label className="inline">Days <input type="number" min={1} max={60} value={days} onChange={e => setDays(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} style={{ width: 70 }} /></label>
           <button className="btn prism" disabled={busy} onClick={() => run(() => api(`/admin/finance/settlements/sync?days=${days}`, { method: 'POST' }), (r: any) => `Synced: ${r.booked?.length ?? 0} booked · ${r.duplicates?.length ?? r.duplicates ?? 0} already booked · ${r.skipped?.length ?? 0} skipped${r.errors?.length ? ` · ${r.errors.length} errors` : ''}`)}>Sync settlements</button>
           {msg ? <span className="small">{msg}</span> : null}
         </div>

@@ -39,7 +39,7 @@ export function MagicAdmin() {
           <td>{t.counted ? <input aria-label={`${name}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /> : 'no count'}</td></tr>; })}
       </tbody></table></div><button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></Card>
     <Card title="Magic Edit: more than the daily limit">
-      <p className="muted small">Choose which price each plan pays for extra edits. Amounts (fixed or slab) are set under All prices and published by a second person. While a price is OFF, people simply wait until the next day.</p>
+      <p className="muted small">Choose which price each plan pays for extra edits. Amounts are set under All prices and published by a second person. While a price is OFF, people simply wait until the next day.</p>
       <table className="tbl"><tbody>{d.plans.map(x => <tr key={x}><td>{x}</td><td><select aria-label={`Price for plan ${x}`} disabled={busy} value={d.sell[x] ?? ''} onChange={e => sell(x, e.target.value)}><option value="">Can’t buy more</option>{d.lines.filter(l => l.id !== 'ads').map(l => <option key={l.id} value={l.id}>Price {l.id.toUpperCase()} ({lineText(l)})</option>)}</select></td></tr>)}
         {d.lines.filter(l => l.id === 'ads').map(l => <tr key="ads"><td>Businesses, ad pictures</td><td>{lineText(l)}</td></tr>)}</tbody></table></Card>
     <Card title="Magic Edit: one person">

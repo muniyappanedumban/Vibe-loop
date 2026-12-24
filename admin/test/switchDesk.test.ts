@@ -16,7 +16,7 @@ test('it is a page staff can reach, with the config permission', () => {
 });
 test('every change sends a reason and nothing can be sent without one', () => {
   const calls = src.match(/method: '(PUT|POST|DELETE)'/g) ?? [];
-  assert.equal(calls.length, 7);      // five for one switch, one for several at once, one for the big switch in the list
+  assert.equal(calls.length, 8);      // five for one switch, one for several at once, one for the big switch in the list, one that turns it on with what it needs (turn_on.py, which writes its own line in the history)
   assert.match(src, /why\.trim\(\)\.length < 5\) \{ setNote\('Not changed/); assert.match(src, /body: \{ on, reason: why\.trim\(\) \}/);
   assert.match(src, /keys: many, mode: m, reason: why\.trim\(\)/); assert.equal((src.match(/!many\.length \|\| why\.trim\(\)\.length < 5/g) ?? []).length, 2);
   assert.equal((src.match(/body: body\(/g) ?? []).length, 5);
