@@ -13,7 +13,7 @@ restrict suspend ban | block blocked kick remove-person thadai தடை
 sign-in login | signin log-in cant-enter nuzhaivu ulla-poga உள்நுழை
 otp | verification-code sms-code login-code sign-in-code one-time
 signup sign-up join joining register | registration new-account puthu-account சேர
-authenticator two-factor | 2-step 2fa two-step 2-factor second-step second-lock second-code extra-lock double-check irandu-murai
+authenticator two-factor | 2-step 2-step-verification two-step-verification 2-factor-authentication two-factor-authentication 2fa two-step 2-factor second-step second-lock second-code extra-lock double-check irandu-murai
 password passkey | pass-word kadavuchol கடவுச்சொல்
 video videos loop loops flicks | reel reels clip shorts kaanoli வீடியோ
 photo photos image picture | pic pics padam படம் புகைப்படம்
@@ -61,3 +61,5 @@ festival themes | diwali pongal christmas thiruvizha திருவிழா
 contact email phone | mobile-number telephone
 verified badge | blue-tick
 longest length max | longer long extend
+people | block-user ban-user block-person ban-person block-people
+elder | bigger-letters big-letters large-letters bigger-text big-text larger-text bigger-font font-size letter-size old-people periya-ezhuthu பெரிய-எழுத்து

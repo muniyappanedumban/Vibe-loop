@@ -55,6 +55,7 @@ def ideas() -> tuple[dict, list]:
             p = tuple(stem(x) for x in w.split("-"))
             if len(p) > 1: many.append((tuple(x for x in p if x != "the"), mean))
             else: one.setdefault(p[0], set()).update(mean - {p[0]})
+    many.sort(key=lambda x: -len(x[0]))      # "2 step verification" before "2 step": the longest phrase says most
     return one, many
 
 
@@ -69,7 +70,7 @@ def catalogue() -> dict:
     for s in UA.SETTINGS:
         if s["path"].startswith("addons."): continue
         name, note = said.get(s["path"]) or ("", "")      # the name staff read on the page; the server's own label stays findable
-        rows.append({"kind": "setting", "id": s["path"], "name": name or s["label"], "text": note or s.get("help") or "", "extra": f'{_split(s["path"])} {s["label"]}'})
+        rows.append({"kind": "setting", "id": s["path"], "name": name or s["label"], "text": note or s.get("help") or "", "extra": f'{_split(s["path"])} {s["label"]}', "yes_no": isinstance(s.get("default"), bool)})
     df: dict[str, int] = {}
     for r in rows:
         r["n"], r["x"], r["t"] = set(toks(r["name"])), set(toks(r["extra"])), set(toks(r["text"]))
@@ -217,9 +218,10 @@ def rank(q: str, cat: dict, near=None, known: dict | None = None, on: dict | Non
     asked = ask(q); w = by_words(asked, cat) if asked else [0.0] * len(cat["rows"]); known = known or {}; on = on or {}; out = []
     for i, r in enumerate(cat["rows"]):
         m = min(1.0, max(0.0, (near[i] - FAR) / (NEAR - FAR))) if near else 0.0
-        s = w[i] + (0.45 * m if asked else 0.0) + (0.06 if r["kind"] == "page" and w[i] else 0.0) + 1.5 * known.get((r["kind"], r["id"]), 0.0) - (0.25 if r.get("ready") is False else 0.0)
+        # the meaning fills in where the words say little; it never shuffles rows whose words already fit ("ads off")
+        s = w[i] + (0.45 * m * (1 - min(1.0, w[i])) if asked else 0.0) + (0.06 if r["kind"] == "page" and w[i] else 0.0) + 1.5 * known.get((r["kind"], r["id"]), 0.0) - (0.25 if r.get("ready") is False else 0.0)
         if w[i] and r["kind"] == "switch" and on.get(r["id"]) is True: s += 0.08      # what people use now comes before what nobody has seen
-        if w[i] and r["kind"] == "switch" and want: s += 0.15      # "turn off …": the switch itself comes before its page
+        if w[i] and want and (r["kind"] == "switch" or r.get("yes_no")): s += 0.15      # "turn off …": what can be turned on and off comes before its page
         if s > 0.2: out.append((s, r))
     return sorted(out, key=lambda x: (-x[0], x[1]["kind"] != "page", x[1]["name"]))
 

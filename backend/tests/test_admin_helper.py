@@ -11,7 +11,8 @@ def top(q, n=3, **kw): return [r["id"] for _, r in H.rank(q, H.catalogue(), **kw
     ("block a bad person", "users"), ("razorpay key", "plugs"), ("dark mode", "appearance"), ("gst rate", "taxSchedule"), ("coupon code create", "coupons"), ("tamil translation", "i18n"),
     ("max file size upload", "limits.fileMaxMB"), ("voice note length", "limits.voiceNoteMaxSec"), ("delete my data requests", "privacy"), ("disappearing messages", "fadeChat"),
     ("ellarukkum notification anuppanum", "announcements"), ("கட்டணம் எங்கே", "paymethods"), ("blue tick", "badges"), ("refnd", "refunds"), ("give money back to a customer", "refunds"), ("panam thirupi kudukkanum", "refunds"), ("send a message to everyone", "announcements"), ("stop the app", "flags"), ("make videos longer", "limits.postVideoMaxSec"), ("change the app logo", "branddesk"), ("app colour change", "appearance"),
-    ("where can i stop the otp", "otp"), ("hide last seen", "defaults.hush.lastSeen")])
+    ("where can i stop the otp", "otp"), ("hide last seen", "defaults.hush.lastSeen"),
+    ("where to turn off 2 step verification", "security.staffMfaRequired"), ("turn off 2-step verification", "security.twoFactor"), ("block a user", "users"), ("bigger letters for old people", "elderMode")])
 def test_everyday_words_find_it(q, want): assert want in top(q)
 
 
@@ -30,12 +31,20 @@ def test_asked_to_turn_off_the_switch_comes_before_its_page():
     c = H.catalogue(); assert H.rank("turn off games", c, want="off")[0][1]["kind"] == "switch" and H.rank("games", c)[0][1]["id"] == "gamesdesk"
 
 
+def test_a_yes_no_setting_counts_as_a_switch(): assert "access.signupOpen" in top("stop new people joining", want="off")
+
+
 def test_no_number_or_address_is_kept(): assert H._phrase("ban ravi@x.in 9876543210 today") == sorted(["ban", "today"])
 
 
 def test_meaning_only_adds():
     c = H.catalogue(); near = [0.0] * len(c["rows"]); i = next(i for i, r in enumerate(c["rows"]) if r["id"] == "payouts"); near[i] = 1.0
     assert "payouts" in top("wage", 3, near=near)
+
+
+def test_meaning_does_not_shuffle_rows_whose_words_fit():
+    c = H.catalogue(); before = top("ads", 1); near = [H.NEAR if r["id"] in ("mkFatigue", "matchMode") else H.FAR for r in c["rows"]]
+    assert top("ads", 1, near=near) == before
 
 
 def test_the_answers_over_http(client, admin):
