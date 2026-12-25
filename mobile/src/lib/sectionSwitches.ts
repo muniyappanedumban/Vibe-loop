@@ -40,6 +40,11 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   // RAJI's pages follow the RAJI main switch (RajiAsk has its own switch, which needs it)
   ...Object.fromEntries(['Ads', 'Ai', 'Create', 'Inbox', 'Integrations', 'Learn', 'Outreach', 'Phone', 'Plans', 'Rules', 'Settings', 'Shield', 'Studio', 'Support', 'Tasks', 'Team', 'Tools', 'Vision', 'Write'].map(r => ['Rji' + r, ['rji']])),
   RajiFolders: ['rji', 'rajiFolders'], SpecialAccounts: ['specialAccounts'],
+  // Rows of "More in Glow" and "More in Hush" whose own flag names no add-on: the page's real switch, so no row leads to "isn't switched on yet"
+  // (found on the phone, 26 Dec: Local business, Ask or share a link, Safe search).
+  LocalBuzz: ['businessBuzz'], OrgUpdates: ['businessBuzz'], AskOrShare: ['questionPosts|linkPosts'], SafeSearch: ['safeSearch'],
+  RegionalHoods: ['regionalCommunities'], MoveChats: ['chatMovePhone'], FileTransfer: ['fileTransfers'], ChatBackup: ['chatBackup'],
+  ProfileOptions: ['hideMetrics|profileLayout|profileOrder|videosFriends'],
   RjiAds: ['rji', 'adsManagerApp'],      // RAJI's ad help goes with the Ads Manager
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],

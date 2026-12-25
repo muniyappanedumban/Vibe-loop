@@ -17,7 +17,7 @@ export const SIDES: Side[] = [
   { key: 'chat', name: 'Hush', line: 'Quiet chats and calls', c: ['#6A4DFF', '#22145E'] },
   { key: 'shop', name: 'Shop', line: 'Order from shops near you', c: ['#FFB21E', '#FF6A4D'], route: 'ShopHome', needs: 'shop' },
   { key: 'lift', name: 'Lift', line: 'Rides you share', c: ['#0E1838', '#1638B8'], route: 'LiftGo', needs: 'lift' },
-  { key: 'ads', name: 'Ads Manager', line: 'Reach people near you', c: ['#FFB21E', '#0E1838'], route: 'Business' },
+  { key: 'ads', name: 'Ads Manager', line: 'Reach people near you', c: ['#FFB21E', '#0E1838'], route: 'Business', needs: 'adsManagerApp' },
 ];
 /** The sides a person can open now: a side whose switch is off is left out. */
 export const sidesOpen = (feats: Record<string, unknown>, rules?: RulesCfg, lang = 'en') => SIDES.filter(s => (!s.needs || feats[s.needs] === true) && openNow(rules?.items?.[s.key]?.hours)).map(s => { const n = inLang(rules?.items?.[s.key]?.name, lang); return n ? { ...s, name: n } : s; });      // moduleRules: the admin's name and open hours
