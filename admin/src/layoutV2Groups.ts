@@ -27,6 +27,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   addondesk: 'App',
   ideas: 'People',
   otherapps: 'App',
+  morecontrols: 'App',
   legaldesk: 'Control',
   companylegal: 'Control',
   revenue: 'People',

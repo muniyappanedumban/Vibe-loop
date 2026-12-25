@@ -163,6 +163,7 @@ const HoodDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default
 const MediaPresets = lazy(() => import('./pages/MediaPresets').then(m => ({ default: m.MediaPresets })));
 const Catalog10k = lazy(() => import('./pages/Catalog10k').then(m => ({ default: m.Catalog10k })));
 const GrievanceDesk = lazy(() => import('./pages/GrievanceDesk').then(m => ({ default: m.GrievanceDesk })));
+const MoreControls = lazy(() => import('./pages/MoreControls').then(m => ({ default: m.MoreControls })));
 const OtherApps = lazy(() => import('./pages/OtherApps').then(m => ({ default: m.OtherApps })));
 const IdeaBoard = lazy(() => import('./pages/IdeaBoard').then(m => ({ default: m.IdeaBoard })));
 const LegalDesk = lazy(() => import('./pages/LegalDesk').then(m => ({ default: m.LegalDesk })));
@@ -246,6 +247,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['addondesk', 'Add-ons desk'],
   ['ideas', 'Ideas'],
   ['otherapps', 'Other apps and town help'],
+  ['morecontrols', 'More controls'],
   ['legaldesk', 'Business name & documents'],
   ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue'],
@@ -503,6 +505,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   addondesk: 'moderation.read',
   ideas: 'support.read',
   otherapps: 'config.read',
+  morecontrols: 'config.read',
   legaldesk: 'privacy.read',
   companylegal: 'config.read',
   revenue: 'finance.read',
@@ -3325,6 +3328,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   addondesk: AddonDesk,
   ideas: IdeaBoard,
   otherapps: OtherApps,
+  morecontrols: MoreControls,
   legaldesk: LegalDesk,
   companylegal: CompanyLegal,
   features: Features,

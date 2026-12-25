@@ -13,10 +13,10 @@ const handles = (t: string) => [...new Set(t.split(/[\s,]+/).map(x => x.trim()).
 const named = (l: Who[]) => l.map(x => x?.handle ?? x?.id ?? '').filter(Boolean).join(', ');
 
 /** One save at a time, with a reason. Its answer is said beside the button. */
-function useSave(done: () => void) {
+export function useSave(done: () => void) {
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const save = async (what: string, run: (reason: string) => Promise<unknown>, then?: () => void) => {
-    const reason = await noted(`${what}\nWhy? (kept in the activity record)`); if (reason === null) return; if (reason.trim().length < 3) { setMsg('Not saved: write a reason.'); return; }
+    const reason = await noted(`${what}\nWhy? (kept in the activity record)`); if (reason === null) return; if (reason.trim().length < 5) { setMsg('Not saved: write a reason of at least 5 letters.'); return; }
     setBusy(true); setMsg(''); try { await run(reason.trim()); setMsg('Saved successfully.'); then?.(); done(); } catch (e) { setMsg(e instanceof ApprovalPending ? 'Sent. A second person must approve it in Approvals.' : `Not saved. ${(e as Error).message}`); } finally { setBusy(false); }
   };
   return { busy, save, say: msg ? <p role="status" className="small">{msg}</p> : null };
