@@ -22,7 +22,7 @@ router = APIRouter(tags=["near-now"])
 
 @router.get("/near/now")
 def near_now(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    N.need(db, u, NOW); t = N.town(u); hours = N.count(db, u, "limits.nearNowHours", 3, 1, 24)
+    N.need(db, u, NOW); N.town(u); hours = N.count(db, u, "limits.nearNowHours", 3, 1, 24)
     from .adult import is_known_adult
     from .routes_feed import blocked_ids, can_see
     from .serial import area, safe_place

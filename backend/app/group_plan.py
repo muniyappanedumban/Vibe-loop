@@ -19,17 +19,21 @@ from .security import current_user
 
 KEY, NS = "chatPlan", "chatplan"
 router = APIRouter(tags=["group-plan"])
-CALL = re.compile(r"^\s*(?:@?\s*raji\b[,:]?\s*)?(?:please\s+)?(?:plan|make a plan|திட்டம்|योजना)\s*(?:a\s|an\s|for\s|to\s)*", re.I)
+CALL = re.compile(r"^(?:@? ?raji\b[,:]? ?)?(?:please )?(?:plan|make a plan|திட்டம்|योजना) ?(?:a |an |for |to )*", re.I)
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"); MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 
+def flat(text: str) -> str:
+    """Every run of spaces is one space: each pattern below reads only such text."""
+    return " ".join(text.split())
+
 def when_of(text: str, now: date) -> tuple[str | None, str]:
     """(day as YYYY-MM-DD, the words that said it)."""
-    t = text.lower()
+    t = flat(text).lower()
     if m := re.search(r"\b(20\d\d)-(\d\d)-(\d\d)\b", t):
         try: return date(int(m[1]), int(m[2]), int(m[3])).isoformat(), m[0]
         except ValueError: return None, ""
-    if m := re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + "|".join(MONTHS) + r")[a-z]*\b", t):
+    if m := re.search(r"\b(\d{1,2})(?:st|nd|rd|th)? (" + "|".join(MONTHS) + r")[a-z]*\b", t):
         try: d = date(now.year, MONTHS.index(m[2]) + 1, int(m[1]))
         except ValueError: return None, ""
         return (d if d >= now else date(now.year + 1, d.month, min(d.day, 28) if d.month == 2 else d.day)).isoformat(), m[0]
@@ -39,15 +43,15 @@ def when_of(text: str, now: date) -> tuple[str | None, str]:
 
 def read(text: str, now: date) -> dict:
     """Pure: the one line into a first plan. What is not said stays empty; nothing is guessed."""
-    t = " ".join(text.split()); rest = CALL.sub("", t, count=1); day, w = when_of(rest, now)
-    if w: rest = re.sub(r"\b(?:on\s+|by\s+)?" + re.escape(w), " ", rest, flags=re.I)
+    rest = CALL.sub("", flat(text), count=1); day, w = when_of(rest, now)
+    if w: rest = flat(re.sub(r"\b(?:on |by )?" + re.escape(w), " ", rest, flags=re.I))
     people = each = None
-    if m := re.search(r"\b(\d{1,3})\s*(?:people|persons?|friends|of us|members|பேர்|लोग)\b|\bfor (\d{1,3})\b", rest, re.I): people = int(m[1] or m[2]); rest = rest.replace(m[0], " ")
-    if m := re.search(r"(?:₹|rs\.?\s*)?\b(\d[\d,]{1,7})\s*(?:₹|rs\.?|rupees)?\s*(each|per head|per person|total)\b", rest, re.I):
-        each = int(m[1].replace(",", "")); each = each // max(people or 1, 1) if m[2].lower() == "total" else each; rest = rest.replace(m[0], " ")
+    if m := re.search(r"\b(\d{1,3}) ?(?:people|persons?|friends|of us|members|பேர்|लोग)\b|\bfor (\d{1,3})\b", rest, re.I): people = int(m[1] or m[2]); rest = flat(rest.replace(m[0], " "))
+    if m := re.search(r"(?:₹|rs\.? ?)?\b(\d[\d,]{1,7}) ?(?:₹|rs\.?|rupees)? ?(each|per head|per person|total)\b", rest, re.I):
+        each = int(m[1].replace(",", "")); each = each // max(people or 1, 1) if m[2].lower() == "total" else each; rest = flat(rest.replace(m[0], " "))
     start = None
-    if m := re.search(r"\bfrom\s+([^\d,.]{2,40}?)(?=\s+to\b|[,.]|$)", rest, re.I): start = m[1].strip(); rest = rest.replace(m[0], " ", 1)
-    to = re.split(r"[,.;]", re.sub(r"^\s*(?:to|for|trip to|a trip to)\s+", "", " ".join(rest.split()), flags=re.I))
+    if m := re.search(r"\bfrom ([^\d,.]{2,40}?)(?= to\b|[,.]|$)", rest, re.I): start = m[1].strip(); rest = flat(rest.replace(m[0], " ", 1))
+    to = re.split(r"[,.;]", re.sub(r"^(?:to|for|trip to|a trip to) ", "", rest, flags=re.I))
     to = next((x.strip(" -,.") for x in to if re.search(r"\w{2,}", x)), "")[:60]
     return {"title": to[:1].upper() + to[1:], "to": to, "start": start, "when": day, "people": people, "each": each}
 
@@ -74,7 +78,7 @@ class PlanNew(BaseModel): text: str = Field(min_length=6, max_length=300)
 @router.post("/conv/{cid}/plan")
 def begin(cid: str, b: PlanNew, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = _conv(db, u, cid)
-    if not CALL.match(b.text): raise HTTPException(422, "Begin with: @RAJI plan")
+    if not CALL.match(flat(b.text)): raise HTTPException(422, "Begin with: @RAJI plan")
     x = read(b.text, date.fromisoformat(N.today()))
     if not x["to"]: raise HTTPException(422, "Say where or what: @RAJI plan Ooty on Saturday, 4 people")
     r = kv_lock(db, NS, c.id, {})

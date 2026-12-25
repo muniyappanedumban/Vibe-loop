@@ -361,3 +361,19 @@ def test_everything_goes_with_the_account(client, people, on, told):
     client.put("/me/blood", headers=r, json={"group": "O+"}); client.put("/town/cuts", headers=r, json={"kind": "water", "area": "Cherry Road"}); client.put("/me/story", headers=r, json={"on": True})
     from app import erase_extra as E
     with SessionLocal() as db: E.run(db, "usr_riya"); db.commit(); left = [(k.ns, k.key) for k in db.scalars(select(M.KV).where(M.KV.ns.in_(["townask", "townaskme", "townaskday", "carthere", "blooddonor", "areacut", "areacutday", "storybook"])))]; assert left == []
+
+
+@pytest.mark.parametrize("url", ["http://graph.facebook.com/x", "https://graph.facebook.com.evil.in/x", "https://graph.facebook.com@evil.in/x", "https://169.254.169.254/latest", "file:///etc/passwd", "https://evil.in\\@graph.facebook.com/x"])
+def test_only_the_five_services_are_called(monkeypatch, url):
+    monkeypatch.setattr(X.httpx, "request", lambda *a, **k: pytest.fail("asked"))
+    with pytest.raises(X.Refused): X.ask("GET", url)
+
+@pytest.mark.parametrize("bad", ["../me", "a/b", "1?x=2", "a#b", "", "..", "1\n", "a b", "@x"])
+def test_an_id_cannot_change_the_address(bad):
+    with pytest.raises(X.Refused): X.part(bad)
+    assert X.part(-100123) == "-100123" and X.part("178_99") == "178_99" and X.part("12:Ab-c_9") == "12:Ab-c_9"
+
+def test_plan_line_with_many_spaces_is_quick():
+    import time
+    a = time.monotonic(); G.read("raji plan " + " " * 60_000 + "1" + "\t" * 60_000 + "x", date(2026, 12, 26)); assert time.monotonic() - a < 1
+    assert G.CALL.match(G.flat("  @RAJI   plan   a trip to  Ooty")) and G.read("@RAJI  plan  Ooty  for 4  people", date(2026, 12, 26))["people"] == 4

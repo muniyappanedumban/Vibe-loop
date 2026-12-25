@@ -1,10 +1,12 @@
 """The five outside apps of "Post once everywhere" (cross_post.py): how each is asked. Only these fixed addresses are called, always with the person's own link.
 Nothing here reads the database. Every call either gives what the service itself confirmed or raises Refused with plain words; a success is never assumed.
 NOT TRIED AGAINST THE REAL SERVICES YET: that needs the app keys and reviews of Meta and Google (the tests answer in their place)."""
-import json, os, time
+import os, re, time
+from urllib.parse import urlsplit
 import httpx
 
 GRAPH, THREADS, GOOGLE, TG = "https://graph.facebook.com", "https://graph.threads.net", "https://www.googleapis.com", "https://api.telegram.org"
+HOSTS = frozenset({"graph.facebook.com", "graph.threads.net", "www.googleapis.com", "oauth2.googleapis.com", "api.telegram.org"})
 WAIT = httpx.Timeout(20.0)
 NAMES = {"telegram": "Telegram", "instagram": "Instagram", "facebook": "Facebook Page", "threads": "Threads", "youtube": "YouTube"}
 OAUTH = {
@@ -21,8 +23,16 @@ class Refused(Exception):
     def __init__(self, why: str, again: bool = False, relink: bool = False): super().__init__(why); self.why, self.again, self.relink = why, again, relink
 
 
+def part(x) -> str:
+    """One piece of an address (a version, an id, a bot's token): only letters, numbers and _ . : - may go in, so it can never lead to another place."""
+    s = str(x)
+    if not re.match(r"^[A-Za-z0-9_.:-]+$", s) or s.endswith("\n") or not s.strip("."): raise Refused("That address is not right")
+    return s
+
 def ask(method: str, url: str, **kw) -> dict:
-    """One call. The address with its token never goes into an error or a log."""
+    """One call, only by https and only to the five services. The address with its token never goes into an error or a log."""
+    at = urlsplit(url)
+    if at.scheme != "https" or at.netloc not in HOSTS: raise Refused("That address is not one of the other apps")
     try: r = httpx.request(method, url, timeout=kw.pop("timeout", WAIT), follow_redirects=False, **kw)
     except httpx.HTTPError: raise Refused("The other app did not answer", again=True) from None
     try: j = r.json()
@@ -46,7 +56,7 @@ def words(svc: str, text: str, link: str) -> str:
 # ---------------------------------------------------------------- linking
 def exchange(svc: str, cfg: dict, secret: str, code: str, back: str) -> dict:
     """The code of the sign-in for tokens. Long ones where the service has them."""
-    v = cfg.get("graph") or "v24.0"; o = OAUTH[svc]; j = ask("POST", o["token"].format(v=v), data={"client_id": cfg["clientId"], "client_secret": secret, "code": code, "redirect_uri": back, "grant_type": "authorization_code"})
+    v = part(cfg.get("graph") or "v24.0"); o = OAUTH[svc]; j = ask("POST", o["token"].format(v=v), data={"client_id": cfg["clientId"], "client_secret": secret, "code": code, "redirect_uri": back, "grant_type": "authorization_code"})
     if not j.get("access_token"): raise Refused("The sign-in was not finished")
     if svc in ("facebook", "instagram"):
         l = ask("GET", f"{GRAPH}/{v}/oauth/access_token", params={"grant_type": "fb_exchange_token", "client_id": cfg["clientId"], "client_secret": secret, "fb_exchange_token": j["access_token"]})
@@ -70,7 +80,7 @@ def fresh(svc: str, cfg: dict, secret: str, tok: dict) -> dict:
 
 def places(svc: str, cfg: dict, tok: dict) -> list[dict]:
     """Where this link can post: [{id, name, token?, page?}]. A personal Facebook profile and a personal Instagram account can't be posted to: their owners don't allow it."""
-    v = cfg.get("graph") or "v24.0"
+    v = part(cfg.get("graph") or "v24.0")
     if svc in ("facebook", "instagram"):
         j = ask("GET", f"{GRAPH}/{v}/me/accounts", params={"fields": "id,name,access_token,instagram_business_account{id,username}", "limit": 50, "access_token": tok["token"]}); out = []
         for p in j.get("data") or []:
@@ -85,10 +95,10 @@ def places(svc: str, cfg: dict, tok: dict) -> list[dict]:
 
 def telegram_channel(bot: str, channel: str, code: str) -> dict:
     """The person's own channel: our bot is an admin of it that may post, and the code stands in its description, which only its owner can write."""
-    c = ask("GET", f"{TG}/bot{bot}/getChat", params={"chat_id": channel})["result"]
+    c = ask("GET", f"{TG}/bot{part(bot)}/getChat", params={"chat_id": channel})["result"]
     if c.get("type") != "channel": raise Refused("This is not a channel")
     if code not in (c.get("description") or ""): raise Refused("The code is not in the channel's description yet")
-    me = ask("GET", f"{TG}/bot{bot}/getMe")["result"]; m = ask("GET", f"{TG}/bot{bot}/getChatMember", params={"chat_id": c["id"], "user_id": me["id"]})["result"]
+    me = ask("GET", f"{TG}/bot{part(bot)}/getMe")["result"]; m = ask("GET", f"{TG}/bot{part(bot)}/getChatMember", params={"chat_id": c["id"], "user_id": me["id"]})["result"]
     if m.get("status") != "administrator" or not m.get("can_post_messages"): raise Refused("Make our bot an admin of the channel that may post")
     return {"id": str(c["id"]), "name": c.get("title") or channel, "user": c.get("username")}
 
@@ -104,26 +114,26 @@ def _ready(url: str, params: dict, field: str, tries: int, pause: float) -> None
 
 def send(svc: str, cfg: dict, tok: dict, to: dict, text: str, link: str, pic: str | None, video: str | None, path: str | None = None, title: str = "", tries: int = 20, pause: float = 5.0) -> dict:
     """pic and video are addresses anybody can open: the outside apps fetch them there themselves."""
-    v = cfg.get("graph") or "v24.0"; w = words(svc, text, link)
+    v = part(cfg.get("graph") or "v24.0"); w = words(svc, text, link)
     if svc == "telegram":
         how, body = ("sendVideo", {"video": video, "caption": w}) if video else ("sendPhoto", {"photo": pic, "caption": w}) if pic else ("sendMessage", {"text": w})
-        r = ask("POST", f"{TG}/bot{tok['token']}/{how}", json={"chat_id": to["id"], **body})["result"]; return {"id": str(r["message_id"]), "url": f"https://t.me/{to['user']}/{r['message_id']}" if to.get("user") else None}
+        r = ask("POST", f"{TG}/bot{part(tok['token'])}/{how}", json={"chat_id": to["id"], **body})["result"]; return {"id": str(r["message_id"]), "url": f"https://t.me/{to['user']}/{r['message_id']}" if to.get("user") else None}
     if svc == "facebook":
         t = {"access_token": to["token"]}
-        if video: r = ask("POST", f"{GRAPH}/{v}/{to['id']}/videos", data={"file_url": video, "description": w, **t}); i = r["id"]
-        elif pic: r = ask("POST", f"{GRAPH}/{v}/{to['id']}/photos", data={"url": pic, "caption": w, **t}); i = r.get("post_id") or r["id"]
-        else: i = ask("POST", f"{GRAPH}/{v}/{to['id']}/feed", data={"message": text.strip() or link, "link": link, **t})["id"]
+        if video: r = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/videos", data={"file_url": video, "description": w, **t}); i = r["id"]
+        elif pic: r = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/photos", data={"url": pic, "caption": w, **t}); i = r.get("post_id") or r["id"]
+        else: i = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/feed", data={"message": text.strip() or link, "link": link, **t})["id"]
         return {"id": i, "url": f"https://www.facebook.com/{i}"}
     if svc == "instagram":
         if not (pic or video): raise Refused("Instagram takes only a photo or a video")
-        t = {"access_token": to["token"]}; c = ask("POST", f"{GRAPH}/{v}/{to['id']}/media", data={**({"media_type": "REELS", "video_url": video} if video else {"image_url": pic}), "caption": w, **t})["id"]
-        _ready(f"{GRAPH}/{v}/{c}", {"fields": "status_code", **t}, "status_code", tries, pause)
-        i = ask("POST", f"{GRAPH}/{v}/{to['id']}/media_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{GRAPH}/{v}/{i}", params={"fields": "permalink", **t}).get("permalink")}
+        t = {"access_token": to["token"]}; c = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/media", data={**({"media_type": "REELS", "video_url": video} if video else {"image_url": pic}), "caption": w, **t})["id"]
+        _ready(f"{GRAPH}/{v}/{part(c)}", {"fields": "status_code", **t}, "status_code", tries, pause)
+        i = ask("POST", f"{GRAPH}/{v}/{part(to['id'])}/media_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{GRAPH}/{v}/{part(i)}", params={"fields": "permalink", **t}).get("permalink")}
     if svc == "threads":
         t = {"access_token": tok["token"]}; kind = {"media_type": "VIDEO", "video_url": video} if video else {"media_type": "IMAGE", "image_url": pic} if pic else {"media_type": "TEXT"}
-        c = ask("POST", f"{THREADS}/v1.0/{to['id']}/threads", data={**kind, "text": w, **t})["id"]
-        if video or pic: _ready(f"{THREADS}/v1.0/{c}", {"fields": "status", **t}, "status", tries, pause)
-        i = ask("POST", f"{THREADS}/v1.0/{to['id']}/threads_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{THREADS}/v1.0/{i}", params={"fields": "permalink", **t}).get("permalink")}
+        c = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads", data={**kind, "text": w, **t})["id"]
+        if video or pic: _ready(f"{THREADS}/v1.0/{part(c)}", {"fields": "status", **t}, "status", tries, pause)
+        i = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads_publish", data={"creation_id": c, **t})["id"]; return {"id": i, "url": ask("GET", f"{THREADS}/v1.0/{part(i)}", params={"fields": "permalink", **t}).get("permalink")}
     if not path: raise Refused("YouTube takes only a video")
     h = {"Authorization": f"Bearer {tok['token']}"}; size = os.path.getsize(path)
     j = ask("POST", f"{GOOGLE}/upload/youtube/v3/videos", params={"uploadType": "resumable", "part": "snippet,status"}, headers={**h, "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/*"},
@@ -142,10 +152,10 @@ def _iso(s) -> int:
 
 def comments(svc: str, cfg: dict, tok: dict, to: dict, rid: str) -> list[dict]:
     """Under one post that LoopVib put there: [{id, by, text, at}]."""
-    v = cfg.get("graph") or "v24.0"
-    if svc == "facebook": d = ask("GET", f"{GRAPH}/{v}/{rid}/comments", params={"fields": "id,from{name},message,created_time", "limit": 25, "order": "reverse_chronological", "access_token": to["token"]}); return [{"id": x["id"], "by": (x.get("from") or {}).get("name") or "Somebody", "text": x.get("message") or "", "at": _iso(x.get("created_time"))} for x in d.get("data") or []]
-    if svc == "instagram": d = ask("GET", f"{GRAPH}/{v}/{rid}/comments", params={"fields": "id,username,text,timestamp", "limit": 25, "access_token": to["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
-    if svc == "threads": d = ask("GET", f"{THREADS}/v1.0/{rid}/replies", params={"fields": "id,username,text,timestamp", "access_token": tok["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
+    v = part(cfg.get("graph") or "v24.0")
+    if svc == "facebook": d = ask("GET", f"{GRAPH}/{v}/{part(rid)}/comments", params={"fields": "id,from{name},message,created_time", "limit": 25, "order": "reverse_chronological", "access_token": to["token"]}); return [{"id": x["id"], "by": (x.get("from") or {}).get("name") or "Somebody", "text": x.get("message") or "", "at": _iso(x.get("created_time"))} for x in d.get("data") or []]
+    if svc == "instagram": d = ask("GET", f"{GRAPH}/{v}/{part(rid)}/comments", params={"fields": "id,username,text,timestamp", "limit": 25, "access_token": to["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
+    if svc == "threads": d = ask("GET", f"{THREADS}/v1.0/{part(rid)}/replies", params={"fields": "id,username,text,timestamp", "access_token": tok["token"]}); return [{"id": x["id"], "by": "@" + (x.get("username") or "somebody"), "text": x.get("text") or "", "at": _iso(x.get("timestamp"))} for x in d.get("data") or []]
     if svc == "youtube":
         d = ask("GET", f"{GOOGLE}/youtube/v3/commentThreads", params={"part": "snippet", "videoId": rid, "maxResults": 25, "order": "time", "textFormat": "plainText"}, headers={"Authorization": f"Bearer {tok['token']}"})
         return [{"id": x["id"], "by": s.get("authorDisplayName") or "Somebody", "text": s.get("textDisplay") or "", "at": _iso(s.get("publishedAt"))} for x in d.get("items") or [] for s in [x["snippet"]["topLevelComment"]["snippet"]]]
@@ -154,8 +164,8 @@ def comments(svc: str, cfg: dict, tok: dict, to: dict, rid: str) -> list[dict]:
 def messages(svc: str, cfg: dict, to: dict) -> list[dict]:
     """The newest message of each chat of the page or business account, only when the other person wrote it: [{id (whom to answer), by, text, at}]."""
     if svc not in ("facebook", "instagram"): return []
-    v = cfg.get("graph") or "v24.0"
-    d = ask("GET", f"{GRAPH}/{v}/{to['page']}/conversations", params={"platform": "messenger" if svc == "facebook" else "instagram", "fields": "messages.limit(1){from,message,created_time}", "limit": 25, "access_token": to["token"]}); out = []
+    v = part(cfg.get("graph") or "v24.0")
+    d = ask("GET", f"{GRAPH}/{v}/{part(to['page'])}/conversations", params={"platform": "messenger" if svc == "facebook" else "instagram", "fields": "messages.limit(1){from,message,created_time}", "limit": 25, "access_token": to["token"]}); out = []
     for c in d.get("data") or []:
         for m in (c.get("messages") or {}).get("data") or []:
             f = m.get("from") or {}
@@ -163,14 +173,14 @@ def messages(svc: str, cfg: dict, to: dict) -> list[dict]:
     return out
 
 def reply(svc: str, cfg: dict, tok: dict, to: dict, kind: str, rid: str, text: str) -> None:
-    v = cfg.get("graph") or "v24.0"
+    v = part(cfg.get("graph") or "v24.0")
     if kind == "message":
         if svc not in ("facebook", "instagram"): raise Refused("This app gives no private messages to other apps")
-        ask("POST", f"{GRAPH}/{v}/{to['page']}/messages", params={"access_token": to["token"]}, json={"recipient": {"id": rid}, "messaging_type": "RESPONSE", "message": {"text": text[:1000]}}); return
-    if svc == "facebook": ask("POST", f"{GRAPH}/{v}/{rid}/comments", data={"message": text, "access_token": to["token"]})
-    elif svc == "instagram": ask("POST", f"{GRAPH}/{v}/{rid}/replies", data={"message": text, "access_token": to["token"]})
+        ask("POST", f"{GRAPH}/{v}/{part(to['page'])}/messages", params={"access_token": to["token"]}, json={"recipient": {"id": rid}, "messaging_type": "RESPONSE", "message": {"text": text[:1000]}}); return
+    if svc == "facebook": ask("POST", f"{GRAPH}/{v}/{part(rid)}/comments", data={"message": text, "access_token": to["token"]})
+    elif svc == "instagram": ask("POST", f"{GRAPH}/{v}/{part(rid)}/replies", data={"message": text, "access_token": to["token"]})
     elif svc == "threads":
-        c = ask("POST", f"{THREADS}/v1.0/{to['id']}/threads", data={"media_type": "TEXT", "text": text[:500], "reply_to_id": rid, "access_token": tok["token"]})["id"]; ask("POST", f"{THREADS}/v1.0/{to['id']}/threads_publish", data={"creation_id": c, "access_token": tok["token"]})
+        c = ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads", data={"media_type": "TEXT", "text": text[:500], "reply_to_id": rid, "access_token": tok["token"]})["id"]; ask("POST", f"{THREADS}/v1.0/{part(to['id'])}/threads_publish", data={"creation_id": c, "access_token": tok["token"]})
     elif svc == "youtube": ask("POST", f"{GOOGLE}/youtube/v3/comments", params={"part": "snippet"}, headers={"Authorization": f"Bearer {tok['token']}"}, json={"snippet": {"parentId": rid, "textOriginal": text}})
     else: raise Refused("Answer this one in the app itself")
 
@@ -178,5 +188,5 @@ def stop(svc: str, cfg: dict, tok: dict) -> None:
     """Unlinked: the service is told too. Whatever it says, our copy goes."""
     try:
         if svc == "youtube": ask("POST", "https://oauth2.googleapis.com/revoke", data={"token": tok.get("refresh") or tok["token"]})
-        elif svc in ("facebook", "instagram"): ask("DELETE", f"{GRAPH}/{cfg.get('graph') or 'v24.0'}/me/permissions", params={"access_token": tok["token"]})
+        elif svc in ("facebook", "instagram"): ask("DELETE", f"{GRAPH}/{part(cfg.get('graph') or 'v24.0')}/me/permissions", params={"access_token": tok["token"]})
     except Refused: pass
