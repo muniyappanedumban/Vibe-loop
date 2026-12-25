@@ -140,6 +140,8 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
             from .join_fee import money_gone; money_gone(db, o)
         if o.kind == "ticket" and back + d["amount"] >= o.amount:
             from .live_tickets import on_ticket_back; on_ticket_back(db, o)
+        if o.kind == "brief" and back + d["amount"] >= o.amount:
+            from .marketplace import on_money_back as _brief_back; _brief_back(db, o)
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund

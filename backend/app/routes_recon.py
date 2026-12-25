@@ -134,6 +134,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             from .join_fee import money_gone; money_gone(db, o)
         if o.kind == "ticket" and o.status == "refunded":
             from .live_tickets import on_ticket_back; on_ticket_back(db, o)
+        if o.kind == "brief" and o.status == "refunded":
+            from .marketplace import on_money_back as _brief_back; _brief_back(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":

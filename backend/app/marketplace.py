@@ -254,6 +254,12 @@ def on_paid(db: Session, o: M.Order):
     if x and x.status == "verified":
         _set(x, "paid"); _notice(db, x.creator_id, "Payment received for your partnership", f"₹{o.amount / 100:g} (before our commission)")
 
+def on_money_back(db: Session, o: M.Order):
+    """The whole payment went back (refund or lost dispute): the work is checked but not paid, so the business can pay again and the creator isn't shown as paid."""
+    x = db.get(Application, o.ref_id, with_for_update=True)
+    if x and x.status == "paid" and x.order_id == o.id:
+        _set(x, "verified"); _notice(db, x.creator_id, "The payment for your partnership was given back", "Your work stays marked as checked. It isn't paid now.")
+
 
 # generic brief actions last, so /briefs/{id}/apply isn't swallowed by /briefs/{id}/{action}
 @router.post("/briefs/{bid}/{action}")

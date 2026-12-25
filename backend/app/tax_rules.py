@@ -71,7 +71,7 @@ def write(b: RulesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
     import re
     bad = [k for k in [*b.sac, *(b.rateBps or {})] if k not in CATEGORIES]
-    if any(v not in (0, 500, 1200, 1800, 2800) for v in (b.rateBps or {}).values()): raise HTTPException(400, "A GST rate is 0, 5, 12, 18 or 28 per cent")
+    if any(v not in (0, 500, 1200, 1800, 2800, 4000) for v in (b.rateBps or {}).values()): raise HTTPException(400, "A GST rate is 0, 5, 12, 18, 28 or 40 per cent")
     if bad: raise HTTPException(400, f"Unknown categories: {', '.join(sorted(bad))}")
     if any(v and not re.fullmatch(r"99\d{4}", v) for v in b.sac.values()): raise HTTPException(400, "A SAC for services is 6 digits starting with 99")
     from . import makerchecker as MC

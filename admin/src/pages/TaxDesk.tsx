@@ -73,7 +73,7 @@ function Invoices() {
 }
 
 type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string> };
-const RATES = [0, 500, 1200, 1800, 2800];
+const RATES = [0, 500, 1200, 1800, 2800, 4000];
 /** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
 function TaxRules() {
   const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');

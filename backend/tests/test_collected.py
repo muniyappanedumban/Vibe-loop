@@ -53,3 +53,13 @@ def test_a_refunded_ticket_frees_the_seat(client, riya):
         o = M.Order(user_id=u, kind="ticket", ref_id="live_x", creator_id="u1", amount=5000, currency="INR", provider="razorpay", note="", status="paid"); db.add(o); db.flush()
         on_ticket_paid(db, o); assert db.get(M.KV, (NS, "live_x")).value["holders"] == [u]
         o.status = "refunded"; db.flush(); on_ticket_back(db, o); assert db.get(M.KV, (NS, "live_x")).value["holders"] == []; db.rollback()
+
+
+def test_brand_work_whose_money_went_back_can_be_paid_again():
+    from app import marketplace as MK
+    with SessionLocal() as db:
+        x = MK.Application(id="bap_back", brief_id="brf_back", creator_id="u2", status="paid", order_id="ord_back"); db.add(x); db.flush()
+        o = M.Order(id="ord_back", user_id="u1", creator_id="u2", kind="brief", ref_id="bap_back", amount=50_000, currency="INR", provider="sandbox", status="refunded")
+        MK.on_money_back(db, o); assert x.status == "verified"
+        x.status = "paid"; x.order_id = "ord_newer"; db.flush(); MK.on_money_back(db, o); assert x.status == "paid"      # a later payment stands
+        db.rollback()
