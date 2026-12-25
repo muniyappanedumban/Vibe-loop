@@ -11,7 +11,7 @@ import { Off, SwitchRow, type Look } from '../TurnOn';
 type Pool = { campaigns: number; byStatus?: Record<string, number>; impressions?: number; clicks?: number; spent?: number };
 type Tower = {
   switches: { adPools: boolean; adZones: boolean; globalStop: boolean };
-  HouseCampaigns: Pool; ExternalCampaigns: Pool;
+  HouseCampaigns: Pool; ExternalCampaigns: Pool; FreeCampaigns?: Pool;
   ZoneControl: { zones: { id: string; name: string; on: boolean }[] };
   InventoryControl: Record<string, string>;
   CampaignReview: { waiting: number };
@@ -61,6 +61,7 @@ export function ControlTower() {
     </Card>
     {pool('Our products (house)', t.HouseCampaigns, false)}
     {pool('Businesses (external)', t.ExternalCampaigns, true)}
+    {t.FreeCampaigns ? pool('Free ads of people and businesses', t.FreeCampaigns, false) : null}
     <Card title="Review"><p>{n(t.CampaignReview.waiting)} campaigns waiting for review</p></Card>
     <Card title="Where each placement's ads come from">
       {Object.keys(t.InventoryControl).length ? <table className="tbl"><thead><tr><th>Placement</th><th>Serves</th></tr></thead>

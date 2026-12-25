@@ -142,6 +142,7 @@
  {"key":"finance","name":"Finance Centre","help":"All money on one page, in rupees: what came in, what went out and what is owed.","section":"06 Finance","sub":"Payments","words":""},
  {"key":"workpricing","name":"All prices (price book)","help":"Every price in one place: services, checks, meetings, leads. People pay a new price only after you publish it.","section":"05 Commerce and services","sub":"Pricing and fees","words":""},
  {"key":"adspricing","name":"Ad prices and rates","help":"What an ad costs, and whether businesses already pay these prices.","section":"07 Advertising","sub":"Ads and review","words":""},
+ {"key":"freeads","name":"Free ads and ad rules","help":"How many free ads people get, who may make which ad, gifts, where an ad’s button may go, ready taglines and which ad comes first.","section":"07 Advertising","sub":"Ads and review","words":""},
  {"key":"sparkboost","name":"Spark Boost","help":"People pay to have their post shown to more people. Turn it on and set the prices and limits.","section":"07 Advertising","sub":"Reach and promotion","words":""},
  {"key":"adsdesk","name":"Ads Desk","help":"Ads waiting for your yes or no before people see them.","section":"07 Advertising","sub":"Ads and review","words":"advertisement review approve ad"},
  {"key":"bizapi","name":"Business API","help":"Lets a business connect its own computer system to LoopVib. Set the rules, prices and ready-made messages here.","section":"07 Advertising","sub":"Enterprise and Business API","words":""},

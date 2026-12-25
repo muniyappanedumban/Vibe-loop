@@ -13,7 +13,7 @@ import { codeWord } from '../plainWords';
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
-type Ticket = Row & { reporter?: { id: string } | null; details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Ticket = Row & { reporter?: { id: string } | null; details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null; campaign?: { id: string; name: string; what: string; status: string; free: boolean } };
 type Dept = { id: string; name: string };
 type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
 type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
@@ -74,6 +74,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
   const set = (body: object) => go(() => api(`/admin/support/tickets/${id}/set`, { method: 'POST', body }), 'Saved successfully.', after);
   return <Gate rs={[full]}>{() => { const x = full.data!; return <Card title={`${x.ticket} · ${x.subject ?? ''}`}>
     <p>{x.details}</p>
+    {x.campaign ? <p className="note">About the ad “{x.campaign.name}” ({x.campaign.free ? 'free ad' : 'paid ad'}, {x.campaign.status} when they asked). ID {x.campaign.id}. <a className="link" href="#/campaigns">Ads and review</a>{x.campaign.what === 'refund' ? <> · <a className="link" href="#/refunds">Refunds</a></> : null}</p> : null}
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">

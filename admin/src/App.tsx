@@ -178,6 +178,7 @@ const HoodDeskPage = lazy(() => import('./pages/OpsCentre').then(m => ({ default
 const MediaPresets = lazy(() => import('./pages/MediaPresets').then(m => ({ default: m.MediaPresets })));
 const Catalog10k = lazy(() => import('./pages/Catalog10k').then(m => ({ default: m.Catalog10k })));
 const GrievanceDesk = lazy(() => import('./pages/GrievanceDesk').then(m => ({ default: m.GrievanceDesk })));
+const FreeAds = lazy(() => import('./pages/FreeAds').then(m => ({ default: m.FreeAds })));
 const MoreControls = lazy(() => import('./pages/MoreControls').then(m => ({ default: m.MoreControls })));
 const OtherApps = lazy(() => import('./pages/OtherApps').then(m => ({ default: m.OtherApps })));
 const IdeaBoard = lazy(() => import('./pages/IdeaBoard').then(m => ({ default: m.IdeaBoard })));
@@ -384,6 +385,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['finance', 'Finance Centre'],
   ['workpricing', 'All prices (price book)'],
   ['adspricing', 'Ad prices and rates'],
+  ['freeads', 'Free ads and ad rules'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['bizapi', 'Business API'],
@@ -464,6 +466,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   kyc: 'finance.read',
   workpricing: 'finance.read',
   adspricing: 'finance.read',
+  freeads: 'adreview.read',
   approvals: 'finance.read|income_rules.write|income_rates.write|income_adjust.write|income_approve.write',
   txmon: 'finance.read',
   taxdesk: 'finance.read',
@@ -3455,6 +3458,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   retention: Retention,
   workpricing: WorkPricing,
   adspricing: AdsPricing,
+  freeads: FreeAds,
   gamesdesk: GamesDesk,
   smartfilters: SmartFilters,
   filtermanager: FilterManager,

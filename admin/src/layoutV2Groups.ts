@@ -138,6 +138,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   finance: 'People',
   workpricing: 'Growth',
   adspricing: 'Growth',
+  freeads: 'Growth',
   sparkboost: 'Growth',
   adsdesk: 'Growth',
   bizapi: 'Growth',

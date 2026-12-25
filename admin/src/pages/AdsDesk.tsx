@@ -8,6 +8,7 @@ import { api, useApi, API_URL } from '../api';
 import { Off } from '../TurnOn';
 import { AdRefund } from './AdRefund';
 import { sure } from '../Ask';
+import { AdWords, type AdWordsV } from './FreeAds';
 import { FestivalDates } from './FestivalDates';
 import { ShopAds } from './ShopAds';      // owner 14 Dec: small-shop ads, ten switches (OFF), limits and time-slot prices
 import { PlacesAds } from './PlacesAds';
@@ -20,9 +21,9 @@ import { Calm } from '../calmView';
 import { codeWord } from '../plainWords';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
-type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
+type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string; label?: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown> };
+type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown>; words?: AdWordsV | null };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
@@ -88,9 +89,9 @@ export function AdsDesk() {
               <tbody>{cmps.data.map(c => (
                 <tr key={c.id}>
                   <td><b>{c.name}</b><div className="small muted">{c.advertiser} · {c.objective} · {day(c.startAt)}–{day(c.endAt)}</div><Pill tone={['active', 'approved'].includes(c.status) ? 'green' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.assignee ? <div className="small">Assigned to {c.assignee}</div> : null}{c.firstApproval ? <div className="small">First approval: {c.firstApproval}. A second person is needed.</div> : null}</td>
-                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div>{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}{c.post.media.map(u => { const src = u.startsWith('/') ? API_URL + u : u, kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? 'video' : /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? 'photo' : 'file'; return <div key={u}>{kind === 'video' ? <video src={src} controls preload="metadata" style={{ maxWidth: 240, maxHeight: 240 }} /> : kind === 'photo' ? <img src={src} alt="The post's photo" style={{ maxWidth: 240, maxHeight: 240 }} /> : null} <a href={src} target="_blank" rel="noreferrer">Open the {kind}</a></div>; })}</div> : null}</td>
+                  <td style={{ maxWidth: 260 }}><b>{c.creative?.title}</b><div className="small">{c.creative?.body}</div><AdWords w={c.creative as unknown as AdWordsV} />{c.creative?.url ? <div className="small muted">{c.creative.url}</div> : null}{c.post ? <div className="small muted">Post: {c.post.text}{c.post.media.map(u => { const src = u.startsWith('/') ? API_URL + u : u, kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? 'video' : /\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? 'photo' : 'file'; return <div key={u}>{kind === 'video' ? <video src={src} controls preload="metadata" style={{ maxWidth: 240, maxHeight: 240 }} /> : kind === 'photo' ? <img src={src} alt="The post's photo" style={{ maxWidth: 240, maxHeight: 240 }} /> : null} <a href={src} target="_blank" rel="noreferrer">Open the {kind}</a></div>; })}</div> : null}</td>
                   <td className="small"><TargetChips t={c.targeting} /><br />{(c.placements ?? []).join(', ')}</td>
-                  <td>{c.budget === undefined ? '' : `${inr(c.spent)} / ${inr(c.budget)}`}</td>
+                  <td>{c.label ? c.label : c.budget === undefined ? '' : `${inr(c.spent)} / ${inr(c.budget)}`}</td>
                   <td className="small">{c.impressions} imp · {c.clicks} clicks{c.ctr != null ? ` · ${(c.ctr * 100).toFixed(2)}%` : ''}</td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                     {c.status === 'pending' ? <>{noteBox(c.id)}
@@ -121,7 +122,7 @@ export function AdsDesk() {
             <table className="mt"><thead><tr><th>Creative</th><th>Media</th><th>Campaign</th><th /></tr></thead>
               <tbody>{crs.data.creatives.map(x => (
                 <tr key={x.id}>
-                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><div className="small muted">{x.cta} → {x.url}</div></td>
+                  <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><AdWords w={x.words} /><div className="small muted">{x.cta} → {x.url}</div></td>
                   <td><AdFiles x={x} ok={seen[x.id] ?? []} set={l => setSeen(o => ({ ...o, [x.id]: l }))} /></td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
