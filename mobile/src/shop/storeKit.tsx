@@ -49,10 +49,10 @@ export const doorTo = (to: string, id: string) => (to === 'LoopPassport' ? { pag
 export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (d.to !== 'HomeSetup' || s.kind.startsWith('home_')) && (!d.sw || f[d.sw] === true)) : []; }
 
 /** Every page of one store. `page`: its route, to mark it in the menu. */
-export function Frame({ id, page, store, title, sub, right, children, footer }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+export function Frame({ id, page, store, title, sub, right, children, footer, keep }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; /** UX lane 1 kept place (keptPlace, OFF) */ keep?: string }) {
   const nav = useNavigation<any>(); const wide = useWindowDimensions().width >= WIDE; const doors = useDoors(store);
   if (!id) return <MissingParam navigation={nav} what={title} />;   // opened without a store id: say so with a way back, never load for ever
-  const inner = <><Screen><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</>;   // redesign 19 Dec: with a footer the keyboard lifts the footer too (FooterHost), not only the page
+  const inner = <><Screen keep={keep}><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</>;   // redesign 19 Dec: with a footer the keyboard lifts the footer too (FooterHost), not only the page
   const body = footer ? <FooterHost>{inner}</FooterHost> : <View style={{ flex: 1 }}>{inner}</View>;
   if (!wide) return body;
   const line = (to: string, icon: IconName, name: string) => { const on = to === page; return <Pressable key={to} accessibilityRole="link" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav.navigate(to, doorTo(to, id))} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.md, backgroundColor: on ? C.violetSoft : 'transparent' }}><Icon name={icon} size={18} color={on ? C.violet : C.inkSoft} /><Text style={[T.body, { fontWeight: on ? '700' : '500' }]}>{name}</Text></Pressable>; };

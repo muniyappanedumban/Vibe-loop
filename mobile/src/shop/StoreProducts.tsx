@@ -4,7 +4,8 @@ import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { BestBeforeEdit } from './Gap20';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, KeptReset, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
+import { useKept } from '../lib/recovery';
 import { online } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
@@ -30,15 +31,15 @@ export function useAsks(kind: string | null): Ask[] {
 async function asksFor(kinds: (string | null)[]): Promise<Record<string, Ask[]>> { const out: Record<string, Ask[]> = {}; for (const k of new Set(kinds)) if (k) { if (!asksOnce.has(k)) asksOnce.set(k, keep.asks(k)); out[k] = (await asksOnce.get(k)!.catch(() => ({ asks: [] as Ask[], needs: [] }))).asks; } return out; }
 
 export function ShopStoreProducts({ navigation, route }: any) {
-  const id = String(route?.params?.id ?? ''), { store } = useStore(id); const [tab, setTab] = useState(''), [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Item[]>([]), [next, setNext] = useState<string | null>(null);
+  const id = String(route?.params?.id ?? ''), { store } = useStore(id); const kv = useKept(id ? `ShopStoreProducts.${id}` : null, { tab: '', q: '' }), tab = kv.view.tab, q = kv.view.q, setTab = (t: string) => kv.set({ tab: t }), setQ = (x: string) => kv.set({ q: x }); const [ask, setAsk] = useState(''), [more, setMore] = useState<Item[]>([]), [next, setNext] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]); const l = useLoad(id ? () => keep.products(id, tab, ask) : null, [id, tab, ask]); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]); useEffect(() => navigation.addListener?.('focus', l.load), [l.load]);
   const { toast, show } = useToast();
   const manyOn = useSwitch('shopManyPictures'), adOn = useSwitch('adPictures'), pictures = manyOn && adOn;
   const quick = useSwitch('shopQuickStock'), [fixed, setFixed] = useState<Record<string, Item>>({}), [how, setHow] = useState<{ id: string; n: string } | null>(null), [busy, setBusy] = useState('');      // shopQuickStock (OFF): sold out or back with one tap
   useEffect(() => setFixed({}), [l.v]); const items = [...(l.v?.items ?? []), ...more].map(p => fixed[p.id] ?? p);
   const flip = async (p: Item, on: boolean, qty?: number) => { if (busy) return; setBusy(p.id); try { const x = await keep.inStock(id, p.id, { on, key: newKey(), ...(qty ? { qty } : {}) }); setFixed(f => ({ ...f, [p.id]: x })); setHow(null); show(on ? $t(K + 'qs_back', 'Back in stock') : $t(K + 'qs_out', 'Marked sold out')); } catch (e: any) { if (on && !qty && e?.status === 422) setHow({ id: p.id, n: '' }); else show(failed(e), 'err'); } finally { setBusy(''); } };
-  return <><Frame id={id} page="ShopStoreProducts" store={store} title={$t(K + 'products', 'Products')} right={<Btn small icon="plus" title={$t(K + 'add', 'Add')} onPress={() => navigation.navigate('ShopStoreAdd', { id })} />}>
-    <Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /><View style={[wrap, { marginVertical: S.md }]}>{(['', 'live', 'waiting', 'draft', 'hidden', 'refused'] as const).map(s => <Chip key={s || 'all'} label={s ? IW(s) : $t(K + 'all', 'All')} active={tab === s} onPress={() => setTab(s)} />)}</View>
+  return <><Frame id={id} page="ShopStoreProducts" store={store} keep={id ? `ShopStoreProducts.${id}` : undefined} title={$t(K + 'products', 'Products')} right={<Btn small icon="plus" title={$t(K + 'add', 'Add')} onPress={() => navigation.navigate('ShopStoreAdd', { id })} />}>
+    <Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /><KeptReset show={kv.changed} onPress={kv.reset} /><View style={[wrap, { marginVertical: S.md }]}>{(['', 'live', 'waiting', 'draft', 'hidden', 'refused'] as const).map(s => <Chip key={s || 'all'} label={s ? IW(s) : $t(K + 'all', 'All')} active={tab === s} onPress={() => setTab(s)} />)}</View>
     <StarterPart id={id} show={show} onAdded={l.load} />
     {pictures && items.length ? <View style={{ alignItems: 'flex-start', marginBottom: S.md }}><Chip icon="image" label={$t('app.shop.many.title', 'Pictures for many products')} onPress={() => goTo(navigation, 'ShopStoreManyPictures', { id })} /></View> : null}
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? (tab || ask ? $t(K + 'no_match', 'Nothing here.') : $t(K + 'no_products', 'No products yet. Add one, or many at once from photos.')) : null} />

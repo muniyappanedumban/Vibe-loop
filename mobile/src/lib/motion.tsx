@@ -11,14 +11,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
-import { buzz, isPlain, onPlainChange } from './comfort';
+import { buzz, isPlain, isStill, onPlainChange } from './comfort';
 
 let reduce = false; let osReduce = false; const subs = new Set<(v: boolean) => void>();
 // EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
 // setting still always wins. Theme tokens are applied before the app loads, so reading them once here is enough.
 const adminOff = () => { try { return require('../theme/applyTheme').TOKENS.social?.motion?.enabled === false; } catch { return false; } };
 // Curated #048: the person's plain mode stops animations too.
-const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
+const recount = () => { const v = osReduce || adminOff() || isPlain() || isStill();   // isStill: the person's Less motion (Appearance)
+   if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
 recount(); onPlainChange(recount);
 AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
 AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });

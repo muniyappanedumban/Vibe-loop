@@ -4,7 +4,8 @@ import { StoreOwnerMoney } from './BizMoney';
 import { CounterInbox } from './NextShop';
 import React, { useEffect, useState } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, Text, View } from 'react-native';
-import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, KeptReset, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
+import { useKept } from '../lib/recovery';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { inr } from '../lib/locale';
@@ -64,17 +65,17 @@ function SetupList({ id, navigation }: { id: string; navigation: any }) {
 
 const TABS: (PartState | '' | 'problem')[] = ['', 'placed', 'accepted', 'packed', 'picked_up', 'problem', 'delivered', 'came_back', 'cancelled'];
 export function ShopStoreOrders({ navigation, route }: any) {
-  const id = String(route?.params?.id ?? ''), { store } = useStore(id); const [tab, setTab] = useState<string>(route?.params?.state ?? ''), [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<StoreOrder[]>([]), [next, setNext] = useState<string | null>(null);
+  const id = String(route?.params?.id ?? ''), { store } = useStore(id); const kv = useKept(route?.params?.state != null || !id ? null : `ShopStoreOrders.${id}`, { tab: String(route?.params?.state ?? ''), q: '' }), tab = kv.view.tab, q = kv.view.q, setTab = (t: string) => kv.set({ tab: t }), setQ = (x: string) => kv.set({ q: x }); const [ask, setAsk] = useState(''), [more, setMore] = useState<StoreOrder[]>([]), [next, setNext] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]); useEffect(() => { if (route?.params?.state != null) setTab(route.params.state); }, [route?.params?.state]);
   const l = useLoad(id ? () => keep.orders(id, tab, ask) : null, [id, tab, ask]); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]);
   useEffect(() => { const t = setInterval(l.load, 30000); const f = navigation.addListener?.('focus', l.load); return () => { clearInterval(t); f?.(); }; }, [l.load]);
   const items = [...(l.v?.items ?? []), ...more], c = l.v?.counts ?? {}; const { toast, show } = useToast();
-  return <><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'orders', 'Orders')}>
+  return <><Frame id={id} page="ShopStoreOrders" store={store} title={$t(K + 'orders', 'Orders')} keep={route?.params?.state != null || !id ? undefined : `ShopStoreOrders.${id}`}>
     <CounterInbox id={id} navigation={navigation} show={show} />
     <StoreOwnerMore id={id} show={show} />
     <StoreOwnerMoney id={id} show={show} />
     <StoreGrowth id={id} show={show} />
-    <Field label={$t(K + 'find_order', 'Find an order')} value={q} onChangeText={setQ} placeholder={$t(K + 'find_order_ph', 'Number or product')} />
+    <Field label={$t(K + 'find_order', 'Find an order')} value={q} onChangeText={setQ} placeholder={$t(K + 'find_order_ph', 'Number or product')} /><KeptReset show={kv.changed} onPress={kv.reset} />
     <View style={[wrap, { marginVertical: S.md }]}>{TABS.filter(t => !t || t === 'problem' || c[t] || t === tab || ['placed', 'accepted', 'packed'].includes(t)).map(t => <Chip key={t || 'all'} label={(t === '' ? $t(K + 'all', 'All') : t === 'problem' ? $t(K + 'problems', 'Problems') : PW(t)) + (t && c[t] ? ` ${c[t]}` : '')} active={tab === t} onPress={() => setTab(t)} />)}</View>
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? $t(K + 'no_orders', 'No orders here.') : null} />
     {items.map(o => { const m = o.state === 'placed' ? leftMin(o.answerBy) : null; return <Card key={o.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopStoreOrder', { id, part: o.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={o.lines[0]?.picture} size={52} />

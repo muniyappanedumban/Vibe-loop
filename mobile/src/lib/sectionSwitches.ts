@@ -50,7 +50,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
-  PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
+  PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], WhatsNew: ['whatsNew'], LinkGone: ['linkGone'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
   CreatorRewards: ['creatorLevels|creatorMilestones|creatorSeasons'],
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
   Institutions: ['campusBuzz', 'institutions'], Institution: ['campusBuzz', 'institutions'],      // MyWork stays open: a yes can be taken back at any time

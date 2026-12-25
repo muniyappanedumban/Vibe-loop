@@ -9,7 +9,11 @@ import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { findSeen, handsFreeChoices, quizMark, type OpenedLink, type QuizPoll, type Seen, type SeenTab } from '../lib/moreParts';
+import { findSeen, handsFreeChoices, quizMark, type OpenedLink, type QuizPoll, type Seen, type SeenTab, unseenCount, newestAt } from '../lib/moreParts';
+import { markWhatsNewSeen, whatsNewSeen } from '../lib/firstTime';
+import { NewPill } from '../components/Tip';
+import { StatusPanel } from '../components/SystemStates';
+import { date as fmtDate } from '../lib/locale';
 import { forgetLink, forgetLinks, openedLinks } from '../lib/linksOpened';
 import { openLinkSafely } from '../lib/linkSafety';
 import { when } from '../chat/ui';
@@ -161,6 +165,38 @@ type Part = { id: string; name: string; line: string; on: boolean; canSwitchOff:
 /** Where a part is used, so a person can go straight there. */
 const GO: Record<string, string> = { allChatFiles: 'AllFiles', postAlerts: 'PostAlerts', deletedPosts: 'DeletedPosts', firstMsgKey: 'HushPrivacy', duoFeed: 'DuoFeed', linksOpened: 'LinksOpened', myDayRings: 'MyDayHabits', myDayGarden: 'MyDayVibe', myDayRoutines: 'MyDayRoutines', myDayFriend: 'MyDayFriend', myDayJars: 'MyDayJars', jarTogether: 'MyDayJars', myDayTimer: 'MyDayTimer', myDayHead: 'MyDayHead', myDayEnergy: 'MyDayEnergy', myDayBrief: 'MyDayBrief', rajiParts: 'RajiAsk', rajiOwnTasks: 'RjiTasks', photoLight: 'PhotoLight', videoColour: 'StudioTools', proCamera: 'MakeCamera', swipeSplit: 'SwipeSplit', moodSplit: 'StudioTools', fileChange: 'StudioTools', birthdayNumber: 'PhotoMaker', sideBySide: 'DesignMaker', reads: 'Reads', boardParts: 'SaveStack', knownAboutMe: 'KnownAboutMe', commentLink: 'CommentLinks' };
 export function NewPartsRow({ navigation }: any) { const on = useSwitch('newParts'); return on ? <Row icon="spark" tint={C.violet} title={$t('app.screens.MoreParts.new_parts', 'New features')} sub={$t('app.screens.MoreParts.new_parts_row', 'Switch each one on or off for yourself')} onPress={() => navigation.navigate('NewParts')} /> : null; }
+// ---- UX lane 1 What's new (whatsNew, OFF): the changes staff picked from their announcements, newest first (GET /whats-new).
+type Change = { id: string; title: string; body: string; at: number };
+/** The row in Settings; NEW while there is a change this person hasn't opened yet. */
+export function WhatsNewRow({ navigation }: any) {
+  const on = useSwitch('whatsNew'); const who = useSession(s => s.activeId); const [fresh, setFresh] = useState(0);
+  useEffect(() => { if (!on || !online()) return; let live = true; Promise.all([call<{ items: Change[] }>('GET', '/whats-new?limit=20'), whatsNewSeen(who)]).then(([r, seen]) => { if (live) setFresh(unseenCount(r.items ?? [], seen)); }).catch(() => {}); return () => { live = false; }; }, [on, who]);
+  return on ? <Row icon="spark" tint={C.violet} title={$t('app.screens.MoreParts.whats_new', "What's new")} sub={$t('app.screens.MoreParts.whats_new_row', 'Recent changes in the app')} right={fresh ? <NewPill /> : undefined} onPress={() => { setFresh(0); navigation.navigate('WhatsNew'); }} /> : null;
+}
+export function WhatsNew() {
+  const on = useSwitch('whatsNew'); const who = useSession(s => s.activeId); const title = $t('app.screens.MoreParts.whats_new', "What's new");
+  const [items, setItems] = useState<Change[] | null>(null); const [err, setErr] = useState<string | null>(null); const [seen, setSeen] = useState<number | null>(null);
+  const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null);
+    Promise.all([call<{ items: Change[] }>('GET', '/whats-new?limit=30'), whatsNewSeen(who)]).then(([r, s0]) => { if (!same(me)) return; const l = r.items ?? []; setSeen(x => x ?? s0); setItems(l); markWhatsNewSeen(who, newestAt(l)); })
+      .catch(e => { if (same(me)) setErr(e?.message ?? $t('app.screens.MoreParts.not_loaded', "That didn't load. Try again.")); }); }, [on, who]);
+  useEffect(load, [load]);
+  if (!on) return <Off title={title} />;
+  return <Screen onRefresh={online() ? async () => load() : undefined}><Header title={title} sub={$t('app.screens.MoreParts.whats_new_sub', 'Recent changes, newest first')} />
+    <LoadState loading={!items && !err && online()} err={err} onRetry={load} offline={!online()} empty={items && !items.length ? $t('app.screens.MoreParts.whats_new_empty', 'Nothing new right now. Check back soon.') : null} />
+    {(items ?? []).map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text accessibilityRole="header" style={[T.h3, { flex: 1 }]}>{x.title}</Text>{seen != null && x.at > seen ? <NewPill /> : null}</View>
+      <Text style={[T.small, { marginTop: 2 }]}>{fmtDate(x.at)}</Text>
+      <Text style={[T.body, { marginTop: 8 }]}>{x.body}</Text>
+    </Card>)}
+  </Screen>;
+}
+/** UX lane 1 (linkGone, OFF): a link opened something that was removed, or isn't for this person. */
+export function LinkGone({ navigation, route }: any) {
+  const on = useSwitch('linkGone'); const st = Number(route?.params?.status) || 404;
+  if (!on) return <Off title={$t('app.screens.MoreParts.link', 'Link')} />;
+  return <Screen><Header title={$t('app.screens.MoreParts.link', 'Link')} /><Card><StatusPanel status={st === 403 || st === 410 ? st : 404} /></Card>
+    <Btn kind="ghost" title={$t('app.screens.MoreParts.go_home', 'Go to the home page')} onPress={() => { try { navigation.navigate('Main'); } catch { navigation.goBack?.(); } }} /></Screen>;
+}
 export function NewParts({ navigation }: any) {
   const on = useSwitch('newParts'); const { toast, show } = useToast(); const [items, setItems] = useState<Part[] | null>(null); const [err, setErr] = useState<string | null>(null); const title = $t('app.screens.MoreParts.new_parts', 'New features');
   const load = useCallback(() => { if (!on || !online()) return; const me = scope(); setErr(null); call<any>('GET', '/me/new-parts').then(r => { if (same(me)) setItems(r.items); }).catch(e => { if (same(me)) setErr(e.message); }); }, [on]); useEffect(load, [load]);
