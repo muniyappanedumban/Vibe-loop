@@ -87,7 +87,7 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_people", "YOUR PEOPLE")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={f.new ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.new_friends", "new friends")}</Text></View>
     <View style={{ flexDirection: 'row', marginTop: 12 }}>{(f.newest ?? []).map((x: any, k: number) => <View key={x.handle} style={{ marginLeft: k ? -12 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar name={x.name} hue={x.hue} size={44} /></View>)}</View>
-    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>Best flame: {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
+    {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>{$t("app.screens.LifeReel.best_flame", "Best flame:")} {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
   </> });
   const bk = (d as any).bucket;
   if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>

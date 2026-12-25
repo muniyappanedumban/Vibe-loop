@@ -1,5 +1,6 @@
 // RAJI website helper (owner 16 Dec, sample 8; features.rjiSites, OFF): reads a page or fills boxes on a website from the admin's list. Every step is
 // shown and "Stop now" is always there. The window is the person's own: RAJI types after their yes, and the website's button, sign-in and payment are theirs.
+import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
@@ -101,7 +102,7 @@ export function RjiSites({ route }: any) {
       {h.mine && h.sites.length ? <Card>
         <Text style={[T.small, { color: soft }]}>{$t(K + 'which', 'Websites RAJI may open')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 10 }}>{h.sites.map(s => <Chip key={s.host} label={s.name} active={url.includes(`//${s.host}`)} color={accent} onPress={() => site(s)} />)}</View>
-        <Field label={$t(K + 'page', 'Page address')} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://" />
+        <Field label={$t(K + 'page', 'Page address')} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder={$t("app.screens.RjiSites.https", "https://")} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}><Chip label={$t(K + 'read', 'Read the page')} active={want === 'read'} color={accent} onPress={() => { setWant('read'); clear(); }} />
           <Chip label={$t(K + 'fill', 'Fill a form')} active={want === 'fill'} color={accent} onPress={() => { setWant('fill'); clear(); }} /></View>
         {want === 'read' ? <Field label={$t(K + 'ask', 'What do you want to know? (optional)')} value={ask} onChangeText={setAsk} maxLength={200} /> : null}

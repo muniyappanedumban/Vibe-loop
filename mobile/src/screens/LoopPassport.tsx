@@ -1,4 +1,5 @@
 // LoopVib Passport (server loop_passport.py; loopPassport, OFF): profile, store, rides and parcels, in three designs. The Creator Passport and the Gaming Passport stay and are two more pages.
+import { t as $t } from '../lib/config';
 import { vsp } from '../theme/tokens';
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
@@ -26,7 +27,7 @@ export function PassportFace({ d, design, look }: { d: Pass; design: Design; loo
   const [bg, ink, soft, acc, two] = d.colours[design][look]; const s = (size: number, color = ink, bold = false) => ({ fontSize: size, lineHeight: Math.round(size * 1.35), color, fontWeight: (bold ? '800' : '400') as '800' | '400' }); const v = d.level; const card = design === 'card', classic = design === 'classic';
   const word = (k: string, n: string) => $t(K + 'f_' + k, n);
   return <LinearGradient colors={design === 'bold' || look === 'glass' ? [bg, two] : [bg, bg]} style={{ borderRadius: 28, padding: vsp(22), overflow: 'hidden', ...(classic ? { borderWidth: 2, borderColor: acc } : {}) }}>
-    <View style={card ? { margin: -10, marginBottom: 12, padding: vsp(16), borderRadius: 22, backgroundColor: two } : { marginBottom: 14 }}><Text style={s(15, acc, true)}>LoopVib</Text><Text style={s(13, soft)}>{$t(K + 't_' + d.page, d.title)}</Text>
+    <View style={card ? { margin: -10, marginBottom: 12, padding: vsp(16), borderRadius: 22, backgroundColor: two } : { marginBottom: 14 }}><Text style={s(15, acc, true)}>{$t("app.screens.LoopPassport.loopvib", "LoopVib")}</Text><Text style={s(13, soft)}>{$t(K + 't_' + d.page, d.title)}</Text>
       <Text accessibilityRole="header" style={[s(design === 'bold' ? 32 : 26, ink, true), { marginTop: classic ? 20 : 10 }]}>{d.name}</Text><Text style={s(14, soft)}>{d.sub}</Text><Text style={s(13, soft)}>{$t(K + 'since', 'Since {d}').replace('{d}', day(d.since))}</Text></View>
     <Text style={s(20, acc, true)}>{$t(K + 'l_' + v.name, v.name)}</Text><View accessible accessibilityLabel={`${v.percent}%`} style={{ height: 8, borderRadius: 4, borderWidth: 1, borderColor: soft, overflow: 'hidden', marginVertical: 6 }}><View style={{ height: 8, width: `${Math.max(3, v.percent)}%`, backgroundColor: acc }} /></View>
     <Text style={s(12, soft)}>{v.next ? $t(K + 'more_to', '{n} more to {l}').replace('{n}', num(v.left, 3)).replace('{l}', $t(K + 'l_' + v.next, v.next)) : $t(K + 'top', 'The highest level')}</Text>

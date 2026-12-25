@@ -43,7 +43,7 @@ export function MakerLink({ navigation, route }: any) {
         {st?.design.on ? <Chip label={$t("app.screens.MakerLink.design", "Design")} active={tool === 'design'} onPress={() => setTool('design')} /> : null}
         {st?.story.on ? <Chip label={$t("app.screens.MakerLink.story", "Story")} active={tool === 'story'} onPress={() => setTool('story')} /> : null}
       </View>
-      <Field label={$t("app.screens.MakerLink.link", "Link")} value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none" keyboardType="url" />
+      <Field label={$t("app.screens.MakerLink.link", "Link")} value={url} onChangeText={setUrl} placeholder={$t("app.screens.MakerLink.https", "https://")} autoCapitalize="none" keyboardType="url" />
       <Btn title={busy && !read ? $t("app.screens.MakerLink.reading", "Reading…") : $t("app.screens.MakerLink.read_link", "Read the link")} icon="link" disabled={busy || !online() || !looksLikeLink(url) || !mine?.on || !st?.fromLink} onPress={fetchLink} />
       {mine?.on ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{leftLine(mine)}</Text> : null}
       {read ? <Card style={{ marginTop: S.lg }}>
