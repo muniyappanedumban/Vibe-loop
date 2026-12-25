@@ -15,9 +15,13 @@ import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C } from '../theme/tokens';
 import { useCovered } from './VaultGate';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
+import { useMoodSetOn } from '../lib/moodGates';
+import { MoodPicker, pickTabName } from '../chat/MoodPicker';
 
-export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void }) {
+/** onPickToken (LoopVib mood set, features.chatMoodSet, OFF): with the switch on, two more tabs (Mood emoji, Icons) react with a mood token. */
+export function ReactionSheet({ kind, open, onClose, onPick, onPickToken }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void; onPickToken?: (tok: string) => void }) {
   const covered = useCovered(); const hidden = useHiddenMoji();
+  const moodOn = useMoodSetOn(kind === 'bubble' ? 'hush' : 'glow') && !!onPickToken; const [moodTab, setMoodTab] = useState<'' | 'mood' | 'icon'>('');
   const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
   const sectionsOn = useConfig(x => (x.cfg.features as any).emojiSections === true);   // R90 emoji library sections (OFF by default)
   const cats = kind === 'vibe' ? VIBEMOJI_CATEGORIES : BUBBLE_CATEGORIES;
@@ -32,6 +36,9 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
       <View style={s.sheet}>
         <View style={s.grab} />
+        {moodOn ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }} accessibilityRole="tablist">{(['', 'mood', 'icon'] as const).map(k => <Pressable key={k || 'own'} onPress={() => setMoodTab(k)} accessibilityRole="tab" accessibilityState={{ selected: moodTab === k }} style={[s.chip, moodTab === k && s.chipOn]}>
+          <Text style={{ fontWeight: '700', color: moodTab === k ? C.white : C.ink }}>{k ? pickTabName(k) : kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'}</Text></Pressable>)}</View> : null}
+        {moodOn && moodTab ? <MoodPicker tab={moodTab} onPick={x => { onPickToken!(x); onClose(); }} /> : <>
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor={C.inkSoft} style={s.search} />
         {muteOn ? <Pressable hitSlop={{ top: 4, bottom: 4, left: 12, right: 12 }} onPress={() => setPacks(!packs)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{packs ? $t("app.components.ReactionSheet.done", "Done") : $t("app.components.ReactionSheet.packs", "Choose packs")}</Text></Pressable> : null}
@@ -44,6 +51,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
             <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} onLongPress={prevOn ? () => setPeek({ id: item.id, name: item.name }) : undefined} style={s.cell} accessibilityLabel={item.name} accessibilityHint={prevOn ? 'Long-press to preview' : undefined}>
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
             </Pressable>)} />
+        </>}
       </View>
     </MoModal>
   );
