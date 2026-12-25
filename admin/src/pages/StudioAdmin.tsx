@@ -59,7 +59,7 @@ export function StudioAdmin() {
     <MagicAdmin />
     {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
       {h.engine === 'stub' ? <p className="small">Videos wait until the video tool is installed on the server.</p> : null}
-      <p>{['queued', 'running', 'done', 'failed'].map(s => `${s}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>
+      <p>{['queued', 'running', 'done', 'failed'].map(s => `${codeWord(s)}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>
     </Card> : null}
   </div>;
 }

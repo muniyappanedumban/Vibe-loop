@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type N = { title: string; body: string; level: 'info' | 'degraded' | 'outage'; part: string | null; until: number | null; startsAt?: number | null };
 const PARTS = ['', 'api', 'database', 'realtime', 'media', 'payments', 'notifications', 'calls'];
@@ -23,7 +24,7 @@ export function StatusNoticesPage() {
           <input placeholder="Title" value={n.title} maxLength={120} onChange={e => set(i, 'title', e.target.value)} />
           <input placeholder="Details (optional)" value={n.body} maxLength={600} onChange={e => set(i, 'body', e.target.value)} style={{ minWidth: 280 }} />
           <select value={n.level} onChange={e => set(i, 'level', e.target.value)} aria-label="Level"><option value="info">Info</option><option value="degraded">Degraded</option><option value="outage">Outage</option></select>
-          <select value={n.part ?? ''} onChange={e => set(i, 'part', e.target.value || null)} aria-label="Part">{PARTS.map(p => <option key={p} value={p}>{p || 'Whole service'}</option>)}</select>
+          <select value={n.part ?? ''} onChange={e => set(i, 'part', e.target.value || null)} aria-label="Part">{PARTS.map(p => <option key={p} value={p}>{p ? codeWord(p) : 'Whole service'}</option>)}</select>
           <label className="small muted">Starts <input type="datetime-local" aria-label="Planned work starts (India time)" title="Planned work: the app shows a note before it starts (switch maintenanceHeadsUp)" onChange={e => set(i, 'startsAt', istToMs(e.target.value))} /></label>
           <label className="small muted">Until <input type="datetime-local" aria-label="Until (India time)" onChange={e => set(i, 'until', istToMs(e.target.value))} /></label>
           <button className="btn sm ghost" onClick={() => setList(l => l.filter((_, j) => j !== i))}>Remove</button>

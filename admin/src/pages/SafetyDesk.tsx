@@ -40,7 +40,7 @@ export function SafetyDesk() {
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {sum.data ? <div className="kpis"><Kpi label="Urgent now" value={String(sum.data.urgent)} tone={sum.data.urgent ? 'bad' : ''} /><Kpi label="Waiting" value={String(sum.data.open)} /><Kpi label="Blocked today" value={sum.data.blockedToday.toLocaleString('en-IN')} /><Kpi label="Appeals" value={String(sum.data.appeals)} /></div> : null}
-    <Card title={`Safety alerts · ${items?.length ?? '…'}`} extra={<div className="tabs">{['open', 'actioned', 'dismissed', 'all'].map(s => <button key={s} className={status === s ? 'on' : ''} aria-pressed={status === s} onClick={() => { setSel(null); setStatus(s); }}>{s}</button>)}</div>}>
+    <Card title={`Safety alerts · ${items?.length ?? '…'}`} extra={<div className="tabs">{['open', 'actioned', 'dismissed', 'all'].map(s => <button key={s} className={status === s ? 'on' : ''} aria-pressed={status === s} onClick={() => { setSel(null); setStatus(s); }}>{codeWord(s)}</button>)}</div>}>
       <table className="tbl"><thead><tr><th>Time</th><th>Where</th><th>Type</th><th>Account</th><th>Status</th><th /></tr></thead><tbody>
         {(items ?? []).map(a => <tr key={a.id}><td>{when(a.at)}</td><td>{a.app}</td><td>{TYPE_TEXT[a.type] ?? a.type}</td><td><code>{a.uid}</code></td>
           <td><Pill tone={a.urgent ? 'coral' : 'amber'}>{a.urgent ? 'urgent' : a.status}</Pill></td><td><button className="btn sm ghost" onClick={() => pick(a)}>Decide</button></td></tr>)}

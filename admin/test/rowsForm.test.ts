@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fromForm, readRows, toForm, type RowCol } from '../src/listRows.ts';
-import { codeWord } from '../src/plainWords.ts';
+import { actionWords, codeWord, detailWords } from '../src/plainWords.ts';
 import { settingsProblem, toPaise } from '../src/bizApi.ts';
 
 const cols: RowCol[] = [{ k: 'category', label: 'Kind', need: true }, { k: 'rateBps', label: 'Rate', kind: 'percent', need: true }, { k: 'price', label: 'Price', kind: 'rupees' }, { k: 'from', label: 'From', kind: 'date' }, { k: 'kinds', label: 'Kinds', kind: 'list' }, { k: 'on', label: 'On', kind: 'yesno' }];
@@ -31,4 +31,10 @@ test('Business API prices are typed in rupees and kept in paise', () => {
 });
 test('no page asks staff to write a list as code text', () => {
   for (const n of ['FinanceNext', 'RightsRegistry']) assert.doesNotMatch(readFileSync(new URL(`../src/pages/${n}.tsx`, import.meta.url), 'utf8'), /JSON\.parse|List of \{|code form/);
+});
+test('the history says what was done in words, and leaves names, ids, addresses, files and sentences alone', () => {
+  assert.equal(actionWords('price.draft'), 'Price draft'); assert.equal(actionWords('kyc.approve'), 'KYC approve'); assert.equal(actionWords('kill_on'), 'Kill on');
+  assert.equal(detailWords("jobs.home_help {'slab': {'type': 'per_unit', 'unit': 500}, 'active': False}"), 'Jobs home help slab: type: per unit, unit: 500, active: no');
+  assert.equal(detailWords('read_only=adreview.read,config.read'), 'Read only: Adreview read, Config read');
+  for (const x of ["It doesn't open {yet}", '@riya.makes', 'riya.makes@example.com', 'https://loopvib.example/a/b.png', 'vibeloop-audit.csv', 'usr_abcdef', 'ord_9f2c', 'Refund of ₹1,200 for order 14']) assert.equal(detailWords(x), x);
 });

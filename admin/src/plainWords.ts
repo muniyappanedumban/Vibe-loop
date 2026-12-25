@@ -95,14 +95,23 @@ export function plainHelp(h: string, path = ''): string {
 export const plainChoice = (o: unknown): string => { const s = String(o); return /^[a-z]+[A-Z_][A-Za-z_]*$/.test(s) || /^[a-z]{4,}$/.test(s) ? words(s) : s; };
 /** Any switch or setting key as words. */
 export const keyInWords = words;
-const SHORT = new Set(['kyc', 'gst', 'tds', 'tcs', 'upi', 'sms', 'otp', 'cod', 'emi', 'pan', 'url', 'qr', 'pdf', 'csv', 'id', 'ip', 'cpc', 'cpm', 'cpv', 'cpl', 'cpa', 'cpi', 'ctr', 'nps', 'sla', 'dpdp', 'tv', 'vip', 'api', 'sac', 'hsn', 'b2b', 'b2c', 'faq', 'pin']);
+const SHORT = new Set(['kyc', 'gst', 'tds', 'tcs', 'upi', 'sms', 'otp', 'cod', 'emi', 'pan', 'url', 'qr', 'pdf', 'csv', 'id', 'ip', 'cpc', 'cpm', 'cpv', 'cpl', 'cpa', 'cpi', 'ctr', 'nps', 'sla', 'dpdp', 'tv', 'vip', 'api', 'sac', 'hsn', 'b2b', 'b2c', 'faq', 'pin', 'cpu', 'gpu']);
 const SAID: Record<string, string> = {
   razorpay: 'Razorpay', phonepe: 'PhonePe', paytm: 'Paytm', cashfree: 'Cashfree', google_play: 'Google Play', app_store: 'App Store', rji: 'RAJI', raji: 'RAJI', loopvib: 'LoopVib', adworks: 'Paid ads',
   owner: 'Owner', super_admin: 'Platform admin', ops_admin: 'Operations admin', devops_admin: 'Server admin', read_only: 'Read only', in_app: 'In the app', opt_in: 'Said yes', opt_out: 'Said no', na: 'Does not apply', ok: 'OK',
 };
+const ID = /^(?:usr|org|ord|sub|cmp|adv|post|conv|plan|pay|inv|tkt)_/;
 /** A code the server sends (a state, a kind, a role, a company) as a word: "on_hold" → "On hold", "kyc" → "KYC". Ids, handles, numbers and sentences stay as they are. */
 export const codeWord = (v: unknown): string => {
   const s = String(v ?? ''); if (SAID[s]) return SAID[s]; if (/^[A-Z]+(?:_[A-Z]+)+$/.test(s)) return codeWord(s.toLowerCase());
-  if (!/^[a-z]{2,}(?:_[a-z]+|[A-Z][a-z]+)*$/.test(s) || /^(?:usr|org|ord|sub|cmp|adv|post|conv|plan|pay|inv|tkt)_/.test(s)) return SHORT.has(s) ? s.toUpperCase() : s;
+  if (!/^[a-z]{2,}(?:_[a-z]+|[A-Z][a-z]+)*$/.test(s) || ID.test(s)) return SHORT.has(s) ? s.toUpperCase() : s;
   return words(s).replace(/[A-Za-z]+/g, w => SHORT.has(w.toLowerCase()) ? w.toUpperCase() : w);
 };
+/** What was done, in the history: "price.draft" → "Price draft". */
+export const actionWords = (a: string) => words(a).replace(/[A-Za-z]+/g, w => SHORT.has(w.toLowerCase()) ? w.toUpperCase() : w);
+/** The detail of a history entry in words: "jobs.home_help {'slab': {'type': 'per_unit'}, 'active': False}" → "Jobs home help slab: type: per unit, active: no".
+ *  Only codes and such a list of settings change. Sentences, ids, handles, addresses, file names and links stay as they are. */
+export const detailWords = (s: string): string => s
+  .replace(/\{['"][^]*\}/g, x => x.replace(/\bTrue\b|\btrue\b/g, 'yes').replace(/\bFalse\b|\bfalse\b/g, 'no').replace(/\bNone\b|\bnull\b/g, 'empty').replace(/[{}[\]'"]/g, '').replace(/[a-z]+(?:_[a-z]+)+/g, w => w.replace(/_/g, ' ')))
+  .replace(/^([a-z_]+)=(?=[a-z_]+\.[a-z])/, '$1: ').replace(/(?<=[a-z]),(?=[a-z_]+\.[a-z])/g, ', ')
+  .replace(/(?<![@\w./-])[a-z]{2,}(?:[._][a-z]+)+\b(?![@\w/-]|\.\w)/g, w => /\.(?:com|in|app|org|net|csv|json|pdf|png|jpe?g|webp|zip|html|md|mp[34])$/.test(w) || ID.test(w) ? w : actionWords(w));

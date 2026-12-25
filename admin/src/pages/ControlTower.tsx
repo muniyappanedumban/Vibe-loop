@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ADS_GROUPS } from '../adsGroups';
+import { actionWords, detailWords } from '../plainWords';
 import { Off, SwitchRow, type Look } from '../TurnOn';
 
 type Pool = { campaigns: number; byStatus?: Record<string, number>; impressions?: number; clicks?: number; spent?: number };
@@ -77,7 +78,7 @@ export function ControlTower() {
     </Card>
     <Card title="Recent changes">
       {t.AuditCenter.recent.length ? <table className="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
-        {t.AuditCenter.recent.map((r, i) => <tr key={i}><td>{new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{r.actor}</td><td>{r.action} <span className="muted small">{r.detail}</span></td></tr>)}</tbody></table>
+        {t.AuditCenter.recent.map((r, i) => <tr key={i}><td>{new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{r.actor}</td><td title={`${r.action} ${r.detail}`}>{actionWords(r.action)} <span className="muted small">{detailWords(r.detail)}</span></td></tr>)}</tbody></table>
         : <p className="muted">Nothing changed yet.</p>}
     </Card>
   </div>;

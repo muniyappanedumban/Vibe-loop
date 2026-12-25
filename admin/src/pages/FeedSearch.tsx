@@ -125,7 +125,7 @@ function Profiles({ c, module, note, surfaces, done }: { c: Cfg; module: string;
   const cur = { ...(all[sf] ?? {}), ...p };
   const save = () => api('/admin/ranking/config', { method: 'PUT', body: { module, note: note || `${PLACE[sf] ?? sf}: own numbers`, changes: { profiles: { ...all, [sf]: cur } } } })
     .then(() => { setP({}); setMsg('Saved as a new version'); done(); }).catch((e: any) => setMsg(e?.message ?? 'Not saved'));
-  return <Card title="Home and Videos with their own numbers" extra={<div className="row">{surfaces.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} aria-pressed={sf === x} onClick={() => { setSf(x); setP({}); }}>{PLACE[x] ?? x}</button>)}</div>}>
+  return <Card title="Home and Videos with their own numbers" extra={<div className="row">{surfaces.map(x => <button key={x} className={'btn sm ' + (sf === x ? 'prism' : 'ghost')} aria-pressed={sf === x} onClick={() => { setSf(x); setP({}); }}>{PLACE[x] ?? codeWord(x)}</button>)}</div>}>
     <p className="muted small">A number you don't move here is the one from above. Search goes by the words people type, not by these numbers.</p> <SwitchHere k={'rankingProfiles'} />
     <table><tbody>{Object.keys(c.weights).map(k => <tr key={k}><td><b>{wName(k)}</b></td>
       <td><input type="range" min={0} max={5} step={0.1} value={cur[k] ?? c.weights[k]} onChange={e => setP({ ...p, [k]: +e.target.value })} aria-label={`${sf} ${k}`} /></td>

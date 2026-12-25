@@ -26,7 +26,7 @@ export function BadgeDesk() {
           </div>))}
       </Card>
       <Card title="Requests">
-        <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">{['pending', 'approved', 'rejected', 'withdrawn', 'closed_unreviewed', 'revoked', ''].map(s => <option key={s} value={s}>{s || 'all'}</option>)}</select>
+        <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">{['pending', 'approved', 'rejected', 'withdrawn', 'closed_unreviewed', 'revoked', ''].map(s => <option key={s} value={s}>{s ? codeWord(s) : 'All'}</option>)}</select>
         {reqs.error ? <ApiErr msg={reqs.error} off={reqs.off} retry={reqs.reload} /> : (reqs.data ?? []).length === 0 ? <p className="muted small">No requests.</p> :
           <table className="tbl small mt"><thead><tr><th>Who</th><th>Badge</th><th>Note</th><th>Paid</th><th>Decision</th></tr></thead><tbody>
             {(reqs.data ?? []).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>

@@ -170,7 +170,7 @@ export function RjiAi() {
       {person && <>
         <p><b>{person.user.handle}</b> · tier now: <Pill tone="violet">{person.tier}</Pill>{person.admin.suspended ? <> <Pill tone="coral">suspended</Pill></> : null}</p>
         <table className="tbl"><tbody>
-          <tr><td>Grant a tier</td><td>{['free', 'plus', 'pro', 'business', 'enterprise'].map(t => <button key={t} className={'chip' + (person.admin.tier === t ? ' on' : '')} disabled={busy} onClick={() => setPerson_({ tier: t, until: null })}>{t}</button>)}<button className="chip" disabled={busy} onClick={() => setPerson_({ clearTier: true })}>clear</button></td></tr>
+          <tr><td>Grant a tier</td><td>{['free', 'plus', 'pro', 'business', 'enterprise'].map(t => <button key={t} className={'chip' + (person.admin.tier === t ? ' on' : '')} disabled={busy} onClick={() => setPerson_({ tier: t, until: null })}>{codeWord(t)}</button>)}<button className="chip" disabled={busy} onClick={() => setPerson_({ clearTier: true })}>clear</button></td></tr>
           <tr><td>Grant for 7 days</td><td><button className="btn" disabled={busy} onClick={() => setPerson_({ tier: 'pro', until: Date.now() + 7 * 86_400_000 })}>Pro for 7 days</button></td></tr>
           <tr><td>Daily chat limit</td><td><input className="narrow" aria-label="chat limit" defaultValue={person.admin.limits?.chat ?? ''} disabled={busy} onBlur={e => e.target.value && setPerson_({ limits: { ...(person.admin.limits ?? {}), chat: Number(e.target.value) } })} /></td></tr>
           <tr><td>Suspend RAJI for this person</td><td><Toggle on={!!person.admin.suspended} danger label="suspend" disabled={busy} onClick={() => setPerson_({ suspended: !person.admin.suspended })} /></td></tr>
@@ -236,7 +236,7 @@ export function RjiAi() {
     {tab === 'Shield' && shield && <Card title="RAJI Shield: scam, phishing and threat checks" extra={shieldOv ? <Pill tone={shieldOv.openAdminAlerts ? 'amber' : 'mint'}>{shieldOv.openAdminAlerts} open alerts</Pill> : null}>
       <p className="muted">{shield.limits}</p>
       <table className="tbl"><tbody>
-        <tr><td>Admin gets an alert from level</td><td className="row" style={{ gap: 6 }}>{(['caution', 'warning', 'danger'] as const).map(l => <button key={l} className={'chip' + (shield.adminAlertLevel === l ? ' on' : '')} disabled={busy} onClick={() => saveShield({ adminAlertLevel: l })}>{l}</button>)}</td></tr>
+        <tr><td>Admin gets an alert from level</td><td className="row" style={{ gap: 6 }}>{(['caution', 'warning', 'danger'] as const).map(l => <button key={l} className={'chip' + (shield.adminAlertLevel === l ? ' on' : '')} disabled={busy} onClick={() => saveShield({ adminAlertLevel: l })}>{codeWord(l)}</button>)}</td></tr>
         <tr><td>People get a notification (warning and danger)</td><td><Toggle on={shield.notifyUsers} label="notify people" disabled={busy} onClick={() => saveShield({ notifyUsers: !shield.notifyUsers })} /></td></tr>
         {(['chat', 'call', 'video', 'link', 'file'] as ShieldKind[]).map(k => <tr key={k}><td>{({ chat: 'Likely spam label on chats', call: 'Likely spam on incoming calls', video: 'Likely spam label on videos', link: 'Warning before a bad link or page opens', file: 'Warning before an APK or risky file opens' })[k]}</td><td><Toggle on={shield.kinds?.[k] !== false} label={k} disabled={busy} onClick={() => saveShield({ kinds: { [k]: shield.kinds?.[k] === false } })} /></td></tr>)}
         <tr><td>Extra words to watch (comma separated)</td><td><input aria-label="extra keywords" defaultValue={shield.extraKeywords.join(', ')} disabled={busy} onBlur={e => saveShield({ extraKeywords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
@@ -354,7 +354,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Open a ticket by itself when a person is needed</td><td><Toggle on={agent.autoQueue} label="auto queue" disabled={busy} onClick={() => saveAgent({ autoQueue: !agent.autoQueue })} /></td></tr>
         <tr><td>Topics that always go to a person</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.categories.map(c => { const on = agent.humanOnly.includes(c); return <button key={c} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ humanOnly: on ? agent.humanOnly.filter(x => x !== c) : [...agent.humanOnly, c] })}>{c}</button>; })}</td></tr>
-        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{t}</button>)}</td></tr>
+        <tr><td>Reply tone (a model rewords; with no model the help text goes out unchanged)</td><td className="row" style={{ gap: 6 }}>{agent.tones.map(t => <button key={t} className={'chip' + (agent.tone === t ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ tone: t })}>{codeWord(t)}</button>)}</td></tr>
         <tr><td>Languages (none chosen = all)</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{agent.languages.map(l => { const on = agent.langs.includes(l); return <button key={l} className={'chip' + (on ? ' on' : '')} disabled={busy} onClick={() => saveAgent({ langs: on ? agent.langs.filter(x => x !== l) : [...agent.langs, l] })}>{l}</button>; })}</td></tr>
       </tbody></table>
       {sup ? <><h4>Help by RAJI</h4><table className="tbl"><tbody>
@@ -369,7 +369,7 @@ export function RjiAi() {
     {tab === 'Vision' && vision && <Card title="Vision and media AI (15 features)"> <SwitchHere k={'rjiVision'} />
       <p className="muted">{vision.note}</p>
       <table className="tbl"><tbody>
-        <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{d}</button>)}</td></tr>
+        <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{codeWord(d)}</button>)}</td></tr>
         <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
         <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program (Tesseract) is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
       </tbody></table>

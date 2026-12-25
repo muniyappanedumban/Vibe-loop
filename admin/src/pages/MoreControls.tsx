@@ -7,6 +7,7 @@ import { sure } from '../Ask';
 import { Off, SwitchHere } from '../TurnOn';
 import { useSave } from './OtherApps';
 import { codeWord } from '../plainWords';
+import { toPaise } from '../bizApi';
 
 const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 /** A date box is India time; its last minute when it is an end. */
@@ -21,11 +22,11 @@ export function MoreControls() {
 
 type Rules = { on: boolean; per100: number; cap: number; days: number; worth: number };
 function Points() {
-  const { Card } = KIT; const q = useApi<Rules>('/admin/shop/loyalty'); const [f, setF] = useState<Rules | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setF(null); }); const v = f ?? q.data;
-  const box = (k: 'per100' | 'cap' | 'days' | 'worth', label: string) => <label>{label}<input inputMode="numeric" disabled={busy} value={v ? String(v[k]) : ''} onChange={e => v && setF({ ...v, [k]: whole(e.target.value) })} /></label>;
+  const { Card } = KIT; const q = useApi<Rules>('/admin/shop/loyalty'); const [f, setF] = useState<Rules | null>(null); const [rupees, setRupees] = useState<string | null>(null); const { busy, save, say } = useSave(() => { q.reload(); setF(null); setRupees(null); }); const v = f ?? q.data;
+  const box = (k: 'per100' | 'cap' | 'days', label: string) => <label>{label}<input inputMode="numeric" disabled={busy} value={v ? String(v[k]) : ''} onChange={e => v && setF({ ...v, [k]: whole(e.target.value) })} /></label>;
   return <Card title="Points from shops"><p className="muted">A buyer gets points when an order from a shop that takes part is delivered. The shop gives the money off, LoopVib does not pay it.</p><SwitchHere k={['shopRewards', 'shopLoyalty']} />{q.error ? <Off r={q} /> : !v ? <Load q={q} /> : <>
     <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={v.on} disabled={busy} onChange={e => setF({ ...v, on: e.target.checked })} /> Shops may give points</label>
-    <div className="grid" style={{ gap: 8 }}>{box('per100', 'Points for each ₹100')}{box('cap', 'Most points for one order')}{box('days', 'Days the points last')}{box('worth', 'One point is worth (paise)')}</div>
+    <div className="grid" style={{ gap: 8 }}>{box('per100', 'Points for each ₹100')}{box('cap', 'Most points for one order')}{box('days', 'Days the points last')}<label>One point is worth (₹)<input inputMode="decimal" disabled={busy} value={rupees ?? (v ? String(v.worth / 100) : '')} onChange={e => { if (v) { setRupees(e.target.value); setF({ ...v, worth: toPaise(e.target.value) || 0 }); } }} /></label></div>
     {say}<button className="btn mt" disabled={busy || !f || f.days < 1 || f.worth < 1} onClick={() => void save('Change the points from shops.', () => api('/admin/shop/loyalty', { method: 'PUT', body: v }))}>Save</button></>}</Card>;
 }
 

@@ -76,10 +76,10 @@ export function AdsDesk() {
         </div>
         <p className="muted small">Spend is recognised as revenue when delivered (not at top-up). Monthly invoices: Finance → Refunds / invoices run.</p>
       </Card> : null}
-      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</div>}>
+      <Card title="Review" extra={<div className="row">{(['campaigns', 'creatives', 'advertisers'] as const).filter(t => fin || t !== 'advertisers').map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} aria-pressed={tab === t} onClick={() => setTab(t)}>{codeWord(t)}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
         {tab === 'campaigns' ? (<>
-          <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'held', 'mine', 'archived', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} aria-pressed={cst === s} onClick={() => setCst(s)}>{s}</button>)}</div>
+          <div className="row mt">{['pending', 'active', 'approved', 'paused', 'changes', 'rejected', 'held', 'mine', 'archived', 'all'].map(s => <button key={s} className={'btn sm ' + (cst === s ? 'prism' : 'ghost')} aria-pressed={cst === s} onClick={() => setCst(s)}>{codeWord(s)}</button>)}</div>
           <div className="row mt" style={{ gap: 6, alignItems: 'center' }}><label className="small">Two people approve campaigns from ₹ <input aria-label="Two approvals from, in rupees" inputMode="decimal" placeholder="never" value={limit} disabled={!meta.data} onChange={e => setLim(e.target.value)} style={{ width: 110 }} /></label>
             <button className="btn sm ghost" disabled={lim === null || limitBad || busy === 'limit'} onClick={() => run('limit', () => api('/admin/ad-review/settings', { method: 'PUT', body: { secondApprovalAbove: limit.trim() ? Math.round(Number(limit) * 100) : null } }).then(() => setLim(null)), 'Saved. A higher limit, or none, waits for a second person.', meta.reload)}>Save</button>
             <span className="small muted">Empty: one person is enough.</span></div>
@@ -129,7 +129,7 @@ export function AdsDesk() {
                     <button className="btn sm ghost" disabled={busy === x.id || needNote(x.id)} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'reject', note: note[x.id] } }), 'Creative rejected', crs.reload)}>Reject</button></div></td>
                 </tr>))}</tbody></table>)
         ) : (<>
-          <div className="row mt">{['pending', 'verified', 'rejected', 'suspended', 'all'].map(s => <button key={s} className={'btn sm ' + (ast === s ? 'prism' : 'ghost')} aria-pressed={ast === s} onClick={() => setAst(s)}>{s}</button>)}</div>
+          <div className="row mt">{['pending', 'verified', 'rejected', 'suspended', 'all'].map(s => <button key={s} className={'btn sm ' + (ast === s ? 'prism' : 'ghost')} aria-pressed={ast === s} onClick={() => setAst(s)}>{codeWord(s)}</button>)}</div>
           {advs.error ? <Off r={advs} /> : !advs.data?.length ? <p className="muted">Nothing here.</p> : (
             <table className="mt"><thead><tr><th>Business</th><th>Details</th><th>Wallet</th><th>Status</th><th /></tr></thead>
               <tbody>{advs.data.map(a => (
