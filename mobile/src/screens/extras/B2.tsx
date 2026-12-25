@@ -91,7 +91,7 @@ type Entry = { id: string; text: string; mediaUrl: string | null; at: number; us
 type Chal = { id: string; title: string; rules: string; endsAt: number; ended: boolean; entries: number; list?: Entry[]; mine?: Entry | null; winners?: Entry[] };
 export function MicroChallenges({ navigation }: any) {
   const [d, err, reload] = useLoad<{ live: Chal[]; past: Chal[] }>('/addons/b2/challenges');
-  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN')}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
+  const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
   return <Screen><Header title={$t("app.screens.extras.B2.micro_challenges", "Micro Challenges")} sub={$t("app.screens.extras.B2.a_new_challenge_from_the_vibeloop_team_e", "A new challenge from the LoopVib team every week")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="MicroChallenges" id="live-now" index={0} title={$t("app.screens.extras.B2.live_now", "Live now")}><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></CollapsibleSection>
@@ -104,7 +104,7 @@ export function MicroChallenge({ route }: any) {
   const [txt, setTxt] = useState(''); const [media, setMedia] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B2.challenge", "Challenge")} /><Card><Empty text="Open a challenge from the list." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString('en-IN')}`) : ''} />
+    <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}`) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B2.rules", "RULES")}</Text><Text style={[T.body, { marginTop: 4 }]}>{d.rules}</Text></Card>
       {d.ended ? <CollapsibleSection screen="MicroChallenge" id="winners" index={0} title={$t("app.screens.extras.B2.winners", "Winners")}><Card>{(d.winners ?? []).map((e, i) => <Row key={e.id} icon="trophy" title={`#${i + 1} ${e.user?.name ?? 'Someone'}`} sub={`${e.text} · ${e.votes} upvotes`} />)}

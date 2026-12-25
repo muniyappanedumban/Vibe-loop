@@ -211,7 +211,7 @@ type Tb = { prompt: Prompt | null; entries: TbEntry[]; mine: TbEntry | null; min
 const PostThumb = ({ p }: { p: PostB }) => <View style={{ marginTop: 8, padding: vsp(10), borderRadius: 10, backgroundColor: C.bg }}>
   {p.mediaUrl && p.mediaKind !== 'video' ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 150, borderRadius: 8, marginBottom: 6 }} accessibilityLabel={$t("app.screens.extras.B11.original_post", "Original post")} /> : null}
   <Text style={T.small} numberOfLines={3}>{p.text || (p.mediaKind === 'video' ? '(video post)' : '(media post)')}</Text>
-  <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {new Date(p.at).toLocaleDateString('en-IN')}</Text>
+  <Text style={T.tiny}>{$t("app.screens.extras.B11.originally_posted", "Originally posted")} {new Date(p.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
 </View>;
 export function ThrowbackThursday() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Tb>('/addons/b11/throwback');
@@ -221,13 +221,13 @@ export function ThrowbackThursday() {
     <Header title={$t("app.screens.extras.B11.throwback_thursday", "Throwback Thursday")} sub={$t("app.screens.extras.B11.a_weekly_prompt_bring_back_one_of_your_o", "A weekly prompt — bring back one of your old posts")} />
     {!d ? <Wait err={err} retry={reload} /> : !d.prompt ? <Card><Empty text="This week's throwback hasn't been unlocked yet — check back on Thursday." /></Card> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
-        <Text style={T.tiny}>{$t("app.screens.extras.B11.this_week", "THIS WEEK ·")} {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN')}</Text>
+        <Text style={T.tiny}>{$t("app.screens.extras.B11.this_week", "THIS WEEK ·")} {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
       </Card>
       <CollapsibleSection screen="ThrowbackThursday" id="your-throwback" index={0} title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
         <Text style={T.small}>{$t("app.screens.extras.B11.pick_one_of_your_posts_at_least", "Pick one of your posts at least")} {d.minAgeDays} {$t("app.screens.extras.B11.days_old", "days old.")}</Text>
         {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
-          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN')} onPress={() => setPick(p.id)}
+          <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} onPress={() => setPick(p.id)}
             right={pick === p.id ? <Tag label={$t("app.screens.extras.B11.picked", "PICKED")} /> : undefined} />)}
         <Field label={$t("app.screens.extras.B11.caption", "Caption")} value={cap} onChangeText={setCap} maxLength={200} placeholder={$t("app.screens.extras.B11.where_it_all_began", "Where it all began…")} />
         <Btn icon="undo" title={busy ? 'Posting…' : d.mine ? 'Replace my throwback' : 'Post throwback'} disabled={busy || !pick || cap.trim().length < 2}
