@@ -938,3 +938,7 @@ def _apply_retention(db: Session, p: dict, ap: M.User):
 
 from . import makerchecker as _MC  # noqa: E402
 _MC.register("trust.retention")(_apply_retention); _MC.register("trust.needed")(_apply_needed)
+
+from .config_resolver import BASE as _BASE_UX  # noqa: E402
+from .feature_registry import META as _META_UX  # noqa: E402
+_BASE_UX["features"].setdefault("trustHistory", False); _META_UX["trustHistory"] = ("core", "vibeloop8", "normal", ["trust"])   # UX gap 29: decisions on my checks with day and reason, "Send again" (app only; GET /me/trust/checks already has them), OFF
