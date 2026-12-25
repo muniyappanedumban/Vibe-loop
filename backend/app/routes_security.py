@@ -5,7 +5,7 @@ Admin switches (User App Settings → Global):
   security.newDeviceAlerts  push + activity entry when an account signs in on a device it hasn't used before
   security.sessionList      users can see and sign out their devices
 """
-import base64, hashlib, hmac, secrets, struct, time
+import base64, hashlib, hmac, re, secrets, struct, time
 from urllib.parse import quote
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
@@ -141,11 +141,16 @@ def _peppered(pin: str) -> str:
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
     db.add(M.SecurityEvent(user_id=u.id, kind=kind, detail=detail[:300], ip=mask_ip(ip) if ip else ""))
 
+ANDROID = {21: "5", 22: "5.1", 23: "6", 24: "7", 25: "7.1", 26: "8", 27: "8.1", 28: "9", 29: "10", 30: "11", 31: "12", 32: "12", 33: "13", 34: "14", 35: "15", 36: "16", 37: "17"}
+def plain_device(name: str | None) -> str:
+    """Apps up to Dec 2026 send the number programmers use ("V2058 (Android 33)"), and older rows keep it: the owner knows the phone as Android 13."""
+    return re.sub(r"\(Android (\d\d)\)", lambda m: f"(Android {ANDROID.get(int(m[1]), m[1])})", name or "")
+
 def device_of(req: Request) -> tuple[str, str]:
     did = (req.headers.get("x-device-id") or "").strip()[:64]
     name = (req.headers.get("x-device-name") or req.headers.get("user-agent") or "Unknown device").strip()[:120]
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
-    return did, name
+    return did, plain_device(name)
 
 def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False, stay: bool = False) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
@@ -288,7 +293,7 @@ def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db
 
 # ---------- sessions ----------
 def session_json(s: M.AuthSession, cur: str | None) -> dict:
-    return {"id": s.id, "device": s.device_name, "ip": s.ip, "createdAt": s.created_at, "lastSeen": s.last_seen, "current": s.id == cur}
+    return {"id": s.id, "device": plain_device(s.device_name), "ip": s.ip, "createdAt": s.created_at, "lastSeen": s.last_seen, "current": s.id == cur}
 
 @router.get("/me/sessions")
 def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
@@ -332,7 +337,7 @@ def logout(b: LogoutIn | None = None, u: M.User = Depends(current_user), sid: st
 @router.get("/me/security-events")
 def my_events(limit: int = 50, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(max(1, min(limit, 200)))).all()
-    return {"items": [{"id": e.id, "at": e.at, "kind": "Wrong password" if e.kind == "password_wrong" else e.kind, "detail": e.detail, "ip": e.ip} for e in rows]}
+    return {"items": [{"id": e.id, "at": e.at, "kind": "Wrong password" if e.kind == "password_wrong" else e.kind, "detail": plain_device(e.detail), "ip": e.ip} for e in rows]}
 
 # ---------- admin ----------
 def looked(db: Session, a: M.User, what: str, uid: str) -> None:
