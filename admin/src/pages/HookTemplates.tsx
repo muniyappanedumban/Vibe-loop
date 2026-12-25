@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { SwitchHere } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Hook = { id: string; title: string; pattern: string; style: string; active: boolean; seconds: number; kind?: string; own?: boolean };
 type Draft = { id: string | null; title: string; pattern: string; style: string; active: boolean; kind: string; own: boolean };
@@ -29,9 +30,9 @@ export function HookTemplatesPage() {
     <Gate rs={[r]}>{() => { const styles = r.data!.styles; return <>
       {edit ? <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
         <input aria-label="Name" placeholder="Name" maxLength={40} value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })} />
-        <select aria-label="What it is for" value={edit.kind} disabled={!!edit.id} onChange={e => setEdit({ ...edit, kind: e.target.value })}>{(r.data!.kinds ?? ['text']).map(k => <option key={k} value={k}>{KIND[k] ?? k}</option>)}</select>
+        <select aria-label="What it is for" value={edit.kind} disabled={!!edit.id} onChange={e => setEdit({ ...edit, kind: e.target.value })}>{(r.data!.kinds ?? ['text']).map(k => <option key={k} value={k}>{KIND[k] ?? codeWord(k)}</option>)}</select>
         <input aria-label="Words" placeholder="Stop scrolling if you love {topic}" maxLength={120} style={{ minWidth: 280 }} value={edit.pattern} onChange={e => setEdit({ ...edit, pattern: e.target.value })} />
-        {edit.kind === 'text' ? <select aria-label="Style" value={edit.style} onChange={e => setEdit({ ...edit, style: e.target.value })}>{styles.map(s => <option key={s} value={s}>{LOOK[s] ?? s}</option>)}</select> : null}
+        {edit.kind === 'text' ? <select aria-label="Style" value={edit.style} onChange={e => setEdit({ ...edit, style: e.target.value })}>{styles.map(s => <option key={s} value={s}>{LOOK[s] ?? codeWord(s)}</option>)}</select> : null}
         <label className="small"><input type="checkbox" checked={edit.own} onChange={e => setEdit({ ...edit, own: e.target.checked })} /> Only with the person's own result</label>
         <label className="small"><input type="checkbox" checked={edit.active} onChange={e => setEdit({ ...edit, active: e.target.checked })} /> Offered to creators</label>
         <button className="btn sm" disabled={busy || !ok} onClick={save}>{edit.id ? 'Save' : 'Add'}</button>

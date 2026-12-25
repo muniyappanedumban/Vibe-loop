@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Art = { light: string; dark?: string | null; active?: string | null; disabled?: string | null; alt: string; version?: number; by?: string; publishedBy?: string; publishedAt?: number };
 type Row = { id: string; category: string; name: string; icon: string | null; draft: Art | null; live: Art | null; history: Art[] };
@@ -23,7 +24,7 @@ export function VibeMarks() {
     <Card title={`VibeMarks · ${lib.data.marks.length} marks`}>
       <p>{counts.live} with published art · {counts.draft} drafts waiting for a second person · {counts.text} show a text label (no built-in icon yet). People see published icons only while Vibe Marks is switched on.</p>
       <div className="row">
-        <select value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{c}</option>)}</select>
+        <select value={cat} onChange={e => setCat(e.target.value)}><option value="all">All categories</option>{lib.data.categories.map(c => <option key={c} value={c}>{codeWord(c)}</option>)}</select>
         <input placeholder="Search id or name" value={q} onChange={e => setQ(e.target.value)} />
       </div>
       {msg ? <p role="status">{msg}</p> : null}

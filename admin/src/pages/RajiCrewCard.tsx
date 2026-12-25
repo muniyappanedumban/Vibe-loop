@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 type Step = { do: string; arg: string };
 type Skill = { id?: string; name: string; steps: Step[] };
@@ -34,7 +35,7 @@ export default function RajiCrewCard() {
       <button type="button" className="btn sm" onClick={() => setD({ ...d, added: d.added.filter((_, j) => j !== i) })}>Remove</button></div>)}
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
       <input placeholder="Skill name" value={name} maxLength={80} onChange={e => setName(e.target.value)} />
-      <select value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a}>{a}</option>)}</select>
+      <select value={act} onChange={e => setAct(e.target.value)}>{ACTS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
       <input placeholder="What, e.g. bakery in Salem" value={arg} maxLength={200} onChange={e => setArg(e.target.value)} />
       <button type="button" className="btn sm" disabled={name.trim().length < 2} onClick={() => { setD({ ...d, added: [...d.added, { name: name.trim(), steps: [{ do: act, arg }] }] }); setName(''); setArg(''); }}>Add</button>
     </div>

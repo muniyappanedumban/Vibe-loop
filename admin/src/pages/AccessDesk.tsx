@@ -10,7 +10,7 @@ import { AccessRequests } from './AccessRequests';
 import { PointsCard } from './PointsCard';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, hasUses, stateOf, timesWords, type Credit, type Grant } from '../accessGrants';
-import { loadError } from '../api';
+import { type Fail, failOf, Off } from '../TurnOn';
 import { FeatureCard } from './FeatureCard';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
@@ -23,7 +23,8 @@ export function AccessDesk() {
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
   const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
+  const [fail, setFail] = useState<Fail | null>(null);
+  const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); setFail(null); } catch (e) { setItems([]); setFail(failOf(e)); } }, []);
   useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
@@ -40,6 +41,7 @@ export function AccessDesk() {
   const sel = (label: string, v: string, opts: [string, string][], set: (v: string) => void) => <select aria-label={label} value={v} onChange={e => set(e.target.value)}>{opts.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {fail ? <Off r={{ ...fail, reload: () => void load() }} /> : null}
     <datalist id="access-features">{feats.map(x => <option key={x} value={x} />)}</datalist>
     <FeatureCard />
     <Card title="Can this person use it?">

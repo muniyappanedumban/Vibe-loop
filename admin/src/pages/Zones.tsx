@@ -7,6 +7,7 @@ import { api } from '../api';
 import { ZoneMap } from './ZoneMap';
 import { ZoneHeat } from './ZoneHeat';
 import { PLACE, code, stateZone, zoneWarnings, type Zone, type Zones as List } from '../zones';
+import { codeWord } from '../plainWords';
 
 type Past = { at: number; by: string; zones: Record<string, Zone> };
 const LEVELS = ['region', 'zone', 'city', 'town', 'local_area'];
@@ -55,7 +56,7 @@ export function Zones() {
       <Card title="States by zone"><p className="muted small">The zone each state gets. Pick a state to move it. A dashed border means no zone lists it.</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(9, minmax(0, 1fr))', gap: 3 }}>{Object.entries(PLACE).map(([s, [r, c]]) => { const z = stateZone(zs, s); return <button key={s} type="button" aria-pressed={at === s} aria-label={`${names[s] ?? s}: ${z.key}`} title={`${names[s] ?? s}: ${z.key}`} onClick={() => setAt(at === s ? null : s)}
           style={{ gridRow: r + 1, gridColumn: c, background: hue(z.key), color: '#1a1a2e', border: at === s ? '2px solid #1a1a2e' : z.listed ? '1px solid transparent' : '1px dashed #555', borderRadius: 6, padding: '6px 0', fontSize: 11, overflow: 'hidden' }}><b>{s}</b><br /><small>{z.key.slice(0, 6)}</small></button>; })}</div>
-        {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{k}</option>)}</select></label> : null}</Card>
+        {at ? <label className="small">{names[at] ?? at} belongs to <select value={stateZone(zs, at).listed ? stateZone(zs, at).key : ''} onChange={e => move(at, e.target.value)}><option value="">no zone</option>{zs.map(([k]) => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label> : null}</Card>
       <Card title="Overlaps and gaps">{warn.length ? <ul className="small">{warn.map(w => <li key={w}>{w}</li>)}</ul> : <p className="muted">None found.</p>}</Card>
       <Card title="Earlier versions">{past.length ? past.map(p => <div key={p.at} className="row small"><span className="grow">Until {when(p.at)}, changed by {p.by}: {Object.keys(p.zones).length} zones</span>
         <button className="btn sm ghost" onClick={() => { setZs(Object.entries(p.zones)); setMsg('Loaded. Check it, then save.'); }}>Use this</button></div>) : <p className="muted">No earlier versions yet.</p>}</Card>

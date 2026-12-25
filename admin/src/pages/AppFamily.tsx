@@ -124,7 +124,7 @@ export function AppFamily() {
         <label>Where it appears<select value={cur().placement ?? 'home'} onChange={e => patch({ placement: e.target.value as any })}>
           <option value="home">Section in the Home feed</option><option value="top">Icon in the top corner (opens a sheet)</option><option value="both">Both</option></select></label>
         <label>Style<select value={cur().style ?? 'cards'} onChange={e => patch({ style: e.target.value as any })}><option value="cards">Cards (logo, name, tagline, button)</option><option value="icons">Icon grid (logo + name)</option></select></label>
-        <label>Top-corner icon<select value={cur().topIcon ?? 'library'} onChange={e => patch({ topIcon: e.target.value })}>{['library', 'spark', 'home', 'plus', 'loops', 'film', 'bell', 'user'].map(i => <option key={i} value={i}>{i}</option>)}</select></label>
+        <label>Top-corner icon<select value={cur().topIcon ?? 'library'} onChange={e => patch({ topIcon: e.target.value })}>{['library', 'spark', 'home', 'plus', 'loops', 'film', 'bell', 'user'].map(i => <option key={i} value={i}>{codeWord(i)}</option>)}</select></label>
         <LogoField label="Top-corner image (replaces the icon)" value={cur().topImageUrl} onChange={u => patch({ topImageUrl: u })} />
         <label>Top-corner label (screen readers)<input value={cur().topLabel ?? ''} onChange={e => patch({ topLabel: e.target.value })} /></label>
         <label>Button text (blank = "Get it on Google Play" / "Download on the App Store")<input value={cur().openLabel ?? ''} onChange={e => patch({ openLabel: e.target.value })} /></label>

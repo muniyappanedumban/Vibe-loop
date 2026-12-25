@@ -72,7 +72,7 @@ export function GameRewards() {
             {!items.length ? <tr><td colSpan={6} className="muted small">No rewards yet.</td></tr> : null}</tbody></table>
         <div className="row">
           <input aria-label="Reward id" placeholder="id (a-z, 0-9, -)" value={nr.id} onChange={e => setNr({ ...nr, id: e.target.value.toLowerCase() })} />
-          <select aria-label="Reward type" value={nr.type} onChange={e => setNr({ ...nr, type: e.target.value as Reward['type'] })}>{['badge', 'skin', 'coupon', 'gift', 'cash'].map(t => <option key={t}>{t}</option>)}</select>
+          <select aria-label="Reward type" value={nr.type} onChange={e => setNr({ ...nr, type: e.target.value as Reward['type'] })}>{['badge', 'skin', 'coupon', 'gift', 'cash'].map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select>
           <input aria-label="Reward name" placeholder="Name" value={nr.name} maxLength={80} onChange={e => setNr({ ...nr, name: e.target.value })} />
           {nr.type === 'cash' ? <input aria-label="Rupees" type="number" min={10} max={100} placeholder="₹10–₹100" value={nr.rupees} onChange={e => setNr({ ...nr, rupees: e.target.value })} /> : null}
           {nr.type === 'coupon' || nr.type === 'gift' ? <input aria-label="Stock" type="number" min={0} placeholder="How many" value={nr.stock} onChange={e => setNr({ ...nr, stock: e.target.value })} /> : null}

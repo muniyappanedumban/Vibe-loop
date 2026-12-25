@@ -102,7 +102,7 @@ const SAID: Record<string, string> = {
 };
 /** A code the server sends (a state, a kind, a role, a company) as a word: "on_hold" → "On hold", "kyc" → "KYC". Ids, handles, numbers and sentences stay as they are. */
 export const codeWord = (v: unknown): string => {
-  const s = String(v ?? ''); if (SAID[s]) return SAID[s];
+  const s = String(v ?? ''); if (SAID[s]) return SAID[s]; if (/^[A-Z]+(?:_[A-Z]+)+$/.test(s)) return codeWord(s.toLowerCase());
   if (!/^[a-z]{2,}(?:_[a-z]+|[A-Z][a-z]+)*$/.test(s) || /^(?:usr|org|ord|sub|cmp|adv|post|conv|plan|pay|inv|tkt)_/.test(s)) return SHORT.has(s) ? s.toUpperCase() : s;
   return words(s).replace(/[A-Za-z]+/g, w => SHORT.has(w.toLowerCase()) ? w.toUpperCase() : w);
 };

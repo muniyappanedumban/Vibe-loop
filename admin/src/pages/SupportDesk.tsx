@@ -78,7 +78,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">
       <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
-      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>
     <div className="row wrap mt">
@@ -94,7 +94,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.from === 'raji' ? 'RAJI (automatic, from the help pages)' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
       <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
-      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l}>{l}</option>)}</select>}
+      {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>}
       {!cid && <textarea value={text} onChange={e => setText(e.target.value)} rows={3} style={{ minWidth: 320 }} />}
       <label className="row"><input type="checkbox" checked={internal} onChange={e => setInternal(e.target.checked)} />Internal note</label>
       <label className="row"><input type="checkbox" checked={wait} disabled={internal} onChange={e => setWait(e.target.checked)} />Wait for member</label>

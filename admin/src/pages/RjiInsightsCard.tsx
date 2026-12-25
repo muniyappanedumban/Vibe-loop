@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 type Feat = { feature: string; name: string; uses: number; people: number; usesBefore: number; peopleBefore: number; droppedOff: number; dropOffPct: number | null };
 type Group = { key: string; count: number };
@@ -21,7 +22,7 @@ export default function RjiInsightsCard() {
   useEffect(() => { load(); }, [load]);
   const groups = (title: string, g: Group[]) => <div><b>{title}</b>{g.length ? <table className="tbl"><tbody>{g.map(x => <tr key={x.key}><td>{x.key}</td><td>{x.count}</td></tr>)}</tbody></table> : <p>Not enough to show.</p>}</div>;
   return <Card title="Insights: what people use, where they stop, what to improve"> <SwitchHere k={'rjiInsights'} />
-    <div className="row" style={{ gap: 12 }}><label>Days <select value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 14, 28].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+    <div className="row" style={{ gap: 12 }}><label>Days <select value={days} onChange={e => setDays(Number(e.target.value))}>{[7, 14, 28].map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></label>
       <button type="button" className="btn sm" disabled={busy || !d} onClick={() => load(true)}>Put the list in plain words (free server model)</button></div>
     {msg ? <p>{msg}</p> : null}
     {d ? <>
@@ -51,7 +52,7 @@ export function RjiLessonsCard() {
       <input value={x.id} onChange={e => set(i, 'id', e.target.value)} style={{ width: 90 }} aria-label="Lesson id" />
       <input value={x.title} onChange={e => set(i, 'title', e.target.value)} style={{ width: 240 }} aria-label="Title" />
       <input value={x.body} onChange={e => set(i, 'body', e.target.value)} style={{ width: 420 }} aria-label="Text" />
-      <select value={x.route} onChange={e => set(i, 'route', e.target.value)} aria-label="Screen it opens">{routes.map(r => <option key={r} value={r}>{r}</option>)}</select>
+      <select value={x.route} onChange={e => set(i, 'route', e.target.value)} aria-label="Screen it opens">{routes.map(r => <option key={r} value={r}>{codeWord(r)}</option>)}</select>
       <input value={x.needs} onChange={e => set(i, 'needs', e.target.value)} placeholder="switch it needs" style={{ width: 130 }} aria-label="Switch it needs" />
       <button type="button" className="btn sm" onClick={() => setItems(items.filter((_, j) => j !== i))}>Remove</button></div>)}
     <div className="row" style={{ gap: 8 }}><button type="button" className="btn sm" onClick={() => setItems([...items, { id: `lesson-${items.length + 1}`, title: '', body: '', route: routes[0] ?? 'RjiAi', needs: '' }])}>Add a lesson</button>

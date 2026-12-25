@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 type Food = { name: string; words: string[]; verdicts: Record<string, string> };
 type Cfg = { vet: { name: string; source: string; on: string; at: number } | null; foods: Food[]; builtIn: { name: string; verdicts: Record<string, string> }[]; signs: { name: string; level: string }[]; switches: Record<string, boolean>; note: string };
@@ -33,7 +34,7 @@ export default function PetCareCard() {
         {d.foods.map(f => <tr key={f.name}><td>{f.name}</td><td>{line(f.verdicts)}</td><td><button type="button" className="btn sm" disabled={busy} onClick={() => save(d.foods.filter(x => x !== f), vet.trim())}>Remove</button></td></tr>)}
         {d.builtIn.filter(f => !d.foods.some(x => x.name.toLowerCase() === f.name.toLowerCase())).map(f => <tr key={f.name}><td>{f.name}</td><td>{line(f.verdicts)}</td><td>Built in</td></tr>)}</tbody></table>
       <div className="row" style={{ gap: 12, marginTop: 12 }}><label>Food <input value={n.name} maxLength={60} onChange={e => setN({ ...n, name: e.target.value })} /></label><label>Other words, with commas <input value={n.words} onChange={e => setN({ ...n, words: e.target.value })} /></label>
-        <label>Animal <select value={n.animal} onChange={e => setN({ ...n, animal: e.target.value })}>{ANIMALS.map(a => <option key={a}>{a}</option>)}</select></label>
+        <label>Animal <select value={n.animal} onChange={e => setN({ ...n, animal: e.target.value })}>{ANIMALS.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select></label>
         <label>Advice <select value={n.verdict} onChange={e => setN({ ...n, verdict: e.target.value })}>{Object.entries(SAY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <button type="button" className="btn sm" disabled={busy || n.name.trim().length < 2} onClick={add}>Add or change</button></div>
       <p>Health signs: {d.signs.map(s => `${s.name} (${s.level === 'vet' ? 'call a vet now' : 'watch'})`).join(', ')}.</p></> : null}

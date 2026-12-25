@@ -129,7 +129,7 @@ def income(months: int = Query(12, ge=1, le=36), includeTest: bool = False, a: M
         inc = -int(amt or 0); totals[acct] += inc; by_kind[kind] = by_kind.get(kind, 0) + inc
         if k in by_month: by_month[k][acct] += inc; by_month[k]["total"] += inc
     # audited, but at most once an hour per person and query (vibeloop2): a reload doesn't flood the log
-    detail = f"months={months} includeTest={includeTest}"
+    detail = f"{months} months, {'test entries too' if includeTest else 'real entries only'}"
     last = db.scalar(_sel(M.Audit.at).where(M.Audit.actor == a.handle, M.Audit.action == "finance.income.view", M.Audit.detail == detail).order_by(M.Audit.at.desc()).limit(1))
     if not last or M.now_ms() - last > 3_600_000: audit(db, a.handle, "finance.income.view", detail); db.commit()
     return {"currency": "INR", "unit": "paise", "streams": [{"key": s, "label": STREAMS[s], "total": totals[s]} for s in STREAMS],

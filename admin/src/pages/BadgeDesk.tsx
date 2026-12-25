@@ -40,7 +40,7 @@ export function BadgeDesk() {
       </Card>
       <Card title="Remove a badge">
         <div className="row">
-          <select value={rv.type} onChange={e => setRv({ ...rv, type: e.target.value })} aria-label="Badge type">{Object.keys(types.data ?? {}).map(k => <option key={k}>{k}</option>)}</select>
+          <select value={rv.type} onChange={e => setRv({ ...rv, type: e.target.value })} aria-label="Badge type">{Object.keys(types.data ?? {}).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
           <input placeholder="User id" value={rv.user} onChange={e => setRv({ ...rv, user: e.target.value })} aria-label="User id" />
           <input placeholder="Reason (min 5 characters)" value={rv.reason} onChange={e => setRv({ ...rv, reason: e.target.value })} aria-label="Reason" style={{ flex: 1 }} />
           <button className="btn sm" disabled={!rv.user || rv.reason.trim().length < 5} onClick={() => act(`/admin/badges/${rv.type}/${rv.user}/revoke`, { reason: rv.reason }, 'Badge removed; the user was told and can appeal')}>Remove</button>

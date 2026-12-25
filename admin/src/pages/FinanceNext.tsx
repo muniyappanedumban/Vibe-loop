@@ -17,10 +17,10 @@ function Table<T>({ rows, cols, empty }: { rows: T[]; cols: Col<T>[]; empty: str
   return <div className="table-wrap"><table><thead><tr>{cols.map(([h]) => <th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={i}>{cols.map(([h, f]) => <td key={h}>{f(r)}</td>)}</tr>)}</tbody></table></div>;
 }
-function Read<T>({ title, path, note, children }: { title: string; path: string; note?: string; children: (d: T, reload: () => void) => React.ReactNode }) {
+function Read<T>({ title, path, note, k, children }: { title: string; path: string; note?: string; k?: string; children: (d: T, reload: () => void) => React.ReactNode }) {
   const { Card } = KIT; const q = useApi<T>(path);
   return <Card title={title}>{note ? <p className="small muted">{note}</p> : null}
-    {q.error ? <Off r={q} title={title} />
+    {q.error ? <Off r={{ ...q, off: q.off ?? k }} title={title} />
       : !q.data ? <p className="loading">Loading…</p> : children(q.data, q.reload)}</Card>;
 }
 async function send(path: string, method: string, body: Record<string, unknown>, done: () => void, setMsg: (m: string) => void) {
@@ -71,7 +71,7 @@ export function FinanceNext({ write }: { write: boolean }) {
       <Table rows={d.days} empty="No pause days." cols={[['Day', x => x.day], ['Kinds', x => x.kinds.map(k => tax.data?.names[k] ?? codeWord(k)).join(', ') || 'all'], ['Note', x => x.note]]} />
       {write ? <RowsForm label="Edit" add="Add a day" rows={d.days} cols={[{ k: 'day', label: 'Day', kind: 'day', need: true }, { k: 'kinds', label: 'Kinds (empty = all)', kind: 'list', hint: 'ticket, booking' }, { k: 'note', label: 'What people read' }]}
         onSave={v => send('/admin/money/pause-days', 'PUT', { days: v }, reload, setMsg)} /> : null}</>}</Read>
-    <Read<{ items: { code: string; words: string; rateBps: number }[] }> title="HSN / SAC codes" path="/gst/codes">{(d, reload) => <>
+    <Read<{ items: { code: string; words: string; rateBps: number }[] }> title="HSN / SAC codes" path="/gst/codes" k="hsnFinder">{(d, reload) => <>
       <Table rows={d.items} empty="No codes yet." cols={[['Code', x => x.code], ['Words', x => x.words], ['Rate %', x => x.rateBps / 100]]} />
       {write ? <RowsForm label="Edit" add="Add a code" rows={d.items} cols={[{ k: 'code', label: 'Code (4 to 8 digits)', need: true }, { k: 'words', label: 'What it covers' }, { k: 'rateBps', label: 'GST rate (%)', kind: 'percent', need: true }]}
         onSave={v => send('/admin/gst/codes', 'PUT', { codes: v }, reload, setMsg)} /> : null}</>}</Read>

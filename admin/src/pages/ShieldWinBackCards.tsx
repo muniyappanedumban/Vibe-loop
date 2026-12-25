@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
+import { codeWord } from '../plainWords';
 
 function useDesk<D>(path: string) {
   const [d, setD] = useState<D | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
@@ -21,7 +22,7 @@ export function FamilyShieldCard() {
       <label>Help line number <input className="narrow" inputMode="numeric" value={line ?? d.helpLine} maxLength={12} onChange={e => setLine(e.target.value.replace(/\D/g, ''))} /></label>
       <button type="button" className="btn sm" disabled={busy || (line ?? d.helpLine).length < 3} onClick={() => send('/admin/family-shield', 'PUT', { helpLine: line ?? d.helpLine })}>Save number</button></div>
     <div className="row" style={{ gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-      <label>Language <select value={lang} onChange={e => { setLang(e.target.value); setWords(null); }}>{['en', 'hi', 'ta', 'te', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur'].map(l => <option key={l} value={l}>{l}</option>)}</select></label>
+      <label>Language <select value={lang} onChange={e => { setLang(e.target.value); setWords(null); }}>{['en', 'hi', 'ta', 'te', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur'].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select></label>
       <label style={{ flex: 1 }}>Extra warning words, with commas <input style={{ width: '100%' }} value={now} onChange={e => setWords(e.target.value)} /></label>
       <button type="button" className="btn sm" disabled={busy || words === null} onClick={() => send('/admin/family-shield', 'PUT', { words: { ...d.words, [lang]: now.split(',').map(w => w.trim()).filter(Boolean) } }).then(() => setWords(null))}>Save words</button></div></> : null}
     {msg ? <p role="status">{msg}</p> : null}</Card>;
@@ -32,7 +33,7 @@ export function WinBackCard() {
   const { Card } = KIT; const { d, msg, busy, send } = useDesk<Win>('/admin/win-back');
   return <Card title="Win back customers"> <SwitchHere k={'bizWinBack'} />{d ? <>
     <p className="muted">{d.note}</p>
-    <label>Most offers one customer gets in 30 days, from all shops together <select value={d.perMonth} disabled={busy} onChange={e => send('/admin/win-back', 'PUT', { perMonth: Number(e.target.value) })}>{[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+    <label>Most offers one customer gets in 30 days, from all shops together <select value={d.perMonth} disabled={busy} onChange={e => send('/admin/win-back', 'PUT', { perMonth: Number(e.target.value) })}>{[1, 2, 3, 4].map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></label>
     <h4>Waiting for review</h4>
     {d.waiting.length ? <table className="tbl"><thead><tr><th>Shop</th><th>Offer</th><th>For</th><th></th></tr></thead><tbody>{d.waiting.map(o => <tr key={o.id}><td>{o.shop.name}</td><td>{o.percent}% off, good for {o.days} days</td><td>Agreed, and not seen for {o.away} days</td>
       <td className="row" style={{ gap: 6 }}><button type="button" className="btn sm" disabled={busy} onClick={() => send(`/admin/win-back/${o.shop.id}/${o.id}`, 'POST', { ok: true })}>Approve and send</button>

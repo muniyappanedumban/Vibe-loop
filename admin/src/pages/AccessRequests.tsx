@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { TurnOn } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Ask = { id: string; feature: string; mode: string; note: string; status: string; reason: string | null; sentAt: number; user: { id: string; handle: string }; missing: string[]; own: boolean };
 type Policy = { feature: string; verification: boolean; mobile: boolean; documents: string[]; admin_approval: boolean; valid_days: number | null; renew: 'none' | 'ask'; adults_only: boolean };
@@ -51,7 +52,7 @@ export function AccessRequests() {
     try { await api(`/admin/access/requests/${encodeURIComponent(r.id)}/decide`, { method: 'POST', body: { action, reason } }); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const rule = rules.find(p => p.feature === f);
   return <>
-    <Card title="Access requests" extra={<select aria-label="Which requests" value={status} onChange={e => setStatus(e.target.value)}>{STATES.map(s => <option key={s}>{s}</option>)}</select>}>
+    <Card title="Access requests" extra={<select aria-label="Which requests" value={status} onChange={e => setStatus(e.target.value)}>{STATES.map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select>}>
       {msg ? <p className="small" role="status">{msg}</p> : null}
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Who</th><th>Feature</th><th>Their note</th><th>Still missing</th><th /></tr></thead><tbody>
         {(rows ?? []).map(r => <tr key={r.id}><td>@{r.user.handle}</td><td>{r.feature} <small className="muted">{r.mode}</small></td><td className="small">{r.note}</td>

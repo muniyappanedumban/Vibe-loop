@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
+import { codeWord } from '../plainWords';
 
 type Match = { id?: string; sport: string; home: string; away: string; startAt: number; venue: string; state?: string };
 const SPORTS = ['cricket', 'football', 'kabaddi', 'hockey', 'badminton', 'tennis', 'chess', 'other'];
@@ -29,7 +30,7 @@ export function MatchVibesPage() {
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>Sport</th><th>Home</th><th>Away</th><th>Start</th><th>Venue</th><th>Room</th><th /></tr></thead><tbody>
         {items.map((m, i) => <tr key={m.id ?? `new${i}`}>
-          <td><select aria-label="Sport" value={m.sport} onChange={e => set(i, 'sport', e.target.value)}>{SPORTS.map(s => <option key={s} value={s}>{s}</option>)}</select></td>
+          <td><select aria-label="Sport" value={m.sport} onChange={e => set(i, 'sport', e.target.value)}>{SPORTS.map(s => <option key={s} value={s}>{codeWord(s)}</option>)}</select></td>
           <td><input aria-label="Home team" value={m.home} maxLength={60} onChange={e => set(i, 'home', e.target.value)} /></td>
           <td><input aria-label="Away team" value={m.away} maxLength={60} onChange={e => set(i, 'away', e.target.value)} /></td>
           <td><input aria-label="Start time" type="datetime-local" value={m.startAt ? local(m.startAt) : ''} onChange={e => set(i, 'startAt', new Date(e.target.value).getTime() || 0)} /></td>

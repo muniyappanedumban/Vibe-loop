@@ -9,6 +9,7 @@ import { StudioDesk } from './StudioDesk';
 import { StudioTemplatesCard } from './StudioTemplatesCard';
 import { WatermarkCard } from './WatermarkCard';
 import { TOOL_TEXT, filmProblem, perDayProblem, toolRows, type Tool } from '../studioTools';
+import { codeWord } from '../plainWords';
 
 type Dl = { cleanFree: boolean; watermarkRequired: boolean };
 type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>>; downloads?: Partial<Dl> };
@@ -42,7 +43,7 @@ export function StudioAdmin() {
       {rows ? <><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Tool</th><th>On</th><th>Glow</th><th>Hush</th><th>Best quality</th><th>Per person, per day</th></tr></thead><tbody>
         {Object.entries(rows).filter(([k]) => k !== 'project').map(([k, t]) => <tr key={k}><td>{TOOL_TEXT[k]}</td>
           {(['on', 'glow', 'hush'] as const).map(f => <td key={f}><Toggle label={`${TOOL_TEXT[k]}: ${f}`} on={t[f]} onClick={() => set(k, { [f]: !t[f] })} /></td>)}
-          <td>{k === 'export' ? <select aria-label={`${TOOL_TEXT[k]}: best quality`} value={t.maxQuality} onChange={e => set(k, { maxQuality: e.target.value })}>{(h?.qualities ?? [t.maxQuality]).map(x => <option key={x}>{x}</option>)}</select> : '-'}</td>
+          <td>{k === 'export' ? <select aria-label={`${TOOL_TEXT[k]}: best quality`} value={t.maxQuality} onChange={e => set(k, { maxQuality: e.target.value })}>{(h?.qualities ?? [t.maxQuality]).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select> : '-'}</td>
           <td><input aria-label={`${TOOL_TEXT[k]}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /></td></tr>)}
       </tbody></table></div>
       <button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}

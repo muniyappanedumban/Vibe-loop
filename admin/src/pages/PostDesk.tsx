@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
-import { loadError } from '../api';
+import { type Fail, failOf, Off } from '../TurnOn';
 
 type Item = { id: string; text: string; at: number; author: { id: string; handle: string | null } };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -13,9 +13,10 @@ export function PostDesk() {
   const { Card } = KIT;
   const [q, setQ] = useState(''); const [items, setItems] = useState<Item[] | null>(null); const [msg, setMsg] = useState('');
   const [open, setOpen] = useState<string | null>(null); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState<Fail | null>(null);
   const load = useCallback(async (words: string) => {
-    try { setItems((await api<{ items: Item[] }>(`/admin/posts/browse?q=${encodeURIComponent(words.trim())}&limit=50`)).items); }
-    catch (e) { setItems([]); setMsg(loadError(e as Error)); }
+    try { setItems((await api<{ items: Item[] }>(`/admin/posts/browse?q=${encodeURIComponent(words.trim())}&limit=50`)).items); setFail(null); }
+    catch (e) { setItems([]); setFail(failOf(e)); }
   }, []);
   useEffect(() => { load(''); }, [load]);
   const takeDown = async (id: string) => {
@@ -32,6 +33,7 @@ export function PostDesk() {
       <button className="btn sm" disabled={busy} onClick={() => load(q)}>Search</button>
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {fail ? <Off r={{ ...fail, reload: () => void load(q) }} /> : null}
     {items === null ? <p className="muted">Loading…</p> : null}
     {items && !items.length && !msg ? <p className="muted">No posts match.</p> : null}
     {items ? <table className="stack"><thead><tr><th>Post</th><th>By</th><th>When</th><th /></tr></thead><tbody>
@@ -51,12 +53,14 @@ export function PostDesk() {
 type Prompt = { id: string; text: string; by: string; at: number; answers: number };
 function PromptsCard() {
   const { Card } = KIT; const [items, setItems] = useState<Prompt[] | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => api<{ items: Prompt[] }>('/admin/chains').then(r => setItems(r.items)).catch(e => { setItems([]); setMsg(loadError(e as Error)); }), []);
+  const [fail, setFail] = useState<Fail | null>(null);
+  const load = useCallback(() => api<{ items: Prompt[] }>('/admin/chains').then(r => setItems(r.items)).catch(e => { setItems([]); setFail(failOf(e)); }), []);
   useEffect(() => { load(); }, [load]);
   const end = async (p: Prompt) => { setBusy(true); setMsg(''); try { await api(`/admin/chains/${encodeURIComponent(p.id)}/end`, { method: 'POST' }); setMsg('Ended. Nobody can add to it any more.'); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Add yours prompts">
     <p className="note">Public stories that ask others to add theirs. Ending one stops new answers; the answers already there stay until the story ends. Stories for friends only are not listed.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {fail ? <Off r={{ ...fail, reload: () => void load() }} /> : null}
     {items === null ? <p className="muted">Loading…</p> : !items.length && !msg ? <p className="muted">No open prompts.</p> : null}
     {items?.length ? <table className="stack"><thead><tr><th>Prompt</th><th>By</th><th>Answers</th><th>When</th><th /></tr></thead><tbody>
       {items.map(p => <tr key={p.id}><td data-l="Prompt">{p.text || <span className="muted">(no words)</span>}</td><td data-l="By">{p.by}</td><td data-l="Answers">{p.answers}</td><td data-l="When">{when(p.at)}</td>

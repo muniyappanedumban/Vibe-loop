@@ -2,7 +2,7 @@
    No question is asked. What comes on with it is written beside the switch before it is pressed. */
 import { useEffect, useState } from 'react';
 import { KIT } from './App';
-import { type ApiError, ApprovalPending, SWITCHED_OFF, api, useApi } from './api';
+import { type ApiError, ApprovalPending, SWITCHED_OFF, api, loadError, useApi } from './api';
 import { noted } from './noted';
 import { claim, forgetClosed, leftOver, pathsOf, useClosed } from './switchedOff';
 
@@ -39,6 +39,9 @@ export function TurnOn({ k, title, then, quiet }: { k: string; title?: string; t
   </div>;
 }
 
+/** What went wrong in a request made by hand, in the shape Off reads: the sentence, and the switch that closed the part. */
+export type Fail = { error: string; off: string | null };
+export const failOf = (e: unknown): Fail => ({ error: loadError(e as Error), off: (e as ApiError).off ?? null });
 /** For a part that loaded with an error (r is its useApi): its switch if a switch closed it, otherwise the error itself. */
 export function Off({ r, title }: { r: { error: string | null; off?: string | null; reload: () => void }; title?: string }) {
   return r.off ? <TurnOn k={r.off} title={title} then={r.reload} /> : <div className="row wrap" role="alert"><p className="note grow" style={{ margin: 0 }}>{r.error}</p><button className="btn sm ghost" onClick={r.reload}>Try again</button></div>;

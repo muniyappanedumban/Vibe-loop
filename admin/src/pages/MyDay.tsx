@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { ask } from '../Ask';
 import { MyDayMoves } from './MyDayMoves';
+import { codeWord } from '../plainWords';
 import { ACCESS_WORDS, PART_NAMES, RECIPE_WORDS, ingredientsOf, ingredientsText, paiseOf, partLine, recipeState, rupeesOf, slugOf, yearlyAfterDiscount,
   type Access, type MyDayCfg, type Part, type Recipe } from '../myDay';
 
@@ -41,7 +42,7 @@ function Parts({ d, reload, say }: { d: MyDayCfg; reload: () => void; say: (m: s
           <td><select aria-label={`${PART_NAMES[id]?.[0]}: who gets it`} disabled={busy} value={p.access} onChange={e => void save(id, { access: e.target.value as Access }, `change to "${ACCESS_WORDS[e.target.value as Access]}"?`)}>
             {(Object.keys(ACCESS_WORDS) as Access[]).map(a => <option key={a} value={a}>{ACCESS_WORDS[a]}</option>)}</select></td>
           <td>{p.access === 'paid' ? <select aria-label={`${PART_NAMES[id]?.[0]}: free uses a day`} disabled={busy} value={p.freeUses} onChange={e => void save(id, { freeUses: +e.target.value }, `${e.target.value} free uses a day?`)}>
-            {[0, 1, 2, 3, 5, 10, 20, 30, 50].concat([0, 1, 2, 3, 5, 10, 20, 30, 50].includes(p.freeUses) ? [] : [p.freeUses]).map(n => <option key={n} value={n}>{n}</option>)}</select> : <span className="muted">Not counted</span>}</td>
+            {[0, 1, 2, 3, 5, 10, 20, 30, 50].concat([0, 1, 2, 3, 5, 10, 20, 30, 50].includes(p.freeUses) ? [] : [p.freeUses]).map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select> : <span className="muted">Not counted</span>}</td>
           <td>{adult ? <Pill tone="gray">18+, fixed</Pill> : <select aria-label={`${PART_NAMES[id]?.[0]}: youngest age`} disabled={busy} value={p.minAge} onChange={e => void save(id, { minAge: +e.target.value as 13 | 16 | 18 }, `youngest age ${e.target.value}?`)}>
             {[13, 16, 18].map(a => <option key={a} value={a}>{a}+</option>)}</select>}</td>
           <td><Toggle on={on} disabled={busy || !center.data} label={PART_NAMES[id]?.[0] ?? id} onClick={() => void turn(sw, PART_NAMES[id]?.[0] ?? id, !on)} /></td></tr>; })}

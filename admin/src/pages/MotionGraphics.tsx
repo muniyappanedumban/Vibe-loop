@@ -5,6 +5,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
+import { codeWord } from '../plainWords';
 
 type Place = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
 type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
@@ -44,7 +45,7 @@ export function MotionGraphics() {
         </div>
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <div className="row">
-          <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k}>{k}</option>)}</select></label>
+          <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label>
           <select aria-label="Which places" value={set} onChange={e => setSet(e.target.value as keyof typeof SETS)}>{Object.entries(SETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <select aria-label="Module" value={mod} onChange={e => setMod(e.target.value as keyof typeof MODS)}>{Object.entries(MODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input placeholder="Search places" value={q} onChange={e => setQ(e.target.value)} aria-label="Search places" />

@@ -25,6 +25,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApprovalPending, useApi } from '../api';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
+import { codeWord } from '../plainWords';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
@@ -186,7 +187,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Server model on</td><td><Toggle on={models.serverOn} label="server on" disabled={busy} onClick={() => saveModels({ serverOn: !models.serverOn })} /></td></tr>
         <tr><td>Model server</td><td><select aria-label="model server" value={(models.servers ?? []).includes(models.serverUrl) ? models.serverUrl : ''} disabled={busy} onChange={e => e.target.value && saveModels({ serverUrl: e.target.value })}>
-          {(models.servers ?? []).includes(models.serverUrl) ? null : <option value="">Not on the list, not used: {models.serverUrl}</option>}{(models.servers ?? []).map(x => <option key={x} value={x}>{x}</option>)}</select> <span className="muted">Only our own servers. A new one is added on the server (RJI_MODEL_SERVERS), not here.</span></td></tr>
+          {(models.servers ?? []).includes(models.serverUrl) ? null : <option value="">Not on the list, not used: {models.serverUrl}</option>}{(models.servers ?? []).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select> <span className="muted">Only our own servers. A new one is added on the server (RJI_MODEL_SERVERS), not here.</span></td></tr>
         <tr><td>Server model</td><td><input aria-label="server model" defaultValue={models.serverModel} disabled={busy} onBlur={e => e.target.value !== models.serverModel && saveModels({ serverModel: e.target.value })} /> <span className="muted">{health?.models.length ? '' : 'no models pulled yet'}</span></td></tr>
         {(health?.models ?? []).map(m => { const off = (models.disabledModels ?? []).includes(m); return <tr key={m}><td>Installed: {m} {m === models.serverModel ? <Pill tone="mint">in use</Pill> : null}</td>
           <td><Toggle on={!off} label={`${m} enabled`} disabled={busy} onClick={() => saveModels({ disabledModels: off ? (models.disabledModels ?? []).filter(x => x !== m) : [...(models.disabledModels ?? []), m] })} />{' '}
@@ -274,7 +275,7 @@ export function RjiAi() {
         <input aria-label="idea" placeholder="What to tell people (RAJI writes the title and text)" value={idea.idea} onChange={e => setIdea({ ...idea, idea: e.target.value })} />
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <input aria-label="brand id" placeholder="Brand id (Promotion Centre → Brands)" value={idea.brandId} onChange={e => setIdea({ ...idea, brandId: e.target.value })} />
-          <select aria-label="format" value={idea.format} onChange={e => setIdea({ ...idea, format: e.target.value })}>{['card', 'image', 'video', 'banner', 'text', 'fullscreen'].map(f => <option key={f}>{f}</option>)}</select>
+          <select aria-label="format" value={idea.format} onChange={e => setIdea({ ...idea, format: e.target.value })}>{['card', 'image', 'video', 'banner', 'text', 'fullscreen'].map(f => <option key={f} value={f}>{codeWord(f)}</option>)}</select>
           <input aria-label="states" placeholder="States, e.g. TN, KA (empty = everyone)" value={idea.states} onChange={e => setIdea({ ...idea, states: e.target.value })} />
           <Toggle on={idea.skippable} label="skippable" disabled={busy} onClick={() => setIdea({ ...idea, skippable: !idea.skippable })} />
           {!idea.skippable && <><input className="narrow" aria-label="max seconds" placeholder="sec ≤ 6" value={idea.maxSec || ''} onChange={e => setIdea({ ...idea, maxSec: Number(e.target.value) || 0 })} /><input aria-label="reason" placeholder="Why people cannot skip it" value={idea.mandatoryReason} onChange={e => setIdea({ ...idea, mandatoryReason: e.target.value })} /></>}
@@ -322,7 +323,7 @@ export function RjiAi() {
       <table className="tbl"><thead><tr><th>Category</th><th>How</th><th>Tool · switch</th><th>Where</th><th>On</th><th>From tier</th></tr></thead><tbody>
         {Object.entries(editor.cats).map(([id, c]) => <tr key={id}><td>{c.name}{c.waiting && <Pill tone="amber">waiting for an engine</Pill>}</td><td>{c.how}</td><td className="muted">{c.tool} · {c.switch}</td><td className="muted">{c.where}</td>
           <td><Toggle on={c.on} label={id} disabled={busy} onClick={() => saveEditor(id, { on: !c.on })} /></td>
-          <td><select aria-label={`${id} tier`} value={c.tier} disabled={busy} onChange={e => saveEditor(id, { tier: e.target.value })}>{editor.tiers.map(t => <option key={t}>{t}</option>)}</select></td></tr>)}
+          <td><select aria-label={`${id} tier`} value={c.tier} disabled={busy} onChange={e => saveEditor(id, { tier: e.target.value })}>{editor.tiers.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select></td></tr>)}
       </tbody></table>
     </Card>}
     {tab === 'Audience' && <Card title="Matched audience for your own promotions (mobile numbers)">

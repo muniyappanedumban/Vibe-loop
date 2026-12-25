@@ -22,7 +22,7 @@ test('an empty line is left out, and a kept line knows which one it was', () => 
   assert.ok('rows' in r); assert.equal(r.rows.length, 1); assert.equal(r.rows[0].was, 3);
 });
 test('codes of the server are shown as words; ids, handles and sentences stay', () => {
-  for (const [a, b] of [['on_hold', 'On hold'], ['kyc', 'KYC'], ['foodOrders', 'Food orders'], ['super_admin', 'Platform admin'], ['razorpay', 'Razorpay'], ['gst_refund', 'GST refund'], ['usr_riya', 'usr_riya'], ['@riya.makes', '@riya.makes'], ['iPhone', 'iPhone'], ['Two people needed', 'Two people needed'], ['p_81f2', 'p_81f2'], ['', '']]) assert.equal(codeWord(a), b);
+  for (const [a, b] of [['on_hold', 'On hold'], ['kyc', 'KYC'], ['foodOrders', 'Food orders'], ['super_admin', 'Platform admin'], ['razorpay', 'Razorpay'], ['gst_refund', 'GST refund'], ['PENDING_REVIEW', 'Pending review'], ['UPI', 'UPI'], ['usr_riya', 'usr_riya'], ['@riya.makes', '@riya.makes'], ['iPhone', 'iPhone'], ['Two people needed', 'Two people needed'], ['p_81f2', 'p_81f2'], ['', '']]) assert.equal(codeWord(a), b);
 });
 test('Business API prices are typed in rupees and kept in paise', () => {
   const ok = { perKeyDay: '100', perMinute: '10', keysPerOrg: '5', msgPaise: '0.35', monthPaise: '' };
@@ -30,5 +30,5 @@ test('Business API prices are typed in rupees and kept in paise', () => {
   assert.match(settingsProblem({ ...ok, msgPaise: '0.355' })!, /rupees/); assert.match(settingsProblem({ ...ok, msgPaise: '2000' })!, /1,000/);
 });
 test('no page asks staff to write a list as code text', () => {
-  const f = readFileSync(new URL('../src/pages/FinanceNext.tsx', import.meta.url), 'utf8'); assert.doesNotMatch(f, /JSON\.parse|List of \{/);
+  for (const n of ['FinanceNext', 'RightsRegistry']) assert.doesNotMatch(readFileSync(new URL(`../src/pages/${n}.tsx`, import.meta.url), 'utf8'), /JSON\.parse|List of \{|code form/);
 });

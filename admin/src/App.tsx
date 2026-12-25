@@ -10,6 +10,7 @@ import { activeCount, addSaved, readSaved, renameSaved, writeSaved, type Saved a
 import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
+import { codeWord } from './plainWords';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
@@ -81,7 +82,7 @@ import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
 import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20, hasFolders } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, NO_WHY, REPORT_NOTE, REPORT_PAGES } from './pageIntro';
-import { codeWord, keyInWords, nameSwitches, switchName } from './plainWords';
+import { keyInWords, nameSwitches, switchName } from './plainWords';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
@@ -1133,7 +1134,7 @@ function Abuse() {
   return <>
     <p className="note">Rules and limits live in <a className="link" href="#/userapp">User App Settings → Global → spam.*</a>: new-account chat limit, bulk same-text detection, auto-restrict.</p>
     <div className="grid g2">
-      <Card title="Spam flags" extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+      <Card title="Spam flags" extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'actioned', 'cleared', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.flags.map(f => <div key={f.id} className="mitem"><Score v={f.user.score} />
             <div className="grow"><b><Who id={f.user.id}>{f.user.handle}</Who></b> <small className="muted">{f.kind.replace(/_/g, ' ')} · {ago(f.at)}</small><small>{f.detail}</small><small className="muted">{f.user.why.join(' · ')}</small>
@@ -1157,7 +1158,7 @@ function Appeals() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
   const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction', item: 'Removed content' };
-  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+  return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
@@ -1204,7 +1205,7 @@ function ScanQueue() {
   return <>
     <p className="note">When <a className="link" href="#/userapp">“Hold new uploads until scanned or reviewed”</a> is on, new uploads are held until the <a className="link" href="#/plugs">Scanner plug</a> clears them or a moderator does here. Files on the hash blocklist are always refused, and an incident is opened.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status}` : 'Safety scan queue'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['pending', 'blocked', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
@@ -1292,7 +1293,7 @@ function Incidents() {
   return <>
     <p className="note">Playbooks: <code>docs/RUNBOOK.md</code>. Auto-opened for blocklisted uploads, scanner child-safety flags and mass-messaging waves.</p>
     <div className="grid g2-1">
-      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
+      <Card title={r.data ? `${r.data.length} ${status} incidents` : 'Incidents'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['active', 'open', 'investigating', 'resolved', 'all'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select></div>}>
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(i => <div key={i.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><div className="row"><Pill tone={tone[i.severity] ?? 'gray'}>{i.severity}</Pill><b>{i.title}</b><St v={i.status} /></div>
@@ -1309,7 +1310,7 @@ function Incidents() {
       </Card>
       <Card title="Open an incident">
         <label className="lbl">Title</label><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="What's happening" />
-        <label className="lbl">Severity</label><select value={f.severity} onChange={e => setF({ ...f, severity: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(x => <option key={x}>{x}</option>)}</select>
+        <label className="lbl">Severity</label><select value={f.severity} onChange={e => setF({ ...f, severity: e.target.value })}>{['low', 'medium', 'high', 'critical'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
         <label className="lbl">Details</label><textarea rows={4} value={f.detail} onChange={e => setF({ ...f, detail: e.target.value })} />
         <button className="btn prism mt" disabled={busy || f.title.trim().length < 3} onClick={() => run(() => api('/admin/incidents', { method: 'POST', body: f }), 'Incident opened', () => { setF({ title: '', severity: 'medium', detail: '' }); r.reload(); })}>Open incident</button>
       </Card>
@@ -1413,7 +1414,7 @@ function SGeneral({ v, set }: Sec<'general'>) {
     <label className="lbl">Platform name</label><input className="wide" value={v.name} onChange={e => set({ name: e.target.value })} />
     <label className="lbl">Tagline</label><input className="wide" value={v.tagline} onChange={e => set({ tagline: e.target.value })} />
     <label className="lbl">Default language</label>
-    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l}>{l}</option>)}</select>
+    <select value={v.language} onChange={e => set({ language: e.target.value })}>{['English (India)', 'हिन्दी (Hindi)', 'தமிழ் (Tamil)', 'తెలుగు (Telugu)', 'বাংলা (Bengali)', 'मराठी (Marathi)', 'ಕನ್ನಡ (Kannada)'].map(l => <option key={l} value={l}>{codeWord(l)}</option>)}</select>
     <div className="mt" />
     <p className="note">Maintenance mode and read-only mode are on <a className="link" href="#/flags">Emergency stops</a>.</p>
     <div className="preview-brand"><Logo /><div><b>{v.name || '—'}</b><small>{v.tagline}</small></div></div>
@@ -1515,7 +1516,7 @@ function SAdmins({ v, set }: Sec<'admins'>) {
     <table><thead><tr><th>Staff</th><th>Role</th><th>MFA</th><th>Last sign-in</th><th /></tr></thead><tbody>
       {v.staff.map((st, i) => { const upd = (p: Partial<Staff>) => set({ staff: v.staff.map((x, j) => j === i ? { ...x, ...p } : x) }); return <tr key={st.id}>
         <td><div className="who"><span className="av">{st.name[0]}</span><div><b>{st.name}</b><small>{st.email}</small></div></div></td>
-        <td><select value={st.role} disabled={st.id === 's1'} onChange={e => upd({ role: e.target.value as Staff['role'] })}>{STAFF_ROLES.map(r => <option key={r}>{r}</option>)}</select></td>
+        <td><select value={st.role} disabled={st.id === 's1'} onChange={e => upd({ role: e.target.value as Staff['role'] })}>{STAFF_ROLES.map(r => <option key={r} value={r}>{codeWord(r)}</option>)}</select></td>
         <td>{st.mfa ? <Pill tone="mint">on</Pill> : <button className="btn sm ghost" onClick={() => upd({ mfa: true })}>Require MFA</button>}</td>
         <td className="muted">{st.last ? when(st.last) : 'Invited'}</td>
         <td className="r">{st.id !== 's1' && <button className="btn sm danger" onClick={() => set({ staff: v.staff.filter((_, j) => j !== i) })}>Remove</button>}</td></tr>; })}
@@ -2597,7 +2598,7 @@ function PromosPage() {
           <span className="lbl">Title</span><input className="wide" aria-label="title" maxLength={120} value={d.title} onChange={e => set({ title: e.target.value })} placeholder="Kovai creators meetup" />
           <span className="lbl">Body</span><textarea rows={2} aria-label="body" maxLength={500} value={d.body} onChange={e => set({ body: e.target.value })} />
           <div className="fgrid">
-            <label><span className="lbl">Kind</span><select value={d.kind} onChange={e => set({ kind: e.target.value })}>{PROMO_KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
+            <label><span className="lbl">Kind</span><select value={d.kind} onChange={e => set({ kind: e.target.value })}>{PROMO_KINDS.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label>
             <label><span className="lbl">Priority</span><input type="number" min={-100} max={1000} value={d.priority} onChange={e => set({ priority: Math.trunc(+e.target.value) })} /></label>
             <label><span className="lbl">CTA label</span><input maxLength={30} value={d.cta ?? ''} onChange={e => set({ cta: e.target.value || null })} /></label>
             <label><span className="lbl">CTA link</span><input className="mono" value={d.url ?? ''} onChange={e => set({ url: e.target.value || null })} placeholder="https://" /></label>
@@ -3090,7 +3091,7 @@ function CallsPage() {
   const qs = new URLSearchParams(); if (status) qs.set('status', status); if (media) qs.set('media', media); if (q.trim()) qs.set('q', q.trim());
   const r = useApi<CallRow[]>('/admin/calls' + (qs.toString() ? '?' + qs : ''));
   return <Card title={r.data ? `${r.data.length} calls` : 'Calls'} extra={<div className="row"><LivePill />
-    <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{['ringing', 'answered', 'ended', 'missed', 'rejected'].map(x => <option key={x} value={x}>{x}</option>)}</select>
+    <select aria-label="Status" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{['ringing', 'answered', 'ended', 'missed', 'rejected'].map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
     <select aria-label="Media" value={media} onChange={e => setMedia(e.target.value)}><option value="">Voice + video</option><option value="audio">Voice</option><option value="video">Video</option></select>
     <Search v={q} set={setQ} ph="Search handle or name" /></div>}>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
@@ -3678,7 +3679,7 @@ function ItemsEditor({ kind, items, set }: { kind: string; items: PageItem[]; se
     {items.map((x, i) => <div key={i} className={'itemrow ik-' + kind}>
       <span className="num muted">{i + 1}</span>
       <div className="itemf">{fields.map(([k, ph]) => k === 'a' ? <textarea key={k} rows={2} aria-label={ph} placeholder={ph} value={x[k] ?? ''} onChange={e => upd(i, k, e.target.value)} />
-        : (k === 'platform' || k === 'type') ? <select key={k} aria-label={k} value={x[k]} onChange={e => upd(i, k, e.target.value)}>{ph.split(' | ').map(o => <option key={o}>{o}</option>)}</select>
+        : (k === 'platform' || k === 'type') ? <select key={k} aria-label={k} value={x[k]} onChange={e => upd(i, k, e.target.value)}>{ph.split(' | ').map(o => <option key={o} value={o}>{codeWord(o)}</option>)}</select>
         : <input key={k} aria-label={ph} placeholder={ph} className={k === 'url' ? 'mono' : ''} value={x[k] ?? ''} onChange={e => upd(i, k, e.target.value)} />)}</div>
       <div className="itemctl"><button className="btn sm ghost" title="Move up" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}><Icon name="up" size={12} /></button><button className="btn sm ghost" title="Move down" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={12} /></button>
         <button className="btn sm danger" title="Remove" aria-label="Remove" onClick={() => set(items.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></div>
@@ -3732,7 +3733,7 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
         <div className="fgrid">
           <label><span className="lbl">Slug</span><input className="mono" aria-label="slug" disabled={!isNew} value={d.slug} onChange={e => set({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} placeholder="house-rules" /></label>
           <label><span className="lbl">Module</span><select aria-label="module" value={d.module} onChange={e => set({ module: e.target.value as PageRow['module'] })}>{(['glow', 'hush', 'both'] as const).map(m => <option key={m} value={m}>{MODULE_LABEL[m]}</option>)}</select></label>
-          <label><span className="lbl">Kind</span><select aria-label="kind" value={d.kind} onChange={e => set({ kind: e.target.value, itemsKind: e.target.value === 'faq' ? 'faq' : e.target.value === 'links' ? 'links' : d.itemsKind })}>{kinds.map(k => <option key={k}>{k}</option>)}</select></label>
+          <label><span className="lbl">Kind</span><select aria-label="kind" value={d.kind} onChange={e => set({ kind: e.target.value, itemsKind: e.target.value === 'faq' ? 'faq' : e.target.value === 'links' ? 'links' : d.itemsKind })}>{kinds.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select></label>
           <label><span className="lbl">Order</span><input type="number" aria-label="order" value={d.order} onChange={e => set({ order: Math.trunc(+e.target.value) })} /></label>
         </div>
         <span className="lbl">Title</span><input className="wide" aria-label="title" maxLength={160} value={d.title} onChange={e => set({ title: e.target.value })} />
@@ -3776,7 +3777,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
       <Card title={title} extra={<div className="row"><LivePill />{extra}<button className="btn sm prism" onClick={() => open('new:' + (kind || kinds[0]))}><Icon name="t-plus" size={14} />New</button></div>}>
         <p className="note">{intro}</p>
         <div className="row mb"><Tabs v={mod} set={setMod} opts={[['all', 'All modules'], ['glow', 'Glow'], ['hush', 'Hush'], ['both', 'Both only']]} />
-          <select aria-label="kind filter" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(k => <option key={k}>{k}</option>)}</select>
+          <select aria-label="kind filter" value={kind} onChange={e => setKind(e.target.value)}><option value="">All kinds</option>{kinds.map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
           <span className="muted small">{rows.length} of {list.data!.filter(p => kinds.includes(p.kind)).length}</span></div>
         <table><thead><tr><th>Page</th><th>Module</th><th>Kind</th><th className="c">Order</th><th>Version</th><th>Updated</th><th>Status</th><th /></tr></thead><tbody>
           {rows.map(p => <tr key={p.slug} className={(p.published ? '' : 'dim') + (edit === p.slug ? ' sel' : '')}>

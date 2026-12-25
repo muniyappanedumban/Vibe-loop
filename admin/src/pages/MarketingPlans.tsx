@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, getUser } from '../api';
 import { TurnOn } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 type Plan = { id: string; title: string; date: string; channel: string; zone: string; status: string; budgetCap: number; spent: number };
 type Caps = { daily: number; monthly: number; spentToday: number; spentThisMonth: number };
@@ -45,7 +46,7 @@ export function MarketingPlansPage() {
       {!plans.length ? <tr><td colSpan={5} className="muted small">No plans yet.</td></tr> : null}</tbody></table></div></Card>
     <Card title={f.id ? 'Change the draft' : 'New plan'}><div className="row" style={{ flexWrap: 'wrap' }}>
       <input aria-label="Plan name" placeholder="Name" maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /><input type="date" aria-label="Plan date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
-      <select aria-label="Channel" value={f.channel} onChange={e => setF({ ...f, channel: e.target.value })}>{CHANNELS.map(c => <option key={c}>{c}</option>)}</select>
+      <select aria-label="Channel" value={f.channel} onChange={e => setF({ ...f, channel: e.target.value })}>{CHANNELS.map(c => <option key={c} value={c}>{codeWord(c)}</option>)}</select>
       <input aria-label="Zone" placeholder="Zone (optional)" maxLength={60} value={f.zone} onChange={e => setF({ ...f, zone: e.target.value })} /><input aria-label="Budget in rupees" inputMode="decimal" placeholder="Budget, ₹" value={f.budget} onChange={e => setF({ ...f, budget: e.target.value })} />
       <button className="btn sm" disabled={busy || f.title.trim().length < 3 || !f.date || budget === null} onClick={save}>Save</button>{f.id ? <button className="btn sm ghost" onClick={() => setF(EMPTY)}>Cancel</button> : null}</div></Card>
     <Card title="Record a spend"><p className="muted small">This only records it. Nothing is paid from here.</p><div className="row" style={{ flexWrap: 'wrap' }}>

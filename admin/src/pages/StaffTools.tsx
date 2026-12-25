@@ -5,6 +5,7 @@ import { api, useApi } from '../api';
 import { sure } from '../Ask';
 import { Got, rupees, words } from './Figures';
 import { useRun, why, With } from './SmallCards';
+import { codeWord } from '../plainWords';
 
 const num = (x: number) => x.toLocaleString('en-IN');
 const Rows = ({ of }: { of: [string, string][] }) => <>{of.map(([k, v]) => <div key={k} className="frow"><span className="grow">{k}</span><b>{v}</b></div>)}</>;
@@ -53,8 +54,8 @@ export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
   return <Card title="Which service is used" extra={<button className={'btn sm ' + (off ? '' : 'danger')} disabled={busy} onClick={stop}>{off ? 'Use outside services again' : 'Stop all outside services'}</button>}>
     {said}{off ? <p className="small error" role="status">All outside services are stopped. {o.global.reason}</p> : null}
     <table className="stack"><thead><tr><th>For</th><th>First</th><th>If that fails</th></tr></thead><tbody>{caps.map(([c, ps]) => { const r = o.routes[c] ?? {}; return <tr key={c}><td>{words(c)}</td>
-      <td data-l="First"><select aria-label={`${words(c)}: first`} disabled={busy} value={r.primary ?? ''} onChange={e => put(c, e.target.value, r.fallback === e.target.value ? null : r.fallback ?? null)}>{r.primary ? null : <option value="" disabled>Not chosen</option>}{ps.map(p => <option key={p}>{p}</option>)}</select></td>
-      <td data-l="If that fails"><select aria-label={`${words(c)}: if that fails`} disabled={busy || !r.primary} value={r.fallback ?? ''} onChange={e => put(c, r.primary!, e.target.value || null)}><option value="">Nothing</option>{ps.filter(p => p !== r.primary).map(p => <option key={p}>{p}</option>)}</select></td></tr>; })}</tbody></table></Card>;
+      <td data-l="First"><select aria-label={`${words(c)}: first`} disabled={busy} value={r.primary ?? ''} onChange={e => put(c, e.target.value, r.fallback === e.target.value ? null : r.fallback ?? null)}>{r.primary ? null : <option value="" disabled>Not chosen</option>}{ps.map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select></td>
+      <td data-l="If that fails"><select aria-label={`${words(c)}: if that fails`} disabled={busy || !r.primary} value={r.fallback ?? ''} onChange={e => put(c, r.primary!, e.target.value || null)}><option value="">Nothing</option>{ps.filter(p => p !== r.primary).map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select></td></tr>; })}</tbody></table></Card>;
 }
 
 /* ---- Ads desk ---- */

@@ -11,6 +11,7 @@ function ruleDecision(id: string, what: 'approve' | 'reject' | 'cancel', note: s
 }
 import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
+import { codeWord } from '../plainWords';
 
 export type Tier = { from: number; to?: number | null; unit: number };
 export type Slab = { type: string; amount?: number; unit?: number; per?: string; tiers?: Tier[]; bps?: number; min?: number; cap?: number; packs?: { qty: number; amount: number }[]; free?: number; then?: Slab };
@@ -39,11 +40,11 @@ export function SlabEditor({ value: s, onChange: set }: { value: Slab; onChange:
   const setTier = (i: number, t: Partial<Tier>) => set({ ...s, tiers: tiers.map((x, j) => j === i ? { ...x, ...t } : x) });
   return (
     <div className="col" style={{ gap: 6 }}>
-      <label className="row small">Type <select value={s.type} onChange={e => set(blankSlab(e.target.value))}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+      <label className="row small">Type <select value={s.type} onChange={e => set(blankSlab(e.target.value))}>{TYPES.map(t => <option key={t} value={t}>{codeWord(t)}</option>)}</select></label>
       {s.type === 'flat' ? num('Amount ₹', s.amount, n => set({ ...s, amount: n })) : null}
       {s.type === 'per_unit' ? num('Per unit ₹', s.unit, n => set({ ...s, unit: n })) : null}
       {s.type === 'time' ? <>{num('Per period ₹', s.unit, n => set({ ...s, unit: n }))}
-        <label className="row small">Period <select value={s.per} onChange={e => set({ ...s, per: e.target.value })}>{['hour', 'day', 'week', 'month'].map(p => <option key={p}>{p}</option>)}</select></label></> : null}
+        <label className="row small">Period <select value={s.per} onChange={e => set({ ...s, per: e.target.value })}>{['hour', 'day', 'week', 'month'].map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select></label></> : null}
       {s.type === 'graduated' || s.type === 'volume' ? <>
         <table className="tbl small"><thead><tr><th>From</th><th>To (blank = and up)</th><th>Unit ₹</th><th /></tr></thead><tbody>
           {tiers.map((t, i) => <tr key={i}>

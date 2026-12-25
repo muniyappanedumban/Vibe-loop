@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { REASONS, REASON_TEXT, canApprove, canView, maySeeInfo, minutesLeft, normId, requestProblem, type Req } from '../breakGlass';
-import { loadError } from '../api';
+import { type Fail, failOf, Off } from '../TurnOn';
 
 type View = { contacts: { name: string; relation: string; phone: string }[]; bloodGroup?: string | null; medicalNotes?: string | null; city?: string | null; watermark: string; expiresAt: number };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -17,7 +17,8 @@ export function EmergencyDesk() {
   const [open, setOpen] = useState<{ id: string; v: View } | null>(null); const [now, setNow] = useState(Date.now());
   const [role, setRole] = useState<string | undefined>();
   useEffect(() => { api<{ role: string }>('/admin/me/permissions').then(r => setRole(r.role), () => {}); }, []);
-  const load = useCallback(async () => { try { setItems((await api<{ items: Req[] }>('/admin/emergency/requests')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
+  const [fail, setFail] = useState<Fail | null>(null);
+  const load = useCallback(async () => { try { setItems((await api<{ items: Req[] }>('/admin/emergency/requests')).items); setFail(null); } catch (e) { setItems([]); setFail(failOf(e)); } }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15_000); return () => clearInterval(t); }, []);
   useEffect(() => { if (open && now >= open.v.expiresAt) setOpen(null); }, [now, open]);   // the window ends: the data leaves the screen
@@ -29,6 +30,7 @@ export function EmergencyDesk() {
   const view = (r: Req) => run(async () => setOpen({ id: r.id, v: await api<View>(`/admin/emergency/requests/${encodeURIComponent(r.id)}/view`) }), 'Opened. This is logged and the person is being told.');
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {fail ? <Off r={{ ...fail, reload: () => void load() }} /> : null}
     {maySeeInfo(role) ? <Card title="Ask to open emergency info">
       <p className="muted small">Only for a risk to life, a missing person, child safety or a medical emergency. Police and court requests go through Legal orders, not here. A second person approves; the person is told when it is opened.</p>
       <div className="row">

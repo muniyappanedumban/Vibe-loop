@@ -13,6 +13,7 @@ import { TravelLines } from './TravelLines';
 import { TravelLocal } from './TravelLocal';
 import { ListingsDesk, PAPER, RentalRules, RequestsDesk } from './TravelBookings';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
+import { codeWord } from '../plainWords';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
 type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
@@ -113,7 +114,7 @@ function Notes({ areas }: { areas: string[] }) {
     <p className="note">An alert needs its official source and goes away by itself. A link leads to the official site, where people book and pay.</p>
     <div className="row">
       <select aria-label="Alert or link" value={f.sort} onChange={e => setF({ ...f, sort: e.target.value as 'alert' | 'link' })}><option value="alert">Alert</option><option value="link">Official link</option></select>
-      <select aria-label="Where" value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">All of India</option>{areas.map(a => <option key={a}>{a}</option>)}</select>
+      <select aria-label="Where" value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">All of India</option>{areas.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
       {alert ? <label>Hours <input type="number" min={1} max={336} value={hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
         : <select aria-label="Section" value={part} onChange={e => setF({ ...f, part: e.target.value })}>{PART.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
     </div>
@@ -179,7 +180,7 @@ function Picks({ run, busy, areas }: { run: (f: () => Promise<unknown>, done: st
   return <Card title="Picked by our team" extra={<Pill tone="gray">{d.data.picks.length} of {d.data.max}</Pill>}>
     <p className="note">Pin a place from a city file by its exact name. People see it as a card when their map is near it, marked as picked by your team. Nobody pays to be here; advertisements are made in Ads Manager.</p>
     <div className="row">
-      <select aria-label="City" value={f.area || areas[0] || ''} onChange={e => setF({ ...f, area: e.target.value })}>{areas.map(a => <option key={a} value={a}>{a}</option>)}</select>
+      <select aria-label="City" value={f.area || areas[0] || ''} onChange={e => setF({ ...f, area: e.target.value })}>{areas.map(a => <option key={a} value={a}>{codeWord(a)}</option>)}</select>
       <input aria-label="Exact name of the place" placeholder="Exact name of the place" value={f.name} maxLength={120} onChange={e => setF({ ...f, name: e.target.value })} />
       <input aria-label="One line about it" placeholder="One line about it (optional)" value={f.line} maxLength={120} onChange={e => setF({ ...f, line: e.target.value })} />
       <button className="btn sm" disabled={busy || f.name.trim().length < 2 || !areas.length} onClick={add}>Pin</button>

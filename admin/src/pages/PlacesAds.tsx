@@ -6,6 +6,7 @@ import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { TurnOn } from '../TurnOn';
 import { circleProblem, LOOKS, PLACE_PARTS, WHO, withWho, type LooksFor } from '../shopAds';
+import { codeWord } from '../plainWords';
 
 type Policy = { radius?: { enabled: boolean; minKm: number; maxKm: number }; shop?: { looksFor?: LooksFor } };
 const reasonFor = async (what: string) => { const r = await noted(`${what}\nWhy? (kept in the history)`); return r && r.trim().length >= 5 ? r.trim() : null; };
@@ -48,5 +49,5 @@ function StoryPagesCard() {
   const pick = async (n: number) => { if (!now || !d.data) return; const reason = await reasonFor(`A story ad may have ${n} ${n === 1 ? 'page' : 'pages'}?`); if (!reason) { setMsg('Nothing changed: a reason of 5 letters or more is needed.'); return; }
     setBusy(true); setMsg(null); try { await api('/admin/ads/format-limits', { method: 'PUT', body: { limits: { ...d.data.limits, blink: { ...now, mediaMax: n } }, reason } }); setMsg('Saved successfully.'); d.reload(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
   return <div className="frow"><div className="grow"><b>Most pages in a story ad</b><small>1 to 5. Ads already made keep their pages.</small>{msg ? <small role="status">{msg}</small> : null}</div>
-    <select aria-label="Most pages in a story ad" disabled={busy || !now} value={now?.mediaMax ?? 1} onChange={e => void pick(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}</select></div>;
+    <select aria-label="Most pages in a story ad" disabled={busy || !now} value={now?.mediaMax ?? 1} onChange={e => void pick(Number(e.target.value))}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></div>;
 }

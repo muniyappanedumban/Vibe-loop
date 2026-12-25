@@ -19,6 +19,7 @@ import { NAMES } from '../promoRules';
 import { reachLine } from '../reachLine';
 import { AckPeople } from './AckPeople';
 import type { PromoFull } from '../promoEdit';
+import { codeWord } from '../plainWords';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
@@ -163,10 +164,10 @@ function PromotionsTab({ go }: { go: Go }) {
         <select value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value, klass: brands.data?.find(b => b.id === e.target.value)?.ownership === 'own' ? 'official' : 'external' })}>
           <option value="">Brand…</option>{brands.data?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
         <select value={f.klass} onChange={e => setF({ ...f, klass: e.target.value })}>
-          {(own ? ['essential', 'official', 'internal'] : ['external', 'commercial']).map(k => <option key={k}>{k}</option>)}</select>
+          {(own ? ['essential', 'official', 'internal'] : ['external', 'commercial']).map(k => <option key={k} value={k}>{codeWord(k)}</option>)}</select>
         <select value={f.channel} onChange={e => setF({ ...f, channel: e.target.value, format: e.target.value === 'card' ? 'card' : 'toast_top' })}><option value="card">Card</option><option value="inapp">In-app message</option></select>
         <select value={f.format} onChange={e => setF({ ...f, format: e.target.value })}>
-          {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x}>{x}</option>)}</select>
+          {(f.channel === 'card' ? ['image', 'video', 'banner', 'card', 'text', 'fullscreen'] : ['toast_top', 'toast_bottom', 'banner', 'card', 'popup', 'fullscreen']).map(x => <option key={x} value={x}>{codeWord(x)}</option>)}</select>
         <input placeholder="Title" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
         <input placeholder="Text" value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
         {f.channel === 'card' && f.format !== 'text' ? <label className="small">Picture or video <input key={f.media ? 'has' : 'none'} type="file" accept="image/*,video/*" onChange={e => { const x = e.target.files?.[0]; if (x) void go(async () => { const u = await uploadFile(x); setF(v => ({ ...v, media: { url: u.url, kind: x.type.startsWith('video/') ? 'video' : 'image' } })); }, 'Uploaded'); }} />{f.media ? ` ${f.media.kind} added` : ''}</label> : null}

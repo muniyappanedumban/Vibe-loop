@@ -64,8 +64,8 @@ export function ConnectPage() {
     <Card title="Outside services" extra={<span className="muted small">Turn off, set a limit, or remove one you added</span>}>
       <Gate rs={[o]}>{() => <table><thead><tr><th>Provider</th><th>Capabilities</th><th>Status</th><th>Caps (day / month)</th><th /></tr></thead><tbody>
         {Object.entries(o.data!.plugs).map(([name, p]) => <tr key={name}>
-          <td><b>{p.label ?? name}</b>{p.custom ? <> <Pill tone="violet">added</Pill><div className="muted small">{p.baseUrl} · key {p.apiKey ?? 'none'} · {inr(p.costPerCallPaise)}/call</div></> : <div className="muted small">{p.mode ?? ''}</div>}</td>
-          <td>{p.capabilities.join(', ') || '—'}</td>
+          <td><b>{p.label ?? codeWord(name)}</b>{p.custom ? <> <Pill tone="violet">added</Pill><div className="muted small">{p.baseUrl} · key {p.apiKey ?? 'none'} · {inr(p.costPerCallPaise)}/call</div></> : <div className="muted small">{p.mode ?? ''}</div>}</td>
+          <td>{p.capabilities.map(codeWord).join(', ') || '—'}</td>
           <td>{p.custom ? <span className="muted small">{codeWord(p.status)}</span> : p.configured ? <Pill tone="mint">configured</Pill> : <Pill tone="gray">not set up</Pill>}{p.policy.enabled === false ? <> <Pill tone="red">off</Pill></> : null}</td>
           <td>{inr(p.policy.dailySpendCapPaise)} / {inr(p.policy.monthlySpendCapPaise)}</td>
           <td style={{ whiteSpace: 'nowrap' }}>

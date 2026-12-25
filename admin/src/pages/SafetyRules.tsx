@@ -1,8 +1,9 @@
 /* R132 screen 59, "Blocked content: what is never allowed" (R127). Read-only: the rules are fixed in code, so there is no switch here.
    "Now" comes from the running server (GET /admin/safety/now, moderation; features.safetyRules, OFF by default). */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, loadError } from '../api';
+import { api } from '../api';
+import { type Fail, failOf, Off } from '../TurnOn';
 import { codeWord } from '../plainWords';
 
 type Rule = { key: string; rule: string; plan: string; now: string[]; automatic: boolean };
@@ -10,9 +11,11 @@ type Safety = { rules: Rule[]; gaps: string[] };
 
 export function SafetyRules() {
   const { Card, Pill } = KIT;
-  const [d, setD] = useState<Safety | null>(null); const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { api<Safety>('/admin/safety/now').then(setD).catch(e => setMsg(loadError(e as Error))); }, []);
-  if (!d) return <Card title="Blocked content"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
+  const [d, setD] = useState<Safety | null>(null);
+  const [fail, setFail] = useState<Fail | null>(null); const load = useCallback(() => { setFail(null); api<Safety>('/admin/safety/now').then(setD).catch(e => setFail(failOf(e))); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (fail) return <Card title="Blocked content"><Off r={{ ...fail, reload: load }} /></Card>;
+  if (!d) return <Card title="Blocked content"><p className="muted" role="status">Loading…</p></Card>;
   return <Card title="Blocked content: what is never allowed">
     <p>These are never allowed in posts or messages, in Glow, Hush, Flicks, Blinks or Drift, and no setting here allows them. Ads have their own rules: see the gaps below.</p>
     <table className="tbl"><thead><tr><th>Never allowed</th><th>What happens now</th><th>Planned action on a match</th></tr></thead><tbody>

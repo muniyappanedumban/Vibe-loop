@@ -50,8 +50,8 @@ export function AdZoneRules() {
 
 function ZoneEditor({ f, set, states, names, busy, save, close }: { f: ZoneForm; set: (f: ZoneForm) => void; states: Named[]; names: Map<string, string>; busy: boolean; save: () => void; close: () => void }) {
   const { Toggle } = KIT;
-  const [st, setSt] = useState(''); const [dists, setDists] = useState<District[]>([]);
-  useEffect(() => { let on = true; setDists([]); if (st) api<District[]>(`/geo/states/${encodeURIComponent(st)}/districts`).then(r => { if (on) setDists(r); }).catch(() => undefined); return () => { on = false; }; }, [st]);
+  const [st, setSt] = useState(''); const [dists, setDists] = useState<District[]>([]); const [lost, setLost] = useState(false);
+  useEffect(() => { let on = true; setDists([]); setLost(false); if (st) api<District[]>(`/geo/states/${encodeURIComponent(st)}/districts`).then(r => { if (on) setDists(r); }).catch(() => { if (on) setLost(true); }); return () => { on = false; }; }, [st]);
   const picked = f.area.states ?? [], pd = f.area.districts ?? [];
   const area = (k: 'states' | 'districts', v: string[]) => set({ ...f, area: { ...f.area, [k]: v } });
   const chip = (key: string, label: string, off: () => void) => <button key={key} type="button" className="btn sm ghost" aria-label={`Remove ${label}`} onClick={off}>{label} ×</button>;
@@ -61,7 +61,7 @@ function ZoneEditor({ f, set, states, names, busy, save, close }: { f: ZoneForm;
     {text('Name', 'name', 80)}
     <label style={LINE}>State<select value={st} onChange={e => setSt(e.target.value)}><option value="">Choose a state</option>{states.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select></label>
     {st ? <div className="row"><button type="button" className="btn sm" disabled={picked.includes(st)} onClick={() => area('states', [...picked, st])}>Add all of {names.get(st)}</button>
-      <select aria-label={`Add one district of ${names.get(st)}`} value="" onChange={e => { if (e.target.value && !pd.includes(e.target.value)) area('districts', [...pd, e.target.value]); }}><option value="">Or add one district</option>{dists.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div> : null}
+      <select aria-label={`Add one district of ${names.get(st)}`} value="" onChange={e => { if (e.target.value && !pd.includes(e.target.value)) area('districts', [...pd, e.target.value]); }}><option value="">{lost ? 'The districts did not load. Choose the state again' : 'Or add one district'}</option>{dists.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div> : null}
     <div className="row">{picked.map(s => chip(s, names.get(s) ?? s, () => area('states', picked.filter(x => x !== s))))}{pd.map(x => chip(x, districtText(x), () => area('districts', pd.filter(y => y !== x))))}</div>
     {text('PIN codes, with commas between', 'pins', 14_000)}
     <div className="row"><label style={LINE}>First day<input type="date" value={f.from} onChange={e => set({ ...f, from: e.target.value })} /></label>

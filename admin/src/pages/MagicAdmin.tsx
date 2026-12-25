@@ -52,7 +52,7 @@ export function MagicAdmin() {
         <button className="btn sm" disabled={busy || why.trim().length < 3} onClick={savePerson}>Save</button></> : null}</Card>
     {st ? <Card title="Fonts and text styles">
       <table className="tbl"><tbody>{st.items.map(x => <tr key={x.id}><td>{x.name}</td><td>{codeWord(x.kind)}</td><td><Toggle label={`${x.name} ${x.kind}`} on={x.on} disabled={busy} onClick={() => styles({ off: st.items.filter(y => (y.id === x.id ? x.on : !y.on)).map(y => y.id) })} /></td></tr>)}</tbody></table>
-      <p className="small">Fonts a person may add: <select aria-label="Fonts a person may add" disabled={busy} value={st.ownMax} onChange={e => styles({ ownMax: Number(e.target.value) })}>{[...new Set([0, 1, 3, 5, 10, 20, 50, st.ownMax])].sort((a, b) => a - b).map(n => <option key={n}>{n}</option>)}</select></p>
+      <p className="small">Fonts a person may add: <select aria-label="Fonts a person may add" disabled={busy} value={st.ownMax} onChange={e => styles({ ownMax: Number(e.target.value) })}>{[...new Set([0, 1, 3, 5, 10, 20, 50, st.ownMax])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{codeWord(n)}</option>)}</select></p>
       {fonts.length ? <table className="tbl"><thead><tr><th>Font people added</th><th>By</th><th></th></tr></thead><tbody>{fonts.map(f => <tr key={f.id}><td>{f.name}</td><td>{f.by}</td><td><button className="btn sm ghost" disabled={busy} onClick={() => removeFont(f)}>Remove</button></td></tr>)}</tbody></table> : <p className="muted small">Nobody has added a font yet.</p>}</Card> : null}
   </>;
 }

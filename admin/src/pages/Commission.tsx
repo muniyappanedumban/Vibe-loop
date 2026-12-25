@@ -20,7 +20,7 @@ export function Commission() {
   return <div className="grid">
     <Card title="New rule"><p className="note">Without an end, the new rule replaces the old one from its start. With an end, it is a temporary rate. When approvals are on, it waits for a second person.</p>
       <div className="row" style={{ flexWrap: 'wrap' }}><select aria-label="For whom" value={f.scope} onChange={e => setF({ ...f, scope: e.target.value })}>{SCOPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        {f.scope !== 'global' ? <select aria-label="Kind of payment" value={f.product} onChange={e => setF({ ...f, product: e.target.value })}>{PRODUCTS.filter(p => p !== 'any' || one).map(p => <option key={p}>{p}</option>)}</select> : null}
+        {f.scope !== 'global' ? <select aria-label="Kind of payment" value={f.product} onChange={e => setF({ ...f, product: e.target.value })}>{PRODUCTS.filter(p => p !== 'any' || one).map(p => <option key={p} value={p}>{codeWord(p)}</option>)}</select> : null}
         {one ? <input aria-label={`Id of the ${f.scope}`} placeholder={`Id of the ${f.scope}`} maxLength={40} value={f.who} onChange={e => setF({ ...f, who: e.target.value })} /> : null}
         <label className="small">Creator keeps (%) <input type="number" min={0} max={100} step="0.01" value={f.pct} onChange={e => setF({ ...f, pct: e.target.value })} /></label>
         <label className="small">From (India time) <input type="datetime-local" value={f.from} onChange={e => setF({ ...f, from: e.target.value })} /></label><label className="small">Until <input type="datetime-local" value={f.to} onChange={e => setF({ ...f, to: e.target.value })} /></label>

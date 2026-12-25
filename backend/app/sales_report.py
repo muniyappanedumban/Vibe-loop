@@ -41,7 +41,7 @@ def sales(months: int = Query(3, ge=1, le=36), includeTest: bool = False, kind: 
         for k, v in r.items(): x[k] += v
     services = [{"code": c, "name": nm, "sold": int(k), "listed": int(v)} for c, nm, k, v in db.execute(select(OrderLine.code, func.max(OrderLine.name), func.sum(OrderLine.qty), func.sum(OrderLine.unit_price * OrderLine.qty))
                 .join(O, O.id == OrderLine.order_id).where(w).group_by(OrderLine.code).order_by(OrderLine.code))]      # before any discount
-    audit(db, a.handle, "finance.sales.view" if format == "json" else "finance.export", f"sales months={months} includeTest={includeTest} kind={kind or 'all'} {format}"); db.commit()
+    audit(db, a.handle, "finance.sales.view" if format == "json" else "finance.export", f"sales of {months} months, {'test orders too' if includeTest else 'real orders only'}, {kind or 'every kind'}, as {format}"); db.commit()
     big = lambda xs: sorted(xs, key=lambda x: -x["collected"])
     out = {"unit": "paise", "from": start, "kind": kind, "kinds": [{"key": k, "name": v} for k, v in NAMES.items()], "includesTest": includeTest, "byKind": big(items), "byPlan": big(subs), "services": services, "byState": big([{"state": k, **v} for k, v in states.items()]),
             "note": "Collected is what people paid. Kept is LoopVib's own share after refunds, GST included; the rest is creators' money or ad money not spent yet. Neither is profit."}
