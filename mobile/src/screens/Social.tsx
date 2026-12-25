@@ -1,5 +1,6 @@
 import { useVideoLook, useVideoFont } from '../lib/videoLook';
 import { arrange, useHomeLayout } from '../lib/homeArrange';
+import { ActingAsChip } from '../components/ActingAsChip';
 import { TripCards, TripStoryCard } from './TripStory';
 import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
@@ -649,6 +650,7 @@ export function Home({ navigation }: any) {
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={lookTop ? 1 : fit.shown - msgBtn - searchBtn} />{/* owner 21 Dec, compact look: logo + two icons (search, menu with the alerts count) */}
         </TopBtnCap.Provider>
       </View>
+      <ActingAsChip navigation={navigation} />{/* UX gap 9: which account this is (actingAsChip, OFF) */}
       <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
       {ownTop}<SideTiles navigation={navigation} />{simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} />{catchMe}<HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>

@@ -1,5 +1,7 @@
 import { vfs } from '../theme/tokens';
 import { KeywordHelp } from '../components/KeywordHelp';   // vl10 keyword help (keywordSuggest, OFF)
+import { ActingAsChip } from '../components/ActingAsChip';
+import { PublishCheck, type CheckFacts } from '../components/PublishCheck'; import { publishWarnings } from '../lib/publishCheck';
 import { TourSpot } from '../components/Tour';
 import { MovingChoice } from '../components/StoryMore';
 import { QuizPick } from './MoreParts'; import { quizBody } from '../lib/moreParts';
@@ -333,6 +335,20 @@ export function NewPost({ navigation, route }: any) {
     if (p.magicUrl) tray.swapRemote(it, p.magicUrl, useSession.getState().apiUrl + p.magicUrl);
     if (lenses.some(l => l.key === p.lens)) { setLens(p.lens); setPower(1); }
   }, [fromLens]);
+  // UX gap 17 (publishFinalCheck, OFF): one last look, then the same publish() below; the sheet waits until it is saved.
+  const finalOn = useSwitch('publishFinalCheck'); const [checkOpen, setCheckOpen] = useState(false); const meNow = useSession(x => x.accounts.find(a => a.id === x.activeId));
+  const checkFacts = (): CheckFacts => {
+    const story = mode === 'story', cur = tray.current();
+    const who = audience === 'public' ? (story ? $t('app.screens.Studio.fc_everyone', 'Everyone') : $t('app.screens.Studio.fc_public', 'Everyone, on Glow and the LoopVib website'))
+      : audience === 'circle' ? $t('app.screens.Studio.fc_circle', 'Your circle') : audience === 'quiet' ? $t('app.screens.Studio.fc_quiet', 'Quiet share: in the app only')
+      : audience === 'members' ? $t('app.screens.Studio.fc_members', 'Your members') : $t('app.screens.Studio.fc_chosen', 'Only the people you chose');
+    const also = [trial && tryOk ? $t('app.screens.Studio.fc_trial', 'People who don\'t follow you yet, first') : '', fromHush && audience === 'public' ? $t('app.screens.Studio.fc_hush_copy', 'A public copy of your Hush photo or video') : '',
+      toChat && isOnline && audience !== 'chosen' && !(trial && tryOk) && !story ? $t('app.screens.Studio.fc_chat', 'A chat you pick next') : ''].filter(Boolean);
+    return { asName: meNow?.name || meNow?.handle || '', asHandle: meNow?.handle ?? null, asHue: meNow?.hue ?? 260, who, also, story, scheduled: !story && schedAt != null,
+      when: story ? $t('app.screens.Studio.fc_story_when', 'Now, for {h} hours').replace('{h}', String(hoursOk)) : schedAt != null ? fmt(schedAt) : $t('app.screens.Studio.fc_now', 'Now'),
+      warns: publishWarnings({ mode, text, media: cur.length || (fromHush?.url ? 1 : 0), link: webLink, linkOn: linksOn, schedAt: story ? null : schedAt, now: Date.now() }) };
+  };
+  const postChecked = async () => { webAck = true; try { await publish(); } finally { setCheckOpen(false); } };
   const openPreview = () => { const cur = tray.current(); navigation.navigate('PublishPreview', { mode, text, photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }); };
   const publishChecked = () => {
     if (audience !== 'public' || mode === 'story' || ((webAck || simple) && !fromHush)) return publish();      // simple: the line under Everyone says it; a copy of a private Hush file still asks
@@ -421,6 +437,7 @@ export function NewPost({ navigation, route }: any) {
     <FooterHost>
       <Screen bottom={280} noTop>
         <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={simple ? (mode === 'story' ? $t("app.screens.Studio.new_story", "New story") : $t("app.screens.Studio.new_post", "New post")) : $t("app.screens.Studio.make", "Make")} sub={simple ? (draft.state === 'saved' ? $t("app.screens.Studio.draft_saved", "Draft saved") : undefined) : draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : narrow ? undefined : 'Post, thought or story'} right={<View style={{ flexDirection: 'row', gap: S.xs, alignItems: 'center' }}>{swipeOn && !simple ? <Btn small iconOnly kind="ghost" title={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}{!simple || touch || tool ? <><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="undo" disabled={!canUndo(lh) && !lh.live} onPress={undo} /><Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => { setTEdit(false); setLh(h => lRedo(tidy(h))); }} /></> : null}{draftsOn && isOnline && !swipeOn && !simple ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.save_draft", "Save draft")} icon="check" disabled={draft.state === 'saving'} onPress={() => void draft.saveNow()} /> : null}{draftsOn && isOnline ? <Btn small iconOnly={narrow} kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
+        <ActingAsChip navigation={navigation} compact />{/* UX gap 9: which account this goes out from (actingAsChip, OFF) */}
         {simple && mode !== 'story' && !tray.items.length ? <Btn small kind="ghost" icon={mode === 'thought' ? 'image' : 'text'} title={mode === 'thought' ? $t("app.screens.Studio.with_photo", "Add a photo or video") : $t("app.screens.Studio.words_only", "Write words only")} onPress={() => { if (mode === 'post') return setMode('thought'); setMode('post'); void fromGallery('all'); }} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
         {mode !== 'thought' ? <RecentShots max={mode === 'story' ? 10 : maxPhotos} onAdd={f => tray.add(f)} /> : null}
         {(oneTap || (simple && !tray.items.length)) && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
@@ -677,7 +694,8 @@ export function NewPost({ navigation, route }: any) {
           <Ev motionKey="glow.schedule_post" kind="pop" when={!!schedAt} trigger={schedAt}><Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} /></Ev>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} /></Ev></>)}</FixedFooter>
+      </Screen><FixedFooter>{(simple ? (x: React.ReactNode) => x : wrapFoot)(<>{rulesOn && (!simple || !!tool) ? <Btn kind="ghost" iconOnly={narrow} icon="eye" title={$t("app.screens.Studio.preview", "Preview")} onPress={openPreview} /> : null}<Ev motionKey="glow.publish" kind="pop" when={busy} trigger={busy} style={{ flex: 1 }}><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : simple && !schedAt ? $t("app.screens.Studio.share", "Share") : mode === 'story' ? `Share story · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={finalOn ? () => setCheckOpen(true) : publishChecked} /></Ev></>)}</FixedFooter>
+      {finalOn ? <PublishCheck open={checkOpen} facts={checkFacts()} busy={busy} progress={prog} onPost={() => { void postChecked(); }} onClose={() => setCheckOpen(false)} /> : null}
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </FooterHost>
