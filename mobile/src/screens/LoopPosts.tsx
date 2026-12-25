@@ -1,9 +1,10 @@
 import type { IconName } from '../components/Icon';
+import { SmallPic } from '../components/SmallPic';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 // R155: posts people answer (HelpLoop, LoopMarket, FindBack, ReuseLoop). Server: loop_posts.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
@@ -24,7 +25,7 @@ type Options = { name: string; sides: Side[]; types: Record<string, string>; kin
 type List = { items: Line[]; next: string | null };
 
 const K = 'app.screens.LoopPosts.';
-const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
+const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string }) => <SmallPic uri={mediaUri(url)!} side={h} style={{ height: h, borderRadius: 14, backgroundColor: C.line, marginBottom: 10 }} resizeMode="cover" accessibilityLabel={label} />;
 export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services', localLoop: 'LocalLoop', decisionHub: 'DecisionHub', splitNow: 'SplitNow', approveFlow: 'ApproveFlow' };
 const GLOW_ONLY = ['lifeSync', 'splitNow', 'approveFlow'];      // their Hush side is in the chat (LoopChat.tsx)
 const VOTES = 'decisionHub';
