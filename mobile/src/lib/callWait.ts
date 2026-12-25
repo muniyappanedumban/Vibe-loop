@@ -15,3 +15,5 @@ export const mediaWhy = (e: any): MediaWhy => {
   if (/NotReadable|TrackStart|AbortError/i.test(n)) return 'in_use';
   return null;
 };
+/** A call that waited for the line begins by itself only while the person still expects it. */
+export const lineLate = (since: number, now: number) => now - since > 120_000;

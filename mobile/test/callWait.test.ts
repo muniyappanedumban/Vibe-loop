@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { askAgain, joinHelp, mediaWhy } from '../src/lib/callWait';
+import { askAgain, joinHelp, lineLate, mediaWhy } from '../src/lib/callWait';
 const at = { phase: 'joining', lobby: false, failed: false, slow: false };
 test('a slow or failed try to join offers Try again; waiting for the host, being in or having left does not', () => {
   assert.equal(joinHelp(at), null); assert.equal(joinHelp({ ...at, slow: true }), 'slow'); assert.equal(joinHelp({ ...at, slow: true, failed: true }), 'failed');
@@ -26,4 +26,14 @@ test('a page that could not be read says so: it never shows an empty kit, an emp
   const kit = readFileSync('src/screens/StudioExtras.tsx', 'utf8'); assert.match(kit, /logo: string \} \| null>\(null\)/); assert.match(kit, /brandKit === true && kit \?/);   // an empty kit would be saved over the real one
   assert.match(readFileSync('src/screens/AudioStudio.tsx', 'utf8'), /!busy && !bad && !items\.length/);
   assert.match(readFileSync('src/chat/screens/CallLinks.tsx', 'utf8'), /!err && !p \? <ActivityIndicator/);
+});
+test('a one-to-one call waits for the line and starts by itself; whatever stops it can be tried again and read', () => {
+  assert.equal(lineLate(1000, 60_000), false); assert.equal(lineLate(1000, 121_001), true);
+  const p = readFileSync('src/chat/screens/Parity.tsx', 'utf8');
+  const start = p.slice(p.indexOf('const start = async () =>'), p.indexOf('const answer = async () =>'));
+  assert.match(start, /if \(going\.current \|\| gone\.current \|\| stateRef\.current !== 'idle'\) return;/); assert.match(start, /finally \{ going\.current = false; \}/);
+  assert.match(start, /status !== 'live'\) \{[^\n]*connectRealtime\(\);/); assert.match(start, /if \(late\) setErr[^\n]* else start\(\); \}, \[rt\]\)/);      // never a call that begins minutes later
+  assert.match(p, /setInterval\(\(\) => \{ if \(lineSince\.current && !lineLate\(lineSince\.current, Date\.now\(\)\)\) connectRealtime\(\); \}, 3000\)/);      // the usual pause between two tries grows to 30 seconds
+  assert.match(p, /state === 'idle' \? <CallPress [^\n]*start\(\); \}\}/); assert.match(p, /why === 'not_allowed' && Platform\.OS !== 'web' \? <CallPress [^\n]*openSettings/);
+  assert.match(p, /'Could not answer'\)\); end\(true, 6000\)/); assert.match(p, /\{err \? <CBtn small kind="ghost" title=\{\$t\("app\.chat\.screens\.Parity\.calls_again"/);
 });

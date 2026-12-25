@@ -30,7 +30,7 @@ import { DUR } from '../../theme/motionTokens';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
-import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions, Animated, AccessibilityInfo } from 'react-native';
+import { Keyboard, Linking, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions, Animated, AccessibilityInfo } from 'react-native';
 import { withVault } from '../../components/VaultGate';
 import { useSimple } from '../../lib/simple';
 import { CScreen, CTop, CIconBtn, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
@@ -66,6 +66,7 @@ import { ViewerMark } from '../../components/ViewerMark';
 import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { applyHold } from '../../lib/callHold';
+import { lineLate, mediaWhy, type MediaWhy } from '../../lib/callWait';
 import { CallExtrasLayer, CallPress, CallRings, useSayCaller } from '../../components/CallExtras';
 import { useVaultForCounts } from '../vault';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
@@ -166,10 +167,10 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   };
   const dropped = (hard: boolean) => {
     if (stateRef.current === 'ended') return;
-    if (!v2Ref.current) { if (hard) { setErr("Couldn't connect. Try another network, such as mobile data."); if (!giveUp.current) giveUp.current = setTimeout(() => end(), GIVE_UP_MS); } return; }
+    if (!v2Ref.current) { if (hard) { setErr($t('app.chat.screens.Parity.other_network', 'Could not connect. Try another network, such as mobile data.')); if (!giveUp.current) giveUp.current = setTimeout(() => end(), GIVE_UP_MS); } return; }
     if (stateRef.current !== 'reconnecting') { setState('reconnecting'); tell({ reconnecting: true }); }
     clearTimeout(dropTimer.current); dropTimer.current = setTimeout(restart, hard ? 0 : 2500);
-    if (!giveUp.current) giveUp.current = setTimeout(() => { setErr('Call dropped — the network was lost'); end(); }, GIVE_UP_MS);
+    if (!giveUp.current) giveUp.current = setTimeout(() => { setErr($t('app.chat.screens.Parity.lost_network', 'The call ended because the connection was lost')); end(true, 2500); }, GIVE_UP_MS);
   };
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error("This version of LoopVib can't make calls. Please update it.");
@@ -193,17 +194,26 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
     return p;
   };
   const flushIce = async () => { for (const c of pendingIce.current.splice(0)) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
+  // The line to the server can be a moment away (the app was just opened): the call waits for it and starts by itself. Whatever else stops it, Try again is there.
+  const lineSince = useRef(0); const lineT = useRef<any>(null); const going = useRef(false); const [why, setWhy] = useState<MediaWhy>(null);
   const start = async () => {
-    try { if (rt !== 'live') { connectRealtime(); throw new Error('Connecting to LoopVib. Try again in a moment.'); }
-      const p = await setup(); const offer = await p.createOffer({}); await p.setLocalDescription(offer);
+    if (going.current || gone.current || stateRef.current !== 'idle') return; going.current = true; setErr(null); setWhy(null); clearTimeout(lineT.current);
+    try {
+      if (useRealtime.getState().status !== 'live') { lineSince.current ||= Date.now(); connectRealtime();
+        lineT.current = setTimeout(() => { if (lineSince.current && !gone.current && stateRef.current === 'idle') setErr($t('app.chat.screens.Parity.line_back', 'No connection right now. The call starts by itself as soon as it is back.')); }, 2500); return; }
+      lineSince.current = 0; const p = await setup(); const offer = await p.createOffer({}); await p.setLocalDescription(offer);
       rtSend({ type: 'call.invite', callId: callId.current, to: who.id, media, sdp: { type: offer.type, sdp: offer.sdp } }); setState('calling');
-    } catch (e: any) { setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_start_the_call', 'Could not start the call')); cleanup(); }
+    } catch (e: any) { if (gone.current || (stateRef.current as string) === 'ended') return; setWhy(mediaWhy(e)); setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_start_the_call', 'Could not start the call')); cleanup(); }
+    finally { going.current = false; }
   };
+  useEffect(() => { if (state !== 'idle') return; const t = setInterval(() => { if (lineSince.current && !lineLate(lineSince.current, Date.now())) connectRealtime(); }, 3000); return () => clearInterval(t); }, [state]);      // somebody is waiting to call: ask every 3 seconds, not after the usual pause of up to 30
+  useEffect(() => { if (rt !== 'live' || !lineSince.current) return; const late = lineLate(lineSince.current, Date.now()); lineSince.current = 0; clearTimeout(lineT.current);      // after two minutes nobody expects a call to begin by itself
+    if (late) setErr($t('app.chat.screens.Parity.line_late', 'The connection is back. Tap Try again to call.')); else start(); }, [rt]);
   const answer = async () => {
     if (answering.current) return; answering.current = true;
     try { const p = await setup(); await p.setRemoteDescription(new RTC.RTCSessionDescription(incoming.sdp)); await flushIce();
       stat.current.t0 = Date.now(); const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
-    } catch (e: any) { setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_answer', 'Could not answer')); end(); }
+    } catch (e: any) { setWhy(mediaWhy(e)); setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_answer', 'Could not answer')); end(true, 6000); }      // long enough to read why
   };
   useEffect(() => {
     const mine = (ev: any) => ev.callId === callId.current;
@@ -222,15 +232,15 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       onEvent('call.grow', ev => { if (ev.from !== callId.current) return; setAdding(false); end(false); clearTimeout(closing.current);      // a third person came in: both of us go on in a group call
         navigation.replace('GroupCall', { callId: ev.callId, convId: ev.convId, title: ev.title, media: ev.media }); }),
       onEvent('call.waiting', ev => { if (mine(ev) && isCaller) setBusyThere(true); }),
-      onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); unanswered(false); } }),
+      onEvent('call.reject', ev => { if (mine(ev)) { setErr($t('app.chat.screens.Parity.declined', 'Declined')); unanswered(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) { if (ev.status === 'missed') unanswered(false); else end(false); } }),
       onEvent('error', ev => { if (!String(ev.ref ?? '').startsWith('call.') || ev.ref === 'call.state' || ev.ref === 'call.again' || stateRef.current === 'ended') return;
         const no = refused(ev.ref, ev.code); if (no === 'theirs') { end(false); clearTimeout(closing.current); navigation.replace('Call', { callId: ev.callId }); return; }
         if (no === 'over') end(false, 3500);
-        setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+        setErr(ev.code === 'call_not_allowed' ? $t('app.chat.screens.Parity.not_allowed', 'You can call friends, and people who allow messages from everyone.') : ev.message); }),
     ];
     if (!incoming) start(); else if (route?.params?.auto) answer();      // "hold and answer" was already pressed
-    return () => { gone.current = true; clearTimeout(closing.current); offs.forEach(f => f()); if (mustHangUp(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
+    return () => { gone.current = true; clearTimeout(closing.current); clearTimeout(lineT.current); offs.forEach(f => f()); if (mustHangUp(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Nobody answers, or the end of the call never reached this phone: it doesn't ring for ever (the server counts a call as missed after 60 seconds).
   const rings = state === 'calling' || state === 'ringing' || state === 'incoming';
@@ -315,10 +325,12 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const kindWord = media === 'video' ? 'video' : 'voice';
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${kindWord} call · not your friend` : `Incoming ${kindWord} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const cam = media === 'video';
+  const label = { idle: $t('app.chat.screens.Parity.st_starting', 'Starting…'), calling: $t('app.chat.screens.Parity.st_calling', 'Calling…'), ringing: $t('app.chat.screens.Parity.st_ringing', 'Ringing…'),
+    incoming: incoming?.silent === true ? (cam ? $t('app.chat.screens.Parity.st_silenced_video', 'Silenced video call · not your friend') : $t('app.chat.screens.Parity.st_silenced_voice', 'Silenced voice call · not your friend')) : cam ? $t('app.chat.screens.Parity.st_in_video', 'Incoming video call') : $t('app.chat.screens.Parity.st_in_voice', 'Incoming voice call'),
+    connected: clock, reconnecting: `${$t('app.chat.screens.Parity.st_again', 'Connecting again…')} · ${clock}`, ended: $t('app.chat.screens.Parity.st_ended', 'Call ended') }[state];
   const first = (who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend')).split(' ')[0];
-  const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && `${first} put the call on hold`, peerSt.muted && `${first} is muted`, peerSt.sharing && `${first} is sharing their screen`, sharing && 'You are sharing your screen', media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
+  const notes = live && v2 ? [peerSt.reconnecting && $t('app.chat.screens.Parity.n_again', '{name} lost the connection. Connecting again…').replace('{name}', first), held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && $t('app.chat.screens.Parity.n_held', '{name} put the call on hold').replace('{name}', first), peerSt.muted && $t('app.chat.screens.Parity.n_muted', '{name} is muted').replace('{name}', first), peerSt.sharing && $t('app.chat.screens.Parity.n_sharing', '{name} is sharing their screen').replace('{name}', first), sharing && $t('app.chat.screens.Parity.n_me_sharing', 'You are sharing your screen'), cam && peerSt.camOff && $t('app.chat.screens.Parity.n_cam_off', '{name} turned their camera off').replace('{name}', first)].filter(Boolean) as string[] : [];
   // callSimpleBar (OFF): Mute, Camera, Speaker, More and End stay; hold, switch to video, camera look, share screen and switch camera open under More.
   // A call on hold or sharing its screen keeps those buttons shown, so nobody is left unable to resume or stop sharing.
   const simpleBar = useConfig(x => (x.cfg.features as any).callSimpleBar === true); const [more, setMore] = useState(false); const xtra = !simpleBar || more || held || sharing;
@@ -346,11 +358,14 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       <View onLayout={e => setNameEnd(Math.round(e.nativeEvent.layout.y + e.nativeEvent.layout.height))} style={seen ? { alignItems: 'flex-start', marginTop: 56, marginLeft: onMini ? 74 : 18, marginRight: 140, gap: 4 } : { alignItems: 'center', marginTop: 120, gap: 12 }}>{/* a picture is on: the name sits at the top, off the face */}
         {seen ? null : <CallRings on={state === 'incoming' || state === 'ringing'}><Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend')} h={who?.hue ?? 190} size={110} /></Mo></CallRings>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text numberOfLines={1} style={{ color: '#fff', fontSize: seen ? 18 : 26, fontWeight: '700', ...(seen ? { textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 } : null) }}>{who?.name ?? $t('app.chat.screens.Parity.friend', 'Friend')}</Text></Ev>
-        <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
-        {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><QualityBars n={quality === 'good' ? 3 : quality === 'fair' ? 2 : 1} color={quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4'} /><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: vfs(13), fontWeight: '700' }}>{quality === 'good' ? 'Good connection' : quality === 'fair' ? 'Fair connection' : 'Weak connection, video may freeze'}</Text></View></Ev> : null}
+        <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{cam ? $t('app.chat.screens.Parity.face_call', 'Face Call') : $t('app.chat.screens.Parity.voice_call', 'Voice Call')} · {label}</Text></Mo>
+        {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><QualityBars n={quality === 'good' ? 3 : quality === 'fair' ? 2 : 1} color={quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4'} /><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: vfs(13), fontWeight: '700' }}>{quality === 'good' ? $t('app.chat.screens.Parity.q_good', 'Good connection') : quality === 'fair' ? $t('app.chat.screens.Parity.q_fair', 'Fair connection') : cam ? $t('app.chat.screens.Parity.q_weak_video', 'Weak connection, video may freeze') : $t('app.chat.screens.Parity.q_weak', 'Weak connection')}</Text></View></Ev> : null}
         {notes.map(n => <Ev key={n} motionKey="hush.call_hold" kind="shimmer" when={onHold}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: vfs(13), fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: vsp(12), paddingVertical: vsp(5), borderRadius: 12, overflow: 'hidden' }}>{n}</Text></Ev>)}
         {busyThere && (state === 'calling' || state === 'ringing') ? <WaitLine callId={callId.current} first={first} offer={noAnsOn} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} who={who} /> : null}
-        {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: vsp(30) }}>{err}</Text> : null}
+        {err ? <Text accessibilityLiveRegion="polite" style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: vsp(30) }}>{err}</Text> : null}
+        {err && (state === 'idle' || (state === 'ended' && why === 'not_allowed')) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, paddingHorizontal: vsp(24) }}>
+          {state === 'idle' ? <CallPress accessibilityRole="button" accessibilityLabel={$t('app.components.UI.try_again', 'Try again')} onPress={() => { lineSince.current = 0; start(); }} style={cs.again}><Text style={cs.againT}>{$t('app.components.UI.try_again', 'Try again')}</Text></CallPress> : null}
+          {why === 'not_allowed' && Platform.OS !== 'web' ? <CallPress accessibilityRole="button" accessibilityLabel={$t('app.chat.screens.Parity.open_settings', 'Open phone settings')} onPress={() => { Linking.openSettings().catch(() => {}); }} style={cs.again}><Text style={cs.againT}>{$t('app.chat.screens.Parity.open_settings', 'Open phone settings')}</Text></CallPress> : null}</View> : null}
         {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel={$t("app.chat.screens.Parity.raji_shield", "RAJI Shield")} style={{ color: incoming.shield.verdict === 'trusted' ? '#CFE0FF' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: vfs(13), fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: vsp(12), paddingVertical: vsp(5), borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6, marginHorizontal: 24 }}>
           {`RAJI Shield · ${incoming.shield.verdict === 'trusted' ? 'friend' : incoming.shield.verdict}${incoming.shield.why?.length ? ' · ' + incoming.shield.why.slice(0, 2).join(' · ') : ''}`}</Text> : null}{/* R192: the server's caller summary, only when the person's Shield is on */}
       </View>
@@ -363,16 +378,16 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live ? <Btn on={muted} icon={muted ? 'micOff' : 'mic'} label={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} onPress={toggleMute} /> : null}
         {live && xtra && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
         {live && xtra && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
-        {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
-        {live && media === 'video' ? <Ev motionKey="hush.voice_video_switch" kind="fan"><Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /></Ev> : null}
+        {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? $t('app.chat.screens.Parity.use_earpiece', 'Use earpiece') : $t('app.chat.screens.Parity.use_speaker', 'Use speaker')} onPress={toggleSpeaker} /></Mo> : null}
+        {live && media === 'video' ? <Ev motionKey="hush.voice_video_switch" kind="fan"><Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? $t('app.chat.screens.Parity.cam_on', 'Turn camera on') : $t('app.chat.screens.Parity.cam_off', 'Turn camera off')} onPress={toggleCam} /></Ev> : null}
         {live && xtra && media === 'audio' && upOn ? <Btn icon="video" label={$t("app.chat.screens.Parity.switch_to_video", "Switch to video")} onPress={upgrade} /> : null}
         {live && xtra && media === 'video' && fxList.length && !sharing ? <Btn on={fx !== 'none'} icon="spark" label={fxList.find(c => c.key === fx)?.name ?? $t('app.chat.screens.Parity.camera_look', 'Camera look')} onPress={cycleFx} /> : null}
-        {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
+        {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? $t('app.chat.screens.Parity.stop_share', 'Stop sharing screen') : $t('app.chat.screens.Parity.share_screen', 'Share screen')} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {live && xtra && boardOn && boardCid ? <Btn icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => setBoard(true)} /> : null}
         {live && addOn && !onHold ? <Ev motionKey="hush.add_to_call" kind="fan"><Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /></Ev> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
-        {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
+        {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.screens.Parity.end_call', 'End call')}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
       <RajiCallLayer callId={callId.current} live={live && state === 'connected' && !onHold} muted={muted} name={first} right={media === 'video' && local && callVideoWorks && !camOff ? 138 : 12} top={(nameEnd || (seen ? 116 : 342)) + 8} />{/* always under the name, line quality and notes ("You are sharing your screen"), never over them */}
       {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
@@ -382,7 +397,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
     </CallLook></>
   );
 }
-const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
+const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' }, again: { minHeight: 48, borderRadius: 24, paddingHorizontal: vsp(26), alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, againT: { color: '#0B1F24', fontWeight: '800', fontSize: vfs(16) } });
 
 /** Call log (GET /calls). Filters and older calls: features.callFilters (row 670, OFF). */
 export function CallLog({ navigation }: any) {
@@ -414,8 +429,8 @@ export function CallLog({ navigation }: any) {
       {more || plans ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{(more ? CALL_KINDS : CALL_KINDS.slice(0, 1)).map(k => <CChip key={k} label={names[k]} active={k === kind && !soonOnly} onPress={() => { setPlanned(false); setKind(k); }} />)}
         {plans ? <CChip label={$t('app.chat.CallsTop.planned', 'Planned')} active={soonOnly} onPress={() => setPlanned(true)} /> : null}</View> : null}
       {soonOnly ? <PlannedCalls navigation={navigation} /> : null}
-      {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
-      {err && more ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
+      {err ? <CNotReady what={$t('app.chat.screens.Parity.log_failed', 'Your calls could not be loaded')} why={err} /> : null}
+      {err ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
       {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const tint = missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2), overflow: 'hidden', fontWeight: '800', fontSize: vfs(11) }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null;   // one renderer for the missed tint, with or without the call-back button
         const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
