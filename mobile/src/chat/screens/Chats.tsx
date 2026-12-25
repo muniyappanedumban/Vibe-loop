@@ -1,4 +1,5 @@
 import { withParams } from '../../components/RouteGuard';
+import { SmallPic } from '../../components/SmallPic';
 import { vfs, vsp } from '../../theme/tokens';
 import { payTitle, usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
@@ -915,7 +916,7 @@ function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onO
   return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', width: 232, marginVertical: S.xs, marginHorizontal: S.md }} accessibilityLabel={$t("app.chat.screens.Chats.album_of_n", "Album, {n} items").replace('{n}', String(msgs.length))}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, borderRadius: R.md, overflow: 'hidden' }}>
       {shown.map((x, k) => <Pressable key={x.id} accessibilityRole="imagebutton" onPressIn={() => setTapped(t => ({ id: x.id, n: t.n + 1 })) /* at the touch: the viewer opens over it on release */} onPress={() => onOpen(x)} onLongPress={() => onLong(x)} style={{ width: shown.length === 1 ? 232 : 114, height: shown.length <= 2 ? 160 : 114 }}>
-        <Ev motionKey="hush.album_open" kind="pop" when={tapped.id === x.id} trigger={tapped.id === x.id ? tapped.n : 0} style={{ flex: 1 }}>{x.attachment?.url ? <Image source={{ uri: x.attachment.thumb ?? x.attachment.url }} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, backgroundColor: CC.surface }} />}</Ev>
+        <Ev motionKey="hush.album_open" kind="pop" when={tapped.id === x.id} trigger={tapped.id === x.id ? tapped.n : 0} style={{ flex: 1 }}>{x.attachment?.url ? <SmallPic uri={x.attachment.thumb ?? x.attachment.url} side={130} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, backgroundColor: CC.surface }} />}</Ev>
         {k === 3 && more > 0 ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '700' }}>+{more}</Text></View> : null}
       </Pressable>)}
     </View>

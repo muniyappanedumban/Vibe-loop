@@ -1,7 +1,8 @@
 // Stays, tours and parking near a place, and one page to ask for them or for a vehicle (server: backend/app/mobility.py; travelListings, travelRequests, shopVehicles: all OFF).
 // Nothing is paid here: the business says yes, and the person pays there.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
+import { SmallPic } from '../components/SmallPic';
+import { ScrollView, View } from 'react-native';
 import { Btn, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, R, S, T } from '../theme/tokens';
@@ -19,7 +20,7 @@ const K = 'app.screens.Stays.';
 const failed = (e: any) => e?.message ?? $t(K + 'failed', "That didn't work. Try again.");
 const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
 const Head = ({ children }: { children: string }) => <Text style={[T.h3, { marginTop: S.md, marginBottom: S.sm }]} accessibilityRole="header">{children}</Text>;
-export const Pics = ({ urls }: { urls: string[] }) => urls.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.sm }}>{urls.map(u => <Image key={u} source={{ uri: mediaUri(u) ?? u }} style={{ width: urls.length > 1 ? 250 : 310, height: 170, borderRadius: R.md }} accessible={false} />)}</ScrollView> : null;
+export const Pics = ({ urls }: { urls: string[] }) => urls.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.sm }}>{urls.map(u => <SmallPic key={u} uri={mediaUri(u) ?? u} side={170} style={{ width: urls.length > 1 ? 250 : 310, height: 170, borderRadius: R.md }} accessible={false} />)}</ScrollView> : null;
 
 /** Near a place: what checked businesses offer. */
 export function StayFind({ navigation, route }: any) {
