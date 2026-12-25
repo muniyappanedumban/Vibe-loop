@@ -3,6 +3,7 @@ import { CostStats, LiveAd, PickOwn, RulesCard, useSimple } from './simple';
 import { SpecialCard } from './special';
 import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
+import { AdEffectsPick } from './adEffects';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
@@ -790,6 +791,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
             {cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}
             <b>{cr.title || '(no headline)'}</b><p>{cr.body}</p><span className="cta">{cr.cta}</span>
           </div>
+          <AdEffectsPick id={cr.id} picture={cr.media?.[0]?.url ? mediaSrc(firstPicture(cr.media)) : undefined} />{/* adEffects (OFF): nothing shows until admin turns it on */}
           <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
           {cr.reviewNote && <p className="small">Reviewer: {cr.reviewNote}</p>}
           {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}

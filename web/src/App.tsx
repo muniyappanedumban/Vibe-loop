@@ -22,7 +22,8 @@ import { navKey, pickedLang, sayWeb } from './siteLookModel';
 import { adLibraryOn, measureOn } from './measureModel';
 import { portalOn } from './portalModel';
 import { aiOn } from './aiModel';
-import { applyMotion, watchScroll } from './motion/runtime';
+import { applyMotion, browserEnv, watchScroll } from './motion/runtime';
+import { applyEffects, type Def as EffectDef } from './effects';   // effects engine (effectsEngine OFF): only the places admin assigned
 import { learnOn } from './learnModel';
 import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
@@ -73,7 +74,7 @@ export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
-  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { void applyEffects(c, ids => api<{ defs: Record<string, EffectDef> }>(`/effects/defs?ids=${encodeURIComponent(ids.join(','))}`).then(r => r.defs), browserEnv()); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   useEffect(() => { remember(boot.data?.features, localStorage); }, [boot.data]);      // statusPage (OFF): kept for the moment the server can't be asked
   if (route === '/status' && !boot.loading && (boot.data ? boot.data.features?.statusPage === true : remembered(localStorage))) return <main id="main"><StatusPage /></main>;
