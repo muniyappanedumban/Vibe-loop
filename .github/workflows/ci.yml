@@ -121,7 +121,11 @@ jobs:
           echo "shard $SHARD/16: ${#files[@]} files"
           # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
           python -m pytest -q -n 4 -rs --durations=15 --timeout=120 --junitxml="$RUNNER_TEMP/times-$SHARD.xml" "${files[@]}"
-      # Read by `python scripts/ci_shards.py --record DIR`, which keeps the split even. Never decides whether the job passes.
+      # Read by `python scripts/ci_shards.py --record`, which keeps the split even: the line in the log, or the file. Never decides whether the job passes.
+      - name: Write the test times in the log
+        if: success()
+        continue-on-error: true
+        run: python scripts/ci_shards.py --print "$RUNNER_TEMP/times-${{ matrix.shard }}.xml"
       - name: Keep the test times
         if: success()
         continue-on-error: true

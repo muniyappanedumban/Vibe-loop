@@ -19,3 +19,13 @@ def test_recorded_times_are_read_from_junit(tmp_path, monkeypatch):
     t = tmp_path / "t.json"; t.write_text('{"tests/gone.py": 5, "tests/test_ci_shards.py": 99}'); monkeypatch.setattr(S, "TIMES", t)
     (tmp_path / "a.xml").write_text('<testsuites><testsuite><testcase classname="tests.test_ci_shards" name="a" time="1.5"/><testcase classname="tests.test_ci_shards.TestX" name="b" time="2"/></testsuite></testsuites>')
     assert S.record(str(tmp_path)) == 1 and json.loads(t.read_text()) == {"tests/test_ci_shards.py": 3.5}
+
+
+def test_recorded_times_are_read_from_the_log_too(tmp_path, monkeypatch, capsys):
+    """CI writes one line in each shard's log, so the split can be made even again without downloading anything."""
+    import io, sys
+    (tmp_path / "a.xml").write_text('<testsuites><testsuite><testcase classname="tests.test_ci_shards" name="a" time="1.5"/><testcase classname="tests.gone" name="b" time="2"/></testsuite></testsuites>')
+    line = "CI_TIMES " + json.dumps(S.times(tmp_path / "a.xml", set(S.files()), {})); t = tmp_path / "t.json"; monkeypatch.setattr(S, "TIMES", t)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"Backend tests (3/16)\t2026-12-26T04:00:00Z {line}\nshard 4: CI_TIMES {{\"tests/test_ci_sh\n"))
+    assert S.record("-") == 1 and json.loads(t.read_text()) == {"tests/test_ci_shards.py": 1.5}
+    assert "ci_shards.py --print" in CI
