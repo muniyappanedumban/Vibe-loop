@@ -13,13 +13,13 @@ jobs:
       - name: Pages, database answer, headers and certificate
         run: |
           bad=0
-          ask() { for i in 1 2 3; do c=$(curl -s -o /tmp/b -m 15 -w '%{http_code}' "$1" || true); [ "$c" = "$2" ] && { echo "ok   $1 $c"; return; }; sleep 20; done; echo "::error::$1 answered $c, expected $2"; bad=1; }
+          ask() { for _ in 1 2 3; do c=$(curl -s -o /tmp/b -m 15 -w '%{http_code}' "$1" || true); [ "$c" = "$2" ] && { echo "ok   $1 $c"; return; }; sleep 20; done; echo "::error::$1 answered $c, expected $2"; bad=1; }
           ask https://loopvib.com/ 200
           ask https://loopvib.com/privacy 200
           ask https://loopvib.com/download 200
           ask https://api.loopvib.com/health 200
           ask https://api.loopvib.com/admin/me/permissions 401
-          h=$(curl -sI -m 15 https://loopvib.com/ | tr 'A-Z' 'a-z')
+          h=$(curl -sI -m 15 https://loopvib.com/ | tr '[:upper:]' '[:lower:]')
           for x in strict-transport-security content-security-policy x-frame-options; do echo "$h" | grep -q "^$x:" || { echo "::error::header $x is missing"; bad=1; }; done
           for d in loopvib.com api.loopvib.com; do
             end=$(echo | openssl s_client -servername $d -connect $d:443 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2); left=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
