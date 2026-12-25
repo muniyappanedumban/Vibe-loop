@@ -46,6 +46,7 @@ PUBLIC = {
     "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /legal/company",      # Company & legal details: published by law (IT Rules 2021 / DPDP): business name, grievance officer name, email, postal address, support email, court city, refund policy; never the registered address, CIN, nodal contact or a private phone (legal_settings.public_company, test_company_legal)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
+    "GET /effects/defs",      # effects engine (effectsEngine OFF): how an effect of our own list looks (names, times, colours), at most 60 at once, the same for everyone; needed before a sign-in on the sign-in screens and link pages
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
     "GET /auth/company/config", "POST /auth/company/start", "POST /auth/company/finish",      # company sign-in (entSso, OFF): before a sign-in there is nobody; start and finish share the login limit
