@@ -22,12 +22,12 @@ import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
 import { useMoneyLook } from '../../lib/moneyLook';
 import { gamesOn } from '../../lib/games';
-import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
+import { canAskStaff, LEFT, payWord, refundLine, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
 import { shop, usePart } from '../../shop/api';
 import { waitFor } from '../../shop/WaitingOrder';
 import { waitingPart } from '../../shop/waitRules';
 import { openPaymentResult } from '../Payments';
-import type { Order, OrderPart } from '../../shop/types';
+import type { Order, OrderPart, RefundStep } from '../../shop/types';
 import { askShop, bold, Costs, failed, gap, head, needsSize, Pic, putLine, ShopPage, useLoad, wrap } from './bits';
 
 type Show = 'all' | 'coming' | 'done' | 'returned';
@@ -61,15 +61,25 @@ function Steps({ p }: { p: OrderPart }) {
     <View style={{ alignItems: 'center' }}><View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.violet, backgroundColor: s.at ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{s.at ? <Icon name={LEFT.includes(s.state) ? 'close' : 'check'} size={12} color={C.bg} /> : null}</View>{i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 16, backgroundColor: all[i + 1].at ? C.violet : C.line }} /> : null}</View>
     <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}</View></View>)}</View>;
 }
+/** shopRefundSteps (OFF): each money back of a part, step by step, from the server's own refund state. */
+function RefundSteps({ rs }: { rs: RefundStep[] }) {
+  return <>{rs.map((r, k) => { const all = refundLine(r, $t); return <View key={k} style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}>
+    <Text style={bold()}>{$t('app.shop.rf_title', 'Money back: {p}').replace('{p}', inr(r.amount))}</Text>
+    <View style={{ marginTop: S.sm }}>{all.map((s, i) => <View key={i} accessible accessibilityLabel={`${s.word}${s.at ? `, ${dateTime(s.at)}` : s.on ? '' : `, ${$t('app.shop.not_yet', 'not yet')}`}`} style={{ flexDirection: 'row', gap: S.md }}>
+      <View style={{ alignItems: 'center' }}><View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: s.bad ? C.danger : C.violet, backgroundColor: s.on ? (s.bad ? C.danger : C.violet) : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{s.on ? <Icon name={s.bad ? 'close' : 'check'} size={11} color={C.bg} /> : null}</View>{i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 12, backgroundColor: all[i + 1].on ? C.violet : C.line }} /> : null}</View>
+      <View style={{ paddingBottom: S.sm, flex: 1 }}><Text style={{ color: s.on ? C.ink : C.inkSoft, fontWeight: s.on ? '700' : '500' }}>{s.word}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}</Text> : null}</View></View>)}</View>
+    {!r.byHand && !r.done && !r.stopped ? <Text style={T.small}>{$t('app.shop.rf_bank', 'Banks usually show it after a few working days.')}</Text> : null}</View>; })}</>;
+}
 const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'), split = useSwitch('orderSplit'), giftOn = useSwitch('shopGiftWrap'); const [gift, setGift] = useState<{ wrap: boolean; note: string; hidePrice: boolean } | null>(null); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
+  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'), split = useSwitch('orderSplit'), giftOn = useSwitch('shopGiftWrap'), refundSteps = useSwitch('shopRefundSteps'), cancelAsk = useSwitch('shopCancelAsk'); const [gift, setGift] = useState<{ wrap: boolean; note: string; hidePrice: boolean } | null>(null); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   const shareOn = useFeature('trackLinks'), ml = useMoneyLook();
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
+  const askCancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.ca_q', 'Ask the store to cancel?'), message: $t('app.shop.ca_m', 'The store has said yes already. It answers you here. If it says yes, all your money goes back.'), ok: $t('app.shop.ca_ok', 'Ask to cancel'), destructive: true })) put(await shop.askCancel(id, p.id, '')); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}{d ? <OrderNumber number={d.number} /> : null}
     {d && payNote(d.payState) ? <Card style={{ marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={{ color: C.ink }}>{payNote(d.payState)}</Text>{d.payOrderId ? <View style={[wrap, gap]}><Chip icon="wallet" label={$t('app.shop.pay_open', 'Pay now')} onPress={() => openPaymentResult(d.payOrderId!)} /></View> : null}</Card> : null}
@@ -86,7 +96,10 @@ export function ShopOrder({ route, navigation }: any) {
       {p.collect && !LEFT.includes(p.state) && p.state !== 'delivered' ? <View style={{ alignItems: 'center', marginTop: S.lg }}><View style={{ padding: vsp(12), backgroundColor: '#fff', borderRadius: 16 }}><QRCode value={p.collect.code} size={180} /></View><Text style={[bold(), { marginTop: S.sm }]}>{$t("app.screens.shop.Orders.show_this_at_the_counter", "Show this at the counter")}</Text><Text selectable style={T.small}>{p.collect.code}</Text>{p.collect.until ? <Text style={T.small}>{$t('app.shop.kept_until', 'Kept until {t}').replace('{t}', dateTime(p.collect.until))}</Text> : null}</View> : null}
       {d.laterAt && p.state === 'placed' ? <Text style={[{ color: C.ink }, gap]}>{$t('app.shop.later_for', 'For {t}').replace('{t}', dateTime(d.laterAt))}</Text> : null}
       {p.times ? <OrderTimes times={p.times} names={timeNames(p.service === 'collect')} style={gap} /> : null}
+      {cancelAsk && p.cancelAsk && p.cancelAsk.state !== 'yes' ? <View accessibilityLiveRegion="polite" style={{ ...gap, borderWidth: 1, borderColor: p.cancelAsk.state === 'no' ? C.line : C.violet, borderRadius: 16, padding: S.md }}><Text style={bold()}>{p.cancelAsk.state === 'asked' ? $t('app.shop.ca_asked', 'Cancellation asked') : $t('app.shop.ca_no', 'The store can’t cancel it')}</Text>
+        <Text style={T.small}>{p.cancelAsk.state === 'asked' ? $t('app.shop.ca_wait', 'Asked {t}. The store says yes or no. Until then the order goes on.').replace('{t}', dateTime(p.cancelAsk.at)) : [p.cancelAsk.answer, p.cancelAsk.answeredAt ? dateTime(p.cancelAsk.answeredAt) : ''].filter(Boolean).join(', ')}</Text></View> : null}
       <Steps p={p} />
+      {refundSteps && p.refunds?.length ? <RefundSteps rs={p.refunds} /> : null}
       {p.photos?.length ? <View style={[wrap, gap]}>{p.photos.map(x => <View key={x.url} accessible accessibilityLabel={$t('app.shop.pack_photo', 'Photo from the shop, {t}').replace('{t}', dateTime(x.at))}><Pic uri={x.url} size={72} /></View>)}</View> : null}
       {p.driver && p.state === 'picked_up' ? <Text style={{ color: C.ink }}>{p.driver.minutes === null ? $t('app.shop.driver', '{n} is bringing it').replace('{n}', p.driver.name) : $t('app.shop.driver_m', '{n} is bringing it, about {m} minutes').replace('{n}', p.driver.name).replace('{m}', String(p.driver.minutes))}</Text> : null}
       {p.doorCode && p.state === 'picked_up' ? <View style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}><Text style={T.small}>{$t("app.screens.shop.Orders.delivery_code_tell_it_only_at_your_door", "Delivery code. Tell it only at your door.")}</Text><Text selectable style={{ color: C.ink, fontSize: vfs(26), fontWeight: '800', letterSpacing: 4 }}>{p.doorCode}</Text></View> : null}
@@ -98,6 +111,7 @@ export function ShopOrder({ route, navigation }: any) {
         {p.driver && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="pin" label={$t('app.shop.on_map', 'See it on the map')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
         {shareOn && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="send" label={$t('app.shop.share_track', 'Share tracking')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
         {p.canCancel ? <Chip icon="close" label={$t("app.screens.shop.Orders.cancel", "Cancel")} onPress={() => cancel(p)} /> : null}
+        {cancelAsk && p.canAskCancel ? <Chip icon="close" label={$t('app.shop.ca_ask', 'Ask to cancel')} onPress={() => askCancel(p)} /> : null}
         {p.canReport ? <Chip icon="flag" label={$t("app.screens.shop.Orders.something_wrong", "Something wrong?")} onPress={() => navigation.navigate('ShopProblem', { id, part: p.id, name: p.lines.map(l => l.name).join(', '), lines: p.lines.map(l => ({ id: l.id, name: l.name })) })} /> : null}
         {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id })} /> : null}
         {rated && p.lines.find(l => l.canReview) ? <Chip icon="star" label={$t("app.screens.shop.Orders.write_a_review", "Write a review")} onPress={() => navigation.navigate('ShopReviews', { id: p.lines.find(l => l.canReview)!.productId, name: p.lines.find(l => l.canReview)!.name, write: true })} /> : null}

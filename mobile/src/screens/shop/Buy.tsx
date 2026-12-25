@@ -12,9 +12,9 @@ import { PhoneField } from '../../components/PhoneField';
 import { PaySheet } from '../../components/PaySheet';
 import { SellerPay } from '../../components/DirectPay';
 import { When } from '../MyPlans';
-import { cartStop, nextQty, openPay, PIN, wayStop } from '../../shop/rules';
+import { cartStop, nextQty, openPay, PIN, reachWord, wayStop } from '../../shop/rules';
 import { shop, usePart, useShop } from '../../shop/api';
-import type { Cart, Line, Order, Pay } from '../../shop/types';
+import type { AddressReach, Cart, Line, Order, Pay } from '../../shop/types';
 import { MoreForLess, useWarm } from '../../components/WarmLook';
 import { bold, Costs, failed, gap, head, keepCart, Pic, putLine, rupees, ShopPage, useLoad, useSoft, wrap } from './bits';
 
@@ -70,11 +70,13 @@ function SavedForLater({ rev, busy, onMove, onOpen }: { rev: number; busy: boole
 
 const NEW = { label: '', name: '', phone: '', text: '', pin: '' };
 function Addresses({ now, onPick, onErr }: { now: string | null; onPick: (id: string) => void; onErr: (m: string) => void }) {
-  const { d, load, state } = useLoad(() => shop.addresses(), []); const [f, setF] = useState<typeof NEW | null>(null); const [busy, setBusy] = useState(false);
+  const { d, load, state } = useLoad(() => shop.addresses(), []); const reachOn = useSwitch('shopAddressReach'); const [reach, setReach] = useState<AddressReach[]>([]);      // shopAddressReach (OFF): each address says at once if the cart's stores deliver there
+  useEffect(() => { if (reachOn && d) shop.reach().then(r => setReach(r.items)).catch(() => setReach([])); }, [reachOn, d]);
+  const said = (id: string) => { const r = reach.find(x => x.id === id); return r ? reachWord(r.stores, $t) : null; }; const [f, setF] = useState<typeof NEW | null>(null); const [busy, setBusy] = useState(false);
   const ok = !!f && f.name.trim().length > 1 && validINPhone(f.phone) && f.text.trim().length > 5 && PIN.test(f.pin);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { onErr(failed(e)); } finally { setBusy(false); } };
   const save = () => run(async () => { if (!f) return; const a = await shop.addAddress({ ...f, label: f.label.trim() || $t('app.shop.home_label', 'Home'), name: f.name.trim(), text: f.text.trim(), phone: `+91${inDigits(f.phone)}` }); setF(null); await load(); onPick(a.id); });
-  return <Card style={gap}>{state}{d?.map(a => <Row key={a.id} icon={a.id === now ? 'check' : 'pin'} title={a.label} sub={`${a.name}, ${a.text}, ${a.pin}`} onPress={() => onPick(a.id)} right={a.id === now ? <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.shop.Buy.chosen", "Chosen")}</Text> : <Chip label={$t("app.screens.shop.Buy.remove", "Remove")} onPress={() => run(async () => { await shop.dropAddress(a.id); await load(); })} />} />)}
+  return <Card style={gap}>{state}{d?.map(a => <Row key={a.id} icon={a.id === now ? 'check' : 'pin'} title={a.label} sub={`${a.name}, ${a.text}, ${a.pin}${said(a.id) ? `\n${said(a.id)!.text}` : ''}`} onPress={() => onPick(a.id)} right={a.id === now ? <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.shop.Buy.chosen", "Chosen")}</Text> : <Chip label={$t("app.screens.shop.Buy.remove", "Remove")} onPress={() => run(async () => { await shop.dropAddress(a.id); await load(); })} />} />)}
     {f ? <View style={gap}><Field label={$t("app.screens.shop.Buy.name_for_this_address", "Name for this address")} placeholder={$t("app.screens.shop.Buy.home_work", "Home, Work")} value={f.label} maxLength={30} onChangeText={label => setF({ ...f, label })} /><Field label={$t("app.screens.shop.Buy.who_receives_it", "Who receives it")} value={f.name} maxLength={80} autoComplete="name" onChangeText={name => setF({ ...f, name })} />
       <PhoneField value={f.phone} onChange={phone => setF({ ...f, phone })} /><Field label={$t("app.screens.shop.Buy.house_street_town", "House, street, town")} value={f.text} maxLength={300} multiline onChangeText={text => setF({ ...f, text })} /><Field label={$t("app.screens.shop.Buy.pin_code", "PIN code")} value={f.pin} maxLength={6} keyboardType="number-pad" onChangeText={x => setF({ ...f, pin: x.replace(/\D/g, '') })} />
       <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.shop.Buy.only_the_shops_and_drivers_of_your_order", "Only the shops and drivers of your order see this, and only while they need it.")}</Text>
@@ -87,6 +89,7 @@ const newKey = () => `o${Date.now().toString(36)}${Math.random().toString(36).sl
 export function ShopCheckout({ navigation }: any) {
   const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const pays = useLoad(() => shop.payWays(), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [list, setList] = useState(false); const [step, setStep] = useState<1 | 2>(1);
   const [pay, setPay] = useState<string | null>(null); const [ok, setOk] = useState(false); const key = useRef(newKey()); const held = useRef<string | null>(null); const canLater = useSwitch('shopLater'); const [later, setLater] = useState<number | null | undefined>(null); const [first] = useState(() => Math.ceil((Date.now() + 7_200_000) / 1_800_000) * 1_800_000); const slotsOn = useSwitch('shopSlots'), missOn = useSwitch('shopIfMissing'); const [miss, setMiss] = useState<'similar' | 'call' | 'remove' | null>(null); const [slots, setSlots] = useState<{ from: number; to: number }[] | null>(null); const [allowed, setAllowed] = useState<string[]>([]);
+  const reachOn = useSwitch('shopAddressReach');
   const sid = d?.parts[0]?.store.id; useEffect(() => { if (!(slotsOn || missOn) || !sid) return; shop.slots(sid).then(r => { setSlots(r.slots); setAllowed(r.ifMissing); if (later !== null && r.slots[0]) setLater(r.slots[0].from); }).catch(() => setSlots([])); }, [slotsOn, missOn, sid, later === null]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [done, setDone] = useState<Order & { pay?: Pay | null } | null>(null);
   const run = async (fn: () => Promise<Cart>) => { if (busy) return; setBusy(true); try { put(keepCart(await fn())); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
@@ -104,6 +107,7 @@ export function ShopCheckout({ navigation }: any) {
     {d && bad === 'empty' ? <LoadState empty={stopText(d)} /> : null}
     {d && bad !== 'empty' && step === 1 ? <>
       <Card style={{ paddingVertical: vsp(4) }}><Row icon="pin" title={d.address ? d.address.label : $t('app.shop.no_address', 'No address yet')} sub={d.address ? `${d.address.name}, ${d.address.text}, ${d.address.pin}` : undefined} right={<Chip label={d.address ? $t('app.shop.change', 'Change') : $t('app.shop.add', 'Add')} active={list} onPress={() => setList(x => !x)} />} />
+        {reachOn && d.address && reachWord(d.parts.map(p => ({ name: p.store.name, reach: p.reach ?? null })), $t) ? <Text accessibilityLiveRegion="polite" style={[T.small, { paddingVertical: S.xs, color: reachWord(d.parts.map(p => ({ name: p.store.name, reach: p.reach ?? null })), $t)!.bad ? C.danger : C.ink }]}>{reachWord(d.parts.map(p => ({ name: p.store.name, reach: p.reach ?? null })), $t)!.text}</Text> : null}
         <ToggleRow label={$t("app.screens.shop.Buy.call_me_on_arrival", "Call me on arrival")} value={d.callOnArrival} onChange={callOnArrival => run(() => shop.setCart({ callOnArrival }))} /></Card>
       {list || !d.address ? <Addresses now={d.address?.id ?? null} onErr={m => show(m, 'err')} onPick={addressId => { setList(false); run(() => shop.setCart({ addressId })); }} /> : null}
       {d.parts.map(p => <View key={p.store.id}><Text style={head()}>{p.store.name}</Text><Card style={{ paddingVertical: vsp(4) }}>{p.ways.map(w => <Row key={w.id} icon={w.id === p.way ? 'check' : w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} tint={w.open ? C.violet : C.inkSoft} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} onPress={w.open && !busy ? () => run(() => shop.setCart({ ways: { [p.store.id]: w.id } })) : undefined} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{!w.open || w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : inr(w.fee)}</Text>} />)}

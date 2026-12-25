@@ -9,6 +9,9 @@ from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
+from . import shop_admin as _SA
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
 
 log = logging.getLogger("vibeloop.shop"); O, P, LN = S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 ON_MOVE: list = []      # f(db, order, part, from_, to): in the same transaction; from_ is "" for a new order
@@ -210,6 +213,45 @@ def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", k
         for uid in B.people_of(db, s, "orders"): B.tell(db, uid, title, o.number + (". It wasn't answered in time" if who == "T" else ""), "ShopStoreOrders", s.id)
     event(db, s, "shop.order.moved", {"partId": p.id, "number": o.number, "state": to}); db.flush(); return p
 
+# ---------------------------------------------------------------- asking to cancel (vibeloop8 UX, shopCancelAsk OFF)
+_SA.PARTS.setdefault("shopCancelAsk", ("Ask to cancel", "After the store said yes, a buyer may ask to cancel. The order says “Cancellation asked” until the store says yes or no.", "Extras"))
+_BASE["features"].setdefault("shopCancelAsk", False); _META.setdefault("shopCancelAsk", ("core", "vibeloop8", "normal", [_SA.MASTER]))
+ASK = "shop_cancel_ask"      # KV, key = the part: {at, why, state: asked | yes | no, answer, answeredAt}. Once per part: a "no" is the store's answer
+
+def asked(db: Session, pid: str) -> dict | None:
+    r = db.get(M.KV, (ASK, pid)); return dict(r.value) if r and isinstance(r.value, dict) and r.value.get("state") else None
+
+def ask_json(v: dict | None) -> dict | None: return {k: v.get(k) for k in ("state", "at", "why", "answer", "answeredAt")} if v else None
+
+def may_cancel(o: O, p: P, s: S.ShopStore) -> bool: return o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes"))))
+
+def ask_cancel(db: Session, o: O, pid: str, u: M.User, why: str) -> None:
+    """The buyer asks; the store answers. Nothing changes until it does. The caller commits."""
+    from .kvutil import kv_lock
+    p = db.scalar(select(P).where(P.id == pid).with_for_update().execution_options(populate_existing=True)); s = db.get(S.ShopStore, p.store_id)
+    if not B.on(db, u, "shopCancelAsk", s): raise HTTPException(404, "Not available")
+    r = kv_lock(db, ASK, p.id, {}); v = r.value or {}
+    if v.get("state") == "asked": return      # the same tap again
+    if v.get("state"): raise HTTPException(409, "You asked already, and the store answered")
+    if o.way == "outside" or p.state != "accepted": raise HTTPException(409, "This can't be asked now. Open the order again to see what can")
+    if may_cancel(o, p, s): raise HTTPException(409, "You can cancel it yourself")
+    r.value = {"at": M.now_ms(), "why": why.strip()[:300], "state": "asked"}
+    for uid in B.people_of(db, s, "orders"): B.tell(db, uid, "A buyer asks to cancel", f"{o.number}. Say yes or no", "ShopStoreOrders", s.id)
+    db.flush()
+
+def answer_cancel(db: Session, s: S.ShopStore, o: O, p: P, u: M.User, yes: bool, why: str) -> None:
+    """The store's yes cancels the part, and the money goes back as for any cancel (shop_pay.on_move). Its no keeps the order going. The caller commits."""
+    from .kvutil import kv_lock
+    if not B.on(db, u, "shopCancelAsk", s): raise HTTPException(404, "Not available")
+    r = kv_lock(db, ASK, p.id, {}); v = dict(r.value or {})
+    if v.get("state") in ("yes", "no") and v["state"] == ("yes" if yes else "no"): return
+    if v.get("state") != "asked" or p.state != "accepted": raise HTTPException(409, "There is nothing to answer now. Open the order again")
+    if not yes and len(why.strip()) < 3: raise HTTPException(422, "Say why")
+    v |= {"state": "yes" if yes else "no", "answer": why.strip()[:300], "answeredAt": M.now_ms()}; r.value = v
+    if yes: move(db, p.id, "cancelled", u.id, "S", why.strip() or "The buyer asked to cancel")
+    else: B.tell(db, o.buyer_id, "The store can't cancel it", f"{o.number}: {s.name}. {why.strip()}", "ShopOrder", o.id)
+    db.flush()
+
 def _driver(db: Session, o: O, p: P, s: S.ShopStore, frm: str, to: str) -> None:
     """vibeloop6's jobs: one for a packed part that LoopVib's people bring, gone when the part ends."""
     try: from . import shop_drivers as D
@@ -226,7 +268,8 @@ def on_job(db: Session, job, old: str = "") -> None:
     """vibeloop6's ON_STEP: the part follows its job. A step that doesn't fit any more is left to staff, never an error for the driver."""
     to = {"picked": "picked_up", "delivered": "delivered", "came_back": "came_back"}.get(job.state)
     if not to or not db.get(P, job.order_ref): return
-    try: move(db, job.order_ref, to, job.driver_id or "", "D", "Nobody could take it" if to == "came_back" else "")
+    from .shop_drivers import fail_words
+    try: move(db, job.order_ref, to, job.driver_id or "", "D", (fail_words(job.home) or "Nobody could take it") if to == "came_back" else "")
     except HTTPException: log.warning("shop: job %s is %s, its part could not follow", job.id, job.state)
 
 def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> None:
@@ -251,22 +294,28 @@ class Around:
         self.times = {i for i, s in self.stores.items() if B.on(db, me, "shopTimesShown", s)}; self.cook = OT.cooks(db, [p.id for p in ps if p.store_id in self.times and p.state == "accepted"])
         self.vehicles = dict(db.execute(select(ShopDriver.user_id, ShopDriver.vehicle).where(ShopDriver.user_id.in_([j.driver_id for j in self.jobs.values() if j.driver_id]))).all()) if self.times else {}
         self.away = {i: B.seller_gone(db, me, s) for i, s in self.stores.items()}
+        self.refunds = B.on(db, me, "shopRefundSteps")      # vibeloop8 UX: money back step by step (shop_pay.refund_steps)
+        from .realtime import feature
+        self.fails = feature(db, me, "shopFailReasons") is True      # vibeloop8 UX: the buyer reads why the driver brought it back
+        self.asks = {r.key: dict(r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == ASK, M.KV.key.in_(ids or [""])))} if B.on(db, me, "shopCancelAsk") else None
 
 def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     """The buyer's view. Codes only while they are needed."""
     from .leaving import gone_for
     from .shop_order_times import needs, of_part
-    from .shop_pay import told
+    from .shop_pay import refund_steps, told
     lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
     since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
     tm = of_part(o, p, s, j, a.vehicles.get(j.driver_id) if j else None, a.cook.get(p.id)) if s.id in a.times and o.way != "outside" else None; there = tm["arrive"]["about"] if tm else None
     return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
             "lines": [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id or None, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
-            "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
+            "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and (x["who"] in "SA" or (x["who"] == "D" and x["to"] == "came_back" and getattr(a, "fails", False))) else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "missing": dict((p.quote or {}).get("missing") or {}),      # gap part 9 quickStore: lines the store could not find, and a swap to answer
             "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
-            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])]}
+            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])],
+            **({"refunds": refund_steps(db, p.id)} if getattr(a, "refunds", False) and o.way == "loopvib" else {}),
+            **({"cancelAsk": ask_json(a.asks.get(p.id)), "canAskCancel": o.way != "outside" and p.state == "accepted" and p.id not in a.asks and not may_cancel(o, p, s) and B.on(db, me, "shopCancelAsk", s)} if getattr(a, "asks", None) is not None else {})}
 
 def orders_json(db: Session, os: list[O], me: M.User) -> list[dict]:
     if not os: return []

@@ -4,6 +4,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_money as MO, shop_view as V
 from . import shop_more as MR
+from . import shop_admin as _SA
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+
+_SA.PARTS.setdefault("shopAddressReach", ("Delivers to this address?", "When a buyer saves or picks an address, each store in the cart says at once whether it delivers there.", "Extras"))      # vibeloop8 UX
+_BASE["features"].setdefault("shopAddressReach", False); _META.setdefault("shopAddressReach", ("core", "vibeloop8", "normal", [_SA.MASTER]))
 
 COSTS = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
 
@@ -63,6 +69,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         if order_way == "loopvib" and chosen:
             pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")
             pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") else None
+        if L.on("shopAddressReach") and addr is not None: pt["json"]["reach"] = reach_of(pt["json"])
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
     if not sold(db, u, "shop_fee"): rules = [r for r in rules if r["kind"] != "buyer_fee"]      # our own fee is not seen and not taken while its payment is off
@@ -76,6 +83,16 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         if q["buyerFee"]: costs.append({"key": "fee", "name": "LoopVib fee", "amount": q["buyerFee"]["gross"], "tax": q["buyerFee"]["tax"], "bps": q["buyerFee"]["bps"]})
     js = {"parts": [p["json"] for p in parts.values()], "costs": costs, "total": q["total"] if q else goods, "mark": q["seen"] if q else "", "gstIncluded": True, "gst": {"before": q["total"] - q["tax"], "tax": q["tax"]} if q else None, "count": sum(x["qty"] for x in lines), "address": address_json(addr) if addr else None, "callOnArrival": False, "offer": code, "points": None, "ready": q is not None}
     return js, q, parts
+
+def reach_of(p: dict) -> str | None:
+    """shopAddressReach (OFF): can this store bring the order to the chosen address? yes, far (the store's own area or the admin's widest distance), collect (only from the store).
+    None: the reason is not the address (closed now, nobody free): the ways say it as before."""
+    from .shop_zones import TOO_FAR
+    go = [w for w in p.get("ways") or [] if w["id"] != "collect"]
+    if (p.get("limit") or {}).get("why") == "far": return "far"
+    if any(w["open"] for w in go): return "yes"
+    if go and all(w.get("why") == TOO_FAR for w in go): return "far"
+    return "collect" if not go and any(w["open"] for w in p.get("ways") or []) else None
 
 def busy(db: Session, s: S.ShopStore, rules: list[dict]) -> int:
     """How many packed orders near this store wait for each free delivery person. Counted only when a rule of the admin asks for it."""

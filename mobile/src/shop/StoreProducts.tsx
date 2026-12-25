@@ -14,7 +14,7 @@ import { C, S, T } from '../theme/tokens';
 import { ProductMore } from './ProductMore';
 import { keep } from './storeApi';
 import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo, guidesFirst } from './storeKit';
-import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, split, toCount, toPaise, type Draft } from './storeRules';
+import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, soldOut, split, toCount, toPaise, type Draft } from './storeRules';
 import type { Ask, Item, ItemState, ListRow, Size } from './storeTypes';
 
 const K = 'app.shop.store.';
@@ -33,14 +33,19 @@ export function ShopStoreProducts({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), { store } = useStore(id); const [tab, setTab] = useState(''), [q, setQ] = useState(''), [ask, setAsk] = useState(''), [more, setMore] = useState<Item[]>([]), [next, setNext] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => setAsk(q), 350); return () => clearTimeout(t); }, [q]); const l = useLoad(id ? () => keep.products(id, tab, ask) : null, [id, tab, ask]); useEffect(() => { setMore([]); setNext(l.v?.next ?? null); }, [l.v]); useEffect(() => navigation.addListener?.('focus', l.load), [l.load]);
   const { toast, show } = useToast();
-  const items = [...(l.v?.items ?? []), ...more]; const manyOn = useSwitch('shopManyPictures'), adOn = useSwitch('adPictures'), pictures = manyOn && adOn;
+  const manyOn = useSwitch('shopManyPictures'), adOn = useSwitch('adPictures'), pictures = manyOn && adOn;
+  const quick = useSwitch('shopQuickStock'), [fixed, setFixed] = useState<Record<string, Item>>({}), [how, setHow] = useState<{ id: string; n: string } | null>(null), [busy, setBusy] = useState('');      // shopQuickStock (OFF): sold out or back with one tap
+  useEffect(() => setFixed({}), [l.v]); const items = [...(l.v?.items ?? []), ...more].map(p => fixed[p.id] ?? p);
+  const flip = async (p: Item, on: boolean, qty?: number) => { if (busy) return; setBusy(p.id); try { const x = await keep.inStock(id, p.id, { on, key: newKey(), ...(qty ? { qty } : {}) }); setFixed(f => ({ ...f, [p.id]: x })); setHow(null); show(on ? $t(K + 'qs_back', 'Back in stock') : $t(K + 'qs_out', 'Marked sold out')); } catch (e: any) { if (on && !qty && e?.status === 422) setHow({ id: p.id, n: '' }); else show(failed(e), 'err'); } finally { setBusy(''); } };
   return <><Frame id={id} page="ShopStoreProducts" store={store} title={$t(K + 'products', 'Products')} right={<Btn small icon="plus" title={$t(K + 'add', 'Add')} onPress={() => navigation.navigate('ShopStoreAdd', { id })} />}>
     <Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /><View style={[wrap, { marginVertical: S.md }]}>{(['', 'live', 'waiting', 'draft', 'hidden', 'refused'] as const).map(s => <Chip key={s || 'all'} label={s ? IW(s) : $t(K + 'all', 'All')} active={tab === s} onPress={() => setTab(s)} />)}</View>
     <StarterPart id={id} show={show} onAdded={l.load} />
     {pictures && items.length ? <View style={{ alignItems: 'flex-start', marginBottom: S.md }}><Chip icon="image" label={$t('app.shop.many.title', 'Pictures for many products')} onPress={() => goTo(navigation, 'ShopStoreManyPictures', { id })} /></View> : null}
     <LoadState loading={!l.v && !l.err} err={l.err} onRetry={l.load} offline={!online()} empty={l.v && !items.length ? (tab || ask ? $t(K + 'no_match', 'Nothing here.') : $t(K + 'no_products', 'No products yet. Add one, or many at once from photos.')) : null} />
     {items.map(p => <Card key={p.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopStoreProduct', { id, product: p.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={p.pictures[0]} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{p.name}</Text>
-      <Text style={T.small}>{[p.price != null ? inr(p.price) : $t(K + 'no_price', 'No price'), p.variants.filter(v => v.active).length ? $t(K + 'n_sizes', '{n} sizes').replace('{n}', String(p.variants.filter(v => v.active).length)) : p.stock != null ? $t(K + 'left', '{n} left').replace('{n}', String(p.stock)) : ''].filter(Boolean).join(', ')}</Text>{p.reason ? <Text style={[T.small, { color: C.danger }]}>{p.reason}</Text> : null}</View><Tag label={IW(p.state)} /></View></Card>)}
+      <Text style={T.small}>{[p.price != null ? inr(p.price) : $t(K + 'no_price', 'No price'), p.variants.filter(v => v.active).length ? $t(K + 'n_sizes', '{n} sizes').replace('{n}', String(p.variants.filter(v => v.active).length)) : p.stock != null ? $t(K + 'left', '{n} left').replace('{n}', String(p.stock)) : ''].filter(Boolean).join(', ')}</Text>{p.reason ? <Text style={[T.small, { color: C.danger }]}>{p.reason}</Text> : null}</View><Tag label={IW(p.state)} /></View>
+      {quick && ['live', 'hidden', 'waiting'].includes(p.state) ? <View style={{ marginTop: S.sm }}><ToggleRow value={!soldOut(p)} onChange={on => flip(p, on)} label={soldOut(p) ? $t(K + 'qs_sold', 'Sold out') : $t(K + 'qs_in', 'In stock')} />
+        {how?.id === p.id ? <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label={$t(K + 'qs_how', 'How many do you have?')} value={how.n} onChangeText={n => setHow({ id: p.id, n: n.replace(/\D/g, '').slice(0, 6) })} keyboardType="number-pad" /></View><Btn small title={$t(K + 'save', 'Save')} disabled={busy === p.id || !Number(how.n)} onPress={() => flip(p, true, Number(how.n))} /></View> : null}</View> : null}</Card>)}
     {next ? <Chip label={$t(K + 'more', 'Show more')} onPress={() => keep.products(id, tab, ask, next).then(r => { setMore(x => [...x, ...r.items]); setNext(r.next); }).catch(() => {})} /> : null}
   </Frame>{toast}</>;
 }

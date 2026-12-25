@@ -550,4 +550,6 @@ KEPT = {
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
         "GET /raji/folders/pick", "GET /raji/folders/{fid}", "PATCH /raji/folders/{fid}", "POST /raji/folders", "POST /raji/folders/{fid}/items", "DELETE /raji/folders/{fid}/items/{kind}/{rid}"],
     "Ways to pay and what opening a vehicle costs, read by vibeloop4 (17 Dec): shop_pay.sold and cash_ok only fetch the caller's own account to ask their switches; nobody is named": ["GET /shop/pay-ways", "GET /lift/vehicles/{vid}/fee", "GET /home/helpers/{sid}/times", "POST /home/helpers/{sid}/price"],
+    "Shop UX lane 3 (vibeloop8, 26 Dec): a store's own people only (shop_base.store_of, the same 404 for everybody else): in or out of stock and the set-up list answer with the store's own products and data; its yes or no to a cancel request goes through move() like any step. The address check answers the buyer with their own addresses and the stores already in their cart (shop_cart.build, as GET /shop/cart)": [
+        "GET /shop/addresses/reach", "PUT /shop/stores/{sid}/products/{pid}/in-stock", "POST /shop/stores/{sid}/cancel-ask/{pid}", "GET /shop/stores/{sid}/setup"],
 }

@@ -4,7 +4,7 @@ import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
 import { nameOf, namesFrom, type OneTapOrder } from '../lib/onetapRules';
 import { findQuery, type Find } from './rules';
-import type { Address, Bill, BrandCard, BrandChoice, Brands, Cart, Found, Home, Kind, LiveNow, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
+import type { Address, AddressReach, Bill, BrandCard, BrandChoice, Brands, Cart, Found, Home, Kind, LiveNow, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
 
 const e = encodeURIComponent;
 export const shop = {
@@ -35,10 +35,12 @@ export const shop = {
   slots: (sid: string) => call<{ slots: { from: number; to: number }[]; ifMissing: ('similar' | 'call' | 'remove')[] }>('GET', `/shop/stores/${encodeURIComponent(sid)}/slots`),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
+  reach: () => call<{ items: AddressReach[] }>('GET', '/shop/addresses/reach'),      // shopAddressReach (OFF)
   dropAddress: (id: string) => call('DELETE', `/shop/addresses/${e(id)}`),
   orders: (show: string, q: string, cursor?: string | null) => call<{ items: Order[]; next: string | null }>('GET', `/shop/orders?show=${e(show)}${q.trim() ? `&q=${e(q.trim())}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
   order: (id: string) => call<Order>('GET', `/shop/orders/${e(id)}`),
   cancel: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/cancel`, {}),
+  askCancel: (id: string, part: string, why: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/cancel-ask`, { why }),      // shopCancelAsk (OFF)
   problem: (id: string, part: string, b: { what: string; text: string; media: string[]; want: 'money' | 'new'; lineId?: string }) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem`, b),
   toStaff: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem/staff`, {}),
   bill: (id: string) => call<Bill>('GET', `/shop/orders/${e(id)}/bill`),
