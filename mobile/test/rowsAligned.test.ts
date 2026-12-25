@@ -1,6 +1,7 @@
 // Owner 26 Dec ("lots of alignment issues"): three things that made rows look crooked, kept away for good.
 // 1) an icon or a button beside words with no alignItems: the words stay at the top; 2) words in a row that cannot shrink: a long name pushes the rest off
 // a small phone; 3) a text box with its button beside it placed by hand: use components/FieldRow, which stands the button on the middle of the box.
+// 4) sheets: the last button stays above the phone's own buttons. MoModal does it for a sheet that slides up, or that says `low`; nobody adds that room twice.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,10 +12,10 @@ const ts = createRequire(import.meta.url)('typescript');
 const ROOT = path.join(import.meta.dirname, '..', 'src');
 const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.tsx') ? [path.join(d, e.name)] : []);
 const ICON = /^(Icon|ChatIcon|Svg|MarkOr|SkyGlyph|ShopIcon|VibeMoji|BubbleMoji|SpeakerIcon)$/, TALL = /^(Avatar|CAvatar|MoodAvatar|Toggle|CToggle|Btn|CBtn|IconBtn|CIconBtn|Chip|CChip|Switch|Tag)$/, BOX = /^(View|Pressable|PressScale|TouchableOpacity|Animated\.View|LinearGradient)$/;
-const crooked: string[] = [], pushes: string[] = [], byHand: string[] = [];
+const crooked: string[] = [], pushes: string[] = [], byHand: string[] = [], hidden: string[] = [], twice: string[] = [];
 
 for (const f of walk(ROOT)) {
-  const text = fs.readFileSync(f, 'utf8'); if (!text.includes("'row'")) continue; const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); const name = path.relative(ROOT, f), named: Record<string, any> = {};
+  const text = fs.readFileSync(f, 'utf8'); if (!text.includes("'row'") && !text.includes('<MoModal')) continue; const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX); const name = path.relative(ROOT, f), named: Record<string, any> = {};
   const props = (o: any) => { const r: any = {}; for (const p of o.properties) if (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) r[p.name.getText().replace(/['"]/g, '')] = p.initializer ? p.initializer.getText() : '?'; return r; };
   const seek = (n: any) => {
     if (ts.isVariableDeclaration(n) && n.initializer) {
@@ -35,6 +36,12 @@ for (const f of walk(ROOT)) {
     else if (ts.isConditionalExpression(c)) { add(c.whenTrue); add(c.whenFalse); } else if (ts.isBinaryExpression(c)) add(c.right); else if (ts.isCallExpression(c)) c.arguments.forEach((a: any) => { if (ts.isArrowFunction(a)) add(a.body); }); }; n.children.forEach(add); return r; };
   const box = (n: any): boolean => /^(Field|CInput)$/.test(tag(n)) || (ts.isJsxElement(n) && tag(n) === 'View' && (k => k.length === 1 && box(k[0]))(kids(n)));
   const visit = (n: any) => {
+    if (ts.isJsxElement(n) && tag(n) === 'MoModal') {
+      const how = open(n).attributes.getText(), inside = n.children.map((c: any) => c.getText()).join(''), first = n.children.find((c: any) => ts.isJsxElement(c)), room = /\b(ins|safe|insets)\.bottom/.test(inside);
+      const up = /animationType="slide"/.test(how) || /(^|\s)low(\s|$)/.test(how);
+      if (/\btransparent\b/.test(how) && !up && !room && first && /'flex-end'/.test(open(first).attributes.getText()) && !/'row'/.test(open(first).attributes.getText())) hidden.push(`${name}:${at(n)}`);
+      if (/\btransparent\b/.test(how) && up && room) twice.push(`${name}:${at(n)}`);
+    }
     if (ts.isJsxElement(n) && BOX.test(tag(n))) {
       unknown = false; const st = style(n), dim = unknown;
       if (/row/.test(st.flexDirection ?? '')) {
@@ -57,3 +64,7 @@ test('words in a row shrink before they push the rest off the screen', () => {
   const short = /reactionText\(|toFixed\(|E\.clock\(|rain_n|spanText\(/; assert.deepEqual(pushes.filter(x => !short.test(x)), []);
 });
 test('a box and its button on one line go through FieldRow', () => assert.deepEqual(byHand.filter(x => !x.startsWith('ads/nextPhase.tsx')), []));
+test('a sheet at the bottom keeps its last button above the buttons of the phone, once', () => {
+  assert.deepEqual(hidden.filter(x => !x.startsWith('navigation/ElevenBar.tsx')), []);   // its bars bring their own room
+  assert.deepEqual(twice, []);
+});
