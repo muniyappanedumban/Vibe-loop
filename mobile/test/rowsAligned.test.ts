@@ -63,7 +63,7 @@ test('words in a row shrink before they push the rest off the screen', () => {
   // short by themselves: a count, a clock time
   const short = /reactionText\(|toFixed\(|E\.clock\(|rain_n|spanText\(/; assert.deepEqual(pushes.filter(x => !short.test(x)), []);
 });
-test('a box and its button on one line go through FieldRow', () => assert.deepEqual(byHand.filter(x => !x.startsWith('ads/nextPhase.tsx')), []));
+test('a box and its button on one line go through FieldRow', () => assert.deepEqual(byHand, []));
 test('a sheet at the bottom keeps its last button above the buttons of the phone, once', () => {
   assert.deepEqual(hidden.filter(x => !x.startsWith('navigation/ElevenBar.tsx')), []);   // its bars bring their own room
   assert.deepEqual(twice, []);

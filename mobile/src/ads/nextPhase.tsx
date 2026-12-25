@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
 import { Card } from '../components/CompactCard';
+import { FieldRow } from '../components/FieldRow';
 import { PhoneField } from '../components/PhoneField';
 import { AskRajiHere } from '../components/AskRajiHere';
 import { moduleCall } from '../lib/api';
@@ -117,15 +118,15 @@ function LeadNext({ fid }: { fid: string }) {
       {pick ? <Text style={T.small}>{$t(K + 'lead_open', 'Lead {id}').replace('{id}', pick)}{board.flatMap(c => c.items).find(i => i.id === pick)?.callback ? ` · ${$t(K + 'callback', 'call back')}: ${board.flatMap(c => c.items).find(i => i.id === pick)?.callback}` : ''}</Text> : null}</> : null}
     {cons ? <View>{cons.events.map((e, i) => <Text key={i} style={T.small}>{when(e.at)} · {e.what}</Text>)}<Text style={T.small}>{cons.canMessage ? $t(K + 'may_msg', 'You may message them.') : $t(K + 'no_msg', 'They did not agree to messages.')}</Text></View> : null}
     {pick ? <><Text style={T.small}>{$t(K + 'quote', 'Make a quote for this lead')}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 2 }}><Field label={$t(K + 'q_item', 'Item')} value={qi.name} onChangeText={v => setQi({ ...qi, name: v })} /></View>
+      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'q_item', 'Item')} value={qi.name} onChangeText={v => setQi({ ...qi, name: v })} /></View>
         <View style={{ flex: 1 }}><Field label={$t(K + 'q_qty', 'Qty')} keyboardType="number-pad" value={qi.qty} onChangeText={v => setQi({ ...qi, qty: v })} /></View>
         <View style={{ flex: 1 }}><Field label={$t(K + 'q_price', 'Price ₹')} keyboardType="decimal-pad" value={qi.price} onChangeText={v => setQi({ ...qi, price: v })} /></View>
         <View style={{ flex: 1 }}><Field label="GST %" keyboardType="decimal-pad" value={qi.gst} onChangeText={v => setQi({ ...qi, gst: v })} /></View></View>
       <Btn small kind="ghost" title={$t(K + 'q_make', 'Make quote')} disabled={!qi.name.trim() || !(Number(qi.price) >= 0) || !(Number(qi.qty) >= 1)} onPress={() => call<any>('POST', `${p}/responses/${enc(pick)}/quote`, { items: [{ name: qi.name.trim(), qty: Number(qi.qty), price: Math.round(Number(qi.price) * 100) }], gstPct: Number(qi.gst) || 0 }).then(x => setQuote(x.text), e => setQuote(said(e)))} />
       {quote ? <Text selectable style={T.small}>{quote}</Text> : null}</> : null}
     {cost ? <><Text style={[T.small, cost.over ? { fontWeight: '700' } : null]}>{$t(K + 'cpl', 'Cost per lead: {n}').replace('{n}', rs(cost.perLead))}{cost.over ? ' · ' + $t(K + 'cpl_over', 'above your limit') : ''}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'cpl_max', 'Most per lead, rupees')} keyboardType="decimal-pad" value={max} onChangeText={setMax} /></View>
-        <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!max} onPress={() => call<any>('PUT', `${p}/cost-alert`, { maxPaise: Math.round(Number(max) * 100) }).then(x => { setCost(x); setMax(''); setTold($t(K + 'saved', 'Saved.')); }, e => setTold(said(e)))} /></View></> : null}
+      <FieldRow style={{ gap: S.sm }}><Field label={$t(K + 'cpl_max', 'Most per lead, rupees')} keyboardType="decimal-pad" value={max} onChangeText={setMax} />
+        <Btn small kind="ghost" title={$t(K + 'save', 'Save')} disabled={!max} onPress={() => call<any>('PUT', `${p}/cost-alert`, { maxPaise: Math.round(Number(max) * 100) }).then(x => { setCost(x); setMax(''); setTold($t(K + 'saved', 'Saved.')); }, e => setTold(said(e)))} /></FieldRow></> : null}
   </View>;
 }
 
@@ -154,9 +155,9 @@ export function SavingsGoals() {
     {d.items.map(g => <View key={g.id} style={{ gap: S.xs }}><Text style={T.body}>{g.name}{g.festival ? ` · ${g.festival}` : ''}</Text>
       <Text style={T.small}>{rs(g.saved)} / {rs(g.target)} · {g.pct}%</Text>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: '#8884' }}><View style={{ width: `${g.pct}%`, height: 6, borderRadius: 3, backgroundColor: '#3a8' }} /></View>
-      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'saved_now', 'Saved so far, in rupees')} keyboardType="decimal-pad" value={add[g.id] ?? ''} onChangeText={v => setAdd({ ...add, [g.id]: v })} /></View>
+      <FieldRow style={{ gap: S.sm }}><Field label={$t(K + 'saved_now', 'Saved so far, in rupees')} keyboardType="decimal-pad" value={add[g.id] ?? ''} onChangeText={v => setAdd({ ...add, [g.id]: v })} />
         <Btn small title={$t(K + 'update', 'Update')} disabled={!Number(add[g.id])} onPress={() => run(call('PUT', `/me/savings-goals/${enc(g.id)}`, { saved: Math.round(Number(add[g.id]) * 100) }))} />
-        <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => run(call('DELETE', `/me/savings-goals/${enc(g.id)}`))} /></View></View>)}
+        <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => run(call('DELETE', `/me/savings-goals/${enc(g.id)}`))} /></FieldRow></View>)}
     <Field label={$t(K + 'goal_name', 'What are you saving for?')} value={name} onChangeText={setName} maxLength={60} />
     <Field label={$t(K + 'goal_amt', 'Amount in rupees')} keyboardType="decimal-pad" value={amt} onChangeText={setAmt} />
     <Btn small title={$t(K + 'add_goal', 'Add goal')} disabled={name.trim().length < 2 || !(Number(amt) >= 1)} onPress={() => run(call('POST', '/me/savings-goals', { name: name.trim(), target: Math.round(Number(amt) * 100) }).then(() => { setName(''); setAmt(''); }))} />
@@ -200,8 +201,8 @@ export function CampaignMarketing({ cid }: { cid: string }) {
   return <Card style={{ marginTop: S.md, gap: S.sm }}><Text style={T.h3}>{$t(K + 'mk', 'Results')}</Text>
     {fee ? <Text style={T.small}>{$t(K + 'fee_test', 'Fees for these extras (test only, nothing is charged): {n}').replace('{n}', rs(fee.totalPaise))}</Text> : null}
     {opt ? <><Text style={T.small}>{$t(K + 'cpr', 'Cost per result ({what}): {n}').replace('{what}', opt.resultIs).replace('{n}', opt.costPerResult != null ? rs(opt.costPerResult) : '-')} · {$t(K + 'target', 'target')} {opt.target ? rs(opt.target) : '-'}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'target_in', 'Target cost per result, rupees')} keyboardType="decimal-pad" value={tgt} onChangeText={setTgt} /></View>
-        <Btn small kind="ghost" title={$t(K + 'apply', 'Apply')} disabled={!(Number(tgt) >= 1)} onPress={() => run(call('POST', `${p}/optimise/set`, { targetPaise: Math.round(Number(tgt) * 100), apply: true }))} /></View>
+      <FieldRow style={{ gap: S.sm }}><Field label={$t(K + 'target_in', 'Target cost per result, rupees')} keyboardType="decimal-pad" value={tgt} onChangeText={setTgt} />
+        <Btn small kind="ghost" title={$t(K + 'apply', 'Apply')} disabled={!(Number(tgt) >= 1)} onPress={() => run(call('POST', `${p}/optimise/set`, { targetPaise: Math.round(Number(tgt) * 100), apply: true }))} /></FieldRow>
       <Text style={T.small}>{opt.note}</Text></> : null}
     {ap ? <><Text style={T.small}>{ap.places.map((x: any) => `${x.placement}: ${x.impressions} views, CTR ${pct(x.ctr)}`).join(' · ')}</Text>
       {ap.keep.length < ap.places.length ? <Btn small kind="ghost" title={$t(K + 'keep_places', 'Keep only {p}').replace('{p}', ap.keep.join(', '))} onPress={() => run(call('POST', `${p}/auto-places/apply`))} /> : <Text style={T.small}>{ap.note}</Text>}</> : null}
@@ -238,7 +239,7 @@ export function BusinessMarketing() {
     {an ? <Text style={T.small}>{Object.entries(an.byEvent).map(([k, v]) => `${k} ${v}`).join(' · ') || $t(K + 'no_events', 'No events yet')}</Text> : null}
     {rep ? <Text style={T.small}>{$t(K + 'repeat', 'Returning buyers: {n}').replace('{n}', String(rep.repeatBuyers))}</Text> : null}
     {ev ? <><Text style={T.body}>{$t(K + 'events', 'Your events')}</Text>{ev.items.map((x: any) => <Text key={x.name} style={T.small}>{x.name} · {rs(x.value)}</Text>)}
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 2 }}><Field label={$t(K + 'ev_name', 'Name (a-z, _)')} value={nn} onChangeText={v => setNn(v.toLowerCase())} autoCapitalize="none" maxLength={14} /></View>
+      <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 2 }}><Field label={$t(K + 'ev_name', 'Name (a-z, _)')} value={nn} onChangeText={v => setNn(v.toLowerCase())} autoCapitalize="none" maxLength={14} /></View>
         <View style={{ flex: 1 }}><Field label={$t(K + 'q_price', 'Price ₹')} keyboardType="decimal-pad" value={nv} onChangeText={setNv} /></View></View>
       <Btn small kind="ghost" title={$t(K + 'ev_add', 'Add event')} disabled={!/^[a-z][a-z0-9_]{1,13}$/.test(nn)} onPress={() => call<any>('PUT', '/business/measure/events', { items: [...ev.items, { name: nn, value: Math.round((Number(nv) || 0) * 100) }] }).then(x => { setEv(x); setNn(''); setNv(''); }, er => setMsg(said(er)))} />
       <Text selectable style={T.small}>{ev.snippet}</Text><Text style={T.small}>{ev.note}</Text></> : null}

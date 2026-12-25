@@ -1,6 +1,6 @@
 // Party (owner approved the preview, 15 Dec): join with a code, answer invites, choose who may invite me. Backend party_plus.py, all OFF.
 import { TourSpot } from '../components/Tour';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { t as $t, useFeature } from '../lib/config';
 import { call } from '../lib/api';
