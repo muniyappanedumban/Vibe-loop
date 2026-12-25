@@ -30,7 +30,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
 import { absUrl, useMediaViewer } from '../media';
 import { dmWith, mayGoPlain, sealBy } from '../sealGate';
-import { chat, normStatus, Status, useChat } from '../useChat';
+import { chat, normStatus, Status, useChat, useChatParts } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
@@ -67,7 +67,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
 }
 
 function StatusViewInner({ navigation, route }: any) {
-  const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
+  const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChatParts('statuses'); const { toast, show } = useCToast();
   const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle'); const repliesOn = useFeature('moodReplies');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
   const [got, setGot] = useState<Status | null>(null); const [gone, setGone] = useState<'ended' | 'net' | null>(null);

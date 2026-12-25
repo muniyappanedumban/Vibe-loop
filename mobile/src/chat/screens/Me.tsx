@@ -34,7 +34,7 @@ import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
 import { FavStar } from '../FavMojis';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
-import { useChat, chat } from '../useChat';
+import { useChat, useChatParts, chat } from '../useChat';
 import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
@@ -53,7 +53,7 @@ function ChatMeFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
-  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const glowOn = useConfig(s => s.cfg.modules.social !== false); const st = useChatParts('convs', 'friends', 'profile', 'towns'); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
   const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
   const shown = useShown();
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');

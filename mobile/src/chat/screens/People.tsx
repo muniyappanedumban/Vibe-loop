@@ -32,7 +32,7 @@ import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES, CHAT_REACTIONS } from '../bubblemoji';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, when, hue } from '../ui';
-import { useChat, chat, Status, Town } from '../useChat';
+import { useChat, useChatParts, chat, Status, Town } from '../useChat';
 import { asker, dmWith, mayGoPlain } from '../sealGate';
 import { useSession, online, call } from '../../lib/api';
 import { useT, useFeature, useLimit } from '../../lib/config';
@@ -69,7 +69,7 @@ function FriendsFull({ navigation }: any) {
   const ask = useConfig(x => (x.cfg.features as any).findRequest === true); const page = useConfig(x => (x.cfg.features as any).hushPerson === true) || ask;      // a person's page in Hush, and one request with words (OFF)
   const person = (id: string) => navigation.navigate(page ? 'HushPerson' : 'CreatorProfile', { id });
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChat(); const tr = useT(); const { toast, show } = useCToast();
+  const st = useChatParts('friends', 'incoming', 'outgoing'); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
@@ -148,7 +148,7 @@ const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
 export function Vibes(p: any) { const simple = useSimple(); return simple && online() ? <UpdatesSimple {...p} /> : <VibesFull {...p} />; }   // simple version: Updates = Moods, then channels
 function VibesFull({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
+  const st = useChatParts('statuses'); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const mine = st.statuses.filter(x => typeof x.by === 'string' || (x.by as any).id === sess.activeId); const others = st.statuses.filter(x => !mine.includes(x));
@@ -251,7 +251,7 @@ export const paidHood = (e: any, navigation: any, show: (m: string, err?: boolea
 
 export function Towns({ navigation }: any) {
   const s = useStyles(make_s, 'chat.People.s');
-  const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
+  const st = useChatParts('towns'); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);      // every hook before the first return
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const moHoods = useMotion('hush.hoods_groups'); const moJoin = useMotion('hush.join_group'); const [joinN, setJoinN] = useState(0);
@@ -303,7 +303,7 @@ export function CreateTown({ navigation }: any) {
   );
 }
 export function TownRoom({ route, navigation }: any) {
-  const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
+  const id = route?.params?.id; const st = useChatParts('towns', 'townMsgs'); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
   const simple = useSimple();   // simple version: one name on the whole page, Local group
   const [perms, loadPerms] = useHoodPerms(id, !!t?.role);   // who may post and invite here
   const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch'); const boardOn = useConfig(x => (x.cfg.features as any).townBoard === true);

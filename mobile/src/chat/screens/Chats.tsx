@@ -23,7 +23,7 @@ import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t, useSwitch } from '../../lib/config'; import { billPage } from '../../lib/bills';
-import { clockTime } from '../../lib/locale';
+import { clockTime, date as dayText } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
@@ -42,7 +42,7 @@ import { keyChangedWarning } from '../keyPins';
 import { Rise, Mo } from '../../lib/motionKit';
 import { R, S, LOOK } from '../../theme/tokens';
 import { ListSkeleton, PressScale } from '../../lib/motion';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo } from 'react';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { TrayGrid } from '../TrayGrid';
 import { trayTiles, sectionOn, loadHidden, saveHidden, toggled } from '../trayTools';
@@ -86,7 +86,7 @@ import { nearScreen } from '../../lib/nearScreen';
 import { mentionAbove } from '../../lib/mentionJump';
 import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { TheirSnapScore } from '../SnapScore';
-import { FarRow, RowPlace } from '../FarRow';
+import { FarRow, RowPlace, StillRow } from '../FarRow';
 import { retry as retrySend, useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
 import { sizeLabel } from '../../lib/uploadLoop';
@@ -135,7 +135,7 @@ import { suggest as indic, SCRIPTS, type Script } from '../../lib/indicTyping';
 import * as Location from 'expo-location';
 import { chatLink, popOut } from '../../components/WebExtras';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
-import { useChat, chat, Conv, Msg, Status } from '../useChat';
+import { useChat, useChatParts, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
@@ -225,7 +225,7 @@ export function ChatListClassic({ navigation }: any) {
   const st2 = useStyles(make_st2, 'chat.Chats.st2');
   const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
-  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false); const lookCz = useConfig(c => (c.cfg.features as any)?.lookCompact === true); const lean = isSimple() || lookCz; const [fMore, setFMore] = useState(false);   // simple first: list tools sit behind More
+  const st = useChatParts('convs', 'error', 'ready', 'statuses'); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false); const lookCz = useConfig(c => (c.cfg.features as any)?.lookCompact === true); const lean = isSimple() || lookCz; const [fMore, setFMore] = useState(false);   // simple first: list tools sit behind More
   const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const popOn = useFeature('webPopOut') && Platform.OS === 'web'; const splitOn = useFeature('webSplitView') && Platform.OS === 'web'; const wide = useWindowDimensions().width >= 1000; const [side, setSide] = useState<string | null>(null); const pickOn = useConfig(x => (x.cfg.features as any).chatMultiSelect === true); const [picked, setPicked] = useState<string[] | null>(null); const [bulkBusy, setBulkBusy] = useState(false); const { toast: vToast, show: vShow } = useCToast();   // R72 multi-select (OFF)
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
@@ -356,8 +356,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   const moKey = useMotion('hush.key_changed'); const [keyTurn, setKeyTurn] = useState(0);
   const moBlock = useMotion('hush.block_confirm'); const [shield, setShield] = useState(false);   // status only: a shield, no decoration
   // a web address may name the chat id convId or cid
-  const id = route?.params?.id ?? route?.params?.convId ?? route?.params?.cid; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
-  const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox; const named = useGroupNames(c, c?.group ? msgs.map(m => m.from) : []);
+  const id = route?.params?.id ?? route?.params?.convId ?? route?.params?.cid; const c = useChat(x => x.convs.find(v => v.id === id)); const kept = useChat(x => x.msgs[id]), olderLeft = useChat(x => x.older[id]), friends = useChat(x => x.friends); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
+  const msgs = [...(kept ?? []), ...chat.pendingFor(id)]; void outbox; const act = useRef({} as { sendMedia: (from: 'gallery' | 'camera', allow?: 'all' | 'images' | 'videos', cropFirst?: boolean, to?: Msg | null) => void; openSealedOnce: (m: Msg) => void });   // what a message row calls that reads the room as it is now (StillRow)
+  const named = useGroupNames(c, c?.group ? msgs.map(m => m.from) : []);
   const trOn = useFeature('translation'); const setTr8 = useChatTranslate(s => s.set);
   useEffect(() => {      // this person's own "translate this chat": never for a chat locked with the PIN
     setTr8({ convId: id, target: null, locked: !!c?.locked }); if (!trOn || !id || c?.locked) return; let alive = true;
@@ -366,11 +367,11 @@ function ChatRoomScreen({ navigation, route }: any) {
 
   // Group calls (features.groupCalls): show a "Join call" banner while a call is running in this group (polls every 15 s).
   const [gcall, setGcall] = useState<{ callId: string; participants: any[]; media: 'audio' | 'video' } | null>(null);
-  useEffect(() => { const conv = st.convs.find(x => x.id === id); if (!conv?.group || !online()) return; let alive = true;
+  useEffect(() => { if (!c?.group || !online()) return; let alive = true;
     const tick = () => call<any>('GET', `/calls/group/active?convId=${encodeURIComponent(id)}`).then(r => alive && setGcall(r.call ?? null)).catch(() => alive && setGcall(null));
-    tick(); const t = setInterval(tick, 15000); const offs = ['left', 'ended', 'ring'].map(k => onEvent(`call.group.${k}`, tick)); return () => { alive = false; clearInterval(t); offs.forEach(f => f()); }; }, [id]);
-  const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [silentNext, setSilentNext] = useState(false); const silentOn = useConfig(x => { const f = x.cfg.features as any; const sec = ((st.convs.find(v => v.id === id) as any)?.module ?? 'hush') === 'hush' ? 'hush' : 'glow'; return f.silentMessages === true && f[`${sec}.silentMessages`] === true; });
-  const myNewest = [...(st.msgs[id] ?? [])].reverse().find(m => m.from === 'me')?.id; useEffect(() => { setSilentNext(false); }, [myNewest]); /* a new message of mine (photo, voice, poll…) spends the silent choice; history loads don't */ /* audit-A H8 (OFF) */ const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
+    tick(); const t = setInterval(tick, 15000); const offs = ['left', 'ended', 'ring'].map(k => onEvent(`call.group.${k}`, tick)); return () => { alive = false; clearInterval(t); offs.forEach(f => f()); }; }, [id, c?.group]);
+  const recentR = useRecentReactions(r => r.recent); const tipFor = useMemo(() => kept?.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id, [kept]); const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [silentNext, setSilentNext] = useState(false); const silentOn = useConfig(x => { const f = x.cfg.features as any; const sec = ((c as any)?.module ?? 'hush') === 'hush' ? 'hush' : 'glow'; return f.silentMessages === true && f[`${sec}.silentMessages`] === true; });
+  const myNewest = [...(kept ?? [])].reverse().find(m => m.from === 'me')?.id; useEffect(() => { setSilentNext(false); }, [myNewest]); /* a new message of mine (photo, voice, poll…) spends the silent choice; history loads don't */ /* audit-A H8 (OFF) */ const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
   const [attach, setAttach] = useState(false); const typing = useTypingLook(), stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [pollPics, setPollPics] = useState<Record<string, string>>({}); const listenOn = useSwitch('listenTogether'); const [songAsk, setSongAsk] = useState(false); const [quizRight, setQuizRight] = useState<string | null>(null); const [quizWhy, setQuizWhy] = useState(''); const pollPicsOn = useConfig(x => (x.cfg.features as any).chatPollPics === true); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const tanglishOn = useConfig(x => x.cfg.features.tanglishTyping === true);   // O7 (OFF): Roman → தமிழ் suggestion, on the phone only
@@ -429,7 +430,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const look = () => { if (!id) return; setNo(null); Promise.all([chat.ensure(), chat.openConv(id).then(() => chat.markRead(id))]).then(() => { const x = useChat.getState(); if (x.convs.some(v => v.id === id)) return; setNo(x.ready ? 'gone' : (x as any).error || 'Could not load this chat'); }).catch((e: any) => setNo(e?.message || 'Could not load')); };
   useEffect(() => { if (!id) chat.ensure(); watchConv(id, true); look(); const t = setInterval(() => { if (id && AppState.currentState !== 'background' && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
   // Follow new messages only when the reader is at the bottom (or sent one); keep the place when older ones are added on top.
-  const more = st.older[id] ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
+  const more = olderLeft ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
   const pos = useRef({ y: 0, h: 0, view: 0, atEnd: true, hold: null as null | number, drag: false }).current;
   // P07: opened at one message (a decision), also when this chat was open underneath. Once per tap; only if it is in what is loaded, otherwise the chat stays as it was.
   // a call nobody answered: "Leave a voice message" or "Leave a video message" lands here and starts the chat's own recorder or camera, with all of this chat's rules
@@ -460,9 +461,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   useLayoutEffect(() => { const was = prevIds.current; prevIds.current = msgs.map(m => m.id); if (was.length && was[0] !== firstId && !pos.atEnd && (msgs.some(m => m.id === was[0]) || was.includes(firstId))) pos.hold = pos.h; });   // rows added, or expired, above the reader
   const loadOlder = () => { if (olderBusy || !more) return; setOlderBusy(true); setOlderErr(false); pos.atEnd = false; chat.loadOlder(id).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
   const pull = () => { if (more) return loadOlder(); setOlderBusy(true); setOlderErr(false); chat.resync(id).then(() => chat.markRead(id)).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
-  // A long chat: the newest messages are drawn first, the rest just after; far off the screen a message keeps only its height (FarRow). On the web, and for a screen reader, all are drawn.
-  const { width, height } = useWindowDimensions(); const [near] = useState(() => nearScreen(height)); const [all, setAll] = useState(Platform.OS === 'web'); const [readAll, setReadAll] = useState(Platform.OS === 'web');
-  useEffect(() => { const t = setTimeout(() => { if (!pos.atEnd) pos.hold = pos.h; setAll(true); }, 350); return () => clearTimeout(t); }, []);
+  // A long chat: the newest messages are drawn first, the older ones after them in steps, so the page answers a touch in between; far off the screen a message keeps only its height (FarRow). On the web, and for a screen reader, all are drawn.
+  const { width, height } = useWindowDimensions(); const [near] = useState(() => nearScreen(height)); const [many, setMany] = useState(FIRST_ROWS); const [readAll, setReadAll] = useState(Platform.OS === 'web');
+  const inAll = many >= msgs.length && !!kept; useEffect(() => { if (many === Infinity || !kept) return; const t = setTimeout(() => { if (!pos.atEnd) pos.hold = pos.h; setMany(inAll ? Infinity : many + FIRST_ROWS); }, many === FIRST_ROWS ? 350 : 60); return () => clearTimeout(t); }, [many, inAll, !kept]);
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(on => setReadAll(r => r || on)).catch(() => {}); const a = AccessibilityInfo.addEventListener('screenReaderChanged', on => setReadAll(Platform.OS === 'web' || on)); return () => a?.remove(); }, []);
   const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; near.scroll(pos.y, pos.view); if (mentionOn) { const at = mentionAbove(msgs, near.boxes, pos.y, myHandle); setMentionAt(x => (x === at ? x : at)); } pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; const far = n.contentSize.height - pos.y - pos.view > pos.view; setJump(j => (j === far ? j : far)); if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   // The settings card is the first thing in the list: the list goes up to it, and back down to the newest message when it closes.
@@ -566,7 +567,8 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (tapped) { voiceTold.current = true; return voice.start(); }
     voiceOk.current = true; clearTimeout(voiceEnds.current); voiceEnds.current = setTimeout(() => { voiceOk.current = false; }, 60_000); show($t('app.chat.screens.Chats.hold_again_to_record', 'Hold again to record')); }); };
   leaveDo.current = w => { if (w === 'video') return sendMedia('camera', 'videos'); if (!canVoice) return show($t('app.chat.screens.Chats.voice_phone', 'Voice notes can be recorded in the LoopVib app on your phone.')); setHands(true); record(true); };
-  const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false) => { setAttach(false); run(async () => {
+  const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false, to: Msg | null = reply) => {   // to: named by the button that also sets it (a photo chain), because `reply` here is still the old one
+    setAttach(false); run(async () => {
     if (onceNoMedia) throw new Error($t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.'));
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
     const many = multiOn && !sealMedia && source === 'gallery' && !cropFirst;
@@ -576,23 +578,23 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (sealMedia) {   // encrypted on this phone: cleaned, sealed, uploaded, then one encrypted message carries the keys
       if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;
       show(list.length === 1 ? (list[0].kind === 'video' ? $t('app.chat.screens.Chats.encrypting_the_video', 'Encrypting the video…') : $t('app.chat.screens.Chats.encrypting_the_photo', 'Encrypting the photo…')) : `Encrypting ${list.length} items…`);
-      const asOnce = mode === 'viewonce' && once === 'sealed'; const r = await chat.sendEncryptedMedia(id, c.members[0].id, txt.trim(), list, { replyTo: reply?.id, ...(asOnce ? { viewOnce: true } : {}) }); if (asOnce) setMode('text');
+      const asOnce = mode === 'viewonce' && once === 'sealed'; const r = await chat.sendEncryptedMedia(id, c.members[0].id, txt.trim(), list, { replyTo: to?.id, ...(asOnce ? { viewOnce: true } : {}) }); if (asOnce) setMode('text');
       if (r.keyChanged) { show(keyChangedWarning(c.members[0].name), true); setKeyTurn(x => x + 1); }
       setTxt(''); setReply(null); return;
     }
     await mayGoPlain(c, 'photo');   // one question for the whole pick
     if (list.length === 1 && list[0].film) { const m = await askMoving(list[0]); if (!m) return;
-      if (m.moving) { if (!(await okToUploadNow(m.size ?? 0, 'hush'))) return; show($t('app.chat.screens.Chats.moving_up', 'Sending the moving photo…')); const up = await uploadPicked(m); await chat.send(id, { text: txt.trim(), kind: 'file', replyTo: reply?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: { url: up.url, name: m.name, mime: m.mime } } as any, undefined, true); setTxt(''); setReply(null); return; } }
+      if (m.moving) { if (!(await okToUploadNow(m.size ?? 0, 'hush'))) return; show($t('app.chat.screens.Chats.moving_up', 'Sending the moving photo…')); const up = await uploadPicked(m); await chat.send(id, { text: txt.trim(), kind: 'file', replyTo: to?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: { url: up.url, name: m.name, mime: m.mime } } as any, undefined, true); setTxt(''); setReply(null); return; } }
     if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
-    if (many && list.length > 1) { await sendMany(list); return; }
-    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
+    if (many && list.length > 1) { await sendMany(list, to); return; }
+    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? to?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
   }); };
-  const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[]) => {
+  const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[], to: Msg | null = reply) => {
     show($t("app.chat.screens.Chats.multi_sending", "Sending {n} files…").replace('{n}', String(list.length)));
     const album = albumsOn && list.length >= 2 && list.every(f => /^(image|video)\//.test(f.mime));
-    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: reply?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
+    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: to?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
     setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
   };
   const pickFiles = () => { setAttach(false); run(async () => {
@@ -604,6 +606,11 @@ function ChatRoomScreen({ navigation, route }: any) {
     await sendMany(list.map(a => ({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 })));
   }); };
   const nameOf = (from: string) => (from === 'me' ? 'You' : named(from) ?? $t('app.chat.screens.Chats.member', 'Member'));
+  // Everything a message row is drawn from. What is new in the row's drawing below must be in here too, or the row stays as it was.
+  act.current = { sendMedia, openSealedOnce };
+  const roomLook = [id, width, fs, autoDl, heartOn, albumsOn, layoutV2, dateChipsOn, lineOn, simple || pullOn, !!toApp, readAll, actsOn, chainOn, billsOn, moFound, theme.join(), c.group, c.title, dayText(Date.now())].join('|');
+  const rowOn = (m: Msg, i: number, l: Msg[]): unknown[] => [m, roomLook, c.members, tap && m.id === route.params?.at ? tap : 0, m.id === goTo.current, m.id === unreadLine.current, m.id === tipFor, sel?.id === m.id, !!loadedMedia[m.id], actsOn && i >= l.length - 60,
+    dateChipsOn && chipAbove(m.at, l[i - 1]?.at), layoutV2 ? runOf(l, i) : '', c.group && m.from !== 'me' ? `${nameOf(m.from)}|${layoutV2 && sameDaySender(l[i - 1], m)}` : '', c.moodBubbles?.[m.from], !!m.ref && lastOrder[(m.ref as any).order?.id] === m.id, ...(albumsOn && m.ref?.type === 'album' ? albumRun(l, i) : [])];
   return (
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: roomGlass ? roomGlass.c.bg : CC.bg }}>
@@ -659,19 +666,19 @@ function ChatRoomScreen({ navigation, route }: any) {
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: vsp(10), borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{$t("app.chat.screens.Chats.you_re_offline_reading_saved_chats_new_m", "You're offline — reading saved chats. New messages send automatically when you're back.")}</Text></View> : null}
         <PlannedStrip convId={id} />
         {c.group ? <GroupWelcome id={id} pinned={msgs.filter(m => m.pinned).length} onOpenInfo={() => navigation.navigate('GroupInfo', { id })} /> : null}
-        {(all || tap ? msgs : msgs.slice(-25)).map((m, i, shownMsgs) => albumsOn && inAlbumAfterFirst(shownMsgs, i) ? null : <React.Fragment key={m.id}>{dateChipsOn && chipAbove(m.at, shownMsgs[i - 1]?.at) ? <Ev motionKey="hush.r72_hush_messages_date_chip_float" kind="rise" style={{ alignSelf: 'center', marginVertical: S.sm }}><Text accessibilityRole="header" style={{ color: CC.ink, backgroundColor: CC.tealSoft, borderRadius: R.sm, paddingHorizontal: vsp(10), paddingVertical: vsp(3), overflow: 'hidden', fontSize: vfs(12), fontWeight: '700' }}>{dayWords(m.at, Date.now(), $t("app.chat.screens.Chats.today", "Today"), $t("app.chat.screens.Chats.yesterday", "Yesterday"))}</Text></Ev> : null}{lineOn && m.id === unreadLine.current ? <Ev motionKey="hush.r72_hush_messages_new_messages_divider" kind="rise" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginVertical: S.sm }}><View style={{ flex: 1, height: 1, backgroundColor: CC.teal }} /><Text style={{ color: CC.teal, fontSize: vfs(12), fontWeight: '700' }}>{$t("app.chat.screens.Chats.unread_messages", "Unread messages")}</Text><View style={{ flex: 1, height: 1, backgroundColor: CC.teal }} /></Ev> : null}{m.id === goTo.current ? <View key={tap} onLayout={e => { const y = e.nativeEvent.layout.y; if (goTo.current) { goTo.current = null; requestAnimationFrame(() => scroll.current?.scrollTo({ y: Math.max(0, y - 60), animated: moFound })); } }} /> : null}{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
+        {(tap ? msgs : msgs.slice(-many)).map((m, i, shownMsgs) => albumsOn && inAlbumAfterFirst(shownMsgs, i) ? null : <StillRow key={m.id} on={rowOn(m, i, shownMsgs)} draw={() => <>{dateChipsOn && chipAbove(m.at, shownMsgs[i - 1]?.at) ? <Ev motionKey="hush.r72_hush_messages_date_chip_float" kind="rise" style={{ alignSelf: 'center', marginVertical: S.sm }}><Text accessibilityRole="header" style={{ color: CC.ink, backgroundColor: CC.tealSoft, borderRadius: R.sm, paddingHorizontal: vsp(10), paddingVertical: vsp(3), overflow: 'hidden', fontSize: vfs(12), fontWeight: '700' }}>{dayWords(m.at, Date.now(), $t("app.chat.screens.Chats.today", "Today"), $t("app.chat.screens.Chats.yesterday", "Yesterday"))}</Text></Ev> : null}{lineOn && m.id === unreadLine.current ? <Ev motionKey="hush.r72_hush_messages_new_messages_divider" kind="rise" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginVertical: S.sm }}><View style={{ flex: 1, height: 1, backgroundColor: CC.teal }} /><Text style={{ color: CC.teal, fontSize: vfs(12), fontWeight: '700' }}>{$t("app.chat.screens.Chats.unread_messages", "Unread messages")}</Text><View style={{ flex: 1, height: 1, backgroundColor: CC.teal }} /></Ev> : null}{m.id === goTo.current ? <View key={tap} onLayout={e => { const y = e.nativeEvent.layout.y; if (goTo.current) { goTo.current = null; requestAnimationFrame(() => scroll.current?.scrollTo({ y: Math.max(0, y - 60), animated: moFound })); } }} /> : null}{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
           return t ? <Ev motionKey="both.r132_safety_warn_banner" kind="drop" when trigger={t.tip}><View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: vsp(10), marginBottom: 6 }} accessibilityRole="alert"><Text style={{ fontWeight: '700', color: CC.ink }}>{$t("app.chat.screens.Chats.safety_tip", "Safety tip")}</Text><Text style={{ color: CC.ink, marginTop: 2 }}>{t.tip}</Text></View></Ev> : null; })()}
           <RowPlace near={near} id={m.id}><SwipeToReply on={(simple || pullOn) && !toApp && !m.deleted && !m.pending && m.kind !== 'system'} onReply={() => { setEditing(null); setReply(m); }} icon={<ChatIcon name="reply" size={20} color={CC.teal} />}><Mo motionKey="hush.r72_hush_chats_jump_to_message_scroll" trigger={tap && m.id === route.params?.at ? tap : undefined}><FarRow near={near} id={m.id} sig={rowSig(m, `${width}|${fs}|${autoDl}|${heartOn}|${!!loadedMedia[m.id]}|${albumsOn ? albumRun(shownMsgs, i).length : 0}|${layoutV2 ? runOf(shownMsgs, i) : ''}`)} keep={readAll || m.kind === 'voice' || !!m.pending || !!parseToken((m.enc ? m.plain : m.text) ?? '')} draw={() => m.kind === 'system' ? <SystemLine text={m.text} /> : albumsOn && m.ref?.type === 'album' ? <AlbumGrid msgs={albumRun(shownMsgs, i)} me={m.from === 'me'} onLong={(x: any) => pick(x)} onOpen={(x: any) => x.attachment?.url && viewer.open({ uri: x.attachment.url, kind: mediaKind(x.attachment), caption: x.text || undefined })} /> : <Mo motionKey="hush.r72_hush_messages_selection_bubble_tint" trigger={sel?.id === m.id}><Bubble nameOf={(by: string) => c.members?.find((u: any) => u.id === by)?.name} peer={c.group ? undefined : c.title} run={layoutV2 ? runOf(shownMsgs, i) : undefined} mood={c.moodBubbles?.[m.from]} m={m} me={m.from === 'me'} theme={theme} fs={fs} hold={m.from !== 'me' && !autoDl && !loadedMedia[m.id]} onLoadMedia={() => setLoadedMedia(x => ({ ...x, [m.id]: true }))} name={c.group && m.from !== 'me' && !(layoutV2 && sameDaySender(shownMsgs[i - 1], m)) ? nameOf(m.from) : undefined} onLong={() => pick(m)}
-          onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => isSealedOnce(m) ? openSealedOnce(m) : run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
+          onVote={(i: number) => run(() => chat.msgAction(id, m.id, 'vote', { option: i }))} onOpen={() => isSealedOnce(m) ? act.current.openSealedOnce(m) : run(async () => { const r = await chat.msgAction(id, m.id, 'open'); show(r?.text ? `"${r.text}" — ${r.viewsLeft ? `${r.viewsLeft} view${r.viewsLeft > 1 ? 's' : ''} left` : 'gone after this view'}` : 'Opened'); })}
           onBroken={() => chat.refreshMsg(id, m.id)}
           onTap={heartOn && !toApp ? (one?: () => void) => taps(m.id, one, () => { if (heartable(m)) { buzz(); run(() => chat.msgAction(id, m.id, 'react', { moji: HEART_MOJI })); } }) : undefined}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSealedOpen={(uri: string, kind: 'image' | 'video') => viewer.open({ uri, kind, caption: m.plain || undefined })}
           onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: (m.ref as any)?.type === 'voiceOnce' ? 'audio' : r.message?.attachment?.kind ?? m.attachment?.kind, sec: m.durationSec ?? m.attachment?.durationSec, msgId: m.id, convId: id, showSec: r.showSec, replaysLeft: r.replaysLeft, look: r.look }); })}
           onRef={() => m.ref?.bill || m.ref?.order ? (p => navigation.navigate(p.name, p.params))(billPage(m.ref, billsOn)) : m.ref && (m.ref.type === 'mood' || pageSideOpen('glow')) && (m.ref.type === 'mood' ? (m.ref.gone ? undefined : navigation.navigate('StatusView', { id: m.ref.id })) : switchModule(navigation, 'social', m.ref.type === 'learn' ? { screen: (m.ref as any).gone ? 'LearnRouteHome' : 'LearnRouteDetail', params: { id: m.ref.id } } : m.ref.type === 'profile' ? { screen: 'CreatorProfile', params: { id: m.ref.id } } : m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' }))}
-          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply></RowPlace>{actsOn && !toApp && !m.deleted && m.kind === 'text' && i >= shownMsgs.length - 60 ? <MsgActs text={m.enc ? m.plain : m.text} at={m.at} me={m.from === 'me'} convId={id} navigation={navigation} show={show} /> : null}{m.wordLink && m.from !== 'me' && !m.deleted ? <WordLinkBar w={m.wordLink} show={show} /> : null}{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.liveLocation ? <LiveCard sid={(m.ref as any).liveLocation.id} until={(m.ref as any).liveLocation.until} me={m.from === 'me'} show={show} /> : (m.ref as any)?.upiSplit ? <SplitCard sid={(m.ref as any).upiSplit.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</React.Fragment>)}
+          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply></RowPlace>{actsOn && !toApp && !m.deleted && m.kind === 'text' && i >= shownMsgs.length - 60 ? <MsgActs text={m.enc ? m.plain : m.text} at={m.at} me={m.from === 'me'} convId={id} navigation={navigation} show={show} /> : null}{m.wordLink && m.from !== 'me' && !m.deleted ? <WordLinkBar w={m.wordLink} show={show} /> : null}{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); act.current.sendMedia('gallery', 'images', false, m); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.liveLocation ? <LiveCard sid={(m.ref as any).liveLocation.id} until={(m.ref as any).liveLocation.until} me={m.from === 'me'} show={show} /> : (m.ref as any)?.upiSplit ? <SplitCard sid={(m.ref as any).upiSplit.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</>} />)}
         {devLines.map((l, k) => <Text key={`dl${k}`} accessibilityRole="alert" style={[ct.small, { textAlign: 'center', color: CC.coral, marginVertical: S.xs }]}>{l}</Text>)}
-        {!msgs.length && c.last && st.older[id] === undefined ? (netOn ? <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Chats.loading", "Loading…")}</Text> : null) : !msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.chat.screens.Chats.no_messages_yet_say_hi", "No messages yet — say hi.")}</Text> : null}
+        {!msgs.length && c.last && olderLeft === undefined ? (netOn ? <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.screens.Chats.loading", "Loading…")}</Text> : null) : !msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.chat.screens.Chats.no_messages_yet_say_hi", "No messages yet — say hi.")}</Text> : null}
       </ScrollView>
       {/* over the list itself, so the typing box and the keyboard never cover them */}
       {typingNow ? <View accessibilityLiveRegion="polite" accessibilityLabel={`${c.group ? 'Someone' : c.title} is typing`} style={{ position: 'absolute', left: 14, bottom: S.sm, flexDirection: 'row', gap: S.xs, backgroundColor: CC.surface, borderRadius: R.md, paddingHorizontal: S.md, paddingVertical: S.sm }}>
@@ -744,7 +751,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       {histOf ? <View style={s.sheet}><EditHistory m={histOf} copy={copyOn} onClose={() => setHist(null)} /></View> : null}
       {fwd ? (
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.forward_to", "Forward to…")}</Text>
-          {st.convs.filter(x => shown(x.id) && x.id !== id && !x.request).slice(0, 6).map(x => <Ev key={x.id} motionKey="hush.forward" kind="slide"><CRow icon="chats" title={x.title} onPress={() => { run(async () => { const r = await chat.forward(id, fwd.id, x.id); if (r && r.keyChanged) show(keyChangedWarning(x.title), true); else show(`Forwarded to ${x.title}`); }); setFwd(null); }} /></Ev>)}
+          {useChat.getState().convs.filter(x => shown(x.id) && x.id !== id && !x.request).slice(0, 6).map(x => <Ev key={x.id} motionKey="hush.forward" kind="slide"><CRow icon="chats" title={x.title} onPress={() => { run(async () => { const r = await chat.forward(id, fwd.id, x.id); if (r && r.keyChanged) show(keyChangedWarning(x.title), true); else show(`Forwarded to ${x.title}`); }); setFwd(null); }} /></Ev>)}
           <CBtn small kind="ghost" title={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setFwd(null)} /></View>) : null}
       {c.canPost === false ? <Text accessibilityRole="text" style={[ct.small, { textAlign: 'center', padding: S.md, paddingBottom: Math.max(ins.bottom, S.md) }]}>{$t('app.chat.screens.Chats.only_admins_post', "Only admins and people they pick can post here. You can still read everything.")}</Text> : null}
       <BoardBar convId={id} />{c.shopOrder ? <OrderStrip c={c} show={(x, k) => show(x, k === 'err')} /> : null}
@@ -765,7 +772,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
-            {st.friends.length ? st.friends.slice(0, 30).map(f => <CChip key={f.id} icon="user" label={f.name} onPress={() => { setPickContact(false); run(() => chat.send(id, { text: '', kind: 'contact', contactId: f.id } as any)); }} />)
+            {friends.length ? friends.slice(0, 30).map(f => <CChip key={f.id} icon="user" label={f.name} onPress={() => { setPickContact(false); run(() => chat.send(id, { text: '', kind: 'contact', contactId: f.id } as any)); }} />)
               : <Text style={ct.small}>{$t("app.chat.screens.Chats.add_friends_first_to_share_them", "Add friends first to share them.")}</Text>}
             <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setPickContact(false)} />
           </Ev>) : null}
@@ -888,6 +895,8 @@ function useKeyboardOpen() {
   }, []);
   return open;
 }
+/** Messages drawn when a chat opens, and then in each step until all that are loaded are there. */
+const FIRST_ROWS = 25;
 const dateOf = (text: string) => { const k = parseToken(text); return k?.t === 'timer' ? { at: k.at, title: k.label } : null; };
 /** What can change a bubble's height, or must be seen again at once. */
 /** Sent in the last few seconds: a chat that opens with old files moves nothing. */
@@ -1166,7 +1175,7 @@ export function LockGate({ onOpen, title }: { onOpen: () => void; title: string 
 function NewChatScreen({ navigation, route }: any) {
   useEffect(() => { chat.ensure(); }, []);
   const addTo: string | undefined = route?.params?.addTo;  // HGV2-08: pick friends to add to an existing group
-  const st = useChat(); const [h, setH] = useState(''); const [found, setFound] = useState<any>(null); const [pick, setPick] = useState<string[]>([]); const [title, setTitle] = useState(''); const maxGroup = useLimit('maxGroupSize', 50);
+  const st = useChatParts('friends'); const [h, setH] = useState(''); const [found, setFound] = useState<any>(null); const [pick, setPick] = useState<string[]>([]); const [title, setTitle] = useState(''); const maxGroup = useLimit('maxGroupSize', 50);
   const { toast, show } = useCToast();
   const find = async () => { setFound(null); const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { show($t('app.chat.screens.Chats.type_their_id_first', 'Type their @ID first'), true); return; } try { setFound(await chat.lookup(h.startsWith('@') ? h : '@' + h)); } catch (e: any) { show(e.message, true); } };
   const open = async (members: string[], t?: string) => { try { const c = await chat.newConv(members, t, route?.params?.module === 'glow' ? 'glow' : 'hush'); navigation.replace('ChatRoom', { id: c.id }); } catch (e: any) { show(e.message, true); } };
@@ -1201,7 +1210,7 @@ export const NewChat = withVault('NewChat', NewChatScreen);
 import { GlowShareTop } from '../GlowShareTop';
 export function ShareToChat({ navigation, route }: any) {
   const shown = useShown();
-  const { type, id, title, party } = route?.params ?? {}; const place = type === 'place' ? route.params as { lat: number; lng: number } : null; /* a public place picked on the map (travelSendPlace): sent as the same place card as Place Drop */ const st = useChat(); const [note, setNote] = useState(''); const { toast, show } = useCToast(); const [sentTo, setSentTo] = useState<string | null>(null);
+  const { type, id, title, party } = route?.params ?? {}; const place = type === 'place' ? route.params as { lat: number; lng: number } : null; /* a public place picked on the map (travelSendPlace): sent as the same place card as Place Drop */ const st = useChatParts('convs', 'ready'); const [note, setNote] = useState(''); const { toast, show } = useCToast(); const [sentTo, setSentTo] = useState<string | null>(null);
   const dragOn = useFeature('dragShare'); const [dropping, setDropping] = useState(false);   // CALLS_15DEC #25 (OFF)
   useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); }, []);
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -1225,7 +1234,7 @@ function ChatSearchScreen({ navigation, route }: any) {
   const convId: string | undefined = route?.params?.convId;
   const lockOn = useFeature('chatLock');   // a locked chat is searched from inside it
   const jumpOn = useConfig(c => (c.cfg.features as any).searchJump === true);   // features.searchJump (OFF): open the chat at the found message
-  const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const [err, setErr] = useState<string | null>(null); const st = useChat();
+  const [q, setQ] = useState(''); const [res, setRes] = useState<Msg[] | null>(null); const [err, setErr] = useState<string | null>(null); const st = useChatParts('convs');
   const conv = convId ? st.convs.find(x => x.id === convId) : undefined;
   // curated #022 filters: who sent it, when, what kind. A filter alone (no text) is a valid search.
   const [who, setWho] = useState<'' | 'me' | 'them'>(''); const [span, setSpan] = useState<0 | 7 | 30 | 365>(0); const [kind, setKind] = useState<'' | 'media' | 'file' | 'voice' | 'link'>('');
@@ -1278,7 +1287,7 @@ export function ChatDecisions({ navigation, route }: any) {
 }
 export function Starred({ navigation, topSlot }: any) {
   const inView = useShown();   // vault: starred messages of hidden chats never show here
-  const st = useChat(); const [all, setAll] = useState<Msg[]>([]); const [label, setLabel] = useState<string | null>(null);
+  const st = useChatParts('convs'); const [all, setAll] = useState<Msg[]>([]); const [label, setLabel] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null); const [draft, setDraft] = useState(''); const { toast, show } = useCToast();
   const lockOn = useFeature('chatLock'); const [again, setAgain] = useState(0);
   const unstarOn = useConfig(x => (x.cfg.features as any).starUnstar === true); const { going, leave } = useLeave('hush.r72_hush_chats_unstar_fade');   // R72 (OFF)
