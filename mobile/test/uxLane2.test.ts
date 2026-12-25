@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { actingAs } from '../src/lib/actingAs.ts';
 import { publishWarnings, linkLooksRight, blocks } from '../src/lib/publishCheck.ts';
 import { nextPlanned, soonKey, SOON_AHEAD_MS } from '../src/lib/plannedWork.ts';
+import { queuedDraft, canOpenQueued } from '../src/lib/queuedDraft.ts';
 import { FORM_KEY, FORM_KEEP_MS, FORMS, formWorth } from '../src/lib/draftLocal.ts';
 
 const A = { id: 'a', handle: 'asha', name: 'Asha', hue: 10 };
@@ -65,4 +66,23 @@ test('every new screen part stays behind its own switch', () => {
   assert.match(read('src/screens/Studio.tsx'), /useSwitch\('publishFinalCheck'\)/);
   assert.match(read('src/components/UI.tsx'), /features\?\.avatarFallback === true/);
   assert.match(read('src/lib/drafts.ts'), /formResume/);
+});
+
+test('open draft: a post that did not go out opens as it was, and never for more people', () => {
+  const long = 'x'.repeat(900);
+  const t = queuedDraft({ kind: 'post', body: { kind: 'thought', text: long, audience: 'circle', bg: 'sun', hue: 12, publishAt: 5_000, link: 'https://a.in', poll: { q: 'Tea?', options: ['Yes', 'No'], right: 1, why: 'Because' } } });
+  assert.equal(t.body.mode, 'thought'); assert.equal(t.body.text, long); assert.equal(t.body.audience, 'circle'); assert.equal(t.body.schedAt, 5_000); assert.equal(t.link, 'https://a.in');
+  assert.deepEqual([t.body.pollQ, t.body.pollO, t.body.quizRight, t.body.quizWhy], ['Tea?', 'Yes, No', 'No', 'Because']); assert.deepEqual(t.media, []);
+  const p = queuedDraft({ kind: 'post', body: { kind: 'photo', text: '', audience: 'chosen', chosen: { mode: 'except', ids: ['u1'] } }, file: { uri: 'file:///a.jpg', mime: 'image/jpeg' } });
+  assert.deepEqual([p.body.audience, p.body.chosen], ['chosen', { mode: 'except', people: [] }]); assert.deepEqual(p.media, [{ uri: 'file:///a.jpg', kind: 'image', mime: 'image/jpeg' }]);
+  const story = (b: object) => queuedDraft({ kind: 'spark', body: { text: 's', hours: 6, ...b } }).body;
+  assert.deepEqual([story({ audience: 'close', close: true }).audience, story({ audience: 'everyone', close: false }).audience, story({ audience: 'custom', include: ['u1'] }).audience, story({ audience: 'everyone', hideFrom: ['u1'] }).audience, story({ audience: 'new-kind' }).audience],
+    ['circle', 'public', 'chosen', 'chosen', 'circle']);
+  assert.equal(story({}).hours, 6); assert.equal(queuedDraft({ kind: 'post', body: null }).body.text, '');
+  assert.equal(canOpenQueued({ kind: 'post', body: { text: 'a' } }), true); assert.equal(canOpenQueued({ kind: 'post', body: { mediaUrl: '/m/1.jpg' } }), false); assert.equal(canOpenQueued({ kind: 'msg', body: {} }), false);
+});
+test('open draft: the queued copy goes only when the new one has gone out', () => {
+  const box = readFileSync(new URL('../src/screens/OutboxScreen.tsx', import.meta.url), 'utf8'), make = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8');
+  assert.ok(box.includes("nav.navigate('NewPost', { queued: i.id })")); assert.ok(!/open_draft[^\n]{0,200}discard\(/.test(box));
+  assert.ok(make.includes('const sent = () => { draft.discard(); replaced(); }')); assert.ok((make.match(/\bsent\(\)/g) ?? []).length >= 6);
 });

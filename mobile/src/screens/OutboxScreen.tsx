@@ -13,6 +13,7 @@ import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
 import { sendHelp } from '../lib/sendError';
 import { useSession, call, online as netOnline } from '../lib/api';
 import { useSwitch } from '../lib/config';
+import { canOpenQueued } from '../lib/queuedDraft';
 
 /** UX gap 18 (features.postDidntGo, OFF): posts that failed on our side (GET /me/posts/didnt-go): a planned post that couldn't go out at its time,
  *  or a video whose voice effect didn't work. Try again, open it, or (effect) post it without the effect. Only the person's own. */
@@ -68,7 +69,7 @@ export function OutboxScreen() {
           {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {i.status === 'failed' ? <Btn small title={didntOn && isPostItem(i) ? $t('app.screens.OutboxScreen.try_again', 'Try again') : $t("app.screens.OutboxScreen.retry", "Retry")} icon="undo" onPress={() => { setAgain(o => ({ ...o, [i.id]: (o[i.id] ?? 0) + 1 })); retry(i.id); }} style={{ flex: 1 }} /> : null}
-            {didntOn && i.status === 'failed' && isPostItem(i) ? <Btn small kind="ghost" title={$t('app.screens.OutboxScreen.open_draft', 'Open draft')} onPress={() => { const b = i.body ?? {}; if (!i.file) discard(i.id); nav.navigate('NewPost', { mode: i.kind === 'spark' ? 'story' : b.kind === 'thought' ? 'thought' : 'post', text: String(b.text ?? '') }); }} style={{ flex: 1 }} /> : null}
+            {didntOn && i.status === 'failed' && canOpenQueued(i) ? <Btn small kind="ghost" title={$t('app.screens.OutboxScreen.open_draft', 'Open draft')} onPress={() => nav.navigate('NewPost', { queued: i.id })} style={{ flex: 1 }} /> : null}
             {i.file && i.status !== 'failed' ? (i.status === 'paused' ? <Btn small title={$t("app.screens.OutboxScreen.resume", "Resume")} icon="play" onPress={() => resume(i.id)} style={{ flex: 1 }} /> : <Btn small kind="ghost" title={$t("app.screens.OutboxScreen.pause", "Pause")} icon="pause" onPress={() => pause(i.id)} style={{ flex: 1 }} />) : null}
             <Btn small kind="ghost" title={$t("app.screens.OutboxScreen.discard", "Discard")} icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
