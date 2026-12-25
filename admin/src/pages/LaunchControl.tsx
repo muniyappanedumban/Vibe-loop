@@ -4,7 +4,8 @@ import { noted } from '../noted';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { ask, sure } from '../Ask';
-import { api } from '../api';
+import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { LAUNCH_TABS, LAUNCH_WORD, pickLaunch, proofProblem, type LaunchRow } from '../launch';
 
 type Page = { items: LaunchRow[]; counts: Record<string, number>; last: { at: number; by: string; reason: string; n: number } | null };
@@ -35,7 +36,7 @@ export function LaunchControl() {
     return r.off ? `${r.off.length} turned off again.${r.left?.length ? ` ${r.left.length} were changed since, so they stay as they are.` : ''}` : WAITS; });
   const save = () => edit && run(async () => { await api(`/admin/launch/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { state: edit.state, words: edit.words.trim(), reason: edit.reason.trim() } }); setEdit(null); return 'Saved successfully.'; });
   const list = pickLaunch(d.items, tab, find); const problem = edit ? proofProblem(edit.state, edit.words, edit.reason) : null;
-  return <Card title="Launch control">
+  return <div className="grid"><ThisServer /><Card title="Launch control">
     <p className="muted small">A feature is Ready only when somebody recorded a test. Payments, ads, safety locks and unlicensed parts are never in the button: turn those on alone.</p>
     <div className="row mt"><button className="btn" disabled={busy || !d.counts.ready} onClick={allOn}>Turn on all ready{d.counts.ready ? ` (${d.counts.ready})` : ''}</button>
       <button className="btn ghost" disabled={busy || !d.last} onClick={undo}>Undo the last change</button></div>
@@ -56,5 +57,15 @@ export function LaunchControl() {
     </div>; })}
       {!list.length ? <p className="muted small">Nothing here.</p> : null}
       {list.length > more ? <button className="btn sm ghost mt" onClick={() => setMore(more + 60)}>Show more ({list.length - more})</button> : null}</div>
+  </Card></div>;
+}
+
+type Server = { environment: 'live' | 'test'; lines: { key: string; name: string; ok: boolean; attention: boolean; says: string; page: string | null }[] };
+/** Which server this is, and what is open or locked on it. GET /admin/launch/server */
+function ThisServer() {
+  const { Card, Pill } = KIT; const r = useApi<Server>('/admin/launch/server');
+  if (r.error) return <Card title="This server"><Off r={r} /></Card>;
+  return <Card title="This server" extra={r.data ? <Pill tone={r.data.environment === 'live' ? 'mint' : 'amber'}>{r.data.environment === 'live' ? 'Live' : 'Test'}</Pill> : undefined}>
+    {!r.data ? <p className="muted small">Loading…</p> : r.data.lines.map(x => <div key={x.key} className="frow"><div className="grow"><b>{x.name}</b><div className="small muted">{x.says}</div></div>{x.attention ? <Pill tone="amber">Please check</Pill> : null}{x.page ? <a className="btn sm ghost" href={`#/${x.page}`}>Open</a> : null}</div>)}
   </Card>;
 }

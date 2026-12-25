@@ -51,3 +51,9 @@ def test_a_proof_then_on_then_undo(client, admin, riya):
 def test_some_are_never_part_of_the_button(client, admin, key):
     assert L.alone(key); put(client, admin, key); i = items(client, admin)[key]; assert i["state"] in ("on", "needs", "no") and i["alone"]
     r = client.post("/admin/launch/on", headers=admin, json={**R, "dryRun": True}); assert key not in {x["id"] for x in r.json()["on"]}
+
+
+def test_this_server_says_which_one_it_is(client, admin, riya):
+    x = client.get("/admin/launch/server", headers=admin).json(); assert x["environment"] == "test" and client.get("/health").json()["environment"] == "test"
+    assert {"lock", "payments", "sandbox", "otp", "raji", "database"} == {i["key"] for i in x["lines"]} and all(i["says"] for i in x["lines"])
+    assert client.get("/admin/launch/server", headers=riya).status_code == 403

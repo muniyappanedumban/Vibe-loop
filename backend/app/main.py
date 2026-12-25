@@ -351,7 +351,8 @@ STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 @app.get("/health/live")
 def health():
     """Liveness: the process is up and serving. No dependencies — a DB outage must not get healthy pods killed."""
-    return {"ok": True, "version": app.version}
+    from .config import IS_PROD
+    return {"ok": True, "version": app.version, "environment": "live" if IS_PROD else "test"}
 
 @app.get("/health/ready")
 def health_ready():

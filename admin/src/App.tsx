@@ -3471,7 +3471,7 @@ function Console() {
   useEffect(() => { setNavOpen(false); }, [slug]);
   useEffect(() => { const f = () => setNavOpen(true); addEventListener(SHOW_IN_MENU, f); return () => removeEventListener(SHOW_IN_MENU, f); }, []);      // phone: the menu slides in to show the row
   useEffect(() => { if (!navOpen) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [navOpen]);
-  const health = useApi<{ ok: boolean; version: string }>('/health');
+  const health = useApi<{ ok: boolean; version: string; environment?: string }>('/health');
   const ov = useApi<Overview>('/admin/overview');
   useEffect(() => { const f = () => { health.reload(); ov.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [health.reload, ov.reload]);
   const me = getUser();
@@ -3507,7 +3507,7 @@ function Console() {
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title="How to use this page" aria-label={`Help for ${title}`}>Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search settings, pages, people, ads" aria-label="Search settings, pages, people and ads" /></form>
-            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Server connected · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
+            <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `${health.data.environment === 'live' ? 'Live server' : 'Test server'} · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>

@@ -2,6 +2,7 @@
 It extends the feature centre: the same features, names and switches, the same guards and the same history (config layers).
 
   GET  /admin/launch                 every feature: on | ready | needs | no, with the reason in words
+  GET  /admin/launch/server          which server this is, and what is open or locked on it (words and yes/no only)
   PUT  /admin/launch/{key}           {state, words, reason}: staff record a proof (ready) or what is missing (needs, no)
   POST /admin/launch/on              {reason, dryRun, keys?}: turns on what is Ready, and only that
   POST /admin/launch/undo            {reason}: turns off what the last run turned on, where nobody changed it since
@@ -26,6 +27,22 @@ ALONE_RISK = {"money", "privacy", "security", "protected", "safety", "staff", "h
 ALONE_SIDE = {"money", "reach", "ads", "security", "admin", "trust"}
 ALONE_NAME = re.compile(r"^ads?([A-Z.]|$)|Ads|^adworks|[pP]ay|[wW]allet|[uU]pi|[mM]oney|^earn|[pP]aid|[sS]hop(?!List)|[gG]ift|[bB]oost|[pP]rice")
 LICENCE = re.compile(r"[mM]usic|[sS]ong(?!s?Link)|[fF]ilm|[lL]icen")
+
+@router.get("/admin/launch/server")
+def server(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """One look at the server itself. Nothing here can be changed from this page: each line says where it is changed. Never a key or a secret."""
+    from sqlalchemy import text
+    from . import config as C, first_release as F1, money_pauses as MP, rji_models as RM
+    locked = F1.no_payments(); ways = MP._f(db, None, MP.MAIN); m = RM.config(db)
+    def line(key, name, ok, says, page=None, want=True): return {"key": key, "name": name, "ok": bool(ok), "attention": bool(ok) is not want, "says": says, "page": page}
+    v = db.scalar(text("SELECT version_num FROM alembic_version LIMIT 1")) if db.scalar(text("SELECT to_regclass('alembic_version')")) else None
+    return {"environment": "live" if C.IS_PROD else "test", "lines": [
+        line("lock", "Payments lock on the server", locked, "Closed: nobody can pay, whatever the switches say" if locked else "Open: the switches decide", "myupi", want=locked),
+        line("payments", "Payments switch", ways, "On" if ways else "Off", "myupi", want=ways),
+        line("sandbox", "Pretend payments", C.SANDBOX_MONEY, "Allowed: only for testing" if C.SANDBOX_MONEY else "Not allowed", want=not C.IS_PROD),
+        line("otp", "Test codes at sign-in", C.DEMO_OTP, "Shown on the screen: only for testing" if C.DEMO_OTP else "Not shown", want=not C.IS_PROD),
+        line("raji", "RAJI's model", m["serverOn"], f"{m['serverModel']}" if m["serverOn"] else "Off", "rjiai", want=m["serverOn"]),
+        line("database", "Database version", bool(v), v or "Unknown", want=True)]}
 
 def _kv(db: Session, key: str) -> dict:
     r = db.get(M.KV, ("appcfg", key), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
