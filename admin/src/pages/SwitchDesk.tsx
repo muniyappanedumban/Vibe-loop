@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
 import { ask } from '../Ask';
 import { NewPartsCard } from './NewParts';
+import { LaunchSign, useLaunchSigns } from './LaunchSign';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
 import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
@@ -28,6 +29,7 @@ type View = {
   mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: Rollout | null;
   userToggle: boolean; history: Hist[];
 };
+const PAGE = 50;      // the list grows by this many, so the page opens fast
 const MODES = ['on', 'off', 'read_only', 'maintenance'] as const;
 /** What OFF does beyond hiding the screen, where it isn't obvious (server rules in flags_enforce, R90). */
 const OFF_NOTE: Record<string, string> = {
@@ -56,7 +58,7 @@ export function SwitchDesk() {
     catch (e) { setErr((e as Error).message); }
   }, []);
   useEffect(() => { if (key) load(key); }, [key, load]);
-  const [about, setAbout] = useState<Record<string, Item>>({}); const [more, setMore] = useState(false); const [unready, setUnready] = useState(false); const [flip, setFlip] = useState<string | null>(null); const [note, setNote] = useState<string | null>(null);      // plain names and what people notice, from the server's feature list
+  const [about, setAbout] = useState<Record<string, Item>>({}); const [more, setMore] = useState(PAGE); const { signs, reload: reloadSigns } = useLaunchSigns(); const [unready, setUnready] = useState(false); const [flip, setFlip] = useState<string | null>(null); const [note, setNote] = useState<string | null>(null);      // plain names and what people notice, from the server's feature list
   const loadAbout = useCallback(() => api<{ items: Item[] }>('/admin/features/center').then(r => setAbout(Object.fromEntries((r.items ?? []).map(i => [i.id, i])))).catch(() => {}), []);
   useEffect(() => { void loadAbout(); }, [loadAbout]);
   const words = useCallback((k: string) => switchWords(k, about[k], KIT.FEATURE_DESC[k]), [about]);
@@ -65,7 +67,7 @@ export function SwitchDesk() {
   const waiting = useMemo(() => (reg ?? []).filter(r => notReady(r.key)).length, [reg, notReady]);
   const [group, setGroup] = useState<SwitchGroup>('all'); const groupOf = useCallback((k: string, module?: string) => switchGroup(k, (module && ['glow', 'hush'].includes(module) ? module : null) ?? about[k]?.place), [about]);
   const matched = useMemo(() => switchFind((reg ?? []).filter(r => notReady(r.key) === unready), q, words), [reg, q, words, notReady, unready]);
-  const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more ? 300 : 12);
+  const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
     const w = words(k);
@@ -73,7 +75,7 @@ export function SwitchDesk() {
       setFlip(k); setNote(null);
       try { const r = await api<{ on: boolean; also: { name: string }[]; note: string | null }>(`/admin/turn-on/${encodeURIComponent(k)}`, { method: 'PUT' }); setNote(r.on ? `Saved successfully. ${w.name} is now ON.${r.also.length ? ` Also turned on, because it needs them: ${r.also.map(x => x.name).join(', ')}.` : ''}` : r.note); }
       catch (e) { setNote(e instanceof ApprovalPending ? `${w.name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
-      finally { await loadAbout(); if (key === k) await load(k); setFlip(null); }
+      finally { await loadAbout(); reloadSigns(); if (key === k) await load(k); setFlip(null); }
       return;
     }
     const sens = (reg ?? []).find(r => r.key === k)?.sensitivity; const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
@@ -82,7 +84,7 @@ export function SwitchDesk() {
     setFlip(k); setNote(null);
     try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setNote(`Saved successfully. ${w.name} is now ${on ? 'ON' : 'OFF'}.`); }
     catch (e) { setNote(e instanceof ApprovalPending ? `${w.name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
-    finally { await loadAbout(); if (key === k) await load(k); setFlip(null); }
+    finally { await loadAbout(); reloadSigns(); if (key === k) await load(k); setFlip(null); }
   };
   const ok = reason.trim().length >= 5;
   const run = async (f: () => Promise<unknown>, done: string) => {
@@ -105,11 +107,11 @@ export function SwitchDesk() {
       {key || q ? null : <p className="note">Hush, Glow, the websites, the web app and Ads Manager as a whole are turned on and off under Main switches on the <a className="link" href="#/dashboard">Main dashboard</a>.</p>}
       {key || q ? null : <NewPartsCard />}
       <Card title="Find a switch" extra={<a className="link" href="#/flags">Emergency stop →</a>}>
-        <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(false); }} />
-        <div className="tabs" style={{ margin: '8px 0' }}><button className={unready ? '' : 'on'} aria-pressed={!unready} onClick={() => { setUnready(false); setMore(false); }}>Ready to use</button>
-          <button className={unready ? 'on' : ''} aria-pressed={unready} onClick={() => { setUnready(true); setMore(false); }}>Not ready ({waiting})</button></div>
-        <div><div className="tabs" role="group" aria-label="Part of LoopVib" style={{ margin: '0 0 8px', flexWrap: 'wrap' }}>{SWITCH_GROUPS.map(([g, n]) => <button key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => { setGroup(g); setMore(false); }}>{n} {g === 'all' ? matched.length : matched.filter(r => groupOf(r.key, r.module) === g).length}</button>)}</div></div>
-        <p className="muted small">To change many at once, or for one place or plan, open <a className="link" href="#/switches">All switches</a>.</p>
+        <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(PAGE); }} />
+        <div className="tabs" style={{ margin: '8px 0' }}><button className={unready ? '' : 'on'} aria-pressed={!unready} onClick={() => { setUnready(false); setMore(PAGE); }}>Ready to use</button>
+          <button className={unready ? 'on' : ''} aria-pressed={unready} onClick={() => { setUnready(true); setMore(PAGE); }}>Not ready ({waiting})</button></div>
+        <div><div className="tabs" role="group" aria-label="Part of LoopVib" style={{ margin: '0 0 8px', flexWrap: 'wrap' }}>{SWITCH_GROUPS.map(([g, n]) => <button key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => { setGroup(g); setMore(PAGE); }}>{n} {g === 'all' ? matched.length : matched.filter(r => groupOf(r.key, r.module) === g).length}</button>)}</div></div>
+        <p className="muted small">To change many at once, or for one place or plan, open <a className="link" href="#/switches">All switches</a>. The sign beside a switch comes from <a className="link" href="#/launch">Launch control</a>, where a test is recorded.</p>
         {unready ? <p className="muted small">These are not built yet, or no screen uses them. Turning one on changes nothing for people, so they have no switch here unless one is already on.</p> : null}
         <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length - (unready ? reg.length - waiting : waiting)} switches` : 'Loading…'}{note ? ` · ${note}` : ''}</p>
         {err && !v ? <p className="muted">{err}</p> : null}
@@ -118,11 +120,12 @@ export function SwitchDesk() {
             return <li key={r.key} className={'easyrow' + (picked ? ' on' : '')}>
               {many ? <input type="checkbox" aria-label={`Choose ${w.name}`} checked={picked} onChange={() => setMany(picked ? many.filter(k => k !== r.key) : [...many, r.key])} /> : null}
               <button className="easyrow__text" onClick={() => { setKey(r.key); setMsg(null); }} aria-current={r.key === key ? 'true' : undefined}>
-                <b>{w.name}</b><span>{w.notice || 'No description is written for this switch yet.'}</span>{it && !['On', 'Off'].includes(stateLine(it)) ? <small>{stateLine(it)}</small> : null}</button>
+                <b>{w.name}</b><span>{w.notice || 'No description is written for this switch yet.'}</span>{it && !['On', 'Off'].includes(stateLine(it)) ? <small>{stateLine(it)}</small> : null}{signs[r.key] && signs[r.key].state !== 'on' ? <small>{signs[r.key].why}</small> : null}</button>
+              <LaunchSign row={signs[r.key]} />
               {it && (!unready || it.switchOn) ? <span className="easyrow__sw"><Toggle on={it.switchOn} label={`${w.name}: turn ${it.switchOn ? 'off' : 'on'}`} disabled={flip !== null || !!it.essential} onClick={() => void turn(r.key, !it.switchOn)} /></span> : null}
             </li>; })}
         </ul>
-        {found.length > shown.length ? <button className="btn sm ghost" onClick={() => setMore(true)}>Show {Math.min(found.length, 300) - shown.length} more</button> : null}
+        {found.length > shown.length ? <button className="btn sm ghost" onClick={() => setMore(more + PAGE)}>Show {Math.min(PAGE, found.length - shown.length)} more ({found.length - shown.length} left)</button> : null}
         <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Change several at once'}</button>
           {many ? <><span className="small">{many.length} chosen</span>
             <input aria-label="Reason for changing several switches" placeholder="Reason (5–300 characters)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
