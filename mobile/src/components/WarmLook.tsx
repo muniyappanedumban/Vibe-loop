@@ -13,6 +13,7 @@ import { isDark } from '../theme/appearance';
 import { Icon, type IconName } from './Icon';
 import { t as $t, useFeature } from '../lib/config';
 import { useNavigation } from '@react-navigation/native';
+import { num } from '../lib/locale';
 
 export type WarmKind = 'shop' | 'travel' | 'worth' | 'jobs';
 /** Top and bottom of each part's header: every part its own, none green. */
@@ -69,7 +70,7 @@ export function PlusButton({ onPress, label, busy }: { onPress: () => void; labe
 /** "Buy ₹X more and the delivery costs less": only from what the server said (cart parts' next), never guessed. */
 export function MoreForLess({ more, have, free, onCart, count }: { more: number; /** what is in the cart now, for the bar */ have: number; free: boolean; onCart?: () => void; count?: number }) {
   const w = useWarm(); if (!w || more <= 0) return null;
-  const rupees = `₹${Math.ceil(more / 100).toLocaleString('en-IN')}`;
+  const rupees = `₹${num(Math.ceil(more / 100))}`;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: w.card, borderWidth: 1, borderColor: w.line, borderRadius: 18, padding: vsp(12), marginVertical: 8 }}>
     <View style={{ flex: 1 }}><Text style={{ color: w.ink, fontWeight: '700', fontSize: vfs(13) }}>{(free ? $t('app.warm.more_free', '{n} more for free delivery') : $t('app.warm.more_less', '{n} more for a cheaper delivery')).replace('{n}', rupees)}</Text>
       <View style={{ height: 6, borderRadius: 6, backgroundColor: w.line, marginTop: 6, overflow: 'hidden' }}><View style={{ width: `${Math.round(100 * have / Math.max(1, have + more))}%`, height: 6, backgroundColor: CORAL }} /></View></View>

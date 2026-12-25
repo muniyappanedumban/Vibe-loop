@@ -8,7 +8,7 @@ import { Icon } from './Icon';
 import { useMotion } from '../lib/motion';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { inr } from '../lib/locale';
+import { inr, date } from '../lib/locale';
 
 export type VerifyKind = 'join' | 'second' | 'store' | 'driver' | 'lift' | 'service' | 'employer' | 'advertiser';
 type Words = { name: string; for: string; included: string[] };
@@ -24,7 +24,7 @@ export function VerifyCard({ kind, amount, paid, onReceipt }: { kind: VerifyKind
     <LinearGradient colors={paid ? [C.money, C.violet] : [C.violet, C.pink]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 22, padding: S.md, gap: S.xs }}>
       <Text style={[T.small, white, { fontWeight: '700' }]}>{paid ? $t(K + 'paid', 'What you paid') : w?.name ?? ''}</Text>
       <Text accessibilityRole="header" style={[white, { fontSize: vfs(30), fontWeight: '800' }]}>{paid ? inr(paid.amount) : amount !== null ? inr(amount) : $t(K + 'no_amount', 'No amount now')}</Text>
-      {paid ? <Text style={[T.small, white]}>{new Date(paid.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text> : null}
+      {paid ? <Text style={[T.small, white]}>{date(new Date(paid.at), { day: 'numeric', month: 'long', year: 'numeric' })}</Text> : null}
       {w?.for ? <Text style={[T.body, white, { marginTop: vsp(4) }]}>{w.for}</Text> : null}
       {w?.included.length ? <View style={{ marginTop: vsp(4), gap: 4 }}><Text style={[T.small, white, { fontWeight: '700' }]}>{$t(K + 'included', 'What is included')}</Text>
         {w.included.map(x => <View key={x} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Icon name="check" size={16} color={C.white} /><Text style={[T.body, white, { flex: 1 }]}>{x}</Text></View>)}</View> : null}

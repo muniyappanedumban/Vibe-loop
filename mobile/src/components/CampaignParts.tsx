@@ -12,13 +12,14 @@ import { parseWhen } from '../lib/whenField';
 import { paiseOf, rupees } from '../lib/earnTools';
 import { findQuery, joinPage, offerSlip, type Offer } from '../lib/deals';
 import type { Brief, Deal } from '../screens/Marketplace';
+import { date, dateTime } from '../lib/locale';
 
 type Say = (m: string, k?: 'err') => void; type Run = (go: () => Promise<any>, said?: string) => Promise<void>; type Side = 'creator' | 'business';
 type Word = { key: string; label: string }; type Words = { budgets: Word[]; langs: Word[] };
 export type Reach = { langs: string[]; places: string[]; budget?: string }; export const EMPTY_REACH: Reach = { langs: [], places: [] };
 const gap = { marginTop: S.sm }, line = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm, marginTop: S.sm };
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => date(new Date(ms), { day: 'numeric', month: 'short', year: 'numeric' });
+const when = (ms: number) => dateTime(new Date(ms), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const id64 = encodeURIComponent;
 
 /** The admin's words for budgets and languages. Without them the choices are simply not drawn. */

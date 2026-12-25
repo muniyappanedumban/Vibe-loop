@@ -12,6 +12,7 @@ import { Chip } from './UI';
 import { call, useSession } from '../lib/api';
 import { useFeature, useSwitch } from '../lib/config';
 import { showUrl } from '../lib/showUrl';
+import { plural } from '../lib/plural';
 
 export type TagProduct = { id: string; creatorId: string; title: string; price: { amount: number; currency: string; display: string }; mediaUrl: string | null; kind: string; demo: boolean; shop?: boolean; picture?: string | null; stock?: number | null; store?: { id: string; name: string } };
 const useShop = () => { const shop = useSwitch('shop'); const posts = useSwitch('shopPosts'); return shop && posts; };   // products of the shop (server: shop_creators.py)
@@ -32,7 +33,7 @@ export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { o
   const earns = creators && !!by && !by.mine && !!items?.some(p => p.shop && p.creatorId !== by.id);
   return (
     <View style={{ marginHorizontal: dark ? 0 : 12, marginTop: 8 }}>
-      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} tagged product${count === 1 ? '' : 's'}`}
+      <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} ${plural(count, $t("app.components.ProductTags.tagged_product_one", "tagged product"), $t("app.components.ProductTags.tagged_product_other", "tagged products"))}`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 999, backgroundColor: noGreenSoft('#E5F6EE') }}>
         <Icon name="shop" size={13} color={noGreen('#0D795C')} /><Text style={{ color: noGreen('#0E7A4F'), fontWeight: '700', fontSize: vfs(12) }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
       </Pressable>
