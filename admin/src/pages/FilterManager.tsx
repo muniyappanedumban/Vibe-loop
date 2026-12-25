@@ -48,7 +48,7 @@ export function FilterManager() {
           <td>{x.order}</td><td>{x.name} <code style={{ opacity: 0.6 }}>{x.id}</code></td><td>{x.cat}</td><td>{x.kind}</td><td>{x.source}</td>
           <td><Toggle on={x.on} disabled={busy} label={`${x.name} on`} onClick={() => save({ items: { [x.id]: { on: !x.on } } })} /></td>
           <td><Toggle on={x.premium} disabled={busy || x.source === 'magic'} label={`${x.name} premium`} onClick={() => save({ items: { [x.id]: { premium: !x.premium } } })} /></td>
-          <td><button disabled={busy || i === 0} aria-label={`Move ${x.name} up`} onClick={() => move(i, -1)}>↑</button> <button disabled={busy || i === shown.length - 1} aria-label={`Move ${x.name} down`} onClick={() => move(i, 1)}>↓</button></td>
+          <td><button className="btn sm ghost" disabled={busy || i === 0} aria-label={`Move ${x.name} up`} onClick={() => move(i, -1)}>↑</button> <button className="btn sm ghost" disabled={busy || i === shown.length - 1} aria-label={`Move ${x.name} down`} onClick={() => move(i, 1)}>↓</button></td>
         </tr>)}</tbody></table>
     </Card>
   </div>;

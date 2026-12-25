@@ -33,28 +33,28 @@ export function AdViewDesk() {
     {field('weekCap', 'Times one person sees an ad in 7 days', 'Counted over India days.', 1000)}
     {field('lifetimeCap', 'Times one person sees an ad, ever', 'For the whole campaign.', 10000)}
     {field('closeCoolH', 'Hours away after "Close for now"', 'Hide stays for good, as before.', 2160)}
-    <button disabled={busy || !!bad} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { weekCap: Number(val('weekCap')), lifetimeCap: Number(val('lifetimeCap')), closeCoolH: Number(val('closeCoolH')) } }))}>Save</button>
+    <button className="btn sm" disabled={busy || !!bad} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { weekCap: Number(val('weekCap')), lifetimeCap: Number(val('lifetimeCap')), closeCoolH: Number(val('closeCoolH')) } }))}>Save</button>
     {bad ? <p className="muted small" role="alert">Whole numbers only.</p> : null}
     {v.data.formats?.length ? <details><summary>Ads of one kind a person sees in a day</summary>
       <p className="muted small">Counts every campaign of that kind. 0 = no limit.</p>
       {v.data.formats.map(k => <div key={k} className="frow"><div className="grow"><b>{k.replace(/_/g, ' ')}</b></div>
         <input aria-label={`${k.replace(/_/g, ' ')} ads a day`} inputMode="numeric" maxLength={4} style={{ width: 90 }} value={kindVal(k)} onChange={e => setF(x => ({ ...x, [`kind.${k}`]: e.target.value }))} /></div>)}
-      <button disabled={busy || badKind} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { formatDay: Object.fromEntries((v.data!.formats ?? []).map(k => [k, Number(kindVal(k))])) } }))}>Save kinds</button>
+      <button className="btn sm" disabled={busy || badKind} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { formatDay: Object.fromEntries((v.data!.formats ?? []).map(k => [k, Number(kindVal(k))])) } }))}>Save kinds</button>
       {badKind ? <p className="muted small" role="alert">Whole numbers only.</p> : null}</details> : null}
     <h4>One ad</h4>
     <div className="frow"><input aria-label="Campaign id" placeholder="Campaign id" value={cid} onChange={e => setCid(e.target.value.trim())} />
       <select aria-label="How often" value={mode} onChange={e => setMode(e.target.value)}><option value="repeat">Can repeat</option><option value="once">Once per person</option></select>
       <input aria-label="Per day" placeholder="Per day" inputMode="numeric" style={{ width: 80 }} value={f.perDay ?? ''} onChange={e => setF(x => ({ ...x, perDay: e.target.value }))} />
       <input aria-label="Per week" placeholder="Per week" inputMode="numeric" style={{ width: 80 }} value={f.perWeek ?? ''} onChange={e => setF(x => ({ ...x, perWeek: e.target.value }))} />
-      <button disabled={busy || !cid} onClick={() => void run(() => api(`/admin/ads/view-rules/${encodeURIComponent(cid)}`, { method: 'PUT', body: { mode, ...(f.perDay ? { perDay: Number(f.perDay) } : {}), ...(f.perWeek ? { perWeek: Number(f.perWeek) } : {}) } }))}>Set rule</button>
-      <button disabled={busy || !cid} onClick={() => void run(async () => setViews(await api<Views>(`/admin/ads/views/${encodeURIComponent(cid)}?days=14`)))}>Show counts</button></div>
+      <button className="btn sm" disabled={busy || !cid} onClick={() => void run(() => api(`/admin/ads/view-rules/${encodeURIComponent(cid)}`, { method: 'PUT', body: { mode, ...(f.perDay ? { perDay: Number(f.perDay) } : {}), ...(f.perWeek ? { perWeek: Number(f.perWeek) } : {}) } }))}>Set rule</button>
+      <button className="btn sm ghost" disabled={busy || !cid} onClick={() => void run(async () => setViews(await api<Views>(`/admin/ads/views/${encodeURIComponent(cid)}?days=14`)))}>Show counts</button></div>
     {views ? <><p className="small"><b>{views.name}</b>: {views.people} people saw it · {views.outcomes.installs} installs · {views.outcomes.leads} leads · {views.reports} reports{Object.keys(views.reportReasons).length ? ` (${Object.entries(views.reportReasons).map(([k, n]) => `${k === 'null' ? 'no reason' : k} ${n}`).join(', ')})` : ''}</p>
       <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Shows</th><th scope="col">People</th><th scope="col">Saw it again</th><th scope="col">Clicks</th><th scope="col">Closed</th><th scope="col">Not interested</th></tr></thead>
         <tbody>{views.days.map(d => <tr key={d.day}><td>{d.day}</td><td>{d.shows}</td><td>{d.people}</td><td>{d.repeatPeople}</td><td>{d.clicks}</td><td>{d.closes}</td><td>{d.notInterested}</td></tr>)}</tbody></table></div></> : null}
     {Object.keys(v.data.campaigns).length ? <p className="muted small">Ads with their own rule: {Object.entries(v.data.campaigns).map(([k, r]) => `${k} (${r.mode === 'once' ? 'once' : [r.perDay && `${r.perDay}/day`, r.perWeek && `${r.perWeek}/week`].filter(Boolean).join(', ') || 'repeat'})`).join(' · ')}</p> : null}
     <h4>One person's seen history</h4>
     <div className="frow"><input aria-label="Person id" placeholder="Person id" value={uid} onChange={e => setUid(e.target.value.trim())} />
-      <button disabled={busy || !uid} onClick={() => void run(async () => setSeen(await api<Seen>(`/admin/ads/seen/${encodeURIComponent(uid)}`)))}>Show</button></div>
+      <button className="btn sm ghost" disabled={busy || !uid} onClick={() => void run(async () => setSeen(await api<Seen>(`/admin/ads/seen/${encodeURIComponent(uid)}`)))}>Show</button></div>
     {seen ? (seen.events.length ? <ul className="small">{seen.events.map((e, i) => <li key={i}>{IST(e.at)} · {e.kind} · {e.name ?? e.campaign}</li>)}</ul> : <p className="muted small">No ad events for this person.</p>) : null}
   </Card>;
 }

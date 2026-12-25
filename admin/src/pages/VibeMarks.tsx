@@ -34,7 +34,7 @@ export function VibeMarks() {
         {rows.map(r => <tr key={r.id}>
           <td><code>{r.id}</code></td><td>{r.name}</td><td>{r.icon ?? <i>text label</i>}</td>
           <td>{r.live ? `v${r.live.version}` : '—'}</td><td>{r.draft ? 'waiting' : '—'}</td>
-          <td><button onClick={() => { setOpen(open === r.id ? null : r.id); setForm({ light: r.draft?.light ?? r.live?.light ?? '', dark: r.draft?.dark ?? r.live?.dark ?? '', alt: r.draft?.alt ?? r.live?.alt ?? r.name }); }}>{open === r.id ? 'Close' : 'Edit'}</button></td>
+          <td><button className="btn sm ghost" onClick={() => { setOpen(open === r.id ? null : r.id); setForm({ light: r.draft?.light ?? r.live?.light ?? '', dark: r.draft?.dark ?? r.live?.dark ?? '', alt: r.draft?.alt ?? r.live?.alt ?? r.name }); }}>{open === r.id ? 'Close' : 'Edit'}</button></td>
         </tr>)}
       </tbody></table>
     </Card>
@@ -43,11 +43,11 @@ export function VibeMarks() {
         <label>Dark image <input value={form.dark ?? ''} onChange={e => setForm({ ...form, dark: e.target.value })} placeholder="optional" /></label>
         <label>Spoken label <input value={form.alt} onChange={e => setForm({ ...form, alt: e.target.value })} /></label></div>
       <div className="row">
-        <button onClick={() => act(`/admin/vibemarks/${r.id}`, { light: form.light, dark: form.dark || null, alt: form.alt }, 'PUT')} disabled={!form.light || !form.alt}>Save draft</button>
-        <button onClick={() => act(`/admin/vibemarks/${r.id}/publish`)} disabled={!r.draft}>Publish draft (second person)</button>
-        <button onClick={() => act(`/admin/vibemarks/${r.id}/off`)} disabled={!r.live}>Art off (built-in icon)</button>
+        <button className="btn sm" onClick={() => act(`/admin/vibemarks/${r.id}`, { light: form.light, dark: form.dark || null, alt: form.alt }, 'PUT')} disabled={!form.light || !form.alt}>Save draft</button>
+        <button className="btn sm ghost" onClick={() => act(`/admin/vibemarks/${r.id}/publish`)} disabled={!r.draft}>Publish draft (second person)</button>
+        <button className="btn sm ghost" onClick={() => act(`/admin/vibemarks/${r.id}/off`)} disabled={!r.live}>Art off (built-in icon)</button>
       </div>
-      {r.history.length ? <p>History: {r.history.map(h => <button key={h.version} onClick={() => act(`/admin/vibemarks/${r.id}/rollback`, { version: h.version })}>Put v{h.version} back</button>)}</p> : null}
+      {r.history.length ? <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><span>History:</span>{r.history.map(h => <button className="btn sm ghost" key={h.version} onClick={() => act(`/admin/vibemarks/${r.id}/rollback`, { version: h.version })}>Put v{h.version} back</button>)}</div> : null}
     </Card>; })() : null}
   </>;
 }

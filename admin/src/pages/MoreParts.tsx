@@ -30,7 +30,7 @@ export function LiftQueuePlaces() {
     <p className="muted">One place a line: name | state code (e.g. Bus stand | TN). Drivers see a place only where the switch “Driver queue” is open for that state.</p>
     <textarea aria-label="Queue places" rows={6} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} />
     <p className="muted">{items.length} places{bad ? ' (each needs a two-letter state code)' : ''}</p>
-    <button disabled={busy || bad || items.length > 200} onClick={save}>Save</button>{msg ? <p role="status">{msg}</p> : null}
+    <button className="btn sm" disabled={busy || bad || items.length > 200} onClick={save}>Save</button>{msg ? <p role="status">{msg}</p> : null}
   </Card>;
 }
 
@@ -45,9 +45,9 @@ export function HelperSkillsSeen() {
   };
   return <Card title="Helper skills checked by staff">
     <p className="muted">Open a helper by their store ID, tick what you checked, save. People see a tick on those skills.</p>
-    <input aria-label="Helper store ID" value={sid} onChange={e => setSid(e.target.value)} placeholder="sst_…" /> <button disabled={!sid.trim()} onClick={load}>Open</button>
+    <input aria-label="Helper store ID" value={sid} onChange={e => setSid(e.target.value)} placeholder="sst_…" /> <button className="btn sm ghost" disabled={!sid.trim()} onClick={load}>Open</button>
     {items ? <div>{items.length ? items.map((x, i) => <label key={x.name} style={{ display: 'block' }}><input type="checkbox" checked={x.seen} onChange={() => setItems(items.map((y, j) => (j === i ? { ...y, seen: !y.seen } : y)))} /> {x.name}</label>) : <p className="muted">This helper named no skills.</p>}
-      <button disabled={busy || !items.length} onClick={save}>Save</button></div> : null}
+      <button className="btn sm" disabled={busy || !items.length} onClick={save}>Save</button></div> : null}
     {msg ? <p role="status">{msg}</p> : null}
   </Card>;
 }
@@ -63,9 +63,9 @@ export function TravelPhrases() {
   };
   return <Card title="Language card (travel)">
     <p className="muted">One line each: English | local words | how to say it. People see these only when “Language card” is on.</p>
-    <input aria-label="State" placeholder="Tamil Nadu" value={state} onChange={e => setState(e.target.value)} /> <button disabled={!state.trim()} onClick={load}>Load</button>
+    <input aria-label="State" placeholder="Tamil Nadu" value={state} onChange={e => setState(e.target.value)} /> <button className="btn sm ghost" disabled={!state.trim()} onClick={load}>Load</button>
     <textarea aria-label="Phrases" rows={8} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} />
-    <button disabled={!state.trim()} onClick={save}>Save</button>{msg ? <p className="muted">{msg}</p> : null}
+    <button className="btn sm" disabled={!state.trim()} onClick={save}>Save</button>{msg ? <p className="muted">{msg}</p> : null}
   </Card>;
 }
 
@@ -82,8 +82,8 @@ export function TripFactsTables() {
   return <Card title="Trip story facts">
     <p className="muted">Heights, tolls, tunnels, usual weather, time zones abroad, tides, state boxes and checkposts. People see these only when “Trip story facts” is on.</p>
     {list.error ? <Off r={list} /> : null}
-    <div>{list.data?.tables.map(x => <button key={x.key} onClick={() => open(x.key)} aria-pressed={table === x.key}>{x.key} ({x.count})</button>)}</div>
-    {t ? <><p className="muted">Fields: {t.fields.join(', ')}</p><textarea aria-label="Rows" rows={10} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} /><button onClick={save}>Save</button></> : null}
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{list.data?.tables.map(x => <button className={table === x.key ? 'btn sm' : 'btn sm ghost'} key={x.key} onClick={() => open(x.key)} aria-pressed={table === x.key}>{x.key} ({x.count})</button>)}</div>
+    {t ? <><p className="muted">Fields: {t.fields.join(', ')}</p><textarea aria-label="Rows" rows={10} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} /><button className="btn sm" onClick={save}>Save</button></> : null}
     {msg ? <p className="muted">{msg}</p> : null}
   </Card>;
 }

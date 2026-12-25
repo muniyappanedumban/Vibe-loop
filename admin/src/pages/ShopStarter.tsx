@@ -27,6 +27,6 @@ export function ShopStarter() {
     <p className="muted">One item a line: name | unit | kind. No prices: each shop writes its own. Shown only where the switch “Starter list for small shops” is on.</p>
     <textarea aria-label="Starter list" rows={12} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} />
     <p className="muted">{items.length} items{items.length > 500 ? ' (500 at most)' : ''}</p>
-    <button disabled={busy || items.length > 500} onClick={save}>Save</button>{msg ? <p role="status">{msg}</p> : null}
+    <button className="btn sm" disabled={busy || items.length > 500} onClick={save}>Save</button>{msg ? <p role="status">{msg}</p> : null}
   </Card>;
 }

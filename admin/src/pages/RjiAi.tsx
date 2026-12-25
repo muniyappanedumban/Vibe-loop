@@ -280,7 +280,7 @@ export function RjiAi() {
           <Toggle on={idea.skippable} label="skippable" disabled={busy} onClick={() => setIdea({ ...idea, skippable: !idea.skippable })} />
           {!idea.skippable && <><input className="narrow" aria-label="max seconds" placeholder="sec ≤ 6" value={idea.maxSec || ''} onChange={e => setIdea({ ...idea, maxSec: Number(e.target.value) || 0 })} /><input aria-label="reason" placeholder="Why people cannot skip it" value={idea.mandatoryReason} onChange={e => setIdea({ ...idea, mandatoryReason: e.target.value })} /></>}
         </div>
-        <button disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
+        <button className="btn sm" disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
         {drafted && <p className="muted">{drafted}</p>}
       </Card>
       <Card title="RAJI sections (on/off is in All switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
@@ -328,14 +328,14 @@ export function RjiAi() {
     </Card>}
     {tab === 'Audience' && <Card title="Matched audience for your own promotions (mobile numbers)">
       <p className="muted">Show a promotion only to people whose numbers you upload, if enough of them match. Numbers are turned into the app's blind index and never stored or shown back; you see only a count. A promotion needs at least the floor of matched people, so it can never target one person. You confirm a lawful basis. It stays off until the owner has approved the data-protection reason.</p>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><input aria-label="promotion id" placeholder="Promotion id (Promotion Centre)" value={audPid} onChange={e => setAudPid(e.target.value)} /><button disabled={busy || !audPid} onClick={loadAud}>Load</button></div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><input aria-label="promotion id" placeholder="Promotion id (Promotion Centre)" value={audPid} onChange={e => setAudPid(e.target.value)} /><button className="btn sm ghost" disabled={busy || !audPid} onClick={loadAud}>Load</button></div>
       {aud?.dpdpNote && <p className="muted" style={{ fontStyle: 'italic' }}>{aud.dpdpNote}</p>}
       {aud && (aud.has ? <p className="muted">Reaches {aud.matched} people · floor {aud.floor} · attested · basis: {aud.consent}</p> : <p className="muted">No matched audience on this promotion.</p>)}
       <textarea aria-label="numbers" placeholder="Phone numbers, one per line or comma separated" value={audNums} onChange={e => setAudNums(e.target.value)} />
       <input aria-label="consent" placeholder="Lawful basis / consent for holding these numbers" value={audConsent} onChange={e => setAudConsent(e.target.value)} />
       <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}><input type="checkbox" aria-label="consent attestation" checked={audAttest} onChange={e => setAudAttest(e.target.checked)} /><span className="muted">I confirm every number's owner consented to hear from LoopVib and I can show that consent (DPDP).</span></label>
-      <div className="row" style={{ gap: 6 }}><button disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
-        {aud?.has && <button disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
+      <div className="row" style={{ gap: 6 }}><button className="btn sm" disabled={busy || !audPid || audNums.trim().length < 3 || audConsent.trim().length < 15 || !audAttest} onClick={attachAud}>Attach audience</button>
+        {aud?.has && <button className="btn sm ghost" disabled={busy} onClick={removeAud}>Remove audience</button>}</div>
       {audMsg && <p className="muted">{audMsg}</p>}
     </Card>}
     {tab === 'Phone' && phone && <Card title="Phone actions: wake word, alarm, open app, call, message, UPI link">

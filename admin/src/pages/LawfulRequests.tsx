@@ -39,7 +39,7 @@ export function LawfulRequests() {
       </div>
       <textarea aria-label="reason" placeholder="Why, and where the paper copy is filed (10+ characters)" value={draft.reason} onChange={e => setDraft({ ...draft, reason: e.target.value })} />
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{Object.entries(meta?.releasable ?? {}).map(([k, d]) => <button key={k} title={d} className={'chip' + (draft.fields.includes(k) ? ' on' : '')} onClick={() => setDraft({ ...draft, fields: draft.fields.includes(k) ? draft.fields.filter(x => x !== k) : [...draft.fields, k] })}>{k}</button>)}</div>
-      <button disabled={busy || !draft.fields.length || draft.reason.length < 10} onClick={log}>Log request</button>
+      <button className="btn sm" disabled={busy || !draft.fields.length || draft.reason.length < 10} onClick={log}>Log request</button>
       {msg && <p className="muted">{msg}</p>}
     </Card>
     <Card title="Requests" extra={<select aria-label="status" value={status} onChange={e => setStatus(e.target.value)}><option value="">all</option>{Object.keys(TONE).map(s => <option key={s} value={s}>{s}</option>)}</select>}>
@@ -49,13 +49,13 @@ export function LawfulRequests() {
           <td>{r.approvedByHandle ? <>{r.approvedByHandle}<div className="muted">{when(r.approvedAt)}</div></> : '—'}{r.releasedAt ? <div className="muted">released {when(r.releasedAt)}</div> : null}</td>
           <td><Pill tone={TONE[r.status]}>{r.status}</Pill></td>
           <td className="row" style={{ gap: 4 }}>
-            {r.status === 'logged' && <button disabled={busy} onClick={() => act(r, 'approve')}>Approve (second admin)</button>}
-            {r.status === 'approved' && <button disabled={busy} onClick={() => act(r, 'release')}>Release</button>}
-            {(r.status === 'logged' || r.status === 'approved') && <><button disabled={busy} onClick={() => act(r, 'refuse')}>Refuse</button><button disabled={busy} onClick={() => act(r, 'withdraw')}>Withdraw</button></>}
+            {r.status === 'logged' && <button className="btn sm" disabled={busy} onClick={() => act(r, 'approve')}>Approve (second admin)</button>}
+            {r.status === 'approved' && <button className="btn sm" disabled={busy} onClick={() => act(r, 'release')}>Release</button>}
+            {(r.status === 'logged' || r.status === 'approved') && <><button className="btn sm danger" disabled={busy} onClick={() => act(r, 'refuse')}>Refuse</button><button className="btn sm ghost" disabled={busy} onClick={() => act(r, 'withdraw')}>Withdraw</button></>}
           </td></tr>)}
         {items && !items.length && <tr><td colSpan={8} className="muted">No requests.</td></tr>}
       </tbody></table>
-      {data && <><h4>Released for {data.id} (copy to the authority's channel; this page does not store it)</h4><pre>{JSON.stringify(data.data, null, 2)}</pre><button onClick={() => setData(null)}>Clear from screen</button></>}
+      {data && <><h4>Released for {data.id} (copy to the authority's channel; this page does not store it)</h4><pre>{JSON.stringify(data.data, null, 2)}</pre><button className="btn sm ghost" onClick={() => setData(null)}>Clear from screen</button></>}
     </Card>
   </>;
 }

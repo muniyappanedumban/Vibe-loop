@@ -879,7 +879,7 @@ function SavedFilterBar({ table, f, apply }: { table: string; f: Record<string, 
     <span className="small muted">{n ? `${n} filter${n === 1 ? '' : 's'} on` : 'No filters on'}</span>
     {list.map(s => <span key={s.name} className="row" style={{ gap: 4 }}><button className="linkbtn" onClick={() => apply(s.f)}>{s.name}</button><button className="linkbtn" aria-label={`Rename saved filter ${s.name}`} onClick={() => void rename(s)}>rename</button><button className="linkbtn" aria-label={`Delete saved filter ${s.name}`} onClick={() => put(list.filter(x => x.name !== s.name))}>x</button></span>)}
     {n ? <><input aria-label="Name for these filters" placeholder="Name these filters" value={name} maxLength={40} onChange={e => setName(e.target.value)} style={{ width: 180 }} />
-      <button disabled={!name.trim()} onClick={() => { put(addSaved(list, name, f)); setName(''); }}>Save filters</button></> : null}
+      <button className="btn sm" disabled={!name.trim()} onClick={() => { put(addSaved(list, name, f)); setName(''); }}>Save filters</button></> : null}
   </div>;
 }
 
@@ -2129,7 +2129,7 @@ function SmsStatus() {
       <Kpi label="Top failure" value={d.topReasons[0]?.[0] ?? 'none'} sub={d.topReasons[0] ? `${d.topReasons[0][1]} times` : ''} />
     </div>
     {!rt.data.reportSet && <div className="row"><p className="note">Delivery reports are off until a token is set. Give MSG91 the report address /hooks/msg91/dlr?token=… with the same token.</p>
-      <input value={tok} onChange={e => setTok(e.target.value)} placeholder="Report token" aria-label="Report token" /><button disabled={!tok} onClick={saveTok}>Save token</button></div>}
+      <input value={tok} onChange={e => setTok(e.target.value)} placeholder="Report token" aria-label="Report token" /><button className="btn sm" disabled={!tok} onClick={saveTok}>Save token</button></div>}
     <div className="row"><input value={q} onChange={e => setQ(e.target.value)} placeholder="Number or last 3 digits" aria-label="Search by number" />
       <Tabs v={st} set={setSt} opts={[['', 'All'], ['delivered', 'Delivered'], ['failed', 'Failed'], ['pending', 'Pending'], ['unknown', 'Unknown']]} /></div>
     <table><thead><tr><th>When</th><th>Number</th><th>Status</th><th>Reason</th></tr></thead><tbody>
