@@ -25,6 +25,7 @@ def make(c, h, pid=None, want=200, **kw):
     now = M.now_ms(); b = {"name": "Free tea", "postId": pid, "pricing": "free", "startAt": now - 1000, "endAt": now + 3 * DAY, **({"type": "profile_promotion"} if pid is None else {}), **kw}
     r = c.post("/business/campaigns", json=b, headers=h); assert r.status_code == want, r.text; return r.json()
 
+def handle(c, h): me = c.get("/me", headers=h).json(); return (me.get("user") or me)["handle"]
 def do(c, h, cid, what): return c.post(f"/business/campaigns/{cid}/{what}", headers=h)
 def yes(c, admin, cid): r = c.post(f"/admin/campaigns/{cid}/review", json={"action": "approve"}, headers=admin); assert r.status_code == 200, r.text; return r.json()
 def slot(c, h, place="feed"): return c.get(f"/ads/slot?place={place}", headers=h)
@@ -33,6 +34,23 @@ def money():
     """How many rows every table that has to do with money holds."""
     names = [t for t in Base.metadata.sorted_tables if re.search(r"wallet|order|ledger|journal|invoice|payment|payout|billing|earning|income|debit|refund|coupon|point", t.name)]; assert len(names) > 8
     with SessionLocal() as db: return {t.name: db.scalar(select(func.count()).select_from(t)) for t in names}
+
+def pages(c, admin, h):
+    """What every money page of the staff says, and the wallet of the business: the same words before and after (without the time it was asked)."""
+    clean = lambda x: {k: clean(v) for k, v in x.items() if k not in ("at", "now", "asOf", "checkedAt", "generatedAt")} if isinstance(x, dict) else [clean(v) for v in x] if isinstance(x, list) else x      # noqa: E731
+    out = {}
+    for p in ("/admin/money/income", "/admin/finance/income", "/admin/finance/overview", "/admin/finance/sales", "/admin/finance/invoices", "/admin/finance/position", "/admin/finance/margin", "/admin/gst/report", "/admin/books/liability",
+              "/admin/money/collected", "/admin/money/expected", "/admin/income/month", "/admin/money-books"):
+        r = c.get(p, headers=admin); out[p] = clean(r.json()) if r.status_code == 200 else r.status_code
+    assert sum(isinstance(v, dict) for v in out.values()) >= 6, {k: v for k, v in out.items() if not isinstance(v, dict)}
+    me = c.get("/business/account", headers=h).json(); return {**out, "wallet": me["wallet"], "history": me["walletHistory"]}
+
+def together(n, go):
+    """The same moment, n times: the answers."""
+    import threading
+    out, wait = [], threading.Barrier(n)
+    def one(i): wait.wait(20); out.append(go(i))
+    ts = [threading.Thread(target=one, args=(i,)) for i in range(n)]; [t.start() for t in ts]; [t.join(60) for t in ts]; assert len(out) == n; return out
 
 
 def test_everything_is_off_and_the_lists_know_the_switches(client, admin, riya):
@@ -171,7 +189,7 @@ def test_the_order(client, admin, riya, sw):
 
 
 def test_a_gift_needs_two_people_and_is_never_income(client, admin, riya, sw):
-    on(client, admin); a = business(client, admin, riya); pid = post(client, riya); sw("adsGift"); before = {k: v for k, v in money().items()}; me = client.get("/me", headers=riya).json(); h = (me.get("user") or me)["handle"]
+    on(client, admin); a = business(client, admin, riya); pid = post(client, riya); sw("adsGift"); before = money(); h = handle(client, riya)
     r = client.post("/admin/ads/gift", headers=admin, json={"to": h, "days": 14, "viewsADay": 0, "places": ["feed", "explore"], "note": "Thank you for the festival stall", "reason": "helped us at the festival"}); assert r.status_code == 202, r.text
     assert client.get("/ads/allowed", headers=riya).json()["gifts"] == []
     from app import makerchecker as MC
@@ -233,3 +251,51 @@ def test_an_easy_ad_can_be_free(client, admin, riya, sw, monkeypatch):
     img = upload(client, riya); easy(400, photo=f"/media/{img}.png"); y = easy(photo=f"/media/{img}.png", url="https://chai.example"); sw("adsMoreButtons"); z = easy(photo=f"/media/{img}.png")
     kind = lambda i: [(k["format"], k["cta"]) for k in client.get(f"/business/campaigns/{i}/creatives", headers=riya).json()["creatives"]]; assert kind(y["campaign"]["id"]) == [("image", "Learn more")] and kind(z["campaign"]["id"]) == [("image", "View profile")]
     r = do(client, riya, c["id"], "submit"); assert r.status_code == 200 and r.json()["status"] == "pending", r.text; k = yes(client, admin, c["id"]); assert abs((k["endAt"] - k["startAt"]) - 3 * DAY) < 60_000 and money() == before
+
+
+def test_no_step_of_a_free_ad_is_on_a_money_page(client, admin, riya, sw):
+    """Strict (owner's text §2 and §17, check 19): made, sent, shown, tapped, run once more, given back, stopped, or a gift: the books, the bills, the wallet and the income pages say the same as before."""
+    on(client, admin); a = business(client, admin, riya); fund(client, riya, 200000); sw("adsFree", "adsGift"); rules(client, admin, perMonth=0, running=3, renewals=2); viewer = login(client, "u4@demo.vibeloop.app")
+    rows, said = money(), pages(client, admin, riya); say = lambda i, what, **b: client.post(f"/admin/campaigns/{i}/{what}", json=b, headers=admin)      # noqa: E731
+    same = lambda step: (money() == rows and pages(client, admin, riya) == said) or pytest.fail(step)      # noqa: E731
+    c = make(client, riya, post(client, riya))["id"]; assert do(client, riya, c, "submit").status_code == 200; yes(client, admin, c); ad = slot(client, viewer).json()["ad"]
+    for kind in ("impression", "click"): assert client.post(f"/ads/campaigns/{c}/event", headers=viewer, json={"type": kind, "token": ad["token"]}).json()["counted"]
+    same("shown and tapped"); r = say(c, "refund", amount=10000, reason="asked for it", idempotencyKey="free-refund-1"); assert r.status_code == 400 and "exceeds what was spent" in r.json()["detail"]; same("a refund asked for")
+    change(c, start_at=M.now_ms() - 2 * DAY, end_at=M.now_ms() - 1); slot(client, viewer); assert do(client, riya, c, "renew").status_code == 200; yes(client, admin, c); same("run once more")
+    assert do(client, riya, c, "cancel").json()["status"] == "cancelled"; same("stopped")
+    from app import makerchecker as MC
+    r = client.post("/admin/ads/gift", headers=admin, json={"to": handle(client, riya), "days": 3, "viewsADay": 5, "reason": "helped us at the festival"}); assert r.status_code == 202, r.text
+    with SessionLocal() as db: q = db.get(MC.ApprovalRequest, r.json()["request"]["id"]); F._given(db, q.payload, db.scalar(select(M.User).where(M.User.id != q.requested_by, M.User.id != a["ownerId"])))
+    g = client.get("/ads/allowed", headers=riya).json()["gifts"][0]; k = make(client, riya, post(client, riya), giftId=g["id"])["id"]; assert do(client, riya, k, "submit").status_code == 200; yes(client, admin, k); assert seen(client, viewer) == k; same("a gift")
+    assert say(k, "review", action="pause", note="not this one").status_code == 200 and seen(client, viewer) is None; same("a gift we stopped")
+
+
+def test_a_paid_plan_alone_never_makes_an_ad_free(client, admin, riya, sw):
+    on(client, admin); business(client, admin, riya); pid = post(client, riya)
+    with SessionLocal() as db: db.add(M.Subscription(user_id="usr_riya", plan_id="pro_free", status="active", renews_at=M.now_ms() + 30 * DAY, order_id="t_free")); db.commit()
+    assert client.get("/ads/allowed", headers=riya).json()["free"]["ok"] is False and make(client, riya, pid, want=403)
+    sw("adsFree", "adsByAccount"); p = client.put("/admin/ads/who", headers=admin, json={"kinds": {"free_plan": {"free": "yes"}, "person": {"paid": "yes"}}, **WHY, "version": 0}); assert p.status_code == 200
+    a = client.get("/ads/allowed", headers=riya).json(); assert "paid_plan" in a["kinds"] and "free_plan" not in a["kinds"] and a["free"]["ok"] is False and a["free"]["open"] is False; make(client, riya, pid, want=403)
+    c = campaign(client, riya, pid); assert do(client, riya, c["id"], "submit").status_code == 402      # and a paid one needs money, plan or not
+    assert client.put("/admin/ads/who", headers=admin, json={"kinds": {"paid_plan": {"free": "yes"}}, **WHY, "version": 1}).status_code == 200 and client.get("/ads/allowed", headers=riya).json()["free"]["ok"] is True      # only when staff say so
+
+
+def test_the_limits_hold_at_the_same_moment(client, admin, riya, sw):
+    on(client, admin); a = business(client, admin, riya); sw("adsFree", "adsGift"); rules(client, admin, perMonth=1, running=5, renewals=1); pid = post(client, riya)
+    ids = [make(client, riya, pid)["id"] for _ in range(4)]; got = together(4, lambda i: do(client, riya, ids[i], "submit").status_code); assert sorted(got) == [200, 409, 409, 409], got      # one a month
+    rules(client, admin, perMonth=0, running=2); rest = [x for x in ids if x not in _sent(ids)]; got = together(3, lambda i: do(client, riya, rest[i], "submit").status_code); assert sorted(got) == [200, 409, 409], got      # two at a time
+    one = _sent(ids)[0]; yes(client, admin, one); change(one, start_at=M.now_ms() - 2 * DAY, end_at=M.now_ms() - 1); got = together(3, lambda i: do(client, riya, one, "renew").status_code); assert sorted(got) == [200, 409, 409], got      # once more, once
+    from app.kvutil import kv_put
+    with SessionLocal() as db: kv_put(db, F.GNS, f"{a['id']}:g1", {"days": 3, "viewsADay": 0, "places": ["feed"], "until": M.now_ms() + DAY, "note": "", "at": M.now_ms(), "campaignId": None}); db.commit()
+    two = [make(client, riya, pid, giftId="g1")["id"] for _ in range(3)]; got = together(3, lambda i: do(client, riya, two[i], "submit").status_code); assert sorted(got) == [200, 409, 409], got      # one gift, one ad
+
+def _sent(ids):
+    with SessionLocal() as db: return list(db.scalars(select(A.Campaign.id).where(A.Campaign.id.in_(ids), A.Campaign.status != "draft")))
+
+
+def test_no_limit_is_said_only_where_staff_set_none(client, admin, riya, sw):
+    on(client, admin); business(client, admin, riya); sw("adsFree"); f = lambda: client.get("/ads/allowed", headers=riya).json()["free"]      # noqa: E731
+    assert f()["leftThisMonth"] == 1 and f()["viewsADay"] == 500 and f()["days"] == 7      # as delivered: every limit is a number
+    rules(client, admin, perMonth=0, viewsADay=0); assert f()["leftThisMonth"] is None and f()["viewsADay"] is None and f()["days"] == 7
+    rules(client, admin, perMonth=3, viewsADay=9); assert f()["leftThisMonth"] == 3 and f()["viewsADay"] == 9; c = make(client, riya, post(client, riya)); do(client, riya, c["id"], "submit"); x = next(k for k in client.get("/business/campaigns", headers=riya).json() if k["id"] == c["id"])
+    assert x["free"]["viewsADay"] == 9 and "nlimited" not in str(client.get("/ads/allowed", headers=riya).json()) + str(x)

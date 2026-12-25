@@ -9,6 +9,7 @@ from app import models as M, models_ads as A
 from app.routes_money import mark_paid
 from tests.conftest import login
 from tests.test_adworks import BIZ, DAY, business, campaign, fake_provider, fund, on, post  # noqa: F401  (fixture reused)
+from tests.test_shop_ads import sw  # noqa: F401  (fixture reused)
 pytestmark = pytest.mark.usefixtures("dated")
 
 APP = "https://play.google.com/store/apps/details?id=app.vibeloop.mobile"
@@ -102,14 +103,38 @@ def test_staff_close_a_place_and_an_advertiser(client, admin, riya):
     assert cp2.status_code >= 400 or c.post(f"/business/campaigns/{cp2.json()['id']}/submit", headers=riya).status_code == 403
 
 
+LINE = {"no plan": "free_plan", "paid plan": "paid_plan", "verified creator": "verified", "professional": "creator", "organisation": "business"}      # its line in "Who may make which ad"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_kind_of_account_walks_a_free_ad(client, admin, riya, sw, kind):
+    """1, 19 and 22: free ads as staff open them for this kind of account, with its own link and button; nothing is taken anywhere; closed for this kind again: no next one."""
+    from tests.test_ads_free import do, make, money, yes
+    c, (url, cta) = client, KINDS[kind]; on(c, admin, maxPerUserDay=20, maxPerSession=20); become(kind); business(c, admin, riya); sw("adsFree", "adsByAccount"); before = money(); viewer = login(c, "u4@demo.vibeloop.app")
+    who = lambda v, says: c.put("/admin/ads/who", headers=admin, json={"kinds": {LINE[kind]: {"free": says}}, "reason": "the walk", "version": v})      # noqa: E731
+    pid = post(c, riya); assert "kind of account" in make(c, riya, pid, want=403)["detail"]      # nobody opened it yet
+    assert who(0, "yes").status_code == 200; a = c.get("/ads/allowed", headers=riya).json(); assert LINE[kind] in a["kinds"] and a["free"]["ok"] is True and a["free"]["leftThisMonth"] == 1, a
+    cid = make(c, riya, pid)["id"]; r = c.post(f"/business/campaigns/{cid}/creatives", json={"format": "text", "title": "Masala chai", "body": "Fresh chai, made the way you like it.", "cta": cta, "url": url}, headers=riya); assert r.status_code == 200, r.text
+    crid = r.json()["id"]; assert do(c, riya, cid, "submit").json()["status"] == "pending" and c.post(f"/business/creatives/{crid}/submit", headers=riya).status_code == 200      # no wallet, no price, no order
+    assert c.post(f"/admin/ads/creatives/{crid}/review", json={"action": "approve"}, headers=admin).status_code == 200; yes(c, admin, cid)
+    ad = c.get("/ads/slot?place=feed", headers=viewer).json()["ad"]; assert ad and ad["campaignId"] == cid and ad["label"] == "Sponsored" and (ad["creative"]["url"], ad["creative"]["cta"]) == (url, cta), ad
+    for t in ("impression", "click"): e = c.post(f"/ads/campaigns/{cid}/event", json={"type": t, "session": "w", "token": ad["token"]}, headers=viewer).json(); assert e["counted"] is True and e["cost"] == 0, e
+    rep = c.get(f"/business/campaigns/{cid}/report", headers=riya).json(); assert (rep["impressions"], rep["clicks"], rep["spent"], rep["label"]) == (1, 1, 0, "Free ad")
+    assert who(1, "no").status_code == 200 and c.get("/ads/allowed", headers=riya).json()["free"]["ok"] is False and make(c, riya, pid, want=403)
+    assert money() == before
+
+
 HERE = "test_ads_walk26.py::"; WALK, CLOSE = HERE + "test_every_kind_of_account_walks_a_paid_ad", HERE + "test_staff_close_a_place_and_an_advertiser"
+FREE, STRICT = HERE + "test_every_kind_of_account_walks_a_free_ad", "test_ads_free.py::"
 PROVEN = {
+    1: FREE, 22: (FREE, STRICT + "test_who_may", STRICT + "test_a_paid_plan_alone_never_makes_an_ad_free"),
+    8: STRICT + "test_a_gift_needs_two_people_and_is_never_income", 19: (FREE, STRICT + "test_no_step_of_a_free_ad_is_on_a_money_page", STRICT + "test_the_limits_hold_at_the_same_moment"),
     2: WALK, 3: WALK, 4: WALK, 6: WALK, 9: WALK, 10: WALK, 11: WALK, 12: WALK, 13: WALK, 14: WALK, 15: WALK, 16: WALK, 17: WALK, 18: WALK, 20: WALK, 23: WALK, 21: CLOSE,
     5: "test_brand_campaigns.py::test_many_people_apply_at_the_same_moment_and_one_person_once",      # a brand's campaign with creators
     7: "test_advertiser_types.py::test_house_ads_are_labelled",      # an ad made by staff
     24: ("test_next_ads.py::test_website_slots", "../../mobile/test/adSizes.test.ts", "../../web/test/adPictures.test.ts"),      # website, phone, desktop
 }
-WAITS = {1: "adsFree", 8: "adsGift", 19: "adsFree", 22: "adsByAccount"}      # .coord/ADS_GAPS_26DEC.md G1, G8, G2
+WAITS: dict[int, str] = {}      # a check whose part isn't built yet: {number: its switch}
 
 
 def test_every_check_is_walked_or_waits_for_a_part_that_is_not_built():
