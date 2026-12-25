@@ -3,6 +3,7 @@ import CountedViewsCard from './pages/CountedViewsCard';
 import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
+import { ReportFiles } from './pages/ReportFiles';      // vl5: the open page's reports as CSV, Excel or PDF, OFF
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { activeCount, addSaved, readSaved, writeSaved, type Saved as SavedF } from './savedFilters';
 import { AskWindow, ask, sure, tell } from './Ask';
@@ -3541,7 +3542,7 @@ function Console() {
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title="How to use this page" aria-label={`Help for ${title}`}>Help</a> : null}</h1></div>
           <div className="row topactions"><form className="search topsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(tq.trim()); }}><Icon name="search" size={16} /><input value={tq} onChange={e => setTq(e.target.value)} placeholder="Search settings, pages, people, ads" aria-label="Search settings, pages, people and ads" /></form>
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `${health.data.environment === 'live' ? 'Live server' : 'Test server'} · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
-            <LookPicker />
+            <ReportFiles /><LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>

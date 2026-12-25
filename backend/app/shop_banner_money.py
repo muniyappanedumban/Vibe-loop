@@ -73,7 +73,7 @@ def on_paid(db: Session, o: M.Order) -> None:
     """From the verified payment path only (shop_pay.on_paid)."""
     try: from .shop_banners import paid
     except ImportError: paid = None
-    if not paid: SP.start_refund(db, o.id, o.amount, "Banners can't be booked now"); return
+    if not paid or not db.get(S.ShopBanner, o.ref_id): SP.start_refund(db, o.id, o.amount, "Banners can't be booked now"); return      # no banner: never a failing webhook
     paid(db, o.ref_id, o.id)
 
 def _refund(db: Session, b: S.ShopBanner, n: int, why: str) -> None:

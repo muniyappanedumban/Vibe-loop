@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { usePeriod } from '../period';
 import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
-import { api, useApi, downloadCsv } from '../api';
+import { api, useApi, downloadCsv, useShows } from '../api';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
@@ -100,7 +100,7 @@ function Statement() {
   const { Card, Kpi } = KIT;
   const [cid, setCid] = useState(''); const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [s, setS] = useState<Stmt | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`;
+  const path = `/admin/books/statements/${encodeURIComponent(cid.trim())}?month=${month}`; useShows(s ? path : null);
   const load = async () => {
     if (!cid.trim()) return setErr('Enter a creator id (from Owed to creators or People)');
     setBusy(true); setErr(null);
@@ -130,7 +130,7 @@ function Settlement() {
   const [{ from, to }, setP] = usePeriod({ from: first.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) }); const setFrom = (v: string) => setP({ from: v }), setTo = (v: string) => setP({ to: v });
   const [provider, setProvider] = useState(''); const [s, setS] = useState<Settle | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const fromMs = Date.parse(from + 'T00:00:00Z'), toMs = Date.parse(to + 'T00:00:00Z') + 86_400_000;
-  const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`;
+  const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`; useShows(s ? path : null);
   const load = async () => { setBusy(true); setErr(null); try { setS(await api<Settle>(path)); } catch (e: any) { setS(null); setErr(e?.message ?? 'Could not load'); } finally { setBusy(false); } };
   return <Card title="Settlement report (live paid orders)">
     <div className="row"><input aria-label="from date" type="date" value={from} onChange={e => setFrom(e.target.value)} /><input aria-label="to date" type="date" value={to} onChange={e => setTo(e.target.value)} />

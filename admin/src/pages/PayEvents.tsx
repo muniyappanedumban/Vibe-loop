@@ -1,7 +1,7 @@
 /* Finance: what each payment gateway last sent (backend pay_more.py; never the contents of a message), and money files for a time. Staff only. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, downloadCsv, useApi } from '../api';
+import { api, downloadCsv, useApi, useShows } from '../api';
 import { Off } from '../TurnOn';
 import { bankRows } from '../bankRows';
 import { rupees, todayIST } from '../financeHome';
@@ -34,6 +34,7 @@ export function PayEvents() {
 export function MoneyFiles() {
   const { Card } = KIT; const today = todayIST(); const [p, setP] = usePeriod({ from: today.slice(0, 8) + '01', to: today }); const [msg, setMsg] = useState('');
   const get = async (k: string, f: 'csv' | 'xlsx') => { const s = spanOf(p.from, p.to); setMsg(''); try { await downloadCsv(`/admin/money/files/${k}?from=${s.from}&to=${s.to}&format=${f}`, `${k}-${p.from}-to-${p.to}.${f}`); } catch (x) { setMsg((x as Error).message); } };
+  const span = spanOf(p.from, p.to); useShows(`/admin/money/files?from=${span.from}&to=${span.to}`);
   return <Card title="Money files"><p className="muted small">At most one year in a file. Each download is recorded. The trial balance is up to the last day you pick.</p>
     <div className="row"><label className="small">From <input type="date" max={p.to} value={p.from} onChange={x => x.target.value && setP({ from: x.target.value })} /></label><label className="small">To <input type="date" min={p.from} max={today} value={p.to} onChange={x => x.target.value && setP({ to: x.target.value })} /></label></div>
     {msg ? <p className="note" role="alert">{msg}</p> : null}

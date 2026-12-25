@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { refusal, SWITCHED_OFF } from './refusal';
 import { noteClosed, noteOpen } from './switchedOff';
 export { SWITCHED_OFF };
@@ -182,6 +182,13 @@ export async function loginMfa(ticket: string, code: string) {
   setSession(r.token, r.user, r.refreshToken);
 }
 
+/** Which admin addresses the open page shows right now, filters included: the header offers these reports as files (pages/ReportFiles.tsx). */
+const shown = new Map<string, number>(); const seers = new Set<() => void>(); let shownNow: string[] = [];
+const count = (path: string, by: 1 | -1) => { const n = (shown.get(path) ?? 0) + by; if (n > 0) shown.set(path, n); else shown.delete(path); shownNow = [...shown.keys()]; seers.forEach(f => f()); };
+export const useShownPaths = () => useSyncExternalStore(f => { seers.add(f); return () => { seers.delete(f); }; }, () => shownNow);
+/** For a page that asks with api() itself; useApi does it on its own. null: nothing is shown. */
+export function useShows(path: string | null) { useEffect(() => { if (!path?.startsWith('/admin/')) return; count(path, 1); return () => count(path, -1); }, [path]); }
+
 /** Fetch a GET endpoint; `reload` refetches. `path` null skips fetching. */
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
@@ -194,6 +201,7 @@ export function useApi<T>(path: string | null) {
     api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); } }, e => { if (live) { setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [path, n]);
+  useShows(data !== null && !error ? path : null);
   const reload = useCallback(() => setN(x => x + 1), []);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
   return { data, error, off, loading, reload };

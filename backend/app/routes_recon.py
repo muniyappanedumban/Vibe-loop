@@ -132,6 +132,10 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind in ("join_fee", "join_second", "edition_fee") and o.status == "refunded":
             from .join_fee import money_gone; money_gone(db, o)
+        if o.kind == "shop_banner" and o.status == "refunded":
+            from .shop_banners import banner_money_back; banner_money_back(db, o)      # the banner stops
+        if o.kind == "shop" and o.status == "refunded":
+            from .biz_tools import shop_money_back; shop_money_back(db, o)      # the chat's pay request says refunded
         if o.kind == "ticket" and o.status == "refunded":
             from .live_tickets import on_ticket_back; on_ticket_back(db, o)
         if o.kind == "brief" and o.status == "refunded":

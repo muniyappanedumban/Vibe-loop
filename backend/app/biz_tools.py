@@ -388,6 +388,7 @@ def pay(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not _on(db, u, "bizPay"): raise HTTPException(404, "Not available")
     gate(db, u, "money")
     if v["status"] == "paid": raise HTTPException(409, "Already paid")
+    if v["status"] == "refunded": raise HTTPException(409, "This money was given back. Ask the shop for a new request")
     biz = db.get(M.User, v["biz"])
     if not biz or biz.suspended or not is_business(db, biz.id): raise HTTPException(409, "This shop can't take payments now")
     from .v2common import blocked_between
@@ -395,6 +396,11 @@ def pay(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if blocked_between(db, u.id, biz.id) or gone_for(u, biz): raise HTTPException(404, "Payment request not found")      # a shop that is leaving takes no new payment
     def link(o): r.value = {**v, "orderId": o.id}
     return create_order(db, u, kind="shop", ref_id=rid, creator_id=biz.id, amount=v["amount"], currency="INR", provider=None, description=f"Order with {biz.name or biz.handle}"[:120], note=rid, on_created=link)
+
+def shop_money_back(db: Session, o: M.Order) -> None:
+    """routes_recon.finalize, after a full refund (vl5 26 Dec): the chat's pay request no longer says paid."""
+    r = db.get(M.KV, ("bizpay", o.ref_id), with_for_update=True, populate_existing=True)
+    if r and r.value.get("orderId") == o.id and r.value.get("status") == "paid": r.value = {**r.value, "status": "refunded", "refundedAt": M.now_ms()}; db.flush()
 
 def on_shop_paid(db: Session, o: M.Order) -> None:
     """From mark_paid, once per order: the request is paid and both are told in their chat."""

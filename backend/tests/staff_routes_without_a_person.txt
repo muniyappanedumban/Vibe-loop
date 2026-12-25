@@ -116,6 +116,7 @@
 /admin/earn/gifts/{gid}
 /admin/ent/prices/{pid}
 /admin/ent/templates/{t}
+/admin/export/reports/{name}
 /admin/features/history/{key}/rollback
 /admin/features/holds/{key}
 /admin/features/modes/{key}

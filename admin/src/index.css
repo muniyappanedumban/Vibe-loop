@@ -707,6 +707,11 @@ nav .navfold > button em { margin-left: 0; }
 .easykey { display: block; font-size: 11px; opacity: .65; }
 /* a stop that is ON reads ON at a glance: colour and word */
 .tgw:has(.tg.danger.on) em { color: var(--danger); }
+/* files of the reports on the open page (ReportFiles.tsx) */
+.repfiles { position: relative; }
+.repfiles-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(420px, 92vw); max-height: 60vh; overflow: auto; }
+.repfiles-list .row { padding: 4px 0; }
+@media (max-width: 760px) { .repfiles { position: static; } .repfiles-list { left: 4vw; right: 4vw; top: 100%; width: auto; } }      /* the whole width, under the header */
 .lookpick { padding: 6px 8px; border-radius: 99px; font-size: 13px; }
 
 /* Phone clean-up, 15 Dec (measured on all 181 pages at 320, 360 and 768): a cell with several things in it wraps instead of squeezing one letter per line,

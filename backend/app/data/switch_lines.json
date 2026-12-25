@@ -6212,5 +6212,6 @@
   "trustHistory": {"name": "Trust: decision history", "line": "My trust page lists every decision on a check with its day and reason, and a check that was not approved can be sent again"},
   "statusPage": {"name": "Status page on the web", "line": "The websites show how LoopVib is doing, part by part with staff notices, and point there when the service is busy"},
   "openInApp": {"name": "Shared links: open in the app", "line": "Shared posts and profiles on the web have an Open in the app button; without the app it goes to Google Play or stays on the page"},
-  "webLanguages": {"name": "Ads Manager website languages", "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."}
+  "webLanguages": {"name": "Ads Manager website languages", "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."},
+  "reportFiles": {"name": "Report files: CSV, Excel, PDF", "line": "Buttons on the admin's reports that save what the page shows as a CSV, Excel or PDF file. Each download is in the action log."}
 }
