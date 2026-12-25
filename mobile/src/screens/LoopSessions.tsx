@@ -1,4 +1,6 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { OnMap } from '../components/OnMap';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
@@ -53,6 +55,7 @@ export function AlertCard({ module, o, reload }: { module: string; o: { alerts?:
 }
 
 export function LoopSessions({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const module: string = route?.params?.module ?? 'skillSwap';
   const [o, setO] = useState<Options | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side | null>(route?.params?.side === 'hush' || route?.params?.side === 'glow' ? route.params.side : null); const [view, setView] = useState<'open' | 'mine'>('open');      // a link or a notice can open one side (an invitation opens Hush)
   const [items, setItems] = useState<Session[] | null>(null); const [next, setNext] = useState<string | null>(null); const [form, setForm] = useState(false);

@@ -1,6 +1,8 @@
 import { BookingMore, HelperMore, HelperOwnMore } from '../shop/MoreParts';
 // Home services: somebody who helps at home, cooks at your home, or shows you a place (server: backend/app/home_services.py; switches shop + shopHome + one for each kind, all OFF).
 // HomeServices: kinds and helpers near. HomeHelper: one helper, then time, address, price and Book. HomeBooking: one visit, for both sides. HomeSetup: the helper's own page. Money goes straight to the helper.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { TourSpot } from '../components/Tour';
 import { vsp } from '../theme/tokens';
 import { HelperRecord } from '../shop/NextShop';
@@ -63,6 +65,7 @@ function Person({ h, right }: { h: Helper; right?: React.ReactNode }) {
 
 /** Kinds of help, then who is near. */
 export function HomeServices({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const on = useOn(); const { toast, show, busy, run } = useRun(); const first = useLoad<Start>(() => call('GET', '/home/start'), [on]); const st = first.d;
   const [side, setSide] = useState<Side | null>(null); const [kind, setKind] = useState<string | null>(route?.params?.kind ?? null); const [pin, setPin] = useState(''); const [at, setAt] = useState<{ lat: number; lng: number } | null>(route?.params?.lat != null && route?.params?.lng != null ? { lat: +route.params.lat, lng: +route.params.lng } : null); const place: string = route?.params?.place ?? '';      // from the map or a trip: guides who show this place come first
   const [wish, setWish] = useState<'' | Sex>(''); const [lang, setLang] = useState(''); const [got, setGot] = useState<Helper[] | null>(null); const now = side ?? st?.kinds.find(k => k.id === kind)?.side ?? st?.sides[0] ?? null; const title = $t(K + 'title', 'Home services'); const n = useRef(0);

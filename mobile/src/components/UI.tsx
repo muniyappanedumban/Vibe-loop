@@ -12,6 +12,7 @@ import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
+import { markEdited, clearEdited } from '../lib/unsaved';
 import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
@@ -133,7 +134,7 @@ export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: 
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
-  const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
+  const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
     if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, () => { busy.current = 0; }); } } : undefined;
   const tap = once && kind !== 'ghost' ? () => { buzz(); once(); } : once;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
@@ -317,6 +318,7 @@ export function ToggleRow({ value, onChange, label }: { value: boolean; onChange
 }
 
 export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
+  const ek = useScreenKey(); if (p.onChangeText) { const own = p.onChangeText; p = { ...p, onChangeText: (v: string) => { markEdited(ek); own(v); } }; }   // 26 Dec: leave-without-saving guard (lib/unsaved)
   const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);      // keyboard: the box comes above it
   const lid = 'fld' + React.useId().replace(/[^a-zA-Z0-9]/g, '');     // A11Y-1: the visible label names its box (screen readers, getByLabel)
   const link = p.label ? { 'aria-labelledby': lid, accessibilityLabelledBy: lid } as any : null;

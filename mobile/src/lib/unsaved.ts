@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { confirm } from './dialog';
 import { catalogOn, itemId } from './catalog10k';
+import { useConfig } from './config';
 
 export function useUnsavedGuard(navigation: any, dirty: boolean) {
   const d = useRef(dirty); d.current = dirty;
@@ -13,4 +14,25 @@ export function useUnsavedGuard(navigation: any, dirty: boolean) {
   }), [navigation]);
   /** Call right before navigating away after a successful save. */
   return () => { d.current = false; };
+}
+
+// 26 Dec (owner OK six gaps): the same guard for any long form without its own dirty tracking. Typing in a Field marks
+// the screen edited; any main button press (Save, Send, Add) counts as done. Leaving with typed but unsent text asks first.
+// Needs its own switch unsavedMore (OFF) as well as the catalog switch above (M055.A09).
+const edited = new Set<string>();
+export const markEdited = (key?: string) => { if (key) edited.add(key); };
+export const clearEdited = (key?: string) => { if (key) edited.delete(key); };
+export const isEdited = (key?: string) => !!key && edited.has(key);
+export function useEditGuard(navigation: any, key?: string) {
+  useEffect(() => {
+    if (!key) return;
+    edited.delete(key);
+    const off = navigation.addListener('beforeRemove', (e: any) => {
+      if (!edited.has(key) || (useConfig.getState().cfg.features as any)?.unsavedMore !== true || !catalogOn(itemId(55, 9, 1), 'glow')) return;
+      e.preventDefault();
+      confirm({ title: 'Discard changes?', message: 'You have changes that aren\'t saved yet.', cancel: 'Keep editing', ok: 'Discard', destructive: true })
+        .then(yes => { if (yes) { edited.delete(key); navigation.dispatch(e.data.action); } });
+    });
+    return () => { off?.(); edited.delete(key); };
+  }, [navigation, key]);
 }

@@ -1,5 +1,7 @@
 // Bills of a business (bizBills, OFF; server: money_bills.py): quotations, invoices, receipts, refund notes and expense claims with the business's own name and numbers; and the bills others sent to me.
 // A bill that was sent never changes. LoopVib takes no money for it, and each GST rate is typed by the business.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -23,6 +25,7 @@ type List = { bills: Bill[]; open?: { amount: number; count: number }; look?: bo
 
 /** With id: the bills of that business. Without: those that businesses sent to me. */
 export function MoneyBills({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id ?? ''; const on = useSwitch('bizBills'); const { toast, show } = useToast(); const { busy, run } = useRun(show); const [state, setState] = useState<'' | 'draft' | 'open' | 'late' | 'paid'>(''); const [q, setQ] = useState(''); const [find, setFind] = useState(''); const month = today().slice(0, 7);
   const { d, load, state: wait } = useLoad<List | null>(() => (on && online() ? call<List>('GET', id ? `/me/money/${e(id)}/bills?state=${state}&q=${e(find)}` : '/me/money-bills') : Promise.resolve(null)), [on, id, state, find]); const title = id ? $t('app.bill.title', 'Bills and invoices') : $t('app.money.to_me', 'Bills sent to me');
   if (!on) return <Screen><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></Screen>;

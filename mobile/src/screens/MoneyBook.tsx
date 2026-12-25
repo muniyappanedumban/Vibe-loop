@@ -1,5 +1,7 @@
 // My money (moneyBook, OFF; server: money_book.py): one private book for a person; with moneyTogether also a book for a family or a business, shared only with people who said yes.
 // What came in, what went out, bills to pay, limits, reports as files. No money moves here and no amount is suggested.
+import { useEditGuard } from '../lib/unsaved';
+import { useScreenKey } from '../lib/usePulled';
 import { SavingsGoals } from '../ads/nextPhase';
 import { vsp } from '../theme/tokens';
 import React, { useState } from 'react';
@@ -88,6 +90,7 @@ function RowLine({ x, book, decide, after }: { x: MoneyRow; book: BookInfo; deci
 }
 
 export function MoneyBook({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id ?? 'me'; const on = useSwitch('moneyBook'); const { toast, show } = useToast(); const { busy, run } = useRun(show); const [span, setSpan] = useState<'day' | 'week' | 'month' | 'year'>('month'); const [at, setAt] = useState(today()); const [q, setQ] = useState(''); const [find, setFind] = useState(''); const [cat, setCat] = useState('');
   const [add, setAdd] = useState<'in' | 'out' | null>(null); const [files, setFiles] = useState(false); const [old, setOld] = useState<MoneyRow[]>([]); const [more, setMore] = useState(false); const query = `span=${span}&day=${at}${find ? `&q=${e(find)}` : ''}${cat ? `&category=${e(cat)}` : ''}`;
   const { d, load, state } = useLoad<BookPage | null>(() => (on && online() ? call<BookPage>('GET', `/me/money/${e(id)}?${query}`).then(r => { setOld([]); setMore(r.more); return r; }) : Promise.resolve(null)), [on, id, query]);
@@ -117,6 +120,7 @@ export function MoneyBook({ navigation, route }: any) {
 }
 
 export function MoneySetup({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id ?? 'me'; const { toast, show } = useToast(); const { busy, run } = useRun(show); const { d, load, state } = useLoad<BookPage>(() => call<BookPage>('GET', `/me/money/${e(id)}`), [id]); const stores = useLoad<{ id: string; name: string }[]>(() => call<{ items: { id: string; name: string; role: string }[] }>('GET', '/shop/mine').then(r => r.items.filter(s => s.role === 'owner')).catch(() => []), []);
   const [span, setSpan] = useState<Limit['span']>('month'); const [by, setBy] = useState<Limit['by']>('all'); const [of, setOf] = useState(''); const [amount, setAmount] = useState(''); const [word, setWord] = useState(''); const [way, setWay] = useState<'in' | 'out'>('out'); const [dep, setDep] = useState(''); const [close, setClose] = useState(''); const b = d?.book;
   const put = (body: object) => run(async () => { await call('PUT', `/me/money/${e(id)}`, body); await load(); }); const keep = (ls: Limit[]) => ls.map(({ id: i, span: s, by: y, of: o, amount: a }) => ({ id: i, span: s, by: y, of: o, amount: a }));
@@ -136,6 +140,7 @@ export function MoneySetup({ navigation, route }: any) {
 
 type Member = { id: string; name: string; handle: string; role: string; state: string; department: string; askOver: number | null };
 export function MoneyPeople({ navigation, route }: any) {
+  useEditGuard(navigation, useScreenKey());   // 26 Dec: ask before leaving typed, unsaved text
   const id: string = route?.params?.id; const { toast, show } = useToast(); const { busy, run } = useRun(show); const { d, load, state } = useLoad<{ members: Member[]; can: boolean }>(() => call('GET', `/me/money/${e(id)}/members`), [id]); const book = useLoad<BookPage>(() => call('GET', `/me/money/${e(id)}`), [id]);
   const [who, setWho] = useState(''); const [role, setRole] = useState<'manager' | 'adds' | 'sees'>('adds'); const [over, setOver] = useState(''); const [dep, setDep] = useState(''); const deps = book.d?.book.departments ?? []; const own = book.d?.book.role === 'owner';
   const save = (h: string) => run(async () => { const n = over.trim() ? (over.trim() === '0' ? 0 : toPaise(over)) : null; if (n === undefined) return show($t('app.money.need_amount', 'Type the amount'), 'err'); await call('PUT', `/me/money/${e(id)}/members/${e(h.trim().replace(/^@/, ''))}`, { role, department: dep, askOver: role === 'adds' ? n : null }); setWho(''); await load(); });

@@ -4,6 +4,7 @@ import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emo
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
+import { activeCount, addSaved, readSaved, writeSaved, type Saved as SavedF } from './savedFilters';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
@@ -841,6 +842,19 @@ function Dashboard() {
   }}</Gate>;
 }
 
+/** 26 Dec (owner OK six gaps): save the filters on a table under a name; how many are on; one tap to use or delete. Switch adminSavedFilters (OFF). */
+function SavedFilterBar({ table, f, apply }: { table: string; f: Record<string, string>; apply: (f: Record<string, string>) => void }) {
+  const sw = useFeatureSwitches(); const [list, setList] = useState<SavedF[]>(() => readSaved(table)); const [name, setName] = useState('');
+  if (!sw.on('adminSavedFilters')) return null;
+  const n = activeCount(f); const put = (l: SavedF[]) => { setList(l); writeSaved(table, l); };
+  return <div className="row mb" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+    <span className="small muted">{n ? `${n} filter${n === 1 ? '' : 's'} on` : 'No filters on'}</span>
+    {list.map(s => <span key={s.name} className="row" style={{ gap: 4 }}><button className="linkbtn" onClick={() => apply(s.f)}>{s.name}</button><button className="linkbtn" aria-label={`Delete saved filter ${s.name}`} onClick={() => put(list.filter(x => x.name !== s.name))}>x</button></span>)}
+    {n ? <><input aria-label="Name for these filters" placeholder="Name these filters" value={name} maxLength={40} onChange={e => setName(e.target.value)} style={{ width: 180 }} />
+      <button disabled={!name.trim()} onClick={() => { put(addSaved(list, name, f)); setName(''); }}>Save filters</button></> : null}
+  </div>;
+}
+
 function Users() {
   const [q, setQ] = useState('');
   const [f, setF] = useState<Record<string, string>>({}); const [from, setFrom] = useState(0); const geo = useApi<{ code: string; name: string }[]>('/geo/states');
@@ -860,6 +874,7 @@ function Users() {
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
       {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}</div>
+    <SavedFilterBar table="users" f={f} apply={v => { setF(v); setFrom(0); }} />
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
     <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
       <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />

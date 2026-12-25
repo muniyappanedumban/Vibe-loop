@@ -1,4 +1,5 @@
 import { DialogHost } from './src/components/Dialog';
+import { noteOpened, loadOpened } from './src/lib/recentOpened';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { useSkyline } from './src/theme/skylineHooks';
@@ -227,9 +228,10 @@ let webBack = false, webKey = '';
 if (Platform.OS === 'web' && typeof window !== 'undefined') window.addEventListener('popstate', () => { if (navRef.isReady() && navRef.canGoBack()) { webBack = true; navRef.goBack(); } });
 const webStep = () => { if (Platform.OS !== 'web' || typeof window === 'undefined') return; const k = JSON.stringify(navRef.getCurrentRoute()?.key ?? '');
   if (k === webKey) return; const first = !webKey; webKey = k; if (webBack) { webBack = false; return; } if (!first) window.history.pushState(window.history.state, ''); };
-const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { webStep(); const r = navRef.getCurrentRoute(); if ((useConfig.getState().cfg.features as any).recentOpened === true && useSession.getState().activeId && r?.name && !isTab(SOCIAL_TABS, tabAlias(r.name)) && !isTab(CHAT_TABS, tabAlias(r.name))) noteOpened(r.name, r.params as any); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) { const page = pageFor(r, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)); if (page) (navRef as any).navigate(page, params); else (navRef as any).navigate('ChatMain', { screen: r, params }); } else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
+{ let was: string | null | undefined = useSession.getState().activeId; loadOpened(was ?? ''); useSession.subscribe(s => { if (s.activeId !== was) { was = s.activeId; loadOpened(s.activeId ?? ''); } }); }   // 26 Dec: Recently opened, per account
 
 // V2 §0.2 tab keys (Today/Spaces/Me, Inbox/Rooms/Work/VaultTab/HushMe) appear only when the server sends them (features.navV2).
 /** vl9 13 Dec: under Skyline the bar follows the Skyline mode (dark and glass draw a dark ground), else the appearance. */

@@ -346,6 +346,7 @@ from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
 from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
 from . import routes_app_family; app.include_router(routes_app_family.router)  # Our apps section (NXA Ride…) + LoopVib update info
+from . import routes_staff_build; app.include_router(routes_staff_build.router)  # 26 Dec: staff-only build line
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 

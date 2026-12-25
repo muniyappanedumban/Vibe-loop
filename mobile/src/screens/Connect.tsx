@@ -1,4 +1,5 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
+import { getOpened, onOpened, clearOpened, nice } from '../lib/recentOpened';
 import { glowShown, hushShown } from '../lib/sides';
 import { PromoSlot } from '../components/PromoSlot';
 import { SpeakToSearch } from '../components/SpeakToSearch';
@@ -120,6 +121,7 @@ export function Search({ navigation, route }: any) {
       </Section> : null}
       {!k ? <View style={{ marginTop: 12 }}><PromoSlot placement="search" /></View> : null}
       {!k && glowShown() ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
+      {!k ? <RecentOpened navigation={navigation} /> : null}
       <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}>{oneOff ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{/* R72: useLeave('glow.r72_discover_search_recent_remove_swipe') (vl4-r72) when joined */}<Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /><Pressable onPress={() => { clearHist(h.q); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.remove_recent", "Remove {q} from recent searches").replace('{q}', h.q)} style={{ padding: vsp(4) }}><Icon name="close" size={14} color={C.inkSoft} /></Pressable></View> : <Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} />}</Rise>)}</View>
       </Section> : null}</Mo>
@@ -159,3 +161,13 @@ const s = liveSheet(() => StyleSheet.create({
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.violet, paddingHorizontal: vsp(16) },
   liveHero: { borderRadius: 28, padding: vsp(20), marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },
 }));
+
+/** 26 Dec (owner OK six gaps): the last places this person opened, on this phone only. Admin switch recentOpened (OFF). */
+function RecentOpened({ navigation }: any) {
+  const on = useSwitch('recentOpened'); const [rows, setRows] = useState(getOpened());
+  useEffect(() => onOpened(() => setRows([...getOpened()])), []);
+  if (!on || !rows.length) return null;
+  return <Section title={$t('app.screens.Connect.recent_opened', 'Recently opened')} action={$t('app.screens.Connect.clear', 'Clear')} onAction={clearOpened}>
+    <Card>{rows.slice(0, 6).map(r => <Row key={r.name + r.at} icon="clock" title={r.title} sub={nice(r.name) === r.title ? undefined : nice(r.name)} onPress={() => navigation.navigate(r.name, r.params)} />)}</Card>
+  </Section>;
+}

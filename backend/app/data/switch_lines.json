@@ -1637,6 +1637,30 @@
     "name": "Kitchen hygiene checks",
     "line": "Food stores send 6 kitchen photos twice a week, on fixed and random days. RAJI looks first; a person decides any step."
   },
+  "staffBuild": {
+    "name": "App version line for staff",
+    "line": "Owners and admins see the app version and whether they are on the test or live server at the bottom of Settings."
+  },
+  "homeArrange": {
+    "name": "Arrange Home",
+    "line": "Each person may put the Home sections in their own order and hide the ones they don't use."
+  },
+  "recentOpened": {
+    "name": "Recently opened",
+    "line": "Search shows the last places a person opened, kept on their phone only, with a Clear button."
+  },
+  "cartSaveLater": {
+    "name": "Cart: save for later",
+    "line": "People can move a cart item to a Saved for later list and back."
+  },
+  "adminSavedFilters": {
+    "name": "Admin saved filters",
+    "line": "Admins can save a set of table filters under a name and use it again."
+  },
+  "unsavedMore": {
+    "name": "Ask before leaving more forms",
+    "line": "Long forms like business details, shop, bills and meetings ask before a person leaves with typed text that isn't saved."
+  },
   "videosLayout": {
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."

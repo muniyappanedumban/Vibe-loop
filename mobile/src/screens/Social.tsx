@@ -1,4 +1,5 @@
 import { useVideoLook, useVideoFont } from '../lib/videoLook';
+import { arrange, useHomeLayout } from '../lib/homeArrange';
 import { TripCards, TripStoryCard } from './TripStory';
 import { bootMark } from '../lib/bootMarks';
 import { vfs, vsp, TAP44 } from '../theme/tokens';
@@ -511,7 +512,7 @@ export function Home({ navigation }: any) {
   const own = useOwn();   // LoopVib names and places (OFF): greeting, story tiles, catch me up, one large picture and two beside it
   const [feed, setFeed] = useState<(typeof FEEDS)[number]>('For You');
   // Audit-A G9 catch-up line (OFF by default): previous visit time for this account, read once per screen visit.
-  const acctId = useSession(x => x.activeId) ?? ''; const [since, setSince] = useState<number | null>(null); const [cuOff, setCuOff] = useState(true);
+  const acctId = useSession(x => x.activeId) ?? ''; const arrangeOn = useSwitch('homeArrange'); const homeLayout = useHomeLayout(acctId); const [since, setSince] = useState<number | null>(null); const [cuOff, setCuOff] = useState(true);
   useEffect(() => { if (!acctId) return; takeLastVisit(acctId).then(setSince); catchUpUserOff(acctId).then(setCuOff); }, [acctId]);
   const cuFeature = useConfig(c => (c.cfg.features as any).catchUp === true);
   const [moodPicked, setMood] = useState('Funny'); const moods = useMoods(), mood = moodFor(moods, moodPicked); const [interest, setInterest] = useState('Food');
@@ -599,6 +600,7 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (online() && !simple) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, [simple]);
   // The parts above the Drops. Today's look keeps its order; the eleven designs put some first and let the rest follow the first Drops, so nothing is missing.
   const home = isEleven(eleven) ? ELEVEN[eleven].home : null; const pal = { main: C.violet, ink: C.ink, line: C.line, surface: C.surface };
+  const arranged = arrange(arrangeOn ? homeLayout : null);   // 26 Dec: Arrange Home (homeArrange OFF = today's order)
   const bits: Record<HomePart, React.ReactNode> = {
     quick: <QuickTapBar navigation={navigation} />,
     hello: <View style={home?.box?.(pal)}><Text style={[s.hello, home?.hello, home && { fontFamily: home.hello.fontFamily ? headFont(eleven) : undefined }]} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
@@ -625,7 +627,7 @@ export function Home({ navigation }: any) {
   const rest = <><Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}><Lx s={$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glowplus · time capsules, thanks →")} /></Text></Pressable>
       <OurApps /></>;
   // Release 22: stories, tabs, then posts. The greeting, shortcuts, numbers, Stream settings and Daily Spark follow the second post, so nothing is missing.
-  const later = simple || isEleven(eleven) ? null : <View style={{ gap: S.sm, marginBottom: S.lg }}>{own ? null : bits.hello}{bits.quick}{bits.stats}{feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}{bits.spark}{rest}</View>;
+  const later = simple || isEleven(eleven) ? null : <View style={{ gap: S.sm, marginBottom: S.lg }}>{arranged.later.map(k => <React.Fragment key={k}>{k === 'hello' && own ? null : bits[k]}{k === 'stats' && feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}</React.Fragment>)}{arranged.later.includes('stats') || feed !== 'For You' ? null : <FeedDial onChanged={() => fetchTab(0)} />}{rest}</View>;
   /* owner fault 14 Dec: the bar is measured, so the Glow/Hush switch keeps its width at 320 and 360 (lib/topFit) */
   const searchBtn = skyHome ? 0 : 1; const need = msgBtn + searchBtn + menuN;
   const ours = !simpleShell && topFit(winW, 20, need + 1, 640).shown === need + 1;
@@ -650,7 +652,7 @@ export function Home({ navigation }: any) {
       {ownTop}<SideTiles navigation={navigation} />{simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} />{catchMe}<HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>
         : <><OutboxBanner onPress={() => navigation.navigate('Outbox')} />
-      <PromoSlot placement="home_banner" />{bits.blinks}{catchMe}{bits.tabs}</>}</Mo>}
+      <PromoSlot placement="home_banner" />{arranged.top.map(k => <React.Fragment key={k}>{k === 'tabs' ? catchMe : null}{bits[k]}</React.Fragment>)}</>}</Mo>}
       {simple ? null : <AddEmailCard navigation={navigation} />}
       {look.loops && !simple ? <LoopsFirst navigation={navigation} /> : null}
       <View style={{ height: S.lg }} />

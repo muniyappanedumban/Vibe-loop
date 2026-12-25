@@ -1,4 +1,5 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
+import { PARTS, PART_NAMES, move, toggle, saveHome, useHomeLayout } from '../lib/homeArrange';
 import { useSimple } from '../lib/simple';
 import { SkyTop } from '../lift/look';
 import { PromoSlot } from '../components/PromoSlot';
@@ -42,7 +43,7 @@ import { MyShortId } from '../components/ShortIdChip';
 import { LocationChoiceCard } from '../components/LocationConsentHost';
 import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
-import { online, useSession, call } from '../lib/api';
+import { online, useSession, call, APP_VERSION } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { openNotice } from '../components/ModuleSwitch';
@@ -169,6 +170,7 @@ function SeoCard() {
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       <VideosLookRow />
       <SeenSkipRow />
+      <ArrangeHomeRow />
       <VideosFontRow />
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
@@ -271,6 +273,7 @@ export function Settings({ route, navigation }: any) {
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={auditWords(a.action)} sub={/^[a-z]+-[0-9a-f]{8,}/.test(a.detail) ? ago(a.at) : `${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
+        {!sec ? <StaffBuild /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}
@@ -304,4 +307,32 @@ function VideosLookRow() {
   if (!on) return null;
   return <Row icon="play" title={$t('app.screens.System.videos_look', 'Videos look')} sub={LOOKS.find(l => l.key === now?.key)?.name ?? ''}
     right={<View style={{ flexDirection: 'row', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}<AskRajiBtn about={$t('app.screens.System.videos_look_raji', 'Which Videos look suits me?')} /></View>} />;
+}
+
+/** 26 Dec (owner OK six gaps): staff only. The server answers 404 to everyone else and while staffBuild is OFF, so nothing shows. */
+function StaffBuild() {
+  const [b, setB] = useState<{ server: string; environment: string } | null>(null);
+  useEffect(() => { let on = true; if (online()) call<any>('GET', '/me/build').then((r: any) => { if (on) setB(r); }).catch(() => {}); return () => { on = false; }; }, []);
+  if (!b) return null;
+  const where = b.environment === 'live' ? $t('app.screens.System.build_live', 'live server') : $t('app.screens.System.build_test', 'test server');
+  return <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]} selectable>{$t('app.screens.System.build_line', 'Staff only: app {app}, server {server}, {where}').replace('{app}', APP_VERSION).replace('{server}', String(b.server)).replace('{where}', where)}</Text>;
+}
+
+/** 26 Dec (owner OK six gaps): Arrange Home. Order and hide the Home parts; kept on this phone. Admin switch homeArrange (OFF). */
+function ArrangeHomeRow() {
+  const on = useSwitch('homeArrange'); const acct = useSession(x => x.activeId); const l = useHomeLayout(acct); const [open, setOpen] = useState(false);
+  if (!on) return null;
+  const order = l ? [...l.order.filter(p => PARTS.includes(p)), ...PARTS.filter(p => !l.order.includes(p))] : PARTS;
+  return <>
+    <Row icon="home" title={$t('app.screens.System.arrange_home', 'Arrange Home')} sub={$t('app.screens.System.arrange_home_sub', 'Put the Home parts in your order and hide the ones you don\'t use')} onPress={() => setOpen(o => !o)} />
+    {open ? <View style={{ gap: 6, marginBottom: 8 }}>
+      {order.map((p, i) => <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={[T.body, { flex: 1 }]}>{$t('app.home_part.' + p, PART_NAMES[p])}</Text>
+        <Btn small kind="ghost" title={$t('app.screens.System.up', 'Up')} disabled={i === 0} onPress={() => saveHome(move(l, p, -1))} />
+        <Btn small kind="ghost" title={$t('app.screens.System.down', 'Down')} disabled={i === order.length - 1} onPress={() => saveHome(move(l, p, 1))} />
+        {p === 'tabs' ? <View style={{ width: 50 }} /> : <Toggle value={!(l?.hidden ?? []).includes(p)} onChange={() => saveHome(toggle(l, p))} label={PART_NAMES[p]} />}
+      </View>)}
+      <Btn small kind="ghost" title={$t('app.screens.System.reset_default', 'Reset to default')} disabled={!l} onPress={() => saveHome(null)} />
+    </View> : null}
+  </>;
 }
