@@ -190,6 +190,8 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
     if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? plainNames(plainError(data.detail)) : typeof data.detail?.message === 'string' ? plainNames(data.detail.message) : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
+    // Paid to the company's own UPI ID (backend pay_direct): there is no payment page to open, so every way of buying ends on the one page with the QR and the UPI apps.
+    if (method === 'POST' && data?.payUrl === null && typeof data.orderId === 'string' && !path.startsWith('/me/')) { try { require('./payResult').openPaymentResult(data.orderId); } catch { /* not mounted yet */ } }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();

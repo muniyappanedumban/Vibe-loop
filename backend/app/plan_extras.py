@@ -129,7 +129,7 @@ def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Sess
     if b.offer and b.offer.endAt <= b.offer.startAt: raise HTTPException(422, "The offer must end after it starts")
     if b.tier and b.type != "business": raise HTTPException(422, "Only a business plan has a tier")
     if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
-        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=True)): return g
+        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=a.role != "owner")): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
 

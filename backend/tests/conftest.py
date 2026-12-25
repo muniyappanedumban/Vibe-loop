@@ -235,7 +235,9 @@ def plans_on(c, admin):
 
 
 def plan_approved(c, r):
-    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back."""
+    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back.
+    The owner's own change is saved at once (26 Dec 2026) while maker-checker is off: then there is nothing to approve."""
+    if r.status_code == 200: return r.json()
     from app import models as M
     from app.db import SessionLocal
     from tests.test_price_book import second

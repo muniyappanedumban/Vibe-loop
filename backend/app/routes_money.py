@@ -68,13 +68,14 @@ def inr(amount: int, currency: str = "INR") -> dict:
 
 def plan_json(db, p: M.Plan, country: str, u: M.User | None = None, mt: dict | None = None) -> dict:
     from .plan_extras import meta, area_price
-    from .routes_subs import plan_features
+    from .plan_slots import names
+    from .routes_subs import FEATURE_KEYS, plan_features
     from . import gst
     pr = price_for(db, p.prices or {}, country); mt = mt if mt is not None else meta(db, p.id)
     if u is not None: pr = area_price(db, u, p.id, pr, mt)
     g = gst.settings(db) if gst.on(db) else None
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
-            "autoRenew": False, "features": plan_features(db, p.id),
+            "autoRenew": False, "features": (fs := plan_features(db, p.id)), "included": names(fs), "locked": names(k for k in FEATURE_KEYS if k not in fs),
             "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
 
 def order_json(o: M.Order, staff: bool = False) -> dict:
@@ -609,7 +610,7 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
         if o and o["period"] != it.period and db.scalar(select(M.Order.id).where(M.Order.kind == "subscription", M.Order.ref_id == it.id).limit(1)):
             raise HTTPException(409, f"{it.name}: people have ordered this plan, so its length stays. Add a new plan instead")
     if (why := plan_price_changes(items, seen["plans"])):
-        if (g := MC.gate(db, a, "policy", "plans.set", {"items": [it.model_dump() for it in items], "seen": seen}, 0, "; ".join(why)[:300], always=True)): return g
+        if (g := MC.gate(db, a, "policy", "plans.set", {"items": [it.model_dump() for it in items], "seen": seen}, 0, "; ".join(why)[:300], always=a.role != "owner")): return g      # owner 26 Dec: the owner saves at once; everybody else, and the owner while maker-checker is on, needs a second person
     for it in items:
         p = db.get(M.Plan, it.id) if it.id else None
         if not p: p = M.Plan(id=it.id or M.nid("plan")); db.add(p)

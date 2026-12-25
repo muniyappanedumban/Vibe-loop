@@ -20,7 +20,7 @@ const OWNED = [/^src\/shop\//, /^src\/screens\/shop\//, /^src\/(screens\/Lift\.t
 const PAYS = /\bcheckout\((?!path: )|<PaySheet\b|\/pay-credits|payUrl\b|'\/(rji|money)\/subscribe'/;
 const ASKS = /usePayShown\(|payShownNow\(|useMoney\([^)]*'[a-z_]+'\)/;
 test('every place that can take money asks the helper first', () => {
-  const free = ['src/components/PaySheet.tsx', 'src/screens/JoinFee.tsx', 'src/lib/joinFee.ts', 'src/lib/adsPlan.ts'];      // the sheet itself; the joining fee follows GET /me/join; adsPlan only names the fields, its page AdsPlan.tsx asks
+  const free = ['src/lib/api.ts', 'src/components/PaySheet.tsx', 'src/screens/JoinFee.tsx', 'src/lib/joinFee.ts', 'src/lib/adsPlan.ts'];      // api.ts only opens the page of an order already made; the sheet itself; the joining fee follows GET /me/join; adsPlan only names the fields, its page AdsPlan.tsx asks
   const bad = walk('src').filter(f => !free.includes(f) && !OWNED.some(r => r.test(f)) && PAYS.test(readFileSync(f, 'utf8')) && !ASKS.test(readFileSync(f, 'utf8')));
   assert.deepEqual(bad, []);
 });

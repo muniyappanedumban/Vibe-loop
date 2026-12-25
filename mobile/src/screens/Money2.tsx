@@ -2,7 +2,7 @@ import { vfs, vsp } from '../theme/tokens';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
 import { FeeLine } from '../components/FeeLine';
-import { appOf, appsOf, type App } from '../lib/myPlan';
+import { appOf, appsOf, every, type App } from '../lib/myPlan';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
@@ -42,13 +42,14 @@ function Off({ what }: { what: string }) {   // R114 remark: the money switch's 
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
     const r = await call<any>('POST', path, body);
-    if (r.payUrl) { show(r.testMode ? $t('app.Money2.opening_test_checkout', 'Opening TEST checkout…') : $t('app.Money2.opening_secure_checkout', 'Opening secure checkout…')); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
+    if (r.payUrl) { show(r.testMode ? $t('app.Money2.opening_test_checkout', 'Opening TEST checkout…') : $t('app.Money2.opening_secure_checkout', 'Opening secure checkout…')); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
 /** Which ways to pay are switched on (Mission Control → payment methods, /app-config payments.methods). The hosted
  *  checkout shows exactly these; this line just tells people before they tap Buy. Older servers: nothing shown. */
-export function PayMethods() {
-  const m = useConfig(st => (st.cfg as any).payments?.methods);
+export function PayMethods({ kind }: { kind?: PayKind } = {}) {
+  const m = useConfig(st => (st.cfg as any).payments?.methods), own = useConfig(st => { const l = (st.cfg as any).pay?.own; return !!kind && Array.isArray(l) && l.includes(kind); });
+  if (own) return <Text style={[T.small, { marginBottom: 8 }]}>{$t('app.screens.Money2.pay_own_upi', 'Pay with any UPI app or by scanning a QR code.')}</Text>;
   if (!m) return null;
   const upi = m.upi?.enabled ? `UPI${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).length ? ` (${[m.upi.intent && 'app', m.upi.collect && 'UPI ID', m.upi.qr && 'QR'].filter(Boolean).join(' · ')})` : ''}` : null;
   const ways = [upi, m.card && 'cards', m.netbanking && 'netbanking', m.wallet && 'wallets'].filter(Boolean);
@@ -169,6 +170,18 @@ function SubHistory() {
 
 // R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
+/** What a plan opens and what stays locked, in the server's own words (plan_slots.py). Older servers send neither: nothing is shown. */
+function PlanHas({ p }: { p: { included?: string[]; locked?: string[] } }) {
+  const [open, setOpen] = useState(false); const has = p.included ?? [], not = p.locked ?? []; if (!has.length) return null;
+  const line = (x: string, ok: boolean) => <View key={x} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Icon name={ok ? 'check' : 'lock'} size={16} color={ok ? '#fff' : 'rgba(255,255,255,.7)'} /><Text style={{ flexShrink: 1, color: ok ? '#fff' : 'rgba(255,255,255,.8)', fontWeight: ok ? '700' : '400' }}>{x}</Text></View>;
+  return <View style={{ marginTop: 8 }}>
+    <Text style={{ color: '#fff', fontWeight: '700' }}>{not.length ? $t('app.screens.Money2.plan_has', 'In this plan') : $t('app.screens.Money2.plan_all', 'Everything is in this plan')}</Text>
+    {has.map(x => line(x, true))}
+    {not.length ? <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: '#fff', textDecorationLine: 'underline' }}>{open ? $t('app.screens.Money2.plan_less', 'Hide what is not in it') : $t('app.screens.Money2.plan_not', 'See what is not in it')}</Text></Pressable> : null}
+    {open ? not.map(x => line(x, false)) : null}
+  </View>;
+}
+
 export function BackstagePass({ navigation, route }: any) {
   const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const forBiz = route?.params?.type === 'business';
@@ -185,19 +198,20 @@ export function BackstagePass({ navigation, route }: any) {
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
+      <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : $t('app.screens.Extras.plans', 'Plans')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t('app.screens.Extras.plans_sub', 'See every plan, what it opens and its price')} />
       <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.money }}><Row icon="check" tint={C.money} title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
-      {plans.length ? <><PayLabel /><PayMethods /></> : null /* nothing to buy: no word about paying */}
+      {plans.length ? <><PayLabel /><PayMethods kind="subscription" /></> : null /* nothing to buy: no word about paying */}
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ListLoading style={{ marginVertical: 24 }} /> : null}
       {pick ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{apps.map(a => <Chip key={a} label={names[a]} active={a === pick} onPress={() => setApp(a)} />)}</View> : null}
       {shown.map(p => (
         <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{p.name}</Text>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(32), marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: vfs(14) }}> / {p.period}</Text></Text>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(32), marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: vfs(14) }}> {every(p.period)}</Text></Text>
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: vfs(13) }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} />
+          <PlanHas p={p as any} />
+          {me?.subscription?.planId === p.id && me.subscription.renewsAt ? <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{$t('app.screens.Money2.yours_until', 'This is your plan, until {day}.').replace('{day}', date(me.subscription.renewsAt))}</Text> : <PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} />}
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}

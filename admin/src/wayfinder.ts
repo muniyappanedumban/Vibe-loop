@@ -10,7 +10,7 @@ export type Task = { id: string; title: string; why: string; words: string; dail
 export const WORDS: Record<string, string> = {
   users: 'ban block suspend member profile account find person', otp: 'login cannot sign in not coming received code sms password', kyc: 'bank pan verify creator documents',
   payouts: 'withdraw withdrawal cashout pay creator money', refunds: 'refund money back return cancel payment', txmon: 'transaction order failed payment razorpay paid',
-  recon: 'reconcile settlement mismatch', paymethods: 'razorpay upi gateway', plugs: 'razorpay msg91 api key provider gateway integration', taxdesk: 'gst invoice tax bill',
+  recon: 'reconcile settlement mismatch', burnrate: 'burn rate runway months left loss spend bank balance', myupi: 'own upi id qr code vpa gpay phonepe paytm bhim utr set my company payment', paymethods: 'razorpay gateway', plugs: 'razorpay msg91 api key provider gateway integration', taxdesk: 'gst invoice tax bill',
   moderation: 'reported post complaint abuse remove delete', childsafety: 'csam minor child', copyright: 'dmca takedown stolen', appeals: 'unban wrong ban',
   flags: 'kill switch stop maintenance down', switches: 'flicks stories feature toggle enable disable turn on off', roles: 'staff access permission employee admin',
   push: 'notification alert', announcements: 'banner message everyone', audit: 'who changed log activity', health: 'server slow down uptime', incidents: 'outage',

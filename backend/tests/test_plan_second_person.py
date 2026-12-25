@@ -1,4 +1,4 @@
-"""Changing what a plan costs always needs a second person, the owner included; what people already pay doesn't change."""
+"""Changing what a plan costs needs a second person, except for the owner (owner, 26 Dec 2026), who still needs one while maker-checker is on; what people already pay doesn't change."""
 import threading
 import pytest
 from app import models as M, makerchecker as MC
@@ -16,12 +16,15 @@ def order(**kw):
     with SessionLocal() as db:
         o = M.Order(**{"user_id": "usr_riya", "kind": "subscription", "ref_id": P, "amount": 9900, "currency": "INR", "fee": 0, "provider": "razorpay", "status": "paid", "paid_at": M.now_ms(), **kw}); db.add(o); db.commit(); return o.id
 
+@pytest.fixture(autouse=True)
+def two_people(client, admin, request):
+    """The owner asks for two people here; without it the owner saves plans at once (last test)."""
+    if "alone" not in request.node.name: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
+
 CHANGES = [{"prices": {"IN": 1}}, {"prices": {}}, {"period": "year"}, {"active": True}, {"trialDays": 7}]
 
 @pytest.mark.parametrize("ch", CHANGES)
-@pytest.mark.parametrize("mc", [False, True])
-def test_owner_alone_changes_nothing(client, admin, ch, mc):
-    if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
+def test_with_two_people_asked_for_the_owner_changes_nothing(client, admin, ch):
     before = plans(client, admin); r = put(client, admin, **ch)
     assert r.status_code == 202 and plans(client, admin) == before
     assert decide(client, r, admin).status_code == 403
@@ -107,3 +110,9 @@ def test_it_is_in_the_audit_with_both_names(client, admin):
     r = put(client, admin, prices={"IN": 100}); plan_approved(client, r); i = r.json()["request"]["id"]
     with SessionLocal() as db: rows = {x.action: (x.actor, x.detail) for x in db.query(M.Audit) if i in (x.detail or "")}
     assert {"approval.request", "approval.executed"} <= set(rows) and rows["approval.request"][0] != rows["approval.executed"][0] and P in rows["approval.request"][1]
+
+@pytest.mark.parametrize("ch", CHANGES)
+def test_the_owner_alone_saves_at_once_other_staff_wait(client, admin, ch):
+    h = as_role(client, "finance_admin"); before = plans(client, admin); r = put(client, h, **ch)
+    assert r.status_code == 202 and plans(client, admin) == before, r.text
+    assert put(client, admin, **ch).status_code == 200 and {k: live(client, admin)[k] for k in ch} == ch

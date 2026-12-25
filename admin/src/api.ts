@@ -72,9 +72,18 @@ const refreshOnce = singleFlight(async (): Promise<string | null | typeof OFFLIN
  *  (POST /me/step-up); the request is then retried once with X-Step-Up. Cancelling keeps the session signed in. */
 export type StepUpNeed = { scope: string; methods: string[]; message?: string };
 let stepUpHandler: ((n: StepUpNeed) => Promise<string | null>) | null = null;
+/** The last proof per kind, in memory only and only for the same sign-in: people are not asked again while the server still takes it. The server decides; a refused one is thrown away and asked anew. */
+let proof: Record<string, { by: string | null; token: string }> = {};
+let asking: Record<string, Promise<string | null> | undefined> = {};      // two requests at once: one question
+async function prove(need: StepUpNeed, tok: string | null, used?: string): Promise<{ t: string | null; asked: boolean }> {
+  const p = proof[need.scope]; if (p && p.by === tok && p.token !== used) return { t: p.token, asked: false };
+  delete proof[need.scope];
+  const q = asking[need.scope] ??= (stepUpHandler ? stepUpHandler(need) : Promise.resolve(null)).finally(() => { asking = { ...asking, [need.scope]: undefined }; });
+  const t = await q; if (t && getToken() === tok) proof = { ...proof, [need.scope]: { by: tok, token: t } }; return { t, asked: true };
+}
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false, fresh = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -95,10 +104,10 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const d = (data as { detail?: unknown } | null)?.detail;
     const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
     if (need) {
-      if (!stepUp && stepUpHandler) {
-        const t = await stepUpHandler(need);
+      if (stepUpHandler && !fresh) {      // fresh: this try already carried a proof given just now
+        const { t, asked } = await prove(need, tok, stepUp);
         if (getToken() !== tok) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
-        if (t) return api<T>(path, opts, t);
+        if (t) return api<T>(path, opts, t, retried, asked);
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
@@ -218,7 +227,7 @@ export async function postDownload(path: string, body: unknown, filename: string
   const res = await fetch(API_URL + path, { method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store' });
   if (!res.ok) {
     const j = await res.json().catch(() => ({})); const d = j?.detail;
-    if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const t = await stepUpHandler(d); if (t) return postDownload(path, body, filename, t); }
+    if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const { t } = await prove(d, getToken()); if (t) return postDownload(path, body, filename, t); }
     throw new ApiError(refusal(d, res.status), res.status);
   }
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);

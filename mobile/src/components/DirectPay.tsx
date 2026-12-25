@@ -1,7 +1,7 @@
 // Pay to the company's UPI ID (owner 21 Dec; backend pay_direct.py, payDirectUpi OFF): open the person's own UPI app or show the QR,
 // then type the 12-digit UTR the UPI app shows. Our team checks it against the bank; nothing here says "paid".
 // Also: cancel a payment that isn't paid, and tell us about a problem with a UPI payment (company or store).
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Btn, Card } from './UI';
@@ -9,11 +9,13 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
 
-export type Direct = { intent?: string; upiId?: string; amount?: number; utr?: string | null };
+export type Direct = { intent?: string; upiId?: string; payee?: string; accounts?: { id: string; upiId: string; name: string }[]; amount?: number; utr?: string | null };
 type Show = (m: string, k?: 'ok' | 'err') => void;
 const K = 'app.directPay.';
 
-export function DirectPay({ orderId, d, onDone, show }: { orderId: string; d: Direct; onDone: () => void; show: Show }) {
+export function DirectPay({ orderId, d: given, onDone, show }: { orderId: string; d: Direct; onDone: () => void; show: Show }) {
+  const [other, setOther] = useState<Direct | null>(null); const d: Direct = other && !given.utr ? { ...given, ...other } : given;      // another UPI ID of ours, chosen here; the server keeps the choice
+  const pick = (id: string) => { setBusy(true); call<Direct>('POST', `/me/orders/${encodeURIComponent(orderId)}/upi-account`, { id }).then(setOther, e => show(e?.message ?? 'Something went wrong', 'err')).finally(() => setBusy(false)); };
   const [utr, setUtr] = useState(''); const [busy, setBusy] = useState(false);
   const send = async () => {
     if (!/^\d{12}$/.test(utr)) return show($t(K + 'twelve', 'A UTR is 12 digits'), 'err');
@@ -24,6 +26,8 @@ export function DirectPay({ orderId, d, onDone, show }: { orderId: string; d: Di
   if (!d.intent) return null;
   return <Card>
     <Text style={[T.body, { fontWeight: '700' }]}>{$t(K + 'title', 'Pay with your UPI app')}</Text>
+    {d.amount ? <Text style={T.h1}>₹{(d.amount / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</Text> : null}
+    {(d.accounts?.length ?? 0) > 1 ? <View accessibilityRole="radiogroup" style={{ marginVertical: S.sm }}><Text style={T.small}>{$t(K + 'choose', 'Pay to')}</Text>{d.accounts!.map(a => <Btn key={a.id} small kind={a.upiId === d.upiId ? 'ink' : 'ghost'} disabled={busy} title={a.name && a.name !== a.upiId ? `${a.name} · ${a.upiId}` : a.upiId} onPress={() => { if (a.upiId !== d.upiId) pick(a.id); }} style={{ marginTop: S.xs }} />)}</View> : null}
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'to', 'To {id}. Your UPI app asks for your PIN; we never do.').replace('{id}', d.upiId ?? '')}</Text>
     <Btn title={$t(K + 'open', 'Open my UPI app')} disabled={busy} onPress={() => { void Linking.openURL(d.intent!).catch(() => show($t(K + 'noapp', 'No UPI app opened. Scan the code with another phone'), 'err')); }} />
     <View style={{ alignItems: 'center', marginVertical: S.md }} accessible accessibilityLabel={$t(K + 'qr', 'UPI code to scan with another phone')}><QRCode value={d.intent} size={168} /></View>
@@ -32,6 +36,13 @@ export function DirectPay({ orderId, d, onDone, show }: { orderId: string; d: Di
       accessibilityLabel={$t(K + 'utr', 'UTR')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 44 }} />
     <Btn title={$t(K + 'send', 'Send UTR')} disabled={busy || utr.length !== 12} onPress={() => { void send(); }} />
   </Card>;
+}
+
+/** The same for a page that knows only the order (the joining fee). Nothing is shown for a payment that has its own page. */
+export function DirectFor({ orderId, onDone, show }: { orderId: string; onDone: () => void; show: Show }) {
+  const [d, setD] = useState<Direct | null>(null); const load = () => { call<{ direct?: Direct }>('GET', `/me/orders/${encodeURIComponent(orderId)}`).then(o => setD(o.direct ?? null), () => {}); };
+  useEffect(load, [orderId]);
+  return d ? <DirectPay orderId={orderId} d={d} show={show} onDone={() => { load(); onDone(); }} /> : null;
 }
 
 export function CancelPay({ orderId, onDone, show }: { orderId: string; onDone: () => void; show: Show }) {

@@ -81,6 +81,8 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   accessdesk: 'Control',
   special: 'People',
   team: 'People',
+  myupi: 'People',
+  burnrate: 'People',
   joinfees: 'People',
   rjiai: 'Control',
   subsdesk: 'People',

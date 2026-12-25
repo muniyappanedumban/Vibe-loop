@@ -15,7 +15,7 @@ export const NEXT: Record<string, string> = {
   adsdesk: 'Ads submitted by businesses wait here for review. Nothing arrives while the Ads Manager is switched off.',
   bizapi: 'Nothing happens here while the Business API is switched off.',
   campaigns: 'A campaign is sent only after somebody else approved it.',
-  paymethods: 'Change what you need, then press Save in that box. New payments use it at once; payments already made stay as they were.',
+  paymethods: 'Each switch saves by itself. New payments use it at once; payments already made stay as they were.',
   approvals: 'Money changes that need a second person wait here. Empty means nothing is waiting for you.',
   refunds: 'Refund requests appear here once payments are on. Each one is settled once, by hand or when the payment provider itself confirms it.',
   recon: 'This page compares our own records with the payment provider\'s. It has nothing to compare until payments are on.',

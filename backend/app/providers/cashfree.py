@@ -14,7 +14,7 @@ def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, descrip
         import datetime as dt
         body["link_expiry_time"] = dt.datetime.fromtimestamp(expires_at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if methods:  # ADMIN-4: upi | cc,dc | nb | app (wallets)
-        pm = [*(["upi"] if methods.get("upi") else []), *(["cc", "dc"] if methods.get("card") else []), *(["nb"] if methods.get("netbanking") else []), *(["app"] if methods.get("wallet") else [])]
+        pm = [*(["upi"] if methods.get("upi") else []), *([c for c, t in (("cc", "credit"), ("dc", "debit")) if (methods.get("cardTypes") or {}).get(t, True)] if methods.get("card") else []), *(["nb"] if methods.get("netbanking") else []), *(["app"] if methods.get("wallet") else [])]
         body["link_meta"] = {"payment_methods": ",".join(pm)}
     if back: body["link_meta"] = {**(body.get("link_meta") or {}), "return_url": back}      # our own page afterwards: it asks the gateway at once
     j = call_create("Cashfree", lambda: httpx.post(f"{base(cfg)}/links", json=body, headers=headers(cfg), timeout=TIMEOUT))

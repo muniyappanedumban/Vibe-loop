@@ -85,7 +85,11 @@ def public(db: Session, u: M.User | None) -> dict:
     from . import money_limits as ML, pay_methods as PM
     ks = [k for k in KINDS if shown(db, u, k)]; most = cash_most(db); every = PM.ways(db)
     return {"shown": ks, "minutes": {k: ML.times(db, k)["page"] for k in ks}, "ways": {k: w for k in ks if (w := PM.ways(db, k)) != every},
-            "cash": [{"what": k, "most": most[k]} for k in CASH if cash(db, u, k)], "see": [k for k in SEE if sees(db, u, k)]}
+            "cash": [{"what": k, "most": most[k]} for k in CASH if cash(db, u, k)], "see": [k for k in SEE if sees(db, u, k)], "own": [k for k in ks if _own(db, u, k)]}      # own: paid to the company's UPI ID, so no card or netbanking is promised
+
+def _own(db: Session, u: M.User | None, kind: str) -> bool:
+    from .pay_direct import mode
+    return mode(db, u, kind) == "direct"
 
 def check_order(db: Session, kind: str, note: str | None):
     """The kind as well: the note of a tip is typed by the person."""

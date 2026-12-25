@@ -9,6 +9,7 @@ import { useSimple } from '../lib/simple';
 import { liveSheet } from '../theme/liveSheet';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
+import { usePayShown } from '../lib/payShown';
 import { CommentRules } from '../components/PersonRules';
 import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
@@ -381,6 +382,7 @@ function SettingsHubFull({ navigation }: any) {
     <Screen>
       <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}>{/* redesign 19 Dec (page D-settings): the sky header, as on Settings and Pings */}<SkyTop title={$t("app.screens.Extras.settings", "Settings")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} h={210}><HubMe /></SkyTop></Mo>
       <SyncCard navigation={navigation} />
+      <PlanRow navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
       <MoreTools />
       {(feats as any).vibeControl === true ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title={$t("app.screens.Extras.full_settings_list", "Full settings list")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
@@ -470,6 +472,13 @@ function SettingsHubFull({ navigation }: any) {
       <SignOutButton navigation={navigation} />
     </Screen>
   );
+}
+/** Owner 25 Dec: the plans were four taps away. One row at the top of Settings, only while plans are on sale here. */
+function PlanRow({ navigation }: any) {
+  const shown = usePayShown('subscription'), on = useConfig(s => s.cfg.features.money === true && s.cfg.features.subscriptions === true);
+  if (!shown || !on) return null;
+  return <Card style={{ marginBottom: S.lg }}><Row icon="star" title={$t('app.screens.Extras.plans', 'Plans')} sub={$t('app.screens.Extras.plans_sub', 'See every plan, what it opens and its price')} onPress={() => navigation.navigate('BackstagePass')} />
+    <Row icon="cash" title={$t('app.screens.Money2.my_payments', 'My payments')} sub={$t('app.screens.Extras.payments_sub', 'Finish a payment, see receipts')} onPress={() => navigation.navigate('Payments')} /></Card>;
 }
 function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';

@@ -59,6 +59,13 @@ function PaymentsBody({ navigation }: any) {
 /** Paid and accepted are two things. */
 const waitsFor = (w: 'store' | 'driver' | 'helper' | 'creator') => ({ store: $t('app.screens.Payments.w_store', 'Waiting for the store to accept.'), driver: $t('app.screens.Payments.w_driver', 'Waiting for the driver to accept.'),
   helper: $t('app.screens.Payments.w_helper', 'Waiting for the helper to accept.'), creator: $t('app.screens.Payments.w_creator', 'Waiting for the creator to accept.') })[w];
+/** After a plan is paid: which plan is on now and until when. The server's own answer, nothing worked out here. */
+function PlanOpened({ navigation }: any) {
+  const [s, setS] = useState<{ planName: string; renewsAt: number; status: string } | null>(null);
+  useEffect(() => { let here = true; call<any>('GET', '/me/subscription').then(r => { if (here) setS(r?.subscription ?? null); }, () => {}); return () => { here = false; }; }, []);
+  if (!s || s.status !== 'active') return null;
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3} accessibilityRole="header">{$t('app.screens.Payments.plan_on', '{plan} is on').replace('{plan}', s.planName)}</Text><Text style={T.body}>{$t('app.screens.Payments.plan_until', 'Until {day}. What is in the plan is open now.').replace('{day}', when(s.renewsAt))}</Text><Btn small kind="ghost" title={$t('app.screens.Payments.plan_see', 'See my plan')} onPress={() => navigation.navigate('Subscription')} style={{ marginTop: 8 }} /></Card>;
+}
 export function PaymentResult({ route, navigation }: any) {
   const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const id: string = route?.params?.orderId; const { toast, show } = useToast();
@@ -93,12 +100,13 @@ export function PaymentResult({ route, navigation }: any) {
   const unsure = o.status === 'pending' && !o.canRetry && !!o.statusNote && Date.now() - o.at > 86_400_000;   // a day on, nothing is on its way that we know of
   const title = unsure ? 'We couldn’t confirm this payment' : o.status === 'paid' ? $t('app.screens.Payments.successful', 'Payment successful') : o.status === 'pending' ? $t('app.screens.Payments.waiting_bank', 'Waiting for the bank') : o.status === 'failed' ? 'Payment failed' : o.status === 'expired' ? 'Payment expired' : WORD[o.status];
   const names: string[] = navigation.getState?.()?.routeNames ?? [], seeIt = !!o.open && names.includes(o.open.route) && (o.status === 'paid' || o.status === 'pending');
+  const toPay = o.status === 'pending' && !!o.direct?.intent && !o.direct.utr;      // our own UPI ID, nothing sent yet: the page only asks to pay
   return (
     <Screen>
-      <Header title={$t("app.screens.Payments.payment", "Payment")} />
+      <Header title={$t("app.screens.Payments.payment", "Payment")} sub={toPay ? o.label : undefined} />
       {toast}
       {o.direct ? <DirectPay orderId={id} d={o.direct} onDone={load} show={show} /> : null}
-      <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24) }}>
+      {toPay ? null : <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24), marginTop: o.direct ? 12 : 0 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
           {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: vfs(34), color: TONE.paid }} accessibilityElementsHidden>₹<SkyGlyph name="check" off="✓" size={34} /></Text></Stamp> : null}
@@ -109,14 +117,15 @@ export function PaymentResult({ route, navigation }: any) {
         </View>
         {o.status === 'paid' && o.open?.waits ? <Text accessibilityLiveRegion="polite" style={[T.body, { textAlign: 'center' }]}>{waitsFor(o.open.waits)}</Text> : null}
         {o.status === 'pending' && !unsure ? <Text style={[T.body, { textAlign: 'center', fontWeight: '700' }]}>{$t('app.screens.Payments.dont_pay_again', 'Don’t pay again yet. We are still asking the bank.')}</Text> : null}
-        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.waiting_for_the_payment_provider_this_us", "Waiting for the payment provider. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
+        {o.status === 'pending' && o.direct ? <Text style={[T.small, { textAlign: 'center' }]}>{$t('app.screens.Payments.own_upi_wait', 'It opens by itself once our team sees the money in the bank. You can close this page.')}</Text> : o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.waiting_for_the_payment_provider_this_us", "Waiting for the payment provider. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.nothing_was_charged_for_this_attempt_if_", "Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.")}</Text> : null}
-      </Card>
+      </Card>}
+      {o.status === 'paid' && o.kind === 'subscription' ? <PlanOpened navigation={navigation} /> : null}
       <View style={{ gap: 8, marginTop: 4 }}>
         {upiOn && o.status === 'pending' && o.canRetry ? <Btn kind="prism" title={$t('app.screens.Payments.open_upi', 'Open my UPI app')} disabled={busy} onPress={openUpi} /> : null}
-        {seeIt ? <Btn kind={o.status === 'paid' ? 'prism' : 'ghost'} title={$t('app.screens.Payments.see_order', 'See your order')} onPress={() => navigation.navigate(o.open!.route, o.open!.params)} /> : null}
+        {seeIt && !toPay ? <Btn kind={o.status === 'paid' ? 'prism' : 'ghost'} title={$t('app.screens.Payments.see_order', 'See your order')} onPress={() => navigation.navigate(o.open!.route, o.open!.params)} /> : null}
         {o.canRetry ? <Btn title={busy ? $t('app.Payments.opening', 'Opening…') : $t('app.Payments.open_payment_again', 'Open payment again')} disabled={busy} onPress={retry} /> : null}
-        {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
+        {o.status === 'pending' && !toPay ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
         {o.canRetry && proforma ? <Btn kind="ghost" title={$t("app.screens.Payments.proforma", "Proforma invoice (PDF)")} disabled={busy} onPress={openPdf} /> : null}
         {o.receipt && receiptPdf ? <Btn kind="ghost" title={$t("app.screens.Payments.receipt_pdf", "Open as PDF")} disabled={busy} onPress={openPdf} /> : null}
         {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute, o.restartParams ?? undefined)} /> : null}

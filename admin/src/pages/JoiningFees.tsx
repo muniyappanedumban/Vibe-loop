@@ -6,8 +6,7 @@ import { api, useApi, useSettingsChanged } from '../api';
 import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 import { LISTS, nowWords, placeWords, rupee, toPaise, troubles, type Health, type Kind, type Msg, type Places } from '../joinModel';
-import { PayReady } from './PayReady';
-import { DailyChecks, PayConfig, PayProblems, PayWays, UtrChecks } from './PayWays';
+import { DailyChecks } from './PayWays';
 import { FinanceNext } from './FinanceNext';
 import { MoneyPauses } from './RefundRequests';
 import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
@@ -26,11 +25,11 @@ export function JoiningFees() {
   const { Card } = KIT; const j = useApi<Join>('/admin/join'); const kinds = useApi<{ items: Row[] }>('/admin/account-kinds');
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const money = perms.includes('finance.read'), joining = perms.includes('joining.write'); const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
-    {money ? <><PayReady /><PayTroubles /><MoneyPauses /><PayWays write={perms.includes('finance')} /><PayConfig write={perms.includes('finance')} /><DailyChecks /><UtrChecks write={perms.includes('finance')} /><PayProblems write={perms.includes('finance')} /><FinanceNext write={perms.includes('finance')} /></> : null}
+    {money ? <><Card title="UPI IDs, ways to pay and plans"><p className="small muted">They are together on one page now.</p><a className="btn" href="#/myupi">Open Payments</a></Card><PayTroubles /><MoneyPauses /><DailyChecks /><FinanceNext write={perms.includes('finance.write')} /></> : null}
     <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
     {more ? <>
-    {j.error ? <Card title="Joining and fees"><Off r={j} /><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
-    {money ? <><MoneyPauses more /><Bills write={perms.includes('finance') || perms.includes('finance.write')} /></> : null}
+    {j.error ? <Card title="Joining and fees"><Off r={j} /><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={joining} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance.write')} done={j.reload} /> : null}</>}
+    {money ? <><MoneyPauses more /><Bills write={perms.includes('finance.write')} /></> : null}
     <VerifyWords write={joining} />
     <Card title="What each kind of account gets"><p className="muted small">One person can be several of these at once. The wider right wins, and a stop by staff always wins over everything.</p>
       {kinds.error ? <Off r={kinds} /> : !kinds.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Account</th><th>How it starts</th><th>What it opens</th><th>When it ends</th><th /></tr></thead>

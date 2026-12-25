@@ -140,6 +140,8 @@ const AccessDesk = lazy(() => import('./pages/AccessDesk').then(m => ({ default:
 const SpecialDesk = lazy(() => import('./pages/SpecialDesk').then(m => ({ default: m.SpecialDesk })));
 const TeamDesk = lazy(() => import('./pages/TeamDesk').then(m => ({ default: m.TeamDesk })));
 const RjiAi = lazy(() => import('./pages/RjiAi').then(m => ({ default: m.RjiAi })));
+const BurnRate = lazy(() => import('./pages/BurnRate').then(m => ({ default: m.BurnRate })));
+const Payments = lazy(() => import('./pages/Payments').then(m => ({ default: m.Payments })));
 const JoiningFees = lazy(() => import('./pages/JoiningFees').then(m => ({ default: m.JoiningFees })));
 const PublicWebsite = lazy(() => import('./pages/PublicWebsite').then(m => ({ default: m.PublicWebsite })));
 const ProfessionCertificates = lazy(() => import('./pages/ProfessionCertificates').then(m => ({ default: m.ProfessionCertificates })));
@@ -166,7 +168,6 @@ const CompanyLegal = lazy(() => import('./pages/CompanyLegal').then(m => ({ defa
 const AddonDesk = lazy(() => import('./pages/AddonDesk').then(m => ({ default: m.AddonDesk })));
 const DisputesPage = lazy(() => import('./pages/Disputes').then(m => ({ default: m.DisputesPage })));
 const GeoIndia = lazy(() => import('./pages/GeoIndia').then(m => ({ default: m.GeoIndia })));
-const PayMethods = lazy(() => import('./pages/PayMethods').then(m => ({ default: m.PayMethods })));
 const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m.BadgeDesk })));
 const GlowTools = lazy(() => import('./pages/GlowTools').then(m => ({ default: m.GlowTools })));
 const MotionGraphics = lazy(() => import('./pages/MotionGraphics').then(m => ({ default: m.MotionGraphics })));
@@ -389,14 +390,16 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['recon', 'Match payments'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
-  ['paymethods', 'Payment methods'],
+  ['myupi', 'Payments'],
+  ['burnrate', 'Burn Rate'],
+  ['paymethods', 'Ways to pay'],
   ['badges', 'Badge Desk'],
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
-  ['plans', 'Plans (Backstage Pass)'],
+  ['plans', 'Plans and prices'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
   ['stash', 'Stash'],
@@ -591,6 +594,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   uploadrights: 'rights.read',
   stickers: 'moderation.read',
   money: 'finance.read',
+  myupi: 'finance.read',
+  burnrate: 'finance.read',
   paymethods: 'finance.read',
   badges: 'users.read',
   glowtools: 'config.read',
@@ -2231,6 +2236,9 @@ function PlanForBusiness({ p, set }: { p: PlanRow; set: (f: string[]) => void })
     {biz ? [['business_team', 'More people in the team'], ['business_updates', 'More updates a day'], ['ads_manager', 'Ads Manager, app and website']].map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={f.includes(k)} onChange={() => set(f.includes(k) ? f.filter(x => x !== k) : [...f, k])} />{l}</label>) : null}</div>;
 }
 
+/* One page, three ways in (pages/Payments.tsx): the menu's names open it at their part. */
+const PayWaysPage = () => <Payments at="ways" />;
+const PlansTab = () => /[?&]old=1/.test(location.hash) ? <><p><a className="btn sm ghost" href="#/plans">Back to the eight plans</a></p><PlansPage /></> : <Payments at="plans" />;
 function PlansPage() {
   const pl = useApi<PlanRow[]>('/admin/money/plans');
   const cp = useApi<CountryPricing>('/admin/money/country-pricing');
@@ -2242,7 +2250,7 @@ function PlansPage() {
     const cs = Object.entries(cp.data!); const dirty = JSON.stringify(d) !== JSON.stringify(pl.data);
     const set = (i: number, p: Partial<PlanRow>) => setD(d.map((x, j) => j === i ? { ...x, ...p } : x));
     return <Card title={`Backstage Pass plans · ${d.length}`} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
-      <p className="note">Prices are in rupees (₹). Plans removed here are deactivated, not deleted. A price, length, free trial, new plan or plan coming on sale waits for a second person; the rest saves at once.</p>
+      <p className="note">Prices are in rupees (₹). Plans removed here are deactivated, not deleted. The owner’s changes save at once; a price, length, free trial or new plan from other staff waits for a second person.</p>
       <PendingPlans onChanged={() => { pl.reload(); }} />
       {d.map((p, i) => <div key={p.id ?? i} className="card fsec">
         <div className="row"><input aria-label="Plan name" value={p.name} onChange={e => set(i, { name: e.target.value })} />{p.demo && <Demo />}
@@ -2918,6 +2926,7 @@ function FinancePage() {
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
       <MoneyPages />
+      <Card title="Your own UPI ID and QR"><p className="small muted">Take payments straight to your company’s UPI ID, without a payment company.</p><a className="btn sm" href="#/myupi">Set my UPI ID and QR</a></Card>
       <Card title="Keys, test and Activate"><p className="small muted">Payments are set up and switched on in one place.</p><a className="btn sm" href="#/joinfees">Open payments</a></Card>
       <PayEvents />
       <FinanceRepeating />
@@ -3313,7 +3322,9 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   navigation: NavigationPage,
   otp: OtpPage,
   pages: PagesPage,
-  paymethods: PayMethods,
+  myupi: Payments,
+  burnrate: BurnRate,
+  paymethods: PayWaysPage,
   badges: BadgeDesk,
   glowtools: GlowTools,
   motion: MotionGraphics,
@@ -3321,7 +3332,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   stickerpacks: StickerPacks,
   hooks: HookTemplatesPage,
   payouts: Payouts,
-  plans: PlansPage,
+  plans: PlansTab,
   plugs: PlugsPage,
   presets: MediaPresets,
   catalog10k: Catalog10k,

@@ -798,3 +798,20 @@ html[data-compact="1"] .grid { gap: 12px; }
 /* a row with a name and one box or switch: the box is always the same width, on the right edge */
 .content .frow > :is(input:not([type=checkbox], [type=radio], [type=range]), select) { width: 220px; flex: 0 0 auto; min-height: 38px; } .content .frow > input[type=number] { width: 140px; }
 @media (max-width: 640px) { .content .frow > select, .content .frow > input:not([type=checkbox], [type=radio], [type=range], [type=number]) { width: 100%; } }
+
+/* Payments page and Burn Rate (26 Dec) */
+.pays > .tabs { margin-bottom: 20px; flex-wrap: wrap; } .pays > .tabs button { min-height: 40px; font-size: 14px; }
+.paysteps, .payways, .upi-list { list-style: none; margin: 0; padding: 0; } .paysteps li, .payways li, .upi-list li { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); } :is(.paysteps, .payways) li:first-child { border-top: 0; }
+.pays li .grow { min-width: 0; } .pays li small { display: block; color: var(--inkSoft); font-size: 13px; line-height: 1.5; margin-top: 2px; max-width: 70ch; overflow-wrap: anywhere; }
+.paysteps li > span[aria-hidden] { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 1px solid var(--line); } .paysteps li > .done { background: var(--accent); border-color: var(--accent); color: #fff; } .paysteps .act { flex: 0 0 104px; display: flex; justify-content: flex-end; }
+.upi-list li { align-items: flex-start; } .upi-list li.off img { opacity: .35; } .upi-list b { display: block; font-size: 16px; overflow-wrap: anywhere; } .upi-list .pill { margin-top: 6px; width: max-content; } .upi-list .row { margin-top: 10px; } .upi-new { padding: 4px 0 24px; }
+.payqr { flex: none; text-align: center; } .payqr img, .payqr > div { width: 84px; height: 84px; border: 1px solid var(--line); border-radius: 8px; background: #fff; display: block; } .payqr.big img, .payqr.big > div { width: 200px; height: 200px; margin: 0 auto 10px; } .payqr.big > div { display: grid; place-items: center; padding: 24px; } .payqr.big > div small { color: #6B6B76; }
+.plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; } .plan { display: flex; flex-direction: column; gap: 10px; margin: 0; } .plan > p { margin: 0; } .plan header, .plan footer { display: flex; align-items: center; gap: 10px; } .plan footer { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); } .plan footer .small { flex: 1; min-width: 0; }
+.plan .planname { flex: 1; min-width: 0; font-weight: 700; font-size: 16px; border-color: transparent; background: transparent; padding-left: 0; } .plan .planname:is(:hover, :focus) { border-color: var(--line); padding-left: 8px; }
+.planprice { display: flex; align-items: center; gap: 8px; } .planprice > span:first-child, .planprice input { font-size: 20px; font-weight: 700; } .planprice input { width: 120px; } .planfeat { display: grid; gap: 8px; margin-top: 10px; } .plantrial { display: flex; align-items: center; gap: 10px; } .plantrial input { width: 64px; }
+@media (max-width: 640px) { .paysteps li { flex-wrap: wrap; } .paysteps li .grow { flex: 1 1 60%; } .paysteps .act { flex: 1 0 100%; justify-content: flex-start; padding-left: 46px; } .payways li { flex-wrap: wrap; } .payways li .grow { flex: 1 1 100%; } }
+.upi-set { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 32px; align-items: start; }
+.upi-field { display: block; margin-top: 14px; font-weight: 600; } .upi-field input { display: block; width: 100%; max-width: 420px; margin-top: 6px; font-weight: 400; }
+.upi-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; margin: 8px 0; }
+.burn-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px; } .burn-top b { display: block; font-size: 24px; margin-top: 4px; }
+@media (max-width: 760px) { .upi-set { grid-template-columns: 1fr; } }

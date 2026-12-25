@@ -16,7 +16,7 @@ from .perms import perm
 router = APIRouter()
 FIN = perm("finance")
 DEFAULTS = {"upi": {"enabled": True, "intent": True, "collect": True, "qr": True, "maxPerTxn": 10_000_000},
-            "card": True, "netbanking": True, "wallet": True, "minOrder": 100, "maxOf": {"card": 0, "netbanking": 0, "wallet": 0}, "kinds": {}}      # maxOf: paise, 0 = no limit of ours
+            "card": True, "netbanking": True, "wallet": True, "minOrder": 100, "maxOf": {"card": 0, "netbanking": 0, "wallet": 0}, "kinds": {}, "cardTypes": {"debit": True, "credit": True}}      # maxOf: paise, 0 = no limit of ours
 OTHER = ("card", "netbanking", "wallet")
 
 
@@ -35,6 +35,8 @@ def problem(v) -> str | None:
             if type(x) is not int or not 100 <= x <= 1_000_000: return "minOrder is paise, ₹1–₹10,000"
         elif k == "maxOf":
             if not isinstance(x, dict) or set(x) - set(OTHER) or any(type(n) is not int or n and not 100 <= n <= 100_000_000 for n in x.values()): return "maxOf is paise for card, netbanking and wallet: 0 (no limit) or ₹1 to ₹10,00,000"
+        elif k == "cardTypes":
+            if not isinstance(x, dict) or set(x) - {"debit", "credit"} or any(not isinstance(n, bool) for n in x.values()): return "cardTypes: debit and credit, true/false"
         elif k == "kinds":
             from .money_pauses import KINDS
             if not isinstance(x, dict) or any(n not in KINDS or w is not None and (not isinstance(w, list) or len(set(map(str, w))) != len(w) or set(map(str, w)) - {"upi", *OTHER}) for n, w in x.items()): return "kinds: for a kind of payment the ways that are open (upi, card, netbanking, wallet), or null for all"
@@ -51,7 +53,7 @@ def problem(v) -> str | None:
 
 def wider(old: dict, new: dict) -> list[str]:
     """What the new one allows that the old one doesn't: a way to pay, a higher limit, a smaller payment."""
-    return [k for k in OTHER if new[k] and not old[k]] + [f"upi.{k}" for k in FLOWS if new["upi"][k] and not old["upi"][k]] \
+    return [k for k in OTHER if new[k] and not old[k]] + [f"cardTypes.{k}" for k in ("debit", "credit") if new["cardTypes"][k] and not old["cardTypes"][k]] + [f"upi.{k}" for k in FLOWS if new["upi"][k] and not old["upi"][k]] \
         + (["upi.maxPerTxn"] if new["upi"]["maxPerTxn"] > old["upi"]["maxPerTxn"] else []) + (["minOrder"] if new["minOrder"] < old["minOrder"] else []) \
         + [f"maxOf.{k}" for k in OTHER if old["maxOf"][k] and (not new["maxOf"][k] or new["maxOf"][k] > old["maxOf"][k])] \
         + [f"kinds.{k}" for k, w in old["kinds"].items() if set(new["kinds"].get(k, WAYS)) - set(w)]
@@ -60,7 +62,7 @@ def settings(db: Session) -> dict:
     """No row: the defaults. A row that can't be read: nothing is payable (check_order says so), never an error and never the wide defaults."""
     r = db.get(M.KV, ("money", "methods"), populate_existing=True); v = r.value if r else {}
     if r and problem(v): return {**CLOSED, "upi": dict(CLOSED["upi"]), "unreadable": True}
-    return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k not in ("upi", "maxOf", "kinds")}, "kinds": {k: w for k, w in (v.get("kinds") or {}).items() if w is not None}, "maxOf": {**DEFAULTS["maxOf"], **(v.get("maxOf") or {})}, "upi": {**DEFAULTS["upi"], **(v.get("upi") or {})}}
+    return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k not in ("upi", "maxOf", "kinds", "cardTypes")}, "cardTypes": {**DEFAULTS["cardTypes"], **(v.get("cardTypes") or {})}, "kinds": {k: w for k, w in (v.get("kinds") or {}).items() if w is not None}, "maxOf": {**DEFAULTS["maxOf"], **(v.get("maxOf") or {})}, "upi": {**DEFAULTS["upi"], **(v.get("upi") or {})}}
 
 def enabled(s: dict) -> dict:
     return {"upi": s["upi"]["enabled"], **{k: s[k] for k in OTHER}}
@@ -82,12 +84,13 @@ def check_order(db: Session, amount: int, kind: str | None = None) -> dict | Non
     if not any(on.values()): raise HTTPException(400, f"The largest payment is ₹{max(s['maxOf'][k] for k in OTHER if was[k]) / 100:,.0f}")
     if on["upi"] and not any(on[k] for k in OTHER) and amount > s["upi"]["maxPerTxn"]:
         raise HTTPException(400, f"UPI payments are limited to ₹{s['upi']['maxPerTxn'] / 100:,.0f} per transaction")
+    if on["card"] and not all(s["cardTypes"].values()): return {**on, "cardTypes": s["cardTypes"]}
     return None if all(on.values()) else on
 
 def public(db: Session) -> dict:
     s = settings(db); u = s["upi"]
     return {"upi": {"enabled": u["enabled"], "intent": u["enabled"] and u["intent"], "collect": u["enabled"] and u["collect"], "qr": u["enabled"] and u["qr"],
-                    "maxPerTxn": u["maxPerTxn"]}, **{k: s[k] for k in OTHER}, "minOrder": s["minOrder"]}
+                    "maxPerTxn": u["maxPerTxn"]}, **{k: s[k] for k in OTHER}, "cardTypes": s["cardTypes"], "minOrder": s["minOrder"]}
 
 @router.get("/admin/money/methods")
 def get_methods(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)
@@ -96,7 +99,8 @@ def merged(s: dict, b: dict) -> dict:
     b = {k: v for k, v in b.items() if k != "unreadable"} if isinstance(b, dict) else b      # the page sends back what it was shown
     if why := problem(b): raise HTTPException(400, why)
     n = {k: v for k, v in s.items() if k != "unreadable"}
-    n = {**n, **{k: v for k, v in b.items() if k not in ("upi", "maxOf", "kinds")}, "kinds": {k: w for k, w in {**n["kinds"], **(b.get("kinds") or {})}.items() if w is not None}, "maxOf": {**n["maxOf"], **(b.get("maxOf") or {})}, "upi": {**n["upi"], **(b.get("upi") or {})}}
+    n = {**n, **{k: v for k, v in b.items() if k not in ("upi", "maxOf", "kinds", "cardTypes")}, "cardTypes": {**n["cardTypes"], **(b.get("cardTypes") or {})}, "kinds": {k: w for k, w in {**n["kinds"], **(b.get("kinds") or {})}.items() if w is not None}, "maxOf": {**n["maxOf"], **(b.get("maxOf") or {})}, "upi": {**n["upi"], **(b.get("upi") or {})}}
+    if n["card"] and not any(n["cardTypes"].values()): raise HTTPException(400, "Turn on debit or credit cards, or turn cards off")
     if not any(enabled(n).values()): raise HTTPException(400, "Keep at least one payment method on")
     if n["upi"]["enabled"] and not (n["upi"]["intent"] or n["upi"]["collect"] or n["upi"]["qr"]): raise HTTPException(400, "Turn on at least one UPI flow, or turn UPI off")
     return n

@@ -114,7 +114,7 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
         elif not lc.cancel_at_period_end and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and not lc.notified_at:
             lc.notified_at = now; event(db, s, "renewal_due", f"renews {fmt(s.renews_at)}")
             notify(db, s, "plan.soon", date=fmt(s.renews_at))
-    elif s.status == "past_due" and lc.grace_until and now >= lc.grace_until:
+    if s.status == "past_due" and lc.grace_until and now >= lc.grace_until:      # not elif: long over at the first look = ended at the first look
         s.status = "expired"; event(db, s, "expired", "grace period ended without payment"); notify(db, s, "plan.ended")
     db.flush()
     return s
@@ -430,6 +430,7 @@ FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "
                 "watch_party")      # Party: needed only while features.partyPlan is ON (admin chooses free or by plan)
 
 def plan_features(db: Session, plan_id: str) -> list[str]:
+    if plan_id == "std_all": return list(FEATURE_KEYS)      # Complete plan (plan_slots): everything, also keys added later
     r = db.get(M.KV, ("plan_features", plan_id)); return list((r.value or {}).get("keys", [])) if r else []
 
 def has_feature(db: Session, u: M.User | None, key: str) -> bool:

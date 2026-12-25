@@ -19,6 +19,7 @@ import { call, useGate, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { t as $t, useConfig } from '../lib/config';
 import { PayMethods } from './Money2';
+import { DirectFor } from '../components/DirectPay';
 import { inr, joinStep, placeReady, textsDone, timeLeft, type Join, type JoinStep, type JoinText } from '../lib/joinFee';
 import { joinMine, keepJoinMine, readJoin } from '../lib/joinMine';
 const K = 'app.screens.JoinFee.';
@@ -172,6 +173,7 @@ export function JoinFee({ navigation }: any) {
         {left ? <Text style={[T.body, { fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center' }]}>{left === '0:00' ? $t(K + 'time_over', 'The payment page is closed. If you paid, we still find it or it comes back to you.') : `${$t(K + 'time_left', 'The payment page stays open for')} ${left}`}</Text> : null}
       </Card>
       <Card style={{ marginTop: S.md }}><Point words={$t(K + 'can_close', 'You can close the app. Nothing is lost.')} /><Point words={$t(K + 'not_twice', 'You can’t be charged twice for this.')} /></Card>
+      {j.pay && !j.pay.payUrl ? <DirectFor orderId={j.pay.orderId} onDone={() => { void load(); }} show={show} /> : null}
       {j.pay?.payUrl && left !== '0:00' ? <Btn title={$t(K + 'page_again', 'Open the payment page again')} onPress={() => { void openPage(j.pay!.payUrl); }} style={{ marginTop: S.md }} /> : null}
       <Btn kind="ghost" title={$t(K + 'look_again', 'Check again')} disabled={busy} onPress={() => run(async () => { tries.current = 0; await load(); })} style={{ marginTop: S.sm }} /></> : null}
 

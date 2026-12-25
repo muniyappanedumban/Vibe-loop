@@ -150,6 +150,8 @@ def action_of(request: Request) -> str | None:
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts", "shop_money", "joining"}
 
+ROUTINE = ("/admin/money/methods", "/admin/money/plans", "/admin/money/plan-slots", "/admin/money/settings", "/admin/money/pay-modes", "/admin/finance/burn-rate", "/admin/costs/")      # settings only: no refund, payout, key, UPI ID or "paid" mark
+
 def money_step_up(db: Session, u, request: Request):
     """Same rule as stepup.require_step_up("payment"): off unless security.stepUp; a sign-in < 5 min old or a valid
     X-Step-Up token for scope "payment" passes; otherwise 401 step_up_required."""
@@ -157,7 +159,8 @@ def money_step_up(db: Session, u, request: Request):
     if not stepup._on(db): return
     if stepup.fresh(request.headers.get("authorization", "")): return
     tok = request.headers.get("x-step-up", "")
-    if tok and stepup._token_ok(tok, u, "payment"): return
+    from .route_path import route_path
+    if tok and stepup._token_ok(tok, u, "payment", routine=route_path(request.scope).startswith(ROUTINE)): return      # owner 26 Dec: ordinary settings ask once in 30 minutes, everything that moves money still in 5
     raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 def may_suspend(db: Session, u) -> None:

@@ -1,59 +1,43 @@
-/* Pay ways (owner 21 Dec; backend/app/pay_direct.py): per kind of payment, the gateway, the company's own UPI ID or the seller's own UPI ID;
+/* Parts of the Payments page (owner 21 Dec; backend/app/pay_direct.py): per kind of payment, the gateway, the company's own UPI ID or the seller's own UPI ID;
    the UTRs payers sent for company UPI payments, and problems payers told us about. Switches payDirectUpi and paySellerUpi stay OFF until turned on. */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, uploadFile, useApi } from '../api';
+import { api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Kind = { kind: string; name: string; mode: string };
 type Modes = { kinds: Kind[]; modes: string[]; direct: { upiId: string; payee: string; needs: string | null; qr?: string; bank?: string; accountSet?: boolean; accountEnd?: string; ifsc?: string } };
-type Utr = { orderId: string; utr: string; amount: number; kind: string; at: number };
+type Utr = { to?: string | null; orderId: string; utr: string; amount: number; kind: string; at: number };
 type Problem = { owner?: string; escalated?: boolean; orderId: string; way: string; amount: number; whatName: string; utr: string | null; text: string; at: number };
 const WAY: Record<string, string> = { gateway: 'Payment gateway', direct: 'Company UPI ID', seller: "Seller's UPI ID" };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export function PayWays({ write }: { write: boolean }) {
-  const { Card } = KIT; const m = useApi<Modes>('/admin/money/pay-modes'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const save = async (body: Record<string, unknown>) => {
-    const reason = await ask('Why this change? (kept in the action log)'); if (!reason || reason.trim().length < 5) return;
-    setBusy(true); setMsg('');
-    try { await api('/admin/money/pay-modes', { method: 'PUT', body: { ...body, reason } }); m.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
-  };
-  if (m.error) return <Card title="How each payment is paid"><Off r={m} /><button className="btn sm ghost" onClick={m.reload}>Try again</button></Card>;
-  if (!m.data) return <p className="loading">Loading…</p>;
-  const d = m.data;
-  return <Card title="How each payment is paid">
-    <p className="small muted">The gateway, the company's UPI ID (the payer types the UTR and finance checks it) or the seller's own UPI ID. A way stays the gateway until its switch is on: payDirectUpi, paySellerUpi.</p>
-    <div className="row wrap"><span>Company UPI ID: <b>{d.direct.upiId || 'not set'}</b>{d.direct.payee ? ` (${d.direct.payee})` : ''}</span>
-      {write ? <button className="btn sm ghost" disabled={busy} onClick={async () => { const v = await ask('Company UPI ID (name@bank)', d.direct.upiId); if (v === null) return; const p = await ask('Name the payer sees', d.direct.payee || 'LoopVib'); if (p === null) return; void save({ upiId: v.trim(), payee: p.trim() }); }}>Change</button> : null}
-      {d.direct.needs ? <span className="muted small">{d.direct.needs}</span> : null}</div>
-    <div className="row wrap"><span>UPI QR picture: <b>{d.direct.qr ? 'uploaded' : 'not set'}</b></span>
-      {write ? <label className="btn sm ghost">Upload QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const u = await uploadFile(f); void save({ qr: u.url }); } catch (x) { setMsg((x as Error).message); } }} /></label> : null}</div>
-    <div className="row wrap"><span>Bank account for bank transfers: <b>{d.direct.accountSet ? `…${d.direct.accountEnd} · ${d.direct.ifsc}${d.direct.bank ? ` · ${d.direct.bank}` : ''}` : 'not set'}</b></span>
-      {write ? <button className="btn sm ghost" disabled={busy} onClick={async () => { const n = await ask('Account number'); if (!n) return; const i = await ask('IFSC', d.direct.ifsc || ''); if (!i) return; const b = await ask('Bank name', d.direct.bank || ''); void save({ accountNo: n.trim(), ifsc: i.trim(), bank: (b || '').trim() }); }}>Change</button> : null}
-      <span className="muted small">Shown only to people who may pay by bank transfer.</span></div>
-    <table className="mt"><thead><tr><th>Payment</th><th>Paid through</th></tr></thead><tbody>
-      {d.kinds.map(k => <tr key={k.kind}><td>{k.name}</td><td>{write
-        ? <select aria-label={`How ${k.name} is paid`} value={k.mode} disabled={busy} onChange={e => void save({ modes: { [k.kind]: e.target.value } })}>{d.modes.map(w => <option key={w} value={w}>{WAY[w] ?? w}</option>)}</select>
-        : WAY[k.mode] ?? k.mode}</td></tr>)}
-    </tbody></table>{msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card>;
+/** Bank account for transfers, and the kinds a seller is paid for directly. */
+export function SellerWays({ write }: { write: boolean }) {
+  const { Card } = KIT; const m = useApi<Modes>('/admin/money/pay-modes'); const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [open, setOpen] = useState(false), [f, setF] = useState({ accountNo: '', ifsc: '', bank: '' });
+  if (!m.data) return null; const d = m.data, sellers = d.kinds.filter(k => ['shop', 'shop_order'].includes(k.kind) || k.mode === 'seller');
+  const save = async (body: Record<string, unknown>) => { setBusy(true); setMsg(''); try { await api('/admin/money/pay-modes', { method: 'PUT', body: { ...body, reason: 'Changed on the Payments page' } }); m.reload(); setMsg('Saved.'); setOpen(false); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="By hand"><ul className="payways">
+    <li><div className="grow"><b>Bank transfer</b><small>{d.direct.accountSet ? `Account ending ${d.direct.accountEnd}, ${d.direct.ifsc}${d.direct.bank ? `, ${d.direct.bank}` : ''}` : 'No bank account is set.'} Shown only to people who may pay by bank transfer.</small></div>{write ? <button className="btn sm ghost" aria-expanded={open} onClick={() => { setOpen(!open); setF({ accountNo: '', ifsc: d.direct.ifsc || '', bank: d.direct.bank || '' }); }}>{d.direct.accountSet ? 'Change' : 'Add account'}</button> : null}</li>
+    {open ? <li><form className="row wrap" onSubmit={e => { e.preventDefault(); void save({ accountNo: f.accountNo.trim(), ifsc: f.ifsc.trim().toUpperCase(), bank: f.bank.trim() }); }}><label>Account number<input inputMode="numeric" autoComplete="off" value={f.accountNo} onChange={e => setF({ ...f, accountNo: e.target.value.replace(/\D/g, '') })} /></label><label>IFSC<input value={f.ifsc} maxLength={11} onChange={e => setF({ ...f, ifsc: e.target.value })} /></label><label>Bank name<input value={f.bank} maxLength={60} onChange={e => setF({ ...f, bank: e.target.value })} /></label><button className="btn sm" disabled={busy || f.accountNo.length < 9 || f.ifsc.trim().length !== 11}>Save</button></form></li> : null}
+    {sellers.map(k => <li key={k.kind}><div className="grow"><b>{k.name}</b><small>Who gets the money.</small></div>{write ? <select aria-label={`How ${k.name} is paid`} value={k.mode} disabled={busy} onChange={e => void save({ modes: { [k.kind]: e.target.value } })}>{d.modes.map(w => <option key={w} value={w}>{WAY[w] ?? w}</option>)}</select> : <span>{WAY[k.mode] ?? k.mode}</span>}</li>)}
+    <li><div className="grow"><b>Cash</b><small>At the door, to the driver or to the helper.</small></div><a className="btn sm ghost" href="#/joinfees">Set cash limits</a></li></ul>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
 export function UtrChecks({ write }: { write: boolean }) {
   const { Card } = KIT; const l = useApi<{ items: Utr[] }>('/admin/money/utr-checks'); const [msg, setMsg] = useState('');
   const decide = async (u: Utr, ok: boolean) => {
-    const note = await ask(ok ? 'Where did you see it? (bank statement line)' : 'Why is it turned down?'); if (!note || note.trim().length < 3) return;
-    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note } }); l.reload(); setMsg(ok ? 'Marked paid' : 'Turned down'); } catch (e) { setMsg((e as Error).message); }
+    const note = ok ? 'Seen in the bank by the person who pressed Paid' : 'Not found in the bank'; setMsg('');
+    try { await api(`/admin/money/utr-checks/${encodeURIComponent(u.orderId)}`, { method: 'POST', body: { ok, note } }); l.reload(); setMsg(ok ? `${rs(u.amount)} is marked paid. What they bought is open now.` : 'Not found. The person was told.'); } catch (e) { setMsg((e as Error).message); }
   };
-  return <Card title="UTRs to check">
-    <p className="small muted">Payments to the company UPI ID. Mark one paid only when the bank statement shows the same amount and UTR. "Compare with the bank" lists the ones it finds.</p>
+  return <Card title="Payments to your UPI ID">
+    <p className="small muted">Look in your bank or UPI app for the same amount and the same 12-digit number (UTR). Found: press Paid. What the person bought opens at that moment.</p>
     {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api<{ rows: number; matched: string[]; amountDifferent: number; duplicates: number; noOrder: number; alreadyPaid: number }>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); l.reload(); setMsg(`${r.rows} credits: ${r.matched.length} paid, ${r.amountDifferent} amount different, ${r.duplicates} seen twice, ${r.noOrder} no order, ${r.alreadyPaid} already paid`); } catch (x) { setMsg((x as Error).message); } }} /></label>
       <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
     {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
-      : <table><thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th /></tr></thead><tbody>{l.data.items.map(u => <tr key={u.orderId}><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td><td>{u.utr}</td>
+      : <table><thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th>Paid to</th><th /></tr></thead><tbody>{l.data.items.map(u => <tr key={u.orderId}><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td><td>{u.utr}</td><td>{u.to ?? '—'}</td>
         <td>{write ? <span className="row"><button className="btn sm" onClick={() => void decide(u, true)}>Paid</button><button className="btn sm ghost" onClick={() => void decide(u, false)}>Not found</button></span> : null}</td></tr>)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
@@ -91,7 +75,7 @@ export function PayConfig({ write }: { write: boolean }) {
   if (!c.data) return <p className="loading">Loading…</p>;
   const d = c.data; const show = (v: Record<string, string | null>) => [v.upiId, v.payee, v.accountNo, v.ifsc, v.bank].filter(Boolean).join(' · ') || 'not set';
   return <Card title="Business payment details">
-    <p className="small muted">{d.on ? 'Changes need a second finance person, then wait before use.' : 'Changes are made under “How each payment is paid”.'} The account number is kept encrypted and shown masked.</p>
+    <p className="small muted">{d.on ? 'Changes need a second finance person, then wait before use.' : 'Change the UPI ID above.'} The account number is kept encrypted and shown masked.</p>
     <p>In use: <b>{show(d.now)}</b></p>
     {d.pending ? <p>Waiting until {when(d.pending.from)}: <b>{show(d.pending.values)}</b> (approved by {d.pending.approvedBy})</p> : null}
     {write && d.on ? <button className="btn sm" onClick={() => void change()}>Ask for a change</button> : null}
