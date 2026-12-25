@@ -30,4 +30,6 @@ test('wide browser without the rail: one centred column', async () => {
   assert.equal(webCol('web', 1440, false), true); assert.equal(webCol('web', 1024, false), true);
   assert.equal(webCol('web', 390, false), false); assert.equal(webCol('web', 1440, true), false); assert.equal(webCol('ios', 1440, false), false);
   assert.ok(WEB_COL >= 420);   // tab bars are 420-440 wide
+  // 26 Dec: the column stands in a row. alignSelf 'center' centres up and down there: the page lost its height and no button could be reached on a computer.
+  const app = (await import('node:fs')).readFileSync('App.tsx', 'utf8'); assert.match(app, /<View style=\{\{ flex: 1, flexDirection: 'row', justifyContent: 'center' \}\}><View style=\{\[\{ flex: 1, minWidth: 0 \}, col && \{ width: '100%', maxWidth: WEB_COL, (?!alignSelf)/);
 });
