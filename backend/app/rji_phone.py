@@ -98,7 +98,7 @@ def parse(text: str, cfg: dict, langs: bool = False) -> dict | None:
     if a.get("alarm") and ALARM.search(t) and (m := TIME.search(t)) and (hm := _hour(m)):
         h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
         return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
-                "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RAJI%20AI;end",
+                "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RAJI;end",
                 "ios": None, "iosNote": "iPhone does not let apps set alarms. I can set a RAJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
@@ -114,7 +114,7 @@ def parse(text: str, cfg: dict, langs: bool = False) -> dict | None:
         q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RAJI" if pa else None
         url = (cfg["apps"].get(via) or "upi://pay").split("?")[0] + ("?" + q if q else "")
         say = (PAY_SAY[lang].format(app="UPI app", to=to, amt=f"{rupees:g}") if pa and lang else f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RAJI never pays on its own."
-               if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app; I will open it with ₹{rupees:g} ready.")
+               if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app and type ₹{rupees:g} there.")
         return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
     if a.get("message") and (m := MSG.search(t)):
         to, body = m.group(1).strip(), m.group(2).strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None

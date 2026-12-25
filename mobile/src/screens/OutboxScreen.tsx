@@ -33,7 +33,7 @@ export function OutboxScreen() {
           </View>
         </Card>))}
       {!mine.length ? <Ev motionKey="both.r72_shared_outbox_cleared_fade" kind="rise" when={had.current}><Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color={noGreen('#0D795C')} /><Text style={T.h3}>{$t("app.screens.OutboxScreen.all_sent", "All sent")}</Text><Text style={T.small}>{$t("app.screens.OutboxScreen.anything_you_create_offline_waits_here_a", "Anything you create offline waits here and sends itself.")}</Text></Card></Ev> : null}
-      <Btn kind="ghost" title={$t("app.screens.OutboxScreen.try_sending_now", "Try sending now")} icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
+      {mine.length ? <Btn kind="ghost" title={$t("app.screens.OutboxScreen.try_sending_now", "Try sending now")} icon="send" style={{ marginTop: 12 }} onPress={() => flush()} /> : null}
     </Screen>
   );
 }
