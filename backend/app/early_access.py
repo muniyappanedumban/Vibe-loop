@@ -44,7 +44,8 @@ def lock(db: Session, d: dict, p: M.Post, me: M.User, w: dict | None = None) -> 
         d["earlyAccess"] = {"mine": True, "until": e["until"] if e else None, "maxHours": settings(db)["maxHours"], "priced": bool(settings(db)["pricePaise"])}; return d
     if not e: return d
     from .realtime import feature
-    price = settings(db)["pricePaise"] if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
+    from .place_prices import price_at
+    price = price_at(db, me, "early:drop", settings(db)["pricePaise"]) if feature(db, me, "tips") is True else None      # paying is off: no buy button that only answers "Not enabled"
     if has_paid(db, me.id, p.id): d["earlyAccess"] = {"until": e["until"], "unlocked": True}; return d
     for k in ("text", "mediaUrl", "slides", "poll", "sound", "lens", "edit"): d[k] = None
     d["comments"], d["view"] = [], {}
@@ -89,7 +90,8 @@ def buy(pid: str, b: BuyIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not e: raise HTTPException(404, "This Drop isn't in early access")
     if p.author_id == u.id: raise HTTPException(400, "It's your own Drop")
     if has_paid(db, u.id, pid): raise HTTPException(409, "You already have it")
-    price = settings(db)["pricePaise"]
+    from .place_prices import price_at
+    price = price_at(db, u, "early:drop", settings(db)["pricePaise"])
     if not price: raise HTTPException(409, "Early access has no price yet")
     from .routes_creator_money import paused
     if paused(db, p.author_id): raise HTTPException(409, "This creator has paused paid features")

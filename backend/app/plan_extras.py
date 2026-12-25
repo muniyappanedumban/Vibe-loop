@@ -105,6 +105,10 @@ def area_price(db: Session, u: M.User, pid: str, pr: dict | None, m: dict | None
     if not offered(db, u, pid, m):
         if renewal: return pr
         raise HTTPException(409, "This plan isn't offered in your area — pick another plan")
+    from .place_prices import price_at
+    if (n := price_at(db, u, f"plan:{pid}", pr["amount"])) != pr["amount"]:
+        from .routes_money import inr
+        pr = {**pr, "amount": n, "display": inr(n)["display"]}
     o = m.get("offer"); now = M.now_ms()
     if o and o["startAt"] <= now < o["endAt"]:
         return {**pr, "amount": max(100, pr["amount"] * (100 - int(o["percent"])) // 100), "was": pr["amount"], "offerEndsAt": o["endAt"]}

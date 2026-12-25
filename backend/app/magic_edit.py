@@ -118,16 +118,17 @@ def _extra(db: Session, uid: str) -> int:
 
 def price_of(db: Session, u: M.User, use: str, n: int) -> int | None:
     """Paise for n more edits, after the extra ones already made this month; None = more can't be bought."""
-    from .price_book import PriceItem, _where, rule_for, slab_of
+    from .price_book import PriceItem, _where, by_pct, rule_for, slab_of
     from .slabs import SlabError, compute
     code = _line(db, u, use)
     if not code: return None
-    if r := rule_for(db, code, _where(db, u)): return r["price"] * n
-    if sl := slab_of(db, code):
+    r = rule_for(db, code, _where(db, u)); pct = r.get("pct") if r else None
+    if r and pct is None and not r.get("slab"): return r["price"] * n
+    if sl := (r or {}).get("slab") or slab_of(db, code):
         had = _extra(db, u.id)
-        try: return compute(sl, had + n)["total"] - (compute(sl, had)["total"] if had else 0)
+        try: due = compute(sl, had + n)["total"] - (compute(sl, had)["total"] if had else 0); return due if pct is None else by_pct(due, pct)
         except SlabError: return None
-    return db.get(PriceItem, code).price * n
+    return (r["price"] if r else db.get(PriceItem, code).price) * n
 
 
 def rupees(p: int) -> str: return f"₹{p / 100:,.2f}".removesuffix(".00")

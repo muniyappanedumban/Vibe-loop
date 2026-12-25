@@ -188,7 +188,7 @@ def test_prices_person_city_state(client, admin, open_):
     assert client.get("/me/join", headers=h).json()["placeFields"] == ["state", "city"] and client.put("/me/join/place", headers=h, json={"state": "TN"}).json()["code"] == "place_more"
     assert client.put("/me/join/place", headers=h, json={"state": "TN", "city": "chennai"}).json()["fee"]["amount"] == 10_000
     second(client, client.post(url, headers=admin, json={"price": 0, "people": [uid], "note": "a guest"})); assert client.get("/me/join", headers=h).json()["why"] == "free"
-    assert client.post("/admin/prices/jobs.individual_job_posting/rules", headers=admin, json={"price": 100, "cities": ["x"], "note": "start"}).status_code == 400
+    assert client.post("/admin/prices/jobs.individual_job_posting/rules", headers=admin, json={"price": 100, "cities": ["x"], "note": "start"}).status_code == 202
 
 def test_a_refund_leaves_it_open_and_staff_decide(client, admin, open_):
     uid, h = person(client); a = pay(client, uid, h)

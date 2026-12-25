@@ -28,7 +28,12 @@ def _kv(db: Session, key: str) -> dict: r = db.get(M.KV, (NS, key)); return dict
 
 # ---------------------------------------------------------------- prices
 def priced(db: Session, u: M.User, plans: dict) -> dict:
-    """The plans with the prices this person pays: the same numbers on the list and at checkout."""
+    """The plans with the prices this person pays: the same numbers on the list and at checkout. A rule for a place (place_prices) counts on top; a price set for one person stays."""
+    from .place_prices import price_at
+    own = _kv(db, f"price:{u.id}") if on(db, u) else {}
+    return {t: v if t == "free" or v["custom"] else {**v, **{k: price_at(db, u, f"rji:{t}:{k}", v.get(k)) for k in ("month", "year") if not (own.get(t) or {}).get(k)}} for t, v in _set(db, u, plans).items()}
+
+def _set(db: Session, u: M.User, plans: dict) -> dict:
     if not on(db, u): return plans
     from .config_resolver import zone_for, zones
     from .india_states import codes
