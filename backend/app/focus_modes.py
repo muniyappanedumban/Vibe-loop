@@ -20,7 +20,7 @@ P = {"toggle": 1, "pref": 2, "chat": 3, "contact": 4, "group": 5, "schedule": 7,
 def iid(mode: str, pat: str) -> str: return CAT.item_id(25, MODES.index(mode) + 1, P[pat])
 def guard(db, mode: str, pat: str, apps=("hush", "glow")):
     st = CAT.state(db)
-    if not any(CAT.enabled(st, iid(mode, pat), a) for a in apps): raise HTTPException(403, f"Feature {iid(mode, pat)} is turned off")
+    if not any(CAT.enabled(st, iid(mode, pat), a) for a in apps): raise CAT.off(iid(mode, pat))
     if pat == "schedule" and not any(CAT.enabled(st, CAT.item_id(25, 10, 7), a) for a in apps): raise HTTPException(403, "Focus schedule is turned off")
 
 def blank(mode):
