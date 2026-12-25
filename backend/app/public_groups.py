@@ -83,7 +83,6 @@ def cards(db: Session, u: M.User, convs: list, limit: int) -> list[dict]:
 def discover(q: str = Query("", max_length=60), state: str | None = Query(None, pattern=r"^[A-Za-z]{2}$"), city: str | None = Query(None, max_length=40), category: Literal[CATEGORIES] | None = None, before: int | None = Query(None, ge=0),  # type: ignore[valid-type]
              limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    from .routes_groups import settings
     s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
     if category: s = s.where(M.Conv.category == category)
     if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
