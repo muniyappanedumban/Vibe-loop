@@ -56,7 +56,7 @@ import { VibeMojiPicture } from './pages/VibeMojiPicture';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { NAV_GROUPS, HELP, HIDDEN_PAGES, TAB_OF, groupOf, loadFavs, saveFavs } from './nav';
 import { matches, searches, noteSearch, saveSearch, clearSearches } from './adminFind';
 import { STARTER, countOpen, keyWords, mostUsed, switchWords, switchFind, type About } from './easyAdmin';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
@@ -80,7 +80,7 @@ import { Enterprise } from './pages/Enterprise';
 import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { SHOW_IN_MENU } from './wayfinder'; import { FindHelper } from './pages/FindHelper';
 import { AdminTour, startTour } from './pages/AdminTour';
-import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import type { ApiUser, Overview, MoneyNow, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 // Admin speed (vl9, 21 Dec): pages used only by the page switch load when opened, not with the panel.
 const ConnectionsDesk = lazy(() => import('./pages/ConnectionsDesk').then(m => ({ default: m.ConnectionsDesk })));
@@ -786,7 +786,14 @@ function DashPeriods({ by }: { by: NonNullable<Overview['periods']> }) {
   const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k]; const n = (x: number) => x.toLocaleString('en-IN');
   return <Card title="New in this time" extra={<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} />}>
     <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} /><Kpi label="People who used the app" value={n(p.active)} /><Kpi label="New posts" value={n(p.posts)} /><Kpi label="New reactions" value={n(p.reactions)} />
-      <Kpi label="New reports" value={n(p.reports)} />{p.payments === null || p.paidPaise === null ? null : <Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} />}</div></Card>;
+      <Kpi label="New reports" value={n(p.reports)} />{p.payments === null || p.paidPaise === null ? null : <Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} />}
+      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={`₹${(p.adsPaise / 100).toLocaleString('en-IN')}`} />}</div></Card>;
+}
+/** Owner, 26 Dec: plans, payments and refunds on the first page. Each line opens the page where it is worked on. */
+const MONEY_NOW: [keyof MoneyNow, string, string, string][] = [['paymentsToCheck', 'Payments to check', 'recon', 'myupi'], ['paymentsWaiting', 'Payments not finished today', 'txmon', 'txmon'], ['refundsWaiting', 'Refunds asked for', 'refunds', 'refunds'],
+  ['plansRunning', 'Plans running', 'plans', 'subsdesk'], ['plansLate', 'Plans waiting for a renewal payment', 'plans', 'subsdesk'], ['plansEnded', 'Plans ended', 'plans', 'subsdesk']];
+function MoneyNowCard({ m }: { m: MoneyNow }) {
+  return <Card title="Money and plans now" extra={<a className="link" href="#/myupi">Open Payments →</a>}><ul className="queues">{MONEY_NOW.map(([k, name, icon, to]) => <li key={k}><a href={`#/${to}`}><Icon name={icon} /><span>{name}</span><b>{m[k].toLocaleString('en-IN')}</b></a></li>)}</ul></Card>;
 }
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
@@ -801,6 +808,8 @@ function Dashboard() {
         <div><h2>Today on LoopVib</h2><p>Every number below is real and comes from the server. {health.data ? 'The server is working.' : health.error ? 'The server did not answer the health check.' : 'Checking the server…'}</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
+      {o.periods ? <DashPeriods by={o.periods} /> : null}
+      {o.money ? <MoneyNowCard m={o.money} /> : null}
       <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
       <MostUsed />
       {may('config.read') ? <MainSwitches /> : null}
@@ -810,7 +819,6 @@ function Dashboard() {
         <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={o.gross === null || o.fees === null ? undefined : `Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
         {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
-      {o.periods ? <DashPeriods by={o.periods} /> : null}
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
         {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
@@ -3139,11 +3147,11 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false, n14 = false }: {
   const [open, setOpen] = useState(() => ({ part: of(slug), sub: subOf(slug) })); const show = (k: string) => setOpen({ part: of(k), sub: subOf(k) });
   useEffect(() => show(slug), [slug, mode]);
   const [lit, setLit] = useState('');      // Learn Route, "Show me in the menu": open the way to the page and light its row
-  useEffect(() => { const f = (e: Event) => { const k = (e as CustomEvent<string>).detail; setF(''); show(k); setLit(k); }; addEventListener(SHOW_IN_MENU, f); return () => removeEventListener(SHOW_IN_MENU, f); }, [mode]);
+  useEffect(() => { const f = (e: Event) => { const d = (e as CustomEvent<string>).detail, k = TAB_OF[d] ?? d; setF(''); show(k); setLit(k); }; addEventListener(SHOW_IN_MENU, f); return () => removeEventListener(SHOW_IN_MENU, f); }, [mode]);
   useEffect(() => { if (!lit) return; const r = requestAnimationFrame(() => document.querySelector('.sidenavrow.lit')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); const t = setTimeout(() => setLit(''), 4000); return () => { cancelAnimationFrame(r); clearTimeout(t); }; }, [lit]);
   // Closing the section above moves the one just pressed: keep it, and what it opened, in view.
   useEffect(() => { const b = box.current; (b?.querySelector('.navfold[data-open] .navfold[data-open]') ?? b?.querySelector('.navpart[data-open]'))?.scrollIntoView({ block: 'nearest' }); b?.querySelector('.navpart a.on')?.scrollIntoView({ block: 'nearest' }); }, [open]);
-  const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
+  const shown = pages.filter(([k, l]) => (ql || !TAB_OF[k]) && (!ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql)));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className={'sidenavrow' + (k === lit ? ' lit' : '')}><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
   type Rows = typeof shown;
@@ -3489,7 +3497,7 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>LOOPVIB</b><small>Admin · {MADE_BY.maker}</small></div></div>
-        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} n14={n14} />
+        <SideNav pages={pages} slug={(TAB_OF[slug] as Slug | undefined) ?? slug} badge={badge} v2={v2} n20={n20} n14={n14} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>

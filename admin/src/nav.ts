@@ -450,4 +450,6 @@ export const loadFavs = (): string[] => { try { return JSON.parse(localStorage.g
 export const saveFavs = (f: string[]) => localStorage.setItem(FAV, JSON.stringify(f.slice(0, 20)));
 
 /** Not in the menu, the guides or the search, and not opened by their address: nothing on the server reads what this page saves. The code stays. */
+/** Addresses that open a tab of another page: they work and search finds them, but the menu shows the page once (owner, 26 Dec: no double entries). */
+export const TAB_OF: Record<string, string> = { paymethods: 'myupi', plans: 'myupi' };
 export const HIDDEN_PAGES: readonly string[] = ['features', 'countries'];   // countries: LoopVib is India-only (owner 13 Dec); the one country is IN and the one currency is ₹, so there is nothing to edit

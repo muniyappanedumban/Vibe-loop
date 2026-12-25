@@ -19,7 +19,7 @@ const n0 = (x: number) => x.toLocaleString('en-IN');
 const dur = (ms: number) => (ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)} h` : ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 1000)} s`);
 const inr = (p: number) => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const STEP: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', paid: 'Paid (tip, store or plan)' };
-const PRODUCT: Record<string, string> = { tip: 'Props (tips)', product: 'Stash (store)', subscription: 'Backstage Pass / plans' };
+const PRODUCT: Record<string, string> = { tip: 'Props (tips)', product: 'Stash (store)', subscription: 'Plans' };
 
 function Bars({ pts, k }: { pts: Day[]; k: 'users' | 'posts' }) {
   const max = Math.max(1, ...pts.map(p => p[k] ?? 0)); const every = Math.max(1, Math.ceil(pts.length / 6)); const lbl = (d: string) => `${+d.slice(8)}/${+d.slice(5, 7)}`;

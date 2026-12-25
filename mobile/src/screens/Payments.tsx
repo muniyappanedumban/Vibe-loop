@@ -105,7 +105,7 @@ export function PaymentResult({ route, navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Payments.payment", "Payment")} sub={toPay ? o.label : undefined} />
       {toast}
-      {o.direct ? <DirectPay orderId={id} d={o.direct} onDone={load} show={show} /> : null}
+      {o.direct && o.status !== 'paid' ? <DirectPay orderId={id} d={o.direct} onDone={load} show={show} /> : null}
       {toPay ? null : <Card style={{ alignItems: 'center', gap: 6, paddingVertical: vsp(24), marginTop: o.direct ? 12 : 0 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
           {o.status === 'pending' && !unsure ? <RupeeSpinner motionKey="both.paying" /> : null}
@@ -132,7 +132,7 @@ export function PaymentResult({ route, navigation }: any) {
       </View>
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
         <Text style={T.h3} accessibilityRole="header">{$t("app.screens.Payments.receipt", "Receipt")}</Text>
-        {[['Receipt no.', o.receipt.number], ['Item', o.label], ['Amount paid', inr(o.receipt.paidTotal)], ['Paid on', when(o.paidAt)], ['Payment ref.', o.providerRef ?? '—'],
+        {[['Receipt no.', o.receipt.number], ['Item', o.label], ['Amount paid', inr(o.receipt.paidTotal)], ['Paid on', when(o.paidAt)], ...(o.providerRef ? [['Payment ref.', o.providerRef]] : []),
           ['Status', WORD[o.status]]].map(([k, v]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(5) }}><Text style={T.small}>{k}</Text><Text style={[T.body, { flexShrink: 1, textAlign: 'right' }]} selectable>{v}</Text></View>)}
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Payments.this_is_a_payment_receipt_not_a_gst_tax_", "This is a payment receipt, not a GST tax invoice.")}</Text>
       </Card></Slide> : null}
