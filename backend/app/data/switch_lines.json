@@ -932,6 +932,7 @@
     "name": "Business API webhook events",
     "line": "The business's webhook hears when a message is sent and when a person says yes or stop."
   },
+  "bizApiMonthPlan": {"name": "Business API monthly plan", "line": "The monthly Business API price is taken from the business's ad wallet once a month."},
   "bizApiSandbox": {
     "name": "Business API test keys",
     "line": "Test keys reach only the business's own team and are never billed."

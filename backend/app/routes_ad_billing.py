@@ -262,10 +262,10 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     if db.scalar(select(AdInvoice.id).where(AdInvoice.advertiser_id == adv.id, AdInvoice.month == month)): return None
     start, end = _span(db, month)
     rows = db.execute(select(A.AdWalletEntry.kind, func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(
-        A.AdWalletEntry.advertiser_id == adv.id, A.AdWalletEntry.kind.in_(("spend", "refund")), A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end
+        A.AdWalletEntry.advertiser_id == adv.id, A.AdWalletEntry.kind.in_(("spend", "refund", "bizapi")), A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end
     ).group_by(A.AdWalletEntry.kind)).all()
     k = {r[0]: int(r[1]) for r in rows}
-    net = -k.get("spend", 0) - k.get("refund", 0)
+    net = -k.get("spend", 0) - k.get("bizapi", 0) - k.get("refund", 0)      # Business API messages are billed with the month's ads
     net -= promo_used(db, adv.id, month, start, end, net)      # L1485 (tab vibeloop3): promo credit is a discount; GST only on what was paid
     if net == 0: return None
     s = gst.settings(db); bp = profile(db, adv.id)
