@@ -31,7 +31,7 @@ import { useChatLists } from '../chatLists';
 import { useChatPrefs } from '../smart';
 import { shortWords } from '../shortWords';
 import { behindLock } from '../starRules';
-import { chat, Conv, Msg, useChat } from '../useChat';
+import { chat, Conv, Msg, useChat, useChatParts } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
 import { NightTop, useNight } from '../night/NightKit';
@@ -44,7 +44,7 @@ const PAGE = 30;
 
 export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
   const night = useNight();
-  const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
+  const st = useChatParts('convs', 'error', 'ready'); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
   const [q, setQ] = useState(''); const [f, setF] = useState<Filter>('all'); const [view, setView] = useState<'chats' | 'requests' | 'archived'>('chats');

@@ -7,7 +7,7 @@ const path = require('path'), fs = require('fs');
 const REGISTER = /\/(App\.tsx|src\/screens\/extras\/index\.ts)$/;      // the lists of pages
 const WRAP = /^(needs|gate|bySide|withElder)$/;
 // Never apart: what stands around every page (bars, gates, locks, dialogs)
-const CORE = /^src\/(components\/(Gate|UI|Icon|Dialog|SystemStates|LaunchSplash|SideGate|HushLock|VaultGate|ConsentGate|Fx|Mark|Avatar|ModuleSwitch|FlashHost)\.tsx|navigation\/|theme\/|lib\/)/;
+const CORE = /^src\/(components\/(Gate|UI|Icon|Dialog|SystemStates|LaunchSplash|SideGate|HushLock|VaultGate|ConsentGate|Fx|Mark|Avatar|ModuleSwitch|FlashHost)\.tsx|navigation\/|theme\/|lib\/|chat\/FarRow\.tsx$)/;      // and what stands around every message (FarRow)
 const APART = /^src\/(screens|shop|learn|ads|lift|own|chat\/screens)\/|^src\/(components|chat)\/[A-Z]\w+\.tsx$/;
 const NO_NOTIFY = /\/src\/(chat\/importantDigest|lib\/(myDayReminders|styleWeekly|appPin|push))\.ts$/;      // never notify in a browser: src/lib/notifyNone.ts
 const EXT = ['.web.tsx', '.web.ts', '.tsx', '.ts'];
