@@ -315,7 +315,7 @@ export function RjiPlans({ navigation }: any) {
   const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) { Linking.openURL(o.payUrl).catch(() => show('Could not open the payment page')); if (o.orderId) openPaymentResult(o.orderId); } else show('Payment page is not available yet'); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb10', 'Not available'))).finally(() => setBusy(false)); };
   const cancel = () => call<any>('POST', '/rji/cancel').then(r => { show(r.message); return load(); }).catch(e => setErr(e?.message));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN')}` : ''}` : ''} />
+    <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}` : ''} />
     <LoadState loading={!p && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {p ? <>
       <PlayPlans kind="rji" changed={load} />

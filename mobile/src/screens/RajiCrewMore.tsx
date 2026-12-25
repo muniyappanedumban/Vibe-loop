@@ -74,7 +74,7 @@ function Schedule({ kit }: { kit: Kit }) {
     {err || !d ? <LoadState loading={!err} err={err} onRetry={load} /> : null}
     {d?.items.length ? <Card><H k={k} t={tr('sch_list', 'TIMES')} />{d.items.map(p => <Row key={p.id} title={p.name} sub={`${String(p.hour).padStart(2, '0')}:00 · ${p.days.map((i: number) => tr(`d${i}`, DAYS[i])).join(' ')}`}
       right={<Btn small kind="ghost" title={tr('remove', 'Remove')} disabled={busy} onPress={() => run(call('DELETE', `/raji/schedule/${p.id}`).then(load))} />} />)}</Card> : null}
-    {d?.runs.length ? <Card><H k={k} t={tr('sch_runs', 'PAST RUNS')} />{d.runs.map((r, i) => <Row key={i} title={r.name} sub={`${new Date(r.at).toLocaleString('en-IN')} · ${said(r.steps) || tr('nothing', 'nothing found')}`} />)}</Card> : null}
+    {d?.runs.length ? <Card><H k={k} t={tr('sch_runs', 'PAST RUNS')} />{d.runs.map((r, i) => <Row key={i} title={r.name} sub={`${new Date(r.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · ${said(r.steps) || tr('nothing', 'nothing found')}`} />)}</Card> : null}
   </>;
 }
 
