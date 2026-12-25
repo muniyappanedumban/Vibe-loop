@@ -35,6 +35,7 @@ from .feature_registry import META
 router = APIRouter(tags=["marketing-plus"])
 KEYS = ("mkOptimise", "mkAutoPlaces", "mkFunnel", "mkAnalytics", "mkEvents", "mkAttribution", "mkRaji", "mkSeo", "mkLanding", "mkRetention", "mkMetrics", "mkFatigue")
 for _k in KEYS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("ads", "vibeloop4", "normal", []))
+SPENDS = ("mkOptimise", "mkAttribution", "mkRetention")      # the parts that change what a campaign spends (_uses): only these can have a limit or a fee
 NS = "mkPlus"; DAY = 86_400_000
 
 
@@ -386,7 +387,8 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/marketing")
 def admin_get(a: M.User = Depends(perm("marketing.read")), db: Session = Depends(get_db)):
-    return {**cfg(db), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
+    v = cfg(db)
+    return {**v, **{f: {k: x for k, x in v[f].items() if k in SPENDS} for f in ("caps", "fees")}, "limitKeys": list(SPENDS), "keys": list(KEYS), "on": {k: feature(db, None, k) is True for k in KEYS}}
 
 
 @router.put("/admin/marketing")
@@ -394,6 +396,7 @@ def admin_put(b: CfgIn, a: M.User = Depends(perm("marketing.write")), db: Sessio
     bad = [k for k in [*b.matrix, *b.caps, *b.fees] if k not in KEYS]
     if bad: raise HTTPException(400, f"Unknown part: {', '.join(bad)}")
     if any(v < 0 for v in [*b.caps.values(), *b.fees.values()]) or any(v > 10_000 for v in b.fees.values()): raise HTTPException(400, "Caps 0 or more; fees 0 to 10000 basis points")
+    if none := sorted({k for d in (b.caps, b.fees) for k, x in d.items() if x and k not in SPENDS}): raise HTTPException(400, f"{', '.join(none)} spends no money, so a limit or a fee would do nothing. Only {', '.join(SPENDS)} can have one")
     kv_put(db, NS, "cfg", {"matrix": {k: v.model_dump() for k, v in b.matrix.items()}, "caps": b.caps, "fees": b.fees, "by": a.handle, "at": M.now_ms()})
     audit(db, a.handle, "mk.cfg", b.reason[:200]); db.commit(); return admin_get(a, db)
 

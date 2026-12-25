@@ -98,7 +98,7 @@ export function LeadsNextCard({ can }: { can: boolean }) {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-type Mk = { keys: string[]; on: Record<string, boolean>; matrix: Record<string, { cities: string[]; plans: string[]; placements: string[] }>; caps: Record<string, number>; fees: Record<string, number> };
+type Mk = { keys: string[]; limitKeys?: string[]; on: Record<string, boolean>; matrix: Record<string, { cities: string[]; plans: string[]; placements: string[] }>; caps: Record<string, number>; fees: Record<string, number> };
 /** marketing_plus.py: each part's switch state (turned on in Feature centre, per person and state there), and here its cities, plans,
     placements (empty = all), a budget cap and a fee. The ads emergency stop still stops all of it. */
 export function MarketingCard({ can }: { can: boolean }) {
@@ -114,8 +114,8 @@ export function MarketingCard({ can }: { can: boolean }) {
     <div className="scroll"><table className="tbl"><thead><tr><th>Part</th><th>Switch</th><th>Cities (districts)</th><th>Plans</th><th>Placements</th><th>Cap ₹</th><th>Fee bps</th></tr></thead><tbody>
       {m.keys.map(k => { const x = m.matrix[k] ?? { cities: [], plans: [], placements: [] }; const cell = (f: 'cities' | 'plans' | 'placements') => <input aria-label={`${k} ${f}`} disabled={!can} defaultValue={x[f].join(', ')} onBlur={e => e.target.value !== x[f].join(', ') && void save(k, f, e.target.value)} />;
         return <tr key={k}><td>{k}</td><td><Pill tone={m.on[k] ? 'amber' : 'gray'}>{m.on[k] ? 'on' : 'off'}</Pill></td><td>{cell('cities')}</td><td>{cell('plans')}</td><td>{cell('placements')}</td>
-          <td><input type="number" min={0} aria-label={`${k} cap`} disabled={!can} defaultValue={(m.caps[k] ?? 0) / 100} onBlur={e => Number(e.target.value) * 100 !== (m.caps[k] ?? 0) && void save(k, 'cap', e.target.value)} /></td>
-          <td><input type="number" min={0} max={10000} aria-label={`${k} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></tr>; })}
+          {m.limitKeys && !m.limitKeys.includes(k) ? <td colSpan={2} className="muted small">Spends nothing</td> : <><td><input type="number" min={0} aria-label={`${k} cap`} disabled={!can} defaultValue={(m.caps[k] ?? 0) / 100} onBlur={e => Number(e.target.value) * 100 !== (m.caps[k] ?? 0) && void save(k, 'cap', e.target.value)} /></td>
+          <td><input type="number" min={0} max={10000} aria-label={`${k} fee`} disabled={!can} defaultValue={m.fees[k] ?? 0} onBlur={e => Number(e.target.value) !== (m.fees[k] ?? 0) && void save(k, 'fee', e.target.value)} /></td></>}</tr>; })}
     </tbody></table></div>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
