@@ -13,6 +13,7 @@ import { ChatIcon, type ChatIconName } from './ChatIcon';
 import { useShown, useVaultView } from './vault';
 import { shownChat } from '../lib/vaultRules';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { pageOpen } from '../lib/openDoor';
 import { whenWords } from './CallPlanCard';
 
 export const favourites = (convs: any[], vault: { on: boolean; ready: boolean; ids: readonly string[] }) => convs.filter(c => shownChat(vault, c.id) && c.pinned && !c.group && !c.request && !c.archived && c.members?.[0]).slice(0, 8);
@@ -21,7 +22,7 @@ export const usePlans = () => useConfig(s => (s.cfg.features as any)?.callSchedu
 
 export function CallsTop({ navigation }: { navigation: any }) {
   const on = useCallsHub(), planOn = usePlans(); const linksOn = useConfig(s => (s.cfg.features as any)?.callLinks === true);
-  const calOn = useCatalogOn(itemId(35, 1, 1), 'hush');      // the Calendar's own switch (planner M035 "event")
+  const calOn = [useCatalogOn(itemId(35, 1, 1), 'hush'), useConfig(c => pageOpen(c.cfg as any, 'Calendar'))].every(Boolean);      // the Calendar's own switch (planner M035 "event"), and its page
   const vault = useVaultView(); const convs = useChat(s => s.convs), friends = useChat(s => s.friends); const favs = favourites(convs, vault);      // a vaulted chat never shows while the vault is shut
   const [pick, setPick] = useState<'audio' | 'video' | null>(null); const [q, setQ] = useState('');
   if (!on) return null;

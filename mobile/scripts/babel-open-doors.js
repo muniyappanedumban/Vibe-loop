@@ -21,13 +21,20 @@ module.exports = function openDoors({ types: t }) {
     const xs = only.body.map(s => t.isExpressionStatement(s) ? s.expression : null); if (!xs.length || xs.some(x => !x)) return null;
     const gos = xs.filter(isGo); return gos.length === 1 && xs.every(x => isGo(x) || isClose(x)) ? gos[0] : null;
   };
+  // onPress={go('Blog')}, with const go = (r, p) => () => navigation.navigate(r, p) above it: the same button written shorter (26 Dec: 76 rows were missed)
+  const short = (c, scope) => {
+    if (t.isConditionalExpression(c) && t.isIdentifier(c.alternate, { name: 'undefined' })) return short(c.consequent, scope);
+    if (!t.isCallExpression(c) || !t.isIdentifier(c.callee) || !t.isStringLiteral(c.arguments[0])) return null;
+    const b = scope.getBinding(c.callee.name), f = b && t.isVariableDeclarator(b.path.node) ? b.path.node.init : null; if (!t.isArrowFunctionExpression(f) || !t.isIdentifier(f.params[0])) return null;
+    const to = go(f.body); return to && t.isIdentifier(to.arguments[0], { name: f.params[0].name }) ? c : null;
+  };
   return { name: 'vibeloop-open-doors', visitor: { JSXElement: { exit(p, state) {
     const n = p.node, o = n.openingElement; if (n.__door || !ours(state) || !t.isJSXIdentifier(o.name)) return; n.__door = true;
     const press = o.attributes.filter(a => t.isJSXAttribute(a) && a.name.name === 'onPress'); if (press.length !== 1 || !t.isJSXExpressionContainer(press[0].value)) return;
-    const fn = press[0].value.expression, c = go(fn); if (!c || !c.arguments.length) return;
+    const fn = press[0].value.expression, full = go(fn), c = full || short(fn, p.scope); if (!c || !c.arguments.length) return;
     const a = bare(c.arguments[0]), list = t.isMemberExpression(a) && !a.computed && FROM_LIST.test(a.property.name) && plain(bare(a.object));
     if (c.arguments.length > 1 && !BUTTON.test(o.name.name) && !(list && !/Card$/.test(o.name.name))) return;
-    const own = (t.isConditionalExpression(fn) ? fn.consequent : fn).params.length > 0;
+    const own = !!full && (t.isConditionalExpression(fn) ? fn.consequent : fn).params.length > 0;
     const name = t.isStringLiteral(a) ? t.cloneNode(a) : list && !own ? t.cloneNode(a) : null; if (!name) return;
     const door = () => t.memberExpression(t.identifier('globalThis'), t.identifier('__door'));
     const e = t.conditionalExpression(t.logicalExpression('&&', door(), t.unaryExpression('!', t.callExpression(door(), [t.arrowFunctionExpression([], name)]))), t.nullLiteral(), n);
