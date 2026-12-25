@@ -10,13 +10,13 @@ import { useSkyline } from '../theme/skylineHooks';
 import { Mo } from '../lib/motionKit';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag, Chip } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
@@ -214,18 +214,27 @@ const EV: Record<string, { label: string; icon: any; tint: string }> = {
   '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: noGreen('#0D795C') }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
   '2fa_reset_by_staff': { label: 'Two-factor reset by support', icon: 'lock', tint: C.danger }, recovery_codes_new: { label: 'New recovery codes', icon: 'lock', tint: C.violet },
   session_revoked: { label: 'Device signed out', icon: 'layers', tint: C.inkSoft }, sessions_revoked: { label: 'Devices signed out', icon: 'layers', tint: C.inkSoft },
+  profile_change: { label: 'Profile changed', icon: 'user', tint: C.violet }, settings_change: { label: 'Settings changed', icon: 'layers', tint: C.violet },      // UX gap 14 (activityChanges, OFF)
 };
+/** UX gap 14: what changed, in words (the server sends words only, never the values). */
+const CHANGE = (w: string): string => ({ name: $t('app.screens.Security.ch_name', 'name'), bio: $t('app.screens.Security.ch_bio', 'bio'), photo: $t('app.screens.Security.ch_photo', 'photo'), cover: $t('app.screens.Security.ch_cover', 'cover'),
+  links: $t('app.screens.Security.ch_links', 'links'), place: $t('app.screens.Security.ch_place', 'place'), privacy: $t('app.screens.Security.ch_privacy', 'privacy'), notifications: $t('app.screens.Security.ch_notifications', 'notifications'),
+  language: $t('app.screens.Security.ch_language', 'language'), other: $t('app.screens.Security.ch_other', 'other settings') } as Record<string, string>)[w] ?? w;
+const isChange = (k: string) => k === 'profile_change' || k === 'settings_change';
 export function AccountActivity() {
   const [d, err, reload] = useLoad<{ items: { id: number; at: number; kind: string; detail: string; ip: string }[] }>('/me/security-events');
+  const changesOn = useSwitch('activityChanges'); const [only, setOnly] = useState<'all' | 'signin' | 'change'>('all');
+  const shown = (d?.items ?? []).filter(e => !changesOn || only === 'all' || (only === 'change' ? isChange(e.kind) : !isChange(e.kind)));
   const sky = useSkyline('glow');   // Skyline ON: the warm tint is a Skyline warm tone (the old tangerine went dark on the navy tile)
   const tintOf = (t: string) => (sky ? (t === C.tangerine ? sky.c.warm[0] : t === C.inkSoft ? sky.c.inkSoft : t === C.danger ? sky.c.danger : t === C.violet ? sky.c.accent : t) : t);
   return (
     <Screen>
-      <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
+      <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={changesOn ? $t('app.screens.Security.activity_sub_changes', 'Sign-ins and changes to your account') : $t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
+      {changesOn ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>{([['all', $t('app.screens.Security.f_all', 'All')], ['signin', $t('app.screens.Security.f_signin', 'Sign-ins and safety')], ['change', $t('app.screens.Security.f_change', 'Changes')]] as const).map(([k, l]) => <Chip key={k} label={l} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}
       {!d ? <Loading err={err} retry={reload} /> : (
         <Card>
-          <Mo motionKey="both.r72_shared_activity_timeline_dots">{d.items.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={k.label} sub={[e.detail, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
-          {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
+          <Mo motionKey="both.r72_shared_activity_timeline_dots">{shown.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; const what = isChange(e.kind) ? e.detail.split(',').filter(Boolean).map(CHANGE).join(', ') : e.detail; return <Row key={e.id} icon={k.icon} tint={tintOf(k.tint)} title={e.kind === 'profile_change' ? $t('app.screens.Security.ev_profile_change', 'Profile changed') : e.kind === 'settings_change' ? $t('app.screens.Security.ev_settings_change', 'Settings changed') : k.label} sub={[what, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}</Mo>
+          {!shown.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
         </Card>)}
     </Screen>
   );

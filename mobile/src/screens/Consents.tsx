@@ -1,6 +1,8 @@
 // Review and withdraw consents (Privacy dashboard → Consents). Marketing can be switched on/off freely. Terms and Privacy
 // are needed to run the account: withdrawing them is the same as leaving, so we point to sign-out / Delete account.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { call } from '../lib/api';
+import { dateTime } from '../lib/locale';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -13,7 +15,11 @@ const when = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', 
 
 export function Consents({ navigation }: any) {
   const { c, load, give } = useConsents(); const [missing, setMissing] = useState<Record<string, boolean>>({}); const [loaded, setLoaded] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  // UX gap 13 (consentHistory, OFF): every version accepted or withdrawn, with dates, under each document.
+  const histOn = useSwitch('consentHistory'); const [hist, setHist] = useState<{ document: string; version: string; accepted: boolean; at: number }[] | null>(null); const [histErr, setHistErr] = useState(false); const [opened, setOpened] = useState<string | null>(null);
+  const loadHist = () => { setHistErr(false); call<{ items: any[] }>('GET', '/me/consents/history').then(r => setHist(r.items ?? [])).catch(() => setHistErr(true)); };
   useEffect(() => { load().finally(() => setLoaded(true)); }, []);
+  useEffect(() => { if (histOn) loadHist(); }, [histOn, c?.documents?.marketing?.at, c?.documents?.voice?.at]);      // a change here shows up in the list
   const setMarketing = async (on: boolean) => { setBusy(true); try { await give('marketing', on); show(on ? 'Offers & news on' : 'Withdrawn — no more offers or news'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const setVoice = async (on: boolean) => { setBusy(true); try { await give('voice', on); show(on ? 'Voice help on' : 'Withdrawn — voice help off'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
@@ -32,6 +38,12 @@ export function Consents({ navigation }: any) {
             <Text style={[T.small, { marginTop: 6 }]}>{DOCS[d].what}</Text>
             <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
+            {histOn ? (() => { const mine = (hist ?? []).filter(h => h.document === d); const on = opened === d; return <>
+              <Pressable onPress={() => (histErr ? loadHist() : setOpened(on ? null : d))} disabled={!histErr && !mine.length} accessibilityRole="button" accessibilityState={{ expanded: on }} style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={{ color: histErr || mine.length ? C.violet : C.inkSoft, fontWeight: '700' }}>{histErr ? $t('app.screens.Consents.hist_retry', 'Could not load the history. Try again') : !hist ? $t('app.screens.Consents.hist_loading', 'Loading the history…') : !mine.length ? $t('app.screens.Consents.hist_none', 'No history yet') : on ? $t('app.screens.Consents.hist_hide', 'Hide the history') : $t('app.screens.Consents.hist_show', 'Every version ({n})').replace('{n}', String(mine.length))}</Text>
+              </Pressable>
+              {on ? mine.map((h, i) => <Text key={i} style={[T.small, { marginTop: 2 }]}>{(h.accepted ? $t('app.screens.Consents.hist_yes', 'Agreed to version {v}') : $t('app.screens.Consents.hist_no', 'Withdrew version {v}')).replace('{v}', h.version)} · {dateTime(h.at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</Text>) : null}
+            </>; })() : null}
           </Card>); })}
         <WorkConsentRow navigation={navigation} />
         <Card style={{ marginTop: S.sm }}>
