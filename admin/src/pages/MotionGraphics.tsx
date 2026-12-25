@@ -58,8 +58,8 @@ export function MotionGraphics() {
         if (!ps.length) return null; const areaOn = cur.areas?.[a] !== false;
         return <Card key={a} title={`${nice(a)} · ${ps.filter(eff).length}/${ps.length}`}>
           <div className="row small"><label><input type="checkbox" checked={areaOn} onChange={e => setArea(a, e.target.checked)} /> Whole area on</label>
-            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, true)}>Turn these {ps.length} on</button>
-            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, false)}>Turn these off</button></div>
+            <button className="btn sm ghost" disabled={!areaOn || ps.every(eff)} onClick={() => setMany(ps, true)}>Turn these {ps.length} on</button>
+            <button className="btn sm ghost" disabled={!areaOn || !ps.some(eff)} onClick={() => setMany(ps, false)}>Turn these off</button></div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 10, opacity: areaOn ? 1 : 0.5 }}>
             {ps.map(p => <label key={p.key} className="small" style={{ minWidth: 190 }}><input type="checkbox" disabled={!areaOn} checked={cur.places?.[p.key] ?? p.default} onChange={e => setPlace(p.key, e.target.checked)} /> {label(p.key)}{p.heavy ? ' · heavy' : ''}{p.upload ? ' · artwork' : ''}</label>)}
           </div>

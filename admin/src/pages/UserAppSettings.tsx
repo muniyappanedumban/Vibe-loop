@@ -153,7 +153,7 @@ export function AllSwitchesPage() {
       const all2 = [...matrix(layers, 'features', fk, k => featureOn(undefined, k, reg.data)), ...matrix(layers, 'screens', sk, () => true)];
       const shown = onlyDiff ? differing(all2) : all2;
       return <Card title={`Control matrix · ${shown.length} switches × ${cols.length} scopes`} extra={<div className="row">
-        <div className="tabs"><button onClick={() => setView('list')}>List</button><button className="on">Matrix</button></div>
+        <div className="tabs"><button onClick={() => setView('list')}>List</button><button className="on" aria-pressed={true}>Matrix</button></div>
         <label className="small"><input type="checkbox" checked={onlyDiff} onChange={ev => setOnlyDiff(ev.target.checked)} /> Only where a scope differs from base</label>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list with that group picked.</p>
@@ -166,7 +166,7 @@ export function AllSwitchesPage() {
     }
     return <>
       <p className="note">This page is for many switches at once, or for one place, plan or language. For one feature, with its reason and history, open the <a className="link" href="#/switchdesk">Switch desk</a>.</p>
-      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
+      <div className="tabs" style={{ marginBottom: 8 }}><button className="on" aria-pressed={true}>List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
       <LayerBar e={e} note="Every switch in one list. Nothing changes until you press Save: look over your changes first. The buttons below act on the rows you see. Every save is kept in the history." />
       <Card title={`All switches · ${seen.length} of ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
         <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} aria-pressed={mod === k} onClick={() => setMod(k)}>{l}</button>)}</div>

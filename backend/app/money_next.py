@@ -268,7 +268,7 @@ def get_rcm(a: M.User = Depends(READ), db: Session = Depends(get_db)):
 @router.post("/admin/gst/rcm")
 def add_rcm(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     _on(db, a, "rcmBook"); why_ = _reason(b); amt, rate = b.get("amount"), b.get("rateBps", 1800)
-    if not isinstance(amt, int) or isinstance(amt, bool) or not 0 < amt <= 10**10 or not isinstance(rate, int) or not 0 <= rate <= 2800: raise HTTPException(422, "amount (paise) and rateBps 0-2800")
+    if not isinstance(amt, int) or isinstance(amt, bool) or not 0 < amt <= 10**10 or not isinstance(rate, int) or not 0 <= rate <= 4000: raise HTTPException(422, "Type an amount, and a GST rate from 0 to 40 per cent")
     r = kv_lock(db, NS, "rcm", []); xs = list(r.value or [])
     x = {"id": M.nid("rcm"), "supplier": str(b.get("supplier") or "")[:80], "amount": amt, "rateBps": rate, "gst": amt * rate // 10_000, "at": M.now_ms(), "by": a.handle, "why": why_}
     r.value = [x, *xs][:2000]; audit(db, a.handle, "gst.rcm", f"{x['id']} {amt}"); db.commit(); return x
@@ -296,8 +296,8 @@ def put_schedule(b: dict = Body(...), a: M.User = Depends(FIN), db: Session = De
     if not isinstance(xs, list) or len(xs) > 200: raise HTTPException(422, "items is a list")
     out = []
     for x in xs:
-        if not isinstance(x, dict) or not isinstance(x.get("from"), int) or not isinstance(x.get("rateBps"), int) or not 0 <= x["rateBps"] <= 2800 or not str(x.get("category") or ""):
-            raise HTTPException(422, "each item is {category, rateBps 0-2800, from (ms)}")
+        if not isinstance(x, dict) or not isinstance(x.get("from"), int) or not isinstance(x.get("rateBps"), int) or not 0 <= x["rateBps"] <= 4000 or not str(x.get("category") or ""):
+            raise HTTPException(422, "Each line needs a kind of payment, a GST rate from 0 to 40 per cent and a date")
         out.append({"category": str(x["category"])[:30], "rateBps": x["rateBps"], "from": x["from"]})
     _put(db, "taxsched", sorted(out, key=lambda x: x["from"])); audit(db, a.handle, "gst.schedule", f"{len(out)} ({why_})"); db.commit(); return {"items": out}
 

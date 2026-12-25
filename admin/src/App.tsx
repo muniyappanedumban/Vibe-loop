@@ -1805,13 +1805,13 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New group · not saved</Pill>}</div>}>
     <p className="note">Settings apply in this order: <b>all India → zone → creator tier → language</b>. A later one wins over an earlier one. {note}</p>
     <div className="row">
-      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{LAYER_KIND[k]}</button>)}</div>
+      <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} aria-pressed={kind === k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{LAYER_KIND[k]}</button>)}</div>
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
       <span className="editing">Editing <code>{layerName(e.layer)}</code></span>
     </div>
-    <div className="row mt small muted">Saved for:{Object.keys(e.lr.data!.layers).sort().map(k => <button key={k} className={'chip lchip' + (k === e.layer ? ' on' : '')} onClick={() => go(k)}>{layerName(k)}</button>)}</div>
+    <div className="row mt small muted">Saved for:{Object.keys(e.lr.data!.layers).sort().map(k => <button key={k} aria-pressed={k === e.layer} className={'chip lchip' + (k === e.layer ? ' on' : '')} onClick={() => go(k)}>{layerName(k)}</button>)}</div>
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
     {e.dirty ? <Changes was={e.saved} now={e.draft} /> : null}
     {e.risk.risky.length ? <label className="small whyline">Why? This change touches money, keys, rights or safety, so a reason is kept in the history (5 characters or more).

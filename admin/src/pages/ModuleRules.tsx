@@ -46,6 +46,6 @@ export function ModuleRules() {
       <label style={{ display: 'block' }}>Price book codes or lift:bike, lift:auto, lift:car, lift:way, lift:parcel (comma separated) <input value={it.prices.join(', ')} onChange={e => set(open, x => ({ ...x, prices: e.target.value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 12) }))} /></label>
       <button className="btn sm ghost" onClick={() => { const { [open]: _gone, ...rest } = now; setNow(rest); setOpen(''); }}>Remove {open}</button></div> : null}
     <div className="row" style={{ gap: 8, marginTop: 12 }}><button className="btn" disabled={busy || JSON.stringify(now) === JSON.stringify(q.data.items)} onClick={save}>{busy ? 'Saving…' : 'Save'}</button>
-      <button className="btn ghost" disabled={busy} onClick={() => { setNow(q.data!.items); setMsg(null); }}>Undo changes</button></div>
+      <button className="btn ghost" disabled={busy || JSON.stringify(now) === JSON.stringify(q.data.items)} onClick={() => { setNow(q.data!.items); setMsg(null); }}>Undo changes</button></div>
   </Card>;
 }

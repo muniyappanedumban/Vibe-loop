@@ -24,7 +24,7 @@ export function PeopleDesk() {
   const geo = useApi<{ code: string; name: string }[]>('/geo/states'); const stateName = (k: string) => geo.data?.find(x => x.code === k)?.name ?? k;
   const tiles = (rows: [string, number | null | undefined, string?][]) => <div className="kpis">{rows.map(([l, v, s]) => <Kpi key={l} label={l} value={count(v)} sub={s} />)}</div>;
   return <div className="grid" style={{ gap: 14 }}>
-    <div className="row" role="tablist" aria-label="People and money">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="row" role="tablist" aria-label="People and money">{TABS.filter(([k]) => !res.off || k === tab || ['overview', 'parts', 'web', 'profit'].includes(k)).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab !== 'more' && tab !== 'later' && tab !== 'profit' ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">Days <select value={kind} onChange={e => setKind(e.target.value)}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       {kind === 'custom' ? <><label className="small">From <input type="date" max={today} value={a} onChange={e => setA(e.target.value)} /></label><label className="small">To <input type="date" max={today} value={b} onChange={e => setB(e.target.value)} /></label></> : null}
