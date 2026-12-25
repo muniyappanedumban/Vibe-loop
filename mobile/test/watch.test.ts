@@ -57,7 +57,7 @@ test('a paid placement keeps its label, and views are counted for what is on scr
 test('it never stays above another screen', () => assert.match(home, /addListener\?\.\('blur', \(\) => setWatch\(null\)\)/));
 test('pulling down on the first one closes; its buttons say where the ends are', () => {
   assert.match(view, /if \(l\.s\.vertical\.hasDown === false\) l\.close\(\); else l\.s\.vertical\.down\(\);/);
-  assert.match(view, /label="Previous post" t="↑" off=\{s\.vertical\.hasDown === false\}/); assert.match(view, /label="Next post" t="↓" off=\{s\.vertical\.hasUp === false\}/);
+  assert.match(view, /label="Previous post" t="up" off=\{s\.vertical\.hasDown === false\}/); assert.match(view, /label="Next post" t="down" off=\{s\.vertical\.hasUp === false\}/);
 });
 test('hiding a card tells the stream, Undo too', () => assert.match(home, /if \(gone\) \{ goneOnce\.current = true; onHide\?\.\(p, String\(gone\.reason\)\); \} else if \(goneOnce\.current\) \{ goneOnce\.current = false; onHide\?\.\(p, null\); \}/));
 
