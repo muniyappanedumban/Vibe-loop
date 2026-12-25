@@ -131,12 +131,15 @@ def promotion_draft(b: DraftIn, db: Session = Depends(get_db), a: M.User = Depen
     from .promotions import PromotionIn, create, Media, Zone
     from .rji_content import draft
     from .rji_lang import detect
+    from pydantic import ValidationError
     lang = b.lang or detect(b.idea, "en")
     title = draft(db, a, "business", "title", b.idea, lang)["text"][:120]
     text = draft(db, a, "business", "caption", b.idea, lang)["text"][:1000]
-    zone = Zone(states=b.states, **({"districts": b.districts} if b.districts and "districts" in Zone.model_fields else {}))
-    pin = PromotionIn(brandId=b.brandId, channel="card", klass="official", title=title or b.idea[:120], text=text, format=b.format, media=Media(url=b.mediaUrl, kind=b.mediaKind) if b.mediaUrl else None,
-                      surfaces=b.surfaces, zone=zone, skippable=b.skippable, maxSec=b.maxSec, mandatoryReason=b.mandatoryReason, perUserDaily=b.perUserDaily, startAt=b.startAt, endAt=b.endAt)
+    try:
+        zone = Zone(states=b.states, **({"districts": b.districts} if b.districts and "districts" in Zone.model_fields else {}))
+        pin = PromotionIn(brandId=b.brandId, channel="card", klass="official", title=title or b.idea[:120], text=text, format=b.format, media=Media(url=b.mediaUrl, kind=b.mediaKind) if b.mediaUrl else None,
+                          surfaces=b.surfaces, zone=zone, skippable=b.skippable, maxSec=b.maxSec, mandatoryReason=b.mandatoryReason, perUserDaily=b.perUserDaily, startAt=b.startAt, endAt=b.endAt)
+    except ValidationError as e: raise HTTPException(422, f"Please check {', '.join(sorted({str(x['loc'][0]) for x in e.errors() if x['loc']})) or 'the draft'}")
     out = create(pin, a, db)
     audit(db, a.handle, "rji.admin.promotionDraft", f"{out.get('id')} {b.format} states={len(b.states)}"); db.commit()
     return {**out, "rji": {"title": title, "text": text, "lang": lang}, "next": "Review and submit it in the Promotion Centre; a second person approves before anyone sees it."}

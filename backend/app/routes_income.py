@@ -173,7 +173,7 @@ def _handles(db: Session, ids) -> dict: return dict(db.execute(select(M.User.id,
 class RulesIn(In):
     dayMax: int | None = Field(None, ge=1, le=10**9); monthMax: int | None = Field(None, ge=1, le=10**9); first: Literal["ads", "views"] = "ads"; pay: Literal["views", "minutes"] = "views"; reason: str = Field(min_length=5, max_length=300)
 @router.get("/admin/income/rules")
-def get_rules(a: M.User = Depends(RULE), db: Session = Depends(get_db)): return {**I.rules(db), "sources": [{"key": k, "name": n, "switch": s} for k, (n, s) in I.SOURCES.items()], "countedTo": I._kv(db, "income", "run").get("day")}
+def get_rules(a: M.User = Depends(RULE), db: Session = Depends(get_db)): return {**I.rules(db), "sources": [{"key": k, "name": n, "switch": s} for k, (n, s) in I.SOURCES.items() if s in I.BASE["features"]], "countedTo": I._kv(db, "income", "run").get("day")}
 @router.put("/admin/income/rules")
 def put_rules(b: RulesIn, a: M.User = Depends(RULE), db: Session = Depends(get_db)):
     if b.dayMax and b.monthMax and b.dayMax > b.monthMax: raise HTTPException(422, "The limit for a day is more than the limit for a month")

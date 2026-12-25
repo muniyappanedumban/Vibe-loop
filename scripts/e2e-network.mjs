@@ -37,8 +37,12 @@ try {
   await pg.evaluate(a => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = a; localStorage.setItem(k, JSON.stringify(s)); }, API);
   await visit(`${base}/?s=SignIn`, signInForm);
   const other = pg.getByRole('button', { name: /^Use email, @ID/ }).first(); if (await other.isVisible().catch(() => false)) { await other.click(); await signInForm(); }   // phone-first sign-in: switch to @ID
-  await pg.getByRole('textbox').first().fill('@riya.makes'); await pg.getByRole('button', { name: 'Send login code', exact: true }).click();
-  await pg.getByText('Demo mode', { exact: false }).first().waitFor({ timeout: 15000 });
+  const demo = pg.getByText('Demo mode', { exact: false }).first();
+  for (let i = 0; i < 3; i++) {      // the form is drawn again when the settings arrive, and a press at that moment is lost: type and press again, as a person would
+    await pg.getByRole('textbox').first().fill('@riya.makes', { timeout: 5000 }).catch(() => {}); await pg.getByRole('button', { name: 'Send login code', exact: true }).click({ timeout: 5000 }).catch(() => {});
+    if (await demo.waitFor({ timeout: 6000 }).then(() => true, () => false)) break;
+  }
+  await demo.waitFor({ timeout: 15000 });
   await pg.getByRole('button', { name: 'Use', exact: true }).click();
   // First sign-in: the optional phone prompt, and over it the DPDP consent gate (accept each item, as a person would). Whether the gate is up before or
   // after "Skip for now" could be pressed depends on which answer comes first, so do whatever is on top, until the tab bar is the top thing.
