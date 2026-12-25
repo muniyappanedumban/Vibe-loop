@@ -1,4 +1,5 @@
 import { withParams } from '../components/RouteGuard';
+import { SmallPic } from '../components/SmallPic';
 // Read and save (owner's 37 parts, 16 Dec; numbers 20 to 23; server reads.py; every switch OFF): long stories, the quiet reading page, parts of a saved board, and what is known about me.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -33,10 +34,10 @@ export function Reads({ navigation }: any) {
     <View style={[wrap, { marginBottom: S.md }]}><Chip label={$t(K + 'all', 'Everybody')} active={pick.who === 'all' && !pick.topic} onPress={() => setPick({ who: 'all', topic: '' })} /><Chip label={$t(K + 'following', 'People I follow')} active={pick.who === 'following'} onPress={() => setPick({ who: 'following', topic: '' })} />
       {topics.map(x => <Chip key={x} label={x} active={pick.topic === x} onPress={() => setPick(p => ({ who: 'all', topic: p.topic === x ? '' : x }))} />)}</View>
     <LoadState loading={!items && !err} err={err} onRetry={() => load()} offline={!online()} empty={items && !items.length ? (pick.who === 'following' ? $t(K + 'none_f', 'Nobody you follow has written a long story yet.') : $t(K + 'none', 'No long stories here yet.')) : null} />
-    {items?.map((x, i) => i === 0 && x.picture ? <Card key={x.id} style={{ marginBottom: S.md }} onPress={() => open(x)}><Image source={{ uri: showUrl(x.picture) ?? undefined }} style={{ width: '100%', height: 170, borderRadius: R.md, backgroundColor: C.violetSoft }} accessibilityIgnoresInvertColors />
+    {items?.map((x, i) => i === 0 && x.picture ? <Card key={x.id} style={{ marginBottom: S.md }} onPress={() => open(x)}><SmallPic uri={showUrl(x.picture) ?? ''} side={170} style={{ width: '100%', height: 170, borderRadius: R.md, backgroundColor: C.violetSoft }} accessibilityIgnoresInvertColors />
         <Text style={[T.h2, { marginTop: S.md }]}>{x.title}</Text><View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center', marginTop: S.sm }}><Avatar name={x.by.name} hue={x.by.hue} uri={x.by.avatar} size={30} /><Text style={[T.small, { flex: 1 }]}>{x.by.name} · {time(x.minutes)}</Text></View></Card>
       : <Card key={x.id} style={{ marginBottom: S.sm }} onPress={() => open(x)}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]} numberOfLines={3}>{x.title}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.by.name} · {time(x.minutes)} · {day(x.at)}</Text></View>
-        {x.picture ? <Image source={{ uri: showUrl(x.picture) ?? undefined }} style={{ width: 64, height: 64, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessibilityIgnoresInvertColors /> : <Avatar name={x.by.name} hue={x.by.hue} uri={x.by.avatar} size={44} />}</View></Card>)}
+        {x.picture ? <SmallPic uri={showUrl(x.picture) ?? ''} side={64} style={{ width: 64, height: 64, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessibilityIgnoresInvertColors /> : <Avatar name={x.by.name} hue={x.by.hue} uri={x.by.avatar} size={44} />}</View></Card>)}
     {next && items?.length ? <Btn kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={() => load(next)} /> : null}
   </Screen>;
 }
