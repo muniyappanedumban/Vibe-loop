@@ -267,7 +267,10 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
             t, acts = _help(db, u, text, lang); reply["intent"] = "help"; parts.append(t); reply["actions"] += acts
         else:
             reply["intent"] = "nomodel"
-            parts.append("I can't answer that right now. I can still set reminders, remember things and find help pages.")
+            from .rji_gateway import resting
+            away = rji_models.config(db).get("serverOn") and resting(rji_models.config(db)["serverUrl"])      # the model server is down, not this question: say so honestly
+            parts.append("My full answers are paused for a minute. Please ask again shortly. I can still set reminders, remember things and find help pages." if away else "I can't answer that right now. I can still set reminders, remember things and find help pages.")
+            if away: reply["actions"].append({"label": "Get help from a person", "route": "ContactSupport"})
     if reply["intent"] in ("sources", "about", "help", "chat"): from .raji_paywords import answer as no_closed_prices; reply = no_closed_prices(db, u, {**reply, "text": "\n".join(parts)})      # no price or plan whose kind of payment is off
     else: reply["text"] = "\n".join(parts)
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent", "source")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = now

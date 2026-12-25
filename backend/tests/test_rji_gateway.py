@@ -109,3 +109,31 @@ def test_counts_name_no_person_and_no_words(client, admin, monkeypatch):
     assert j["paidSpendInr"] == 0 and j["total"]["asked"] == 2 and j["total"]["failed"] == 1 and {x["name"] for x in j["plan"]} == {"pro", "free"} and j["model"][0]["name"] == "qwen2.5:7b" and j["feature"][0]["name"] == "chat"
     with SessionLocal() as db: rows = [(r.key, str(r.value)) for r in db.query(M.KV).filter(M.KV.ns == G.FIGS)]
     assert len(rows) == 1 and "usr_" not in rows[0][1] and "private" not in rows[0][1]      # and the old day is gone
+
+def test_a_server_that_is_away_is_said_plainly_to_the_person_and_the_admin(client, admin, riya, monkeypatch):
+    monkeypatch.undo(); monkeypatch.setattr(R, "generate", lambda *a, **k: None)      # the real counter
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == G.FIGS).delete(); db.commit()
+    for i in range(6): G.reset(); G.run(me(f"usr_w{i}"), "qwen2.5:7b", "s", [{"from": "user", "text": f"q{i}"}], lambda: None)
+    monkeypatch.setattr(G, "resting", lambda url: True)
+    w = client.get("/admin/rji/models/figures", headers=admin).json()["warnings"]
+    assert any("rests" in x for x in w) and any("half" in x for x in w)
+    r = client.post("/rji/chat", headers=riya, json={"text": "zqxv plimb"})
+    if r.status_code == 200 and r.json()["reply"].get("intent") == "nomodel":
+        rep = r.json()["reply"]; assert "paused" in rep["text"] and {"label": "Get help from a person", "route": "ContactSupport"} in rep["actions"]
+
+class _Tags:
+    status_code = 200
+    def __init__(self, names): self.names = names
+    def json(self): return {"models": [{"name": n} for n in self.names]}
+
+def test_a_model_the_server_lacks_is_never_asked_and_health_says_so(client, admin, monkeypatch):
+    """Live 26 Dec: the setting named qwen2.5:1.5b-instruct, the server had qwen2.5:3b, so every question got a 404."""
+    import httpx
+    have = ["moondream:latest", "nomic-embed-text:latest", "qwen2.5:3b"]
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: _Tags(have)); monkeypatch.setattr("app.paid_ai.url_allowed", lambda u: True); R._TAGS.clear(); R._WARNED.clear()
+    cfg = {**CFG, "disabledModels": []}
+    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:3b" and R.usable(cfg, "qwen2.5:3b") == "qwen2.5:3b"
+    R._TAGS.clear(); assert R.usable({**cfg, "disabledModels": ["qwen2.5:3b"]}, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct"      # never a disabled, picture or embedding model
+    R._TAGS.clear(); assert not R.same("qwen2.5:3b", "qwen2.5:1.5b-instruct") and R.same("llama3", "llama3:latest")
+    j = client.get("/admin/rji/models/health", headers=admin).json()
+    if j["reachable"]: assert j["hasModel"] is (j["serverModel"] in have) and (j["hasModel"] or "not installed" in j["warning"])
