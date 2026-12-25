@@ -291,6 +291,7 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    before = {**(u.profile or {}), "name": u.name, "social_bio": u.bio, "last_seen_visible": getattr(u, "last_seen_visible", None)}      # My activity: what really changed
     if b.ghost_at is not None:      # taking one's own hours back always works
         from .realtime import feature
         if not feature(db, u, "ghostSchedule"): raise HTTPException(403, "Not enabled")
@@ -321,6 +322,7 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     if private is not None:
         from .private_account import set_private
         set_private(u, private)
+    from .routes_security import changed; changed(db, u, "profile_change", [k for k, v in b.model_dump(exclude_unset=True).items() if k != "ghost_at" and before.get(k) != (v.strip() if isinstance(v, str) else v)])      # My activity (activityChanges, OFF)
     db.commit(); out, uid, now = profile_json(u), u.id, ghost_now(u)
     if now != hid or "ghost_at" in d:      # friends see it at once, not at the next connection
         from .realtime import hub

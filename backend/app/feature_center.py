@@ -739,3 +739,8 @@ for _k in ("msgMarks", "msgMarksRings", "msgMarksFace", "msgMarksWords"):
 BASE["features"].setdefault("chatWhoReacted", False); META.setdefault("chatWhoReacted", ("hush", "vibeloop2", "normal", []))
 # Owner 15 Dec ("go your recommend"): photos and videos I send sit on a calm dark card, not the purple text colour. OFF.
 BASE["features"].setdefault("chatMediaCard", False); META.setdefault("chatMediaCard", ("hush", "vibeloop2", "normal", []))
+# 26 Dec UX gaps (owner: build all 62, smoother everywhere), app parts only; all OFF. The server's own routes are unchanged by them.
+BASE["features"].setdefault("actingAsChip", False); META.setdefault("actingAsChip", ("both", "vibeloop8", "normal", []))      # gap 9: who you are acting as, on the main top bars and the composer
+BASE["features"].setdefault("avatarFallback", False); META.setdefault("avatarFallback", ("both", "vibeloop8", "normal", []))      # gap 15: a profile picture that fails to load shows the first letter
+BASE["features"].setdefault("formResume", False); META.setdefault("formResume", ("core", "vibeloop8", "normal", []))      # gap 16: store and business set-up keep what was typed on the phone
+BASE["features"].setdefault("publishFinalCheck", False); META.setdefault("publishFinalCheck", ("glow", "vibeloop8", "normal", []))      # gap 17: one last look before a post goes out

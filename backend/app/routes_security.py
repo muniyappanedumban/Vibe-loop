@@ -24,6 +24,9 @@ router = APIRouter()
 from .perms import perm
 from .stepup import require_step_up
 STAFF = perm("security")
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("activityChanges", False); _META["activityChanges"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 14: profile and settings changes in My activity
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
 
@@ -145,6 +148,30 @@ ANDROID = {21: "5", 22: "5.1", 23: "6", 24: "7", 25: "7.1", 26: "8", 27: "8.1", 
 def plain_device(name: str | None) -> str:
     """Apps up to Dec 2026 send the number programmers use ("V2058 (Android 33)"), and older rows keep it: the owner knows the phone as Android 13."""
     return re.sub(r"\(Android (\d\d)\)", lambda m: f"(Android {ANDROID.get(int(m[1]), m[1])})", name or "")
+
+# What a change is called in My activity: words only, never the value. The app says each word in the person's language.
+_PROFILE_WORDS = {"name": "name", "social_bio": "bio", "chat_bio": "bio", "avatar_social": "photo", "avatar_chat": "photo", "cover": "cover", "profile_video": "photo",
+                  "links": "links", "tagline": "bio", "pronouns": "bio", "state": "place", "country": "place", "city": "place",
+                  "social_private": "privacy", "last_seen_visible": "privacy", "who_can_message": "privacy", "chat_read_receipts": "privacy", "hidden": "privacy"}
+CHANGE_MERGE_MS = 10 * 60_000      # several saves close together are one line
+
+def change_word(kind: str, key: str) -> str:
+    k = str(key)
+    if kind == "profile_change": return _PROFILE_WORDS.get(k, "other")
+    low = k.lower()
+    return "bio" if low == "bio" else "privacy" if "privacy" in low or "private" in low else "notifications" if "notif" in low or "push" in low or "quiet" in low else "language" if low.startswith("lang") else "other"
+
+def changed(db: Session, u: M.User, kind: str, keys) -> None:
+    """A profile or settings save, for My activity beside the sign-ins (features.activityChanges, OFF). No new table: one security_events row;
+    saves within CHANGE_MERGE_MS join the line before. The caller commits."""
+    from .realtime import feature
+    if kind not in ("profile_change", "settings_change") or not feature(db, u, "activityChanges"): return
+    words = {change_word(kind, k) for k in keys or ()}
+    if not words: return
+    last = db.scalar(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc(), M.SecurityEvent.id.desc()).limit(1))
+    if last and last.kind == kind and M.now_ms() - (last.at or 0) < CHANGE_MERGE_MS:
+        last.detail = ",".join(sorted(set(filter(None, (last.detail or "").split(","))) | words))[:300]; last.at = M.now_ms(); return
+    event(db, u, kind, ",".join(sorted(words)))
 
 def device_of(req: Request) -> tuple[str, str]:
     did = (req.headers.get("x-device-id") or "").strip()[:64]

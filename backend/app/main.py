@@ -734,11 +734,13 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
     from .private_account import fresh_settings; fresh_settings(db, u)
     if s.get("aiEnabled") is False: from .ai_stop import forget; forget(db, u)
-    u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
+    was = u.settings or {}; u.settings = small_dict({**was, **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s))
+    from .routes_security import changed; changed(db, u, "settings_change", [k for k, v in s.items() if was.get(k) != v])      # My activity (activityChanges, OFF): only what really changed
+    db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
-    small_dict(s, "social prefs")
+    small_dict(s, "social prefs"); was = {**(u.social or {}), "bio": u.bio}      # My activity: what really changed
     from .user_json import accept
     from .private_account import echoed, is_private
     s = echoed(accept("social", s), (u.social or {}).get("privacy") or {})
@@ -749,6 +751,7 @@ def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends
     check_write(db, u, {f"social.privacy.{k}": v for k, v in (s.get("privacy") or {}).items()} | {f"social.{k}": v for k, v in s.items() if k != "privacy"})
     u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536)
     if is_private(u): u.profile = {**(u.profile or {}), "social_private": True}   # the one truth; off only in the profile route
+    from .routes_security import changed; changed(db, u, "settings_change", [f"privacy.{k}" for k, v in (s.get("privacy") or {}).items() if (was.get("privacy") or {}).get(k) != v] + [k for k, v in s.items() if k != "privacy" and was.get(k) != v] + (["bio"] if u.bio != was["bio"] else []))      # My activity (activityChanges, OFF)
     db.commit(); return u.social
 class InsightIn(BaseModel): text: str | None = Field(default=None, max_length=2000); note: str | None = Field(default=None, max_length=2000)
 @app.patch("/insights/{iid}")

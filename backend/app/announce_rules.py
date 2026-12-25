@@ -13,6 +13,8 @@ and people's preferences, so content staff can't make or silence them; security 
 App (signed in):
   GET  /announcements/pending?trigger=&deviceId=
   POST /announcements/{id}/ack {version, deviceId, action: ack|dismiss|cta}   idempotent per (id, version, account, device)
+  GET  /announcements/past                 features.pastAnnouncements (OFF): the ones this person saw (any version), and the ones meant for them now,
+                                          newest first; a version they answered says when and how. Never another person's, never a kill-switched one they didn't see
 
 Rules: triggers (launch|login|switch|home), priority (security > essential > official), requireAck, display (modal|banner),
 once (account|device|always|quarter: again every 3 months, as the IT Rules ask for the reminder of the rules since 20 Feb 2026), segment (countries/states/districts/pins/includeTeens), strictZone, expiresAt, active.
@@ -31,8 +33,11 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm, user_perms
+from .config_resolver import BASE
+from .feature_registry import META
 
 router = APIRouter()
+BASE["features"].setdefault("pastAnnouncements", False); META["pastAnnouncements"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 10: past messages from LoopVib, in Settings and Help
 STAFF = perm()  # any staff role; the permission that applies depends on the announcement's priority (see _need)
 PRIO = {"security": 0, "essential": 1, "official": 2}
 TRIGGERS = ("launch", "login", "switch", "home")
@@ -201,6 +206,36 @@ def pending(trigger: str = Query(..., pattern="^(launch|login|switch|home)$"), d
         out.append({"id": an.id, "version": r.version, "title": an.title, "body": an.body, "media": r.media, "cta": r.cta, "priority": r.priority,
                     "requireAck": r.require_ack, "display": r.display, "once": r.once, "expiresAt": r.expires_at})
     return sorted(out, key=lambda x: PRIO[x["priority"]])
+
+PAST_MAX = 50
+
+@router.get("/announcements/past")
+def past(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What LoopVib told this person: every announcement they answered (seen, closed or opened), and the ones meant for them now. Newest first."""
+    from .realtime import feature
+    if not feature(db, u, "pastAnnouncements"): raise HTTPException(404, "Not available")
+    now = M.now_ms(); mine: dict = {}
+    for aid, ver, act, at in db.execute(select(AnnouncementAck.announcement_id, AnnouncementAck.version, AnnouncementAck.action, AnnouncementAck.at)
+                                        .where(AnnouncementAck.user_id == u.id).order_by(AnnouncementAck.at.desc()).limit(500)).all():
+        mine.setdefault(aid, {"version": ver, "action": act, "at": at})      # the newest answer of each
+    live_ok = None
+    rows = db.execute(select(AnnouncementRule, M.Announcement).join(M.Announcement, M.Announcement.id == AnnouncementRule.announcement_id)
+                      .where((AnnouncementRule.announcement_id.in_(list(mine))) | (AnnouncementRule.active == True)).order_by(AnnouncementRule.at.desc()).limit(500)).all()  # noqa: E712
+    out = []
+    for r, an in rows:
+        seen = mine.get(r.announcement_id)
+        if not seen:
+            if not _eligible(r, u, now): continue
+            if r.priority != "security":      # not seen yet and promotions are stopped: not shown here either
+                if live_ok is None:
+                    from .promo_settings import live
+                    live_ok = bool(live(db))
+                if not live_ok: continue
+        out.append({"id": an.id, "version": r.version, "title": an.title, "body": an.body, "priority": r.priority, "media": r.media, "cta": r.cta,
+                    "at": r.at, "expired": bool(r.expires_at and r.expires_at <= now) or not r.active,
+                    "seen": {"version": seen["version"], "action": seen["action"], "at": seen["at"], "older": seen["version"] < r.version} if seen else None})
+    out.sort(key=lambda x: max(x["at"], (x["seen"] or {}).get("at") or 0), reverse=True)
+    return {"items": out[:PAST_MAX]}
 
 class AckIn(BaseModel):
     version: int = Field(ge=1); deviceId: str = Field(min_length=8, max_length=64); action: str = Field(pattern="^(ack|dismiss|cta)$")

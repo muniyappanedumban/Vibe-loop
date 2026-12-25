@@ -22,6 +22,7 @@ from .perms import perm
 STAFF = perm("moderation")
 DAY = 86_400_000
 RETRY_MS = 5 * 60_000
+FAILED_NS = "post_failed"      # KV post_failed/<post id> = {at, n}: a planned post that couldn't go out at its time (still tried every RETRY_MS)
 MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
 
 
@@ -117,6 +118,7 @@ def _words(db: Session, p: M.Post):
 def _opened(db: Session, p: M.Post):
     """Everything a new post gets at once; the notice last, so one that failed isn't announced again and again."""
     publish_files(db, p); _words(db, p)
+    if (f := db.get(M.KV, (FAILED_NS, p.id))): db.delete(f)      # it went out after all: no longer in Didn't go out
     if by := db.get(M.User, p.author_id):
         from .social_notify import mentions; mentions(db, p.text, by, p, "in a post"); from .chosen_posts import tell; tell(db, p, by)      # the people it names hear of it now, not when it was planned
         from .hype_circle import after_post as _hype; _hype(db, by, p)      # L731: a scheduled Drop goes to the creator's Hype Circle when it goes live
@@ -143,6 +145,7 @@ def publish_due(db: Session) -> int:
         except Exception:      # one broken post doesn't hold up everybody else's (or the feed that asked): it stays planned and is tried again
             log.exception("scheduled post %s failed", pid); bad += 1
             db.execute(update(M.Post).where(M.Post.id == pid).values(publish_at=now + RETRY_MS).execution_options(synchronize_session=False))
+            was = db.get(M.KV, (FAILED_NS, pid)); db.merge(M.KV(ns=FAILED_NS, key=pid, value={"at": now, "n": int(((was.value if was else None) or {}).get("n", 0)) + 1}))      # the author sees it (Didn't go out)
     db.commit(); return len(ids) - bad
 
 
@@ -236,3 +239,59 @@ from .config_resolver import BASE as _BASE  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("creatorCalendar", False); _META["creatorCalendar"] = ("glow", "vibeloop4", "normal", [])   # L988: a month view of my scheduled Drops (app only), OFF
 _BASE["features"].setdefault("creatorHubCards", False); _META["creatorHubCards"] = ("glow", "vibeloop8", "normal", [])   # UX gap 24: week, failed posts, brand work due, money on the creator hub (app only; reads routes that check their own rules), OFF
+
+# 26 Dec UX gap 18 (features.postDidntGo, OFF): a post that failed on the server says "Didn't go out", with Try again and Open.
+# From what the server already records: a planned post whose going live failed (post_failed above, tried again by itself every RETRY_MS), and a video
+# waiting for its voice effect whose render failed (render job, voice_effects.HOLD). Only the author's own; nothing new is stored for it.
+_BASE["features"].setdefault("postDidntGo", False); _META["postDidntGo"] = ("glow", "vibeloop8", "normal", [])
+
+def _didnt_on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "postDidntGo"): raise HTTPException(404, "Not available")
+
+def _why(db: Session, p: M.Post) -> dict | None:
+    from . import render as R
+    from .voice_effects import waiting
+    if waiting(p):
+        j = db.get(M.KV, (R.NS, p.id)); job = (j.value if j else None) or {}
+        return {"why": "effect", "at": job.get("at") or p.at, "error": None} if job.get("status") in ("failed", "skipped") else None
+    f = db.get(M.KV, (FAILED_NS, p.id))
+    if f and p.publish_at is not None and p.publish_at != ARCHIVED: return {"why": "publish", "at": (f.value or {}).get("at") or p.at, "tries": (f.value or {}).get("n", 1)}
+    return None
+
+def _didnt_json(db: Session, p: M.Post, w: dict) -> dict:
+    from .serial import post_label
+    return {"id": p.id, "label": post_label(p, 80), "kind": p.kind, "mediaUrl": p.media_url, "mediaKind": p.media_kind, **w}
+
+@router.get("/me/posts/didnt-go")
+def didnt_go(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _didnt_on(db, u)
+    from .voice_effects import HOLD
+    failed = select(M.KV.key).where(M.KV.ns == FAILED_NS)
+    rows = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, (M.Post.publish_at == HOLD) | (M.Post.id.in_(failed)))  # noqa: E712
+                      .order_by(M.Post.at.desc()).limit(50)).all()
+    out = [_didnt_json(db, p, w) for p in rows if (w := _why(db, p))]
+    return {"items": out}
+
+@router.post("/me/posts/{pid}/try-again")
+def try_again(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _didnt_on(db, u)
+    from .v2common import publishing_open
+    from .routes_trust import assert_not_restricted
+    publishing_open(db); assert_not_restricted(u)
+    p = db.get(M.Post, pid[:40], with_for_update={"key_share": True}, populate_existing=True)
+    if not p or p.author_id != u.id or p.hidden or not (w := _why(db, p)): raise HTTPException(404, "Nothing to try again")
+    if w["why"] == "effect":
+        from . import render as R
+        from .voice_effects import on as effects_on
+        if not effects_on(db, u) or not R.FFMPEG or not R.enqueue(db, p, u): raise HTTPException(409, "The voice effect can't be made right now. Post it without the effect, or delete it")
+        audit(db, u.handle, "post.try_again", f"{p.id} effect"); db.commit()
+        return {"ok": True, "state": "working", "item": None}
+    try:
+        with db.begin_nested(): _go_live(db, p); db.flush()
+    except HTTPException: raise
+    except Exception:
+        log.exception("try again of %s failed", p.id); db.rollback()
+        raise HTTPException(409, "It still didn't go out. We keep trying by ourselves every few minutes")
+    audit(db, u.handle, "post.try_again", f"{p.id} publish"); db.commit()
+    return {"ok": True, "state": "live", "item": post_json(db, p, u)}

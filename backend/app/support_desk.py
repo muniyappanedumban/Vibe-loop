@@ -38,6 +38,7 @@ from .perms import perm
 
 BASE["features"].setdefault("liveSupport", False)
 BASE["features"].setdefault("supportReportFile", False)      # R67 the support report as a file (staff)
+BASE["features"].setdefault("ticketPhotos", False); __import__("app.feature_registry", fromlist=["META"]).META["ticketPhotos"] = ("core", "vibeloop8", "normal", [])      # 26 Dec UX gap 12: the app's "Add a screenshot" (the route always took own uploads)
 log = logging.getLogger(__name__)
 router = APIRouter()
 SUP = perm("support")

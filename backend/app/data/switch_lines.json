@@ -6210,5 +6210,17 @@
   "effectsEngine": {"name": "Effects engine", "line": "The 2,000+ effects (42 named, 3D, the motion kit) play where admin sets them. Each side, group and effect has its own switch."},
   "adEffects": {"name": "Effects on ads", "line": "Advertisers choose one entrance and one highlight effect for their ad picture, from the effects admin allows."},
   "openingPlan": {"name": "One idea, four openings", "line": "While making a Video, people get a first line, words, a first picture and a first sound that fit together, and a look before posting."},
-  "openingResults": {"name": "How the first 3 seconds did", "line": "Creators see how many people stayed past 3 seconds on their own post, from 50 people on, and one thing to try next."}
+  "openingResults": {"name": "How the first 3 seconds did", "line": "Creators see how many people stayed past 3 seconds on their own post, from 50 people on, and one thing to try next."},
+  "actingAsChip": {"name": "Acting as: name and picture", "line": "When a person uses another of their accounts, its name and picture show on the top bars and in Make. A tap switches."},
+  "pastAnnouncements": {"name": "Past messages from LoopVib", "line": "People can read the messages from LoopVib they saw before, from Settings and Help, with when they closed each one."},
+  "maintenanceHeadsUp": {"name": "Note before planned work", "line": "Before planned work starts, the app shows a small note that can be closed, using the start time on the status notices."},
+  "standingWhatWorks": {"name": "What still works when limited", "line": "A limited or suspended account sees a short list of what still works and what is paused, from the real limits."},
+  "ticketPhotos": {"name": "Screenshots on help requests", "line": "People can add up to 3 screenshots or photos from their phone to a help request."},
+  "feedbackAnytime": {"name": "Send feedback any time", "line": "People can rate the app and write a note from Settings or Help whenever they want. Three a week at most."},
+  "consentHistory": {"name": "Every consent with dates", "line": "The Consents page lists every version a person agreed to or withdrew, with dates, not only the latest."},
+  "activityChanges": {"name": "Profile and settings changes in activity", "line": "Account activity lists profile and settings changes next to sign-ins. Only what changed, never the values."},
+  "avatarFallback": {"name": "First letter when a picture fails", "line": "A profile picture that can't load shows the first letter of the name instead of an empty circle."},
+  "formResume": {"name": "Long forms keep what was typed", "line": "Store and business set-up keep what was typed on the phone and start where the person stopped. Cleared once sent."},
+  "publishFinalCheck": {"name": "Last look before posting", "line": "Before a post goes out: which account, who sees it, when, where else, and any missing photo or broken link."},
+  "postDidntGo": {"name": "Posts that didn't go out", "line": "A post that failed on our side says Didn't go out, with Try again and Open. Planned posts and video effects."}
 }

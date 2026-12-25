@@ -1,6 +1,8 @@
 """CAT10K M054.A09 "How is LoopVib for you?": 1 to 5 and a note, per app, asked at most every 13 weeks and never in somebody's first two. Switch: catalogue item M054.A09, per app.
 An answer has no person, and both it and "this person was asked" keep only the WEEK: the same millisecond in both named whoever answered. Answers go after 26 weeks.
-Rows of the released version (a time in milliseconds, a key without a week) are still read until then."""
+Rows of the released version (a time in milliseconds, a key without a week) are still read until then.
+features.feedbackAnytime (OFF, 26 Dec UX gap 12): POST /feedback/anytime — the same 1 to 5 and a note, whenever the person wants to tell us, from Settings or Help.
+It lands with the other answers (same rows, same week only, no person), at most ANY_MAX a week per person, and doesn't change when the survey asks next."""
 import logging, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,10 +14,14 @@ from .db import SessionLocal, get_db
 from .kvutil import kv_ms
 from .perms import perm
 from .security import current_user
+from .config_resolver import BASE
+from .feature_registry import META
 
+BASE["features"].setdefault("feedbackAnytime", False); META["feedbackAnytime"] = ("core", "vibeloop8", "normal", [])
 router = APIRouter(tags=["feedback"])
 App = Literal["glow", "hush"]
 NS, LAST, WEEK, EVERY, KEEP = "app_feedback", "app_feedback_last", 7 * 86_400_000, 13, 26
+ANY, ANY_MAX = "app_feedback_any", 3      # per person: the week and how many were sent in it (no time, no words)
 ITEM = catalog10k.item_id(54, 9, 1)
 
 def week() -> int: return M.now_ms() // WEEK
@@ -59,6 +65,21 @@ def give(b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends
         db.execute(delete(M.KV).where(M.KV.ns == NS, stale()).execution_options(synchronize_session=False))
         db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": b.note.strip()}))
     db.commit(); return {"ok": True}
+
+class AnytimeIn(BaseModel):
+    app: App = "glow"; score: int = Field(ge=1, le=5); note: str = Field(default="", max_length=600)
+
+@router.post("/feedback/anytime")
+def give_anytime(b: AnytimeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "feedbackAnytime"): raise HTTPException(404, "Not available")
+    db.get(M.User, u.id, with_for_update=True)      # two taps at once count as two, never past the limit
+    w = week(); r = db.get(M.KV, (ANY, u.id)); v = r.value if r and isinstance(r.value, dict) and r.value.get("week") == w else {"week": w, "n": 0}
+    if int(v.get("n", 0)) >= ANY_MAX: raise HTTPException(429, "Thank you, we have your notes for this week. Tell us more next week")
+    db.merge(M.KV(ns=ANY, key=u.id, value={"week": w, "n": int(v.get("n", 0)) + 1}))
+    db.execute(delete(M.KV).where(M.KV.ns == NS, stale()).execution_options(synchronize_session=False))
+    db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": b.note.strip(), "anytime": True}))
+    db.commit(); return {"ok": True, "left": ANY_MAX - int(v.get("n", 0)) - 1}
 
 @router.get("/admin/feedback")
 def summary(app: App | None = None, a: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
