@@ -9,6 +9,14 @@ test('off: every button stays; on: only a button to a page that is off goes', ()
   assert.equal(doorShown(cfg(true, { Blog: false }), () => 'Blog'), false); assert.equal(doorShown(cfg(true, { Blog: true }), () => 'Blog'), true);
   assert.equal(pageOpen(cfg(true), 'Blog'), true);
 });
+test('a page that is nothing without its catalogue entry is closed when that entry is off on both sides, and no button leads to it', () => {
+  const off = (hush: string[], glow: string[]) => ({ ...cfg(true), catalog: { off: { hush, glow } } });
+  for (const [page, mod] of [['Tasks', 'M036'], ['Calendar', 'M035'], ['Timers', 'M038'], ['Notes', 'M037'], ['FocusModes', 'M025']]) {
+    assert.equal(pageOpen(cfg(true), page), true, page); assert.equal(pageOpen(off([mod], []), page), true, `${page}: one side is enough`);
+    assert.equal(pageOpen(off([mod], [mod]), page), false, page); assert.equal(pageOpen(off(['*'], ['*']), page), false, page); assert.equal(doorShown(off([mod], [mod]), () => page), false, page);
+  }
+  assert.equal(pageOpen(off(['M038.A01', 'M038.A02', 'M038.A03'], ['M038']), 'Timers'), true, 'its own timer is left'); assert.equal(pageOpen(off(['*'], ['*']), 'Wellbeing'), true, 'any other page');
+});
 test('a name that cannot be read keeps its button', () => { assert.equal(doorShown(cfg(true), () => { throw new Error('x'); }), true); assert.equal(doorShown(cfg(true), () => undefined), true); });
 test('what the build step touches', () => {
   assert.match(out(`const a = <Btn onPress={() => navigation.navigate('Blog')} />;`), /__door\(\(\) => 'Blog'\) \? null/);
