@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Image } from 'react-native';
+import { SmallPic } from '../components/SmallPic';
+import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, ct } from './ui';
 import { LoadState } from '../components/UI';
 import { CC } from './theme';
@@ -24,7 +25,7 @@ export function TownCover({ tid, role, show }: { tid: string; role: string | nul
   if (!url && !admin) return null;
   return (
     <View style={{ marginBottom: S.md }}>
-      {url ? <Image source={{ uri: showUrl(url)! }} style={{ width: '100%', height: 140, borderRadius: 16 }} accessibilityLabel={$t('app.chat.TownMedia.cover', 'Hood cover picture')} /> : null}
+      {url ? <SmallPic uri={showUrl(url)!} side={140} style={{ width: '100%', height: 140, borderRadius: 16 }} accessibilityLabel={$t('app.chat.TownMedia.cover', 'Hood cover picture')} /> : null}
       {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
         <CBtn small kind="ghost" disabled={busy} title={url ? $t('app.chat.TownMedia.change_cover', 'Change cover') : $t('app.chat.TownMedia.add_cover', 'Add a cover picture')} onPress={pick} />
         {url ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.remove_cover', 'Remove cover')} onPress={() => call('DELETE', `/towns/${tid}/cover`).then(() => setUrl(null)).catch(e => show(e.message, true))} /> : null}
@@ -52,7 +53,7 @@ export function TownMediaTab({ tid, role, show }: { tid: string; role: string | 
           <Pressable key={it.id} accessibilityRole="imagebutton" accessibilityLabel={it.caption || (it.kind === 'video' ? $t('app.chat.TownMedia.video', 'Video') : $t('app.chat.TownMedia.photo', 'Photo'))}
             onLongPress={canRemoveMedia(it, any) ? () => call('DELETE', `/towns/${tid}/media/${it.id}`).then(() => setItems(h => h.filter(x => x.id !== it.id))).catch(e => show(e.message, true)) : undefined}>
             {it.kind === 'video' ? <View style={{ width: 96, height: 96, borderRadius: 8, backgroundColor: CC.ink, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t('app.chat.TownMedia.video', 'Video')}</Text></View>
-              : <Image source={{ uri: showUrl(it.url)! }} style={{ width: 96, height: 96, borderRadius: 8 }} />}
+              : <SmallPic uri={showUrl(it.url)!} side={96} style={{ width: 96, height: 96, borderRadius: 8 }} />}
           </Pressable>))}
       </View>
       {next ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.more', 'Show more')} onPress={() => load(next)} /> : null}

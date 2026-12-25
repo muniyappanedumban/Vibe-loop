@@ -1,4 +1,5 @@
 import { niceDay } from '../../lib/niceDay';
+import { SmallPic } from '../../components/SmallPic';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { PetCareEntry } from '../PetCare';
 import { PetPlanEntry } from '../PetPlan';
@@ -9,7 +10,7 @@ import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 12 (Glow): Fit Check · Study Notes Exchange · Pet Corner · Local Deals Board · Daily Doodle Prompt · Creator Milestones.
 // Every screen talks to /addons/b12/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
 import React, { useCallback, useState } from 'react';
-import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
@@ -39,7 +40,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
 const Photo = ({ url, h = 220, label }: { url: string | null; h?: number; label: string }) => url
-  ? <Image source={{ uri: mediaUri(url)! }} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
+  ? <SmallPic uri={mediaUri(url)!} side={h} style={{ height: h, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={label} /> : null;
 const Toggle = ({ on, label, onPress, a11y }: { on: boolean; label: string; onPress: () => void; a11y: string }) =>
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={10}><Tag label={label} color={on ? C.violet : C.inkSoft} bg={on ? C.violetSoft : C.track} /></Pressable>;
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
