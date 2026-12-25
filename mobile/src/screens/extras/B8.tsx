@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { t as $t } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
@@ -123,7 +124,7 @@ export function RemindThem() {
       </Card></CollapsibleSection>
       <CollapsibleSection screen="RemindThem" id="you-scheduled" index={1} title={$t("app.screens.extras.B8.you_scheduled", "You scheduled")}><Card>
         {d.sent.map(r => <Ev key={r.id} motionKey="hush.r72_hush_messages_reminder_set_check" kind="pop"><Row icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
-          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} /></Ev>)}
+          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={plainState(r.status, $t)} />} /></Ev>)}
         {!d.sent.length ? <Empty text="Nothing scheduled yet." /> : null}
       </Card></CollapsibleSection>
     </>}

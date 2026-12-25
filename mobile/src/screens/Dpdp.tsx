@@ -1,6 +1,7 @@
 // DPDP Act screens (#106, API by server lane in #80): guardian consent for under-18 accounts (s9), a nominee who can use
 // your data rights if you can't (s14), and the Grievance Officer card (IT Rules 2021, Rule 3(2)).
 import { t as $t } from '../lib/config';
+import { plainState } from '../lib/plainState';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function GuardianConsent({ route }: any) {
         <Card>
           <Row icon="shield" title={g.status === 'granted' ? 'Approved by your ' + (g.relationship ?? 'guardian') : g.status === 'requested' ? 'Waiting for the code' : g.status === 'revoked' ? 'Approval was withdrawn' : 'Not approved yet'}
             sub={g.status === 'granted' ? [g.guardianName, g.guardianEmail].filter(Boolean).join(' · ') : g.required ? 'Posting, messaging and uploads are paused until a parent or guardian approves. Reports always work.' : studies ? $t('app.dpdp.why_studies', 'For being on the list of your college or training place.') : 'Optional right now — you can still ask a parent to approve.'}
-            right={<Tag label={g.status.toUpperCase()} color={g.status === 'granted' ? C.money : C.warn} bg={g.status === 'granted' ? C.moneySoft : C.warnSoft} />} />
+            right={<Tag label={plainState(g.status, $t).toUpperCase()} color={g.status === 'granted' ? C.money : C.warn} bg={g.status === 'granted' ? C.moneySoft : C.warnSoft} />} />
         </Card>
         {g.status === 'granted' ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.dpdp.back_note', 'Your parent or guardian can take this back here at any time.')}</Text><Btn small kind="ghost" title={$t('app.dpdp.back', 'Take it back')} disabled={busy} onPress={back} /></View> : (<>
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>1 · YOUR PARENT OR GUARDIAN</Text>

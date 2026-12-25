@@ -1,6 +1,7 @@
 // Jobs — app screens for the hiring module (task/170): discovery (EM-17-101), details (102), apply (103),
 // application status (104) and interview schedule (106). All data comes from /hiring/* and /meetings.
 import { WarmHeader, useWarm } from '../components/WarmLook';
+import { plainState } from '../lib/plainState';
 import { OnMap } from '../components/OnMap';
 import { SkyGlyph } from '../components/SkyGlyph';
 import React, { useEffect, useState } from 'react';
@@ -112,7 +113,7 @@ export function MyApplications({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <LoadState empty={"You haven't applied to any jobs yet."} /> :
         rows.map(a => <Card holds key={a.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('JobDetail', { id: a.jobId })}>
           <Text style={T.h3}>{a.job?.title ?? 'Job'}</Text>
-          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job ${a.job.status}` : ''}</Text>
+          <Text style={T.small}>{STATUS[a.status] ?? a.status} · updated {new Date(a.updatedAt ?? a.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}{a.job?.status && a.job.status !== 'open' ? ` · job: ${plainState(a.job.status, $t)}` : ''}</Text>
           <View style={{ marginTop: 6 }}>{(a.history ?? []).map((h: any, i: number) => <Text key={i} style={T.small}>• {STATUS[h.status] ?? h.status} — {new Date(h.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>)}</View>
           {!['hired', 'rejected', 'withdrawn'].includes(a.status) ? <Btn small kind="ghost" title="Withdraw" onPress={() => withdraw(a.id)} /> : null}
         </Card>)}

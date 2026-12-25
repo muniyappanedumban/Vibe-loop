@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { plainState } from '../lib/plainState';
 import { ListLoading, EmptyNote } from '../components/ListStates';
 import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
 import { FeeLine } from '../components/FeeLine';
@@ -167,7 +168,7 @@ function SubHistory() {
   useEffect(() => { if (online()) call<SubHist[]>('GET', '/me/subscriptions/history').then(setRows).catch(() => setRows([])); }, []);
   if (!rows?.length) return null;
   return <Card style={{ marginBottom: 12 }}><Text style={T.tiny}>{$t("app.screens.Money2.your_subscription_history", "YOUR SUBSCRIPTION HISTORY")}</Text>
-    {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${r.status.replace('_', ' ')}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
+    {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${plainState(r.status, $t)}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
       {open === r.id ? r.events.map((e, i) => <Text key={i} style={[T.small, { marginLeft: 12 }]}>{date(e.at)} · {e.kind.replace('_', ' ')}{e.detail ? ` · ${e.detail}` : ''}</Text>) : null}</View>)}
   </Card>;
 }
