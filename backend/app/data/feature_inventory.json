@@ -1540,6 +1540,13 @@
     "place": "Ads",
     "status": "development"
   },
+  "shopGoodsFirst": {
+    "name": "Products first in the Shop",
+    "purpose": "The Shop opens with kinds, products near you and offers; my orders, shops and the rest come after",
+    "category": "future",
+    "place": "Shop",
+    "status": "development"
+  },
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "purpose": "Short first form, a menu of five parts, the ad shown beside the form, and lists of your own items and posts instead of typed IDs",

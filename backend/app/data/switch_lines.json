@@ -552,6 +552,10 @@
     "name": "Block 18+ posts",
     "line": "Posts marked 18+ are hidden from everyone who is not known to be 18 or older."
   },
+  "shopGoodsFirst": {
+    "name": "Products first in the Shop",
+    "line": "The Shop opens with kinds, products near you and offers. Your own pages come after."
+  },
   "adworks.simple": {
     "name": "Simpler Ads Manager",
     "line": "A short first form, a menu of five parts, and the ad shown beside the form."

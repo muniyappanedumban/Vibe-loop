@@ -16,7 +16,7 @@ import { placeNow } from '../../lib/placeNow';
 import { t as $t, useSwitch } from '../../lib/config';
 import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
-import type { Found, Kind, LiveNow, Store } from '../../shop/types';
+import type { Found, Home as ShopHomeData, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
 import { ShopOpening } from '../../shop/ShopOpening';
 import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
@@ -41,6 +41,26 @@ export function ShopHome({ navigation }: any) {
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false; const warm = useWarm();
   const count = (n: number) => (n > 0 ? num(n) : undefined);
+  const goodsFirst = useSwitch('shopGoodsFirst');      // 26 Dec: food, offers and products first, the person's own pages after them
+  const own = (d: ShopHomeData) => <Card style={{ paddingVertical: vsp(4) }}>
+        <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
+        <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
+        {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
+        {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
+        {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
+        {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
+        {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
+        {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
+        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
+        {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
+      </Card>;
+  const goods = (d: ShopHomeData) => <>
+      {warm ? null : !simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
+        : <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="library" title={$t("app.screens.shop.Find.all_kinds_of_products", "All kinds of products")} onPress={() => navigation.navigate('ShopKinds')} /></Card>}
+      {near && d.near.length ? <><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.lg, marginBottom: S.sm }}><Text style={[head(), { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>{$t("app.screens.shop.Find.near_you", "Near you")}</Text><Chip label={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} onPress={() => navigation.navigate('ShopNear')} /></View><Products items={d.near} navigation={navigation} row={simple ? 1 : 2} /></> : null}
+      {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: vsp(4) }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}
+      {d.picks.length && (!simple || !(near && d.near.length)) ? <><Text style={head()}>{$t("app.screens.shop.Find.new_in_the_shop", "New in the shop")}</Text><Products items={simple ? d.picks.slice(0, 4) : d.picks} navigation={navigation} row={2} /></> : null}
+  </>;
   return <ShopPage bar wide onRefresh={load}>
     <ShopOpening coming={d?.counts.coming} />
     {warm ? <WarmHeader kind="shop" label={$t('app.shop.vibe', 'VIBE STORE')} title={$t('app.warm.shop_title', 'Everything you need, near you')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : $t('app.shop.vibe_1', 'What you see is what you pay.')} right={<CartButton navigation={navigation} />}>
@@ -53,23 +73,7 @@ export function ShopHome({ navigation }: any) {
     {d ? <>
       {quick ? <Card style={{ paddingVertical: vsp(4), marginBottom: S.md }}><Row icon="clock" title={$t('app.shop.quick_t', 'Quick store')} sub={$t('app.shop.quick_s', 'Daily things and groceries from stores near you')} onPress={() => navigation.navigate('ShopSearch', { reach: 'today', name: $t('app.shop.quick_t', 'Quick store') })} /></Card> : null}
       {warm && d.kinds.length ? <WarmTiles items={[...d.kinds.slice(0, 5).map(k => ({ key: k.id, name: k.name, icon: iconOf(k.icon), onPress: () => navigation.navigate('ShopSearch', { kind: k.id, name: k.name }) })), { key: 'all', name: $t('app.shop.all', 'All'), icon: iconOf('all'), onPress: () => navigation.navigate('ShopKinds') }]} /> : null}
-      <Card style={{ paddingVertical: vsp(4) }}>
-        <TourSpot id="shop.orders"><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={d.counts.coming > 0 ? $t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming)) : undefined} onPress={() => navigation.navigate('ShopOrders')} /></TourSpot>
-        <Row icon="shop" title={$t("app.screens.shop.Find.my_shops", "My shops")} sub={count(d.counts.shops)} onPress={() => navigation.navigate('ShopMine')} />
-        {wishes ? <Row icon="heart" title={$t("app.screens.shop.Find.my_wishes", "My wishes")} onPress={() => navigation.navigate('ShopWishes')} /> : null}
-        {repeat ? <Row icon="clock" title={$t('app.shop.repeats', 'Comes again')} onPress={() => navigation.navigate('ShopRepeats')} /> : null}
-        {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
-        {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
-        {parcel ? <Row icon="layers" title={$t('app.shop.Parcel.list', 'Parcels')} onPress={() => navigation.navigate('ShopParcels')} /> : null}
-        {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
-        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
-        {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
-      </Card>
-      {warm ? null : !simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
-        : <Card style={{ ...gap, paddingVertical: vsp(4) }}><Row icon="library" title={$t("app.screens.shop.Find.all_kinds_of_products", "All kinds of products")} onPress={() => navigation.navigate('ShopKinds')} /></Card>}
-      {near && d.near.length ? <><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.lg, marginBottom: S.sm }}><Text style={[head(), { marginTop: 0, marginBottom: 0, flexShrink: 1 }]}>{$t("app.screens.shop.Find.near_you", "Near you")}</Text><Chip label={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} onPress={() => navigation.navigate('ShopNear')} /></View><Products items={d.near} navigation={navigation} row={simple ? 1 : 2} /></> : null}
-      {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: vsp(4) }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}
-      {d.picks.length && (!simple || !(near && d.near.length)) ? <><Text style={head()}>{$t("app.screens.shop.Find.new_in_the_shop", "New in the shop")}</Text><Products items={simple ? d.picks.slice(0, 4) : d.picks} navigation={navigation} row={2} /></> : null}
+      {goodsFirst ? <>{d.counts.coming > 0 ? <Card style={{ paddingVertical: vsp(4) }}><Row icon="archive" title={$t("app.screens.shop.Find.my_orders", "My orders")} sub={$t('app.shop.coming_n', '{n} on the way').replace('{n}', num(d.counts.coming))} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null}{goods(d)}<View style={gap}>{own(d)}</View></> : <>{own(d)}{goods(d)}</>}
       <Card style={{ marginTop: S.lg, paddingVertical: vsp(4) }}><Row icon="gear" title={$t("app.screens.shop.Find.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Find.add_or_remove_parts_of_the_shop", "Add or remove parts of the shop")} onPress={() => navigation.navigate('ShopSettings')} /><Row icon="bulb" title={$t("app.screens.shop.Find.help_with_an_order", "Help with an order")} onPress={() => navigation.navigate('ShopOrders', { help: true })} /></Card>
     <ShopBanners page="side" pin={d.address?.pin} /><ShopBanners page="foot" pin={d.address?.pin} /></> : null}
   </ShopPage>;
