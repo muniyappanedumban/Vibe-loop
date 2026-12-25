@@ -61,3 +61,12 @@ test('owner 13 Dec, the one word list: Story, Video, Post, Local group, Group; n
   assert.equal(skyName('Welcome to LoopVib'), 'Welcome to LoopVib'); assert.equal(skyName('Join the loop'), 'Join the loop'); assert.equal(skyName('Stay in the loop'), 'Stay in the loop');
   assert.equal(skyName('Loop'), 'Post'); assert.equal(skyName('Loop Battles'), 'Loop Battles');   // Loop and Clip change as a whole label only: inside a sentence they are also feature names
 });
+
+// 26 Dec, on the owner's phone: Tools said "Follow requests · Safehold", "Scheduled · Saved · Lovetrail", "Control Room"; Insights opened "Pulse Board", Question of the day "Daily Spark".
+test('a list that joins several names says them as the pages do, and never a made-up word', async () => {
+  const { skyTitle, lexName } = await import('../src/lib/lexicon.ts'); const { readFileSync } = await import('node:fs');
+  const says = (l: string) => skyTitle(lexName(l), l);
+  assert.deepEqual(['Privacy & Safety', 'Love Trail', 'Control Room', 'Hush Control Room', 'Pulse Board', 'Daily Spark', 'Star Box', 'Ring Log', 'Asset Locker', 'Level Up'].map(says),
+    ['Privacy & Safety', 'My Reactions', 'Settings', 'Hush Settings', 'Insights', 'Question of the Day', 'Starred Messages', 'Call History', 'My Files', 'Learn']);
+  for (const f of ['screens/MeSections.tsx', 'chat/screens/Me.tsx']) assert.doesNotMatch(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), /lexName\(r\.label\)|lexName\(sec\./, f);
+});
