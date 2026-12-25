@@ -333,7 +333,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {c?.handle ? <ChannelTrailer handle={c.handle} /> : null}
       {c?.handle ? <ProfileMore handle={c.handle} show={show} /> : null}
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
-        {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
+        {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700', color: C.ink }}><SkyStars n={x.rating} /> · {(x.author ?? x.by)?.handle ?? ''}</Text><Text style={{ marginTop: 4, color: C.ink }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>{$t("app.screens.Hub.vouch_for", "VOUCH FOR")} {c.name.split(' ')[0].toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: vfs(26), color: n <= rating ? C.violet : C.line }}><SkyGlyph name="star" off="★" size={24} tone={n <= rating ? 'accent' : 'dim'} /></Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.what_was_it_like_to_collab_follow_them", "What was it like to collab / follow them?")} maxLength={500} multiline />
@@ -499,6 +499,8 @@ function ArticleBody({ body, media }: { body: string; media?: { url: string; alt
 
 /** Shop Shelf (SOC-124): the creator's active products on their profile (GET /store?creator=, vibeloop3's store). Hidden
  *  when there are none or the store is switched off. Tapping opens the product (purchase happens there, server-verified). */
+/** GET /store sends { amount, display }: drawn as it was, the object broke the whole profile page. */
+const shelfPrice = (x: any): string => (x && typeof x === 'object' ? (x.amount === 0 ? 'Free' : String(x.display ?? '')) : String(x ?? ''));
 function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: any }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { if (online() && creatorId) call<any[]>('GET', `/store?creator=${encodeURIComponent(creatorId)}&limit=12`).then(r => setItems((r ?? []).filter(p => p.active !== false))).catch(() => setItems([])); }, [creatorId]);
@@ -506,10 +508,10 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
   return (
     <CollapsibleSection screen="HelpArticle" id="shop" index={1} title={`Shop · ${items.length}`}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-        {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price}`}
+        {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${shelfPrice(p.price)}`}
           style={{ width: 150 }}><Card style={{ padding: vsp(10) }}>
             <Text style={T.h3} numberOfLines={2}>{p.title}</Text>
-            <Text style={[T.small, { marginTop: 4 }]}>{p.price}{p.stock === 0 ? ' · sold out' : ''}</Text>
+            <Text style={[T.small, { marginTop: 4 }]}>{shelfPrice(p.price)}{p.stock === 0 ? ' · sold out' : ''}</Text>
             {p.owned ? <Tag label={$t("app.screens.Hub.yours", "YOURS")} /> : null}{p.demo ? <Tag label={$t("app.screens.Hub.demo", "DEMO")} /> : null}
           </Card></Pressable>)}
       </ScrollView>
