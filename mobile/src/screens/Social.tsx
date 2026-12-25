@@ -290,7 +290,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const [niAsk, setNiAsk] = useState(false);
   const WHY: [string, string][] = [['not_relevant', 'Not relevant'], ['repetitive', 'Seen too much'], ['seen', 'Already seen'], ['language', "Can't read it"], ['inappropriate', 'Not appropriate'], ['other', 'Other']];
   const mute = (days: '7d' | '30d') => apiCall<any>('POST', '/me/content-prefs', { module: 'glow', kind: 'mute', targetType: 'author', target: p.by, scope: 'posts', duration: days })
-    .then(r => { setGone({ reason: 'muted', target: String(r.id) } as any); setMenu(false); }).catch(() => setMenu(false));
+    .then(r => { setGone({ reason: 'muted', target: String(r.id) } as any); setMenu(false); }).catch((e: any) => { setMenu(false); flash(e?.message || $t("app.ux6.not_muted", "Not muted. Try again."), 'err'); });
   const notInterested = (reason: 'post' | 'author' | 'topic', why?: string) => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason, ...(why ? { why } : {}) }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   const goneOnce = React.useRef(false); useEffect(() => { if (gone) { goneOnce.current = true; onHide?.(p, String(gone.reason)); } else if (goneOnce.current) { goneOnce.current = false; onHide?.(p, null); } }, [gone]);
@@ -305,7 +305,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
     <Fx on={['archived', 'muted'].includes(gone.reason as string) ? moHide : moNi} kind="rise"><Card style={{ marginBottom: S.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable>
+      <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch((e: any) => flash(e?.message || $t("app.ux6.undo_failed", "Couldn't undo. Try again."), 'err'))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable>
     </Card></Fx>);
   const twoButtons = ['side', 'stack'].includes(dualLayout((p as any).canvas, p.media) ?? '');   // each photo is its own button there
   const tapPicture = () => { const n = Date.now();
@@ -924,7 +924,7 @@ function SparksScreen({ navigation, start }: any) {
       <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={rowsAt} glow={simple} tight={tight} onHeight={h => { if (!held) setRows(h); }} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" now trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}
-      {online() && sp.by !== 'me' && !sent && !(simple && viewersOn) ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}
+      {online() && sp.by !== 'me' && !sent && !(simple && viewersOn) ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch((e: any) => flash(e?.message || $t("app.ux6.chat_failed", "Couldn't open the chat. Try again."), 'err'))} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}
     </View>
   );
 }

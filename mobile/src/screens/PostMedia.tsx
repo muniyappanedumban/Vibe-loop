@@ -23,6 +23,7 @@ import { useRemoved } from '../lib/flash';
 import { Mo } from '../lib/motionKit';
 import { t as $t } from '../lib/config';
 import { useScreenGuard } from '../lib/useScreenGuard';
+import { useUnsavedGuard } from '../lib/unsaved';
 import { ListSkeleton } from '../lib/motion';
 import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
@@ -38,7 +39,7 @@ import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, Pressable, StyleSheet, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions, PanResponder } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadError } from '../components/UI';
 import { CreatorBridge } from '../components/CreatorBridge';
 import { MediaTray } from '../components/MediaTray';
 import { RelatedPosts } from '../components/RelatedPosts';
@@ -281,8 +282,9 @@ export function EditPost({ navigation, route }: any) {
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
   const versionsOn = useConfig(x => x.cfg.features.postVersions === true); const origUrls = useRef<string[]>([]); const [askVersion, setAskVersion] = useState(false);   // R187 §19
   const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow; const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({}); const altsWas = useRef<Alts>({});
-  useEffect(() => {
-    call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
+  const markClean = useUnsavedGuard(navigation, !!p && (text !== (p.text ?? '') || place !== (p.place ?? '') || audTouched));   // leaving with unsaved edits asks first
+  const loadPost = () => {
+    setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
       setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public'); setMinTier(null); setAudTouched(false);   /* the server doesn't return minTier: only a change by the person is sent */
       const list = x.media?.length ? x.media : x.mediaUrl ? [{ url: x.mediaUrl, kind: (x.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }] : [];
       const sized = await Promise.all(list.map(m => new Promise<{ w?: number; h?: number }>(res => m.kind === 'image' ? Image.getSize(mediaUri(m.url)!, (w, h) => res({ w, h }), () => res({})) : res({}))));
@@ -290,7 +292,8 @@ export function EditPost({ navigation, route }: any) {
       altsWas.current = Object.fromEntries(list.map(m => [mediaUri(m.url)!, (m as any).alt ?? ''])); setAlts(altsWas.current);
       tray.addRemote(list.map((m, i) => ({ url: m.url, uri: mediaUri(m.url)!, kind: m.kind, width: sized[i].w, height: sized[i].h, edit: fromApiEdit(x.canvas?.photos?.[i]) })));
     }).catch(e => setErr(e.message ?? 'Could not load this post'));
-  }, [id]);
+  };
+  useEffect(loadPost, [id]);
   const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
   const [chosen, setChosen] = useState<Chosen>(NOBODY); const wasChosen = (p as any)?.audience === 'chosen'; const chosenOk = useConfig(x => chosenOn(x.cfg.features as any, p?.mediaKind === 'video' || p?.kind === 'motion' ? 'video' : 'drop'));
   const save = async (sure = false) => {
@@ -307,14 +310,14 @@ export function EditPost({ navigation, route }: any) {
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
       useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
-      show('Post updated'); setSavedN(n => n + 1); setTimeout(() => navigation.goBack(), 600);
+      show('Post updated'); setSavedN(n => n + 1); markClean(); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.PostMedia.edit_post", "Edit post")} sub={$t("app.screens.PostMedia.changes_show_everywhere_your_drop_appear", "Changes show everywhere your Drop appears")} />
-        {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <SkeletonCard /> : (<>
+        {err ? <LoadError msg={err} onRetry={loadPost} /> : !p ? <SkeletonCard /> : (<>
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.PostMedia.photos_videos", "Photos & videos")}</Text>
             <MediaTray magic="post" tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />

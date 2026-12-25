@@ -19613,5 +19613,11 @@
   "app.components.ScamShield.ask_trust": "Ask {name}, who you trust",
   "app.components.ScamShield.lost": "Lost money? Call {n}",
   "app.components.ScamShield.on_phone": "Checked on this phone. The message was not sent to LoopVib.",
-  "app.chat.ElderMode.care": "Medicine and “I reached home”"
+  "app.chat.ElderMode.care": "Medicine and “I reached home”",
+  "app.ux6.not_muted": "Not muted. Try again.",
+  "app.ux6.undo_failed": "Couldn't undo. Try again.",
+  "app.ux6.chat_failed": "Couldn't open the chat. Try again.",
+  "app.ux6.load_failed": "Couldn't load this. Try again.",
+  "app.ux6.chain_empty": "This chain has no thoughts to show.",
+  "app.ux6.not_saved": "Not saved. Try again."
 }

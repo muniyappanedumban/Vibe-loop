@@ -10,7 +10,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T, S } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, useToast } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, useToast, LoadState } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
@@ -33,23 +33,25 @@ function Grid({ items }: { items: Tile[] }) {
 /** L1281 + L1081: my profile as a stranger sees it, and my grid with what is scheduled in its place. */
 export function ProfilePreview() {
   const on = useSwitch('profilePreview'); const [as, setAs] = useState<'stranger' | 'grid'>('stranger'); const [items, setItems] = useState<Tile[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!on) return; setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message ?? 'Error')); }, [as, on]);
+  const load = () => { setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."))); };
+  useEffect(() => { if (on) load(); }, [as, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.preview_title", "Preview my profile")} sub={$t("app.screens.GlowProfile.preview_sub", "See what others see, and how your grid will look")} />
     {!on ? <Off /> : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.md }}>
         <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
         <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
       </View>
-      {err ? <Text style={T.small}>{err}</Text> : items ? items.length ? <Grid items={items} /> : <Text style={T.small}>{as === 'stranger' ? $t("app.screens.GlowProfile.nothing_public", "Someone who doesn't follow you sees no Drops.") : $t("app.screens.GlowProfile.no_drops", "No Drops yet.")}</Text> : null}
+      {err || !items ? <LoadState loading={!err} err={err} onRetry={load} /> : items.length ? <Grid items={items} /> : <Text style={T.small}>{as === 'stranger' ? $t("app.screens.GlowProfile.nothing_public", "Someone who doesn't follow you sees no Drops.") : $t("app.screens.GlowProfile.no_drops", "No Drops yet.")}</Text>}
     </>}</Screen>;
 }
 
 /** L1138: a chain of thoughts, oldest first. */
 export function ThoughtChain({ route }: any) {
   const on = useSwitch('thoughtChains'); const id: string = route?.params?.id ?? ''; const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (on && id) call<any>('GET', `/posts/${id}/chain`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Error')); }, [id, on]);
+  const load = () => { setErr(null); setItems(null); call<any>('GET', `/posts/${id}/chain`).then(r => setItems(r.items ?? [])).catch(e => setErr(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again."))); };
+  useEffect(() => { if (on && id) load(); }, [id, on]);
   return <Screen><Header title={$t("app.screens.GlowProfile.chain_title", "Thought chain")} sub={$t("app.screens.GlowProfile.chain_sub", "Connected thoughts, in the order they were written")} />
-    {!on ? <Off /> : err ? <Text style={T.small}>{err}</Text> : (items ?? []).map((p, i) => <Card key={p.id} style={{ marginBottom: S.sm }}>
+    {!on ? <Off /> : err || !items || !items.length ? <LoadState loading={!err && !items && !!id} err={err} onRetry={load} empty={items || !id ? $t("app.ux6.chain_empty", "This chain has no thoughts to show.") : null} /> : items.map((p, i) => <Card key={p.id} style={{ marginBottom: S.sm }}>
       <Text style={T.small}>{`${i + 1} / ${items!.length}`}</Text><Text style={T.body}>{p.text}</Text></Card>)}
   </Screen>;
 }
@@ -77,7 +79,7 @@ export function ProfileOptions() {
   const layoutOn = useSwitch('profileLayout'); const metricsOn = useSwitch('hideMetrics'); const p = useSocial(s => s.privacy); const setPrivacy = useSocial(s => s.setPrivacy);
   const [layout, setLayout] = useState<Layout>('grid'); const orderOn = useSwitch('profileOrder'), friendsOn = useSwitch('videosFriends'); const { show, toast } = useToast();
   useEffect(() => { if (layoutOn) call<any>('GET', '/users/me/layout').then(r => setLayout(r.layout)).catch(() => {}); }, [layoutOn]);
-  const pick = (l: Layout) => { setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch(() => {}); };
+  const pick = (l: Layout) => { const was = layout; setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch((e: any) => { setLayout(was); show(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err'); }); };
   return <><Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
     {!layoutOn && !metricsOn && !orderOn && !friendsOn ? <Off /> : null}
     <ArrangePosts show={show} /><FriendsLikesChoice /><StoryCommentsChoice />
