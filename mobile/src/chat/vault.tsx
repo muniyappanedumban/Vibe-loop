@@ -3,6 +3,7 @@
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
+import { t as $t } from '../lib/config';
 import { vfs } from '../theme/tokens';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
@@ -92,7 +93,7 @@ export function VaultPad({ navigation }: { navigation?: any }) {
   if (!v.ready || !v.saved?.pin) return <VaultWait navigation={navigation} />;   // hidden by another account's old list: there is no PIN to ask for
   return (
     <CScreen><CHeader title={$t("app.chat.vault.hush", "Hush")} />
-      <PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
+      <PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub={$t("app.chat.vault.the_vault_locks_again_when_you_leave_the_2", "The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running.")} onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <CBtn kind="ghost" title={$t("app.chat.vault.go_back", "Go back")} style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} />
     </CScreen>);
@@ -110,7 +111,7 @@ const WAITS = 'Your chat list hasn’t loaded since the app was opened, so it ca
 const WHY = (v: VaultState) => v.why === 'read' ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.why ? (v.why === 'lost' ? 'This account had a vault on this phone, but its data is gone (a restored phone, or secure storage was cleared).' : 'The vault’s data on this phone can’t be understood.') + ' Chats stay closed until you reset the vault.' : v.ready && v.waits ? WAITS : v.ready && !v.saved ? 'This chat can’t be opened here.' : 'Loading…';
 /** Reset shows the hidden chats again, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first. A browser can't ask for that. */
 function Reset({ title, onError, mine = false }: { title: string; onError: (m: string) => void; mine?: boolean }) {
-  const v = useVault(); if (web) return <Text style={[ct.small, { marginTop: 12 }]}>A browser can’t confirm that it’s you, so the vault can’t be reset here.</Text>;
+  const v = useVault(); if (web) return <Text style={[ct.small, { marginTop: 12 }]}>{$t("app.chat.vault.a_browser_can_t_confirm_that_it_s_you_so", "A browser can’t confirm that it’s you, so the vault can’t be reset here.")}</Text>;
   return <CBtn kind="ghost" title={title} style={{ marginTop: 12 }} onPress={async () => {
     const n = v.visitNo(); const r = await LocalAuthentication.authenticateAsync({ promptMessage: mine ? 'Confirm it’s you' : 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
     if (!r.success) return onError('Phone unlock is needed. If this phone has no screen lock, set one first.');
@@ -143,10 +144,10 @@ function VaultPage({ navigation }: any) {
   const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs), read = usePart('convs'); const tapOn = useConfig(s => (s.cfg.features as any).vaultTap === true);
   const [step, setStep] = useState<'decoy' | null>(null); const [first, setFirst] = useState(''); const [err, setErr] = useState('');
   useEffect(() => { v.load(); }, []);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.hidden_vault_is_switched_off", "Hidden Vault is switched off.")}</Text></CScreen>;
   if (!v.ready) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{WHY(v)}</Text><Again /></CScreen>;
-  if (v.waits) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{WAITS} If your chats never load, you can confirm with this phone’s unlock and start a vault of your own: the chats that are in the old one come back to your list.</Text><CBtn kind="ghost" title={$t("app.chat.vault.load_my_chats", "Load my chats")} style={{ marginTop: 12 }} onPress={() => { chat.refreshConvs().catch(() => setErr('Your chats couldn’t be loaded. Check your connection.')); }} /><Reset title={$t("app.chat.vault.start_my_own_vault", "Start my own vault")} onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
-  if (v.theirs) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset mine title={$t("app.chat.vault.this_vault_is_mine", "This vault is mine")} onError={setErr} /><Reset title={$t("app.chat.vault.start_my_own_vault", "Start my own vault")} onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
+  if (v.waits) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{WAITS} {$t("app.chat.vault.if_your_chats_never_load_you_can_confirm", "If your chats never load, you can confirm with this phone’s unlock and start a vault of your own: the chats that are in the old one come back to your list.")}</Text><CBtn kind="ghost" title={$t("app.chat.vault.load_my_chats", "Load my chats")} style={{ marginTop: 12 }} onPress={() => { chat.refreshConvs().catch(() => setErr('Your chats couldn’t be loaded. Check your connection.')); }} /><Reset title={$t("app.chat.vault.start_my_own_vault", "Start my own vault")} onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
+  if (v.theirs) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.this_phone_has_a_vault_from_before_vault", "This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.")}</Text><Reset mine title={$t("app.chat.vault.this_vault_is_mine", "This vault is mine")} onError={setErr} /><Reset title={$t("app.chat.vault.start_my_own_vault", "Start my own vault")} onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
   if (!v.saved) return (
     <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={$t("app.chat.vault.on_this_phone_only", "On this phone only")} />
       {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={WEB + "Works on this phone only: your other phones and the web still show these chats. So that notifications don't name them, LoopVib's server knows which chats are in the vault, never your PIN. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list."} onDone={p => {
@@ -158,7 +159,7 @@ function VaultPage({ navigation }: any) {
     </CScreen>);
   if (!v.open) return (
     <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} />
-      <Ev motionKey="hush.r72_hush_media_private_vault_relock_fade" kind="drop"><PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
+      <Ev motionKey="hush.r72_hush_media_private_vault_relock_fade" kind="drop"><PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub={$t("app.chat.vault.the_vault_locks_again_when_you_leave_the_2", "The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running.")} onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <Reset title={$t("app.chat.vault.forgot_pin_reset_vault", "Forgot PIN? Reset vault")} onError={setErr} /></Ev>
     </CScreen>);
@@ -173,10 +174,10 @@ function VaultPage({ navigation }: any) {
             <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
           </CCard>))}
       </Ev>
-      {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>To hide the vault quickly, tap an empty spot three times.</Text> : null}
+      {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.vault.to_hide_the_vault_quickly_tap_an_empty_s", "To hide the vault quickly, tap an empty spot three times.")}</Text> : null}
       {err ? <Text style={[ct.small, { color: CC.coral }]}>{err}</Text> : null}
-      {!list.length ? <PartEnd part="convs" none={<CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>
-        <Text style={[ct.small, { textAlign: 'center' }]}>Long-press any chat in Hush and choose “Move to Vault”.</Text></CCard>} /> : null}
+      {!list.length ? <PartEnd part="convs" none={<CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>{$t("app.chat.vault.nothing_here", "Nothing here")}</Text>
+        <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.vault.long_press_any_chat_in_hush_and_choose_m", "Long-press any chat in Hush and choose “Move to Vault”.")}</Text></CCard>} /> : null}
     </CScreen>
   );
 }
