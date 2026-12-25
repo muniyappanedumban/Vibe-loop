@@ -75,7 +75,7 @@ export const APP_VERSION = '1.1.0';
 /** Stable random id for this install (sent as x-device-id so the server can list devices and spot new ones). */
 let DEVICE_ID = '';
 // HTTP header values must be plain ASCII (Android's OkHttp rejects anything else), so strip the rest.
-const DEVICE_NAME = (Platform.OS === 'android' ? `${(Platform as any).constants?.Model ?? 'Android phone'} (Android ${Platform.Version})` : Platform.OS === 'ios' ? `iPhone (iOS ${Platform.Version})` : 'Web browser').replace(/[^\x20-\x7E]/g, '').slice(0, 120);
+const DEVICE_NAME = (Platform.OS === 'android' ? `${(Platform as any).constants?.Model ?? 'Android phone'} (Android ${(Platform as any).constants?.Release ?? Platform.Version})` : Platform.OS === 'ios' ? `iPhone (iOS ${Platform.Version})` : 'Web browser').replace(/[^\x20-\x7E]/g, '').slice(0, 120);
 export async function loadDeviceId() {
   if (DEVICE_ID) return DEVICE_ID;
   try { DEVICE_ID = (await AsyncStorage.getItem('vibeloop.deviceId')) || ''; } catch {}

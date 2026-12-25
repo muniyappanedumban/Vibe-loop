@@ -12,6 +12,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user
 from .private_account import is_private
+from .routes_security import plain_device
 
 router = APIRouter()
 DAY = 86_400_000
@@ -87,8 +88,8 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
     views = dict(db.execute(select(M.SparkView.spark_id, func.count()).where(M.SparkView.spark_id.in_([s.id for s in recent] or [""])).group_by(M.SparkView.spark_id)).all())
     return {
         "data": data, "settings": settings,
-        "sessions": [{"id": s.id, "device": s.device_name or "Unknown device", "lastSeen": s.last_seen} for s in sessions],
-        "securityEvents": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in events],
+        "sessions": [{"id": s.id, "device": plain_device(s.device_name) or "Unknown device", "lastSeen": s.last_seen} for s in sessions],
+        "securityEvents": [{"kind": e.kind, "detail": plain_device(e.detail), "at": e.at} for e in events],
         "blinkViews": [{"id": s.id, "text": s.text[:60], "at": s.at, "viewers": views.get(s.id, 0)} for s in recent],
         "actions": {"download": "GET /me/export", "deleteAccount": "POST /me/delete", "sessions": "Settings → Security → Sessions"},
         "notes": ["Private (end-to-end encrypted) chat content is not readable by LoopVib and is not listed here, only counted.",
