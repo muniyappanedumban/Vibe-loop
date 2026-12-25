@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { Ev } from '../../lib/motionEvent';
@@ -128,7 +129,7 @@ export function FanMissions() {
     <Header title={$t("app.screens.extras.B5.fan_missions", "Fan Missions")} sub={$t("app.screens.extras.B5.small_quests_from_creators_earn_points", "Small quests from creators — earn points")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="FanMissions" id="missions-from-creators-you-follow" index={0} title={$t("app.screens.extras.B5.missions_from_creators_you_follow", "Missions from creators you follow")}>{d.feed.map(m => <Card key={m.id} style={{ marginBottom: S.md }}>
-        <Mo motionKey="glow.r72_brand_drops_promotions_mission_step_check" trigger={m.myClaim?.status}><Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} /></Mo>
+        <Mo motionKey="glow.r72_brand_drops_promotions_mission_step_check" trigger={m.myClaim?.status}><Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={plainState(m.myClaim.status, $t)} /> : undefined} /></Mo>
         {m.detail ? <Text style={[T.body, { marginBottom: 8 }]}>{m.detail}</Text> : null}
         {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder={$t("app.screens.extras.B5.shared_it_on_my_story_at_9pm", "Shared it on my Blink at 9pm")} />
           <Btn small title={$t("app.screens.extras.B5.mark_done", "Mark done")} disabled={busy || (proof[m.id] ?? '').trim().length < 3} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/claim`, { proof: proof[m.id].trim() }), 'Sent for approval')} /></> : null}
@@ -246,7 +247,7 @@ export function ThankYouStories() {
       </View>)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} right={<ReportFlag id={`thanks:${t.id}`} />} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
       <CollapsibleSection screen="ThankYouStories" id="you-wrote" index={2} title={$t("app.screens.extras.B5.you_wrote", "You wrote")}><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
-        right={<Tag label={t.status} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></CollapsibleSection>
+        right={<Tag label={plainState(t.status, $t)} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

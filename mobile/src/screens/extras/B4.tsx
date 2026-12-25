@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { OnMap } from '../../components/OnMap';
 import { Mo } from '../../lib/motionKit';
@@ -100,7 +101,7 @@ export function MentorMatch({ navigation }: any) {
         {d.profiles.map(p => <Row key={p.id} icon={p.role === 'mentor' ? 'star' : 'book'} title={p.topic} sub={p.role === 'mentor' ? 'You mentor' : 'You’re learning'} right={<Btn small kind="ghost" title={$t("app.screens.extras.B4.remove", "Remove")} onPress={() => drop(p.id)} />} />)}
       </Card>
       <CollapsibleSection screen="MentorMatch" id="your-mentorships" index={0} title={$t("app.screens.extras.B4.your_mentorships", "Your mentorships")}><Card>
-        {d.mentorships.map(m => <Row key={m.id} icon="users" title={`${m.topic} · ${m.iAmMentor ? m.mentee?.name : m.mentor?.name}`} sub={`${m.iAmMentor ? 'You mentor' : 'Your mentor'} · ${m.status}${m.note ? ' · ' + m.note : ''}`}
+        {d.mentorships.map(m => <Row key={m.id} icon="users" title={`${m.topic} · ${m.iAmMentor ? m.mentee?.name : m.mentor?.name}`} sub={`${m.iAmMentor ? 'You mentor' : 'Your mentor'} · ${plainState(m.status, $t)}${m.note ? ' · ' + m.note : ''}`}
           onPress={m.status === 'active' ? () => navigation.navigate('MentorNotes', { id: m.id }) : undefined}
           right={m.status === 'pending' && m.iAmMentor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}><Btn small title={$t("app.screens.extras.B4.accept", "Accept")} onPress={() => act(m, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B4.decline", "Decline")} onPress={() => act(m, 'decline')} /></View>
             : <Btn small kind="ghost" title={$t("app.screens.extras.B4.end", "End")} onPress={() => act(m, 'end')} />} />)}

@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { niceDay } from '../../lib/niceDay';
 import { t as $t } from '../../lib/config';
@@ -316,6 +317,6 @@ export function ShoutoutSwap() {
         right={open_.has(x.user?.id) ? <Tag label={$t("app.screens.extras.B11.open", "OPEN")} color={C.inkSoft} bg={C.track} /> : <Act label={$t("app.screens.extras.B11.ask", "Ask")} a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
     </Card>}</CollapsibleSection>
-    {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title={$t("app.screens.extras.B11.history", "History")}><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
+    {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title={$t("app.screens.extras.B11.history", "History")}><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${plainState(s.status, $t)} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }

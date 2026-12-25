@@ -1,5 +1,6 @@
 // RAJI Outreach (features.rjiOutreach, OFF). Drafts for businesses on LoopVib with a gap on their page; nothing is sent without a tap.
 import { t as $t } from '../lib/config';
+import { plainState } from '../lib/plainState';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Screen, Header, Btn, Field, LoadState, Row, Section, ToggleRow, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
@@ -56,7 +57,7 @@ export function RjiOutreach({ navigation }: any) {
       <Row icon="link" title={`${l.name} · ${l.handle}`} sub={stage(l.stage)} onPress={l.convId ? () => navigation.navigate('ChatRoom', { id: l.convId }) : undefined} />
       {l.canFollowUp ? <Btn small kind="ghost" title={$t('app.screens.RjiOutreach.follow', 'Write one follow-up draft')} disabled={busy} onPress={() => run(call('POST', `/rji/outreach/items/${l.id}/followup`, {}))} /> : null}
     </Card>)}</Section> : null}
-    {rest.length ? <Section title={$t('app.screens.RjiOutreach.done', 'Earlier')}><Card>{rest.slice(0, 30).map(i => <Row key={i.id} icon="link" title={`${i.name} · ${i.status}`} sub={i.why ?? i.handle} />)}</Card></Section> : null}
+    {rest.length ? <Section title={$t('app.screens.RjiOutreach.done', 'Earlier')}><Card>{rest.slice(0, 30).map(i => <Row key={i.id} icon="link" title={`${i.name} · ${plainState(i.status, $t)}`} sub={i.why ?? i.handle} />)}</Card></Section> : null}
     {d.myBusiness ? <Section title={d.myBusiness.name}><Card>
       <ToggleRow label={$t('app.screens.RjiOutreach.accept', 'Accept business offers for my business')} value={d.myBusiness.accepts} onChange={v => run(call('POST', '/rji/outreach/accept', { on: v }))} />
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RjiOutreach.accept_note', 'Off unless you switch it on. Off stops every offer and follow-up.')}</Text></Card></Section> : null}
