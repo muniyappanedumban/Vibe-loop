@@ -1,6 +1,7 @@
 import { vfs, vsp } from '../theme/tokens';
 import { ProfileMore } from '../components/ProfilePostMore';
 import { ChannelTrailer } from '../components/VideoMore';
+import { tabAlias } from '../lib/tabs';
 import { payTitle, usePayShown } from '../lib/payShown';
 import { MomentArt } from '../components/MomentArt';
 import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
@@ -216,6 +217,10 @@ export function SpeakUp({ route, navigation }: any) {
 import { LocalHeroButton } from './GlowNearby';
 export function CreatorProfile(props: any) {
   const gone = useSocial(s => s.blocked.includes(props.route?.params?.id));
+  // your own link, or your own name in a list: your own page, never one with Follow and Message to yourself
+  const own = useSession(s => !!s.activeId && s.activeId === props.route?.params?.id);
+  useEffect(() => { if (own) props.navigation.popTo('Main', { screen: tabAlias('Profile') }); }, [own]);
+  if (own) return <Screen><Header title="Profile" /></Screen>;
   return gone ? <Screen><Header title="Profile" /><Card><Text style={T.small}>You blocked this account. You can undo it in Muted &amp; blocked.</Text></Card></Screen> : <CreatorProfileShown {...props} />;
 }
 function CreatorProfileShown({ navigation, route }: any) {
