@@ -1,11 +1,12 @@
 /* Service status notices (EM-17-128): what people see on the public status page (GET /status/public). Live checks
-   (API, database, realtime) are automatic; post a notice for anything else — level, affected part, optional end time. */
+   (API, database, realtime) are automatic; post a notice for anything else — level, affected part, optional end time.
+   Planned work: give a start time. Until then it changes nothing on the status page, and the app shows a note people can close (maintenanceHeadsUp). */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
 
-type N = { title: string; body: string; level: 'info' | 'degraded' | 'outage'; part: string | null; until: number | null };
+type N = { title: string; body: string; level: 'info' | 'degraded' | 'outage'; part: string | null; until: number | null; startsAt?: number | null };
 const PARTS = ['', 'api', 'database', 'realtime', 'media', 'payments', 'notifications', 'calls'];
 export function StatusNoticesPage() {
   const { Gate, Card } = KIT;
@@ -23,7 +24,8 @@ export function StatusNoticesPage() {
           <input placeholder="Details (optional)" value={n.body} maxLength={600} onChange={e => set(i, 'body', e.target.value)} style={{ minWidth: 280 }} />
           <select value={n.level} onChange={e => set(i, 'level', e.target.value)} aria-label="Level"><option value="info">Info</option><option value="degraded">Degraded</option><option value="outage">Outage</option></select>
           <select value={n.part ?? ''} onChange={e => set(i, 'part', e.target.value || null)} aria-label="Part">{PARTS.map(p => <option key={p} value={p}>{p || 'Whole service'}</option>)}</select>
-          <input type="datetime-local" aria-label="Until (India time)" onChange={e => set(i, 'until', istToMs(e.target.value))} />
+          <label className="small muted">Starts <input type="datetime-local" aria-label="Planned work starts (India time)" title="Planned work: the app shows a note before it starts (switch maintenanceHeadsUp)" onChange={e => set(i, 'startsAt', istToMs(e.target.value))} /></label>
+          <label className="small muted">Until <input type="datetime-local" aria-label="Until (India time)" onChange={e => set(i, 'until', istToMs(e.target.value))} /></label>
           <button className="btn sm ghost" onClick={() => setList(l => l.filter((_, j) => j !== i))}>Remove</button>
         </div>)}
         <button className="btn sm ghost" onClick={() => setList(l => [...l, { title: '', body: '', level: 'info', part: null, until: null }])}>Add notice</button>{' '}
