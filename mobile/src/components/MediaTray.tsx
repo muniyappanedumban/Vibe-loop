@@ -71,9 +71,9 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
                 <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>{$t("app.components.MediaTray.retry", "Retry")}</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>
-              <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Icon name="back" size={16} color={i === 0 ? k.line : k.muted} /></Pressable>
               <Pressable onPress={() => tray.remove(it.id)} disabled={tray.locked || it.status === 'uploading'} accessibilityRole="button" accessibilityLabel={`Remove item ${i + 1}`} hitSlop={6} style={st.arrow}><Icon name="close" size={14} color={k.muted} /></Pressable>
-              <Pressable onPress={() => tray.move(it.id, 1)} disabled={tray.locked || i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === tray.items.length - 1 ? k.line : k.muted }]}>›</Text></Pressable>
+              <Pressable onPress={() => tray.move(it.id, 1)} disabled={tray.locked || i === tray.items.length - 1} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} later`} hitSlop={6} style={st.arrow}><Icon name="chevron" size={16} color={i === tray.items.length - 1 ? k.line : k.muted} /></Pressable>
             </View>
           </View>))}
         {!tray.full ? (

@@ -20,6 +20,7 @@ import { lensWith } from '../lib/recipe';
 import { useSession } from '../lib/api';
 import * as G from '../lib/viewerGestures';
 import { VIEWER_LAYOUT as LY, ViewerItem, after, counter, closeOnReturn, fitted, SIZE_MS, indexOf, shown, step, wants } from '../lib/viewerSet';
+import { Glyph } from './Glyph';
 
 export type ViewerSource = {
   items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; morePrev?: boolean; moreNext?: boolean; label?: (key: string) => string;   // label: the caller's own counter text
@@ -59,7 +60,7 @@ export function MediaViewer({ source, onClose }: { source: ViewerSource | null; 
 }
 // Outside Shell on purpose: a component made during render is a new one each time, so every button would be rebuilt on each drag step.
 function B({ label, t, on, off, hush, wide }: { label: string; t: string; on: () => void; off?: boolean; hush?: boolean; wide?: boolean }) {
-  return <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, wide && { paddingHorizontal: vsp(18) }, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }]}><Text style={x.bt}>{t}</Text></Pressable>;
+  return <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, wide && { paddingHorizontal: vsp(18) }, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }]}><Glyph t={t} style={x.bt} /></Pressable>;
 }
 
 function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: () => void; back: React.MutableRefObject<() => void> }) {
@@ -136,24 +137,24 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label={$t("app.components.MediaViewer.try_sending_again", "Try sending again")} t="Retry" on={() => s.retry!(it.key)} /> : null}
           {(what === 'failed' || what === 'pending') && it && s.discard ? <B wide hush={hush} label={$t("app.components.MediaViewer.discard", "Discard")} t="Discard" on={() => s.discard!(it.key)} /> : null}
-          {bad && bad === it?.key ? <B hush={hush} label={$t("app.components.MediaViewer.try_again", "Try again")} t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
+          {bad && bad === it?.key ? <B hush={hush} label={$t("app.components.MediaViewer.try_again", "Try again")} t="again" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
       </View>
       {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + (it.kind === 'video' ? LY.bar + LY.barHeight : LY.buttons) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(16) }} numberOfLines={4}>{it.caption}</Text></View> : null}
       {s.who ? <View pointerEvents="none" style={[x.who, { top: ins.top + LY.header }]}><Text style={x.count} numberOfLines={1}>{s.who.name}</Text>{s.who.tag ? <Text style={x.tag}>{s.who.tag}</Text> : null}</View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
-        <B hush={hush} label={$t("app.components.MediaViewer.close_viewer", "Close viewer")} t="✕" on={close} />
+        <B hush={hush} label={$t("app.components.MediaViewer.close_viewer", "Close viewer")} t="close" on={close} />
         {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : it && !s.who ? <Text style={[x.count, { flexShrink: 1 }]} accessibilityRole="header">{it.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : <View />}
-        {s.actions && it && what === 'media' ? <B hush={hush} label={$t("app.components.MediaViewer.more_actions", "More actions")} t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
+        {s.actions && it && what === 'media' ? <B hush={hush} label={$t("app.components.MediaViewer.more_actions", "More actions")} t="more" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
       </View>
       <View style={[x.row, { bottom: ins.bottom + LY.edge, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
-        {many ? <B hush={hush} label={$t("app.components.MediaViewer.previous", "Previous")} t="‹" off={i >= 0 && !prev && !s.morePrev} on={() => go(-1)} /> : null}
-        {what === 'media' && it?.kind === 'video' && !zoomable ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /> : null}
-        {vz && what === 'media' && it?.kind === 'video' ? <B hush={hush} label={fill ? $t("app.components.MediaViewer.fit_video", "Show the whole video") : $t("app.components.MediaViewer.fill_video", "Fill the screen")} t={fill ? '⤡' : '⤢'} on={() => setFill(f => !f)} /> : null}
-        {zoomable ? <><B hush={hush} label={$t("app.components.MediaViewer.zoom_out", "Zoom out")} t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label={$t("app.components.MediaViewer.zoom_in", "Zoom in")} t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
-          <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label={$t("app.components.MediaViewer.reset_zoom_and_rotation", "Reset zoom and rotation")} t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
+        {many ? <B hush={hush} label={$t("app.components.MediaViewer.previous", "Previous")} t="back" off={i >= 0 && !prev && !s.morePrev} on={() => go(-1)} /> : null}
+        {what === 'media' && it?.kind === 'video' && !zoomable ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="turn" on={() => setV(G.quarter)} /> : null}
+        {vz && what === 'media' && it?.kind === 'video' ? <B hush={hush} label={fill ? $t("app.components.MediaViewer.fit_video", "Show the whole video") : $t("app.components.MediaViewer.fill_video", "Fill the screen")} t={fill ? 'fit' : 'fill'} on={() => setFill(f => !f)} /> : null}
+        {zoomable ? <><B hush={hush} label={$t("app.components.MediaViewer.zoom_out", "Zoom out")} t="minus" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label={$t("app.components.MediaViewer.zoom_in", "Zoom in")} t="plus" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
+          <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="turn" on={() => setV(G.quarter)} /><B hush={hush} label={$t("app.components.MediaViewer.reset_zoom_and_rotation", "Reset zoom and rotation")} t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
         {zoomable && it?.kind === 'image' && untouched(it.photoEdit, it.edit, it.stickers, it.over, it.lens, it.recipe) ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
-        {many ? <B hush={hush} label={$t("app.components.MediaViewer.next", "Next")} t="›" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
-        {s.vertical ? <><B hush={hush} label={$t("app.components.MediaViewer.previous_post", "Previous post")} t="↑" off={s.vertical.hasDown === false} on={s.vertical.down} /><B hush={hush} label={$t("app.components.MediaViewer.next_post", "Next post")} t="↓" off={s.vertical.hasUp === false} on={s.vertical.up} /></> : null}
+        {many ? <B hush={hush} label={$t("app.components.MediaViewer.next", "Next")} t="chevron" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
+        {s.vertical ? <><B hush={hush} label={$t("app.components.MediaViewer.previous_post", "Previous post")} t="up" off={s.vertical.hasDown === false} on={s.vertical.down} /><B hush={hush} label={$t("app.components.MediaViewer.next_post", "Next post")} t="down" off={s.vertical.hasUp === false} on={s.vertical.up} /></> : null}
       </View>
     </View>
   );

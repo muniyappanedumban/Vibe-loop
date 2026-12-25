@@ -21,7 +21,7 @@ export function TopicsBar({ onChange, onError }: { onChange: () => void; onError
       <Btn small title={$t("app.components.TopicsBar.follow", "Follow")} icon="plus" disabled={busy || !txt.trim()} onPress={add} />
     </FieldRow>
     {list && list.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-      {list.map(t => <Chip key={t} label={`#${t}  ✕`} icon="hash" onPress={() => drop(t)} />)}</ScrollView>
+      {list.map(t => <Chip key={t} label={`#${t}`} icon="close" onPress={() => drop(t)} />)}</ScrollView>
       : list ? <Text style={T.small}>{$t("app.components.TopicsBar.follow_a_topic_to_see_drops_tagged_with_", "Follow a topic to see Drops tagged with it here, from everyone you're allowed to see.")}</Text> : null}
   </View>;
 }

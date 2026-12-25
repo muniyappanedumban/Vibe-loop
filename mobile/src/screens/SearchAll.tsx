@@ -110,7 +110,7 @@ export function SearchAll({ navigation, route }: any) {
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => { const p = !priv; setPriv(p); if (p) kv.set({ q }, false); }} />
         {feats.rji === true && feats.rjiEverywhere === true ? <Chip label={$t(K + 'ask_rji', 'Ask RAJI')} onPress={() => navigation.navigate('RjiSupport', { screen: 'Search', q: q.trim() || undefined })} /> : null}
       </View>
-      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')} ✕`} onPress={() => setAuthor('')} /></View> : null}
+      {author ? <View style={{ flexDirection: 'row', marginBottom: S.md }}><Chip active icon="close" label={`${$t(K + 'only', 'Only')} ${authorName ?? $t(K + 'this_profile', 'this profile')}`} onPress={() => setAuthor('')} /></View> : null}
       {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
         {tabs.map(x => <Chip key={x.key} label={$t(K + 'tab_' + x.key, x.label)} active={tab === x.key} onPress={() => setTab(x.key)} />)}</View> : null}
       {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}

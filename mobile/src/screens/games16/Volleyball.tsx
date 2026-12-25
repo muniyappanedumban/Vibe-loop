@@ -25,6 +25,7 @@ import { useComputer } from '../../lib/useComputer';
 import { useBoard } from '../../lib/useBoard';
 import { useLiveGame } from '../../lib/useGameLink';
 import { VB_LIVE, VB_LIVE4, vbNew, play, jump, high, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
+import { Glyph } from '../../components/Glyph';
 
 const SAND = '#E8CF98', SAND2 = '#D9B978', LINE = '#FFFFFF';
 const KIT = ['#3E63DD', '#5B8CFF', '#D7263D', '#F05A6A'];
@@ -111,10 +112,10 @@ export function GameVolleyball({ route, navigation }: any = {}) {
     <Fx on={moBlock && s.ball?.kind === 'block'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moTurn} kind="slide" changesOnly trigger={s.four ? s.four.srv : s.server}><Fx on={moServe && s.ball?.kind === 'serve'} kind="slide" changesOnly trigger={s.ball?.t0}><Fx on={moSpike && s.ball?.kind === 'spike'} kind="wobble" changesOnly trigger={s.ball?.t0}><Fx on={moPoint} kind="pop" changesOnly trigger={s.score[0] + s.score[1]}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || (s.ball?.side === 1 && s.ball.kind !== 'serve' ? $t("app.screens.games16.Volleyball.jump_to_block", "Jump at the net to block their spike.") : s.four && s.ball?.side === 0 && s.ball.to === 1 ? $t("app.screens.games16.Volleyball.partner_has_it", "Your partner has this one.") : 'Move to the ball.')}</Text></Fx></Fx></Fx></Fx></Fx></Fx>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>←</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Text style={padT}>▲</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>→</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Glyph t="back" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Glyph t="up" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_back", "Move back")} {...hold(0, 1)} style={pad}><Glyph t="down" style={padT} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Glyph t="chevron" style={padT} /></Pressable>
         {serving ? null : <Pressable accessibilityRole="button" onPress={() => put.current(jump(cur.current))} style={pad}><Text maxFontSizeMultiplier={1.2} style={{ fontWeight: '700', color: '#22201C' }}>{$t("app.screens.games16.Volleyball.jump", "Jump")}</Text></Pressable>}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>

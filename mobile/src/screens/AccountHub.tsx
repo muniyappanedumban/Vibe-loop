@@ -8,6 +8,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row } from '../components/UI';
 import { useSkyline } from '../theme/skylineHooks';
 import { t as $t } from '../lib/config';
+import { Glyph } from '../components/Glyph';
 
 const LINKS: { to: string; title: string; sub: string }[] = [
   { to: 'SecurityCenter', title: 'Security', sub: 'Sign-ins, devices and alerts' },
@@ -33,7 +34,7 @@ export default function AccountHub({ navigation }: any) {
               <Text style={st.title}>{$t(`app.screens.AccountHub.${l.to}`, l.title)}</Text>
               <Text style={st.sub}>{$t(`app.screens.AccountHub.${l.to}_sub`, l.sub)}</Text>
             </View>
-            <Text style={st.chev}>›</Text>
+            <Glyph t="chevron" style={st.chev} />
           </Pressable>
         ))}
       </Card>
