@@ -8,7 +8,9 @@ import { Card } from '../components/CompactCard';
 import { ApiError } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
-import { rupees, statusLabel, statusOf } from './model';
+import { rupees, statusLabel } from './model';
+import { statusText, sayText } from './adExtras';
+import { sayOf } from './adWords';
 import { mayOpen, shownPages } from './gates';
 import { samePages } from '../lib/adSame';
 import { sameTitle } from './samePages';
@@ -128,7 +130,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const fl = useSwitch('finalLabels'); const shut = fl ? (rep.data as { closedBefore?: string } | null)?.closedBefore : null;      // finalLabels (OFF): days the server closed are final
   const fw = (w: FinalWord | null) => (w ? ` · ${w === 'final' ? $t("app.ads.final", "Final") : $t("app.ads.estimated", "Estimated")}` : '');
   return <Screen>
-    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(statusOf(c.data)) : undefined} onBack={onBack} /></Fx>
+    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? sayText(sayOf(c.data)) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
     {hold ? <AdRun c={now} can={!acct.data?.can || acct.data.can.includes('campaigns.write')} onChanged={x => setNow(v => ({ ...v, ...x }))} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} hold={hold} onChanged={setNow} />
@@ -254,7 +256,7 @@ export function CreativesView({ onBack }: { onBack: () => void }) {
     <AdPicture />
     {err ? <Note text={err} retry={() => more(rows.length ? next : null)} /> : !done ? <LoadState loading /> : null}
     {done && !rows.length ? <Note text="No creatives yet." /> : null}
-    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}
+    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusText(c.status)} · {dayText(c.at)}</Text></Card>)}
     {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
   </Screen>;
 }

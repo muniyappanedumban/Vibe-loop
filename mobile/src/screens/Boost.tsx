@@ -2,6 +2,7 @@ import { OffNote } from '../components/OffNote';
 // Spark Boost (#97): pay to show your own public Drop or Blink to more people, always disclosed as "Boosted".
 // Paid from your LoopVib Business ad wallet; adults only; capped by the admin settings. My Boosts shows paid reach and
 // organic reach separately so nobody confuses the two.
+import { statusText } from '../ads/adExtras';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -76,7 +77,7 @@ export function Boosts({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.length ? <Card><Text style={T.small}>{$t("app.screens.Boost.no_boosts_yet_open_on_one_of_your_public", "No boosts yet. Open ••• on one of your public Drops → Boost this.")}</Text></Card> :
         d.map((b, i) => (
           <FadeInUp key={b.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BoostDetail', { id: b.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Mo motionKey="glow.r72_glow_extras_boost_rocket_trail" trigger={b.status}><BoostedTag /></Mo><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Story' : 'Post'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Mo motionKey="glow.r72_glow_extras_boost_rocket_trail" trigger={b.status}><BoostedTag /></Mo><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Story' : 'Post'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={statusText(b.status).toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Boost.paid_reach", "Paid reach")} {boostCount(b.paid?.reach)} · organic reach {boostCount(b.organic?.reach)} · {day(b.startsAt)} – {day(b.endsAt)}</Text>
           </Card></FadeInUp>))}
     </Screen>
@@ -93,7 +94,7 @@ export function BoostDetail({ route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Boost.boost", "Boost")} sub={b ? `${b.targetKind === 'blink' ? 'Story' : 'Post'} · ${day(b.startsAt)} – ${day(b.endsAt)}` : ''} />
       {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={statusText(b.status).toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.Boost.paid_because_of_the_boost", "PAID (BECAUSE OF THE BOOST)")}</Text>
         <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>

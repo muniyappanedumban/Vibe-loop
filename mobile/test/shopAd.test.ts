@@ -36,6 +36,8 @@ test('each step says what is missing; the body is the contract’s', () => {
   assert.equal('slots' in easyBody({ ...e, slots: ['morning', 'evening'] }, o), false); assert.equal('slots' in easyBody({ ...e, slots: ['evening'] }, { ...o, on: { easy: true } }), false);
   assert.match(easyProblem(0, { ...e, hasPhoto: false }, o)!, /10 letters/); assert.match(easyProblem(0, { ...e, url: 'http://a.in' }, o)!, /https/); assert.match(easyProblem(0, { ...e, needsBrand: true }, o)!, /brand/);
   const full = easyBody({ ...e, url: ' https://a.in ', needsBrand: true, brandId: 'b1' }, o); assert.equal(full.url, 'https://a.in'); assert.equal(full.brandId, 'b1');
+  const free = { days: 3, giftId: '' }; assert.match(easyProblem(2, { ...e, budget: '' }, o, free)!, /1 to 3 days/); assert.equal(easyProblem(2, { ...e, budget: '', days: '3' }, o, free), null); assert.equal(easyProblem(2, { ...e, days: '2' }, o, { days: 1, giftId: 'g1' }), 'This ad runs for 1 day.');
+  const fb = easyBody({ ...e, days: '3' }, o, undefined, free); assert.equal(fb.free, true); assert.ok(!('budget' in fb) && !('giftId' in fb)); assert.equal(easyBody(e, o, undefined, { days: 5, giftId: 'g1' }).giftId, 'g1'); assert.ok(!('free' in easyBody(e, o)));      // no budget goes with a free ad or a gift
   assert.deepEqual(kmChoices(o.radius), [1, 3, 5, 10]); assert.equal(firstKm({ minKm: 5, maxKm: 50 }), 5); assert.equal(firstKm({ minKm: 1, maxKm: 2 }), 2);
 });
 test('hold and run again take the place of pause and resume, never stand beside them', () => {

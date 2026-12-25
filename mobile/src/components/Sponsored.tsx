@@ -1,4 +1,7 @@
 import { vfs, vsp } from '../theme/tokens';
+import { AdWordsLine } from '../ads/adExtras';
+import { altOf, captionEdit, wordsOf } from '../ads/adWords';
+import { isVideoUrl } from '../lib/uploads';
 import { adButtonArt } from '../lib/adButton';
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
@@ -46,7 +49,9 @@ export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'bli
 const isHush = (p: Place) => p.startsWith('hush_');
 /** The nine reasons (server: ad_view_rules.AD_REPORT_CODES). */
 export const AD_REPORT_REASONS: [string, string][] = [['misleading', 'Misleading'], ['scam', 'Scam or suspicious link'], ['unsuitable', 'Not suitable'], ['harmful', 'Harmful'], ['impersonation', 'Pretends to be someone else'], ['fake_offer', 'Fake offer'], ['wrong_info', 'Wrong product details'], ['privacy', 'Privacy worry'], ['other', 'Something else']];
-type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[] };
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string | null; url?: string; link?: { kind: string; name: string; host: string } | null; profile?: { id: string; handle?: string; name?: string } | null; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[] };
+/** Ads 26 Dec G6: before a tap, what the link opens (the server's words: the kind's name and the site). */
+const opensLine = (l: { name: string; host: string }) => $t('app.ads.plain.link_opens', 'Opens {name}: {h}').replace('{name}', l.name).replace('{h}', l.host);
 /** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
 const adForm = () => { const { width, height } = Dimensions.get('window'); return Platform.OS === 'web' && width >= 1024 ? 'computer' : Math.min(width, height) >= 600 ? 'tablet' : 'mobile'; };
 const SESSION = Math.random().toString(36).slice(2, 14);
@@ -82,8 +87,11 @@ export function useAd(place: Place, near?: string, words?: string) {
 
 /** The video of an ad, if it has one (server cr_json). */
 const adMedia = (ad: Ad | null, kind: string) => ((ad as any)?.creative?.media as { url: string; kind: string; durationSec?: number }[] | undefined)?.find(m => m.kind === kind);
+/** An ad's one video and one picture: from its own part, else the file of the plain form (a video there was drawn as a picture, so people saw an empty box). */
+const adClip = (ad: Ad | null) => adMedia(ad, 'video')?.url ?? (isVideoUrl(ad?.mediaUrl) ? ad!.mediaUrl : undefined);
+const adPic = (ad: Ad | null) => adMedia(ad, 'image')?.url ?? (isVideoUrl(ad?.mediaUrl) ? undefined : ad?.mediaUrl);
 /** How long a full-screen ad stays before the next Blink: a video may finish (plus time to load), a picture has 6 s. */
-export const adStay = (ad: Ad | null) => { const v = adMedia(ad, 'video'); return v ? (Math.min(v.durationSec || 15, 60) + 4) * 1000 : 6000; };
+export const adStay = (ad: Ad | null) => { const v = adMedia(ad, 'video'); return v || adClip(ad) ? (Math.min(v?.durationSec || 15, 60) + 4) * 1000 : 6000; };
 
 /** The ad's one button, with a line under it (the number, a question or what went wrong). null: no button. */
 function useAdButton(ad: Ad | null, click: () => void) {
@@ -112,6 +120,7 @@ function useAdButton(ad: Ad | null, click: () => void) {
     if (b.does === 'learn') nav.navigate('LearnRouteDetail', { id: b.id });
     else if (b.does === 'chat') open(() => call('POST', `/ads/creatives/${encodeURIComponent(b.id)}/chat`));
     else if (b.does === 'group') open(() => call('POST', `/groups/${encodeURIComponent(b.id)}/join`));
+    else if (b.does === 'profile') nav.navigate('CreatorProfile', { id: b.id });
     else Linking.openURL(b.url).catch(() => {});
   };
   return { title: sure ? $t("app.components.Sponsored.yes_join", "Yes, join") : b.title, link: b.does === 'link', busy, press, form: b.does === 'form' && form ? { form: b.form, shown: () => sent, onClose: () => setForm(false) } : null,
@@ -179,14 +188,15 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 export function SponsoredCard({ place, near, words }: { place: 'feed' | 'explore' | 'search' | 'settings'; near?: string; /** search: the typed words, for search-word ads only */ words?: string }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
+  const wordsOn = useSwitch('adsTagline');   // ads 26 Dec G3: tagline, offer, brand and hashtags on the ad (OFF)
   const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
   const ad0 = useAd(place, near, words); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   const fold = useLeave('both.moment_adsloc_36'); const away = () => { fold.leave('ad', () => setGone(true)); };
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
   const many = cards ? adCards(ad as any) : null;
-  const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');
-  const clip = abs(adMedia(ad, 'video')?.url); const img = abs(cover?.url ?? ad.mediaUrl); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
+  const snd = cr?.media?.find(m => m.kind === 'audio');
+  const clip = abs(adClip(ad)); const img = abs(adPic(ad)); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
     <View ref={ev.box} collapsable={false}><Leaving going={fold.going.has('ad')}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: vsp(12) }}>
@@ -195,17 +205,19 @@ export function SponsoredCard({ place, near, words }: { place: 'feed' | 'explore
         <AdMenu ad={ad} place={place} onHide={away} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={away} part="panel" state={menu} />
-      {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><AdEffect fx={(ad as { effects?: React.ComponentProps<typeof AdEffect>['fx'] }).effects}><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /></AdEffect></Ev> : null}
+      {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} edit={captionEdit(ad)} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><AdEffect fx={(ad as { effects?: React.ComponentProps<typeof AdEffect>['fx'] }).effects}><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={altOf(ad) ?? ad.title ?? 'Sponsored image'} /></AdEffect></Ev> : null}
       {snd ? <View style={{ paddingHorizontal: vsp(12) }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: vsp(12) }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: vfs(20) }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: vfs(15) }]}>{ad.body}</Text> : null}
+        {wordsOn ? <AdWordsLine w={wordsOf(ad)} /> : null}
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
         {cards && (cr as any)?.event && (cr as any).id ? <AdEventJoin id={(cr as any).id} /> : null}
         {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
         {go && !go.form && adButtonArt(go.title) ? <MomentArt motionKey={adButtonArt(go.title)!} trigger={ad.campaignId ?? ad.id} size={28} /> : null}
         {go?.busy ? <MomentArt motionKey="both.moment_adsloc_34" size={28} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
+        {go?.link && ad.link?.host ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg }]}>{opensLine(ad.link)}</Text> : null}
       </View>
     </Card></Ev></Leaving></View>
   );
@@ -213,24 +225,27 @@ export function SponsoredCard({ place, near, words }: { place: 'feed' | 'explore
 
 /** Full-screen sponsored page between Flicks or Blinks. `ad` comes from useAd(place) in the parent so it can decide where to insert it. */
 export function SponsoredPage({ ad, place, height, onHide, onDone, active = true }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void; /** after the last page of a story with several */ onDone?: () => void; /** the page in view: lists build the next one early */ active?: boolean }) {
-  const ev = useAdEvents(ad, active); const go = useAdButton(ad, ev.click); const many = useSwitch('adStoryPages'), pages = useMemo(() => (place === 'blinks' ? adPages(ad as any, many) : null), [ad, many, place]); const clip = pages ? null : abs(adMedia(ad, 'video')?.url); const img = pages ? null : abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
+  const wordsOn = useSwitch('adsTagline');
+  const ev = useAdEvents(ad, active); const go = useAdButton(ad, ev.click); const many = useSwitch('adStoryPages'), pages = useMemo(() => (place === 'blinks' ? adPages(ad as any, many) : null), [ad, many, place]); const clip = pages ? null : abs(adClip(ad)); const img = pages ? null : abs(adPic(ad)); const [foot, setFoot] = useState(0);
   const leave = useRef(() => {}); leave.current = () => { if (clip) ev.leave(); };
   useEffect(() => { if (active) return; const t = setTimeout(() => leave.current(), 1000); return () => clearTimeout(t); }, [active]);   // a half swipe that comes back isn't a skip
   useEffect(() => () => leave.current(), []);
   return (
     <View style={{ height, backgroundColor: '#0B1022', justifyContent: 'flex-end' }}>
-      {pages ? <StoryPages pages={pages} height={height} on={ev.on} hold={!!go?.busy || !!go?.form} onDone={() => { ev.end(); onDone?.(); }} /> : clip ? <View style={StyleSheet.absoluteFill}><VideoClip uri={clip} h={height} sound active={ev.on} onEnd={ev.end} ctlTop={110} /></View> : img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {pages ? <StoryPages pages={pages} height={height} on={ev.on} hold={!!go?.busy || !!go?.form} onDone={() => { ev.end(); onDone?.(); }} /> : clip ? <View style={StyleSheet.absoluteFill}><VideoClip uri={clip} edit={captionEdit(ad, foot + 12)} h={height} sound active={ev.on} onEnd={ev.end} ctlTop={110} /></View> : img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel={altOf(ad)} /> : null}
       {pages ? null : <View pointerEvents="none" style={st.scrim} />}
       <View style={{ position: 'absolute', top: 56, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={[st.logo, { backgroundColor: 'rgba(255,255,255,.15)' }]}><Icon name="shop" size={16} color="#fff" /></View>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: vfs(11), letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
         <AdMenu ad={ad} place={place} onHide={onHide} dark />
       </View>
-      <View style={{ padding: vsp(20), paddingBottom: vsp(120), gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
+      <View onLayout={e => setFoot(Math.round(e.nativeEvent.layout.height))} style={{ padding: vsp(20), paddingBottom: vsp(120), gap: 6, backgroundColor: 'rgba(0,0,0,.35)' }}>
         {ad.title ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(22) }}>{ad.title}</Text> : null}
         {ad.body ? <Text style={{ color: 'rgba(255,255,255,.9)' }}>{ad.body}</Text> : null}
+        {wordsOn ? <AdWordsLine w={wordsOf(ad)} light /> : null}
         {go ? <Btn small title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={go.press} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={{ color: 'rgba(255,255,255,.9)' }}>{go.under}</Text> : null}
+        {go?.link && ad.link?.host ? <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{opensLine(ad.link)}</Text> : null}
       </View>
     </View>
   );
@@ -277,11 +292,11 @@ export function HushSponsoredRow({ place }: { place: HushPlace }) {
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   const teen = useTeenOrUnknown();
   if (!ad || teen) return null;   // second layer only: the server refuses Hush ads to teens / unknown age
-  const img = abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
+  const img = abs(adPic(ad));
   return (
     <View ref={ev.box} collapsable={false} style={hst.wrap} accessibilityLabel={`Sponsored by ${ad.sponsor || 'an advertiser'}`}><Ev motionKey="both.moment_adsloc_40" kind="rise">
       <View style={hst.row}>
-        {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={CC.inkSoft} /></View>}
+        {img ? <Image source={{ uri: img }} style={hst.thumb} accessibilityIgnoresInvertColors accessibilityLabel={altOf(ad)} /> : <View style={[hst.thumb, hst.blank]}><Icon name="shop" size={18} color={CC.inkSoft} /></View>}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={hst.label}>{(ad.label || 'Sponsored').toUpperCase()} · {ad.sponsor || 'Advertiser'}</Text>
           {ad.title ? <Text style={hst.title} numberOfLines={1}>{ad.title}</Text> : null}
@@ -317,7 +332,7 @@ export function PreRollAd({ near, h, onDone, place = 'video_pre' }: { near?: str
   const finish = (skipped: boolean) => { if (skipped) ev.leave(); else ev.end(); done.current(); };
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000', zIndex: 5 }]}>
-      <VideoClip uri={abs(clip.url)!} h={h} sound active onEnd={() => finish(false)} />
+      <VideoClip uri={abs(clip.url)!} edit={captionEdit(ad)} h={h} sound active onEnd={() => finish(false)} />
       <View style={{ position: 'absolute', left: 10, bottom: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}>
         <Text accessibilityRole="text" style={{ backgroundColor: '#FFD400', color: '#000', fontWeight: '800', fontSize: vfs(12), paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>{$t("app.components.Sponsored.ad_tag", "Ad")}</Text>
         <Text style={{ color: '#fff', fontWeight: '700', maxWidth: 180 }}>{ad.sponsor || ad.label || 'Sponsored'}</Text>

@@ -17,6 +17,8 @@ import { useMediaTray } from '../lib/media';
 import { rupees } from '../lib/billPreview';
 import { reachBody } from '../lib/adTools';
 import { ReachCard } from './bizTools';
+import { PartsNo, useAdParts, WayChoice } from './adExtras';
+import { firstWay, giftOf, paidNote, rulesOf } from './adWords';
 import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, fromRaji, type RajiFill, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
@@ -42,11 +44,15 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
   const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
   const [e, setE] = useState<Easy>({ line: start?.line ?? '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
   const circle = useCircle();
-  const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
+  const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote | null } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
   const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
     if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
   useEffect(loadBiz, []);
-  const no = easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 || !!start?.photo }, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
+  const ap = useAdParts(), al = ap.allowed, [way, setWay] = useState(''), wayNow = way || firstWay(al), rules = al && wayNow !== 'paid' && ap.ways.find(w => w.id === wayNow)?.ok ? rulesOf(al, giftOf(wayNow)) : null;      // ads 26 Dec G1: a free ad or a gift here too (adsFree, adsGift, OFF)
+  const free = rules ? { days: rules.days, giftId: giftOf(wayNow) } : null, paid = free ? null : paidNote(al), gift = !!free?.giftId;
+  const pickWay = (id: string) => { setWay(id); const r = id === 'paid' ? null : rulesOf(al, giftOf(id)); set(r && Number(e.days) > r.days ? { days: String(r.days) } : {}); };
+  useEffect(() => { if (al && !way) pickWay(firstWay(al)); }, [al]);      // eslint-disable-line react-hooks/exhaustive-deps
+  const no = (step === 2 && paid?.stop ? paid.text : null) ?? easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 || !!start?.photo }, o, free), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
   const when = !slotsOn || !picked.length || picked.length === o.slots.length ? $t(K + 'all_day', 'All day') : picked.map(s => s.name).join(', ');
   /** The draft is saved once; going back and changing something makes a new one and takes the old one away, so one ad is never there twice. */
   const again = useRef(sameTry()).current;
@@ -54,9 +60,9 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
     if (busy || tray.isLocked()) return; setBusy(true); const release = tray.hold();
     try {
       const item = tray.items[0]; if (item && up.current?.item !== item.id) up.current = { item: item.id, url: (await tray.uploadAll())[0] };
-      const body = easyBody(e, o, item ? up.current!.url : start?.photo), key = JSON.stringify(body);
+      const body = easyBody(e, o, item ? up.current!.url : start?.photo, free), key = JSON.stringify(body);
       if (saved?.key !== key) {
-        const r = await call<{ campaign: { id: string }; quote: Quote }>('POST', '/business/ads/easy', again(body)); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
+        const r = await call<{ campaign: { id: string }; quote: Quote | null }>('POST', '/business/ads/easy', again(body)); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
         if (old) call('DELETE', `/business/campaigns/${idOf(old.id)}`).catch(() => {});      // a draft only; if it stays, it is in the list and can be deleted there
       }
       setStep(3);
@@ -70,6 +76,7 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} onBack={step ? () => { setStep(step - 1); setTried(false); } : undefined} />
     <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
+    <PartsNo p={ap} />
     {step === 0 ? <>
       {start?.photo && !tray.items.length ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offer_photo', 'The photo of your offer is used. Add another below to change it.')}</Text></Card> : null}
       {o.on.raji ? <AskRaji onFill={f => setE(v => fromRaji(v, f))} /> : null}
@@ -86,21 +93,22 @@ export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigatio
         <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We go by the PIN code people put in their profile, so a small circle is a close guess.')}</Text></>}
       <LocationPicker visible={pick} onClose={() => setPick(false)} onPick={p => { if (p && p.lat != null && p.lng != null) set({ at: { lat: p.lat, lng: p.lng, label: p.place } }); else if (p) show($t(K + 'from_list', 'Choose a place from the list, so we know where it is'), 'err'); else set({ at: null }); }} /></Card>
     : step === 2 ? <>
-      <Card><Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />
+      {al && ap.ways.length ? <WayChoice a={al} list={ap.ways} way={wayNow} onWay={pickWay} /> : paid?.text ? <Text style={[T.small, { marginBottom: S.sm }, paid.stop ? { color: C.danger } : null]}>{paid.text}</Text> : null}
+      <Card>{free ? null : <Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />}
         <Field label={$t(K + 'days', 'Days')} value={e.days} onChangeText={x => set({ days: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} />
-        <View style={[wrap, { marginTop: 0 }]}>{[3, 5, 7, 14, 30].map(n => <Chip key={n} label={$t(K + 'n_days', '{n} days').replace('{n}', String(n))} active={e.days === String(n)} onPress={() => set({ days: String(n) })} />)}</View></Card>
-      <ReachCard body={reachBody(Number(e.budget) * 100, Number(e.days), e.byPins ? { zone: { pins: pins(e.pins, o.maxPins).list } } : e.at ? { radius: { lat: e.at.lat, lng: e.at.lng, km: e.km, label: e.at.label.slice(0, 80) } } : {})} />
+        <View style={[wrap, { marginTop: 0 }]}>{[3, 5, 7, 14, 30].filter(n => !free || n <= free.days).map(n => <Chip key={n} label={$t(K + 'n_days', '{n} days').replace('{n}', String(n))} active={e.days === String(n)} onPress={() => set({ days: String(n) })} />)}</View></Card>
+      {free ? null : <ReachCard body={reachBody(Number(e.budget) * 100, Number(e.days), e.byPins ? { zone: { pins: pins(e.pins, o.maxPins).list } } : e.at ? { radius: { lat: e.at.lat, lng: e.at.lng, km: e.km, label: e.at.label.slice(0, 80) } } : {})} />}
       {slotsOn ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'when', 'When (optional)')}</Text><Text style={T.small}>{$t(K + 'when_sub', 'Nothing chosen: all day.')}</Text>
         <View style={wrap}>{o.slots.map(s => <Chip key={s.id} label={s.name} active={e.slots.includes(s.id)} onPress={() => set({ slots: e.slots.includes(s.id) ? e.slots.filter(x => x !== s.id) : [...e.slots, s.id] })} />)}</View>
-        {o.slots.map(s => <Text key={s.id} style={[T.small, { marginTop: 4 }]}>{`${s.name}: ${clockText(s.from)} ${$t(K + 'to', 'to')} ${clockText(s.to)}${s.cpm ? ` · ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm))}` : ''}`}</Text>)}</Card> : null}</>
+        {o.slots.map(s => <Text key={s.id} style={[T.small, { marginTop: 4 }]}>{`${s.name}: ${clockText(s.from)} ${$t(K + 'to', 'to')} ${clockText(s.to)}${s.cpm && !free ? ` · ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm))}` : ''}`}</Text>)}</Card> : null}</>
     : <Card><Text style={T.h2}>{e.line.trim()}</Text>
       {sum($t(K + 's_where', 'Where'), e.byPins ? pins(e.pins, o.maxPins).list.length === 1 ? pins(e.pins, o.maxPins).list[0] : $t(K + 'n_pins', '{n} PIN codes').replace('{n}', String(pins(e.pins, o.maxPins).list.length)) : $t(K + 'km_around', '{n} km around {place}').replace('{n}', String(e.km)).replace('{place}', e.at?.label ?? ''))}
-      {sum($t(K + 'who', 'Who'), $t(K + 'everyone', 'Everyone'))}{sum($t(K + 'when_s', 'When'), `${when}, ${e.days} ${Number(e.days) === 1 ? $t(K + 'day', 'day') : $t(K + 'days_s', 'days')}`)}{sum($t(K + 'budget_s', 'Budget'), rupees(Number(e.budget) * 100))}
+      {sum($t(K + 'who', 'Who'), $t(K + 'everyone', 'Everyone'))}{sum($t(K + 'when_s', 'When'), `${when}, ${e.days} ${Number(e.days) === 1 ? $t(K + 'day', 'day') : $t(K + 'days_s', 'days')}`)}{free ? sum(gift ? $t('app.ads.plain.gift', 'Gift from LoopVib') : $t('app.ads.plain.free', 'Free ad'), $t('app.ads.plain.no_money', 'No money is taken')) : sum($t(K + 'budget_s', 'Budget'), rupees(Number(e.budget) * 100))}
       {q?.estImpressions ? sum($t(K + 'shown', 'Showings'), $t(K + 'up_to', 'up to about {n}').replace('{n}', q.estImpressions.max.toLocaleString('en-IN'))) : null}
       {(q?.slots ?? []).filter(s => s.cpm).map(s => <Text key={s.id} style={T.small}>{`${s.name}: ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm!))}`}</Text>)}
       {(q?.lines ?? []).map((l, i) => <Text key={i} style={T.small}>{l.amount == null ? l.label : `${l.label}: ${rupees(l.amount)}`}</Text>)}
       {(q?.problems ?? []).map(p => <Text key={p} accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{p}</Text>)}
-      <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'draft', 'An estimate, not a promise. It is saved as a draft. Our team checks the ad before it runs, and nothing is charged before that.')}</Text></Card>}
+      <Text style={[T.small, { marginTop: S.sm }]}>{free ? $t(K + 'draft_free', 'It is saved as a draft. Our team checks the ad before it runs, and it ends by itself on its last day.') : $t(K + 'draft', 'An estimate, not a promise. It is saved as a draft. Our team checks the ad before it runs, and nothing is charged before that.')}</Text></Card>}
     {tried && no ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.sm }]}>{no}</Text> : null}
     {step === 3 && refused ? <View style={{ marginTop: S.md }}><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger }]}>{refused}</Text>
       {/\bPAN\b/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_pan', 'Add PAN')} onPress={() => navigation.navigate('PayoutDetails')} /> : /wallet/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_money', 'Add money')} onPress={() => navigation.navigate('Business')} /> : null}</View> : null}
