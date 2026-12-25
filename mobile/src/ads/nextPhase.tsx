@@ -14,7 +14,7 @@ const call = moduleCall('ads'); const K = 'app.ads.next.'; const enc = encodeURI
 const said = (e: unknown) => (e instanceof Error ? e.message : $t(K + 'error', 'Something went wrong. Try again.'));
 const SLOTS: [string, string][] = [['web_watch', 'Watch'], ['web_trending', 'Trending'], ['web_categories', 'Categories'], ['web_communities', 'Communities'], ['web_landing', 'Home page']];
 
-type Next = { pincodes?: string[]; matchMode?: string | null; salaryWeek?: boolean; shelfStore?: string | null; stockProduct?: string | null; rivals?: string[]; weather?: string; pack?: string; districts?: string[]; guardPct?: number; festivalBoost?: boolean; webSlots?: string[]; on: Record<string, boolean>; webOpen: Record<string, boolean> };
+type Next = { pincodes?: string[]; matchMode?: string | null; salaryWeek?: boolean; shelfStore?: string | null; stockProduct?: string | null; rivals?: string[]; weather?: string; pack?: string; districts?: string[]; guardPct?: number; festivalBoost?: boolean; webSlots?: string[]; on: Record<string, boolean>; webOpen: Record<string, boolean>; webFits?: boolean };
 
 /** Under a campaign: weather, audience pack, districts, budget guard, festival boost, website places, and what came of it. */
 export function CampaignNext({ cid }: { cid: string }) {
@@ -48,7 +48,8 @@ export function CampaignNext({ cid }: { cid: string }) {
     {d.on.festivalBooster ? <Chip label={$t(K + 'festival', 'Show more on festival days')} active={!!d.festivalBoost} onPress={() => void save({ festivalBoost: !d.festivalBoost })} /> : null}
     {d.on.webAds && Object.values(d.webOpen).some(Boolean) ? <><Text style={T.small}>{$t(K + 'web', 'Also show on the LoopVib website (marked Sponsored, not charged)')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {SLOTS.filter(([k]) => d.webOpen[k]).map(([k, l]) => { const has = (d.webSlots ?? []).includes(k); return <Chip key={k} label={l} active={has} onPress={() => void save({ webSlots: has ? (d.webSlots ?? []).filter(x => x !== k) : [...(d.webSlots ?? []), k] })} />; })}</View>
-      {web.some(w => w.impressions) ? <Text style={T.small}>{web.filter(w => w.impressions).map(w => `${w.slot.replace('web_', '')}: ${w.impressions} views, ${w.clicks} clicks`).join(' · ')}</Text> : null}</> : null}
+      {web.some(w => w.impressions) ? <Text style={T.small}>{web.filter(w => w.impressions).map(w => `${w.slot.replace('web_', '')}: ${w.impressions} views, ${w.clicks} clicks`).join(' · ')}</Text> : null}
+      {d.webFits === false && (d.webSlots ?? []).length ? <Text style={T.small}>{$t(K + 'web_fits', 'This ad is for some people or places only. The website does not know who is reading, so the ad is not shown there.')}</Text> : null}</> : null}
     {d.on.pincodeAds ? <><Field label={$t(K + 'pins', 'Pincodes, with a comma between them')} value={pins ?? (d.pincodes ?? []).join(', ')} onChangeText={setPins} keyboardType="number-pad" />
       <Btn small kind="ghost" title={$t(K + 'save_pins', 'Save pincodes')} disabled={busy || pins === null} onPress={() => void save({ pincodes: (pins ?? '').split(',').map(x => x.trim()).filter(Boolean) }).then(() => setPins(null))} /></> : null}
     {d.on.matchMode ? <><Text style={T.small}>{$t(K + 'match', 'While a big match is on')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>

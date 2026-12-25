@@ -33,9 +33,12 @@ export type Pick = { id: string; name: string; picture?: string | null; note?: s
 export const pickOne = (now: readonly string[], id: string, most: number): string[] => now.includes(id) ? now.filter(x => x !== id) : most === 1 ? [id] : now.length < most ? [...now, id] : [...now];
 export const found = (list: readonly Pick[], q: string) => { const w = q.trim().toLowerCase(); return w ? list.filter(x => x.name.toLowerCase().includes(w)) : [...list]; };
 
-export type Rules = { guardPct?: number | null; stopCpc?: number | null; pincodes?: string[]; districts?: string[]; salaryWeek?: boolean; festivalBoost?: boolean };
-export type RulesForm = { guardPct: string; stopCpc: string; pincodes: string; districts: string; salaryWeek: boolean; festivalBoost: boolean };
-export const toForm = (r: Rules): RulesForm => ({ guardPct: r.guardPct ? String(r.guardPct) : '', stopCpc: r.stopCpc ? String(r.stopCpc / 100) : '', pincodes: (r.pincodes ?? []).join(', '), districts: (r.districts ?? []).join(', '), salaryWeek: !!r.salaryWeek, festivalBoost: !!r.festivalBoost });
+export type Rules = { guardPct?: number | null; stopCpc?: number | null; pincodes?: string[]; districts?: string[]; salaryWeek?: boolean; festivalBoost?: boolean; webSlots?: string[] };
+export type RulesForm = { guardPct: string; stopCpc: string; pincodes: string; districts: string; salaryWeek: boolean; festivalBoost: boolean; webSlots: string[] };
+/** The places on LoopVib's own website, in reading order; staff open each one. */
+export const WEB_PLACES: readonly (readonly [string, string])[] = [['web_landing', 'Home page'], ['web_watch', 'Videos'], ['web_trending', 'Trending'], ['web_categories', 'Topics'], ['web_communities', 'Communities']];
+export const webPlaces = (open: Record<string, boolean> | null | undefined) => WEB_PLACES.filter(([k]) => open?.[k]);
+export const toForm = (r: Rules): RulesForm => ({ guardPct: r.guardPct ? String(r.guardPct) : '', stopCpc: r.stopCpc ? String(r.stopCpc / 100) : '', pincodes: (r.pincodes ?? []).join(', '), districts: (r.districts ?? []).join(', '), salaryWeek: !!r.salaryWeek, festivalBoost: !!r.festivalBoost, webSlots: r.webSlots ?? [] });
 const words = (s: string) => [...new Set(s.split(/[,\n]+/).map(x => x.trim()).filter(Boolean))];
 export function rulesProblem(f: RulesForm): string | null {
   const g = Number(f.guardPct), c = Number(f.stopCpc);
@@ -45,6 +48,6 @@ export function rulesProblem(f: RulesForm): string | null {
 }
 /** The whole saved answer again with these fields changed: the server replaces everything, so what this card does not show has to go along. */
 export function rulesBody(saved: Record<string, unknown>, f: RulesForm): Record<string, unknown> {
-  const { on: _o, webOpen: _w, resting: _r, ...rest } = saved;
-  return { ...rest, guardPct: f.guardPct ? Number(f.guardPct) : null, stopCpc: f.stopCpc ? Math.round(Number(f.stopCpc) * 100) : null, pincodes: words(f.pincodes), districts: words(f.districts), salaryWeek: f.salaryWeek, festivalBoost: f.festivalBoost };
+  const { on: _o, webOpen: _w, webFits: _f, resting: _r, ...rest } = saved;
+  return { ...rest, guardPct: f.guardPct ? Number(f.guardPct) : null, stopCpc: f.stopCpc ? Math.round(Number(f.stopCpc) * 100) : null, pincodes: words(f.pincodes), districts: words(f.districts), salaryWeek: f.salaryWeek, festivalBoost: f.festivalBoost, webSlots: f.webSlots };
 }

@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { between, costs, fiveParts, firstFormProblem, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm } from '../src/simpleModel.ts';
+import { between, costs, fiveParts, firstFormProblem, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, webPlaces } from '../src/simpleModel.ts';
 test('off unless exactly true', () => { assert.equal(simpleOn({ 'adworks.simple': 1 }), false); assert.equal(simpleOn(null), false); assert.equal(simpleOn({ 'adworks.simple': true }), true); });
 test('five parts, and nothing is lost', () => {
   const g = fiveParts([['/', 'Overview'], ['/billing', 'Billing'], ['/campaigns', 'Campaigns'], ['/leads', 'Leads'], ['/analytics', 'Reports'], ['/new-page', 'New'], ['/settings', 'Settings']]);
@@ -15,8 +15,11 @@ test('own dates, either way round, both days included', () => {
 });
 test('a cost with nothing to divide by is not zero', () => { assert.deepEqual(costs({ impressions: 0, clicks: 0, spend: 0 }), { click: null, thousand: null }); assert.deepEqual(costs({ impressions: 2000, clicks: 4, spend: 1000 }), { click: 250, thousand: 500 }); });
 test('choosing', () => { assert.deepEqual(pickOne(['a'], 'b', 1), ['b']); assert.deepEqual(pickOne(['a'], 'a', 1), []); assert.deepEqual(pickOne(['a', 'b'], 'c', 2), ['a', 'b']); assert.equal(found([{ id: '1', name: 'Ghee Dosa' }], 'dosa').length, 1); });
+test('only the website places staff opened are offered, in reading order', () => {
+  assert.deepEqual(webPlaces({ web_watch: true, web_landing: true, web_trending: false, other: true }).map(x => x[0]), ['web_landing', 'web_watch']); assert.deepEqual([webPlaces(null), webPlaces({})], [[], []]);
+});
 test('saving the rules keeps what the card does not show', () => {
-  const saved = { on: { budgetGuard: true }, resting: null, webOpen: [], weather: 'rain', guardPct: 40, pincodes: ['600001'] }; const f = { ...toForm(saved), stopCpc: '4.5' };
-  assert.deepEqual(rulesBody(saved, f), { weather: 'rain', guardPct: 40, stopCpc: 450, pincodes: ['600001'], districts: [], salaryWeek: false, festivalBoost: false });
+  const saved = { on: { budgetGuard: true }, resting: null, webOpen: {}, webFits: true, weather: 'rain', guardPct: 40, pincodes: ['600001'], webSlots: ['web_watch'] }; const f = { ...toForm(saved), stopCpc: '4.5' };
+  assert.deepEqual(rulesBody(saved, f), { weather: 'rain', guardPct: 40, stopCpc: 450, pincodes: ['600001'], districts: [], salaryWeek: false, festivalBoost: false, webSlots: ['web_watch'] });
   assert.equal(rulesProblem(f), null); assert.ok(rulesProblem({ ...f, guardPct: '2' })); assert.ok(rulesProblem({ ...f, pincodes: '60001' })); assert.ok(rulesProblem({ ...f, stopCpc: '0.5' }));
 });

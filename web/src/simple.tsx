@@ -1,7 +1,7 @@
 // The parts of the simpler Ads Manager (features['adworks.simple'], OFF) and the rules card of a campaign (its own switches: next_ads.py).
 import { useMemo, useState } from 'react';
 import { api, mediaSrc, rupees } from './api';
-import { costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, type Pick, type Rules, type RulesForm } from './simpleModel';
+import { costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, webPlaces, type Pick, type Rules, type RulesForm } from './simpleModel';
 import { WordsOn } from './freeAds';
 import type { Words } from './freeAdsModel';
 import { Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
@@ -41,12 +41,21 @@ export function CostStats({ t }: { t: { impressions: number; clicks: number; spe
   const c = costs(t); return <><Stat label="Cost of one click" value={c.click === null ? '—' : rupees(c.click)} /><Stat label="Cost of 1,000 views" value={c.thousand === null ? '—' : rupees(c.thousand)} /></>;
 }
 
-type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: string | null };
+type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: string | null; webOpen?: Record<string, boolean>; webFits?: boolean };
 /** Rules that act by themselves. Each line is there only while LoopVib has its switch on; with none on, the card is not drawn. */
 export function RulesCard({ id, free = false }: { id: string; free?: boolean }) {
   const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]);
-  const saved = q.data && free ? { ...q.data, on: { ...q.data.on, budgetGuard: false } } : q.data;      // a free ad has no budget to guard
-  return saved && ['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => saved.on[k]) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
+  const saved = q.data && free ? { ...q.data, on: { ...q.data.on, budgetGuard: false }, webOpen: {} } : q.data;      // a free ad has no budget to guard, and is shown in the app only
+  return saved && (['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => saved.on[k]) || webPlaces(saved.webOpen).length) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
+}
+type Counted = { slots: { slot: string; impressions: number; clicks: number }[] };
+/** The same ad on LoopVib's public website. Nobody is signed in there, so an ad for some people only is not shown. */
+function OnWebsite({ id, saved, now, set }: { id: string; saved: Own; now: string[]; set: (v: string[]) => void }) {
+  const q = useLoad(() => api<Counted>(`/business/campaigns/${id}/web`).catch(() => null), [id]); const n = (q.data?.slots ?? []).reduce((a, s) => ({ v: a.v + s.impressions, t: a.t + s.clicks }), { v: 0, t: 0 });
+  return <fieldset className="field"><legend className="field__label">Also on the LoopVib website</legend>
+    <div className="row">{webPlaces(saved.webOpen).map(([k, name]) => <label key={k} className="check"><input type="checkbox" checked={now.includes(k)} onChange={e => set(e.target.checked ? [...now, k] : now.filter(x => x !== k))} /> {name}</label>)}</div>
+    <span className="field__hint">Marked Sponsored, with your business name. Views and taps there are counted and cost nothing.{n.v ? ` So far ${n.v.toLocaleString('en-IN')} ${n.v === 1 ? 'view' : 'views'}, ${n.t.toLocaleString('en-IN')} ${n.t === 1 ? 'tap' : 'taps'}.` : ''}</span>
+    {saved.webFits === false ? <p className="notice" role="status">This ad is for some people or places only. The website does not know who is reading, so the ad is not shown there. To show it, aim it at everybody.</p> : null}</fieldset>;
 }
 function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own) => void }) {
   const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f); const [said, setSaid] = useState(false);
@@ -61,6 +70,7 @@ function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own
     </div>
     {on.salaryWeek ? <label className="check"><input type="checkbox" checked={f.salaryWeek} onChange={e => put({ salaryWeek: e.target.checked })} /> Show it more in the first week of the month</label> : null}
     {on.festivalBooster ? <label className="check"><input type="checkbox" checked={f.festivalBoost} onChange={e => put({ festivalBoost: e.target.checked })} /> Show it more on festival days</label> : null}
+    {webPlaces(saved.webOpen).length ? <OnWebsite id={id} saved={saved} now={f.webSlots} set={webSlots => put({ webSlots })} /> : null}
     <FormError err={bad ?? a.err} /><div className="row"><button className="btn btn--primary" disabled={a.busy || !!bad}>{a.busy ? 'Saving…' : 'Save rules'}</button>{said ? <span role="status" className="small">Saved</span> : null}</div>
   </form>;
 }
