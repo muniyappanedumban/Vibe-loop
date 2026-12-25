@@ -2,6 +2,7 @@
    GET, PUT /admin/travel/go */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Site = { name: string; url: string }; type Fare = { low: number; high: number; at: number };
@@ -10,7 +11,7 @@ type Edit = { low: string; high: string; sites: Site[] };
 
 export function TravelGo() {
   const { Card, Pill } = KIT; const r = useApi<View>('/admin/travel/go'); const [by, setBy] = useState('train'); const [e, setE] = useState<Edit | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  if (!r.data) return null;
+  if (!r.data) return <Quiet r={r} title="Ways to go" />;
   const d = r.data, f = d.fares[by], x: Edit = e ?? { low: f ? String(f.low) : '', high: f ? String(f.high) : '', sites: d.sites[by] ?? [] }; const stay = by === 'stay';
   const fare = x.low.trim() || x.high.trim() ? { low: Number(x.low), high: Number(x.high) } : null; const bad = (fare && !(fare.low > 0 && fare.high >= fare.low)) || x.sites.some(s => s.name.trim().length < 2 || !s.url.startsWith('https://'));
   const site = (i: number, v: Partial<Site>) => setE({ ...x, sites: x.sites.map((s, n) => (n === i ? { ...s, ...v } : s)) });

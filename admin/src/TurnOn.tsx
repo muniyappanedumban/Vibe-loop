@@ -2,7 +2,7 @@
    No question is asked. What comes on with it is written beside the switch before it is pressed. */
 import { useEffect, useState } from 'react';
 import { KIT } from './App';
-import { type ApiError, ApprovalPending, api, useApi } from './api';
+import { type ApiError, ApprovalPending, SWITCHED_OFF, api, useApi } from './api';
 import { noted } from './noted';
 import { claim, forgetClosed, leftOver, pathsOf, useClosed } from './switchedOff';
 
@@ -41,7 +41,13 @@ export function TurnOn({ k, title, then, quiet }: { k: string; title?: string; t
 
 /** For a part that loaded with an error (r is its useApi): its switch if a switch closed it, otherwise the error itself. */
 export function Off({ r, title }: { r: { error: string | null; off?: string | null; reload: () => void }; title?: string }) {
-  return r.off ? <TurnOn k={r.off} title={title} then={r.reload} /> : <p className="note" role="alert">{r.error}</p>;
+  return r.off ? <TurnOn k={r.off} title={title} then={r.reload} /> : <div className="row wrap" role="alert"><p className="note grow" style={{ margin: 0 }}>{r.error}</p><button className="btn sm ghost" onClick={r.reload}>Try again</button></div>;
+}
+
+/** For a card that shows nothing while it loads or when its part is off: a real fault is still said, with Try again. Before, such a card was simply missing. */
+export function Quiet({ r, title }: { r: { error: string | null; off?: string | null; reload: () => void }; title: string }) {
+  const { Card } = KIT; if (!r.error || r.off || r.error === SWITCHED_OFF || /^requires permission/i.test(r.error)) return null;      // off, or not for this member of staff
+  return <Card title={title}><Off r={r} /></Card>;
 }
 
 /** The switches a card depends on, in that card: name, what it does, on or off. Turning one on brings what it needs. Staff who may not see switches see nothing. */

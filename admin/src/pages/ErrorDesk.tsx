@@ -1,6 +1,7 @@
 /* Error desk: every fault once, kept until somebody solved it and after that too. GET/POST /admin/faults (backend/app/error_desk.py). Shown on Vitals. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type Fault = { id: string; source: string; place: string; message: string; stack: string; where: string; method?: string | null; rid: string; version?: string | null; platform?: string | null; module: string; severity: 'high' | 'medium' | 'low';
@@ -43,7 +44,7 @@ type Area = { area: string; open: number; high: number; total: number; rising: b
 type Board = { days: string[]; areas: Area[]; changes: { key: string; kind: string; at: number; by: string; reason: string }[]; note: string };
 export function HealthBoard() {
   const { Card, Pill } = KIT; const [days, setDays] = useState('7'); const r = useApi<Board>(`/admin/health-board?days=${days}`);
-  if (!r.data) return null; const b = r.data;
+  if (!r.data) return <Quiet r={r} title="Health board" />; const b = r.data;
   return <Card title="Health board" extra={<select aria-label="How many days" value={days} onChange={e => setDays(e.target.value)}><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select>}>
     <p className="muted small">{b.note}</p>
     {!b.areas.length ? <p className="muted mt">No faults in these days.</p> : <div style={{ overflowX: 'auto' }}><table className="tbl mt"><thead><tr><th>Area</th>{b.days.map(d => <th key={d}>{d.slice(5)}</th>)}<th>Open</th><th /></tr></thead><tbody>

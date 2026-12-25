@@ -216,7 +216,7 @@ function RuleDesk() {
 
 function ParcelRules() {
   const r = useApi<PRules>('/admin/shop/parcel-rules'); const [words, setWords] = useState<string | null>(null); const [p, setP] = useState<Record<string, string> | null>(null); const [msg, setMsg] = useState('');
-  if (!r.data) return null;
+  if (!r.data) return <Quiet r={r} title="Parcels" />;
   const w = words ?? r.data.forbidden.join(', '), pr = p ?? Object.fromEntries(PSIZES.map(k => [k, r.data!.sizePaise[k] != null ? String(r.data!.sizePaise[k] / 100) : '']));
   const save = async () => { try { await api('/admin/shop/parcel-rules', { method: 'PUT', body: { forbidden: w.split(',').map(x => x.trim()).filter(Boolean), sizePaise: Object.fromEntries(Object.entries(pr).filter(([, v]) => v.trim() !== '').map(([k, v]) => [k, Math.round(+v * 100)])) } }); setWords(null); setP(null); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Could not save'); } };
   return <KIT.Card title="Parcels: forbidden things and price per size"><label className="small">Things that can't be sent, with commas<input className="input" value={w} onChange={e => setWords(e.target.value)} /></label>

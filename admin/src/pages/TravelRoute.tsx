@@ -2,6 +2,7 @@
    GET /admin/travel/cost · PUT /admin/travel/cost/price, /vehicles · POST /admin/travel/route/test */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Quiet } from '../TurnOn';
 import { api, useApi } from '../api';
 
 const FUEL = { petrol: 'Petrol, ₹ a litre', diesel: 'Diesel, ₹ a litre', cng: 'CNG, ₹ a kg', ev: 'Charging, ₹ a unit' } as const;
@@ -17,7 +18,7 @@ export function TravelRoute() {
   const r = useApi<View>('/admin/travel/cost'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const [st, setSt] = useState('IN'); const [p, setP] = useState<Partial<Record<Fuel, string>>>({}); const [list, setList] = useState<Vehicle[] | null>(null); const [road, setRoad] = useState<string | null>(null);
   const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return false; setBusy(true); setMsg(''); try { const said = await go(); setMsg(typeof said === 'string' ? said : ok); r.reload(); return true; } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); return false; } finally { setBusy(false); } };
-  if (!r.data) return null;
+  if (!r.data) return <Quiet r={r} title="Directions inside the map" />;
   const d = r.data, name = (c: string) => d.states.find(s => s.code === c)?.name ?? c, now = d.prices[st];
   const val = (f: Fuel) => p[f] ?? (now?.[f] != null ? String(now[f]) : '');
   const savePrice = async () => { const price = Object.fromEntries(FUELS.filter(f => val(f).trim()).map(f => [f, Number(val(f))]));
