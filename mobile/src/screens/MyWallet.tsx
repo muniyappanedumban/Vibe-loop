@@ -1,6 +1,7 @@
 // vl5 money next phase (owner yes 21 Dec): the person's own money tools. Every part shows only while its switch is on
 // (admin + per person + per state through the Feature Center). Nothing here pays, holds or moves money.
 import React, { useEffect, useState } from 'react';
+import { plainState, plainKind } from '../lib/plainState';
 import { RajiHelpRow } from '../components/RajiHelpRow';
 import { openRoute } from '../lib/guard';
 import { View, Text } from 'react-native';
@@ -36,7 +37,7 @@ function Unpaid({ show }: { show: (m: string, k?: any) => void }) {
   if (!on) return null;
   return <Part title={$t('app.wallet.unpaid', 'Not paid yet')} err={e} retry={load} loading={!d}>
     {d && !d.items.length ? <EmptyNote text={$t('app.wallet.unpaid_none', 'Nothing waiting to be paid.')} /> : d?.items.map(o => <View key={o.id}>
-      <Row icon="clock" title={`${money(o.amount)} · ${o.kind.replace(/_/g, ' ')}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+      <Row icon="clock" title={`${money(o.amount)} · ${plainKind(o.kind, $t)}`} sub={date(o.at)} onPress={() => openPaymentResult(o.id)} right={<View style={{ flexDirection: 'row', gap: 6 }}>
         {doc ? <Btn small kind="ghost" title={$t('app.wallet.why', 'Why?')} onPress={() => call<any>('GET', `/me/orders/${o.id}/why`).then(w => setWhy(x => ({ ...x, [o.id]: w }))).catch(x => show(x.message, 'err'))} /> : null}
         <Btn small kind="ghost" title={$t('app.wallet.not_now', 'Not now')} onPress={() => call('POST', `/me/wallet/unpaid/${o.id}/later`).then(load).catch(x => show(x.message, 'err'))} /></View>} />
       {why[o.id] ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginLeft: S.lg, marginBottom: 6 }]}>{why[o.id].phase ? paySay({ ...o, phase: why[o.id].phase }, $t, money) : why[o.id].reason}</Text> : null}
@@ -150,7 +151,7 @@ function Cashback() {
   const on = useSwitch('cashbackList'); const [d, e, load] = useGet<{ items: { amount: number; why: string; at: number; kind: string }[] }>(on, '/me/wallet/cashback');
   if (!on) return null;
   return <Part title={$t('app.wallet.cashback', 'Money paid back to me')} err={e} retry={load} loading={!d}>
-    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.cashback_none', 'Nothing paid back yet.')} /> : d?.items.map((x, i) => <Row key={i} icon="download" title={money(x.amount)} sub={`${x.kind.replace(/_/g, ' ')} · ${x.why || ''} · ${date(x.at)}`} />)}
+    {d && !d.items.length ? <EmptyNote text={$t('app.wallet.cashback_none', 'Nothing paid back yet.')} /> : d?.items.map((x, i) => <Row key={i} icon="download" title={money(x.amount)} sub={`${plainKind(x.kind, $t)} · ${x.why || ''} · ${date(x.at)}`} />)}
   </Part>;
 }
 
@@ -206,9 +207,9 @@ function PayHelp({ show }: { show: (m: string, k?: any) => void }) {
   if (!on) return null;
   const send = () => call('POST', '/me/pay-problems', { orderId: pick, what: 'paid_not_seen', text: txt.trim() }).then(() => { setPick(null); setTxt(''); reTk(); show($t('app.wallet.help_sent', 'Sent to finance. You will get an answer in Notices.')); }).catch((x: any) => show(x?.message ?? 'Error', 'err'));
   return <Part title={$t('app.wallet.help', 'Payment help')} err={e} retry={load} loading={!d}>{d ? <>
-    {d.orders.length ? d.orders.map(o => { const x = { ...o, back: { done: o.back ?? 0, coming: 0 } }; return <Row key={o.id} title={`${money(o.amount)} · ${o.phase ? payShort(phaseOf(o), $t) : o.status}`} sub={o.phase ? paySay(x, $t, money) : o.why ?? date(o.at)} onPress={() => setPick(o.id)} />; }) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
+    {d.orders.length ? d.orders.map(o => { const x = { ...o, back: { done: o.back ?? 0, coming: 0 } }; return <Row key={o.id} title={`${money(o.amount)} · ${o.phase ? payShort(phaseOf(o), $t) : plainState(o.status, $t)}`} sub={o.phase ? paySay(x, $t, money) : o.why ?? date(o.at)} onPress={() => setPick(o.id)} />; }) : <EmptyNote text={$t('app.wallet.help_none', 'No payments yet.')} />}
     {d.refunds.map(r => <Row key={r.id} title={`${$t('app.wallet.refund', 'Refund')} ${r.ticket ?? ''} · ${refundWord(r.status)}`} sub={r.message ?? date(r.at)} />)}
-    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${x.what} · ${ticketWord(x.state)}`} sub={x.answer ?? date(x.at)} />)}
+    {tk?.items.map(x => <Row key={'t' + x.orderId} title={`${plainKind(x.what, $t)} · ${ticketWord(x.state)}`} sub={x.answer ?? date(x.at)} />)}
     {raji ? <Btn small kind="ghost" icon="spark" title={$t('app.wallet.help_raji', 'Ask RAJI about my payments')} onPress={() => openRoute('RajiAsk', { text: $t('app.wallet.help_raji_q', 'Help me with my payments') })} /> : null}
     {pick ? <><Steps key={pick} id={pick} /><Field label={$t('app.wallet.help_what', 'What went wrong with this payment?')} value={txt} onChangeText={setTxt} maxLength={500} />
       <Btn small title={$t('app.wallet.help_send', 'Write to finance')} disabled={txt.trim().length < 5} onPress={send} /></> : <Text style={T.small}>{$t('app.wallet.help_tap', 'Tap a payment to write to finance about it.')}</Text>}

@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { plainKind } from '../lib/plainState';
 import { useSwitch, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -243,7 +244,7 @@ export function PrivacyDashboard({ navigation }: any) {
           <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Story'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
         </CollapsibleSection> : null}
         {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
-          <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={e.kind} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
+          <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={plainKind(e.kind, $t)} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
         </CollapsibleSection> : null}
         <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title={$t("app.screens.Insights.your_controls", "Your controls")}>
           <Card>

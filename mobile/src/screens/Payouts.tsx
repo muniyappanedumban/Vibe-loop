@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
 import { vfs, vsp } from '../theme/tokens';
+import { plainState, plainKind } from '../lib/plainState';
 import { noGreen } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';   // R190: no green under Skyline
@@ -128,10 +129,10 @@ export function Earnings({ navigation }: any) {
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
       <Section title={$t("app.screens.Payouts.transactions", "Transactions")}>
-        {st.txns.map(t => <Row key={t.id} icon="cash" tint={C.money} title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: C.money }}>+{money(t.gross - t.fee)}</Text>} />)}
+        {st.txns.map(t => <Row key={t.id} icon="cash" tint={C.money} title={`${t.from} · ${plainKind(t.kind, $t)}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: C.money }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
       <Section title={$t("app.screens.Payouts.payout_requests", "Payout requests")}>
-        {st.payouts.length ? st.payouts.map(p => { const t = listed($t, p), note = t ? ` · ${t.note}` : ''; return p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${t?.sent ?? money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}${note}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}${note}`} />; }) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}
+        {st.payouts.length ? st.payouts.map(p => { const t = listed($t, p), note = t ? ` · ${t.note}` : ''; return p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${t?.sent ?? money(p.amount)} → bank`} sub={`${plainState('paid', $t)} · ${ago(p.at)}${note}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${plainState(p.status, $t)} · ${ago(p.at)}${note}`} />; }) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}
       </Section>
     </Screen>
   );
