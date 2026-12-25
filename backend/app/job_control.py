@@ -26,6 +26,7 @@ KEPT = {"safe_raise": SAFE, "safe_tell": SAFE, "suspenddays": SAFE, "purge": LAW
         "recon": MONEY, "payorders": MONEY, "shopmoney": MONEY, "subs": MONEY, "addeliv": COUNT, "houseads": COUNT, "storage": COUNT, "members": COUNT}
 PAYS = {"subs", "autotopup", "shopmoney"}      # they may take or promise money at their own time only
 NAMES = {
+    "ideas26": ("Town, family and carts", "Closes old questions, carts and reports, and tells the family about a medicine not ticked"), "crosspost": ("Posts to other apps", "Sends a post to the person's own linked apps"),
     "keywords": ("Post keywords", "Finds keywords and ranking signals for new public posts"), "rajisched": ("RAJI crew schedule", "Runs RAJI crew jobs at their set times"),
     "accountlife": ("Account states", "Ends timed account states when their time is up"),
     "moneybook": ("Bills in the books", "Reminds of bills that are due soon or late"), "creatorrewards": ("Creator rewards", "Works out levels, milestones and seasons"),

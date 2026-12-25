@@ -1049,3 +1049,4 @@ META.update({"places": ("glow", "vibeloop4", "privacy", []), "towns": ("glow", "
 from .next_phase import IDEAS as _NP0, IDEAS_VL6 as _NP6; _NP = _NP0 + _NP6   # next phase (owner 21 Dec), all OFF; money ones carry sensitivity "money"
 META.update({k: (mod, lane, "money" if k in ("splitBill", "groupBuy", "creatorSplit") else "normal", []) for _, k, mod, lane, _x in _NP if k and k not in META})
 META.update({"postLinks": ("glow", "vibeloop3", "normal", []), "inAppBrowser": ("core", "vibeloop3", "normal", [])})   # owner 21 Dec, OFF
+from .ideas26 import META_ROWS as _I26; META.update({k: v for k, v in _I26.items() if k not in META})   # owner yes 26 Dec: 21 features, all OFF

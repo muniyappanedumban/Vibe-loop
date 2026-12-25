@@ -76,6 +76,8 @@ def start_loops(stop):
     from .pulse import adoption_loop; jobs.start("adoption", adoption_loop, stop)  # #54: feature_use keeps 35 days
     from .hush_business import loop as hushbiz_loop; jobs.start("hushbiz", hushbiz_loop, stop)  # Hush Business offers beyond the first batch (OFF unless hushBusiness)
     from .raji_crew2 import loop as rajisched_loop; jobs.start("rajisched", rajisched_loop, stop)  # RAJI crew schedule (OFF unless rajiCrewSchedule)
+    from .ideas26_clock import loop as ideas26_loop; jobs.start("ideas26", ideas26_loop, stop)  # vibeloop4 26 Dec: old questions, carts, cuts and blood requests go; late medicines, weekly story question
+    from .cross_post import loop as crosspost_loop; jobs.start("crosspost", crosspost_loop, stop)  # posts to the person's own other apps (OFF unless crossPost)
     from .support_age import loop as supportage_loop; jobs.start("supportage", supportage_loop, stop)  # R67 ticket rules by age (OFF unless supportAgeRules)
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
@@ -1998,3 +2000,12 @@ from . import trusted_contacts as _trusted; app.include_router(_trusted.router) 
 from . import shop_hygiene as _shop_hygiene; app.include_router(_shop_hygiene.router)  # owner 21 Dec: kitchen hygiene checks (shopHygiene OFF)
 from . import more_parts as _more_parts; app.include_router(_more_parts.router)  # owner 21 Dec: vl8 preview ideas, 29 parts for Shop, Vibe Store, Lift and home (all OFF)
 from . import shop_growth as _shop_growth; app.include_router(_shop_growth.router)  # owner growth spec 21 Dec: product feed, outside shop sync, cart to order, sales (all OFF)
+from . import town_ask as _town_ask; app.include_router(_town_ask.router)  # vibeloop4 26 Dec: Ask my town (OFF)
+from . import near_now as _near_now; app.include_router(_near_now.router)  # vibeloop4 26 Dec: Right now nearby, My cart is here (OFF)
+from . import town_needs as _town_needs; app.include_router(_town_needs.router)  # vibeloop4 26 Dec: power, water and network cuts; blood help (OFF)
+from . import group_plan as _group_plan; app.include_router(_group_plan.router)  # vibeloop4 26 Dec: Plan in one chat (OFF)
+from . import family_care as _family_care; app.include_router(_family_care.router)  # vibeloop4 26 Dec: medicine and home check; story book (OFF)
+from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router)  # vibeloop4 26 Dec: skill swap pairs; memory capsule for two (OFF)
+from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
+from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
+from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)

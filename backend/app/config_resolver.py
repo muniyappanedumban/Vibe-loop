@@ -216,6 +216,8 @@ BASE["features"]["vibeBridge"] = False  # R167.19 (vibeloop8): one hub of opport
 BASE["features"]["worldWindow"] = False  # L484 (vibeloop4): Discover shows what another state the person picks is watching (public posts, k-anonymous counts)
 from .next_phase import NEW_KEYS as _NP_KEYS   # next phase (owner 21 Dec): 45 new switches, all OFF, next release only
 for _k in _NP_KEYS: BASE["features"].setdefault(_k, False)
+from .ideas26 import NEW_KEYS as _I26   # the 21 features of 26 Dec (vibeloop4), all OFF
+for _k in _I26: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates

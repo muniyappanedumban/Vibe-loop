@@ -70,6 +70,13 @@ GIVEN = {
     "bizclaim": (["*:{u}"], some("name", "note", "state", "at", "answer")), "bizremove": (["*:{u}"], some("name", "why", "note", "state", "at", "answer")), "bizlists": (["{u}"], some("lists")),
     "sitecheck": (["{u}"], lambda v: {"websites": [{"host": h, "proved": s.get("proved"), "checked": s.get("at"), "report": s.get("report")} for h, s in (v.get("sites") or {}).items()]}),
     "liftwoman": (["{u}"], some("at")),   # when our team saw the papers of a woman who drives
+    "townaskme": (["{u}"], some("on")), "townask": (["=by"], some("text", "at", "until")), "townaskr": (["=by"], some("text", "at")),      # Ask my town: their choice, questions and answers
+    "carthere": (["{u}"], some("what", "place", "at", "until")), "areacut": (["{u}:*"], some("area", "at", "back")),      # their cart; the cuts they reported
+    "blooddonor": (["{u}"], lambda v: {"group": decrypt(v["group"]), "lastGiven": decrypt(v["last"]) if v.get("last") else None}), "bloodyes": (["*:{u}"], some("yes", "at")),
+    "bloodreq": (["=by"], lambda v: {**some("group", "units", "hospital", "when", "state", "at")(v), "phone": decrypt(v["phone"])}),
+    "eldercare": (["{u}"], lambda v: {"tellLate": bool(v.get("tellLate")), "medicines": [{"name": decrypt(m["name"]), "times": m["times"]} for m in v.get("meds") or []]}), "elderhome": (["{u}"], some("at")),
+    "storybook": (["{u}"], some("on", "start")), "storypage": (["{u}:*"], lambda v: {"question": v.get("q"), "text": decrypt(v["text"]) if v.get("text") else "", "audio": v.get("audio"), "at": v.get("at")}),
+    "shopwords": (["{u}"], some("on", "words")), "wabutton": (["{u}"], some("text", "last4")), "crossLink": (["{u}:*"], some("name", "at")),      # which other apps they linked: the name only, never a token
     "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
     "msgplan": (["{u}:*"], some("name", "text", "at", "state", "sentAt")), "msgplan_got": (["{u}"], lambda v: {"times": [x["at"] for x in v.get("items") or []]}), "bizmute": (["{u}:*"], some("until")),      # their business's message plans; when planned messages came; whom they muted
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
@@ -147,6 +154,8 @@ GIVEN = {
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "how often they did something today (Ask my town, cuts, blood help, posts to other apps)": "townaskday areacutday bloodday bloodtold crossday",
+    "marks that point at other people's words or carts, and the ticks behind the medicine list": "townaskh cartfollow shopwordsent eldertook",
     "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
     "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
