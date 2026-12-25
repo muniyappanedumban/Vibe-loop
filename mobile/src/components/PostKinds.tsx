@@ -7,6 +7,7 @@ import React from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Icon } from './Icon';
+import { shopPrice, useShopPrice } from './LinkCard';
 import { inkOn } from '../lib/contrast';
 
 export function QuestionCard({ p, onAnswer }: { p: any; onAnswer?: () => void }) {
@@ -22,14 +23,14 @@ export function QuestionCard({ p, onAnswer }: { p: any; onAnswer?: () => void })
 }
 
 export function LinkCard({ p }: { p: any }) {
-  const l = p.canvas?.link; if (!l?.url) return null;
+  const l = p.canvas?.link; const item = useShopPrice(l?.url); if (!l?.url) return null;
   return (
     <View>
       {p.text ? <Text style={[T.body, { marginBottom: 8 }]}>{p.text}</Text> : null}
-      <Pressable onPress={() => { if (!openInApp(l.url, feature('inAppBrowser'))) Linking.openURL(l.url); }} accessibilityRole="link" accessibilityLabel={`Open ${l.domain} outside LoopVib`}
+      <Pressable onPress={() => { if (!openInApp(l.url, feature('inAppBrowser'))) Linking.openURL(l.url); }} accessibilityRole="link" accessibilityLabel={item ? `${item.title}, ${shopPrice(item)}` : `Open ${l.domain} outside LoopVib`}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: vsp(14) }}>
         <Icon name="link" size={22} color={C.violet} />
-        <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.domain}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{l.url}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{item?.title ?? l.domain}</Text><Text style={T.small} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{item ? shopPrice(item) : l.url}</Text></View>
         <Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.components.PostKinds.opens_outside", "Opens outside")}</Text>
       </Pressable>
     </View>

@@ -17,7 +17,7 @@ const whole = (s: string) => Number(s.replace(/\D/g, '') || 0);
 const Load = ({ q }: { q: { error: string | null; data: unknown } }) => q.data ? null : <p className="muted" role="status">Loading…</p>;
 
 export function MoreControls() {
-  return <><Points /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
+  return <><Points /><InviteAsks /><BrandCards /><AdCredit /><HouseAds /><PlaceStops /><Connections /><OwnComputer /><Meaning /><NightQuestions /><Steps /><SiteReports /><People /><TaxMonth /></>;
 }
 
 type Rules = { on: boolean; per100: number; cap: number; days: number; worth: number };
@@ -28,6 +28,16 @@ function Points() {
     <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={v.on} disabled={busy} onChange={e => setF({ ...v, on: e.target.checked })} /> Shops may give points</label>
     <div className="grid" style={{ gap: 8 }}>{box('per100', 'Points for each ₹100')}{box('cap', 'Most points for one order')}{box('days', 'Days the points last')}<label>One point is worth (₹)<input inputMode="decimal" disabled={busy} value={rupees ?? (v ? String(v.worth / 100) : '')} onChange={e => { if (v) { setRupees(e.target.value); setF({ ...v, worth: toPaise(e.target.value) || 0 }); } }} /></label></div>
     {say}<button className="btn mt" disabled={busy || !f || f.days < 1 || f.worth < 1} onClick={() => void save('Change the points from shops.', () => api('/admin/shop/loyalty', { method: 'PUT', body: v }))}>Save</button></>}</Card>;
+}
+
+type Ask = { key: string; handle: string | null; label: string; cost: number; at: number; done: boolean };
+/** Points a person got for friends who joined are asked for as one ad credit or one Party extra; staff give it by hand and tick it here. */
+function InviteAsks() {
+  const { Card } = KIT; const q = useApi<{ items: Ask[] }>('/admin/invite-points/asks'); const { busy, save, say } = useSave(() => q.reload());
+  const tick = (x: Ask, done: boolean) => { const [uid, at] = x.key.split(':'); void save(done ? `${x.handle ?? 'Deleted account'} got ${x.label.toLowerCase()}.` : `Not given yet: ${x.label.toLowerCase()} for ${x.handle ?? 'Deleted account'}.`, () => api(`/admin/invite-points/asks/${encodeURIComponent(uid)}/${at}`, { method: 'POST', body: { done } })); };
+  return <Card title="Invite points: what people asked for"><p className="muted">Points are never cash. Give an ad credit with a code below, or a Party extra on the person's page, then tick it here.</p><SwitchHere k="invitePoints" />{q.error ? <Off r={q} /> : !q.data ? <Load q={q} /> : <>
+    {q.data.items.length ? <table className="tbl"><thead><tr><th>Who</th><th>What</th><th>Points</th><th>Asked</th><th></th></tr></thead><tbody>{q.data.items.map(x => <tr key={x.key}><td>{x.handle ?? 'Deleted account'}</td><td>{x.label}</td><td>{x.cost}</td><td>{day(x.at)}</td>
+      <td><button className={'btn sm' + (x.done ? ' ghost' : '')} disabled={busy} onClick={() => tick(x, !x.done)}>{x.done ? 'Given. Undo' : 'Mark as given'}</button></td></tr>)}</tbody></table> : <p className="muted">Nobody has asked yet.</p>}{say}</>}</Card>;
 }
 
 type Brand = { id: string; name: string; label: string; state: string; version: number | null; card: { kind?: string; what?: string; about?: string; links?: Record<string, string>; states?: string[]; order?: number; picture?: string | null; pictures?: string[]; from?: number | null; until?: number | null } | null };

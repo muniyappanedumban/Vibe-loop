@@ -220,7 +220,8 @@ def use_points(b: UsePts, u: M.User = Depends(current_user), db: Session = Depen
 def asks(a: M.User = Depends(perm("marketing")), db: Session = Depends(get_db)):
     from sqlalchemy import select
     rows = db.scalars(select(M.KV).where(M.KV.ns == ASK).limit(500)).all()
-    return {"items": sorted([{"key": r.key, **(r.value or {})} for r in rows], key=lambda x: -(x.get("at") or 0))}
+    who = {p.id: p.handle for p in db.scalars(select(M.User).where(M.User.id.in_({(r.value or {}).get("who") or "" for r in rows})))} if rows else {}
+    return {"items": sorted([{"key": r.key, **(r.value or {}), "handle": who.get((r.value or {}).get("who") or ""), "label": USES.get((r.value or {}).get("what") or "", ("",))[0]} for r in rows], key=lambda x: (bool(x.get("done")), -(x.get("at") or 0)))}
 
 class Done(BaseModel): done: bool = True
 

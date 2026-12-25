@@ -2758,8 +2758,7 @@
   },
   "townLibrary": {
     "name": "Local group library",
-    "line": "The server keeps a local group's list of shared links, but no app screen shows it yet.",
-    "ready": false
+    "line": "A local group keeps up to 100 useful links. Members open them after the link check; owners and moderators add them."
   },
   "townMedia": {
     "name": "Local group cover",
@@ -5004,8 +5003,7 @@
   },
   "districtInvites": {
     "name": "Invites by district",
-    "line": "Which districts invite the most people. The server counts it; no app screen shows it yet.",
-    "ready": false
+    "line": "The districts that brought the most new people this month, on the invite screen. Only districts, never people."
   },
   "electionSafe": {
     "name": "Calm political ads",
@@ -5085,8 +5083,7 @@
   },
   "invitePoints": {
     "name": "Invite points",
-    "line": "Points for friends who really joined, for an ad credit or a Party extra, never cash. No app screen shows them yet.",
-    "ready": false
+    "line": "Points for friends who really joined. People ask for an ad credit or a Party extra and staff give it. Never cash."
   },
   "madeWithFooter": {
     "name": "Made with LoopVib on bills",
@@ -5094,8 +5091,7 @@
   },
   "affiliateUpiDirect": {
     "name": "Promote link paid by UPI",
-    "line": "The seller pays the creator's share from their own UPI app; LoopVib holds no money. No app screen shows it yet.",
-    "ready": false
+    "line": "The seller pays the creator's share from their own UPI app. LoopVib holds no money."
   },
   "glowWeb": {
     "name": "Glow videos on the website",
@@ -5917,8 +5913,7 @@
   },
   "linkShopPrice": {
     "name": "Shop price on links",
-    "line": "A link to a LoopVib Shop product shows its name and price on the card. No app screen uses it yet.",
-    "ready": false
+    "line": "A link to a LoopVib Shop product shows its name and price on the card."
   },
   "rjiLinkCheck": {
     "name": "RAJI: link safety check",

@@ -83,8 +83,7 @@ def test_dead_list_is_true_both_ways():
 
 
 # Built on the server, but no screen asks for it yet: the switch and the address of its part. Only these may say "ready": false in switch_lines.json.
-WAITING = {"townLibrary": r"/towns/[^\s\"'`]*/library", "districtInvites": r"/invites/districts", "invitePoints": r"/me/invite/points",
-           "affiliateUpiDirect": r"/affiliate/owed", "linkShopPrice": r"/me/links/shop-price"}
+WAITING: dict[str, str] = {}      # example: {"townLibrary": r"/towns/[^\s\"'`]*/library"}. None now: the last five got their screens on 26 Dec
 
 
 def test_not_built_says_the_truth():

@@ -7,7 +7,7 @@ import { useStyles } from '../../theme/useStyles';
 import { confirm } from '../../lib/dialog';
 import { TownGroups } from '../TownGroups';
 import { HoodSponsor } from '../HoodSponsor';
-import { FindGroups, GroupTopics, GroupWelcome, InviteFriends, SparkCard } from '../CommunityTools';
+import { FindGroups, GroupLibrary, GroupTopics, GroupWelcome, InviteFriends, SparkCard } from '../CommunityTools';
 import { colourName } from '../../lib/colourName';
 import { TownJoin } from '../TownJoin';
 import { HoodIdentity } from '../HoodIdentity';
@@ -325,7 +325,7 @@ export function TownRoom({ route, navigation }: any) {
       <TownCover tid={id} role={t.role} show={show} />
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       <HoodSponsor tid={id} show={show} />
-      {t.role ? <><GroupWelcome tid={id} /><SparkCard tid={id} role={t.role} show={show} navigation={navigation} /></> : null}
+      {t.role ? <><GroupWelcome tid={id} /><SparkCard tid={id} role={t.role} show={show} navigation={navigation} /><GroupLibrary tid={id} role={t.role} show={show} /></> : null}
       {boardOn && t.role ? <TownBoardCard tid={id} role={t.role} show={show} /> : null}
       {!(boardOn && t.role) && (t.board.length || admin) ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>

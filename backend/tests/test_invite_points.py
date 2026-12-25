@@ -29,6 +29,12 @@ def test_points_use_and_admin(client, riya, admin, on, monkeypatch):
     assert client.get("/admin/invite-points/asks", headers=riya).status_code == 403
     items = client.get("/admin/invite-points/asks", headers=admin).json()["items"]; assert items[0]["what"] == "adCredit"
     assert client.post(f"/admin/invite-points/asks/{items[0]['key'].replace(':', '/')}", headers=admin, json={"done": True}).json()["ok"]
+    x = items[0]; assert x["label"] == IL.USES["adCredit"][0] and x["handle"] and not x.get("done")            # the panel shows who asked and for what, in words
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.merge(M.KV(ns=IL.ASK, key="usr_riya:1", value={"who": "usr_riya", "what": "partyExtra", "at": 1})); db.commit()
+    items = client.get("/admin/invite-points/asks", headers=admin).json()["items"]
+    assert [bool(i.get("done")) for i in items] == [False, True] and items[0]["key"] == "usr_riya:1"           # what is still open comes first, also when it is older
 
 
 def test_district_board_counts_only_districts(client, riya, monkeypatch):
