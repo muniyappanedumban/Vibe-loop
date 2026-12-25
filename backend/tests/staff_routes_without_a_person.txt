@@ -368,3 +368,7 @@
 /admin/trip-facts/{table}
 /admin/money/pay-problems/{oid}/take
 /admin/affiliate/payout/credits/{eid}/{act}
+/admin/money/plan-slots/{slot}
+/admin/money/upis/{i}
+/admin/money/upis/{i}/default
+/admin/money/upis/{i}/remove
