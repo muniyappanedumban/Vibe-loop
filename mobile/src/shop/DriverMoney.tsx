@@ -6,11 +6,12 @@ import { call } from '../lib/api';
 import { rupeeText } from '../lib/applyFee';
 import { t as $t } from '../lib/config';
 import { S, T } from '../theme/tokens';
+import { date } from '../lib/locale';
 
 const K = 'app.shop.Money.';
 type Line = { id: string; job: string; at: number; earned: number | null; comes: number; state: string; reference: string };
 type Money = { items: Line[]; ready: number; coming: number; sent: number; cash?: number };
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const today = () => new Date(Date.now() + 19_800_000).toISOString().slice(0, 10);
 export function ShopDriverMoney() {
   const [kind, setKind] = useState<'week' | 'month' | 'year'>('month'), [d, setD] = useState<Money | null>(null), [err, setErr] = useState<string | null>(null); const n = useRef(0);
