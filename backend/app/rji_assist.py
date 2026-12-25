@@ -69,10 +69,11 @@ def draft_of(db: Session, u: M.User, doc: str, text: str, lang: str | None, tone
             "note": "A draft by RAJI. Fill in the [brackets] and check every line before you use it." if ok else "A plain layout with your own points. Fill in the [brackets]."}
 
 def _gate(db: Session, u: M.User):
+    from .ai_stop import switch_off
     from .realtime import feature
     from .rji_ai import on_for, settings_of
     if not on_for(db, u) or feature(db, u, "rjiAssist") is not True: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise switch_off("chat", "RAJI chat is off in your RAJI settings")
 
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions", "draft"]; text: str = Field(min_length=2, max_length=4000)

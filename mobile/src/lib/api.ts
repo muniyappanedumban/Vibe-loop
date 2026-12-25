@@ -174,6 +174,8 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "LoopVib isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
+    { const sw = r.status === 403 && asked < 9 ? r.headers?.get?.('x-raji-switch') : null, RS = sw ? require('./rajiSwitch') : null;      // the person's own RAJI switch is off: offered in one tap, then this goes on
+      if (RS?.mayOffer({ method, path, status: 403, sw, who: callerId })) { clearTimeout(timer); const on = await RS.offer(sw, plainNames(plainError(String(data?.detail ?? ''))), callerId, require('./dialog').confirm, call, require('./config').t); if (gone()) throw changed(); if (on) return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, 9); } }
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     { const w = busyWait(method, r.status, data, asked); if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); } }   // the server is full for a moment
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {

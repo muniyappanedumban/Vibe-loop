@@ -102,9 +102,10 @@ def agent_voice(b: VoiceIn, req: Request, u: M.User = Depends(write_limit("rji_v
     if feature(db, u, "rjiSuperAgent") is not True: raise HTTPException(404, "Not available")
     from .rji_ai import settings_of
     from .rji_voice import config as vcfg, speech_for
+    from .ai_stop import switch_off
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    if not s["switches"].get("microphone", True): raise switch_off("microphone", "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "handledBy": "rji", "kind": "answer", "say": "I did not catch that. Please try again or type."}
     out = _route(db, req, u, text[:500], None, b.module, heard)

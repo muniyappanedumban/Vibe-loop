@@ -330,10 +330,11 @@ def model_rollback(b: RollbackIn, a: M.User = Depends(STAFF), db: Session = Depe
 def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What the app needs to fetch and run the model on the phone itself: one file, its size and checksum, and RAJI's rules. 404 while the admin has
     it off. The server sends nothing to the phone by itself: the app downloads only after the person says yes, and they can delete it any time."""
+    from .ai_stop import switch_off
     from .rji_ai import on_for, settings_of
     cfg = config(db)
     if not on_for(db, u) or not cfg["phoneOn"] or not cfg["phoneModelSha256"]: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise switch_off("chat", "RAJI chat is off in your RAJI settings")
     return {"name": cfg["phoneModelName"] or "RAJI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "sha256": cfg["phoneModelSha256"],
             "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
             "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}

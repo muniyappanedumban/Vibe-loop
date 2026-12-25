@@ -38,7 +38,7 @@ import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { inkOn } from '../lib/contrast';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
@@ -57,6 +57,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
 import { lastAsk, savedPair, tempTurns } from '../lib/rajiChat';
 import { RAJI_LANGS } from '../lib/speechLang';
+import { turnOn } from '../lib/rajiSwitch';
 import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
@@ -102,7 +103,8 @@ export function RjiAi({ navigation, route }: any) {
   const simple = useSimple();
   const compact = useFeature('lookCompact');      // 19 Dec compact look: one ask bar with the mic inside (lookCompact OFF = today)
   const [st, setSt] = useState<Status | null>(null); const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text : ''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (on) call<Status>('GET', '/rji/status').then(setSt).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb1', 'Could not load'))); }, [on]);
+  const loadSt = () => { if (on) call<Status>('GET', '/rji/status').then(setSt).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb1', 'Could not load'))); };
+  useFocusEffect(React.useCallback(loadSt, [on]));      // also on the way back from RAJI settings: what was switched on there counts at once
   const why = recentWhy(); const here = useRajiHere(); const talk = useConfig(x => talkOn(x.cfg.features));
   const [temp, setTemp] = useState(false); const [editing, setEditing] = useState(false); const turn = React.useRef(0);      // turn: an answer that comes after Stop or a new chat is dropped
   useEffect(() => { const c = route?.params?.cid; if (!on || typeof c !== 'string') return; const me = ++turn.current; call<{ messages: { from: string; text: string }[] }>('GET', `/rji/conversations/${encodeURIComponent(c)}`).then(r => { if (me !== turn.current) return; setCid(c); setLines(r.messages.map(m => ({ from: m.from === 'user' ? 'user' as const : 'rji' as const, text: String(m.text ?? '') }))); }, e => setErr(e?.message ?? $t('app.screens.RjiAi.fb2', 'Could not load'))); }, [on, route?.params?.cid]);      // a saved chat opened from a folder goes on where it was
@@ -163,13 +165,18 @@ export function RjiAi({ navigation, route }: any) {
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RAJI")} /><Text style={T.small}>{rjiOn ? $t('app.screens.RjiAi.chat_off', 'RAJI chat is off right now. Your settings still work.') : $t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text>
     {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
-  const micShown = voiceOn && st?.settings?.switches?.voice !== false; const mic = () => { if (rec.on) rec.stop(true); else if (st?.settings?.switches?.microphone === false) { setErr($t('app.screens.RjiAi.micoff', 'Turn on Microphone access in RAJI Settings first.')); } else rec.start(); };
+  const micShown = voiceOn && st?.settings?.switches?.voice !== false; const mic = async () => { if (rec.on) { rec.stop(true); return; }
+    if (st?.settings?.switches?.microphone === false) {      // one question here instead of a trip to the settings
+      if (!(await confirm({ title: $t('app.screens.RjiAi.mic_ask', 'Let RAJI listen?'), message: $t('app.screens.RjiAi.mic_ask_sub', 'RAJI listens when you tap Speak. You can switch it off again in RAJI settings.'), ok: $t('app.screens.RjiAi.mic_yes', 'Yes'), cancel: $t('app.screens.RjiAi.mic_no', 'Not now') }))) return;
+      try { const s = await turnOn(call, 'microphone'); setSt(x => (x ? { ...x, settings: s } : x)); } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')); return; } }
+    rec.start(); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={isDefault(as, 'name') ? $t("app.screens.RjiAi.rji_ai", "RAJI") : as.name} sub={isDefault(as, 'line') ? $t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers') : `${as.line} · ${$t('app.screens.RjiAi.sub_safe', 'automated · never shares passwords, OTPs or card numbers')}`}
       right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={plans ? () => navigation.navigate('RjiPlans') : undefined} />} />
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
-    {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'RAJI is switched off in your settings. Turn RAJI back on in Settings to use it.')}</Text></Card> : null}
+    {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.own_is_off', 'RAJI is switched off for you.')}</Text>
+      <Btn small title={$t('app.screens.RjiAi.own_on', 'Turn RAJI on')} style={{ marginTop: 8 }} onPress={() => turnOn(call, 'all').then(loadSt).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')))} /></Card> : null}
     {!lines.length && !st?.stopped ? <RajiHero title={$t('app.raji.c.hi', "Hi, I'm RAJI")} sub={$t('app.raji.c.sub', 'Ask me anything, or let me do it for you.')} onAsk={q => send(q)} /> : null}
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: vsp(12) }}>
@@ -360,6 +367,11 @@ function PlanCard({ navigation }: any) {
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.myplan', 'MY RAJI PLAN')}</Text>
     <Row title={p.mine.name} sub={shown ? $t('app.screens.RjiSettings.seeplans', 'See plans and prices') : undefined} tint={k.accent} onPress={shown || p.mine.paid ? () => navigation.navigate('RjiPlans') : undefined} /></Card>;
 }
+const OWN_OFF = /(is|are) off in your RAJI settings/i;
+/** The person's own switch stops this page: the switch stands right under the words, and the page loads again once it is on. */
+function TurnOnHere({ sw, onDone, onErr }: { sw: string; onDone: () => void; onErr: (m: string) => void }) {
+  return <Btn small title={$t('app.lib.rajiSwitch.on', 'Turn on')} style={{ marginTop: 8 }} onPress={() => turnOn(call, sw).then(onDone).catch(e => onErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')))} />;
+}
 type MyAccount = { account: { handle: string; name: string; status: string }; plan: { name: string; tier: string }; orders: { id: string; kind: string; amountText: string; status: string; at: number }[]; tickets: { code: string; category: string; status: string; at: number }[]; openTickets: number; sources: string[]; note: string };
 function AccountCard() {
   const k = useSky(); const [a, setA] = useState<MyAccount | null>(null); const [err, setErr] = useState<string | null>(null); const [open, setOpen] = useState(false);
@@ -367,9 +379,10 @@ function AccountCard() {
   if (!open) return <Card><Row title={$t('app.screens.RjiSupport.account', 'My account at a glance')} sub={$t('app.screens.RjiSupport.accountsub', 'Plan, payments and tickets. Only your own records.')} onPress={load} /></Card>;
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSupport.accounthead', 'MY ACCOUNT')}</Text>
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
-    {a ? <><Row title={`@${a.account.handle} · ${a.account.status}`} sub={`RAJI plan: ${a.plan.name}`} />
+    {err && OWN_OFF.test(err) ? <TurnOnHere sw="accountChecks" onDone={load} onErr={setErr} /> : err ? <Btn small kind="ghost" title={$t('app.screens.RjiAi.again', 'Try again')} style={{ marginTop: 8 }} onPress={load} /> : null}
+    {a ? <><Row title={`@${a.account.handle} · ${a.account.status}`} sub={`${$t('app.screens.RjiAi.acc_plan', 'RAJI plan')}: ${a.plan.name}`} />
       {a.orders.map(o => <Row key={o.id} title={`${o.amountText} · ${o.status}`} sub={`${o.kind} · ${when(o.at)}`} />)}
-      {a.tickets.map(t => <Row key={t.code} title={`Ticket ${t.code} · ${t.status}`} sub={`${t.category} · ${when(t.at)}`} />)}
+      {a.tickets.map(t => <Row key={t.code} title={`${$t('app.screens.RjiAi.acc_ticket', 'Ticket')} ${t.code} · ${t.status}`} sub={`${t.category} · ${when(t.at)}`} />)}
       <Text style={[T.tiny, { color: k.soft, marginTop: 6 }]}>{$t("app.screens.RjiAi.read_from", "Read from:")} {a.sources.join(', ')}. {a.note}</Text></> : null}</Card>;
 }
 
@@ -656,8 +669,8 @@ export function RjiAds({ navigation, route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RAJI Advertising")} sub={$t('app.screens.RjiAds.sub', 'RAJI drafts and reads your ads. Nothing is submitted or spent without you.')} />
     <View style={{ flexDirection: 'row', marginBottom: 8 }}><Chip label={$t('app.screens.RjiAds.manual', 'Ads Manager')} color={k.accent} onPress={() => navigation.navigate('Business')} /></View>
-    {err && /is off in your RAJI settings/i.test(err) ? <Card><Text style={[T.body, { color: k.ink }]}>{err}</Text>
-      <Btn small kind="ghost" title={$t('app.screens.RjiAds.settings', 'RAJI settings')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RjiSettings')} /></Card>
+    {err && OWN_OFF.test(err) ? <Card><Text style={[T.body, { color: k.ink }]}>{err}</Text>
+      <TurnOnHere sw="ads" onDone={() => { setErr(null); load(); }} onErr={setErr} /></Card>
       : <LoadState loading={!ov && !err} err={err} onRetry={() => { setErr(null); load(); }} />}
     {ov && !b ? <Card><Text style={[T.body, { color: k.ink }]}>{ov.message ?? $t('app.screens.RjiAi.no_biz', 'No business account yet.')}</Text>
       <Btn small title={$t('app.screens.RjiAds.open', 'Open Ads Manager')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /></Card> : null}

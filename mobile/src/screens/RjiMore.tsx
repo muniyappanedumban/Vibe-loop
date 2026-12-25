@@ -9,6 +9,7 @@ import { C, T } from '../theme/tokens';
 import { RajiPicturesEntry } from './RajiPictures';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
+import { turnOn } from '../lib/rajiSwitch';
 import { useSkyline } from '../theme/skylineHooks';
 
 function useSky() { const sky = useSkyline('glow'); return { accent: sky?.c.accent ?? C.violet, ink: sky?.c.ink ?? C.ink, soft: sky?.c.inkSoft ?? C.inkSoft, surface: sky?.c.surface ?? C.surface }; }
@@ -21,8 +22,8 @@ type Intent = { kind: string; say: string; android?: string; ios?: string };
 export function RjiPhone({ navigation }: any) {
   const on = useOn('rjiPhone'); const k = useSky();
   const [caps, setCaps] = useState<PhoneCaps | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [it, setIt] = useState<Intent | null>(null); const [say, setSay] = useState(''); const [busy, setBusy] = useState(false);
-  const read = () => { if (!on) return; setErr(null); call<PhoneCaps>('GET', '/rji/phone/capabilities').then(setCaps).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb1', 'Could not load'))); };
-  useEffect(read, [on]);
+  const load = () => { setErr(null); return call<PhoneCaps>('GET', '/rji/phone/capabilities').then(setCaps).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb1', 'Could not load'))); };
+  useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiPhone.title', 'Phone actions')} />;
   const ask = () => { setBusy(true); setErr(null); setIt(null); setSay('');
     call<{ intent: Intent | null; say?: string }>('POST', '/rji/phone/intent', { text: text.trim() }).then(r => { setIt(r.intent); setSay(r.intent ? r.intent.say : r.say ?? ''); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb2', 'Not understood'))).finally(() => setBusy(false)); };
@@ -30,9 +31,9 @@ export function RjiPhone({ navigation }: any) {
   const acts = Object.entries(caps?.actions ?? {}).filter(([, v]) => v).map(([a]) => a);
   return <Screen>
     <Header title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.sub', 'Alarms, calls, messages and apps in plain words. Each one opens for your tap.')} />
-    <LoadState loading={!caps && !err} err={err} onRetry={caps ? undefined : read} empty={null} />
+    <LoadState loading={!caps && !err} err={err} onRetry={caps ? undefined : load} empty={null} />
     {caps && !caps.on ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPhone.own_off', 'Phone actions are off in your RAJI settings.')}</Text>
-      <View style={{ height: 10 }} /><Btn small kind="ghost" title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /></Card> : null}
+      <View style={{ height: 10 }} /><Btn small title={$t('app.lib.rajiSwitch.on', 'Turn on')} onPress={() => turnOn(call, 'phone').then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb7', 'Not saved')))} /></Card> : null}
     {caps?.on ? <Card><Field placeholder={$t('app.screens.RjiPhone.try', 'Try: set alarm 6 am tomorrow')} value={text} onChangeText={setText} />
       <Btn small title={busy ? '…' : $t('app.screens.RjiPhone.ask', 'Find the action')} disabled={busy || !text.trim()} onPress={ask} />
       {say ? <Text style={[T.body, { color: k.ink, marginTop: 8 }]}>{say}</Text> : null}

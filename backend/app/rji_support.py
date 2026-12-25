@@ -162,9 +162,10 @@ class VoiceIn(BaseModel): url: str = Field(max_length=300); module: Literal["glo
 def voice(b: VoiceIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import settings_of
     from .rji_voice import config as vcfg
+    from .ai_stop import switch_off
     from .speech import clip_to_text
     s = settings_of(db, u)
-    if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
+    if not s["switches"].get("microphone", True): raise switch_off("microphone", "Microphone access is off in your RAJI settings")
     text, heard = clip_to_text(db, u, b.url, "auto", vcfg(db)["maxClipSec"])
     if not text: return {"heard": "", "answer": None, "say": "I did not catch that. Please try again or type."}
     return {"heard": text[:500], **_ask(db, u, text, None, b.module, True, heard)}
@@ -191,8 +192,9 @@ def account(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import rji_plans
     from .rji_lang import inr
     g = gate(db, u, "support", risk="low", count=False, switches=False)
+    from .ai_stop import switch_off
     from .rji_ai import settings_of
-    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise HTTPException(403, "Account checks are off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("accountChecks", True) is False: raise switch_off("accountChecks", "Account checks are off in your RAJI settings")
     sources = []
     acc = {"handle": u.handle, "name": u.name, "status": "suspended" if getattr(u, "suspended", False) else "active", "joinedAt": u.created_at}
     sources.append("your account")

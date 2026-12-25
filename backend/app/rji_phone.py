@@ -156,9 +156,10 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
 
 @router.post("/rji/phone/intent")
 def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ai_stop import switch_off
     from .rji_ai import gate, settings_of
     g = gate(db, u, "phone", risk="medium"); s = settings_of(db, u)
-    if not s["switches"].get("phone"): raise HTTPException(403, "Phone actions are off in your RAJI settings")
+    if not s["switches"].get("phone"): raise switch_off("phone", "Phone actions are off in your RAJI settings")
     cfg = config(db); text, woke = strip_wake(b.text, cfg)
     from .realtime import feature as _ft
     it = parse(text, cfg, langs=_ft(db, u, "rajiPayLang"))

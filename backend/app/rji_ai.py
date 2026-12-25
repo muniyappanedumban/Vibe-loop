@@ -173,14 +173,14 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
     name, engine, base_risk, _ = CATALOGUE[fid]; risk = risk or base_risk
     from .realtime import feature
     if not on_for(db, u) or feature(db, u, engine) is not True: raise HTTPException(404, "Not available")                       # 5 admin
-    from .ai_stop import refuse, refuse_own
+    from .ai_stop import refuse, refuse_own, switch_off
     refuse_own(u); refuse(db)                                                                                                        # 8 policy
     a = user_admin(db, u.id)
     if a.get("suspended"): raise HTTPException(403, f"{NAME} is suspended for this account")                                       # 2
     s = settings_of(db, u)
-    for sw, ids in GUARD.items():      # switches=False: editing one's own rules and lists is allowed with the switch off; acting is not
-        if switches and fid in ids and not s["switches"].get(sw, True): raise HTTPException(403, f"{name} is off in your {NAME} settings")       # 4 own switch
-    if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused")                  # 4 pause all (reads with switches=False still answer)
+    off = [sw for sw, ids in GUARD.items() if fid in ids and not s["switches"].get(sw, True)] if switches else []      # switches=False: editing one's own rules and lists is allowed with the switch off; acting is not
+    if off: every = ",".join(off); raise switch_off(every, f"{name} is off in your {NAME} settings")                                               # 4 own switch (every one that stops it, so one yes is enough)
+    if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused. Start them again in {NAME} settings.")                  # 4 pause all (reads with switches=False still answer)
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
     if tier == "free":
         from .rji_plans import free_open

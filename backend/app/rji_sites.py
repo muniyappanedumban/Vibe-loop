@@ -141,9 +141,10 @@ def _here(db: Session, u: M.User) -> None:
 def _may(db: Session, u: M.User, host: str, want: str) -> dict:
     """Asked fresh at every step. Raises with one plain sentence; gives the admin's row of the site."""
     db.info.pop(("vl_features", u.id), None)      # the session keeps the switches of its start: switched off while a page was on its way must count
+    from .ai_stop import switch_off
     from .rji_ai import gate, settings_of
     _here(db, u); gate(db, u, "integrations", count=False)
-    if settings_of(db, u)["switches"].get("sites") is not True: raise HTTPException(403, "Help with websites is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("sites") is not True: raise switch_off("sites", "Help with websites is off in your RAJI settings")
     s = site_for(db, host)
     if not s: raise HTTPException(403, "RAJI may not open this website. Only the websites on the list can be used.")
     if s.get(want) is not True: raise HTTPException(403, "RAJI may only read this website" if want == "fill" else "RAJI may not read this website")
