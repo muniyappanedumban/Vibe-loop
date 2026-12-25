@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { useVideoWait, VideoWait } from './VideoWait';
 import { DubSound, useDub } from '../ideas/dub';
 import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
@@ -117,6 +118,8 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const lenCb = React.useRef(onLength); lenCb.current = onLength;
   useEffect(() => { if (!lenCb.current) return; let sub: any; const tell = () => { try { const d = player.duration; if (d > 0) lenCb.current?.(d); } catch {} }; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'readyToPlay') tell(); }); tell(); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const wait = useVideoWait(player, uri, (!!flick || localSound) && !once, playing);      // pages with their own loading and error words keep them
+  const again = () => { wait.tell('again'); try { player.replace(clipSource(src)); if (playing) player.play(); } catch { wait.tell('error'); } };
   useWatchTune(player, playing && !muted && !once);   // the person's equaliser and volume (soundWatch, OFF)
   const extra = useConfig(c => (c.cfg.features as any).videoControls === true) && seek && !once;   // start again and volume, OFF until the admin turns it on
   const barOn = useConfig(c => (c.cfg.features as any).videoControls === true);
@@ -167,9 +170,10 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const cap = cap0 && track ? trackLine(track, cap0) : cap0;   // L1636: the viewer's language first, the original under it
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
+      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { wait.tell('frame'); if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
       {fitOn && !bleed && !flick?.clean ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={[s.fitBtn, sideTop != null && { left: 14 + 52, bottom: undefined, top: ctlTop, height: 36, justifyContent: 'center' }]}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
       <LensOverlay lens={lens} city={city} />
+      <VideoWait seen={wait.seen} onAgain={again} />
       {dubUrl && active ? <DubSound key={dubUrl} url={dubUrl} video={player} playing={playing} muted={wantsMute} /> : null}
       {resumeAt ? <Pressable accessibilityRole="button" onPress={() => { try { player.currentTime = resumeAt; } catch { /* not ready */ } setResumeAt(null); }} style={s.resume}><Text style={s.resumeT}>{$t('app.components.VideoClip.resume', 'Carry on from {at}').replace('{at}', mmss(resumeAt))}</Text></Pressable> : null}
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}

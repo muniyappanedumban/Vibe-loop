@@ -1,4 +1,7 @@
 {
+  "app.components.VideoWait.loading": "The video is loading",
+  "app.components.VideoWait.failed": "This video did not load. Check your connection.",
+  "app.screens.Social.videos_failed": "Videos could not be loaded. Check your connection.",
   "app.chat.TownGroups.title": "Groups here",
   "app.chat.TownGroups.none": "No groups yet. Add one you run.",
   "app.chat.TownGroups.people": "{n} people",
