@@ -99,7 +99,8 @@ def test_what_is_erased_is_written_down_twice():
                                 "filterhide",
                                 "app_feedback_any",   # feedback any time, UX lane 2 (vibeloop8)
                                 "callpart",   # call parts, 15 Dec (vibeloop2)
-                                    "forge", "forge_off"}   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
+                                    "forge", "forge_off",   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
+                                "col_order"}   # UX lane 1: the order of a person's collections (vibeloop8)
 
 def test_empty_values_fit_the_columns():
     for c, v in E.POST_EMPTY.items(): assert v is not None or M.Post.__table__.columns[c].nullable, c

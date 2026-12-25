@@ -38,6 +38,7 @@ GIVEN = {
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
     "drivertip": (["{u}:*", "*:{u}:*"], some("amount", "at")),      # thank-yous to delivery people, given or got
     "triptix": (["{u}"], some("tickets", "people")),      # My tickets: their tickets, stays, refunds and travellers
+    "col_order": (["{u}"], some("ids")),      # UX lane 1: the order they put their collections in
     "billauto": (["{u}"], some("off")),      # Transactions: they turned off the bills in Hush
     "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat

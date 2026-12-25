@@ -6233,5 +6233,15 @@
   "shopFailReasons": {"name": "Why it couldn't be delivered", "line": "A driver who brings an order back picks why: nobody at home, address not found, refused, not safe, other. Store and buyer read it."},
   "liftDriverDesk": {"name": "Lift driver's papers and earnings", "line": "Lift drivers see how their papers stand and what lifts brought today, this week or this month, as Shop drivers do."},
   "shopSetupReview": {"name": "Store set-up summary", "line": "Before a new store is sent, the last page lists every answer with an Edit link."},
-  "bizSetupReview": {"name": "Business set-up summary", "line": "Before a business page opens, the last page lists every answer with an Edit link."}
+  "bizSetupReview": {"name": "Business set-up summary", "line": "Before a business page opens, the last page lists every answer with an Edit link."},
+  "keptPlace": {"name": "Keep my place", "line": "Coming back to Notifications, Search or a shop list finds its filters, words and scroll as they were, with a Reset."},
+  "lookDensity": {"name": "Spacing: comfortable or compact", "line": "In Appearance, people pick Comfortable spacing (as today) or Compact, which fits more on each screen."},
+  "lessMotion": {"name": "Less motion", "line": "In Appearance, one Less motion choice for the whole app. The phone's own Reduce Motion still counts as well."},
+  "noticeSides": {"name": "Glow and Hush tabs on Pings", "line": "Pings get All, Glow and Hush tabs, so people see one side's notifications at a time."},
+  "noticeGone": {"name": "Say when a ping's page is gone", "line": "Tapping a notification whose page was removed shows “This isn’t available” instead of doing nothing."},
+  "newMark": {"name": "NEW mark on new parts", "line": "A small NEW mark beside a new part of the app, shown the first time a person sees it, then gone."},
+  "searchNoneHelp": {"name": "Help when search finds nothing", "line": "A search with no results offers fewer words, close names and what many look for today."},
+  "whatsNew": {"name": "What's new page", "line": "A What's new page lists the Megaphone announcements staff pick for it. Staff pick them on the Megaphone page."},
+  "stackTools": {"name": "Organise saved collections", "line": "People can rename and reorder their collections, move saved posts between them, and make one private."},
+  "linkGone": {"name": "Links: open after sign-in, say when gone", "line": "A link tapped while signed out opens after sign-in, with a short note; a link to a removed post or profile says it isn’t available."}
 }

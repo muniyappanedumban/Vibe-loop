@@ -261,6 +261,56 @@ def ack(aid: str, b: AckIn, req: Request, u: M.User = Depends(current_user), db:
     return {"ok": True, "counted": True}
 
 
+
+# ---------------------------------------------------------------- What's new (UX lane 1, vibeloop8; switch whatsNew, OFF)
+# One screen in the app lists recent changes. Nothing new is written by staff: they pick Megaphone announcements (the same rows, made
+# with the content permission) to also show there. The list of picked ids is one kv row; a deleted announcement simply drops out.
+#   PUT /admin/announcements/{aid}/whats-new {on}   staff (content): list it on What's new, or take it off
+#   GET /admin/announcements/whats-new              staff: the ids listed now, newest first
+#   GET /whats-new?limit=                           signed in: the listed announcements whose audience reaches this person
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("whatsNew", False); _META["whatsNew"] = ("both", "vibeloop8", "normal", [])
+WN_NS, WN_KEY, WN_MAX = "whats_new", "list", 100
+
+def _wn_ids(db: Session) -> list[str]:
+    r = db.get(M.KV, (WN_NS, WN_KEY)); v = (r.value or {}) if r else {}
+    return [str(x) for x in (v.get("ids") or []) if isinstance(x, str)][:WN_MAX]
+
+class WhatsNewIn(BaseModel): on: bool
+
+@router.put("/admin/announcements/{aid}/whats-new")
+def whats_new_pick(aid: str, b: WhatsNewIn, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    an = db.get(M.Announcement, aid)
+    if not an: raise HTTPException(404, "Announcement not found")
+    from .kvutil import kv_lock
+    r = kv_lock(db, WN_NS, WN_KEY, {"ids": []}); ids = [x for x in (r.value or {}).get("ids") or [] if x != aid]
+    r.value = {"ids": ([aid] + ids if b.on else ids)[:WN_MAX]}
+    audit(db, a.handle, "announcement.whats_new", f"{aid} {'on' if b.on else 'off'}"); db.commit()
+    return {"id": aid, "on": b.on}
+
+@router.get("/admin/announcements/whats-new")
+def whats_new_ids(a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    return {"ids": _wn_ids(db)}
+
+@router.get("/whats-new")
+def whats_new(limit: int = Query(20, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "whatsNew"): raise HTTPException(404, "Not available")
+    ids = _wn_ids(db)
+    if not ids: return {"items": []}
+    rows = {x.id: x for x in db.scalars(select(M.Announcement).where(M.Announcement.id.in_(ids)))}
+    from .main import announcement_audience
+    from .perms import STAFF_ROLES
+    staff = u.role in STAFF_ROLES; reach: dict[str, bool] = {}
+    def reaches(aud: str) -> bool:      # one small query per audience kind, not per announcement
+        if staff: return True
+        if aud not in reach: reach[aud] = aud in ("all", "creators", "fans") and db.scalar(select(M.User.id).where(M.User.id == u.id, announcement_audience(aud))) is not None
+        return reach[aud]
+    out = [{"id": x.id, "title": x.title, "body": x.body, "at": x.at} for i in ids if (x := rows.get(i)) and reaches(x.audience or "all")]
+    return {"items": sorted(out, key=lambda x: -x["at"])[:limit]}
+
+
 def _register():
     from . import makerchecker as MC
     def rules(db, p, ap):

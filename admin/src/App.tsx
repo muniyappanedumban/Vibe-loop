@@ -1315,16 +1315,21 @@ function Announcements() {
   const r = useApi<ApiAnnouncement[]>('/admin/announcements');
   const { run, busy } = useAct();
   const [t, setT] = useState(''); const [b, setB] = useState(''); const [aud, setAud] = useState('all');
+  // UX lane 1: a broadcast can also be listed on the app's What's new page (switch whatsNew; the page shows only while it is on)
+  const wn = useApi<{ ids: string[] }>('/admin/announcements/whats-new'); const [listNew, setListNew] = useState(false);
+  const pick = (id: string, on: boolean) => run(() => api(`/admin/announcements/${encodeURIComponent(id)}/whats-new`, { method: 'PUT', body: { on } }), on ? "Listed on What's new" : "Taken off What's new", () => wn.reload());
   return <div className="grid g1-2">
     <Card title="Compose">
       <label className="lbl">Title</label><input value={t} onChange={e => setT(e.target.value)} placeholder="e.g. Scheduled maintenance Friday" />
       <label className="lbl">Message</label><textarea rows={5} value={b} onChange={e => setB(e.target.value)} placeholder="What should people know?" />
       <label className="lbl">Audience</label><Tabs v={aud} set={setAud} opts={[['all', 'Everyone'], ['creators', 'Creators'], ['fans', 'Fans'], ['staff', 'Staff']]} />
-      <button className="btn prism mt" disabled={busy || !t.trim() || !b.trim()} onClick={() => run(() => api('/admin/announcements', { method: 'POST', body: { title: t.trim(), body: b.trim(), audience: aud } }), 'Broadcast sent', () => { setT(''); setB(''); r.reload(); })}><Icon name="announcements" size={16} />Broadcast</button>
+      <label className="row mt" style={{ gap: 8 }}><input type="checkbox" checked={listNew} onChange={e => setListNew(e.target.checked)} />Also list it on What's new in the app</label>
+      <button className="btn prism mt" disabled={busy || !t.trim() || !b.trim()} onClick={() => run(() => api<{ id?: string }>('/admin/announcements', { method: 'POST', body: { title: t.trim(), body: b.trim(), audience: aud } }), 'Broadcast sent', (x) => { setT(''); setB(''); r.reload(); if (listNew && x?.id) pick(x.id, true); })}><Icon name="announcements" size={16} />Broadcast</button>
       <p className="note">Sends an in-app notice to the chosen audience only (no push or e-mail). Creators = a published Drop, Flick or Blink, or a professional/organisation account; Fans = everyone else; Staff = staff roles.</p>
     </Card>
     <Card title="Broadcasts" extra={<LivePill />}>{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
-      <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill></div><p>{a.body}</p><small>{a.by} · {when(a.at)}</small></div>)}
+      <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill>{wn.data?.ids.includes(a.id) ? <Pill tone="violet">What's new</Pill> : null}</div><p>{a.body}</p><small>{a.by} · {when(a.at)}</small>
+        {wn.data ? <button className="btn sm ghost" disabled={busy} onClick={() => pick(a.id, !wn.data!.ids.includes(a.id))}>{wn.data.ids.includes(a.id) ? "Take off What's new" : "List on What's new"}</button> : null}</div>)}
         {!r.data.length && <p className="empty">No broadcasts yet.</p>}</>}</Card>
   </div>;
 }
