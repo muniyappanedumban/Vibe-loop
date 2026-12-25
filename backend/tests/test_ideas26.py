@@ -168,7 +168,8 @@ def test_plan(client, people, on, told):
     for h in (r, k): p = client.put(f"/conv/{cid}/plan/agree", headers=h, json={"v": 2, "yes": True}).json()["plan"]
     assert p["ready"]; t = p["tasks"][0]["id"]; assert client.put(f"/conv/{cid}/plan/tasks/{t}", headers=a, json={"mine": True}).json()["plan"]["ready"] and client.put(f"/conv/{cid}/plan/tasks/{t}", headers=k, json={"mine": True}).status_code == 409
     with SessionLocal() as db: G.forget(db, "u1"); db.commit(); assert "u1" not in json.dumps(db.get(M.KV, ("chatplan", cid)).value)
-    assert client.delete(f"/conv/{cid}/plan", headers=k).status_code == 403 and client.delete(f"/conv/{cid}/plan", headers=r).json() == {"plan": None}
+    no, yes = client.delete(f"/conv/{cid}/plan", headers=k), client.delete(f"/conv/{cid}/plan", headers=r)
+    assert no.status_code == 403 and yes.json() == {"plan": None}
 
 
 # ---------------------------------------------------------------- 7 care, 21 story book
