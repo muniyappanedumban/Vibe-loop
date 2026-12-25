@@ -285,7 +285,13 @@ def _refused(u: M.User) -> bool:
 
 def user_admin_json(u: M.User) -> dict:
     return {"shortId": __import__("app.v2common", fromlist=["x"]).short_shown(u), "id": u.id, "email": __import__("app.v2common", fromlist=["x"]).real_email(u.email), "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
-            "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
+            "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at, "tag": person_tag(u)}
+
+
+def person_tag(u: M.User) -> str:
+    """UX 56: what a staff page may change on a person (role, suspension, required second step); a change made from an older copy is refused."""
+    from .edit_tag import tag
+    return tag([u.role, bool(u.suspended), bool(u.mfa_required)])
 
 
 def post_label(p, n: int = 80) -> str:

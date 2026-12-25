@@ -19,3 +19,21 @@ export function scopeBody(s: Scope, zonesText: string, campaignsText: string, re
   return { body: { modules: s.modules, zones, ...(s.brands ? { brands: s.brands } : {}), campaignIds, readOnly: s.readOnly, draftOnly: s.draftOnly, canApprove: s.readOnly === true || s.draftOnly === true ? false : s.canApprove,
     moneyVisible: s.moneyVisible, export: s.export, endsAt: s.endsAt, reason: reason.trim() } };
 }
+
+/** UX 48: what one person may do in the admin (GET /admin/staff/{id}/can-do), and with ?role= what a new role would give and take. */
+export type CanDo = { userId: string; handle: string; role: string; perms: string[]; granular: boolean; areas: Record<string, string>;
+  ifRole?: { role: string; perms: string[]; gain: string[]; lose: string[] } };
+const VERB: Record<string, string> = { read: 'look', write: 'change', delete: 'delete', approve: 'approve', export: 'download files', limited: 'only the actions listed' };
+const areaName = (a: string, areas: Record<string, string>) => (areas[a] ?? a).split(':')[0].trim();
+/** Rights grouped by area, in plain words: [{ area: 'users', label: 'Members', can: ['look', 'change'] }]. */
+export function byArea(perms: string[], areas: Record<string, string>): { area: string; label: string; can: string[] }[] {
+  const m = new Map<string, string[]>();
+  for (const p of perms) { const [a, v = ''] = p.split('.'); if (!m.has(a)) m.set(a, []); m.get(a)!.push(VERB[v] ?? v.replace(/_/g, ' ')); }
+  return [...m].map(([area, can]) => ({ area, label: areaName(area, areas), can })).sort((x, y) => x.label.localeCompare(y.label));
+}
+/** The lines shown before a role is changed: what the person gains and loses. */
+export function roleChangeLines(gain: string[], lose: string[], areas: Record<string, string>): string {
+  const line = (ps: string[]) => byArea(ps, areas).map(g => `${g.label} (${g.can.join(', ')})`).join('; ');
+  if (!gain.length && !lose.length) return 'What they may do stays the same.';
+  return [gain.length ? `They gain: ${line(gain)}.` : '', lose.length ? `They lose: ${line(lose)}.` : ''].filter(Boolean).join('\n');
+}

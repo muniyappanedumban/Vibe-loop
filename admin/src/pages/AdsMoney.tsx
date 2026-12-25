@@ -2,8 +2,9 @@
 // Each part has its own switch and is hidden while it is OFF (the server answers 404).
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi, ApprovalPending, downloadCsv } from '../api';
+import { api, useApi, ApprovalPending } from '../api';
 import { Quiet } from '../TurnOn';
+import { exportLater } from './ExportTray';
 import { whole } from '../adView';
 
 type Row = { id: string; name?: string; business: string; status?: string; campaigns?: number; left?: number; impressions: number; clicks: number; views: number; invalid: number; spent: number; refunds: number; ctr: number | null; cpc: number | null; cpm: number | null };
@@ -21,7 +22,7 @@ function TotalsCard({ write }: { write: boolean }) {
   return <Card title="Ads totals">
     <div className="row wrap"><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}><option value={1}>Today</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>
       <select aria-label="Compare" value={by} onChange={e => setBy(e.target.value as typeof by)}><option value="advertisers">By business</option><option value="campaigns">By campaign</option></select>
-      {write ? <button onClick={() => void downloadCsv(`/admin/ads/totals.csv?days=${days}`, `ads-${days}-days.csv`).catch(e => setMsg(said(e)))}>Download</button> : null}</div>
+      {write ? <button onClick={() => void exportLater(`/admin/ads/totals.csv?days=${days}`, `ads-${days}-days.csv`).catch(e => setMsg(said(e)))}>Download</button> : null}</div>
     {msg ? <p role="alert">{msg}</p> : null}<p className="muted small">{q.data.from} to {q.data.to}. {q.data.how}</p>
     {rows.length ? <div className="table-wrap"><table><thead><tr>{['Business', by === 'campaigns' ? 'Campaign' : 'Campaigns', 'Shows', 'Clicks', 'Click rate', 'Refused', 'Spent', 'Refunds', 'Per click', 'Per 1,000 shows', ...(by === 'campaigns' ? ['Budget left'] : [])].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map(r => <tr key={r.id}><td>{r.business || r.id}</td><td>{by === 'campaigns' ? `${r.name} (${r.status})` : r.campaigns}</td><td>{r.impressions}</td><td>{r.clicks}</td><td>{r.ctr == null ? '–' : `${(r.ctr * 100).toFixed(2)}%`}</td><td>{r.invalid}</td><td>{inr(r.spent)}</td><td>{inr(r.refunds)}</td><td>{inr(r.cpc)}</td><td>{inr(r.cpm)}</td>{by === 'campaigns' ? <td>{inr(r.left)}</td> : null}</tr>)}</tbody></table></div> : <p className="muted">No ads were shown in these days.</p>}

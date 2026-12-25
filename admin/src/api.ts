@@ -10,12 +10,12 @@ const KEY = 'vibeloop.admin.token';
 const UKEY = 'vibeloop.admin.user';
 const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1); same tab-only storage as the access token
 
-export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean;
+export interface ApiUser { tag?: string; id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean;
   verified?: boolean; lastSignInAt?: number | null; failed30?: number; state?: string | null; district?: string | null; kind?: string; phones?: string[]; phoneChecked?: boolean; emailChecked?: boolean; plan?: string | null; closing?: boolean }
 export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number; before?: Omit<OverviewSpan, 'before'> }
 /** What is waiting right now (backend money_now.py); null for staff who may not see finance. */
 export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsWaiting: number }
-export interface Overview { money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
+export interface Overview { queues?: Record<string, number>; money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
 export interface ApiPayout { id: string; creator: string; creatorId?: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
@@ -194,17 +194,17 @@ export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null);      // off: the switch that closed it
   const [loading, setLoading] = useState(!!path);
-  const [n, setN] = useState(0);
+  const [n, setN] = useState(0); const [at, setAt] = useState<number | null>(null);      // at: when it last loaded (UX 55, "Updated N min ago")
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); } }, e => { if (live) { setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
+    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); setAt(Date.now()); } }, e => { if (live) { setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [path, n]);
   useShows(data !== null && !error ? path : null);
   const reload = useCallback(() => setN(x => x + 1), []);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
-  return { data, error, off, loading, reload };
+  return { data, error, off, loading, reload, at };
 }
 
 export type Uploaded = { url: string; kind: string; mime: string; size: number; name: string };

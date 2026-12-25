@@ -68,6 +68,7 @@ def start_loops(stop):
     from .watch import database_loop; jobs.start("dbwatch", database_loop, stop, leader=False)  # tells the webhook when the database doesn't answer
     from .ads_plus import daily_loop as ads_daily; jobs.start("adsdaily", ads_daily, stop)   # adDailyHush (OFF): yesterday's ads at 9 for those who chose it
     from .biz_growth import loop as biz_auto; jobs.start("bizauto", biz_auto, stop)   # bizAutomation (OFF): Hush messages of the business rules
+    from .admin_exports import sweep_loop as exports_loop; jobs.start("exports", exports_loop, stop)   # UX 52: admin files made in the background go after an hour
     from .media_costs import loop as mediacost_loop; jobs.start("mediacost", mediacost_loop, stop)   # media traffic counted for the cost model (only while mediaCostModel is on)
     from .content_keywords import loop as keywords_loop; jobs.start("keywords", keywords_loop, stop)   # keywords + ranking signals for new public posts (only while contentKeywords is on)
     from .after_restore import loop as leavers_loop; jobs.start("leavers", leavers_loop, stop)  # who was erased, kept outside the database: a restored backup has forgotten it
@@ -1160,7 +1161,19 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     return {"money": MN.now(db) if money else None, "periods": {k: {**span(n), "before": span(n, n)} for k, n in (("day", 1), ("week", 7), ("month", 30))}, "users": c(M.User), "creators": c(M.User, M.User.role == "creator"), "loops": c(M.Loop), "reactions": c(M.Reaction), "posts": c(M.Post),
             "openReports": c(M.Report, M.Report.status == "open"), "pendingPayouts": c(M.Payout, M.Payout.status == "pending_review") if money else None,
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))) if money else None,
-            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None}
+            "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0)))) if money else None, "queues": _queues(db, a)}
+
+def _queues(db: Session, a: M.User) -> dict:
+    """UX 58: how many wait in each work queue, only those this staff member may open, and what is critical now (shown in red on the first page)."""
+    from .perms import user_perms
+    mine = user_perms(db, a); c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
+    out: dict = {}
+    if "moderation.read" in mine:
+        out |= {"appeals": c(M.Appeal, M.Appeal.status == "open"), "spam": c(M.SpamFlag, M.SpamFlag.status == "open"), "scan": c(M.MediaFile, M.MediaFile.scan_status == "pending"),
+                "incidents": c(M.Incident, M.Incident.status.in_(("open", "investigating"))), "incidentsSerious": c(M.Incident, M.Incident.status.in_(("open", "investigating")), M.Incident.severity.in_(("high", "critical")))}
+    if "support.read" in mine:
+        out |= {"tickets": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing"))), "ticketsUrgent": c(M.Ticket, M.Ticket.status.in_(("open", "reviewing")), M.Ticket.priority == "urgent")}
+    return out
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
                 state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, verified: bool | None = None, newest: bool = False, more: bool = False):
@@ -1175,9 +1188,12 @@ def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX,
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
-def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
-    u = db.get(M.User, uid)
+def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change")), was: str | None = Query(None, max_length=20)):
+    u = db.get(M.User, uid, with_for_update=bool(was))
     if not u: raise HTTPException(404, "Not found")
+    if was:
+        from .serial import person_tag
+        if was != person_tag(u): raise HTTPException(409, {"code": "changed", "message": "Someone else changed this person after you opened the list, so nothing was saved. The newest is loaded now: check and save again."})
     moved = False
     small_dict(b, "body", 10, 1000)
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
@@ -1226,7 +1242,7 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
             except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
             continue
         if uid in kept: failed[uid] = "Restore one by one"; continue      # a child-safety report is on record
-        try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
+        try: admin_user(uid, {"suspended": b.suspended}, a, db, None, was=None); done.append(uid)
         except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
     return {"done": done, "failed": failed}
 @app.get("/admin/reports")
@@ -2017,3 +2033,5 @@ from . import pairs_more as _pairs_more; app.include_router(_pairs_more.router) 
 from . import post_tools as _post_tools; app.include_router(_post_tools.router)  # vibeloop4 26 Dec: voices, buy from the video, checked captions, best time, shop words, WhatsApp button (OFF)
 from . import cross_post as _cross_post; app.include_router(_cross_post.router)  # vibeloop4 26 Dec: post once everywhere; one inbox (OFF)
 from . import credit_repost as _credit_repost; app.include_router(_credit_repost.router)  # vibeloop4 26 Dec: repost with credit (OFF)
+from . import work_meta as _work_meta; app.include_router(_work_meta.router)  # vibeloop8 26 Dec (UX 49, 59): priority, owner, due date and triage state on staff work queues
+from . import admin_exports as _admin_exports; app.include_router(_admin_exports.router)  # vibeloop8 26 Dec (UX 52): admin files made in the background, kept an hour

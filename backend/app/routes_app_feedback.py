@@ -87,4 +87,4 @@ def summary(app: App | None = None, a: M.User = Depends(perm("analytics.read")),
     q = select(M.KV).where(M.KV.ns == NS, ~stale()).order_by(M.KV.key.desc()).limit(5000)
     rows = sorted((r for x in (NEW, ~NEW) for r in db.scalars(q.where(x)) if not app or r.value["app"] == app), key=when, reverse=True); s = [r.value["score"] for r in rows]
     return {"count": len(s), "average": round(sum(s) / len(s), 2) if s else None, "byScore": {n: s.count(n) for n in range(1, 6)},
-            "notes": [{"app": r.value["app"], "score": r.value["score"], "note": r.value["note"], "at": when(r) * WEEK, "week": when(r) * WEEK} for r in rows if r.value.get("note")][:100]}
+            "notes": [{"id": r.key, "app": r.value["app"], "score": r.value["score"], "note": r.value["note"], "at": when(r) * WEEK, "week": when(r) * WEEK} for r in rows if r.value.get("note")][:100]}

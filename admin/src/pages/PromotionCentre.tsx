@@ -17,6 +17,7 @@ import { may, type Make } from '../makeSend';
 import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
 import { reachLine } from '../reachLine';
+import { AckPeople } from './AckPeople';
 import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
@@ -228,6 +229,6 @@ function RulesTab() {
         {r.data!.map(x => <tr key={x.id}><td>{x.title}<div className="muted small">by {x.createdBy}</div></td>
           <td><Pill tone={x.rules.priority === 'security' ? 'red' : 'gray'}>{x.rules.priority}</Pill></td>
           <td>{x.rules.active ? 'active' : 'off'} · v{x.rules.version}{x.rules.requireAck && ' · ack required'}{String(x.rules.once) === 'quarter' ? ' · every 3 months' : String(x.rules.once) === 'always' ? ' · every time' : x.rules.once ? ' · once' : ''}</td>
-          <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}</td></tr>)}
+          <td>{Object.entries(x.acks).map(([a, n]) => `${a}: ${n.accounts}/${n.devices}`).join(' · ') || '—'}{Object.keys(x.acks).length ? <div><AckPeople aid={x.id} title={x.title} acks={x.acks} /></div> : null}</td></tr>)}
       </tbody></table>}</Gate></Card></>;
 }

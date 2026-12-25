@@ -4,6 +4,8 @@ import { LaunchSign, useLaunchSigns } from './LaunchSign';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { KIT } from '../App';
+import { Dialog } from '../Dialog';
+import { SettingHistory } from './SettingsCompare';
 import { nameSwitches, plainChoice, plainHelp, plainLabel } from '../plainWords';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
@@ -118,7 +120,11 @@ export function AllSwitchesPage() {
   const fc = useApi<{ items: About[] }>('/admin/features/center');      // plain names and what people notice; the list still works without it
   const [q, setQ] = useState('');
   const [mod, setMod] = useState<'all' | 'games' | Mod>('all'); const [view, setView] = useState<'list' | 'matrix'>('list'); const [onlyDiff, setOnlyDiff] = useState(false); const [most, setMost] = useState({ of: '', n: PAGE }); const { signs } = useLaunchSigns();
-  return <Gate rs={[...e.rs, reg]}>{() => {
+  const [hist, setHist] = useState<{ path: string; name: string } | null>(null);      // UX 46: one switch's history, in a window
+  return <>{hist ? <Dialog backClassName="drawer-wrap" className="drawer" label={`History: ${hist.name}`} onClose={() => setHist(null)}>
+    <header className="drawer-h"><b>History · {hist.name}</b><button className="iconbtn sm" aria-label="Close" onClick={() => setHist(null)}><Icon name="x" size={14} /></button></header>
+    <p className="small muted">For {e.layer === 'base' ? 'everyone' : e.layer}. Save or discard your unsaved changes first: Undo saves at once.</p>
+    <SettingHistory layer={e.layer} path={hist.path} /></Dialog> : null}<Gate rs={[...e.rs, reg]}>{() => {
     const t = q.trim().toLowerCase();
     type Row = { sec: 'features' | 'screens'; k: string; desc: string; mod: Mod };
     const all: Row[] = [
@@ -175,6 +181,7 @@ export function AllSwitchesPage() {
             {r.sec === 'features' ? <LaunchSign row={signs[r.k]} /> : null}
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
+            <button className="btn sm ghost" disabled={e.dirty} title={e.dirty ? 'Save or discard first' : undefined} aria-label={`History of ${words(r).name}`} onClick={() => setHist({ path: `${r.sec}.${r.k}`, name: words(r).name })}>History</button>
             {set ? <button className="iconbtn sm" aria-label={`Put ${words(r).name} back to normal`} title="Put back to normal" onClick={() => e.upd(d => { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; })}><Icon name="x" size={13} /></button> : null}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
             <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => { flipNote(r, !on); e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on, ...(on || r.sec !== 'features' ? {} : Object.fromEntries(needs(r.k).map(k => [k, true]))) }; }); }} /></div>; })}
@@ -182,5 +189,5 @@ export function AllSwitchesPage() {
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}
       </Card>
     </>;
-  }}</Gate>;
+  }}</Gate></>;
 }

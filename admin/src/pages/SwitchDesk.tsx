@@ -16,6 +16,7 @@ import { NewPartsCard } from './NewParts';
 import { LaunchSign, useLaunchSigns } from './LaunchSign';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
+import { WhoHasIt } from './WhoHasIt';
 import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
 import { KIT } from '../App';
 import { MODE_WORDS, SWITCH_GROUPS, stateLine, switchFind, switchGroup, switchWords, type About, type SwitchGroup } from '../easyAdmin';
@@ -152,6 +153,7 @@ export function SwitchDesk() {
           {OFF_NOTE[v.key] ? <p className="small"><b>When off:</b> {OFF_NOTE[v.key]}</p> : null}
           {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {MODE_WORDS[v.sideModes[s]?.mode ?? 'on'] ?? 'On'}</button>)}</p> : null}
         </Card>
+        <WhoHasIt key={`who-${v.key}`} k={v.key} />
         <details className="easymore">
           <summary>More choices: places, phones, app versions, people and history</summary>
           <div className="grid">

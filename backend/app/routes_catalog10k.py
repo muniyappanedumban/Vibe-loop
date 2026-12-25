@@ -17,7 +17,9 @@ def _bump(db):
 def public(db: Session = Depends(get_db)): return C.public(db)
 
 @router.get("/admin/catalog10k")
-def summary(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return C.summary(db)
+def summary(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .edit_tag import tag
+    return {**C.summary(db), "tag": tag(C.state(db))}      # UX 56: a change made from an older view is refused
 
 @router.get("/admin/catalog10k/section/{skey}")
 def section(skey: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"items": C.section_items(db, skey)}
@@ -35,6 +37,8 @@ def put_switches(body: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     if any(c.get("key") == "*" and c.get("on") is False for c in ch) and body.get("confirm") != "EMERGENCY":
         raise HTTPException(400, "Turning the entire catalogue off needs confirm=EMERGENCY")
     st = C.state(db)
+    if body.get("was"):
+        from .edit_tag import check; check(str(body["was"])[:20], st, "catalogue")
     for c in ch:
         on = c.get("on")
         if on not in (True, False, None): raise HTTPException(400, "on must be true, false or null")

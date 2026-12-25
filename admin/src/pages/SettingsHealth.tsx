@@ -3,7 +3,7 @@
 import { KIT } from '../App';
 import { useApi } from '../api';
 import { Off, TurnOn } from '../TurnOn';
-import { SettingsCompare } from './SettingsCompare';
+import { OneSettingHistory, SettingsCompare } from './SettingsCompare';
 
 type Row = { id: string; level: 'problem' | 'warning'; area: string; title: string; detail: string; where: string };
 type Health = { at: number; problems: number; warnings: number; items: Row[] };
@@ -20,5 +20,6 @@ export function SettingsHealth() {
             <td><b>{x.title}</b><br /><small className="muted">{x.detail}</small></td><td>{x.area}</td><td>{x.where}</td></tr>)}</tbody></table>)}
     </Card>
     <SettingsCompare />
+    <OneSettingHistory />
   </>;
 }

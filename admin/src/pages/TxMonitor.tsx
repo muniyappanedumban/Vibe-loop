@@ -3,7 +3,8 @@
    An order that isn't settled can be checked with the payment provider again, or closed when there is no payment (finance; audited). */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, downloadCsv, useApi } from '../api';
+import { api, useApi } from '../api';
+import { exportLater } from './ExportTray';
 import { Off } from '../TurnOn';
 import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
@@ -57,7 +58,7 @@ export function TxMonitor() {
       </Card>
       <RiskFlags />
       <Sales />
-      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); downloadCsv(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></div>}>
+      <Card title="Transactions" extra={<div className="row"><span className="small muted">{list.data ? `${list.data.total} found` : ''}</span><button className="btn sm ghost" disabled={!list.data?.total} onClick={() => { setErr(''); exportLater(`/admin/money/orders.csv?${qs}`, 'vibeloop-orders.csv').catch(e => setErr(e instanceof Error ? e.message : String(e))); }}>Download</button></div>}>
         {err ? <p className="small error" role="alert">{err}</p> : null}
         <LiveChecks />
         <div className="row">

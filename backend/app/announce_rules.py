@@ -157,6 +157,25 @@ def acks(aid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
                       .where(AnnouncementAck.announcement_id == aid).group_by(AnnouncementAck.version, AnnouncementAck.action)).all()
     return [{"version": v, "action": act, "accounts": accts, "devices": devs} for v, act, accts, devs in rows]
 
+@router.get("/admin/announcements/{aid}/acks/people")
+def ack_people(aid: str, version: int | None = Query(None, ge=1), action: str | None = Query(None, pattern="^(ack|dismiss|cta)$"),
+               a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """UX 61: who acknowledged one version (the current one unless asked), newest first, at most 500. Names, so it also needs users.read;
+    staff limited to some states see only people there. Audited."""
+    _need(db, a, "content.read", "security.read"); _need(db, a, "users.read")
+    r = db.get(AnnouncementRule, aid)
+    if not r: raise HTTPException(404, "No announcement rules with this id")
+    from .staff_security import staff_zones
+    ver, first = version or r.version, func.min(AnnouncementAck.at)
+    q = (select(M.User.handle, AnnouncementAck.action, first, func.count(func.distinct(AnnouncementAck.device_id))).join(M.User, M.User.id == AnnouncementAck.user_id)
+         .where(AnnouncementAck.announcement_id == aid, AnnouncementAck.version == ver).group_by(M.User.id, M.User.handle, AnnouncementAck.action).order_by(first.desc()).limit(500))
+    if action: q = q.where(AnnouncementAck.action == action)
+    if (z := staff_zones(db, a)): q = q.where(M.User.state.in_(z))
+    rows = db.execute(q).all()
+    audit(db, a.handle, "announcement.ack_people", f"{aid} v{ver} {action or 'all'} {len(rows)}"); db.commit()
+    return {"announcementId": aid, "version": ver, "current": r.version, "more": len(rows) == 500,
+            "people": [{"handle": h, "action": act, "at": at, "devices": n} for h, act, at, n in rows]}
+
 def _matches(r: AnnouncementRule, u: M.User) -> bool:
     """Audience check. A listed country/state must match when we know the person's; when we don't know it they are
     still included unless the rule is strict."""

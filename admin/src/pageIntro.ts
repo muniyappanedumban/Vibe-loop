@@ -34,3 +34,6 @@ export const NEXT: Record<string, string> = {
 export const showsIntro = (slug: string) => slug in NEXT;
 /** Owner 24 Dec: every page says on top what it is for. Not on these: the page itself is that explanation, or its own first line says it. */
 export const NO_WHY: readonly string[] = ['learn', 'wayfinder', 'search'];
+/** UX 57: report pages say which clock and money they use. */
+export const REPORT_PAGES: readonly string[] = ['analytics', 'revenue', 'finance', 'reach', 'pulse', 'bi', 'txmon', 'creatorincome', 'brandbooks', 'earn', 'taxdesk', 'recon', 'realtime', 'costs', 'burnrate', 'subsdesk', 'cashflow', 'retention', 'dashboard', 'geo', 'trends', 'monetization', 'stash'];
+export const REPORT_NOTE = 'Times are India time (IST). Money is in Indian rupees (₹). Test payments are left out unless a page says so.';

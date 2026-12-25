@@ -6,7 +6,7 @@ import { Changes, ReviewSave } from './pages/ReviewSave';
 import { ReportFiles } from './pages/ReportFiles';      // vl5: the open page's reports as CSV, Excel or PDF, OFF
 import { riskyChanges } from './settingsDiff';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
-import { activeCount, addSaved, readSaved, writeSaved, type Saved as SavedF } from './savedFilters';
+import { activeCount, addSaved, readSaved, renameSaved, writeSaved, type Saved as SavedF } from './savedFilters';
 import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
@@ -38,6 +38,16 @@ import { ModuleStats } from './pages/ModuleStats';
 import { BrandFigures } from './pages/BrandFigures';
 import { StepUpSheet } from './StepUp';
 import { Dialog } from './Dialog';
+import { AckPeople, type AckCounts } from './pages/AckPeople';
+import { PAGE_ACTIONS_ID, PageActions } from './PageHead';
+import { BulkPanel } from './pages/BulkPanel';
+import { ExportTray, exportLater } from './pages/ExportTray';
+import { envLine } from './envBanner';
+import { freshText } from './freshness';
+import { criticalLines, queueRows } from './dashQueues';
+import { loadCols, saveCols, shownCols, type Cols } from './tableColumns';
+import { ColumnPicker } from './pages/ColumnPicker';
+import { roleChangeLines, type CanDo } from './staffScope';
 import { Campaigns } from './pages/Campaigns';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
@@ -69,12 +79,12 @@ import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
 import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20, hasFolders } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk'; import { Tours } from './pages/Tours'; import { AccountLife } from './pages/AccountLife'; import { Governance } from './pages/Governance'; import { OpsDesk } from './pages/OpsDesk'; import { Taglines } from './pages/Taglines';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
-import { NEXT, NO_WHY } from './pageIntro';
+import { NEXT, NO_WHY, REPORT_NOTE, REPORT_PAGES } from './pageIntro';
 import { keyInWords, nameSwitches, switchName } from './plainWords';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
 import { SignInProblems } from './pages/SignInProblems';
-import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
+import { ApprovalPending, STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { StaffGoogleButton } from './pages/StaffGoogle';
 import { limitRows } from './limitRows';
@@ -690,11 +700,16 @@ function useAct() {
 /* ---------- primitives ---------- */
 const Demo = () => <span className="demo">Demo data</span>;
 const LivePill = () => <Pill tone="violet">Live data</Pill>;
+/** UX 55: "Updated N min ago" and Refresh, for any card that shows server numbers. */
+function Fresh({ at, reload, loading }: { at: number | null; reload: () => void; loading?: boolean }) {
+  const [now, setNow] = useState(Date.now()); useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  return <span className="fresh"><small className="muted" role="status">{loading ? 'Loading…' : freshText(at, now)}</small><button className="btn sm ghost" disabled={loading} onClick={reload} aria-label="Refresh these numbers">Refresh</button></span>;
+}
 function Card({ title, extra, children, className = '' }: { title?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
   return <section className={'card ' + className}>{title && <header className="card-h"><h3>{title}</h3>{extra}</header>}{children}</section>;
 }
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
-  return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
+function Kpi({ label, value, sub, tone, help }: { label: string; value: string; sub?: string; tone?: string; help?: string }) {
+  return <div className={'kpi ' + (tone ?? '')}><span className="kpi-l">{label}{help ? <details className="kpihelp"><summary aria-label={`What “${label}” means`}>?</summary><small>{help}</small></details> : null}</span><strong>{value}</strong>{sub && <span className="kpi-s">{sub}</span>}</div>;
 }
 const Pill = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={'pill ' + tone}>{children}</span>;
 const Toggle = ({ on, onClick, danger, label, disabled }: { on: boolean; onClick: () => void; danger?: boolean; label: string; disabled?: boolean }) =>
@@ -794,19 +809,19 @@ function MostUsed() {
 }
 
 /** The same figures for today, 7 days and 30 days. India days, today counted; test payments are left out by the server. */
-function DashPeriods({ by }: { by: NonNullable<Overview['periods']> }) {
+function DashPeriods({ by, fresh }: { by: NonNullable<Overview['periods']>; fresh?: ReactNode }) {
   const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k], b = p.before; const n = (x: number) => x.toLocaleString('en-IN'), rs = (x: number) => `₹${(x / 100).toLocaleString('en-IN')}`;
   const was = (x: number | null | undefined, show = n) => x === null || x === undefined ? undefined : `${{ day: 'Yesterday by now', week: 'The 7 days before', month: 'The 30 days before' }[k]}: ${show(x)}`;      // the same length of time just before
-  return <Card title="New in this time" extra={<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} />}>
-    <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} sub={was(b?.accounts)} /><Kpi label="People who used the app" value={n(p.active)} sub={b && k === 'day' ? `Yesterday, whole day: ${n(b.active)}` : was(b?.active)} /><Kpi label="New posts" value={n(p.posts)} sub={was(b?.posts)} /><Kpi label="New reactions" value={n(p.reactions)} sub={was(b?.reactions)} />
-      <Kpi label="New reports" value={n(p.reports)} sub={was(b?.reports)} />{p.payments === null || p.paidPaise === null ? null : <><Kpi label="Payments" value={n(p.payments)} sub={was(b?.payments)} /><Kpi label="Money paid" value={rs(p.paidPaise)} sub={was(b?.paidPaise, rs)} /></>}
-      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} sub={was(b?.failed)} />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={rs(p.adsPaise)} sub={was(b?.adsPaise, rs)} />}</div></Card>;
+  return <Card title="New in this time" extra={<div className="row">{fresh}<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} /></div>}>
+    <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} sub={was(b?.accounts)} help="Accounts made in this time. India days; today counts from midnight IST." /><Kpi label="People who used the app" value={n(p.active)} sub={b && k === 'day' ? `Yesterday, whole day: ${n(b.active)}` : was(b?.active)} help="Different accounts that opened Glow or Hush at least once in this time. One person counts once." /><Kpi label="New posts" value={n(p.posts)} sub={was(b?.posts)} help="Posts published in this time, all kinds." /><Kpi label="New reactions" value={n(p.reactions)} sub={was(b?.reactions)} help="Reactions given on posts in this time." />
+      <Kpi label="New reports" value={n(p.reports)} sub={was(b?.reports)} help="Reports people sent about posts, messages or accounts in this time." />{p.payments === null || p.paidPaise === null ? null : <><Kpi label="Payments" value={n(p.payments)} sub={was(b?.payments)} help="Paid orders in this time, refunded ones counted, test payments left out." /><Kpi label="Money paid" value={rs(p.paidPaise)} sub={was(b?.paidPaise, rs)} help="Money from those paid orders, in rupees (₹)." /></>}
+      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} sub={was(b?.failed)} help="Payments that were started and did not go through in this time." />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={rs(p.adsPaise)} sub={was(b?.adsPaise, rs)} />}</div></Card>;
 }
 /** Owner, 26 Dec: plans, payments and refunds on the first page. Each line opens the page where it is worked on. */
 const MONEY_NOW: [keyof MoneyNow, string, string, string][] = [['paymentsToCheck', 'Payments to check', 'recon', 'myupi'], ['paymentsWaiting', 'Payments not finished today', 'txmon', 'txmon'], ['refundsWaiting', 'Refunds asked for', 'refunds', 'refunds'],
   ['plansRunning', 'Plans running', 'plans', 'subsdesk'], ['plansLate', 'Plans waiting for a renewal payment', 'plans', 'subsdesk'], ['plansEnded', 'Plans ended', 'plans', 'subsdesk']];
-function MoneyNowCard({ m }: { m: MoneyNow }) {
-  return <Card title="Money and plans now" extra={<a className="link" href="#/myupi">Open Payments →</a>}><ul className="queues">{MONEY_NOW.map(([k, name, icon, to]) => <li key={k}><a href={`#/${to}`}><Icon name={icon} /><span>{name}</span><b>{m[k].toLocaleString('en-IN')}</b></a></li>)}</ul></Card>;
+function MoneyNowCard({ m, fresh }: { m: MoneyNow; fresh?: ReactNode }) {
+  return <Card title="Money and plans now" extra={<div className="row">{fresh}<a className="link" href="#/myupi">Open Payments →</a></div>}><ul className="queues">{MONEY_NOW.map(([k, name, icon, to]) => <li key={k}><a href={`#/${to}`}><Icon name={icon} /><span>{name}</span><b>{m[k].toLocaleString('en-IN')}</b></a></li>)}</ul></Card>;
 }
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
@@ -816,89 +831,103 @@ function Dashboard() {
   const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
   return <Gate rs={[ov, ...(may('config.read') ? [kill] : []), ...(may('audit.read') ? [audit] : [])]}>{() => {
     const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
+    const fresh = <Fresh at={ov.at} reload={ov.reload} loading={ov.loading} />; const crit = criticalLines(o, kills, health.data ? true : health.error ? false : null);      // UX 55, 58
     return <>
+      {crit.length ? <div className="critbox" role="alert"><b>Needs someone now</b><ul>{crit.map(l => <li key={l}>{l}</li>)}</ul></div> : null}
       <div className="hero">
         <div><h2>Today on LoopVib</h2><p>Every number below is real and comes from the server. {health.data ? 'The server is working.' : health.error ? 'The server did not answer the health check.' : 'Checking the server…'}</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
-      {o.periods ? <DashPeriods by={o.periods} /> : null}
-      {o.money ? <MoneyNowCard m={o.money} /> : null}
+      {o.periods ? <DashPeriods by={o.periods} fresh={fresh} /> : null}
+      {o.money ? <MoneyNowCard m={o.money} fresh={fresh} /> : null}
       <div className="frow"><div className="grow"><b>New to this panel?</b><small>A short tour opens the main pages one by one and says what each is for. It changes nothing.</small></div><button className="btn sm" onClick={startTour}>Take the tour</button></div>
       <MostUsed />
       {may('config.read') ? <MainSwitches /> : null}
       <div className="kpis">
-        <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
-        <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} />
+        <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} help="Every account ever made, staff included, closed ones until they are erased." />
+        <Kpi label="Posts" value={o.posts.toLocaleString('en-IN')} sub={`${o.loops} loops`} help="Every post that is stored now." />
         <Kpi label="Reactions" value={o.reactions.toLocaleString('en-IN')} sub={o.gross === null || o.fees === null ? undefined : `Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
         {kill.data ? <Kpi label="Emergency stops on" value={String(kills)} sub={kills ? 'Open Emergency stops' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
       {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
-        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
-        <Card title="Queues" extra={<LivePill />}>
-          <ul className="queues">
-            <li><a href="#/moderation"><Icon name="moderation" /><span>Open reports</span><b>{o.openReports}</b></a></li>
-            {o.pendingPayouts === null ? null : <li><a href="#/payouts"><Icon name="payouts" /><span>Payouts awaiting approval</span><b>{o.pendingPayouts}</b></a></li>}
-            <li><a href="#/privacy"><Icon name="privacy" /><span>Open privacy requests</span><b>{o.pendingPrivacy}</b></a></li>
-            <li><a href="#/abuse"><Icon name="abuse" /><span>Spam flags & appeals</span><b>→</b></a></li>
-            <li><a href="#/incidents"><Icon name="incidents" /><span>Active incidents</span><b>→</b></a></li>
-          </ul>
+        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<div className="row"><Fresh at={act.at} reload={act.reload} loading={act.loading} /><a className="link" href="#/analytics">More →</a></div>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
+        <Card title="Queues" extra={fresh}>
+          <ul className="queues">{queueRows(o).map(q => <li key={q.key} className={q.bad ? 'bad' : ''}><a href={`#/${q.to}`}><Icon name={q.icon} /><span>{q.name}</span><b>{q.n.toLocaleString('en-IN')}</b></a></li>)}</ul>
         </Card>
       </div>
-      {audit.data ? <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open the history →</a>}><AuditTable rows={audit.data} /></Card> : null}
+      {audit.data ? <Card title="Recent admin activity" extra={<div className="row"><Fresh at={audit.at} reload={audit.reload} loading={audit.loading} /><a className="link" href="#/audit">Open the history →</a></div>}><AuditTable rows={audit.data} /></Card> : null}
     </>;
   }}</Gate>;
 }
 
-/** 26 Dec (owner OK six gaps): save the filters on a table under a name; how many are on; one tap to use or delete. Switch adminSavedFilters (OFF). */
+/** 26 Dec (owner OK six gaps): save the filters on a table under a name; how many are on; one tap to use or delete. Switch adminSavedFilters (OFF).
+    UX 53: each staff member keeps their own list, and a saved set can be renamed. */
 function SavedFilterBar({ table, f, apply }: { table: string; f: Record<string, string>; apply: (f: Record<string, string>) => void }) {
-  const sw = useFeatureSwitches(); const [list, setList] = useState<SavedF[]>(() => readSaved(table)); const [name, setName] = useState('');
+  const sw = useFeatureSwitches(); const uid = getUser()?.id; const [list, setList] = useState<SavedF[]>(() => readSaved(table, uid)); const [name, setName] = useState('');
   if (!sw.on('adminSavedFilters')) return null;
-  const n = activeCount(f); const put = (l: SavedF[]) => { setList(l); writeSaved(table, l); };
+  const n = activeCount(f); const put = (l: SavedF[]) => { setList(l); writeSaved(table, l, uid); };
+  const rename = async (s: SavedF) => { const to = await ask(`New name for "${s.name}"`, s.name); if (to?.trim()) put(renameSaved(list, s.name, to)); };
   return <div className="row mb" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
     <span className="small muted">{n ? `${n} filter${n === 1 ? '' : 's'} on` : 'No filters on'}</span>
-    {list.map(s => <span key={s.name} className="row" style={{ gap: 4 }}><button className="linkbtn" onClick={() => apply(s.f)}>{s.name}</button><button className="linkbtn" aria-label={`Delete saved filter ${s.name}`} onClick={() => put(list.filter(x => x.name !== s.name))}>x</button></span>)}
+    {list.map(s => <span key={s.name} className="row" style={{ gap: 4 }}><button className="linkbtn" onClick={() => apply(s.f)}>{s.name}</button><button className="linkbtn" aria-label={`Rename saved filter ${s.name}`} onClick={() => void rename(s)}>rename</button><button className="linkbtn" aria-label={`Delete saved filter ${s.name}`} onClick={() => put(list.filter(x => x.name !== s.name))}>x</button></span>)}
     {n ? <><input aria-label="Name for these filters" placeholder="Name these filters" value={name} maxLength={40} onChange={e => setName(e.target.value)} style={{ width: 180 }} />
       <button disabled={!name.trim()} onClick={() => { put(addSaved(list, name, f)); setName(''); }}>Save filters</button></> : null}
   </div>;
 }
 
+/** UX 54: the People list's columns. Each staff member shows, hides and orders them; the first four are the list as it is, the rest start hidden. */
+const USER_COLS: Record<string, string> = { user: 'Person', status: 'Status', place: 'Place', seen: 'Last seen', twofa: 'Two-step sign-in', kind: 'Kind', phone: 'Phone', signin: 'Last sign-in', joined: 'Joined' };
+const USER_COLS_HIDDEN = ['twofa', 'kind', 'phone', 'signin', 'joined'];
 function Users() {
   const [q, setQ] = useState('');
   const [f, setF] = useState<Record<string, string>>({}); const [from, setFrom] = useState(0); const geo = useApi<{ code: string; name: string }[]>('/geo/states');
   const r = useApi<ApiUser[]>(peopleQuery(q, f, from)); const filter = (k: string, v: string) => { setF(o => ({ ...o, [k]: v })); setFrom(0); };
-  const { run, busy } = useAct();
   const me = getUser(); const toast = useContext(ToastCtx);
   const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
   const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
   const picked = (r.data ?? []).filter(u => sel.includes(u.id) && can(u));      // only what is on the screen
-  const bulk = async (suspended: boolean) => { if (!await sure(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
-    run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
-      const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
+  const [bulkOn, setBulkOn] = useState<boolean | null>(null);      // UX 50: the list first, then what failed, Retry failed only
+  const bulk = (suspended: boolean) => setBulkOn(suspended);
+  const bulkSend = (suspended: boolean) => (ids: string[]) => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids, suspended, reason: why.trim() } });
   const openId = hp('open'); const [all, setAll] = useState(false);
   const hidden = all ? [] : PEOPLE_FILTERS.filter(([k]) => !PEOPLE_FIRST.includes(k) && !f[k]), shown = PEOPLE_FILTERS.filter(x => !hidden.includes(x));
-  return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
+  const normalCols = { order: Object.keys(USER_COLS), hidden: USER_COLS_HIDDEN };
+  const [cols, setColsState] = useState(() => loadCols(localStorage, 'accounts', me?.id, normalCols));      // UX 54: each staff member's own columns
+  const setCols = (c: Cols) => setColsState(saveCols(localStorage, 'accounts', me?.id, c));
+  const cell: Record<string, (u: ApiUser) => ReactNode> = {
+    user: u => <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>,
+    status: u => <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}{u.verified ? <> <Pill tone="violet">verified</Pill></> : null}{u.role === 'fan' ? null : <> <Pill tone="gray">{cap(u.role.replace('_', ' '))}</Pill></>}{u.plan ? <> <Pill tone="gray">{u.plan}</Pill></> : null}{u.failed30 ? <><br /><small role="note"><b>{u.failed30} failed</b> sign-ins in 30 days</small></> : null}</td>,
+    place: u => <td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>,
+    seen: u => <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>,
+    twofa: u => <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>,
+    kind: u => <td className="small">{cap(u.kind ?? 'personal')}</td>,
+    phone: u => <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}{u.phoneChecked ? <><br /><small className="muted">number checked</small></> : null}</td>,
+    signin: u => <td className="muted small">{u.lastSignInAt ? ago(u.lastSignInAt) : 'not known'}</td>,
+    joined: u => <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>,
+  };
+  return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}
+    {bulkOn !== null ? <BulkPanel verb={bulkOn ? 'Suspend' : 'Restore'} rows={picked.map(u => ({ id: u.id, label: `${u.name} (${u.handle})` }))} send={bulkSend(bulkOn)}
+      onClose={changed => { setBulkOn(null); if (changed) { setSel([]); setWhy(''); r.reload(); toast('Saved successfully.'); } }} /> : null}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
     <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
       {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
-      {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}</div>
+      {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}
+      <ColumnPicker cols={cols} names={USER_COLS} normal={normalCols} set={setCols} /></div>
     <SavedFilterBar table="users" f={f} apply={v => { setF(v); setFrom(0); }} />
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
     <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
       <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
-      <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
-      <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
+      <button className="btn sm danger" disabled={why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
+      <button className="btn sm ghost" disabled={why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>Person</th><th>Status</th><th>Place</th><th>Last seen</th><th /></tr></thead><tbody>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th />{shownCols(cols).map(k => <th key={k}>{USER_COLS[k]}</th>)}<th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
-        <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}{u.verified ? <> <Pill tone="violet">verified</Pill></> : null}{u.role === 'fan' ? null : <> <Pill tone="gray">{cap(u.role.replace('_', ' '))}</Pill></>}{u.plan ? <> <Pill tone="gray">{u.plan}</Pill></> : null}{u.failed30 ? <><br /><small role="note"><b>{u.failed30} failed</b> sign-ins in 30 days</small></> : null}</td>
-        <td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
-        <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
+        {shownCols(cols).map(k => <Fragment key={k}>{cell[k](u)}</Fragment>)}
         <td className="r"><button className="btn sm ghost" aria-label={`Open ${u.handle}`} onClick={() => setHp('open', u.id)}>Open</button></td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={6} className="empty">No accounts match.</td></tr>}
+      {!r.data.length && <tr><td colSpan={shownCols(cols).length + 2} className="empty">No accounts match.</td></tr>}
     </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
   </Card><FamilyRules /></>;
 }
@@ -1044,7 +1073,7 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions></div>}>
     <p className="note">Search of the saved history of admin actions (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <AuditTable rows={r.data} />}</Card>;
 }
@@ -1314,7 +1343,9 @@ function Revenue() {
 }
 
 function Announcements() {
-  const r = useApi<ApiAnnouncement[]>('/admin/announcements');
+  const r = useApi<ApiAnnouncement[]>('/admin/announcements'); const may = useMay();
+  const gated = useApi<{ id: string; acks: AckCounts }[]>(may('content.read') || may('security.read') ? '/admin/announcements/rules' : null);      // UX 61: who acknowledged, where it was asked
+  const ackOf = (id: string) => gated.data?.find(g => g.id === id);
   const { run, busy } = useAct();
   const [t, setT] = useState(''); const [b, setB] = useState(''); const [aud, setAud] = useState('all');
   // UX lane 1: a broadcast can also be listed on the app's What's new page (switch whatsNew; the page shows only while it is on)
@@ -1330,7 +1361,7 @@ function Announcements() {
       <p className="note">Sends an in-app notice to the chosen audience only (no push or e-mail). Creators = a published Drop, Flick or Blink, or a professional/organisation account; Fans = everyone else; Staff = staff roles.</p>
     </Card>
     <Card title="Broadcasts" extra={<LivePill />}>{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
-      <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill>{wn.data?.ids.includes(a.id) ? <Pill tone="violet">What's new</Pill> : null}</div><p>{a.body}</p><small>{a.by} · {when(a.at)}</small>
+      <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill>{wn.data?.ids.includes(a.id) ? <Pill tone="violet">What's new</Pill> : null}</div><p>{a.body}</p><small>{a.by} · {when(a.at)} IST</small>{ackOf(a.id) ? <div className="mt"><AckPeople aid={a.id} title={a.title} acks={ackOf(a.id)!.acks} /></div> : null}
         {wn.data ? <button className="btn sm ghost" disabled={busy} onClick={() => pick(a.id, !wn.data!.ids.includes(a.id))}>{wn.data.ids.includes(a.id) ? "Take off What's new" : "List on What's new"}</button> : null}</div>)}
         {!r.data.length && <p className="empty">No broadcasts yet.</p>}</>}</Card>
   </div>;
@@ -1344,7 +1375,7 @@ function Roles() {
     const m = r.data!;
     const permWords = (p: string) => { const [a, v] = p.split('.'); const l = m.areas.find(x => x.key === a)?.label ?? keyInWords(a); return `${l}: ${v === 'read' ? 'look' : v === 'write' ? 'change' : keyInWords(v ?? '').toLowerCase()}`; };
     const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
-    return <Card title="What each role may do" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => tell(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'You can only look — only the owner edits'}</span></div>}>
+    return <Card title="What each role may do" extra={<div className="row"><LivePill /><PageActions><button className="btn sm ghost" onClick={() => exportLater('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => tell(e.message))}>Export CSV</button></PageActions>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'You can only look — only the owner edits'}</span></div>}>
       <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
         {m.permissions.map(p => <tr key={p}><td><b>{permWords(p)}</b></td>
           <td className="c"><button className="cell on" disabled aria-label={`Owner: ${permWords(p)}`}><Icon name="check" size={14} /></button></td>
@@ -2486,7 +2517,7 @@ function useMoneySearch(t: string) {
 
 /* ===================== Brand & community — Promos, Uploads, Members ===================== */
 type PromoTarget = { global: boolean; countries: string[]; zones: string[]; states: string[] };
-type PromoRow = { id?: string; title: string; body: string; kind: string; mediaUrl: string | null; url: string | null; cta: string | null; placement: string[];
+type PromoRow = { tag?: string; id?: string; title: string; body: string; kind: string; mediaUrl: string | null; url: string | null; cta: string | null; placement: string[];
   target: PromoTarget; startAt: number | null; endAt: number | null; active: boolean; priority: number; by?: string; at?: number; label?: string };
 type PromoPreview = { country: string; state: string; zones: string[]; enabled: boolean; items: PromoRow[] };
 const PROMO_PLACES: [string, string][] = [['home_banner', 'Home banner'], ['feed', 'Feed card'], ['chat_list', 'Chat list'], ['splash', 'Splash'], ['explore', 'Explore']];
@@ -2535,7 +2566,7 @@ function PromosPage() {
     const flip = () => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), promos: !enabled } } }), `Promos ${enabled ? 'switched off' : 'switched on'} for everyone`, layers.reload);
     const set = (p: Partial<PromoRow>) => setD(x => x && { ...x, ...p });
     const setT = (p: Partial<PromoTarget>) => setD(x => x && { ...x, target: { ...x.target, ...p } });
-    const save = () => d && run(() => d.id ? api(`/admin/promos/${d.id}`, { method: 'PATCH', body: d }) : api<PromoRow>('/admin/promos', { method: 'POST', body: d }), d.id ? 'Saved successfully.' : 'Promo created', () => { list.reload(); prev.reload(); open(null); });
+    const save = () => d && run(() => d.id ? api(`/admin/promos/${d.id}${d.tag ? `?was=${d.tag}` : ''}`, { method: 'PATCH', body: d }).catch(e => { list.reload(); throw e; }) : api<PromoRow>('/admin/promos', { method: 'POST', body: d }), d.id ? 'Saved successfully.' : 'Promo created', () => { list.reload(); prev.reload(); open(null); });
     const upload = async (f: File | undefined) => {
       if (!f) return; setPct(0);
       await run(() => uploadFile(f, setPct), 'Media uploaded', r => set({ mediaUrl: r.url, kind: r.kind === 'video' ? 'video' : d?.kind === 'video' ? 'image' : d?.kind ?? 'image' }));
@@ -2697,11 +2728,16 @@ export const personHref = (id: string) => { const [p, qs = ''] = location.hash.s
 
 /** Role, plan, sign-in and Suspend, in the person's own page. The list shows only what tells people apart (owner's list, 26 Dec). */
 function MemberAccount({ m, row, changed }: { m: Member; row?: ApiUser; changed: () => void }) {
-  const { run, busy } = useAct(); const me = getUser(); const u = { ...row, ...m }; const phones = (row?.phones ?? []).map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ');
-  const patch = (body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${m.id}`, { method: 'PATCH', body }), msg, changed);
+  const { run, busy } = useAct(); const me = getUser(); const may = useMay(); const u = { ...row, ...m }; const phones = (row?.phones ?? []).map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ');
+  const patch = (body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${m.id}${m.tag ? `?was=${m.tag}` : ''}`, { method: 'PATCH', body }).catch(e => { changed(); throw e; }), msg, changed);      // UX 56: refused when someone else changed the account meanwhile; the page loads again
+  /** UX 48: before a role changes, what the person gains and loses (staff who may see the role table). */
+  const changeRole = async (role: string) => {
+    let line = ''; if (may('roles.read')) try { const p = await api<CanDo>(`/admin/staff/${encodeURIComponent(m.id)}/can-do?role=${encodeURIComponent(role)}`); if (p.ifRole) line = '\n' + roleChangeLines(p.ifRole.gain, p.ifRole.lose, p.areas); } catch { /* no preview: the question still comes */ }
+    if (await sure(`Change ${m.handle} from ${cap(m.role.replace(/_/g, ' '))} to ${cap(role.replace(/_/g, ' '))}?${line}`)) void patch({ role }, `${m.handle} → ${cap(role)}`);
+  };
   const suspend = async () => { if (await sure(m.suspended ? `Restore ${m.name}? They can sign in and use the app again.` : `Suspend ${m.name}? They can't use the app until you restore the account.`)) void patch({ suspended: !m.suspended }, `${m.handle} ${m.suspended ? 'restored' : 'suspended'}`); };
   return <><h6 className="dsec">Account</h6>
-    <div className="kv"><span>Role</span><span><select aria-label="Role" value={m.role} disabled={busy || m.id === me?.id} onChange={e => void patch({ role: e.target.value }, `${m.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></span>
+    <div className="kv"><span>Role</span><span><select aria-label="Role" value={m.role} disabled={busy || m.id === me?.id} onChange={e => void changeRole(e.target.value)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></span>
       <span>Two-step sign-in</span><span>{u.twoFactor ? 'On' : 'Off'}</span>
       {row ? <><span>Kind</span><span>{cap(row.kind ?? 'personal')}</span><span>Plan</span><span>{row.plan ?? 'Free'}</span><span>Phone</span><span>{phones || 'Not known'}{row.phoneChecked ? ', number checked' : ''}</span><span>Last sign-in</span><span>{row.lastSignInAt ? ago(row.lastSignInAt) : 'Not known'}</span></> : null}</div>
     {m.id === me?.id ? <p className="note">This is your own account.</p> : <div className="row mt"><button disabled={busy} className={'btn sm ' + (m.suspended ? 'ghost' : 'danger')} onClick={() => void suspend()}>{m.suspended ? 'Restore' : 'Suspend'}</button></div>}</>;
@@ -3546,7 +3582,7 @@ function Console() {
   const title = PAGES.find(p => p[0] === slug)![1];
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts ?? undefined, privacy: ov.data?.pendingPrivacy };
   return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
-    <div className={'app' + (navOpen ? ' navopen' : '')}>
+    <div className={'app' + (navOpen ? ' navopen' : '') + (health.data?.ok ? (health.data.environment === 'live' ? ' env-live' : ' env-test') : '')}>
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
@@ -3557,6 +3593,7 @@ function Console() {
       </aside>
       {hp('person') ? <MemberDrawer id={hp('person')!} close={() => setHp('person', null)} /> : null}
       <main id="main-content" tabIndex={-1}>
+        {(l => l ? <div className={'envbar ' + l.tone} role="note">{l.text}</div> : null)(envLine(health.data, !!health.error))}
         <header className="top">
           <button className="iconbtn menubtn" onClick={() => setNavOpen(o => !o)} aria-label="Open menu" aria-expanded={navOpen}><Icon name="menu" size={18} /></button>
           <div className="toptitle"><small className="crumb"><a href="#/dashboard">Admin</a> / {n20 ? sectionOf(slug) : groupOf(slug)} / {title}</small><h1>{title} {slug !== 'learn' ? <a className="small helplink" href={'#/learn/' + slug} title="How to use this page" aria-label={`Help for ${title}`}>Help</a> : null}</h1></div>
@@ -3565,9 +3602,10 @@ function Console() {
             <ReportFiles /><LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}<div className="pagehead">{!NO_WHY.includes(slug) && HELP[slug] ? <p className="pagewhy">{HELP[slug]}{NEXT[slug] ? <span> {NEXT[slug]}</span> : null}</p> : <span />}<div id={PAGE_ACTIONS_ID} className="row pageacts" /></div>{REPORT_PAGES.includes(slug) ? <p className="small muted reportnote">{REPORT_NOTE}</p> : null}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<Suspense fallback={<Card><p className="muted">Loading…</p></Card>}><View key={afresh} /></Suspense><HiddenParts /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
+      {mp.data ? <ExportTray /> : null}
       {mp.data?.perms.includes('config.read') ? <FindHelper canTeach={mp.data.perms.includes('config.write')} page={k => { const p = PAGES.find(x => x[0] === k); return p && !HIDDEN_PAGES.includes(k) && !hid.includes(k) ? { name: p[1], place: n20 ? sectionOf(k).replace(/^\d+ /, '') : groupOf(k), locked: !can(k) } : null; }} /> : null}
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

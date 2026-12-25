@@ -708,6 +708,40 @@ def check_one(user: str = Query(max_length=40), id: str = Query(max_length=80), 
     if not u: raise HTTPException(404, "Account not found")
     if id not in ids(): raise HTTPException(404, "Unknown feature")
     audit(db, a.handle, "feature.check", f"{user} {id} {mode or ''}"); db.commit(); return check(db, u, id, mode)
+
+@router.get("/admin/features/center/{key}/who")
+def who_has(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """UX 60: who has one switch: everybody's value, the setting layers that set it (state, city, role, plan ...), location rules, the rollout,
+    a hold, and the people with their own value or on a list. Names only for staff who may read people; counts for the rest."""
+    from sqlalchemy import func
+    from . import feature_registry as FR, location_rules as LR
+    from .access import AccessGrant as G
+    from .config_resolver import USER_NS, layers, resolve
+    from .perms import user_perms
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    b = key.split("."); path = ("addons", b[1], b[2]) if key.startswith("addons.") and len(b) == 3 else ("features", key)
+    def at(v):
+        for p in path: v = v.get(p) if isinstance(v, dict) else None
+        return v
+    cfg = resolve(db, None, narrow=False); lys = []
+    for name, v in sorted(layers(db).items()):
+        if name != "base" and isinstance(x := at(v), bool): lys.append({"layer": name, "kind": name.split(":")[0], "on": x})
+    loc = LR.load(db)["rules"].get(key) or {}; roll = FR.rollouts(db).get(key) or None
+    val = M.KV.value[path].as_string(); people = {"on": 0, "off": 0}
+    for v, n in db.execute(select(val, func.count()).where(M.KV.ns == USER_NS, val.in_(("true", "false"))).group_by(val)): people["on" if v == "true" else "off"] = n
+    now = M.now_ms(); lists: dict = {}
+    for subj, model, n in db.execute(select(G.subject, G.model, func.count()).where(G.feature == key, G.revoked_at.is_(None), G.start_at <= now, or_(G.end_at.is_(None), G.end_at > now)).group_by(G.subject, G.model)):
+        lists.setdefault(subj, {})[model] = n
+    out = {"key": key, "name": about(key)["name"], "everyone": at(cfg) is True, "rule": shown(_doc(db)[1].get(key)), "layers": lys,
+           "location": {"text": LR._text(loc), "rule": loc} if loc else None, "hold": FR.holds(db).get(key),
+           "rollout": {k: roll.get(k) for k in ("state", "pct", "states", "cities", "exclude") if k in roll} if isinstance(roll, dict) else None,
+           "people": people, "lists": lists}
+    if "users.read" in user_perms(db, a) and (people["on"] or people["off"]):
+        ids_ = {yes: [k for (k,) in db.execute(select(M.KV.key).where(M.KV.ns == USER_NS, val == yes).order_by(M.KV.key).limit(30))] for yes in ("true", "false")}
+        hs = dict(db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_(ids_["true"] + ids_["false"]))).all())
+        out["names"] = {("on" if yes == "true" else "off"): [hs.get(i, i) for i in got] for yes, got in ids_.items()}
+        audit(db, a.handle, "feature.who", key); db.commit()
+    return out
 # M22 (register): several photos/videos sent as one album (a grid in the chat). OFF until approved.
 BASE["features"].setdefault("chatAlbums", False); META.setdefault("chatAlbums", ("hush", "vibeloop2", "normal", ["chatMultiSend"]))
 # L304 (register): regional calendar, the admin festival themes coming up in the picked state. OFF until approved.
