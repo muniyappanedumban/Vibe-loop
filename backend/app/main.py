@@ -1866,6 +1866,7 @@ from . import secret_chat; app.include_router(secret_chat.router)
 from . import shop_loyalty; app.include_router(shop_loyalty.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router); from . import raji_tasks as _raji_tasks; app.include_router(_raji_tasks.router); from . import raji_why as _raji_why, raji_bills as _raji_bills; assert _raji_bills; app.include_router(_raji_why.router)  # prices by area and person, monthly limits (OFF)
 from . import play_billing as _play; app.include_router(_play.router)  # Google Play payment for plans in the Play Store app (playBilling, OFF)
+from . import raji_ads as _raji_ads; app.include_router(_raji_ads.router)  # ideas for taglines and headlines (adsTaglineIdeas, OFF)
 from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)

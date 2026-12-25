@@ -70,6 +70,7 @@ import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 import { payShown } from './payShown';
 import { BusinessApi } from './bizApi';
 import { onDevSite } from './devModel';
+import { RajiLines } from './rajiLines';
 
 
 // ================= sign in (shared LoopVib identity) =================
@@ -876,13 +877,14 @@ function CreativeForm({ cid, name, allowed, free, giftId, done, edit, close }: {
         {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.filter(x => !only || only.includes(x)).map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{[...CTAS, ...(allowed?.moreButtons ?? [])].filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
         <div><Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={headMax} required={isBanner} aria-describedby="cf-head-count" /></Field>
-          <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span></div>
+          <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span>
+          <RajiLines about={f.body} kind="headline" max={headMax} pick={title => setF(cur => ({ ...cur, title }))} /></div>
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text" hint={isBanner ? 'At most 90 characters on a banner' : undefined}><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={isBanner ? 90 : 500} rows={isBanner ? 2 : 3} /></Field>
       <CaptionChecks title={f.title} body={f.body} />
       <LinkHelp a={allowed} url={f.url} pick={url => setF(cur => ({ ...cur, url }))} />
-      <AdWords a={allowed} w={wordsNow} set={words => setF(cur => ({ ...cur, words }))} video={['video', 'flick', 'blink'].includes(f.format)} picture={!isText && !isAudio} />
+      <AdWords a={allowed} about={f.body || f.title} w={wordsNow} set={words => setF(cur => ({ ...cur, words }))} video={['video', 'flick', 'blink'].includes(f.format)} picture={!isText && !isAudio} />
       {(NEW_FORMATS as readonly string[]).includes(f.format) && formats.data && !formatOn(formats.data, f.format) && <div className="notice">LoopVib hasn't switched {formatLabel(f.format).toLowerCase()} ads on yet. You can prepare and submit this one; it only shows once they're on and it's approved.</div>}
       {isEvent && <fieldset className="field"><legend className="field__label">The event</legend><div className="grid2">
         <Field label="Event name *"><input value={f.evName} onChange={e => setF({ ...f, evName: e.target.value })} maxLength={80} required /></Field>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, fromIstInput, rupees, toIstInput, when, type Campaign, type Creative, type Report } from './api';
 import { datesLine, datesProblem } from './creativeModel';
 import { ASK, LANGUAGES, SAY_TONE, chooseWay, mayRenew, views, wayOf, ways, type Allowed, type Words, type WordsForm } from './freeAdsModel';
+import { RajiLines } from './rajiLines';
 import { Field, FormError, Status, statusOf, useAction, useLoad } from './ui';
 
 /** null: an older server, or it could not be asked. Then every form is as it was. */
@@ -38,7 +39,7 @@ function ReadyLines({ pick }: { pick: (line: string) => void }) {
 }
 
 /** Tagline, offer, brand and hashtags; what the picture shows, lines under a video, and the same words in more languages. All optional. */
-export function AdWords({ a, w, set, video, picture = true }: { a: Allowed | null | undefined; w: WordsForm; set: (w: WordsForm) => void; video: boolean; picture?: boolean }) {
+export function AdWords({ a, w, set, video, picture = true, about = '' }: { a: Allowed | null | undefined; w: WordsForm; set: (w: WordsForm) => void; video: boolean; picture?: boolean; about?: string }) {      // about: what the ad already says, for RAJI's ideas
   if (!a || (!a.tagline && !a.access)) return null;
   const put = (v: Partial<WordsForm>) => set({ ...w, ...v }), one = (i: number, v: Partial<WordsForm['langs'][number]>) => put({ langs: w.langs.map((l, k) => k === i ? { ...l, ...v } : l) });
   const free = LANGUAGES.filter(([c]) => !w.langs.some(l => l.code === c));
@@ -49,6 +50,7 @@ export function AdWords({ a, w, set, video, picture = true }: { a: Allowed | nul
       <Field label="Offer" hint="Like: 20% off until Sunday"><input value={w.offer} maxLength={60} onChange={e => put({ offer: e.target.value })} /></Field>
       <Field label="Brand name on the ad" hint="Empty: the name of your business"><input value={w.brand} maxLength={60} onChange={e => put({ brand: e.target.value })} /></Field>
       <Field label="Hashtags" hint="At most 5, one word each"><input value={w.hashtags} maxLength={170} onChange={e => put({ hashtags: e.target.value })} /></Field></div>
+      <RajiLines about={w.tagline || about} kind="tagline" pick={tagline => put({ tagline })} />
       <Field label="Terms of the offer" hint="Like: only in our shop, one for each person. People read it under “Why this ad”"><textarea rows={2} value={w.terms} maxLength={300} onChange={e => put({ terms: e.target.value })} /></Field></> : null}
     {a.access ? <>
       {picture ? <Field label="What the picture shows" hint="Read aloud to people who can’t see it"><input value={w.alt} maxLength={200} onChange={e => put({ alt: e.target.value })} /></Field> : null}

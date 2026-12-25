@@ -188,7 +188,8 @@ def pay_answer(db: Session, u: M.User, q: str) -> dict | None:
 def chat(db: Session, u: M.User, q: str) -> dict | None:
     """For RAJI's chat, voice and the RAJI 1.0 page: a secret first, then bills, payments and what is closed. None: not such a question, RAJI goes on as before."""
     from .raji_bills import bill_answer
-    return pay_answer(db, u, q) or bill_answer(db, u, q) or why_answer(db, u, q)
+    from .raji_ads import chat as ad_answer
+    return pay_answer(db, u, q) or bill_answer(db, u, q) or ad_answer(db, u, q) or why_answer(db, u, q)
 
 
 # ---------------------------------------------------------------- the morning note for staff

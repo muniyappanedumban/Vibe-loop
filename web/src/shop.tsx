@@ -15,6 +15,7 @@ import { easyReach } from './adToolsModel';
 import { FreeFacts, WayPick, useAllowed } from './freeAds';
 import { firstWay, rulesOf } from './freeAdsModel';
 import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
+import { RajiLines } from './rajiLines';
 import { ErrorBox, Field, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
@@ -103,6 +104,7 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
         <div className="card"><h2>1. Your ad</h2>
           {adv.needsBrand ? <Field label="Brand"><select value={d.brandId ?? ''} onChange={e => set('brandId', e.target.value)}><option value="">Choose a brand</option>{(brands.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field> : null}
           <Field label="One line about what you offer" hint={`${d.line.length}/80`}><input value={d.line} maxLength={80} onChange={e => set('line', e.target.value)} placeholder="Fresh idli and dosa, open from 6 am" /></Field>
+          <RajiLines about={d.line} kind="headline" pick={line => set('line', line)} />
           {d.photo ? <div className="row"><img src={seen} alt="Your ad photo" style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 12 }} /><button type="button" className="btn btn--link" onClick={() => set('photo', null)}>Remove photo</button></div>
             : <Field label="Photo (you can skip this)"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></Field>}
           <Field label="Your website (you can skip this)" hint={d.photo ? 'Without it, the button opens a chat with you.' : undefined}><input type="url" inputMode="url" maxLength={300} value={d.url ?? ''} onChange={e => set('url', e.target.value)} placeholder="https://" /></Field>

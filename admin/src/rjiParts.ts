@@ -3,6 +3,6 @@
 export const PART_NAMES: Record<string, string> = {
   chat: 'Chat', zero: 'RAJI 1.0 answers', support: 'Help answers', agent: 'Help desk', translate: 'Translation', content: 'Captions and posts', biz: 'Business help', assist: 'Writing help', tools: 'Document tools',
   extra: 'Catch me up and talking', leads: 'Leads', outreach: 'Messages to customers', auto: 'Automatic replies', editor: 'Editor', magic_edit: 'Spelling in pictures', make: 'Promotion forms', insights: 'Admin insights',
-  raji_crew: 'Skills and crew', raji_trust: 'Help with the screen',
+  raji_crew: 'Skills and crew', raji_trust: 'Help with the screen', raji_ads: 'Ad ideas',
 };
 export const PARTS = Object.keys(PART_NAMES);
