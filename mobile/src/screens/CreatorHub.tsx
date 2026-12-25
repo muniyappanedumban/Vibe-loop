@@ -26,6 +26,7 @@ import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
 import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
+import { CreatorHubCards } from './CreatorHubCards';   // creatorHubCards (OFF): week, failed posts, brand work due, money
 
 /** Creator Studio dashboard (the original LoopVib command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
@@ -118,6 +119,8 @@ export default function CreatorHub({ navigation }: any) {
             <Icon name={m.icon} size={18} color={C.violet} /><Text style={{ fontWeight: '700', fontSize: vfs(11), color: C.ink, marginTop: 4 }}><Lx s={m.label} /></Text>
           </Pressable>))}
       </View>
+
+      <CreatorHubCards navigation={navigation} />
 
       {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (

@@ -58,3 +58,27 @@ def test_teens_cancel_and_admin_remove(client, admin, riya):
     assert client.post(f"/admin/briefs/{b['id']}/remove", headers=admin, json={"reason": "misleading offer"}).json()["status"] == "removed"
     assert client.get("/me/applications", headers=c).json()[0]["status"] == "rejected"
     assert b["id"] not in [x["id"] for x in client.get("/briefs", headers=c).json()]
+
+
+def test_brief_progress_switch(client, admin, riya, monkeypatch):
+    """UX gap 25 (briefProgress, OFF): the business sees the ready check, every state's count and a removed brief's reason; opening asks the same."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    on(client, admin); business(client, admin, riya)
+    b = brief(client, riya)
+    mine = lambda: {x["id"]: x for x in client.get("/briefs/mine", headers=riya).json()}[b["id"]]  # noqa: E731
+    assert "ready" not in mine() and "progress" not in mine()      # OFF: as before
+    monkeypatch.setitem(BASE["features"], "briefProgress", True); cache.clear()
+    m = mine(); assert {c["key"]: c["ok"] for c in m["ready"]} == {"deadline": True, "verified": True, "allowed": True, "room": True} and m["progress"]["applied"] == 0
+    with SessionLocal() as db:
+        from app.marketplace import Brief
+        db.get(Brief, b["id"]).deadline = M.now_ms() - 1000; db.commit()
+    assert not {c["key"]: c["ok"] for c in mine()["ready"]}["deadline"]
+    r = client.post(f"/briefs/{b['id']}/open", headers=riya); assert r.status_code == 409 and "last day" in r.json()["detail"]
+    b2 = brief(client, riya); assert client.post(f"/briefs/{b2['id']}/open", headers=riya).status_code == 200
+    c = login(client, "u4@demo.vibeloop.app")
+    assert "progress" not in {x["id"]: x for x in client.get("/briefs", headers=c).json()}[b2["id"]]      # never to creators
+    client.post(f"/briefs/{b2['id']}/apply", headers=c, json={"pitch": "I review chai every week for my followers"})
+    assert {x["id"]: x for x in client.get("/briefs/mine", headers=riya).json()}[b2["id"]]["progress"]["applied"] == 1
+    client.post(f"/admin/briefs/{b2['id']}/remove", headers=admin, json={"reason": "misleading offer"})
+    assert {x["id"]: x for x in client.get("/briefs/mine", headers=riya).json()}[b2["id"]]["why"] == "misleading offer"

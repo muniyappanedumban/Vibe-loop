@@ -235,3 +235,4 @@ def get_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
 from .config_resolver import BASE as _BASE  # noqa: E402
 from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("creatorCalendar", False); _META["creatorCalendar"] = ("glow", "vibeloop4", "normal", [])   # L988: a month view of my scheduled Drops (app only), OFF
+_BASE["features"].setdefault("creatorHubCards", False); _META["creatorHubCards"] = ("glow", "vibeloop8", "normal", [])   # UX gap 24: week, failed posts, brand work due, money on the creator hub (app only; reads routes that check their own rules), OFF

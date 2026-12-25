@@ -6203,5 +6203,14 @@
   "crossInstagram": {"name": "Post to Instagram", "line": "The person may link their own Instagram and send a post there too. Needs the app keys the admin enters."},
   "crossFacebook": {"name": "Post to Facebook Page", "line": "The person may link their own Facebook Page and send a post there too. Needs the app keys the admin enters."},
   "crossThreads": {"name": "Post to Threads", "line": "The person may link their own Threads and send a post there too. Needs the app keys the admin enters."},
-  "crossYoutube": {"name": "Post to YouTube", "line": "The person may link their own YouTube and send a post there too. Needs the app keys the admin enters."}
+  "crossYoutube": {"name": "Post to YouTube", "line": "The person may link their own YouTube and send a post there too. Needs the app keys the admin enters."},
+  "creatorHubCards": {"name": "Creator hub: your week", "line": "Creator hub shows this week's planned posts, posts that didn't go out, brand work due and money waiting vs paid"},
+  "briefProgress": {"name": "Partnerships: offer progress", "line": "A business sees a ready check before an offer goes live, who hasn't answered, how far the work is and why staff removed one"},
+  "adsPhonePreview": {"name": "Ads app: ad in three sizes", "line": "The Ads Manager app shows the ad in feed, story and reel sizes and says when a picture, headline or link is missing"},
+  "adProblemCards": {"name": "Ads: problem cards", "line": "A campaign says when its budget is used up, the ad wallet is short or numbers aren't shown yet, with what to do next"},
+  "finalLabels": {"name": "Final or estimated numbers", "line": "Income and ad numbers say Final once the server has closed that month or day, and Estimated until then"},
+  "trustHistory": {"name": "Trust: decision history", "line": "My trust page lists every decision on a check with its day and reason, and a check that was not approved can be sent again"},
+  "statusPage": {"name": "Status page on the web", "line": "The websites show how LoopVib is doing, part by part with staff notices, and point there when the service is busy"},
+  "openInApp": {"name": "Shared links: open in the app", "line": "Shared posts and profiles on the web have an Open in the app button; without the app it goes to Google Play or stays on the page"},
+  "webLanguages": {"name": "Ads Manager website languages", "line": "A language picker on the Ads Manager website. It shows only languages staff marked as checked by a native speaker."}
 }
