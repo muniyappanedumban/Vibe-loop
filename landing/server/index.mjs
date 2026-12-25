@@ -145,7 +145,8 @@ async function proxyApi(req, res, cfg) {
 
 // A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
 // The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
-const MEMBER = [/^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
+// The blog and the price page are public pages of the API too (staff write the posts and set the plans in admin); switched off or empty, they answer 404.
+const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
 // The photos and videos on those pages: the API decides who may see a file (a visitor gets only what is open to everybody); here it only passes through.
 const FILES = [/^\/media\/[A-Za-z0-9_-]{6,64}\.[a-z0-9]{2,5}$/, /^\/hls\/[A-Za-z0-9_-]{6,64}\/(?:master|\d{3,4})(?:_\d{3,5})?\.(?:m3u8|ts)$/];
 const fileOf = path => FILES.some(r => r.test(path));
@@ -178,11 +179,11 @@ export async function csp(cfg) {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
     hashes = [...html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script[^>]*>/gi)].filter(m => !/\bsrc\s*=/i.test(m[1] || '')).map(m => [m[0], m[2]]).map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
-  const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
+  const api = (() => { try { const u = cfg.apiOrigin ? new URL(cfg.apiOrigin) : null; return u?.protocol === 'https:' ? u.origin : ''; } catch { return ''; } })();
   return (cspCache = [
     "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
     // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
-    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    // so 'self' covers them. The API origin is added only when it is a public https address (never the inner name http://api:8000, which no browser can open) for a build whose VITE_API_BASE_URL is a full https address.
     "font-src 'self'", `connect-src 'self' ${api}`.trim(),
     "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));

@@ -19,7 +19,7 @@ def test_home_has_seo_geo_markup_and_staging_noindex(client):
     assert {"Organization", "WebSite", "MobileApplication", "FAQPage"} <= types
     assert "Dharmapuri" in h and "noindex" in h and r.headers.get("x-robots-tag", "").startswith("noindex")      # SITE_INDEX unset = staging
     assert client.get("/_site/robots.txt").text.strip().endswith("Disallow: /")
-    for p in ("/_site/glow", "/_site/hush", "/_site/features", "/_site/safety", "/_site/about", "/_site/help", "/_site/blog", "/_site/llms.txt", "/_site/manifest.webmanifest", "/_site/og.png"):
+    for p in ("/_site/glow", "/_site/hush", "/_site/features", "/_site/safety", "/_site/about", "/_site/help", "/_site/llms.txt", "/_site/manifest.webmanifest", "/_site/og.png"):
         assert client.get(p).status_code == 200, p
 
 
