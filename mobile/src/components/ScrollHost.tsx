@@ -30,12 +30,13 @@ export function useScrollHost(onScrollExtra?: (e: any) => void, keep?: string) {
   // Live look change: the page is drawn again, and opens where it was scrolled to.
   const routeKey = (React.useContext(NavigationRouteContext) as any)?.key as string | undefined;
   React.useEffect(() => { const y = scrollAfterLook(routeKey, Date.now()); if (y > 0) { const t = setTimeout(() => { try { scroll.current?.scrollTo({ y, animated: false }); } catch {} }, 80); return () => clearTimeout(t); } }, []);
-  // Kept place: twice, as a list that loads after the page may not be long enough at first; never after the person scrolled themselves.
-  const mine = React.useRef(false);
+  // Kept place: twice, as a list that loads after the page may not be long enough at first; never after the person scrolled themselves
+  // or went back to the top (a tap on the tab they are on, the top button): down = the page was below the top once.
+  const mine = React.useRef(false); const down = React.useRef(false);
   React.useEffect(() => { if (!keep) return; const ts: any[] = []; loadKept().then(() => { const y = keptView(keep)?.y ?? 0; if (y <= 0) return;
     for (const ms of [150, 900]) ts.push(setTimeout(() => { if (!mine.current) try { scroll.current?.scrollTo({ y, animated: false }); } catch {} }, ms)); });
     return () => ts.forEach(clearTimeout); }, [keep]);
-  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; noteScroll(routeKey, y); if (keep && e.nativeEvent?.contentSize) keepView(keep, { y: Math.max(0, Math.round(y)) }); const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
+  const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; noteScroll(routeKey, y); if (keep) { if (y > 0) down.current = true; else if (down.current) mine.current = true; } if (keep && e.nativeEvent?.contentSize) keepView(keep, { y: Math.max(0, Math.round(y)) }); const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: !reduceMotion() });
   return { scroll, inner, host, held, far, moved, onScroll, toTop, mine };
 }

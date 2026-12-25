@@ -21978,5 +21978,6 @@
   "app.screens.System.switch_off": "Switch off",
   "app.screens.System.this_phone_s_fingerprint_face_or_screen_": "This phone’s fingerprint, face or screen lock, each time. Not asked in a browser.",
   "app.screens.System.trust_seals": "Trust & seals",
-  "app.screens.System.walk_through_the_first_steps_again": "Walk through the first steps again"
+  "app.screens.System.walk_through_the_first_steps_again": "Walk through the first steps again",
+  "app.screens.System.delete_notification": "Delete notification"
 }
