@@ -19624,5 +19624,6 @@
   "app.ux6.not_sent": "Not sent. Try again.",
   "app.ux6.delete_draft_q": "Delete this draft?",
   "app.ux6.delete_draft_m": "It goes from all your devices.",
-  "app.ux6.delete": "Delete"
+  "app.ux6.delete": "Delete",
+  "app.ux6.not_done": "That didn't work. Try again."
 }
