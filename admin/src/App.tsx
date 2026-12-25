@@ -2850,7 +2850,7 @@ function RefundsPage() {
         {lines.length && amount ? <LinePicker lines={lines} value={line} onChange={setLine} /> : null}
         <button className="btn prism" disabled={busy || !orderId.trim() || (!!lines.length && !!amount && !line)} onClick={create}>Record refund</button></div>
     </Card>
-    <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x ? codeWord(x) : 'All'}</option>)}</select><LivePill /></div>}>
+    <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /></div>}>
       {r.data!.length ? <table><thead><tr><th>Refund</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>By</th><th>When</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td className="mono">{x.orderId}</td><td className="num">{paise(x.amount)}</td><td><St v={x.status} />{x.providerRef && <small className="muted"> {x.providerRef}</small>}</td>
           <td className="muted">{x.reason || '—'}</td><td>{x.processedBy ?? x.requestedBy}</td><td className="muted">{when(x.processedAt ?? x.at)}</td>
