@@ -1,5 +1,6 @@
 // Hide at once (features.quickHide, OFF, and each person's own choice on this phone): two fingers, three quick taps anywhere. The page is left for the home page, the hidden
 // vault locks, and the app is covered until it is opened again with the app lock, or the phone's own unlock when it has one. Nothing is deleted and nothing is sent.
+import { t as $t } from './config';
 import React, { useRef, useState } from 'react';
 import { GestureResponderEvent, Platform, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,7 +30,7 @@ export function QuickHideCover() {
   const covered = useHide(s => s.covered); const [no, setNo] = useState(''); if (!covered) return null;
   const open = async () => { if ((await deviceCanLock()) && !(await useAppLock.getState().unlock().catch(() => false))) return setNo($t('app.quickHide.no', 'Not unlocked')); setNo(''); useHide.setState({ covered: false }); };
   return <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: S.md, padding: S.lg }}>
-    <Text style={T.h2} accessibilityRole="header">LoopVib</Text><Btn title={$t('app.quickHide.open', 'Open')} onPress={open} />{no ? <Text style={T.small} accessibilityLiveRegion="polite">{no}</Text> : null}</View>;
+    <Text style={T.h2} accessibilityRole="header">{$t("app.lib.quickHide.loopvib", "LoopVib")}</Text><Btn title={$t('app.quickHide.open', 'Open')} onPress={open} />{no ? <Text style={T.small} accessibilityLiveRegion="polite">{no}</Text> : null}</View>;
 }
 /** In Security: the person's own on and off, and a button for who can't do the taps. */
 export function QuickHideRow() {
