@@ -5,6 +5,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, ToggleRow,
 import { Icon, type IconName } from '../components/Icon';
 import { LocationPicker, MapPreview } from '../components/LocationPicker';
 import { useSession, online } from '../lib/api';
+import { useFormResume } from '../lib/drafts';
 import { t as $t, useSwitch } from '../lib/config';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
@@ -50,20 +51,24 @@ export function ShopStoreOpen({ navigation, route }: any) {
   const kinds = useLoad(on ? () => keep.kinds() : null, [on]), [s, setS] = useState<Partial<MyStore>>({ orderWays: ['loopvib'], ...(parent ? { parentId: parent } : {}) }), [at, setAt] = useState(0), [busy, setBusy] = useState(false), [tried, setTried] = useState(false), [map, setMap] = useState(false), [sent, setSent] = useState<MyStore | null>(null);
   const part: Record<Service, boolean> = { quick: useSwitch(SWITCH.quick), standard: useSwitch(SWITCH.standard), courier: useSwitch(SWITCH.courier), collect: useSwitch(SWITCH.collect) }, links = useSwitch('shopLinks');
   useEffect(() => { if (id) keep.mine().then(r => { const x = r.items.find(y => y.id === id); if (x) setS(x); }).catch(e => show(failed(e), 'err')); }, [id]);
+  const fresh = (): Partial<MyStore> => ({ orderWays: ['loopvib'] });      // a new store, as it starts above
+  const kept = useFormResume<{ s: Partial<MyStore>; at: number }>('storeOpen', { s, at }, on && !id && !parent, !id && !parent && !!(s.kind || s.name || s.address || s.pin), v => { setS(v.s); setAt(v.at || 0); });      // UX gap 16 (formResume, OFF): a new store keeps what was typed
   const title = $t(K + 'open_title', 'Open your store'); if (!on) return <Off title={title} />;
   const kind = kinds.v?.find(k => k.id === s.kind) ?? null, steps = STEPS(kind), step = steps[Math.min(at, steps.length - 1)], no = missing(step, s); const put = (x: Partial<MyStore>) => setS(v => ({ ...v, ...x }));
   const choose = (k: StoreKind) => put({ kind: k.id, services: k.services.filter(x => part[x]), ...(k.asks.includes('hours') ? {} : { hours: ALL_DAY }) });
   const next = () => { if (no.length) return setTried(true); setTried(false); setAt(at + 1); };
   const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); return x; };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  const send = () => run(async () => { const x = await save(); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });
-  const later = () => run(async () => { await save(); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
+  const send = () => run(async () => { const x = await save(); void kept.clear(); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });      // saved on the server: the phone's copy goes
+  const later = () => run(async () => { await save(); void kept.clear(); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
   if (sent) return <View style={{ flex: 1 }}><Screen><Header title={sent.state === 'open' ? $t(K + 'is_open', 'Your store is open') : $t(K + 'checking', 'We are checking your store')} />
     <Card><Row icon="check" title={$t(K + 'c_sent', 'Details sent')} /><Row icon="clock" title={sent.state === 'open' ? $t(K + 'c_done', 'Checked') : $t(K + 'c_people', 'LoopVib looks at them')} sub={sent.state === 'open' ? undefined : $t(K + 'c_tell', 'You get a message with the answer')} /><Row icon="shop" title={$t(K + 'c_add', 'You can add products now')} sub={$t(K + 'c_see', 'People see them when your store is open')} /></Card>
     <Btn style={{ marginTop: S.md }} icon="plus" title={$t(K + 'first', 'Add my first product')} onPress={() => navigation.replace('ShopStoreAdd', { id: sent.id })} /><Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'to_store', 'Go to my store')} onPress={() => navigation.replace('ShopStoreHome', { id: sent.id })} /></Screen>{toast}</View>;
   const bad = (x: string) => (tried && no.includes(x) ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: 4 }]}>{NEED(x)}</Text> : null);
   const flip = (x: Service) => put({ services: s.services?.includes(x) ? s.services.filter(y => y !== x) : [...(s.services ?? []), x] });
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'step', 'Step {a} of {b}').replace('{a}', String(at + 1)).replace('{b}', String(steps.length))} onBack={at ? () => { setTried(false); setAt(at - 1); } : undefined} />
+    {kept.resumed ? <Card style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Icon name="check" size={18} color={C.violet} /><Text style={[T.small, { flex: 1 }]}>{$t(K + 'resumed', 'We kept what you typed. Go on where you stopped.')}</Text>
+      <Btn small kind="ghost" title={$t(K + 'start_over', 'Start over')} disabled={busy} onPress={() => { void kept.clear(true); setS(fresh()); setAt(0); setTried(false); }} /></Card> : null}
     {s.reason && s.state === 'refused' ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t(K + 'why_no', 'What has to change')}</Text><Text style={T.body}>{s.reason}</Text></Card> : null}
     {step === 'who' ? <><LoadState loading={!kinds.v && !kinds.err} err={kinds.err} onRetry={kinds.load} offline={!online()} />
       <Card><View accessibilityRole="radiogroup">{kinds.v?.map(k => <Pick key={k.id} on={s.kind === k.id} name={k.name} note={k.note} ic={icon(k.icon)} onPress={() => choose(k)} />)}</View>{bad('kind')}</Card>

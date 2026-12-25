@@ -1,6 +1,6 @@
 // LoopVib Business step 1 (features.loopvibBusiness + businessPage, both OFF until the admin turns them on): "Open a business account"
 // in five small steps over routes that were there already: POST /business/account (only when there is none), then PUT /org/page.
-// Nothing is saved before the last step, and no money is asked for anywhere here.
+// Nothing is sent before the last step (with formResume ON the phone keeps what was typed until then), and no money is asked for anywhere here.
 import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -8,6 +8,7 @@ import { Screen, Header, Btn, Field, Chip, ToggleRow, LoadState, useToast } from
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
+import { useFormResume } from '../lib/drafts';
 import { t as $t, useConfig } from '../lib/config';
 import { STEPS, empty, firstProblem, pageBody, problem, type Setup } from '../lib/businessSetup';
 
@@ -30,6 +31,7 @@ export function BusinessSetup() {
     call<any>('GET', '/org/page').then(r => { if (!live) return; setHas(true); if (r.categories?.length) setKinds(r.categories);
       setF(x => ({ ...x, name: r.name ?? '', category: r.category ?? 'other', handle: r.page?.handle ?? '', about: r.page?.about ?? '' })); }).catch(() => { if (live) setHas(false); });
     return () => { live = false; }; }, [on]);
+  const kept = useFormResume<{ f: Setup; i: number }>('businessSetup', { f, i }, on && has !== null, i > 0 || !!(f.name.trim() || f.email.trim() || f.handle.trim() || f.about.trim()), v => { setF(x => ({ ...x, ...v.f })); setI(Math.min(Math.max(0, v.i || 0), STEPS.length - 1)); });      // UX gap 16 (formResume, OFF): kept on this phone until it is opened
   const title = $t(K + 'title', 'Open a business account');
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t(K + 'off', "Business accounts aren't available right now.")}</Text></Screen>;
   if (has === null) return <Screen><Header title={title} /><LoadState loading err={null} onRetry={() => {}} /></Screen>;
@@ -40,12 +42,14 @@ export function BusinessSetup() {
     if (sending.current) return; sending.current = true; setBusy(true);
     try {
       if (!has) { await call('POST', '/business/account', { businessName: f.name.trim(), email: f.email.trim(), category: f.category }); setHas(true); }
-      await call('PUT', '/org/page', pageBody(f)); navigation.replace('BusinessHome');
+      await call('PUT', '/org/page', pageBody(f)); void kept.clear(); navigation.replace('BusinessHome');
     } catch (e: any) { show(e?.message ?? 'Not saved', 'err'); } finally { sending.current = false; setBusy(false); }
   };
   const line = (label: string, value: string) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm, marginBottom: S.xs }}><Text style={[T.small, { color: C.inkSoft }]}>{label}</Text><Text style={[T.small, { flexShrink: 1, textAlign: 'right' }]}>{value || '-'}</Text></View>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={`${$t(K + 'step', 'Step')} ${i + 1} / ${STEPS.length}`} />
+    {kept.resumed ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{$t(K + 'resumed', 'We kept what you typed. Go on where you stopped.')}</Text>
+      <Btn small kind="ghost" title={$t(K + 'start_over', 'Start over')} disabled={busy} onPress={() => { void kept.clear(true); setF(x => ({ ...empty(), ...(has ? { name: x.name, category: x.category } : {}) })); setI(0); }} style={{ alignSelf: 'flex-start', marginTop: S.xs }} /></Card> : null}
     <View style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }} accessibilityLabel={`${i + 1} / ${STEPS.length}`}>{STEPS.map((s, n) => <View key={s} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: n <= i ? C.violet : C.line }} />)}</View>
     {step === 'name' ? <Card>
       <Text style={T.h3}>{$t(K + 'h_name', 'What is your business?')}</Text>

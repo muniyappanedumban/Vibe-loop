@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, onForgetAccount, useSession } from './api';
 import { useConfig, useFeature } from './config';
 import { uid } from './util';
-import { LOCAL_KEY, type LocalDraft } from './draftLocal';
+import { LOCAL_KEY, FORM_KEY, FORMS, formWorth, type LocalDraft } from './draftLocal';
 export { worthOffering, RECOVER_FOR_MS, type LocalDraft } from './draftLocal';
 
 export type DraftBody = Record<string, any>;
@@ -74,7 +74,7 @@ export const COMPOSE = 'compose';      // one device copy for the composer, what
 const me = () => useSession.getState().activeId;
 let stopped = 0;      // a discard after the last change: a pending copy must not write the posted draft back (editor engine LOW 2)
 export const clearLocal = (kind: string) => { stopped = Date.now(); return AsyncStorage.removeItem(LOCAL_KEY(kind, me())).catch(() => {}); };
-onForgetAccount(id => { AsyncStorage.removeItem(LOCAL_KEY(COMPOSE, id)).catch(() => {}); });      // the account is gone from this phone: so is its copy
+onForgetAccount(id => { AsyncStorage.removeItem(LOCAL_KEY(COMPOSE, id)).catch(() => {}); for (const f of FORMS) AsyncStorage.removeItem(FORM_KEY(f, id)).catch(() => {}); });      // the account is gone from this phone: so are its copies
 
 /** Keep the composer on the device while it is worth saving; nothing while the switch is off. */
 export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['media'], worthSaving: boolean, draftId?: string) {
@@ -95,4 +95,28 @@ export function stillHere(media: LocalDraft['media']): { kept: LocalDraft['media
   let FileCls: any = null; try { FileCls = require('expo-file-system').File; } catch { /* web: keep the addresses as they are */ }
   const kept = media.filter(m => { if (!FileCls) return true; try { return new FileCls(m.uri).exists === true; } catch { return false; } });
   return { kept, gone: media.length - kept.length };
+}
+
+/** UX gap 16 (features.formResume, OFF): a long form keeps what was typed on this phone and starts where the person stopped.
+ *  ready: the form has its own starting values (a server answer, if any) so the kept copy goes on top of them. worth: there is something to keep.
+ *  clear() once it is sent (or the person starts over). Switch OFF: nothing is read or written. */
+export function useFormResume<T>(form: (typeof FORMS)[number], value: T, ready: boolean, worth: boolean, apply: (v: T) => void) {
+  const on = useConfig(c => (c.cfg.features as any).formResume === true);
+  const [resumed, setResumed] = useState(false); const [loaded, setLoaded] = useState(false); const timer = useRef<any>(null); const stop = useRef(0); const asked = useRef(false); const done = useRef(false);
+  const applyNow = useRef(apply); applyNow.current = apply;
+  useEffect(() => {
+    if (!on || !ready || asked.current) return; asked.current = true; const who = me();
+    AsyncStorage.getItem(FORM_KEY(form, who)).then(v => { const d = v ? JSON.parse(v) : null; if (formWorth<T>(d, Date.now()) && me() === who) { applyNow.current(d.value); setResumed(true); } })
+      .catch(() => {}).finally(() => setLoaded(true));
+  }, [on, ready]);
+  const key = JSON.stringify(value);
+  useEffect(() => {
+    if (!on || !loaded || !worth || done.current) return;
+    clearTimeout(timer.current); const changed = Date.now(), who = me();
+    timer.current = setTimeout(() => { if (done.current || stop.current >= changed || me() !== who) return; AsyncStorage.setItem(FORM_KEY(form, who), JSON.stringify({ value, at: Date.now() })).catch(() => {}); }, 500);
+    return () => clearTimeout(timer.current);
+  }, [key, on, loaded, worth]);
+  /** Sent: nothing more is kept on this screen. startOver: the person keeps typing on an empty form, which is kept again. */
+  const clear = (startOver = false) => { done.current = !startOver; stop.current = Date.now(); clearTimeout(timer.current); setResumed(false); return AsyncStorage.removeItem(FORM_KEY(form, me())).catch(() => {}); };
+  return { on, resumed, clear };
 }
