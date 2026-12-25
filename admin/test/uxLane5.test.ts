@@ -47,6 +47,11 @@ test('UX 46: one setting\'s history and putting only it back', () => {
   const layer = { features: { polls: false, live: false }, limits: { k: 1 } };
   assert.deepEqual(withValue(layer, 'features.polls', true), { features: { polls: true, live: false }, limits: { k: 1 } });
   assert.deepEqual(withValue(layer, 'limits.k', undefined), { features: { polls: false, live: false } });      // an empty group goes
+  // a switch whose own name has a dot keeps its history, and Undo sets that name, never a group inside it
+  const dots = [{ version: 2, action: 'set', by: '@a', at: 2, before: { features: { 'adworks.simple': false } }, after: { features: { 'adworks.simple': true } } }, { version: 3, action: 'set', by: '@a', at: 3, before: { features: { 'adworks.simple': true } }, after: {} }];
+  assert.deepEqual(changedPaths(dots).includes('features.adworks.simple'), true); const d = historyOf(dots, 'features.adworks.simple');
+  assert.deepEqual(d.map(c => [c.version, c.was, c.now, c.keys]), [[3, true, undefined, ['features', 'adworks.simple']], [2, false, true, ['features', 'adworks.simple']]]);
+  assert.deepEqual(withValue({}, d[0].keys, d[0].was), { features: { 'adworks.simple': true } }); assert.deepEqual(withValue({ features: { 'adworks.simple': true } }, d[1].keys, d[1].was), { features: { 'adworks.simple': false } });
   assert.deepEqual(layer.limits, { k: 1 });      // the original is untouched
   assert.ok(!canUndo({ version: 1, at: 1, by: 'x', action: 'set', was: 'Hidden', now: 'Hidden' }));
 });

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { diff, plainPath, show } from '../settingsDiff';
-import { canUndo, changedPaths, historyOf, withValue, type LayerHist } from '../settingHistory';
+import { canUndo, changedPaths, historyOf, withValue, type LayerHist, type OneChange } from '../settingHistory';
 import { tagLike, was } from '../settingsTag';
 import { sure } from '../Ask';
 
@@ -47,11 +47,11 @@ export function SettingHistory({ layer, path }: { layer: string; path: string })
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (!h.data || !layers.data) return <p className="muted" role={h.error || layers.error ? 'alert' : 'status'}>{h.error ?? layers.error ?? 'Loading…'}</p>;
   const rows = historyOf(h.data, path);
-  const undo = async (v: number, value: unknown) => {
+  const undo = async ({ version: v, was: value, keys }: OneChange) => {
     if (!await sure(`Put "${plainPath(path)}" back to ${show(value)}, as it was before change ${v}? Only this setting changes. It is kept in the history and can be undone too.`)) return;
     const cur = layers.data!.layers[layer] ?? {}; const q = was(cur); setBusy(true); setMsg('');
     try {
-      await api(`/admin/config/${encodeURIComponent(layer)}${q}${q ? '&' : '?'}why=${encodeURIComponent(`Undo: ${path} back to before change ${v}`.slice(0, 300))}`, { method: 'PUT', body: tagLike(withValue(cur, path, value), cur) });
+      await api(`/admin/config/${encodeURIComponent(layer)}${q}${q ? '&' : '?'}why=${encodeURIComponent(`Undo: ${path} back to before change ${v}`.slice(0, 300))}`, { method: 'PUT', body: tagLike(withValue(cur, keys, value), cur) });
       setMsg('Saved successfully. It is back.'); dispatchEvent(new Event('vl-settings')); h.reload(); layers.reload();
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
@@ -60,7 +60,7 @@ export function SettingHistory({ layer, path }: { layer: string; path: string })
     <table><thead><tr><th>When (IST)</th><th>Who</th><th>Was</th><th>Became</th><th /></tr></thead><tbody>
       {rows.map((c, i) => <tr key={c.version}><td>{when(c.at)}<div className="small muted">change {c.version}{c.action && c.action !== 'set' ? ` · ${c.action}` : ''}</div></td><td>{c.by}</td>
         <td className="muted" style={{ overflowWrap: 'anywhere' }}>{show(c.was)}</td><td style={{ overflowWrap: 'anywhere' }}><b>{show(c.now)}</b>{i === 0 ? <div className="small muted">what it is now</div> : null}</td>
-        <td className="r">{canUndo(c) ? <button className="btn sm ghost" disabled={busy} onClick={() => void undo(c.version, c.was)} aria-label={`Undo change ${c.version}: put back ${show(c.was)}`}>Undo</button> : <small className="muted">hidden value</small>}</td></tr>)}
+        <td className="r">{canUndo(c) ? <button className="btn sm ghost" disabled={busy} onClick={() => void undo(c)} aria-label={`Undo change ${c.version}: put back ${show(c.was)}`}>Undo</button> : <small className="muted">hidden value</small>}</td></tr>)}
     </tbody></table>}</>;
 }
 

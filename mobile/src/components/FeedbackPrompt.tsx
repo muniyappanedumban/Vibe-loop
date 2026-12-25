@@ -45,8 +45,8 @@ export function SendFeedback({ route }: any) {
     finally { setBusy(false); }
   };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t(K + 'title', 'Send feedback')} sub={$t(K + 'sub', 'A person on our team reads every note')} />
-    {done ? <Card><Text style={T.h3}>{$t(K + 'thanks', 'Thank you')}</Text><Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'thanks_sub', 'We read it. To get an answer about a problem, contact support instead.')}</Text>
+    <Header title={$t(K + 'title', 'Send feedback')} sub={$t(K + 'sub', 'Tell us what to fix or keep')} />
+    {done ? <Card><Text style={T.h3}>{$t(K + 'thanks', 'Thank you')}</Text><Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'thanks_sub', 'Your note reached our team, without your name. For help with a problem, contact support instead.')}</Text>
       <Btn small kind="ghost" title={$t(K + 'another', 'Send another')} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { setDone(false); setScore(null); setNote(''); }} /></Card> : <>
       <Card>
         <Text style={T.h3} accessibilityRole="header">{$t(K + 'which', 'Which part?')}</Text>
