@@ -6,7 +6,8 @@ import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
 import { MADE_IN } from '../content/company';
-import { brandLine, pathHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { brandLine, pathHidden, sectionOff, siteLang, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { LangPicker } from './SiteExtras';
 import { useAssistantWords } from '../lib/assistant';
 import { useVisit } from '../lib/visit';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
@@ -174,7 +175,7 @@ function useFamily(): Fam | null {
 }
 
 function Footer({ look }: { look: SiteLook | null }) {
-  const fam = useFamily();
+  const fam = useFamily(); const { pathname } = useLocation();
   return (
     <footer className="site-footer">
       <div className="container">
@@ -196,6 +197,7 @@ function Footer({ look }: { look: SiteLook | null }) {
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} LoopVib.{brandLine(look, 'brand.maker') ? ` ${brandLine(look, 'brand.maker')}.` : ''}</span>
           <span>{MADE_IN}</span>
+          {pathname !== '/' ? <LangPicker look={look} /> : null}{/* landingLanguages (OFF): every page; the home page has its own */}
         </div>
       </div>
     </footer>
@@ -233,6 +235,7 @@ export function Layout() {
     if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
     if (pathname === '/' && look.description) { set('meta[name="description"]', look.description); set('meta[property="og:description"]', look.description); }
     if (look.hideFromSearch) set('meta[name="robots"]', 'noindex,follow');
+    if (siteLang(look) !== 'en') document.documentElement.lang = siteLang(look);      // landingLanguages: screen readers read the picked language
   }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
   useEffect(() => {

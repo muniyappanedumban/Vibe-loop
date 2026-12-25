@@ -38,6 +38,14 @@ COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle
              "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.rajiTitle", "home.rajiLead", "home.myDayTitle", "home.myDayLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
              "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle")
 BRAND_KEYS = ("brand.maker", "brand.tagline")      # owner 17 Dec: the line beside the logo and the tagline; also on the Ads Manager website. "-" = not shown
+# landingLanguages / webLanguages (OFF): languages a native speaker checked ("languages.reviewed" = "ta,hi") and their words "<code>:<key>". No machine translation.
+LANGS = ("hi", "ta", "te", "kn", "ml", "bn", "mr", "gu", "pa", "or")
+WEB_KEYS = tuple(f"web.nav.{k}" for k in ("overview", "campaigns", "create", "library", "audiences", "leads", "analytics", "billing", "team", "settings")) + ("web.signOut",)
+LANG_LIST = "languages.reviewed"
+def _base(k: str) -> str: return k.split(":", 1)[1] if ":" in k and k.split(":", 1)[0] in LANGS else k
+def _lang_off(db: Session, site: str) -> bool:
+    from .public_discover import on
+    return site in ("landing", "adsPortal") and not on(db, "landingLanguages" if site == "landing" else "webLanguages")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 def _plain(v: str, n: int) -> str:
     v = " ".join(str(v).split())
@@ -70,16 +78,17 @@ class Look(BaseModel):
     hideFromSearch: bool = False
     stores: Stores = Stores()      # landing only
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
-    texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS) + 2)      # B30: landing only; key → plain text (empty key = as built)
+    texts: dict[str, str] = Field(default_factory=dict, max_length=(len(COPY_KEYS) + len(BRAND_KEYS) + len(WEB_KEYS)) * (len(LANGS) + 1) + 1)      # B30: landing only; key → plain text (empty key = as built)
     features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     stepFeatures: list[str] = Field(default_factory=list, max_length=80)      # landing only: said as "being switched on step by step" also while its switch is on
     @field_validator("texts")
     @classmethod
     def check_texts(cls, v):
-        bad = [k for k in v if k not in COPY_KEYS + BRAND_KEYS]
+        bad = [k for k in v if k != LANG_LIST and _base(k) not in COPY_KEYS + BRAND_KEYS + WEB_KEYS or (_base(k) in WEB_KEYS and ":" not in k)]
         if bad: raise ValueError(f"Unknown text: {bad[0]}")
-        return {k: _plain(t, 80 if k in BRAND_KEYS else 600) for k, t in v.items() if str(t).strip()}
+        if (c := [x.strip() for x in str(v.get(LANG_LIST) or "").split(",") if x.strip()]) and any(x not in LANGS for x in c): raise ValueError("Languages are written as short codes, for example ta,hi")
+        return {k: _plain(t, 80 if _base(k) in BRAND_KEYS + WEB_KEYS else 600) for k, t in v.items() if str(t).strip()}
     @field_validator("features")
     @classmethod
     def check_features(cls, v):
@@ -100,6 +109,7 @@ def shown(db: Session, site: str) -> dict | None:
     """What visitors get; None while nothing was set. A banner whose time is over is gone."""
     v = cache.get_or_set(CACHE_KEY, 30, lambda: looks(db)).get(site, EMPTY)
     if (u := v["banner"]["until"]) and u <= time.time() * 1000: v = {**v, "banner": EMPTY["banner"]}
+    if any(k == LANG_LIST or ":" in k for k in v["texts"]) and _lang_off(db, site): v = {**v, "texts": {k: t for k, t in v["texts"].items() if k != LANG_LIST and ":" not in k}}      # other languages only while its switch is on
     return v if v != EMPTY else None
 
 class LookIn(Look): was: Look; reason: str = Field(min_length=5, max_length=300)
@@ -113,9 +123,14 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     if site not in SITES: raise HTTPException(404, "Unknown website")
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
     if (b.stores.play or b.stores.appStore) and site != "landing": raise HTTPException(422, "Only the landing website shows the store links")
-    if ((b.texts and not (site == "adsPortal" and set(b.texts) <= set(BRAND_KEYS))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if ((b.texts and not (site == "adsPortal" and all(k == LANG_LIST or _base(k) in BRAND_KEYS + WEB_KEYS for k in b.texts))) or b.features or b.hideFeatures or b.stepFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
+    if site == "landing" and any(_base(k) in WEB_KEYS for k in b.texts): raise HTTPException(422, "Those words belong to the Ads Manager website")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]
     audit(db, a.handle, "site.look", f"{site} ({b.reason}): " + "; ".join(f"{k}: {str(b.was.model_dump()[k])[:300]} → {str(new[k])[:300]}" for k in changed)); db.commit(); cache.delete(CACHE_KEY)
     return new
+
+from .config_resolver import BASE as _BASE      # noqa: E402
+from .feature_registry import META as _META      # noqa: E402
+_BASE["features"].setdefault("webLanguages", False); _META["webLanguages"] = ("website", "vibeloop8", "normal", [])      # UX 26 Dec: a language picker on the Ads Manager website, reviewed words only

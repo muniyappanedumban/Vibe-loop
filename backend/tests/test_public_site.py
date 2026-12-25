@@ -170,3 +170,21 @@ def test_glow_topics_and_more_like_this(client, riya, monkeypatch):
         u = db.get(M.User, p.author_id); u.social = {**(u.social or {}), "privacy": {**((u.social or {}).get("privacy") or {}), "searchEngines": True}}
     db.commit(); db.close()
     w = client.get(f"/_site/p/{ids[0]}").text; assert "More like this" in w and f"/p/{ids[1]}" in w and f"/p/{ids[2]}" not in w
+
+
+def test_open_in_app_switch(client, riya, monkeypatch):
+    """UX gap 36 (openInApp, OFF): the shared post and profile get one button through /open/..., never cached; Android goes to the app or Google Play."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    monkeypatch.setenv("SITE_URL", "https://vibeloop.example")
+    p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "open me in the app"}).json()
+    assert "/open/p/" not in client.get(f"/_site/p/{p['id']}").text and client.get(f"/_site/open/p/{p['id']}").status_code == 404      # OFF: as before
+    monkeypatch.setitem(BASE["features"], "openInApp", True); cache.clear()
+    assert f'href="https://vibeloop.example/open/p/{p["id"]}"' in client.get(f"/_site/p/{p['id']}").text
+    assert 'href="https://vibeloop.example/open/u/riya.makes"' in client.get("/_site/@riya.makes").text
+    r = client.get(f"/_site/open/p/{p['id']}", headers={"user-agent": "Mozilla/5.0 (Linux; Android 14)"}, follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"].startswith(f"intent://p/{p['id']}#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url=")
+    assert "https%3A%2F%2Fvibeloop.example%2Fp%2F" in r.headers["location"] and r.headers["cache-control"] == "no-store"      # no store link set: back to the page
+    h = client.get("/_site/open/u/riya.makes", headers={"user-agent": "Mozilla/5.0 (iPhone)"})
+    assert h.status_code == 200 and 'href="loopvib://@riya.makes"' in h.text and h.headers["cache-control"] == "no-store"
+    assert client.get("/_site/open/x/abc").status_code == 404 and client.get("/_site/open/p/a%20b").status_code == 404

@@ -273,6 +273,14 @@ def in_web_app(db: Session, screen: str, rid: str, words: str) -> str:
     return f'<p><a class="cta" href="{E(p["url"])}?s={screen}&amp;id={E(rid)}" rel="nofollow">{words}</a></p>'
 
 
+def open_in_app(db: Session, c: dict, to: str) -> str:
+    """openInApp (OFF, UX gap 36): on a shared post or profile, a button that opens the LoopVib app. It goes through /open/..., which is never
+    cached, so this page stays the same for every phone: Android opens the app or, without it, Google Play (or this page); others get the app link."""
+    from .public_discover import on
+    if not on(db, "openInApp"): return ""
+    return f'<p><a class="cta" href="{E(c["base"])}/open/{E(to)}" rel="nofollow">Open in the LoopVib app</a></p>'
+
+
 def _avatar(c: dict, u: M.User) -> str:
     if u.avatar_social: return f'<img class="av" src="{E(u.avatar_social)}" alt="{E(u.name)}" width="72" height="72" loading="lazy">'
     return f'<div class="av" style="background:hsl({int(u.hue or 260)},60%,45%)" aria-hidden="true">{E((u.name or "?")[:1].upper())}</div>'
@@ -489,7 +497,7 @@ def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), d
                           "interactionStatistic": {"@type": "InteractionCounter", "interactionType": "https://schema.org/FollowAction", "userInteractionCount": followers},
                           **({"image": u.avatar_social} if u.avatar_social else {})}}]
     body = f"""<section class="card" style="display:flex;gap:16px;align-items:center">{_avatar(c, u)}<div><h1 style="margin:0">{E(u.name)}{' ✓' if u.verified else ''}</h1>
-<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
+<p class="muted" style="margin:0">{E(u.handle)} · {followers:,} followers</p><p>{E((u.bio or '')[:300])}</p></div></section>{open_in_app(db, c, 'u/' + h)}{in_web_app(db, 'CreatorProfile', u.id, 'Follow or subscribe')}<h2>Drops</h2><div class="grid">{grid or '<p>No public Drops yet.</p>'}</div>"""
     return page(req, f"{u.name} ({u.handle}) · LoopVib", (u.bio or f"{u.name} on LoopVib")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=u.avatar_social)
 
 
@@ -533,6 +541,22 @@ def invite(token: str, req: Request):
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
     return r
 
+@router.get("/open/{kind}/{ref}", response_class=HTMLResponse)
+def open_app(kind: str, ref: str, req: Request, db: Session = Depends(get_db)):
+    """openInApp (OFF): Android opens the app by its intent link; a phone without the app goes on to Google Play, or back to the page when no store
+    link is set. Other phones get one page with the app link, the store buttons and the way back. Says nothing more about the post or person."""
+    from .public_discover import on
+    if kind not in ("p", "u") or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ref) or not on(db, "openInApp"): return not_found(req)
+    c = cfg(req); there = f'{c["base"]}/{"p/" if kind == "p" else "@"}{ref}'; inside = f'{"p/" if kind == "p" else "@"}{ref}'
+    if "Android" in req.headers.get("user-agent", ""):
+        from fastapi.responses import RedirectResponse
+        back = quote(c["play"] or there, safe="")
+        return RedirectResponse(f"intent://{inside}#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url={back};end", status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+    get = f'<p>{store_buttons(c)}</p>' if c["play"] or c["ios"] else ""
+    r = page(req, "Open in LoopVib", "Open this in the LoopVib app.", f'<h1>Open in LoopVib</h1><p><a class="cta" href="{E("loopvib://" + inside)}">Open in the app</a></p>{get}<p><a href="{E(there)}">Keep reading on the web</a></p>', path="/open", index=False)
+    r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
+    return r
+
 @router.get("/p/{pid}", response_class=HTMLResponse)
 def post(pid: str, req: Request, db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
@@ -561,7 +585,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{open_in_app(db, c, 'p/' + p.id)}{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}{like_this(db, c, p)}"""
     if p.media_kind == "video" and p.media_url:      # SEO (vl9 21 Dec): search engines read a video as a video
         ld.append({"@context": "https://schema.org", "@type": "VideoObject", "name": (p.text or f"A video by {u.name}")[:110], "description": (p.text or f"A video by {u.name} on LoopVib")[:300],
                    "uploadDate": when.isoformat(), "thumbnailUrl": poster or f"{c['base']}/og-image.png", "url": f"{c['base']}/p/{p.id}", "author": ld[0]["author"]})
@@ -573,7 +597,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
         play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
         counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
-        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
+        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{open_in_app(db, c, "p/" + p.id)}{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
         out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
                         image=p.media_url if p.media_url and p.media_kind != "video" else poster, video=p.media_url if p.media_kind == "video" else None, raji=raji)
         SP.want_poster(db, p)
@@ -771,3 +795,7 @@ def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 from . import public_discover  # noqa: E402,F401  Watch, Trending, Categories, Communities, embeds: adds its pages to `router`
 from . import public_player  # noqa: E402,F401  the full video player: adds player.js and the captions file
+
+from .config_resolver import BASE as _BASE_UX  # noqa: E402
+from .feature_registry import META as _META_UX  # noqa: E402
+_BASE_UX["features"].setdefault("openInApp", False); _META_UX["openInApp"] = ("website", "vibeloop8", "normal", [])   # UX gap 36: "Open in the LoopVib app" on shared posts and profiles, Google Play or the page when the app isn't there, OFF

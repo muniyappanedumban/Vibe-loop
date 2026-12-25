@@ -70,3 +70,7 @@ def put_notices(b: list[Notice], a: M.User = Depends(OPS), db: Session = Depends
     now = M.now_ms(); v = [{**n.model_dump(), "at": now} for n in b[:20]]
     db.merge(M.KV(ns="status", key="notices", value=v)); audit(db, a.id, "status.notices", f"{len(v)} notices"); db.commit()
     _cache.update(at=0.0, v=None); return v
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("statusPage", False); _META["statusPage"] = ("website", "vibeloop8", "normal", [])   # UX gap 37: the Ads Manager website's #/status and the parts on the website's /status, from GET /status/public (always open), OFF

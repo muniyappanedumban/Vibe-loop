@@ -51,18 +51,30 @@ export function Press() {
   </Page>;
 }
 
+/** statusPage (OFF, UX gap 37): the parts and staff notices of GET /status/public, the same page the apps open when the service is busy. */
+type Pub = { overall: string; parts: Record<string, string>; notices: { title: string; body?: string; until?: number | null }[]; checkedAt: number };
+const OVERALL: Record<string, string> = { operational: 'Everything is working.', degraded: 'Some parts are slow.', outage: 'Some parts are not working.', maintenance: 'LoopVib is being looked after. Back soon.' };
+const LEVEL: Record<string, string> = { operational: 'Working', info: 'Working', degraded: 'Slow', outage: 'Not working' };
+const PART: Record<string, string> = { api: 'Service', database: 'Saving and reading', realtime: 'Live updates', media: 'Photos and videos', payments: 'Payments', notifications: 'Notifications', calls: 'Calls' };
 export function Status() {
-  const look = useSiteLook(); const [s, setS] = useState<'checking' | 'up' | 'down'>('checking');
+  const look = useSiteLook(); const [s, setS] = useState<'checking' | 'up' | 'down'>('checking'); const [pub, setPub] = useState<Pub | null>(null); const [n, setN] = useState(0);
+  const parts = on(look, 'statusPage');
   useEffect(() => {
     if (!on(look, 'landingStatus')) return;
-    const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
-    fetch(`${config.apiBaseUrl}/health/ready`, { signal: c.signal }).then(r => setS(r.ok ? 'up' : 'down')).catch(() => setS('down')).finally(() => clearTimeout(t));
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000); setS('checking'); setPub(null);
+    const ask = parts ? fetch(`${config.apiBaseUrl}/status/public`, { signal: c.signal, credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then((j: Pub | null) => { if (j && j.overall in OVERALL) { setPub(j); return j.overall !== 'outage'; } return false; })
+      : fetch(`${config.apiBaseUrl}/health/ready`, { signal: c.signal }).then(r => r.ok);
+    ask.then(ok => setS(ok ? 'up' : 'down')).catch(() => setS('down')).finally(() => clearTimeout(t));
     return () => { c.abort(); clearTimeout(t); };
-  }, [look]);
+  }, [look, parts, n]);
   if (!on(look, 'landingStatus')) return <NotFound />;
+  const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return <Page label="Status" title="Is LoopVib working?" lead="This page asks the LoopVib service right now, from your browser.">
-    <p role="status" style={{ fontSize: 22, fontWeight: 700 }}>{s === 'checking' ? 'Checking…' : s === 'up' ? 'LoopVib is working.' : 'LoopVib could not be reached from here.'}</p>
-    {s === 'down' ? <p>It may be your connection. If it stays like this, please <a href="/contact?topic=support">tell us</a>.</p> : null}
+    <p role="status" style={{ fontSize: 22, fontWeight: 700 }}>{s === 'checking' ? 'Checking…' : pub ? OVERALL[pub.overall] : s === 'up' ? 'LoopVib is working.' : 'LoopVib could not be reached from here.'}</p>
+    {pub ? <>{pub.notices.filter(x => x && typeof x.title === 'string').map((x, i) => <div key={i} role="note"><p><b>{x.title}</b>{x.body ? <><br />{x.body}</> : null}{x.until ? <><br /><small>Until {when(x.until)}</small></> : null}</p></div>)}
+      <ul>{Object.entries(pub.parts).filter(([k, v]) => k in PART && v in LEVEL).map(([k, v]) => <li key={k}>{PART[k]}: {LEVEL[v]}</li>)}</ul>
+      <p><small>Checked {when(pub.checkedAt)}.</small> <button type="button" onClick={() => setN(x => x + 1)}>Check again</button></p></> : null}
+    {s === 'down' && !pub ? <p>It may be your connection. If it stays like this, please <a href="/contact?topic=support">tell us</a>.</p> : null}
   </Page>;
 }
 

@@ -56,6 +56,9 @@ NOBODY = {"affiliatePayout", "payDailyChecks", "payStrictApprovals", "payConfigG
           "mapCrowds",      # asked with no person (public website / landing)
           "landingStories",      # asked with no person (public website / landing)
           "landingLanguages",      # asked with no person (public website / landing)
+          "statusPage",      # asked with no person (public website / landing)
+          "openInApp",      # asked with no person (public website / landing): the shared-link pages
+          "webLanguages",      # asked with no person: the Ads Manager website words in /web-properties
           "landingCounter",      # asked with no person (public website / landing)
           "deadLinks",      # asked with no person (public website / landing)
           "linkStats",      # asked with no person (public website / landing)

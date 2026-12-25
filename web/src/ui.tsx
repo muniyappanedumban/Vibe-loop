@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { latestOnly, once } from './loadGuard';
 import { ApiError } from './api';
+import { looksDown, remembered } from './statusModel';
 /** Owner GO 15 Dec (features.notifyLook, OFF): the LoopVib logo on alerts. App.tsx sets it from /app-config. */
 let alertLogo = false;
 export const setAlertLogo = (on: boolean) => { alertLogo = on; };
@@ -33,7 +34,8 @@ export function Loading({ label = 'Loading…', rows = 0 }: { label?: string; ro
 export function ErrorBox({ error, retry }: { error: ApiError | Error; retry?: () => void }) {
   const status = (error as ApiError).status;
   const text = status === 403 ? `You don’t have access to this. ${error.message}` : error.message;
-  return <div className="state state--err" role="alert"><p><AlertLogo />{text}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}</div>;
+  const down = looksDown(status) && remembered(localStorage);      // statusPage (OFF): a busy or resting service says where to look
+  return <div className="state state--err" role="alert"><p><AlertLogo />{text}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}{down && <p><a href="#/status">See how LoopVib is doing</a></p>}</div>;
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="state state--empty"><h3>{title}</h3>{children}</div>;

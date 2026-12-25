@@ -68,3 +68,24 @@ def test_store_links_only_official_and_only_on_landing(client, admin):
     assert put(client, admin, "pages", stores=ok).status_code == 422
     r = put(client, admin, "landing", stores=ok); assert r.status_code == 200, r.text
     assert client.get("/admin/site-look", headers=admin).json()["landing"]["stores"] == ok
+
+
+def test_reviewed_language_words(client, admin, monkeypatch):
+    """UX gap 35 (landingLanguages / webLanguages, OFF): staff type a native speaker's words; the websites get them only while the switch is on."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    cur = client.get("/admin/site-look", headers=admin).json()
+    land = {"texts": {"languages.reviewed": "ta", "ta:home.heroTitle": "ஒரு ஆப், இரண்டு பக்கம்", "home.heroTitle": "Two sides"}}
+    r = put(client, admin, "landing", was=cur["landing"], **land); assert r.status_code == 200, r.text
+    for bad in ({"languages.reviewed": "ta,xx"}, {"fr:home.heroTitle": "x"}, {"ta:home.nope": "x"}, {"ta:web.signOut": "x"}):
+        assert put(client, admin, "landing", was=r.json(), texts=bad).status_code == 422, bad      # only listed codes and keys; web words belong to the Ads Manager
+    ads = put(client, admin, "adsPortal", was=cur["adsPortal"], texts={"languages.reviewed": "hi", "hi:web.nav.campaigns": "कैंपेन", "hi:brand.maker": "DENDO का"}); assert ads.status_code == 200, ads.text
+    assert put(client, admin, "adsPortal", was=ads.json(), texts={"web.signOut": "Leave"}).status_code == 422      # English stays as built
+    assert put(client, admin, "adsPortal", was=ads.json(), texts={"hi:home.heroTitle": "x"}).status_code == 422      # landing words stay on the landing
+    from app.site_look import shown
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        cache.clear(); assert shown(db, "landing")["texts"] == {"home.heroTitle": "Two sides"} and shown(db, "adsPortal") is None      # OFF: English only, as today
+        monkeypatch.setitem(BASE["features"], "landingLanguages", True); monkeypatch.setitem(BASE["features"], "webLanguages", True); cache.clear()
+        assert shown(db, "landing")["texts"]["ta:home.heroTitle"] == "ஒரு ஆப், இரண்டு பக்கம்" and shown(db, "adsPortal")["texts"]["hi:web.nav.campaigns"] == "कैंपेन"
+    cache.clear(); assert put(client, admin, "landing", was=r.json()).status_code == 200 and put(client, admin, "adsPortal", was=ads.json()).status_code == 200
