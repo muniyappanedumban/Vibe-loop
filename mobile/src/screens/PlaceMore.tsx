@@ -11,9 +11,10 @@ import { FieldRow } from '../components/FieldRow';
 import { call } from '../lib/api';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 import { t as $t, useSwitch } from '../lib/config';
+import { inr } from '../lib/locale';
 
 const K = 'app.places.more.'; const e = encodeURIComponent; const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
-const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const rs = (p: number) => inr(p);
 const get = <X,>(url: string, set: (x: X | null) => void) => call<X>('GET', url).then(set, () => set(null));
 
 export function PlaceMore({ pid }: { pid: string }) {

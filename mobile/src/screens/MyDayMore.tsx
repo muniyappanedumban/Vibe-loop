@@ -22,12 +22,13 @@ import { dateLabel, MAX_TIMES, parseDate, parseTime, timeLabel, timesUsed, VIBES
 import { sleptMinutes, type OwnDate, type Sleep } from '../lib/myDayRest';
 import { clock, sorted, type Plan } from '../lib/myDayRaji';
 import { briefLines, curve, energyPlan, growth, habitPart, inARow, inJar, jarPct, MAX_ROUTINES, MAX_STEPS, minutesOf, PEAKS, rupees, sortHead, yearDays, type Habit, type Jar, type Job, type Peak, type Routine, type Thought } from '../lib/myDayMore';
+import { num } from '../lib/locale';
 
 /** Words RAJI filled in for the person (backend raji_parts.py). Nothing is saved until they tap Save here. */
 const useSaid = (): { amount?: number; jar?: string; min?: number; text?: string } => (useRoute<any>().params ?? {}) as any;
 const sameJar = (a: string, b?: string) => !b || a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
 const K = 'app.screens.MyDayMore.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const; const line = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const; const left = { alignSelf: 'flex-start', marginTop: S.sm } as const;
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; const inr = (n: number) => `₹${num(n, 3)}`;
 /** One day, or many. */
 const many = (n: number, one: string, more: string) => n === 1 ? one : more.replace('{n}', String(n));
 const mins = (n: number) => many(n, $t(K + 'one_min', 'One minute'), $t(K + 'mins', '{n} minutes'));

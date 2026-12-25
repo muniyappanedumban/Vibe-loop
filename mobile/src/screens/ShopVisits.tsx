@@ -8,10 +8,11 @@ import { call } from '../lib/api';
 import { useNewest } from '../lib/newest';
 import { t as $t, useSwitch } from '../lib/config';
 import { savePng } from '../lib/savePng';
+import { date } from '../lib/locale';
 
 const V = 'app.screens.ShopVisits.', W = 'app.screens.WinBack.';
 const failed = (e: any) => e?.message ?? $t(V + 'failed', 'Not done. Try again.');
-const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
+const day = (ms: number) => date(new Date(ms), { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
 /** Loads `path` while `on`; `act` runs one request at a time and shows what went wrong. */
 function useThing<D>(on: boolean, path: string) {
   const { toast, show } = useToast(); const [d, setD] = useState<D | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const ask = useNewest();

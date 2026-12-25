@@ -10,8 +10,9 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, TravelNote, far, isOpen } from '../lib/travel';
 import { ICON, Item, TINT, word } from './Travel';
 import { MapCredit } from '../components/MapCredit';
+import { dateTime } from '../lib/locale';
 
-const until = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const until = (t: number) => dateTime(new Date(t), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export const Notes = ({ notes }: { notes: TravelNote[] }) => <>{notes.map(n => <Card key={n.id} style={{ marginBottom: 10, ...(n.sort === 'alert' ? { borderLeftWidth: 4, borderLeftColor: C.danger } : null) }}>
   <Row icon={n.sort === 'alert' ? 'shield' : 'globe'} title={n.title} sub={n.sort === 'alert' && n.until ? `Until ${until(n.until)}` : undefined} onPress={() => openLinkSafely(n.url)} />{n.text ? <Text style={T.small}>{n.text}</Text> : null}</Card>)}</>;
 
