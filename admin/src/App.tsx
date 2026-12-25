@@ -2,11 +2,12 @@ import { noted } from './noted';
 import CountedViewsCard from './pages/CountedViewsCard';
 import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
-import { ReviewSave } from './pages/ReviewSave';
+import { Changes, ReviewSave } from './pages/ReviewSave';
 import { ReportFiles } from './pages/ReportFiles';      // vl5: the open page's reports as CSV, Excel or PDF, OFF
+import { riskyChanges } from './settingsDiff';
 import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { activeCount, addSaved, readSaved, writeSaved, type Saved as SavedF } from './savedFilters';
-import { AskWindow, ask, sure, tell } from './Ask';
+import { AskWindow, ask, sure, tell, typed } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
 import { MADE_BY } from './madeBy';
@@ -36,6 +37,7 @@ import { Bills, PersonBilling } from './pages/PersonBilling';
 import { ModuleStats } from './pages/ModuleStats';
 import { BrandFigures } from './pages/BrandFigures';
 import { StepUpSheet } from './StepUp';
+import { Dialog } from './Dialog';
 import { Campaigns } from './pages/Campaigns';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { ButtonSwitches } from './pages/ButtonSwitches';
@@ -1744,11 +1746,17 @@ function useLayerEditor() {
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
-  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
-    undefined, () => { setErr(null); toast('Saved successfully.'); lr.reload(); });
+  const [why, setWhy] = useState(''); useEffect(() => setWhy(''), [savedStr, layer]);
+  const risk = useMemo(() => dirty ? riskyChanges(JSON.parse(savedStr), draft, k => reg.data?.find(r => r.key === k)?.sensitivity) : { risky: [], high: [] }, [dirty, savedStr, draft, reg.data]);      // UX 45
+  const save = async () => {
+    if (risk.high.length && !await typed(`Save ${risk.high.length} high-impact ${risk.high.length === 1 ? 'switch' : 'switches'} for ${layerName(layer)}: ${risk.high.map(keyInWords).join(', ')}.`, 'SAVE')) return;
+    const q = was(lr.data?.layers[layer]), w = risk.risky.length && why.trim() ? `${q ? '&' : '?'}why=${encodeURIComponent(why.trim())}` : '';
+    return run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}${q}${w}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
+      undefined, () => { setErr(null); setWhy(''); toast('Saved successfully.'); lr.reload(); });
+  };
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, () => { toast('Deleted. These people have the normal settings again.'); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, saved: JSON.parse(savedStr) as Record<string, unknown>, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, why, setWhy, risk, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, saved: JSON.parse(savedStr) as Record<string, unknown>, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
@@ -1769,11 +1777,14 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     </div>
     <div className="row mt small muted">Saved for:{Object.keys(e.lr.data!.layers).sort().map(k => <button key={k} className={'chip lchip' + (k === e.layer ? ' on' : '')} onClick={() => go(k)}>{layerName(k)}</button>)}</div>
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
+    {e.dirty ? <Changes was={e.saved} now={e.draft} /> : null}
+    {e.risk.risky.length ? <label className="small whyline">Why? This change touches money, keys, rights or safety, so a reason is kept in the history (5 characters or more).
+      <input aria-label="Why this change" maxLength={300} value={e.why} onChange={ev => e.setWhy(ev.target.value)} /></label> : null}
     <div className={'savebar' + (e.dirty ? ' dirty' : '')}>
       <span>{e.dirty ? `Unsaved changes for ${layerName(e.layer)}.` : 'Saving applies at once and is written to Change history.'}</span>
       <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete this group's settings</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
-        <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save</button></div>
+        <button className="btn sm prism" disabled={!e.dirty || e.busy || (e.risk.risky.length > 0 && e.why.trim().length < 5) || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save</button></div>
     </div>
   </Card>;
 }
@@ -1961,6 +1972,7 @@ function LanguagesPage() {
         <Card title="Available languages" extra={<div className="row"><LivePill />{ldDirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
           <Chips mono items={ld.available} set={a => setLd({ ...ld, available: a.map(x => x.toLowerCase()) })} ph="Add code (e.g. gu)…" />
           <Field label="Default language" hint="Used when the user and device give none"><select aria-label="Default language" value={ld.default} onChange={ev => setLd({ ...ld, default: ev.target.value })}>{ld.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select></Field>
+          {ldDirty ? <Changes was={lg.data} now={ld} /> : null}
           <div className={'savebar' + (ldDirty ? ' dirty' : '')}><span>{ldDirty ? 'Unsaved.' : 'The default must be in the list (server-checked).'}</span>
             <div className="row"><button className="btn sm ghost" disabled={!ldDirty || busy} onClick={() => setLd(clone(lg.data!))}>Discard</button>
               <button className="btn sm prism" disabled={!ldDirty || busy} onClick={() => run(() => api('/admin/languages', { method: 'PUT', body: ld }), 'Saved successfully.', lg.reload)}>Save languages</button></div></div>
@@ -1976,6 +1988,7 @@ function LanguagesPage() {
         </tbody></table>
         <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim(); if (k) setSd(s => ({ ...s, [k]: s[k] ?? '…' })); setNk(''); }}><input className="mono" placeholder="section.NewKey" value={nk} onChange={ev => setNk(ev.target.value)} /><button className="btn sm ghost" disabled={!nk.trim()}>Add key</button></form>
         {err && <div className="errbox" role="alert">Server rejected the save: {err}</div>}
+        {sDirty ? <Changes was={JSON.parse(savedStr)} now={sd} /> : null}
         <div className={'savebar' + (sDirty ? ' dirty' : '')}><span>{sDirty ? `Unsaved strings for ${code}.` : 'Saving applies at once and is written to Change history.'}</span>
           <div className="row"><button className="btn sm ghost" disabled={!sDirty || busy} onClick={() => setSd(JSON.parse(savedStr))}>Discard</button>
             <button className="btn sm prism" disabled={!sDirty || busy} onClick={() => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent('lang:' + code)}`, { method: 'PUT', body: { ...layer, languages: { ...(layer.languages ?? {}), strings: sd } } }).catch(e => { setErr((e as Error).message); throw e; }),
@@ -2695,9 +2708,8 @@ function MemberAccount({ m, row, changed }: { m: Member; row?: ApiUser; changed:
 }
 function MemberDrawer({ id, close, row, changed }: { id: string; close: () => void; row?: ApiUser; changed?: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
   const m = r.data;
-  return <div className="drawer-wrap" onClick={close}><aside className="drawer" role="dialog" aria-label="Member details" onClick={e => e.stopPropagation()}>
+  return <Dialog backClassName="drawer-wrap" className="drawer" label="Member details" onClose={close}>
     <header className="drawer-h"><b>Member</b><button className="iconbtn sm" aria-label="Close" onClick={close}><Icon name="x" size={14} /></button></header>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !m ? <p className="loading">Loading…</p> : <>
       <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
@@ -2723,7 +2735,7 @@ function MemberDrawer({ id, close, row, changed }: { id: string; close: () => vo
       <MemberSafety id={m.id} />
       <MemberBilling key={m.id} id={m.id} />
     </>}
-  </aside></div>;
+  </Dialog>;
 }
 
 /* ===================== Live & reach ===================== */
@@ -3623,8 +3635,8 @@ function ItemsEditor({ kind, items, set }: { kind: string; items: PageItem[]; se
       <div className="itemf">{fields.map(([k, ph]) => k === 'a' ? <textarea key={k} rows={2} aria-label={ph} placeholder={ph} value={x[k] ?? ''} onChange={e => upd(i, k, e.target.value)} />
         : (k === 'platform' || k === 'type') ? <select key={k} aria-label={k} value={x[k]} onChange={e => upd(i, k, e.target.value)}>{ph.split(' | ').map(o => <option key={o}>{o}</option>)}</select>
         : <input key={k} aria-label={ph} placeholder={ph} className={k === 'url' ? 'mono' : ''} value={x[k] ?? ''} onChange={e => upd(i, k, e.target.value)} />)}</div>
-      <div className="itemctl"><button className="btn sm ghost" title="Move up" disabled={!i} onClick={() => move(i, -1)}><Icon name="up" size={12} /></button><button className="btn sm ghost" title="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={12} /></button>
-        <button className="btn sm danger" title="Remove" onClick={() => set(items.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></div>
+      <div className="itemctl"><button className="btn sm ghost" title="Move up" aria-label="Move up" disabled={!i} onClick={() => move(i, -1)}><Icon name="up" size={12} /></button><button className="btn sm ghost" title="Move down" aria-label="Move down" disabled={i === items.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={12} /></button>
+        <button className="btn sm danger" title="Remove" aria-label="Remove" onClick={() => set(items.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></div>
     </div>)}
     <button className="btn sm ghost" onClick={() => set([...items, { ...ITEM_BLANK[kind] }])}><Icon name="t-plus" size={14} />Add {kind === 'faq' ? 'question' : kind === 'links' ? 'link' : 'contact'}</button>
   </div>;

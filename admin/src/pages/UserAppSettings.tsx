@@ -7,7 +7,7 @@ import { KIT } from '../App';
 import { nameSwitches, plainChoice, plainHelp, plainLabel } from '../plainWords';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
-import { featureKeys, featureOn, offNeeds, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
+import { featureKeys, featureOn, offNeeds, onNeedsMe, toggleNote, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
 import { keyWords, switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
 
@@ -136,6 +136,10 @@ export function AllSwitchesPage() {
     const clear = () => e.upd(d => { for (const r of seen) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
     const off = rows.filter(r => !isOn(r)).length;
     const needs = (k: string) => offNeeds(k, reg.data ?? [], x => featureOn(e.eff.features?.[x], x, reg.data));      // turned on together with it
+    const nameOf = (k: string) => switchWords(k, about[k], FEATURE_DESC[k]).name;
+    /** UX 44: said the moment a switch is pressed: what is turned on with it, or what stops working without it. */
+    const flipNote = (r: Row, to: boolean) => { if (r.sec !== 'features') return; const n = toggleNote(words(r).name, to, to ? needs(r.k).map(nameOf) : [], to ? [] : onNeedsMe(r.k, reg.data ?? [], x => featureOn(e.eff.features?.[x], x, reg.data)).map(nameOf));
+      if (n) dispatchEvent(new CustomEvent('vl-said', { detail: n })); };
     if (view === 'matrix') {   // R135 §10: every switch against every scope, read-only; edit in the list view with the layer picked
       const layers = (e.lr.data?.layers ?? {}) as Record<string, Record<string, unknown>>; const cols = scopes(layers);
       const fk = rows.filter(r => r.sec === 'features').map(r => r.k), sk = rows.filter(r => r.sec === 'screens').map(r => r.k);
@@ -173,7 +177,7 @@ export function AllSwitchesPage() {
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
             {set ? <button className="iconbtn sm" aria-label={`Put ${words(r).name} back to normal`} title="Put back to normal" onClick={() => e.upd(d => { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; })}><Icon name="x" size={13} /></button> : null}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
-            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on, ...(on || r.sec !== 'features' ? {} : Object.fromEntries(needs(r.k).map(k => [k, true]))) }; })} /></div>; })}
+            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => { flipNote(r, !on); e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on, ...(on || r.sec !== 'features' ? {} : Object.fromEntries(needs(r.k).map(k => [k, true]))) }; }); }} /></div>; })}
         {moreBtn(rows.length)}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}
       </Card>

@@ -40,3 +40,16 @@ export function offNeeds(key: string, reg: { key: string; dependsOn?: string[] }
   while (todo.length) { const k = todo.shift()!; if (k === key || out.includes(k) || isOn(k) || k === 'sealed' || k === 'sealedOnly') continue; out.push(k); todo.push(...(reg.find(r => r.key === k)?.dependsOn ?? [])); }
   return out;
 }
+
+/** UX 44: switches that are ON now and need this one, also through others. They stop working while it is off. */
+export function onNeedsMe(key: string, reg: { key: string; dependsOn?: string[] }[], isOn: (k: string) => boolean): string[] {
+  const out: string[] = []; const todo = [key];
+  while (todo.length) { const k = todo.shift()!; for (const r of reg) if (r.key !== key && !out.includes(r.key) && r.dependsOn?.includes(k) && isOn(r.key)) { out.push(r.key); todo.push(r.key); } }
+  return out;
+}
+/** UX 44: the line shown the moment a switch is pressed, naming what else is affected. '' when nothing else is. */
+export function toggleNote(name: string, on: boolean, needs: string[], children: string[]): string {
+  if (on && needs.length) return `${name}: also turned on, because it needs ${needs.join(', ')}.`;
+  if (!on && children.length) return `Careful: ${children.join(', ')} ${children.length === 1 ? 'needs' : 'need'} ${name} and ${children.length === 1 ? 'stops' : 'stop'} working while it is off.`;
+  return '';
+}

@@ -6,11 +6,12 @@
    - whether a person may switch it for themselves (off unless allowed here),
    - the history of every change (who, when, why, before, after), any of which can be put back.
    Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
-import { careful, noted } from '../noted';
+import { careful, highImpact, noted } from '../noted';
+import { onNeedsMe } from '../switchState';
 import { sure } from '../Ask';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
-import { ask } from '../Ask';
+import { ask, typed } from '../Ask';
 import { NewPartsCard } from './NewParts';
 import { LaunchSign, useLaunchSigns } from './LaunchSign';
 import { RolloutCard, type Rollout } from './RolloutCard';
@@ -70,7 +71,8 @@ export function SwitchDesk() {
   const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
-    const w = words(k);
+    const w = words(k); const sens = (reg ?? []).find(r => r.key === k)?.sensitivity;
+    if (highImpact(sens) && !await typed(`${on ? 'Turn ON' : 'Turn OFF'}: ${w.name}. This touches money, rights or what protects people.`, on ? 'ON' : 'OFF')) { setNote(`Not changed: ${w.name}. The word was not typed.`); return; }      // UX 45
     if (on && !k.startsWith('addons.') && !(k in ON_NOTE)) {      // owner 24 Dec: turning on asks nothing and brings what it needs with it
       setFlip(k); setNote(null);
       try { const r = await api<{ on: boolean; also: { name: string }[]; note: string | null }>(`/admin/turn-on/${encodeURIComponent(k)}`, { method: 'PUT' }); setNote(r.on ? `Saved successfully. ${w.name} is now ON.${r.also.length ? ` Also turned on, because it needs them: ${r.also.map(x => x.name).join(', ')}.` : ''}` : r.note); }
@@ -78,8 +80,10 @@ export function SwitchDesk() {
       finally { await loadAbout(); reloadSigns(); if (key === k) await load(k); setFlip(null); }
       return;
     }
-    const sens = (reg ?? []).find(r => r.key === k)?.sensitivity; const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
-    const why = await (asks ? ask : noted)(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
+    const asks = (!!sens && sens !== 'normal') || careful(`${k} ${w.name}`);
+    const kids = on ? [] : onNeedsMe(k, reg ?? [], x => about[x]?.switchOn === true).map(x => words(x).name);      // UX 44: what stops working with it
+    const why = await (asks ? ask : noted)(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}${kids.length ? `\nCareful: ${kids.join(', ')} ${kids.length === 1 ? 'needs' : 'need'} it and ${kids.length === 1 ? 'stops' : 'stop'} working while it is off.` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
+    if (!asks && kids.length && !await sure(`Turn OFF ${w.name}? ${kids.join(', ')} ${kids.length === 1 ? 'needs' : 'need'} it and ${kids.length === 1 ? 'stops' : 'stop'} working while it is off.`)) return;
     if (why === null) return; if (why.trim().length < 5) { setNote('Not changed: write a reason of 5 characters or more.'); return; }
     setFlip(k); setNote(null);
     try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setNote(`Saved successfully. ${w.name} is now ${on ? 'ON' : 'OFF'}.`); }

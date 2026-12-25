@@ -820,3 +820,8 @@ html[data-compact="1"] .grid { gap: 12px; }
 .upi-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; margin: 8px 0; }
 .burn-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px; } .burn-top b { display: block; font-size: 24px; margin-top: 4px; }
 @media (max-width: 760px) { .upi-set { grid-template-columns: 1fr; } }
+/* UX lane 5 (26 Dec): shared admin helpers */
+.changes { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--surface); }
+.changes summary { cursor: pointer; font-weight: 600; font-size: 13px; min-height: 28px; display: flex; align-items: center; }
+.changes table { margin-top: 6px; } .changes td { padding: 6px 8px; overflow-wrap: anywhere; font-size: 13px; }
+.whyline { display: block; margin-top: 10px; } .whyline input { display: block; width: 100%; max-width: 520px; margin-top: 4px; }
