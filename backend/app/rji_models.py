@@ -45,12 +45,19 @@ LICENCES = {"qwen2.5:1.5b-instruct": ("Apache-2.0", True, ""), "qwen2.5:7b": ("A
             "llama3.2:1b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown."), "llama3.2:3b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown.")}
 for _k, (_l, _b, _n) in LICENCES.items(): MODELS[_k].update(licence=_l, business=_b, licenceNote=_n)
 
+def canon(model: str) -> str:
+    """One name per model: Ollama's short name (qwen2.5:3b) is the -instruct model of the list (qwen2.5:3b-instruct), and "x" is "x:latest"."""
+    m = (model or "").strip(); m = m if ":" in m else m + ":latest"
+    for c in (m, m.removesuffix(":latest"), m + "-instruct", m.removesuffix(":latest") + "-instruct"):
+        if c in MODELS: return c
+    return m
+
 def may_use(model: str) -> bool:
-    """A model of the checked list whose licence allows business use."""
-    return MODELS.get(model, {}).get("business") is True
+    """A model of the checked list whose licence allows business use (under any of its names)."""
+    return MODELS.get(canon(model), {}).get("business") is True
 
 def must_allow(model: str) -> None:
-    if model not in MODELS: raise HTTPException(422, f"{model}: its licence has not been checked, so it cannot be used. Choose a model of the list.")
+    if canon(model) not in MODELS: raise HTTPException(422, f"{model}: its licence has not been checked, so it cannot be used. Choose a model of the list.")
     if not may_use(model): raise HTTPException(422, f"{model}: its licence does not allow business use.")
 
 def chosen(cfg: dict) -> set[str]:
@@ -146,7 +153,7 @@ def installed(cfg: dict) -> list[str] | None:
     except Exception: names = None
     _TAGS[url] = (time.monotonic() + (60 if names is not None else 10), names); return names
 
-def same(a: str, b: str) -> bool: return (a if ":" in a else a + ":latest") == (b if ":" in b else b + ":latest")
+def same(a: str, b: str) -> bool: return canon(a) == canon(b)
 
 def usable(cfg: dict, model: str) -> str:
     """The model asked for when the server has it; else an installed chat model the admin has not disabled (live 26 Dec: the setting named a model
@@ -154,15 +161,17 @@ def usable(cfg: dict, model: str) -> str:
     have = installed(cfg)
     if not have or any(same(h, model) for h in have): return model
     off = cfg.get("disabledModels") or []
-    alt = next((h for h in have if not any(w in h.lower() for w in NOT_CHAT) and not any(same(h, o) for o in off)), None)
-    if alt and _WARNED.get(model) != alt: _WARNED[model] = alt; log.error("ALARM RAJI model %s is not installed on the model server: using %s instead. Install it or choose an installed model in admin.", model, alt)
+    alt = next((h for h in have if may_use(h) and not any(w in h.lower() for w in NOT_CHAT) and not any(same(h, o) for o in off)), None)      # never a model whose licence forbids business use
+    if _WARNED.get(model) != (alt or "-"):
+        _WARNED[model] = alt or "-"
+        log.error("ALARM RAJI model %s is not installed on the model server: %s", model, f"using {alt} instead" if alt else f"no installed model may be used, so RAJI answers by rules. Install {model} on the model server")
     return alt or model
 _WARNED: dict = {}
 
 def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
     from .rji_gateway import run
     model = usable(cfg, model)
-    if MODELS.get(model, {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
+    if MODELS.get(canon(model), {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
     return run(cfg, model, system, messages, lambda: _call(cfg, model, system, messages))
 
 def _call(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
@@ -341,7 +350,7 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
             out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
             out["hasModel"] = any(same(m or "", cfg["serverModel"]) for m in out["models"])      # the full name: qwen2.5:3b is not qwen2.5:1.5b-instruct
             _TAGS.pop(cfg["serverUrl"], None); out["using"] = usable(cfg, cfg["serverModel"])
-            if not out["hasModel"]: out["warning"] = f'{cfg["serverModel"]} is not installed on the model server. RAJI uses {out["using"]} until you install it or choose another.' if out["using"] != cfg["serverModel"] else f'{cfg["serverModel"]} is not installed and no other chat model is: RAJI answers by rules only.'
+            if not out["hasModel"]: out["warning"] = f'{cfg["serverModel"]} is not installed on the model server. RAJI uses {out["using"]} until you install it or choose another.' if out["using"] != cfg["serverModel"] else f'{cfg["serverModel"]} is not installed and no installed model may be used for business: RAJI answers by rules only. Install {cfg["serverModel"]} on the model server.'
     except Exception as e: out["error"] = type(e).__name__
     try:
         from . import claude_ai

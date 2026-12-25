@@ -129,11 +129,14 @@ class _Tags:
 def test_a_model_the_server_lacks_is_never_asked_and_health_says_so(client, admin, monkeypatch):
     """Live 26 Dec: the setting named qwen2.5:1.5b-instruct, the server had qwen2.5:3b, so every question got a 404."""
     import httpx
-    have = ["moondream:latest", "nomic-embed-text:latest", "qwen2.5:3b"]
+    have = ["moondream:latest", "nomic-embed-text:latest", "qwen2.5:3b", "qwen2.5:7b"]
     monkeypatch.setattr(httpx, "get", lambda *a, **k: _Tags(have)); monkeypatch.setattr("app.paid_ai.url_allowed", lambda u: True); R._TAGS.clear(); R._WARNED.clear()
     cfg = {**CFG, "disabledModels": []}
-    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:3b" and R.usable(cfg, "qwen2.5:3b") == "qwen2.5:3b"
-    R._TAGS.clear(); assert R.usable({**cfg, "disabledModels": ["qwen2.5:3b"]}, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct"      # never a disabled, picture or embedding model
+    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:7b"      # 3b is research-only under its short name too
+    R._TAGS.clear(); assert R.usable({**cfg, "disabledModels": ["qwen2.5:7b"]}, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct"      # never a disabled, picture, embedding or research-only model
+    have[:] = ["nomic-embed-text:latest", "moondream:latest", "qwen2.5:3b"]; R._TAGS.clear()      # the live list, 26 Dec: nothing may stand in
+    assert R.usable(cfg, "qwen2.5:1.5b-instruct") == "qwen2.5:1.5b-instruct" and not R.may_use("qwen2.5:3b") and R.canon("qwen2.5:3b") == "qwen2.5:3b-instruct"
+    with pytest.raises(Exception): R.must_allow("qwen2.5:3b")
     R._TAGS.clear(); assert not R.same("qwen2.5:3b", "qwen2.5:1.5b-instruct") and R.same("llama3", "llama3:latest")
     j = client.get("/admin/rji/models/health", headers=admin).json()
-    if j["reachable"]: assert j["hasModel"] is (j["serverModel"] in have) and (j["hasModel"] or "not installed" in j["warning"])
+    if j["reachable"]: assert j["hasModel"] is any(R.same(h, j["serverModel"]) for h in have) and (j["hasModel"] or "not installed" in j["warning"])
