@@ -52,6 +52,8 @@ import { useSocial } from '../store/useSocial';
 import { openNotice } from '../components/ModuleSwitch';
 import { canOpen } from '../lib/pushOpen';
 import { unreadNotices, visibleNotices } from '../lib/counts';
+import { addOlder, groupsIn, inFilter, type NoticeGroup } from '../lib/noticeGroups';
+import { confirm } from '../lib/dialog';
 import { useVaultForCounts } from '../chat/vault';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
@@ -85,12 +87,16 @@ export function Notifications({ navigation }: any) {
   const [sweep, setSweep] = useState(0); const [done, setDone] = useState(0);
   const tick = () => { setDone(x => x + 1); setTimeout(() => setDone(0), 1200); };
   // UX lane 1: the filter and the Glow / Hush tab stay when the person comes back (keptPlace, OFF); Glow and Hush tabs (noticeSides, OFF)
-  const kv = useKept('Notifications', { f: 'all', side: 'all' }); const f = kv.view.f; const setF = (x: string) => kv.set({ f: x });
+  const kv = useKept('Notifications', { f: 'all', side: 'all' }); const picked = kv.view.f; const setF = (x: string) => kv.set({ f: x });
   const sidesOn = useSwitch('noticeSides') && glowShown() && hushShown(); const side = sidesOn ? kv.view.side : 'all';
   const goneOn = useSwitch('noticeGone'); const [goneId, setGoneId] = useState<string | null>(null);   // a ping whose page is gone says so (noticeGone, OFF)
-  const [older, setOlder] = useState<any[]>([]); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
+  const [older, setOlder] = useState<any[]>([]); const [fetching, setFetching] = useState(false); const askedOlder = useRef(false); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
   const vault = useVaultForCounts(); const every = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))] as any[]; const all = visibleNotices(every, vault);
-  const list = all.filter(n => (f === 'all' || (f === 'unread' ? !n.read : n.kind === f)) && (side === 'all' || (side === 'hush') === ((n as any).module === 'chat')));
+  const here = side === 'all' ? all : all.filter(n => (side === 'hush') === ((n as any).module === 'chat'));
+  const GROUP: Record<NoticeGroup, string> = { people: $t('app.screens.System.group_people', 'People'), money: $t('app.screens.System.group_money', 'Money'), work: $t('app.screens.System.group_work', 'Orders and work'), account: $t('app.screens.System.group_account', 'Account and safety'), loopvib: 'LoopVib' };
+  const filters = [{ key: 'all', label: $t('app.screens.System.filter_all', 'All') }, { key: 'unread', label: $t('app.screens.System.filter_unread', 'Unread') }, ...groupsIn(here).map(g => ({ key: g as string, label: GROUP[g] }))];
+  const f = filters.some(x => x.key === picked) ? picked : 'all';      // the last one of a group was removed: back to all, not to an empty page
+  const list = here.filter(n => inFilter(f, n));
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
@@ -102,8 +108,9 @@ export function Notifications({ navigation }: any) {
   const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat'); const lost = (n: any) => goneOn && !!n.route && !opens(n);
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
-  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read notifications'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
-  const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
+  const clearRead = async () => { if (!all.some(n => n.read)) return show($t('app.screens.System.none_read', 'There are no read notifications to clear.')); if (!(await confirm({ title: $t('app.screens.System.clear_read_ask', 'Clear all read notifications?'), message: $t('app.screens.System.clear_read_gone', 'They can’t be brought back. Unread ones stay.'), ok: $t('app.screens.System.clear_read_yes', 'Clear') }))) return; const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read notifications'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
+  const loadOlder = () => { const last = every[every.length - 1]; if (!last || askedOlder.current) return; askedOlder.current = true; setFetching(true);
+    call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => addOlder(o, r.items)); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')).finally(() => { askedOlder.current = false; setFetching(false); }); };
   const PINGS_ACTIONS = <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read notifications")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>;
   return (
     <Screen keep="Notifications" onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
@@ -114,10 +121,10 @@ export function Notifications({ navigation }: any) {
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       {sidesOn ? <Segmented style={{ marginBottom: S.md }} options={[{ key: 'all', label: $t('app.screens.System.side_all', 'All') }, { key: 'glow', label: $t('app.screens.System.side_glow', 'Glow') }, { key: 'hush', label: $t('app.screens.System.side_hush', 'Hush') }]} value={side as 'all' | 'glow' | 'hush'} onChange={k => kv.set({ side: k })} /> : null}
       <KeptReset show={kv.changed} onPress={kv.reset} style={{ marginTop: -8 }} />
-      {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} wrap />
-        : compact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginBottom: S.md, flexGrow: 0 }} accessibilityRole="tablist">{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: f === k }} onPress={() => setF(k)}
-            style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', backgroundColor: f === k ? C.violet : C.surface, borderWidth: 1, borderColor: f === k ? C.violet : C.line }}><Text style={{ fontSize: 13, fontWeight: '700', color: f === k ? '#fff' : C.inkSoft }}>{k[0].toUpperCase() + k.slice(1)}</Text></Pressable>)}</ScrollView>
-        : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>}
+      {sky ? <SkylinePills sky={sky} options={filters} value={f} onChange={setF} wrap />
+        : compact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginBottom: S.md, flexGrow: 0 }} accessibilityRole="tablist">{filters.map(({ key: k, label }) => <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: f === k }} onPress={() => setF(k)}
+            style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, justifyContent: 'center', backgroundColor: f === k ? C.violet : C.surface, borderWidth: 1, borderColor: f === k ? C.violet : C.line }}><Text style={{ fontSize: 13, fontWeight: '700', color: f === k ? '#fff' : C.inkSoft }}>{label}</Text></Pressable>)}</ScrollView>
+        : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{filters.map(x => <Chip key={x.key} label={x.label} active={f === x.key} onPress={() => setF(x.key)} />)}</View>}
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
       <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}
       {groups.map((g, gi) => <React.Fragment key={'grp' + g[0].id}>{dayHead(g, gi)}{g.length >= 3 && !openG[g[0].id] ? (
@@ -132,8 +139,8 @@ export function Notifications({ navigation }: any) {
         </Card></Fx>
       ))}</React.Fragment>)}
       </Fx>
-      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older notifications")} onPress={loadOlder} /> : null}
-      {!list.length ? <View style={{ gap: S.sm }}>{st.notices.length ? <LoadState empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" /> : <SyncEmpty empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" />}<Btn small kind="ghost" title={$t("app.screens.System.find_people", "Find people to follow")} onPress={() => navigation.navigate('Search')} /></View> : null}
+      {more && online() ? <Btn small kind="ghost" title={fetching ? $t('app.screens.System.loading_older', 'Loading…') : $t("app.screens.System.load_older_pings", "Load older notifications")} disabled={fetching} onPress={loadOlder} /> : null}
+      {!list.length ? <View style={{ gap: S.sm }}>{st.notices.length ? <LoadState empty={f === 'unread' && here.length ? $t('app.screens.System.all_read', 'You have seen everything.') : $t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" /> : <SyncEmpty empty={$t("app.screens.System.no_pings_here", "No notifications here.")} mark="VL_STATE_NO_NOTIFICATIONS" />}<Btn small kind="ghost" title={$t("app.screens.System.find_people", "Find people to follow")} onPress={() => navigation.navigate('Search')} /></View> : null}
     {toast}</Screen>
   );
 }

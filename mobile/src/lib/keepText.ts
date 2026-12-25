@@ -7,6 +7,17 @@ import { keepKey, kept } from './keepTextRule';
 
 onForgetAccount(id => { const mine = keepKey(id, ''); AsyncStorage.getAllKeys().then(ks => AsyncStorage.multiRemove(ks.filter(k => k.startsWith(mine)))).catch(() => {}); });
 
+/** For a page that saves itself on leaving: the words stay on this phone until the server has them. Gives back what to call when it has. */
+export function holdText(name: string, t: string): () => void {
+  const key = keepKey(useSession.getState().activeId, name); const wrote = AsyncStorage.setItem(key, JSON.stringify({ t, at: Date.now() })).catch(() => {});
+  return () => { void wrote.then(() => AsyncStorage.removeItem(key)).catch(() => {}); };
+}
+/** The words that were held for this page, or ''. `drop` when they are saved. */
+export async function heldText(name: string): Promise<{ t: string; drop: () => void }> {
+  const key = keepKey(useSession.getState().activeId, name); const raw = await AsyncStorage.getItem(key).catch(() => null);
+  return { t: kept(raw, Date.now()), drop: () => { AsyncStorage.removeItem(key).catch(() => {}); } };
+}
+
 /** useState for a text box, with a copy on the phone. `initial` (words another page brought) wins over the copy. `clear` after it was sent. */
 export function useKeptText(name: string, initial = ''): [string, (v: string) => void, () => void] {
   const [v, setV] = useState(initial); const key = useRef(keepKey(useSession.getState().activeId, name)).current;
