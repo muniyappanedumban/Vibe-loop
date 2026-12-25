@@ -15,4 +15,4 @@ test('a screen that said it and fails on marks it as told: no second message', (
   assert.equal(pressFault(Object.assign(api(409, 'Full'), { told: true }), G).say, null);
   for (const f of ['B14', 'B15', 'B16']) assert.match(readFileSync(new URL(`../src/screens/extras/${f}.tsx`, import.meta.url), 'utf8'), /show\(e\.message, 'err'\); e\.told = true; throw e;/);
 });
-test('the shared button uses it', () => { const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /r\.then\(\(\) => \{ busy\.current = Date\.now\(\) \+ 300; \}, \(e: any\) => \{ busy\.current = 0; tellPress\(e\); \}\)/); });
+test('the shared buttons of Glow and Hush use it', () => { for (const f of ['components/UI.tsx', 'chat/ui.tsx']) assert.match(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), /r\.then\(\(\) => \{ busy\.current = Date\.now\(\) \+ 300; \}, \(e: any\) => \{ busy\.current = 0; tellPress\(e\); \}\)/); });
