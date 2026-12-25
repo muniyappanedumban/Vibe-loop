@@ -10,6 +10,7 @@ import { moduleCall, ApiError } from '../lib/api';
 const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (adsManagerApp)
 import { useConfig } from '../lib/config';
 import { switchModule } from '../components/ModuleSwitch';
+import { num } from '../lib/locale';
 
 export const leadChatPath = (lid: string) => `/business/leads/${encodeURIComponent(lid)}/chat`;
 
@@ -45,7 +46,7 @@ export function FormGroups() {
     setBusy(f.id); setMsg(null);
     try { const r = await call<{ join: MyForm['join']; cap: number }>('POST', autoGroupPath(f.id));
       setForms(cur => (cur ?? []).map(x => x.id === f.id ? { ...x, join: r.join } : x));
-      setMsg({ id: f.id, text: `Group ready · up to ${r.cap.toLocaleString('en-IN')} people` }); }
+      setMsg({ id: f.id, text: `Group ready · up to ${num(r.cap, 3)} people` }); }
     catch (e: unknown) { setMsg({ id: f.id, text: e instanceof ApiError && e.message?.trim() ? e.message : 'The group could not be made. Try again.' }); }
     finally { setBusy(null); }
   };

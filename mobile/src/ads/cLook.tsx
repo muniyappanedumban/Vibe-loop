@@ -11,6 +11,7 @@ import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import { OwnBar } from '../navigation/SkylineTabBar';
 import { TourSpot } from '../components/Tour';
+import { num } from '../lib/locale';
 
 export const WARM = ['#ff6a4d', '#ff8a4d', '#ffb21e'] as const;
 const HERO = ['#1a1470', '#2f6bff', '#ff6a4d'] as const;
@@ -55,7 +56,7 @@ export function BudgetDial({ rupees, max, step = 50, min = 0, onChange, under }:
         <Circle cx={125} cy={125} r={R} fill="none" stroke={C.line} strokeWidth={22} />
         <Circle cx={125} cy={125} r={R} fill="none" stroke="url(#dial)" strokeWidth={22} strokeLinecap="round" strokeDasharray={`${L * part} ${L}`} transform="rotate(-90 125 125)" /></Svg>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }} accessibilityLiveRegion="polite">
-        <Text style={{ color: C.ink, fontSize: vfs(30), fontWeight: '800', letterSpacing: -1 }}>₹{rupees.toLocaleString('en-IN')}</Text>
+        <Text style={{ color: C.ink, fontSize: vfs(30), fontWeight: '800', letterSpacing: -1 }}>₹{num(rupees, 3)}</Text>
         {under ? <Text style={[T.small, { color: C.inkSoft }]}>{under}</Text> : null}</View>
     </View>
     <View style={{ flexDirection: 'row', gap: 12 }}>{btn(-step, 'minus', `Less, by ₹${step}`)}{btn(step, 'plus', `More, by ₹${step}`)}</View>
