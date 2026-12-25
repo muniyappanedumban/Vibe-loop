@@ -1,5 +1,6 @@
 import { vfs, vsp } from '../theme/tokens';
 import { NightBand, OnBand, useNight } from './night/NightKit';
+import { tellPress } from '../lib/tellPress';
 import { clockTime, date } from '../lib/locale';
 import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
@@ -152,7 +153,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   // as Glow's Btn (owner 22 Dec, one tap = one action): while the press is still working (a promise) or within 250 ms, more taps do nothing
   const busy = React.useRef(0); const given = onPress;
   onPress = given ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; let r: any; try { r = (given as any)(); } catch (e) { busy.current = 0; throw e; }
-    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, () => { busy.current = 0; }); } } : undefined;
+    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, (e: any) => { busy.current = 0; tellPress(e); }); } } : undefined;      // a failure its screen didn't mention is said here
   const slop = small ? { top: 2, bottom: 2 } : undefined;   // a small button is 40 tall: 2 more above and below makes the 44 pt touch target
   // R190 full rebuild (Hush): pills, one line. aqua = the brand gradient; ink = quiet accent fill; ghost = outline; coral = danger.
   if (sky) {
