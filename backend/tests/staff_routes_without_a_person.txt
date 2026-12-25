@@ -63,6 +63,7 @@
 /admin/asks/{aid}/{action}
 /admin/assessments/items/{iid}
 /admin/badges/types/{t}
+/admin/blood/requests/{i}
 /admin/blueprint/{lid}/archive
 /admin/blueprint/{lid}/mark-good
 /admin/blueprint/{lid}/publish

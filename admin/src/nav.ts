@@ -304,7 +304,7 @@ export const HELP: Record<string, string> = {  // one page per line
   catalog10k: 'The long list of all features: what exists and what is on.',
   extras: 'Small extra features people can use, such as Kudos and Time Capsules. Turn each on or off.',
   addondesk: 'What people made with the extra features. Remove something that was reported, and write the question of the day.',
-  otherapps: 'Keys for Instagram, Facebook, Threads, YouTube and Telegram, who checks blood requests, our accounts that repost with credit, and the story book questions.',
+  otherapps: 'Keys for the other apps people may connect, who checks blood requests, our accounts that repost with credit, and the story book questions.',
   ideas: 'What people wish for and how many voted for it. Plan it, say no, or join two that are the same.',
   companylegal: 'The details the law asks us to show: Grievance Officer, support e-mail, court city and refund rules.',
   legaldesk: 'The registered name of the business, and which version of the terms people agree to.',

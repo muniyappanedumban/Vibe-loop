@@ -33,6 +33,10 @@ ONLY = {                                        # file -> (the one word it may u
     "backend/app/studio_smart.py": ("youtube", "a word people type to ask for a wide film (matched, never shown)"),
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }
+# Owner's yes, 26 Dec: a person connects their OWN account in these apps, or shows a button to their own chat there. The app has to be named, or nobody knows which account it is.
+OWN_ACCOUNT = {f: ("telegram", "instagram", "facebook", "youtube", "whatsapp") for f in ("mobile/src/ideas/Post.tsx", "mobile/src/ideas/Hooks.tsx", "admin/src/pages/OtherApps.tsx", "backend/app/post_tools.py", "backend/app/ideas26.py",
+    "backend/app/cross_post.py", "backend/app/cross_net.py", "backend/app/erase_extra.py", "backend/app/data/switch_lines.json", "backend/app/data/feature_inventory.json", "backend/app/i18n_packs/_app_strings.json")}
+OWN_ACCOUNT["backend/app/cross_net.py"] += ("reels", "messenger")      # words of the other side's interface, never shown
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
@@ -51,6 +55,7 @@ def hits() -> dict[str, list[str]]:
                 if s.startswith(("//", "#", "*", "/*")): continue
                 for m in STR.finditer(ln):
                     v = m.group(2)
+                    if rel in OWN_ACCOUNT and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= set(OWN_ACCOUNT[rel]): continue
                     if rel in ONLY and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= {ONLY[rel][0].lower()}: continue
                     if not re.search(r"\s", v) and ("://" in v or re.fullmatch(r"[\w.-]+\.[a-z]{2,}(/\S*)?", v)): continue   # a URL or host in code (link allow-lists)
                     out.setdefault(rel, []).append(m.group(2)[:80])

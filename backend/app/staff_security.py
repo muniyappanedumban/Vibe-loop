@@ -169,6 +169,7 @@ def _record_owners(db: Session, p, body: dict, path: str) -> set:
     """Records kept in KV or tickets that name a person: safety alerts, ideas, cheer reports, business updates, Speak Up and support tickets."""
     out: set = set()
     if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
+    if path.startswith("/admin/blood/requests/") and p.get("i") and (r := db.get(M.KV, (__import__("app.town_needs", fromlist=["R"]).R, str(p["i"])[:40]))): out.add((r.value or {}).get("by"))      # who asks for blood
     if path.startswith("/admin/win-back/"): out.add(p.get("shop"))      # the shop whose offer is decided
     if path.startswith("/admin/finance/debit-notes/") and p.get("nid") and (r := db.get(M.KV, ("debitnote", str(p["nid"])[:60]))):
         from .models_ads import Advertiser

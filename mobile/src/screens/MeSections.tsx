@@ -82,7 +82,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'CrossPost', label: 'My other apps', sub: 'Post once, share everywhere', icon: 'globe', needs: 'crossPost' },
     { route: 'PostTimes', label: 'Best time to post', sub: 'When your town is here', icon: 'clock', needs: 'bestTime' },
     { route: 'ShopWords', label: 'Comment opens a chat', sub: 'Your shop answers one word', icon: 'comment', needs: 'shopWords' },
-    { route: 'WaButton', label: 'My WhatsApp button', sub: 'Your link, with counts', icon: 'link', needs: 'waTaps' },
+    { route: 'WaButton', label: 'My chat button', sub: 'Your link, with counts', icon: 'link', needs: 'waTaps' },
     { route: 'CreditAsks', label: 'Repost with your name', sub: 'Our accounts ask you first', icon: 'star', needs: 'creditRepost' },
     { route: 'RjiAi', label: 'RAJI', sub: 'Your assistant: chat, voice, replies and help', icon: 'spark', needs: 'rji' },   // R192: the hub had no way in (vibeloop9 device check, 13 Dec)
     { route: 'TrustedContacts', label: 'Trusted contacts', sub: 'Friends who can confirm it is you', icon: 'shield', needs: 'trustedContacts' }, { route: 'GlowNearby', label: 'Glow nearby', sub: 'Street of the day, then and now, photo walk', icon: 'compass', needs: 'glowNearby' }, { route: 'StudioExtras', label: 'Studio extras', sub: 'Old photo fix, background blur, collage, brand kit', icon: 'wand', needs: 'studioExtras' }, { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
