@@ -72,20 +72,23 @@ function Invoices() {
         <td className="r"><button className="btn sm ghost" disabled={busy} onClick={() => open?.id === i.id ? setOpen(null) : run(async () => setOpen(await api<Full>(`/admin/ads/invoices/${i.id}`)))}>{open?.id === i.id ? 'Close' : 'Buyer'}</button></td></tr>)}</tbody></table>{r.data!.invoices.length >= 500 ? <p className="muted small">Only the newest 500 are shown. Choose a month to see the others.</p> : null}</div>}</Gate></Card>;
 }
 
-type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[] };
+type Rules = { sac: Record<string, string>; tdsBps: number | null; tcsBps: number | null; promoCredit: 'discount' | 'expense'; caReference: string; categories: string[]; rateBps?: Record<string, number>; names?: Record<string, string> };
+const RATES = [0, 500, 1200, 1800, 2800];
 /** Owner decision 2: SAC per category, TDS/TCS and promo credit booking (tax_rules.py, switch taxRules). Nothing is preset: values come from the CA. */
 function TaxRules() {
   const { Card, Gate } = KIT; const r = useApi<Rules>('/admin/finance/tax-rules'); const [e, setE] = useState<Partial<Rules> & { tds?: string; tcs?: string; reason?: string }>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   return <Gate rs={[r]}>{() => {
-    const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const pct = (v: number | null) => v === null ? '' : String(v / 100);
+    const g = r.data!; const sac = { ...g.sac, ...(e.sac ?? {}) }; const rates = e.rateBps ?? g.rateBps ?? {}; const called = (c: string) => g.names?.[c] ?? word(c); const pct = (v: number | null) => v === null ? '' : String(v / 100);
     const tds = e.tds ?? pct(g.tdsBps), tcs = e.tcs ?? pct(g.tcsBps); const bps = (v: string) => v.trim() === '' ? null : Math.round(Number(v) * 100);
     const bad = Object.values(sac).some(v => v && !/^99\d{4}$/.test(v)) || [tds, tcs].some(v => v.trim() !== '' && !(Number(v) >= 0 && Number(v) <= 30)) || (e.reason ?? '').trim().length < 5;
     const save = async () => { setBusy(true); setMsg('');
-      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: e.caReference ?? g.caReference, reason: e.reason } });
+      try { const res = await api<any>('/admin/finance/tax-rules', { method: 'PUT', body: { sac, rateBps: rates, tdsBps: bps(tds), tcsBps: bps(tcs), promoCredit: e.promoCredit ?? g.promoCredit, caReference: e.caReference ?? g.caReference, reason: e.reason } });
         setE({}); setMsg(res?.approvalRequired ? 'Sent for approval: a second finance person must approve it' : 'Saved successfully.'); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
     return <Card title="Tax rules (from your CA)">
-      <p className="small">SAC codes per category, TDS/TCS rates and how promo credit is booked. Blank means not set: nothing is guessed. TDS/TCS are stored only; nothing is deducted yet.</p>
-      <div className="fgrid">{g.categories.map(c => <label key={c}><small>SAC · {word(c)}</small><input maxLength={6} value={sac[c] ?? ''} placeholder="99xxxx" onChange={ev => setE({ ...e, sac: { ...(e.sac ?? {}), [c]: ev.target.value.trim() } })} /></label>)}</div>
+      <p className="small">One line for each kind of payment. No rate chosen: the one GST rate above counts. No SAC: none is printed. Nothing is guessed.</p>
+      <table className="tbl"><thead><tr><th>Kind of payment</th><th>GST rate</th><th>SAC</th></tr></thead><tbody>{g.categories.map(c => <tr key={c}><td>{called(c)}</td>
+        <td><select aria-label={`GST rate: ${called(c)}`} value={rates[c] ?? ''} onChange={ev => { const n = { ...rates }; if (ev.target.value === '') delete n[c]; else n[c] = Number(ev.target.value); setE({ ...e, rateBps: n }); }}><option value="">The one rate</option>{RATES.map(r => <option key={r} value={r}>{r / 100}%</option>)}</select></td>
+        <td><input aria-label={`SAC: ${called(c)}`} maxLength={6} style={{ width: 90 }} value={sac[c] ?? ''} placeholder="99xxxx" onChange={ev => setE({ ...e, sac: { ...(e.sac ?? {}), [c]: ev.target.value.trim() } })} /></td></tr>)}</tbody></table>
       <div className="fgrid mt">
         <label><small>TDS in %</small><input type="number" min={0} max={30} step={0.1} value={tds} onChange={ev => setE({ ...e, tds: ev.target.value })} /></label>
         <label><small>TCS in %</small><input type="number" min={0} max={30} step={0.1} value={tcs} onChange={ev => setE({ ...e, tcs: ev.target.value })} /></label>

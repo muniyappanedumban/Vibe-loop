@@ -110,14 +110,14 @@ def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, t
     return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_gstin=b["gstin"] if b else None, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode, category=category))
 
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int, parts: dict[str, int] | None = None):
-    tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode, product)  # our fee is a supply to the creator
+    tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode, o.kind)  # our fee is a supply to the creator
     payable = [("creator_payable", p, -v) for p, v in parts.items()] if parts else [("creator_payable", o.creator_id, -creator_share)]  # PRD-165 split
     post(db, "sale", [("gateway_clearing", None, o.amount), *payable, ("revenue_commission", None, -(commission - tax)),
                       ("tax_payable", None, -tax)],
          idem=f"sale:{o.id}", ref=o.id, memo=_tag(o, f"{product} by {o.user_id}"), currency=o.currency, test_mode=o.test_mode)
 
 def on_platform_sale(db: Session, o: M.Order, product: str):
-    tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode, product)
+    tax = _gst(db, "subscription" if product == "subscription" else "platform", f"sale:{o.id}", o.amount, o.user_id, o.test_mode, o.kind)
     acct = REVENUE_FOR.get(product, "revenue_commission")
     if product == "subscription" and not db.scalar(select(JournalEntry.id).where(JournalEntry.idem == f"sale:{o.id}")):
         from . import deferral

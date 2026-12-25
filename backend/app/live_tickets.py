@@ -4,6 +4,7 @@ ticketed live needs a ticket (the host and guests never do). A live with sold ti
 Switch: features.liveTickets (money, OFF; needs money and scheduledLive). State: kv ns "live_ticket" key = live id."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
@@ -94,6 +95,14 @@ def buy(lid: str, b: BuyIn, u: M.User = Depends(current_user), db: Session = Dep
     if (same := replay(db, u, "ticket", lid, v.author_id, t["price"], "INR", v.title[:200])): return same
     return create_order(db, u, kind="ticket", ref_id=lid, creator_id=v.author_id, amount=t["price"], currency="INR", provider=b.provider,
                         description=f"Ticket: {v.title}"[:120], note=v.title[:200])
+
+
+def on_ticket_back(db: Session, o: M.Order) -> None:
+    """All of the ticket's money went back (a refund or a lost dispute): the seat is free again."""
+    r = kv_lock(db, NS, o.ref_id, {}); t = dict(r.value or {})
+    if o.user_id not in (t.get("holders") or []): return
+    if db.scalar(select(M.Order.id).where(M.Order.kind == "ticket", M.Order.ref_id == o.ref_id, M.Order.user_id == o.user_id, M.Order.id != o.id, M.Order.status == "paid").limit(1)): return      # paid twice, one came back
+    t["holders"] = [x for x in t["holders"] if x != o.user_id]; r.value = t
 
 
 def on_ticket_paid(db: Session, o: M.Order) -> None:

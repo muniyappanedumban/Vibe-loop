@@ -1,4 +1,4 @@
-/* Payments, all in one place (owner, 26 Dec: "zero confusion"): Start here, My UPI IDs, Ways to pay, Plans, To check. The menu's "Ways to pay" and "Plans and prices" open the same page at that part.
+/* Payments, all in one place (owner, 26 Dec: "zero confusion"): Start here, My UPI IDs, Ways to pay, Plans, To check, Everything we collect. The menu's "Ways to pay" and "Plans and prices" open the same page at that part.
    Every switch saves by itself. Nothing asks "are you sure"; removing has an Undo. The server asks who you are when it must (api.ts keeps that answer while it is good).
    Backend: pay_accounts.py (UPI IDs), pay_methods.py (ways), plan_slots.py (the eight plans), pay_direct.py (UTR checks). */
 import { type ReactNode, useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { ApprovalPending, api, useApi } from '../api';
 import { Off } from '../TurnOn';
 import { changedModes, flipWay, toPaise, upiFault, wayOn, WAYS, type Methods } from '../myUpi';
 import { PayLimits } from './PayMethods';
+import { EveryKind } from './EveryKind';
 import { PayReady } from './PayReady';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
 
@@ -18,7 +19,7 @@ type Slot = { slot: string; id: string; name: string; what: string; period: stri
 type Slots = { plans: Slot[]; features: { key: string; name: string }[]; others: { id: string; name: string }[] };
 type Res<T> = { data: T | null; error: string | null; off?: string | null; reload: () => void };
 const SWITCH = 'payDirectUpi', WHY = 'Changed on the Payments page';
-const TABS = [['start', 'Start here'], ['upi', 'My UPI IDs'], ['ways', 'Ways to pay'], ['plans', 'Plans'], ['check', 'Payments to check']] as const;
+const TABS = [['start', 'Start here'], ['upi', 'My UPI IDs'], ['ways', 'Ways to pay'], ['plans', 'Plans'], ['check', 'Payments to check'], ['all', 'Everything we collect']] as const;
 type Tab = typeof TABS[number][0];
 const base64 = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => no(new Error('That picture could not be opened')); r.readAsDataURL(f); });
 const asked = (): Tab | null => { const t = new URLSearchParams(location.hash.split('?')[1] ?? '').get('tab'); return TABS.find(([k]) => k === t)?.[0] ?? null; };
@@ -41,7 +42,7 @@ export function Payments({ at = 'start' }: { at?: Tab }) {
   return <div className="pays">
     <div className="tabs" role="tablist" aria-label="Payments">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}{k === 'check' && waiting ? ` (${waiting})` : ''}</button>)}</div>
     {!write ? <p className="note">You can look at this page. Only people with finance rights can change it.</p> : null}
-    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <Ways {...s} /> : tab === 'plans' ? <Plans {...s} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
+    {tab === 'start' ? <Start {...s} /> : tab === 'upi' ? <UpiIds {...s} /> : tab === 'ways' ? <Ways {...s} /> : tab === 'plans' ? <Plans {...s} /> : tab === 'all' ? <EveryKind write={write} /> : <div className="grid"><UtrChecks write={write} /><PayProblems write={write} /></div>}
   </div>;
 }
 type P = { upis: Res<Upis>; modes: Res<Modes>; slots: Res<Slots>; ways: Res<Methods>; own: { on: boolean; reload: () => void }; live: Live | null; write: boolean; go: (t: Tab) => void };

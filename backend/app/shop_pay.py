@@ -80,9 +80,11 @@ def post(db: Session, kind: str, lines: list, idem: str, ref: str, memo: str = "
     from . import journal
     journal.post(db, kind, lines, idem=idem, ref=ref, memo=memo, test_mode=test, by=by)
 
-def our_gst(db: Session) -> int:
-    from . import gst
-    return int(gst.settings(db)["rateBps"] or 0) if gst.on(db) else 0
+def our_gst(db: Session, kind: str = "shop_fee") -> int:
+    """The rate finance set for this kind (GST & invoices, Tax rules), else the one GST rate."""
+    from . import gst, tax_rules
+    if not gst.on(db): return 0
+    r = tax_rules.rate_for(db, kind); return int(gst.settings(db)["rateBps"] or 0) if r is None else r
 
 
 # ---------------------------------------------------------------- wallets
