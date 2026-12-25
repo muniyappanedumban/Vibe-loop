@@ -29,6 +29,7 @@ def explain(db: Session, c: A.Campaign, u: M.User, place: str, now: int) -> list
         ("business", bool(adv) and adv.status not in R.HOLD.OFF, f"The business is '{adv.status if adv else 'gone'}' and may not advertise now."),
         ("schedule", c.start_at <= now < c.end_at, "Outside the campaign's dates."),
         ("budgetOrWallet", R.would_run(db, c, now), "The budget is used up, or the wallet can't cover a fixed-price campaign."),
+        ("placeOpen", place in R.open_places(R.policy(db)), "This place is closed for ads (Reach control, Ad switches)."),
         ("viewerAndPlacement", R.eligible(db, u, c, place, now), "This person or this placement isn't targeted (age, area, language, interests, placement switch, their own ad choices or blocks)."),
         ("approvedVersion", SEEN.same(db, c), "The ad changed after staff approved it; it waits for a new review."),
         ("pool", not AP.on(db) or AP.serves(db, place, AP.is_house(db, c)), f"This placement doesn't serve {'house' if AP.on(db) and AP.is_house(db, c) else 'external'} campaigns."),

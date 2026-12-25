@@ -42,6 +42,7 @@ export function AdsControls() {
           if (!next.length) { setMsg('Keep at least one Glow place on, or use the master ads switch in Money switches to stop all ads.'); return; }
           save({ placements: next }, `Glow ${label}`);
         }} /></div>)}
+      <p className="small muted">Off works at once, also for ads that run there now. A campaign that has only this place, and paid one price for its whole time, may need money back: Ads desk, Refund.</p>
       <h4 className="mt">Hush</h4>
       <div className="frow"><div className="grow"><b>All Hush ads</b><small>Master switch. When off, no Hush place shows ads whatever is set below.</small></div>
         <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={async () => {

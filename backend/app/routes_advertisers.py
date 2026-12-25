@@ -773,9 +773,9 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     from .reach_stop import stopped
     if stopped(db): return None      # also one that started in the same moment as the stop
     now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
+    if place not in open_places(pol): return None      # a place staff closed shows nothing at once, also for campaigns that run there already
     if place in AU.HUSH_PLACEMENTS:
         from .adult import is_known_adult
-        if not hush_on(pol, place): return None
         if not is_known_adult(u): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
@@ -1226,9 +1226,9 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     from . import ads_auction as AU
     u = db.get(M.User, userId)
     if not u: raise HTTPException(404, "User not found")
-    now = M.now_ms(); cfg = auction_cfg(db); db.info["gender_untold"] = True      # an ad for women or men is listed for everybody: staff never learn what a person answered
-    cands = []
-    for c in running(db):
+    now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol); db.info["gender_untold"] = True      # an ad for women or men is listed for everybody: staff never learn what a person answered
+    cands = []; is_open = place in open_places(pol)      # a place staff closed shows nothing (campaign_for_slot)
+    for c in running(db) if is_open else ():
         if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
@@ -1237,7 +1237,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
                      "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < floor, "belowMinimum": bd.max_bid < least})
     rows.sort(key=lambda r: -r["rank"])
-    return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
+    return {"placement": place, "open": is_open, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
 
 

@@ -151,6 +151,7 @@ def test_the_same_try_sent_again_is_one_draft(client, admin, riya, sw):
     now = M.now_ms(); c = {"name": "Tea week", "type": "profile_promotion", "budget": 100000, "startAt": now + HOUR, "endAt": now + 3 * DAY, "placements": ["feed"], "key": "try-long-0001"}
     out = []; ts = [threading.Thread(target=lambda: out.append(client.post("/business/campaigns", headers=riya, json=c))) for _ in range(3)]; [t.start() for t in ts]; [t.join() for t in ts]      # three at the same moment
     assert [r.status_code for r in out] == [200] * 3 and len({r.json()["id"] for r in out}) == 1 and n() == was + 2
-    cid = out[0].json()["id"]; assert client.delete(f"/business/campaigns/{cid}", headers=riya).status_code == 200 and client.post("/business/campaigns", headers=riya, json=c).json()["id"] != cid      # the draft was thrown away: a new one
+    cid = out[0].json()["id"]; gone = client.delete(f"/business/campaigns/{cid}", headers=riya); again = client.post("/business/campaigns", headers=riya, json=c)
+    assert gone.status_code == 200 and again.json()["id"] != cid      # the draft was thrown away: a new one
     assert client.post("/business/campaigns", headers=riya, json={**c, "key": "no spaces!"}).status_code == 422
     assert client.post("/business/campaigns", headers=riya, json={**c, "key": None}).json()["id"] != client.post("/business/campaigns", headers=riya, json={**c, "key": None}).json()["id"]
