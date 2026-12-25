@@ -21892,5 +21892,8 @@
   "app.screens.BusinessSetup.rv_edit": "Edit",
   "app.screens.BusinessSetup.rv_edit_a": "Edit {what}",
   "app.screens.BusinessSetup.rv_about": "About",
-  "app.screens.BusinessSetup.rv_back": "Back to the summary"
+  "app.screens.BusinessSetup.rv_back": "Back to the summary",
+  "app.screens.LiftDrive.tn_30_ab_1234": "TN 30 AB 1234",
+  "app.shop.StoreOpen.https": "https://",
+  "app.shop.StoreProducts.hsn": "HSN"
 }
