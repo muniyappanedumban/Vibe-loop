@@ -2,6 +2,8 @@
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
 import { whyNoFile } from './fileSay';
+import { ask as askOwn } from './ask';
+import { mayOffer, offerSwitch } from './rajiSwitch';
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
 import type { SavedVersion } from './creativeModel';
 import type { FreeOf, Say, Words } from './freeAdsModel';
@@ -60,12 +62,12 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
 
 /** What is switched on is asked by many parts of one page: they share one answer for half a minute (per sign-in). A failed one is asked again. */
 const CONFIG = '/app-config'; let config: { tok: string | null; at: number; p: Promise<unknown> } | null = null;
-export function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
+export function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void; offered?: boolean } = {}, stepUp?: string, retried = false): Promise<T> {
   if (path !== CONFIG || opts.method || opts.onHeaders || stepUp || retried) return ask1<T>(path, opts, stepUp, retried);
   const tok = getToken(); if (config && config.tok === tok && Date.now() - config.at < 30_000) return config.p as Promise<T>;
   const p = ask1<T>(path); const mine = { tok, at: Date.now(), p }; config = mine; p.catch(() => { if (config === mine) config = null; }); return p;
 }
-async function ask1<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
+async function ask1<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void; offered?: boolean } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -92,6 +94,9 @@ async function ask1<T = unknown>(path: string, opts: { method?: string; body?: u
       : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ')
       : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
       : `Request failed (${res.status})`;
+    const sw = res.headers.get('x-raji-switch');      // the person's own RAJI switch is off: offered in one press, then this goes on
+    if (!opts.offered && mayOffer(opts.method ?? 'GET', path, res.status, sw)
+      && await offerSwitch(sw, msg, askOwn, (p, body) => api(p, { method: 'PUT', body })) && (getToken() === tok || refresh.rotated.get(tok ?? '') === getToken())) return api<T>(path, { ...opts, offered: true }, stepUp, retried);
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (res.status === 401 && !wrong) {      // refresh once and send again, or sign out once (a late answer to an earlier sign-in ends nobody else's)
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
