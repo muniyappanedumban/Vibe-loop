@@ -24,7 +24,7 @@ export function PostPair({ id, mine, video, show }: { id: string; mine: boolean;
   return <Card style={{ marginTop: S.sm }}>
     <Text style={[T.h3, { marginBottom: 6 }]}>{w('title', 'Try a second title')}</Text>
     {r.a ? <><View style={{ flexDirection: 'row', gap: 12 }}>{row('a', r.a)}{row('b', r.b)}</View>
-      <Text style={[T.small, { marginTop: 6 }]}>{r.running ? w('running', 'Half of your viewers see B until') + ' ' + new Date(r.until ?? 0).toLocaleString('en-IN') : w('ended', 'The 24 hours are over. Keep one.')}</Text></>
+      <Text style={[T.small, { marginTop: 6 }]}>{r.running ? w('running', 'Half of your viewers see B until') + ' ' + new Date(r.until ?? 0).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : w('ended', 'The 24 hours are over. Keep one.')}</Text></>
       : <><Field label={w('b_title', 'Second title')} value={text} maxLength={300} onChangeText={setText} />
         <Btn small title={w('start', 'Start for 24 hours')} disabled={busy || !text.trim()} onPress={() => run(call('PUT', `/posts/${id}/pair`, { text: text.trim() }), w('started', 'Started'))} />
         <Text style={[T.small, { marginTop: 6 }]}>{w('note', 'Half of your viewers see the second title. Counts are real views only.')}</Text></>}

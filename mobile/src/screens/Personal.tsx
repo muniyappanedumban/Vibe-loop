@@ -90,7 +90,7 @@ export function Tasks() {
         {!d ? (err ? <LoadError msg={err} onRetry={reload} /> : <ListLoading />) : !d.items.length ? <EmptyNote icon="check" text="No tasks yet." /> : (
           <Card style={{ marginTop: 12 }}>{d.items.map(t => (
             <Row key={t.id} icon={t.done ? 'check' : 'clock'} title={t.title} tint={t.priority === 'high' ? C.danger : C.violet}
-              sub={[t.due ? `Due ${new Date(t.due).toLocaleDateString('en-IN')}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
+              sub={[t.due ? `Due ${new Date(t.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}` : null, t.checklist.length ? `${t.checklist.filter(c => c.done).length}/${t.checklist.length} done` : null, t.owner ? 'Shared with you' : null].filter(Boolean).join(' · ') || undefined}
               onPress={() => toggle(t)} />))}</Card>)}
       </Screen>
       {toast}
@@ -208,7 +208,7 @@ export function Timers() {
           <Text style={T.h3}>Daily goal</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>{[0, 30, 60, 120].map(m => <Chip key={m} label={m ? `${m} min` : 'None'} active={(h.goal?.dailyMin ?? 0) === m} onPress={() => setGoal(m)} />)}</View>
         </Card> : null}
-        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${s.kind} · ${s.minutes} min`} sub={new Date(s.startedAt).toLocaleString('en-IN')} />)}</Card> : null}
+        {!h ? (err ? <LoadError msg={err} onRetry={reload} /> : null) : h.items.length ? <Card style={{ marginTop: 12 }}>{h.items.slice(0, 10).map(s => <Row key={s.id} icon="clock" title={`${s.kind} · ${s.minutes} min`} sub={new Date(s.startedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} />)}</Card> : null}
       </Screen>
       {toast}
     </View>
