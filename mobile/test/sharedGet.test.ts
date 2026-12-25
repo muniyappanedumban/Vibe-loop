@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { sharedGet, dropShared } from '../src/lib/sharedGet.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const counter = () => { let n = 0; return { get n() { return n; }, fetch: () => { n++; return Promise.resolve({ n }); } }; };
 
@@ -27,7 +30,7 @@ test('a failure is not cached', async () => {
   await assert.rejects(sharedGet('k3', bad)); await assert.rejects(sharedGet('k3', bad)); assert.equal(n, 2);
 });
 test('every GET /me/hush-settings goes through the shared getter, and every PATCH drops it', () => {
-  const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+  const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
   for (const f of ['chat/screens/HushSettings.tsx', 'chat/screens/PrivacyCheckup.tsx', 'chat/screens/Mood.tsx', 'screens/System.tsx', 'screens/ScreenProtection.tsx', 'lib/vibeLite.ts'])
     assert.doesNotMatch(src(f), /call(<[^>]*>)?\('(GET|PATCH)', '\/me\/hush-settings'/, f);
   const p = src('chat/hushPrefs.ts'); assert.match(p, /sharedGet/); assert.match(p, /patchHush[\s\S]*dropHush/);

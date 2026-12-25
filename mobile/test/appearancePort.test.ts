@@ -2,7 +2,10 @@
 // missing config = today's Appearance card and today's single mode for both modules.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { darkNow, isMode, startMode, applyChoice } from '../src/theme/appearanceRules';
-const rd = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const rd = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 test('Black is a dark mode and survives a restart; today\'s single saved mode still applies to both modules', () => {
   assert.equal(isMode('black'), true); assert.equal(darkNow('black', false, false), true);
   assert.equal(startMode('social', null, 'dark', undefined), 'dark'); assert.equal(startMode('chat', null, 'dark', undefined), 'dark');

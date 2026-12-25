@@ -7,7 +7,10 @@ import { cleanComfort, stillOn } from '../src/lib/comfortRule.ts';
 import { withoutRecent, noResultHelp } from '../src/lib/recentSearchList.ts';
 import { unseenCount, newestAt } from '../src/lib/moreParts.ts';
 import { goneStatus } from '../src/lib/linkHold.ts';
-const src = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 const NOW = 1_800_000_000_000;
 
 test('kept place: old, broken and odd entries are left out; newest first, at most KEPT_MAX', () => {

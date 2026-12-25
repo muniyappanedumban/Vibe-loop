@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { oneTimer, oneVoice, followBackId, areaName, keepTyped } from '../src/lib/smallRules';
-const src = (f: string) => readFileSync(`src/${f}`, 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(`src/${f}`, 'utf8');
 test('a second message stays its full time (row 691)', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const later = oneTimer(); const gone: string[] = [];

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as __fs from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const money2 = __fs.readFileSync(new URL('../src/screens/Money2.tsx', import.meta.url), 'utf8');
 const app = __fs.readFileSync(new URL('../App.tsx', import.meta.url), 'utf8') + __fs.readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8') + __fs.readFileSync(new URL('../src/screens/extras/index.ts', import.meta.url), 'utf8');

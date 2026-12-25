@@ -1,7 +1,10 @@
 // The 21 new features (owner 26 Dec): voice orders, picking by number, the printable book, medicine hours, and that every page has its switch.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 import { bookHtml, fits, orderOf, pickOf, planLine, saidNo, saidYes } from '../src/ideas/rules.ts';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 test('spoken orders in English and Indian languages', () => {
   assert.deepEqual(orderOf('Call Amma.'), { do: 'call', who: 'Amma' }); assert.deepEqual(orderOf('அம்மாவுக்கு போன் போடு'), { do: 'call', who: 'அம்மா' }); assert.deepEqual(orderOf('राहुल को कॉल करो'), { do: 'call', who: 'राहुल' });
   assert.deepEqual(orderOf('Message Arun that I am late'), { do: 'message', who: 'Arun', text: 'I am late' }); assert.deepEqual(orderOf('search idli recipe'), { do: 'search', text: 'idli recipe' }); assert.deepEqual(orderOf('post good morning Salem'), { do: 'post', text: 'good morning Salem' });

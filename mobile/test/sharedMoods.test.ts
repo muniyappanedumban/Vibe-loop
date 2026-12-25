@@ -2,7 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (p: string) => __RFS(new URL(`../${p}`, import.meta.url), 'utf8');
 const x = src('src/chat/MoodExtras.tsx');
 
 test('the Share button is behind sharedMoods and goes through the existing ShareToChat with type mood', () => {

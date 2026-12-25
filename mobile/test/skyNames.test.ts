@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { skyName, SKY_NAMES, LEXICON, TERMS } from '../src/lib/lexicon';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 // R190 names (owner 12 Dec): plain English while Skyline is ON; display only.
 test('whole labels map to plain English', () => {
   assert.equal(skyName('Hub'), 'Home'); assert.equal(skyName('Drift'), 'Find'); assert.equal(skyName('You'), 'Me');
@@ -50,7 +53,7 @@ test('no coined Lexicon name is left under Skyline: unlisted ones fall back to t
 test('notes under titles: the Lexicon words go back to plain ones', async () => {
   const { skyName, lexText } = await import('../src/lib/lexicon.ts');
   assert.equal(skyName(lexText('2 Followers · Explore more')), '2 Followers · Find more');
-  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
+  assert.match(__RFS('src/components/UI.tsx', 'utf8'), /skyWords\(skyText\(/);
 });
 
 test('owner 13 Dec, the one word list: Story, Video, Post, Local group, Group; never LoopVib or "the loop"', () => {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setEdgeFor } from '../src/lib/edgeCore.ts';
 let me: string | null = 'A'; const setEdge = (post: any, kind: any, id: string, want: boolean) => setEdgeFor(() => me, post, kind, id, want);
 import { saver } from '../src/lib/saver.ts';
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 /** The server's toggle. lose: the answer of that many calls is lost after the server has done it. */
 const server = (on: boolean, lose = 0) => { const s = { on, calls: 0, post: async (_: string) => { s.calls++; s.on = !s.on; const r = { on: s.on }; await null; if (lose-- > 0) throw Object.assign(new Error('lost'), { status: 0 }); return r; } }; return s; };
 for (const want of [true, false]) for (const was of [true, false]) test(`${was ? 'blocked' : 'not blocked'}, wanted ${want}: ends ${want}`, async () => { const s = server(was); await setEdge(s.post, 'block', 'x', want); assert.equal(s.on, want); });
@@ -75,6 +75,9 @@ test('a server with the two minutes but without {on}: the block stands, and that
 test('personalised ads move after the answer', () => { const s = src('screens/AdPreferences.tsx'); assert.match(s, /keep\(\(\) => call<Prefs>\('PUT', '\/me\/ad-preferences'/); assert.doesNotMatch(s, /setP\(\{ \.\.\.p/); });
 
 import { inTurn } from '../src/lib/saver.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('a page with several switches: a second tap waits its turn, none is lost, a refused one doesn\'t stop the next', async () => { const { w, save } = mk(async () => 'read'); const turn = inTurn(save); const seen: string[] = []; const send = (v: string, bad = false) => async () => { seen.push(v); await null; if (bad) throw Object.assign(new Error('no'), { status: 403 }); return v; }; const r = await Promise.all([turn(send('a')), turn(send('b', true)), turn(send('c'))]); assert.deepEqual([r, seen, w.v], [[true, false, true], ['a', 'b', 'c'], 'c']); });
 test('two quick changes of the weekend times: the second is made from what the first saved, not from the screen', async () => {
   let saved: any = { on: false, from: 23, to: 9 }; const w = { v: saved }; const save = inTurn(saver<any>({ set: v => { w.v = v; }, load: async () => saved, fail: () => {} }));

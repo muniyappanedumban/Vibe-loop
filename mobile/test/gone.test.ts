@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { STOPPED, isGone, shown, withoutChat, withoutNotices, withoutOutbox, withoutSocial } from '../src/lib/gone.ts';
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 const S = () => ({ blocked: ['z'], following: ['u1', 'u2'], requested: ['u1'], posts: [{ id: 'p1', by: 'u1', comments: [] }, { id: 'p2', by: 'u2', comments: [{ by: 'u1', text: 'x' }, { by: 'u3', text: 'y' }] }, { id: 'p3', by: 'me' }], sparks: [{ id: 's1', by: 'u1' }, { id: 's2', by: 'u2' }], lives: [{ id: 'v1', by: 'u1' }], creators: [{ id: 'u1' }, { id: 'u2' }], chats: [{ id: 'c1', group: false, members: ['u1'] }, { id: 'c2', group: true, members: ['u1', 'u2'] }], keep: 1 });
 test('Glow: posts, comments, Blinks, lives, suggestions, follows and their chat leave; others and groups stay', () => { const a = S(); const before = JSON.stringify(a); const r = withoutSocial(a, 'u1'); assert.deepEqual(r.blocked, ['z', 'u1']); assert.deepEqual(r.following, ['u2']); assert.deepEqual(r.requested, []); assert.deepEqual(r.posts.map((p: any) => p.id), ['p2', 'p3']); assert.deepEqual(r.posts[0].comments, [{ by: 'u3', text: 'y' }]); assert.deepEqual(r.sparks.map((x: any) => x.id), ['s2']); assert.deepEqual(r.lives, []); assert.deepEqual(r.creators, [{ id: 'u2' }]); assert.deepEqual(r.chats.map((c: any) => c.id), ['c2']); assert.equal(JSON.stringify(a), before); assert.equal(JSON.stringify(r).includes('"u1"'), true); assert.deepEqual(withoutSocial({ ...a, ...r }, 'u1').blocked, ['z', 'u1']); });
 test('an empty or old store doesn’t crash it', () => { const r = withoutSocial({}, 'u1'); assert.deepEqual(r.blocked, ['u1']); assert.deepEqual(r.posts, []); assert.deepEqual(withoutChat({}, 'u1').convs, []); });

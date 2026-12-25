@@ -446,7 +446,7 @@ function SettingsHubFull({ navigation }: any) {
         {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
         {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
         {(feats as any)?.flashcards === true ? <Row icon="book" tint={C.violet} title={$t("app.screens.StudyCards.title", "Study cards")} sub={$t("app.screens.StudyCards.sub", "Only you see them")} onPress={() => navigation.navigate('StudyCards')} /> : null}
-        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
+        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title={$t("app.screens.Extras.private_chats", "Private chats")} sub={$t("app.screens.Extras.pin_for_locked_chats_hide_them_no_previe", "PIN for locked chats, hide them, no previews")} onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title={$t("app.screens.Extras.creator_insights", "Creator insights")} sub={$t("app.screens.Extras.views_engagement_followers_earnings", "Views, engagement, followers, earnings")} onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title={$t("app.screens.Extras.blink_archive_highlights", "Blinkvault & glints")} sub={$t("app.screens.Extras.expired_blinks_profile_highlights_sticke", "Expired Blinks, profile glints, stickers")} onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title={$t("app.screens.Extras.copyright", "Copyright")} sub={$t("app.screens.Extras.file_a_notice_or_answer_one_about_your_p", "File a notice or answer one about your post")} onPress={() => navigation.navigate('Copyright')} /> : null}
@@ -491,7 +491,7 @@ function SyncCard({ navigation }: any) {
       <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
-        {on ? null : <Btn small kind="prism" title="Sign in" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}
+        {on ? null : <Btn small kind="prism" title={$t("app.screens.Extras.sign_in", "Sign in")} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}
       </View>
     </Card>
   );
@@ -499,7 +499,7 @@ function SyncCard({ navigation }: any) {
 /** Last on the page, so nobody hits it on the way to a setting. */
 function SignOutButton({ navigation }: any) {
   const on = useSession(x => x.mode === 'online'); if (!on) return null;
-  return <Btn kind="danger" title="Sign out" style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
+  return <Btn kind="danger" title={$t("app.screens.Extras.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 

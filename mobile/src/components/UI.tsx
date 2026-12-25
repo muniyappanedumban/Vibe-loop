@@ -381,7 +381,7 @@ export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 
   if (!msg) return null;
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
-      {logo ? <Image source={require('../../assets/icon.png')} style={{ width: 18, height: 18, borderRadius: SKY_RADIUS.chip / 2 }} accessibilityLabel="LoopVib" /> : null /* owner GO 15 Dec: LoopVib logo on toasts (features.notifyLook, OFF) */}
+      {logo ? <Image source={require('../../assets/icon.png')} style={{ width: 18, height: 18, borderRadius: SKY_RADIUS.chip / 2 }} accessibilityLabel={$t("app.components.UI.loopvib", "LoopVib")} /> : null /* owner GO 15 Dec: LoopVib logo on toasts (features.notifyLook, OFF) */}
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={inkOn(kind === 'ok' ? C.ink : C.danger)} />
       <Text accessibilityLiveRegion="polite" style={{ color: inkOn(kind === 'ok' ? C.ink : C.danger)/* dark: the bar is light, white words vanished on it */, fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>

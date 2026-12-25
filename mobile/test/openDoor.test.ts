@@ -1,6 +1,9 @@
 // Owner 16 Dec: people see only what is on. The page rule is the gate's own; buttons follow it only while hideOffButtons is on.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { doorShown, pageOpen } from '../src/lib/openDoor.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const require = createRequire(import.meta.url); const babel = require('@babel/core'); const plugin = require('../scripts/babel-open-doors.js');
 const out = (code: string, filename = '/x/src/a.tsx') => babel.transformSync(code, { filename, configFile: false, babelrc: false, parserOpts: { plugins: ['jsx', 'typescript'] }, plugins: [plugin] }).code as string;
 const cfg = (on: boolean, screens = {}) => ({ features: { hideOffButtons: on }, screens, modules: { social: true, chat: true } });
@@ -29,6 +32,6 @@ test('what the build step touches', () => {
 });
 test('the whole app still builds through it, and many buttons are covered', () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `${d}/${f}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') ? [p] : []; }); let n = 0;
-  for (const f of walk('src')) { const s = readFileSync(f, 'utf8'); if (s.includes('navigate(')) n += (out(s, `/x/${f}`).match(/globalThis\.__door &&/g) ?? []).length; }
+  for (const f of walk('src')) { const s = __RFS(f, 'utf8'); if (s.includes('navigate(')) n += (out(s, `/x/${f}`).match(/globalThis\.__door &&/g) ?? []).length; }
   assert.ok(n > 640, String(n)); console.log('buttons covered', n);
 });

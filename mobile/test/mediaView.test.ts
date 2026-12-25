@@ -2,7 +2,10 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { clearViews, isNarrow, noteViews, plays, viewOf, _size } from '../src/lib/mediaView.ts';
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 const link = (p: string, exp: number, sig = 'x') => `${p}?v=u&exp=${exp}&vsig=${sig}`;
 const T = 1_800_000_000; beforeEach(() => clearViews());
 test('view maps at any depth, and <key>View beside <key>', () => {
