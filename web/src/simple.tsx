@@ -2,6 +2,8 @@
 import { useMemo, useState } from 'react';
 import { api, mediaSrc, rupees } from './api';
 import { costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, type Pick, type Rules, type RulesForm } from './simpleModel';
+import { WordsOn } from './freeAds';
+import type { Words } from './freeAdsModel';
 import { Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
 
 export const useSimple = () => useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => simpleOn(c.features)).catch(() => false), []).data === true;
@@ -27,11 +29,11 @@ export function PickOwn({ what, label, now, most = 1, set }: { what: 'items' | '
 }
 
 /** What people will see, beside the form, while the words are typed. */
-export function LiveAd({ name, title, body, cta, picture, textStyle }: { name: string; title: string; body: string; cta?: string; picture?: string; textStyle?: string | null }) {
+export function LiveAd({ name, title, body, cta, picture, textStyle, words }: { name: string; title: string; body: string; cta?: string; picture?: string; textStyle?: string | null; words?: Words }) {
   return <aside className="livead" aria-label="How your ad looks"><p className="muted small">How your ad looks</p>
-    <div className={`preview__frame${textStyle ? ` textad textad--${textStyle}` : ''}`}><p className="preview__label">Sponsored · {name}</p>
+    <div className={`preview__frame${textStyle ? ` textad textad--${textStyle}` : ''}`}><p className="preview__label">Sponsored · {words?.brand || name}</p>
       {textStyle ? null : picture ? <img src={picture} alt="" /> : <div className="preview__blank">Your picture or video</div>}
-      {title ? <b>{title}</b> : null}<p>{body || (title ? '' : 'Your words')}</p>{cta ? <span className="btn btn--primary btn--sm">{cta}</span> : null}</div>
+      {title ? <b>{title}</b> : null}<p>{body || (title ? '' : 'Your words')}</p><WordsOn w={words} />{cta ? <span className="btn btn--primary btn--sm">{cta}</span> : null}</div>
     <p className="muted small">The size changes a little from phone to phone.</p></aside>;
 }
 
@@ -41,9 +43,10 @@ export function CostStats({ t }: { t: { impressions: number; clicks: number; spe
 
 type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: string | null };
 /** Rules that act by themselves. Each line is there only while LoopVib has its switch on; with none on, the card is not drawn. */
-export function RulesCard({ id }: { id: string }) {
+export function RulesCard({ id, free = false }: { id: string; free?: boolean }) {
   const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]);
-  return q.data && ['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => q.data!.on[k]) ? <RulesForm1 key={JSON.stringify(q.data)} id={id} saved={q.data} done={q.setData} /> : null;
+  const saved = q.data && free ? { ...q.data, on: { ...q.data.on, budgetGuard: false } } : q.data;      // a free ad has no budget to guard
+  return saved && ['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => saved.on[k]) ? <RulesForm1 key={JSON.stringify(saved)} id={id} saved={saved} done={q.setData} /> : null;
 }
 function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own) => void }) {
   const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f); const [said, setSaid] = useState(false);

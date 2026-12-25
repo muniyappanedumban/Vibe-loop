@@ -2,6 +2,7 @@
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
+import type { FreeOf, Say, Words } from './freeAdsModel';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
 const KEY = 'vibeloop.adworks.token';
@@ -128,9 +129,10 @@ export interface Advertiser { id: string; advertiserType?: 'normal' | 'professio
   policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; /** goals the admin switched off for new campaigns */ goalsOff?: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number; map?: { url: string; credit?: string } | null } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
-  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number } }
+  reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
+  /** the state in one plain word (shop_ads.say) */ say?: Say; /** "Free ad" or "Gift from LoopVib" */ label?: string; free?: FreeOf }
 export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; invalid?: { total: number | null; byReason: Record<string, number> }; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
-export interface Creative { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
+export interface Creative extends Words { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
@@ -148,6 +150,8 @@ export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks', 'search', 'vid
 export const PLACE_LABEL: Record<string, string> = { feed: 'Home feed', explore: 'Explore', flicks: 'Between short videos', blinks: 'Between stories', search: 'Search results', video_pre: 'Before a video (skippable)', video_post: 'After a video' };  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
 export const HUSH_PLACEMENTS = [['hush_inbox', 'Chat list row'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;
+/** Places in words, for a line that names them. */
+export const placeNames = (ps: string[]) => ps.map(p => PLACE_LABEL[p] ?? HUSH_PLACEMENTS.find(h => h[0] === p)?.[1] ?? p).join(', ');
 
 // ---------- formatting: INR from integer paise, dates in IST ----------
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });

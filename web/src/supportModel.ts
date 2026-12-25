@@ -1,7 +1,7 @@
 // R67 part 2 (web): Ads Manager support tickets on the existing support desk (support_desk.py + Speak Up list). Pure, tested.
 export const CATS = [['ads_billing', 'Ads billing, wallet or invoices'], ['payment', 'A payment'], ['technical', 'Something isn’t working'], ['account', 'My account'], ['feedback', 'Feedback']] as const;
 export type Ticket = { id: string; ticket: string; status: string; mergedInto?: string | null; subject?: string; category: string; at: number; updatedAt: number; details?: string;
-  updates?: { at: number; status?: string; message?: string }[]; conversation?: { at: number; from?: string; text?: string }[] };
+  updates?: { at: number; status?: string; message?: string }[]; conversation?: { at: number; from?: string; text?: string }[]; /** asked from the page of one ad (ads_help) */ campaign?: { id: string; name: string } };
 const LABEL: Record<string, string> = { open: 'Open', reviewing: 'Being looked at', assigned: 'Assigned', waiting: 'Waiting for you', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
 export const statusLabel = (s: string) => LABEL[s] ?? s.replace(/_/g, ' ');
 export const canReply = (t: Ticket) => t.status !== 'closed' && !t.mergedInto;      // a merged ticket continues in the other one (server 409)

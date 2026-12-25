@@ -39,7 +39,7 @@ import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, birthText, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, PLACE_LABEL, HUSH_PLACEMENTS, placeNames, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
   dayOf } from './api';
 import { toXlsx, printPdf } from './exporters';
@@ -47,8 +47,10 @@ import { withDiffs, type Version } from './versionDiff';
 import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stagePill, type Stage } from './leadStage';
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
+import { AdWords, AskAd, Cost, FreeFacts, LinkHelp, PayPick, RunAgain, SayStatus, WordsOn, useAllowed } from './freeAds';
+import { NO_WORDS, PROFILE_BUTTONS, byKind, rulesOf, wordsBody, wordsForm, wordsProblem, firstWay, chooseWay, type Allowed, type WordsForm } from './freeAdsModel';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
@@ -356,8 +358,8 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
         {h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">CTR</th>{h('startAt', 'Dates (IST)')}</tr></thead>
       <tbody>{rows.map(c => (
         <tr key={c.id}><td><input type="checkbox" aria-label={`Select ${c.name}`} checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>
-          <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
-          <td><Status s={statusOf(c)} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
+          <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{goalLabel(c.objective)} · {c.label ?? c.pricing.toUpperCase()}</div></td>
+          <td><SayStatus c={c} why /></td><td>{c.pricing === 'free' ? <Cost c={c} /> : canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : <Cost c={c} />}</td><td>{c.pricing === 'free' ? '—' : rupees(c.spent)}</td><td>{num(c.impressions)}</td>
           <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
       </table></div>
     </div>
@@ -386,7 +388,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
 
 const tabLabel = (s: string) => s === 'pending' ? 'in review' : s;
 export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('all'); const [kind, setKind] = useState('all');
   const [text, setText] = useState('');
   const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
   const chips = filterChips(filter, text, tabLabel);
@@ -400,13 +402,14 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
         {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{tabLabel(s)}</button>)}
       </div>
       <label className="field search"><span className="field__label">Search by name</span><input type="search" value={text} onChange={e => setText(e.target.value)} maxLength={120} /></label>
+      {q.data?.some(c => c.pricing === 'free') ? <Field label="Kind of ad"><select value={kind} onChange={e => setKind(e.target.value)}><option value="all">All ads</option><option value="paid">Paid ads</option><option value="free">Free ads</option><option value="gift">Gifts from LoopVib</option></select></Field> : null}
       {chips.length ? <div className="chips" aria-label="Filters in use">{chips.map(c => <span key={c.kind} className="chip">{c.label}
         <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => c.kind === 'status' ? setFilter('all') : setText('')}>×</button></span>)}</div> : null}
       {bs.data?.length ? <label className="field"><span className="field__label">Working on brand</span><select value={myBrand} onChange={e => { setBrand(e.target.value); saveBrand(e.target.value); }}>
         <option value={ALL}>All brands and {adv?.businessName ?? 'your business'}</option>{bs.data.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <Gate q={q}>{cs => {
-        const rows = filterRows(byBrand(cs, myBrand), filter, text);
-        return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : filter === 'all' && !text.trim()
+        const rows = filterRows(byKind(byBrand(cs, myBrand), kind), filter, text);
+        return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : kind !== 'all' ? <Empty title="No campaigns of this kind"><button className="btn btn--link" onClick={() => { setKind('all'); setFilter('all'); setText(''); }}>Show all campaigns</button></Empty> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
           : text.trim() ? <Empty title="No campaigns match"><button className="btn btn--link" onClick={() => { setFilter('all'); setText(''); }}>Clear filters</button></Empty>
@@ -462,16 +465,16 @@ function GoalResult({ id }: { id: string }) {
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
-  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string; learnRouteId: string };
+  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string; learnRouteId: string; giftId: string; words: WordsForm };
 const toDraft = (c?: Campaign): Draft => {
   const now = Date.now() + 3600_000;
   const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
   return { name: c?.name ?? '', type: c?.type ?? (qs.get('post') ? 'sponsored_post' : 'profile_promotion'), objective: c?.objective ?? qs.get('objective') ?? 'reach', postId: c?.postId ?? qs.get('post') ?? '', url: String(c?.creative?.url ?? ''),
-    pricing: c?.pricing ?? 'cpm', budget: c ? String(c.budget / 100) : '500', dailyCap: c?.dailyCap ? String(c.dailyCap / 100) : '',
+    pricing: c?.pricing ?? 'cpm', budget: c?.budget ? String(c.budget / 100) : '500', dailyCap: c?.dailyCap ? String(c.dailyCap / 100) : '',
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
     countries: ((c?.targeting?.countries as string[]) ?? []).join(', '), /* what an older campaign targeted: only to warn before saving it as India */ interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
-    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? ''), learnRouteId: String(c?.creative?.learnRouteId ?? '') };
+    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? ''), learnRouteId: String(c?.creative?.learnRouteId ?? ''), giftId: String(c?.creative?.giftId ?? ''), words: wordsForm(c?.creative as Creative | undefined) };
 };
 const STEPS = ['Goal', 'Audience', 'Budget & schedule', 'Review'] as const;
 
@@ -494,7 +497,7 @@ function clearInvalid(e: FormEvent<HTMLFormElement>) {
 }
 
 export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign; adv: Advertiser; copyOf?: Campaign }) {
-  const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
+  const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, giftId: '', name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
   // R113: editing — a dot while the draft differs from the campaign as loaded, and the browser asks before leaving the page
   const [loaded] = useState(() => JSON.stringify(d));
   const dirty = !!existing && JSON.stringify(d) !== loaded;
@@ -536,15 +539,20 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
-  const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
+  const allowed = useAllowed().data, free = d.pricing === 'free', freeRules = rulesOf(allowed, d.giftId), badWords = wordsProblem(d.words ?? NO_WORDS);
+  const budget = free ? 0 : Math.round(Number(d.budget) * 100), cap = !free && d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim().length >= 2 ? d.name.trim() : defaultName(d.objective, d.start), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
-    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.type === 'profile_promotion' && d.learnRouteId ? { learnRouteId: d.learnRouteId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
+    ...(free && d.giftId ? { giftId: d.giftId } : {}), creative: { ...wordsBody(d.words ?? NO_WORDS), ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.type === 'profile_promotion' && d.learnRouteId ? { learnRouteId: d.learnRouteId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
+  // a new ad starts with what can be sent now: the free one while paid ads are closed. Once, and only while nobody chose.
+  const began = useRef(false); useEffect(() => { if (!allowed || began.current) return; began.current = true; const w = firstWay(allowed); if (existing || copyOf || w === 'paid') return;
+    setD(x => { const r = chooseWay(x, w, allowed, fromIstInput(x.start), fromIstInput(x.end)); return { ...r.d, end: toIstInput(r.end) }; }); }, [allowed]);      // eslint-disable-line react-hooks/exhaustive-deps
   const again = useRef(sameTry()).current;
   const save = () => a.run(async () => {
+    if (badWords) { setStep(0); throw new Error(badWords); }
     if (noBrand) { setStep(0); if (mode === 'everything') setStop(BRAND_STOP); throw new Error(brands.data?.length ? 'Choose the brand this campaign is for.' : 'Add a brand first: Company page, Brands.'); }
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
-    if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
+    if (existing && !free && existing.pricing !== 'free' && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
       const diff = budget - existing.budget;
       if (!await ask(`Budget ${rupees(existing.budget)} → ${rupees(budget)} (${diff >= 0 ? '+' : '−'}${rupees(Math.abs(diff))})${(cap ?? null) !== (existing.dailyCap ?? null) ? `, daily cap ${rupees(existing.dailyCap)} → ${rupees(cap)}` : ''}.\n\nNothing is charged now. When you resubmit, the new budget must be available in your wallet, and you're only charged for real delivery.`, 'Continue')) return;
     }
@@ -563,7 +571,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{order.indexOf(i) + 1}. {s}</button></li>)}</ol>
       <form ref={formRef} className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
-          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
+          <PayPick a={allowed} d={d} start={d.start ? fromIstInput(d.start) : 0} end={d.end ? fromIstInput(d.end) : 0} set={(x, end) => setD({ ...x, end: end ? toIstInput(end) : x.end })} />
+          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.filter(t => !adv.policy?.goalsOff?.includes(t.objective)).map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, ...(free ? {} : { pricing: t.pricing, placements: t.placements }) })}>{t.name}</button>)}</div> : null}
           {adv.needsBrand && brands.data && !brands.data.length ? <p className="notice" role="status">Your company has no brand yet. A campaign needs one. <a href="#/company">Add a brand on the Company page</a>.</p> : null}
           {brands.data?.length ? <Field label={adv.needsBrand ? 'Brand *' : 'Brand'} hint={adv.needsBrand ? 'Your company’s budgets are kept for each brand.' : 'Shown as the advertiser on the ad. Leave as your business if unsure.'}><select value={d.brandId} required={adv.needsBrand === true} onChange={e => set('brandId', e.target.value)}><option value="">{adv.needsBrand ? 'Choose the brand' : adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
@@ -572,6 +581,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {d.type === 'sponsored_post' && !simple && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
+          <LinkHelp a={allowed} url={d.url} pick={url => set('url', url)} />
+          <AdWords a={allowed} w={d.words ?? NO_WORDS} set={w => set('words', w)} video={d.type === 'sponsored_post'} picture={d.type === 'sponsored_post'} />
           {d.objective === 'app_installs' && <div className="grid2">
             <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
             <Field label="App Store link" hint="https://apps.apple.com/…"><input type="url" value={d.iosUrl} onChange={e => set('iosUrl', e.target.value)} pattern="https://apps\.apple\.com/.*" /></Field>
@@ -583,12 +594,12 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {notOnlyIndia(d.countries) ? <p className="notice" role="status">This campaign targeted {d.countries}. Saving it changes the audience to India only.</p> : null}
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
-          {!existing ? <Bundles pick={b => setD({ ...d, placements: b.placements, budget: String(b.price / 100), dailyCap: '', end: toIstInput(fromIstInput(d.start || toIstInput(Date.now() + 3600_000)) + b.days * 86_400_000) })} /> : null}
+          {!existing && !free ? <Bundles pick={b => setD({ ...d, placements: b.placements, budget: String(b.price / 100), dailyCap: '', end: toIstInput(fromIstInput(d.start || toIstInput(Date.now() + 3600_000)) + b.days * 86_400_000) })} /> : null}
           {/* Hush placements are listed only when LoopVib has switched at least one on (approved Hush ad-free policy otherwise) */}
           {(([['Glow', PLACEMENTS.map(p => [p, PLACE_LABEL[p] ?? p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
-              {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
-                return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by LoopVib'}</label>; })}
+              {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p) && (!free || !freeRules || freeRules.places.includes(p));  // admin policy decides what's offered
+                return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : free && (adv.policy?.placements ?? ['feed', 'explore']).includes(p) ? ' — Not for free ads' : ' — Turned off by LoopVib'}</label>; })}
             </fieldset>))}
           <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
@@ -602,29 +613,30 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <p className="small">{audienceText(est.audience) ?? (est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match: too few to show.` : est.estimate != null ? `At least ${num(est.estimate)} accounts match today.` : '')} <span className="muted">{est.note}</span></p></div> : null}
         </>}
         {step === 2 && <>
-          <Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
+          {free ? <FreeFacts r={freeRules} /> : <><Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
           <Field label="Total budget (₹) *" hint={minBudget ? `Minimum ${rupees(minBudget)}` : undefined}><input type="number" min={1} step="0.01" value={d.budget} onChange={e => set('budget', e.target.value)} required /></Field>
-          <Field label="Daily cap (₹, optional)"><input type="number" min={1} step="0.01" value={d.dailyCap} onChange={e => set('dailyCap', e.target.value)} /></Field>
+          <Field label="Daily cap (₹, optional)"><input type="number" min={1} step="0.01" value={d.dailyCap} onChange={e => set('dailyCap', e.target.value)} /></Field></>}
           <div className="grid2">
             <Field label="Starts (IST)"><input type="datetime-local" value={d.start} onChange={e => set('start', e.target.value)} required /></Field>
-            <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
+            <Field label="Ends (IST)" hint={`At most ${free && freeRules ? freeRules.days : 90} days`}><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
           <HolidayNote start={d.start} end={d.end} />
-          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
-          <ReachPanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
+          {free ? null : <><QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
+          <ReachPanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} /></>}
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
           <dl className="dl">
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : d.learnRouteId ? `Learn Route: ${lrn.data?.find(l => l.id === d.learnRouteId)?.name ?? 'your listing'}` : 'Your profile'}</dd></div>
-            <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
+            <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{placeNames(d.placements) || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             {[['Where', placeText(extraToTargeting(d.extra))], ['For', peopleText(extraToTargeting(d.extra))]].map(([k, v]) => v ? <div key={k}><dt>{k}</dt><dd>{v}</dd></div> : null)}
             {timesOut(d.extra.times ?? noTimes) ? <div><dt>Times</dt><dd>Only at the times you chose</dd></div> : null}
-            <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
-            <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
+            <div><dt>Budget</dt><dd>{free ? d.giftId ? 'Gift from LoopVib: nothing to pay' : 'Free ad: nothing to pay' : `${rupees(budget)} ${d.pricing.toUpperCase()}`}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
+            <div><dt>Schedule</dt><dd>{d.start && d.end ? `${when(fromIstInput(d.start))} → ${when(fromIstInput(d.end))}` : '—'}</dd></div>
           </dl>
-          <div className="notice">Saving creates a <b>draft</b> — nothing is charged. When you submit, the budget must be available in your ad wallet; spend is charged only for real, valid delivery, and unspent budget stays in your wallet. Reach and clicks are estimates, never guaranteed. The CPM rate is locked when staff approve.</div>
+          {d.words?.tagline || d.words?.offer ? <dl className="dl"><div><dt>Words</dt><dd>{[d.words.tagline, d.words.offer].filter(Boolean).join(' · ')}</dd></div></dl> : null}
+          {free ? <><FreeFacts r={freeRules} /><p className="muted small">Saving creates a draft. Open it and send it for review when it is ready.</p></> : <div className="notice">Saving creates a <b>draft</b> — nothing is charged. When you submit, the budget must be available in your ad wallet; spend is charged only for real, valid delivery, and unspent budget stays in your wallet. Reach and clicks are estimates, never guaranteed. The CPM rate is locked when staff approve.</div>}
         </div>}
         <FormError err={a.err} />
         <div className="row">
@@ -660,12 +672,13 @@ export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
   const act = (action: CampaignAction) => a.run(async () => { await CAMPAIGN_ACTION[action](id); q.reload(); });
+  const allowed = useAllowed().data;
   const shop = useLoad(loadOptions, []), hold = shows(shop.data, 'hold');      // the hold card takes the place of Pause and Resume
   return (
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
         <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
-        <div className="page__head"><h1>{c.name} <Status s={statusOf(c)} /></h1>
+        <div className="page__head"><h1>{c.name} <SayStatus c={c} /></h1>
           <div className="row">
             {shows(shop.data, 'groups') ? <button className="btn" onClick={() => go(`/campaigns/${id}/groups`)}>Ad groups</button> : null}
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
@@ -674,33 +687,34 @@ export function CampaignDetail({ id }: { id: string }) {
             {!hold && c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
             {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
             {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
-            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask('Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
+            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask(c.pricing === 'free' ? 'Stop this ad for good?' : 'Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
         {hold && <HoldCard c={c} done={q.reload} />}
         {c.reviewNote && !(hold && c.state?.key === 'stopped') && <div className="notice">Reviewer note: {c.reviewNote}</div>}
         {c.status === 'rejected' && <AppealBox kind="campaign" id={c.id} />}
+        <RunAgain c={c} done={q.reload} />
         <SameCampaign key={c.status} c={c} />
         <div className="stats">
-          <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />
+          {c.pricing === 'free' ? <Stat label={c.label ?? 'Free ad'} value="Free" note={c.free?.viewsADay ? `At most ${num(c.free.viewsADay)} views a day` : 'Nothing is charged'} /> : <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />}
           <Stat label="Impressions" value={num(c.impressions)} />
           <Stat label="Unique reach" value={c.reach == null ? 'Fewer than 50' : num(c.reach)} note={c.reach == null ? undefined : c.reachNote} />
           <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `CTR ${(c.ctr * 100).toFixed(2)}%`} />
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
-        <BudgetChange c={c} done={q.reload} />
+        {c.pricing === 'free' ? null : <BudgetChange c={c} done={q.reload} />}
         <WhatWorked id={c.id} />
         {['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={c.id} /> : null}
         <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
-        {!['completed', 'cancelled', 'archived'].includes(c.status) ? <RulesCard id={c.id} /> : null}
+        {!['completed', 'cancelled', 'archived'].includes(c.status) ? <RulesCard id={c.id} free={c.pricing === 'free'} /> : null}
         <DeliveryCard id={c.id} />
         <AudienceReport id={c.id} />
-        <NotCharged invalid={c.invalid} />
-        <OutcomeBilling c={c} />{/* R135 §8: only while features.adsOutcomeBilling is on */}
+        {c.pricing === 'free' ? null : <><NotCharged invalid={c.invalid} />
+        <OutcomeBilling c={c} /></>}{/* R135 §8: only while features.adsOutcomeBilling is on */}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
@@ -710,16 +724,17 @@ export function CampaignDetail({ id }: { id: string }) {
           {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
           <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
-        </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
+        </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown.{c.pricing === 'free' ? '' : ' What you spent is above.'}</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
         <p className="muted small">{KIND_NOTE}</p>
         <Fresh of={c} reload={q.reload} />
         <Creatives campaign={c} />
+        <AskAd a={allowed} c={c} />
         <Versions id={c.id} />
         <h2>Settings</h2>
         <dl className="dl">
-          <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
-          <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
+          <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{placeNames(c.placements)}</dd></div>
+          <div><dt>Pricing</dt><dd>{c.label ?? c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
           <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
           {placeText(c.targeting) ? <div><dt>Where</dt><dd>{placeText(c.targeting)}</dd></div> : null}
           {peopleText(c.targeting) ? <div><dt>For</dt><dd>{peopleText(c.targeting)}</dd></div> : null}
@@ -769,8 +784,8 @@ export function Library({ studio = false, magic = false }: { studio?: boolean; m
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
         <div className="cards">{q.data.items.map(cr => (
           <article key={cr.id} className="card creative">
-            <div className="creative__preview"><span className="sponsored">Sponsored</span>{cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}<b>{cr.title || '(no headline)'}</b><p>{cr.body}</p></div>
-            <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
+            <div className="creative__preview"><span className="sponsored">Sponsored</span>{cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}<b>{cr.title || '(no headline)'}</b><p>{cr.body}</p><WordsOn w={cr} /></div>
+            <p><Status s={cr.status} /> <span className="muted small">{formatLabel(cr.format)}</span></p>
             <Field label="Use in campaign"><select defaultValue="" onChange={e => { const cid = e.target.value; if (cid) a.run(async () => { await api(`/business/creatives/${cr.id}/copy`, { method: 'POST', body: { campaignId: cid } }); setMsg('Copied as a draft — submit it for review in that campaign.'); }); }}>
               <option value="">Choose a campaign…</option>{(cs.data ?? []).filter(c => ['draft', 'changes', 'rejected', 'approved', 'active', 'paused'].includes(c.status)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
           </article>))}</div>
@@ -787,20 +802,21 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   const [open, setOpen] = useState(false);
   const a = useAction();
   const editable = !['completed', 'cancelled'].includes(campaign.status);
+  const allowed = useAllowed().data;
   return (<div data-mscreen="Creatives">
     <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
-    {open && <CreativeForm cid={campaign.id} name={campaign.name} done={() => { setOpen(false); q.reload(); }} />}
+    {open && <CreativeForm cid={campaign.id} name={campaign.name} allowed={allowed} free={campaign.pricing === 'free'} giftId={String(campaign.creative?.giftId ?? '')} done={() => { setOpen(false); q.reload(); }} />}
     <FormError err={a.err} />
     <Gate q={q}>{list => list.length ? (
       <div className="cards">{list.map(cr => (
         <article key={cr.id} className="card creative">
           <div className="creative__preview" aria-label="Preview">
             <span className="sponsored">Sponsored</span>
-            {cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}
-            <b>{cr.title || '(no headline)'}</b><p>{cr.body}</p><span className="cta">{cr.cta}</span>
+            {cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt={cr.alt ?? ''} loading="lazy" />}
+            <b>{cr.title || '(no headline)'}</b><p>{cr.body}</p><WordsOn w={cr} /><span className="cta">{cr.cta}</span>
           </div>
           <AdEffectsPick id={cr.id} picture={cr.media?.[0]?.url ? mediaSrc(firstPicture(cr.media)) : undefined} />{/* adEffects (OFF): nothing shows until admin turns it on */}
-          <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
+          <p><Status s={cr.status} /> <span className="muted small">{formatLabel(cr.format)}</span></p>
           {cr.reviewNote && <p className="small">Reviewer: {cr.reviewNote}</p>}
           {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}
           <div className="row">
@@ -812,8 +828,10 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   </div>);
 }
 
-function CreativeForm({ cid, name, done }: { cid: string; name: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string; headline?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
+function CreativeForm({ cid, name, allowed, free, giftId, done }: { cid: string; name: string; allowed: Allowed | null | undefined; free: boolean; giftId: string; done: () => void }) {
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string; headline?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string; words: WordsForm }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '', words: NO_WORDS });
+  const only = free ? rulesOf(allowed, giftId)?.formats ?? null : null, wordsNow = f.words ?? NO_WORDS;
+  useEffect(() => { if (only?.length && !only.includes(f.format)) setF(cur => ({ ...cur, format: only[0], cta: ctaFor(only[0], cur.cta) })); }, [only?.join()]);      // eslint-disable-line react-hooks/exhaustive-deps
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad', isJob = f.format === 'job_ad', isShop = f.format === 'product_ad' || f.format === 'collection_ad', isService = f.format === 'service_ad';
   const shopIds = (f.productIds ?? '').split(/[\s,]+/).filter(Boolean);
@@ -822,12 +840,12 @@ function CreativeForm({ cid, name, done }: { cid: string; name: string; done: ()
   const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.'
     : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
-    : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
+    : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : wordsProblem(wordsNow);
   const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
   const a = useAction(); const simple = useSimple();
   const storyPages = opts.data?.storyPages ?? 1, most = f.format === 'audio' ? 2 : f.format === 'blink' ? storyPages : 10;
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio' || (f.format === 'blink' && storyPages > 1); const cards = f.format === 'carousel' || (f.format === 'blink' && many); const isText = f.format === 'text'; const isAudio = f.format === 'audio';
-  const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
+  const needsUrl = ['image', 'video', 'carousel'].includes(f.format) && !PROFILE_BUTTONS.includes(f.cta) && !allowed?.linkCheck;
   const headMax = isBanner ? 40 : 80, hc = counter(f.title.length, headMax);   // R113: headline counter
   // R113: the picker's types, shared by the drop zone (dropped files go through the same upload as picked ones)
   const accept = isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm';
@@ -840,20 +858,22 @@ function CreativeForm({ cid, name, done }: { cid: string; name: string; done: ()
   return (
     <div className={simple && !looks ? 'beside' : undefined}><form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
+        media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null, ...wordsBody(wordsNow),
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
-      {looks ? <LookPick now={f.format} on={x => opts.data?.looks ? opts.data.looks.includes(x) : !formats.data || formatOn(formats.data, x)} pick={x => setF({ ...f, format: x, cta: ctaFor(x, f.cta) })} title={f.title} body={f.body} cta={f.cta} photo={f.media.find(m => m.local)?.local} /> : null}
+      {looks ? <LookPick now={f.format} on={x => (!only || only.includes(x)) && (opts.data?.looks ? opts.data.looks.includes(x) : !formats.data || formatOn(formats.data, x))} pick={x => setF({ ...f, format: x, cta: ctaFor(x, f.cta) })} title={f.title} body={f.body} cta={f.cta} photo={f.media.find(m => m.local)?.local} words={wordsBody(wordsNow)} /> : null}
       <div className="grid2">
-        {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
-        <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
+        {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.filter(x => !only || only.includes(x)).map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
+        <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{[...CTAS, ...(allowed?.moreButtons ?? [])].filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
         <div><Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={headMax} required={isBanner} aria-describedby="cf-head-count" /></Field>
           <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span></div>
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text" hint={isBanner ? 'At most 90 characters on a banner' : undefined}><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={isBanner ? 90 : 500} rows={isBanner ? 2 : 3} /></Field>
       <CaptionChecks title={f.title} body={f.body} />
+      <LinkHelp a={allowed} url={f.url} pick={url => setF(cur => ({ ...cur, url }))} />
+      <AdWords a={allowed} w={wordsNow} set={words => setF(cur => ({ ...cur, words }))} video={['video', 'flick', 'blink'].includes(f.format)} picture={!isText && !isAudio} />
       {(NEW_FORMATS as readonly string[]).includes(f.format) && formats.data && !formatOn(formats.data, f.format) && <div className="notice">LoopVib hasn't switched {formatLabel(f.format).toLowerCase()} ads on yet. You can prepare and submit this one; it only shows once they're on and it's approved.</div>}
       {isEvent && <fieldset className="field"><legend className="field__label">The event</legend><div className="grid2">
         <Field label="Event name *"><input value={f.evName} onChange={e => setF({ ...f, evName: e.target.value })} maxLength={80} required /></Field>
@@ -867,14 +887,14 @@ function CreativeForm({ cid, name, done }: { cid: string; name: string; done: ()
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
-      {!looks && !simple && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
+      {!looks && !simple && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}<WordsOn w={wordsBody(wordsNow)} />
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : f.format === 'blink' && many ? `Pages of the story (1–${most}), in this order *` : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={e => { e.preventDefault(); setOver(false); if (up.busy) return; const fs = [...e.dataTransfer.files]; const ok = fs.filter(x => accepts(accept, x));
             if (!ok.length) { setDropErr(fs.length ? 'That file type isn’t accepted here. Use one of the types listed for this field.' : null); return; }
             setDropErr(ok.length < fs.length ? fs.length - ok.length === 1 ? '1 file was left out: its type isn’t accepted.' : `${fs.length - ok.length} files were left out: their type isn’t accepted.` : null); add(many ? ok : ok.slice(0, 1)); }}>
-          <span className="drop__hint muted small" aria-hidden="true">Drop {many ? 'files' : 'a file'} here, or</span>
+          <span className="drop__hint muted small" aria-hidden="true">Drag {many ? 'files' : 'a file'} here, or</span>
           <input type="file" accept={accept} multiple={many} disabled={up.busy}
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
         </div>
@@ -891,7 +911,7 @@ function CreativeForm({ cid, name, done }: { cid: string; name: string; done: ()
       <FormError err={a.err} />
       <button className="btn btn--primary" disabled={a.busy || up.busy || !!problem}>{a.busy ? 'Saving…' : 'Save creative'}</button>
     </form>
-    {simple && !looks ? <LiveAd name={name} title={f.title} body={f.body} cta={isText && !f.url ? undefined : f.cta} picture={f.media.find(m => m.local)?.local} textStyle={isText ? f.style : null} /> : null}</div>
+    {simple && !looks ? <LiveAd name={name} title={f.title} body={f.body} cta={isText && !f.url ? undefined : f.cta} picture={f.media.find(m => m.local)?.local} textStyle={isText ? f.style : null} words={wordsBody(wordsNow)} /> : null}</div>
   );
 }
 

@@ -47,7 +47,7 @@ export function TicketView({ id }: { id: string }) {
     <section data-mscreen="TicketView" className="page narrow">
       <p><a href="#/support" className="back-link"><Icon name="back" size={14} /> Helpdesk</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={4} label="Loading ticket" /> : <>
-        <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>
+        <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>{q.data.campaign ? <p>About your ad <a href={`#/campaigns/${q.data.campaign.id}`}>{q.data.campaign.name}</a></p> : null}
         <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>
         {canReply(q.data) && <form className="card" onSubmit={e => { e.preventDefault(); if (text.trim()) post('reply', { text: text.trim() }); }}>
           {kept}<Field label="Reply"><textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={2000} /></Field>
