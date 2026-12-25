@@ -15,6 +15,7 @@ import { gamesOn } from '../../lib/games';
 import { useChat } from '../useChat';
 import { PHONE_SCREEN, boardOf, boardStep, phonesFor, switchOf } from '../../lib/phoneGames';
 import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
+import { count } from '../../lib/plural';
 
 function ChatGamesListScreen({ navigation, route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
@@ -61,7 +62,7 @@ export function ChatGameRoom({ route }: any) {
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? $t('app.chat.screens.ChatGames.could_not_join', 'Could not join'), true));
   const turn = myTurn(g, me); const s = g.state ?? {};
   return <View style={{ flex: 1 }}><CScreen><View testID={`chat-game-${g.game}`}>
-    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${minPlayers(g) - g.players.length} more player${minPlayers(g) - g.players.length === 1 ? '' : 's'} · they join from this chat's Games` : turn ? 'Your turn' : 'Waiting for the others'} />
+    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${count(minPlayers(g) - g.players.length, $t("app.chat.screens.ChatGames.more_player_one", "more player"), $t("app.chat.screens.ChatGames.more_player_other", "more players"))} · they join from this chat's Games` : turn ? 'Your turn' : 'Waiting for the others'} />
     {!g.mine && g.status === 'open' ? <CBtn title={$t("app.chat.screens.ChatGames.join_this_game", "Join this game")} onPress={join} /> : null}
     {g.game === 'line3' ? <View testID="chat-game-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {(s.cells ?? Array(9).fill(null)).map((v: number | null, i: number) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v == null ? '' : v === 0 ? ', X' : ', O'}`} disabled={!turn || v != null} onPress={() => move(i)}

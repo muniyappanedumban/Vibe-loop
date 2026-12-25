@@ -27,6 +27,7 @@ import { onEnter, onLeave } from '../lib/accountScope';
 import { byAccount } from '../lib/byAccount';
 import { sessionState, storedAccounts, wireSession } from '../lib/vaultWire';
 import { START, lists, vaultStore, type Deps, type VaultState } from '../lib/vaultStore';
+import { count } from '../lib/plural';
 
 const web = Platform.OS === 'web'; const ls = () => (globalThis as any).localStorage;
 // The slow hash: PBKDF2-SHA512 over the fast one. JavaScript only in this build, so the rounds are measured on this phone (about 0.4 s, the best of three)
@@ -165,7 +166,7 @@ function VaultPage({ navigation }: any) {
   const list = convs.filter(c => (v.open === 'decoy' ? shows.dec : shows.ids).includes(c.id));
   return (
     <CScreen>
-      <CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={list.length || read.got ? `${list.length} hidden chat${list.length === 1 ? '' : 's'}` : undefined} right={<CBtn small kind="ghost" title={$t("app.chat.vault.lock", "Lock")} onPress={() => { v.lock(); navigation.goBack(); }} />} />
+      <CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={list.length || read.got ? count(list.length, $t("app.chat.vault.hidden_chat_one", "hidden chat"), $t("app.chat.vault.hidden_chat_other", "hidden chats")) : undefined} right={<CBtn small kind="ghost" title={$t("app.chat.vault.lock", "Lock")} onPress={() => { v.lock(); navigation.goBack(); }} />} />
       <Ev motionKey="hush.r72_hush_media_private_vault_door_slide" kind="slide" trigger={v.open}>
       {list.map(c => (
           <CCard key={c.id} onLongPress={saved.includes(c.id) ? () => { v.unhide(c.id).catch(() => setErr('Couldn’t save. Nothing was changed.')); } : undefined} hint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

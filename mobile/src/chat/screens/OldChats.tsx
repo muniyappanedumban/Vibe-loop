@@ -9,7 +9,7 @@ import { t as $t, useConfig, useLimit, useSwitch } from '../../lib/config';
 import { online } from '../../lib/api';
 import { confirm } from '../../lib/dialog';
 import { MoModal } from '../../lib/motion';
-import { date } from '../../lib/locale';
+import { date, num, dateTime } from '../../lib/locale';
 import { guessMe, sizeText, sortOf, type OldMsg } from '../../lib/waImport';
 import { CBtn, CCard, CChip, CHeader, CNotReady, CRow, CScreen, CToggle, ct, useCToast } from '../ui';
 import { CC } from '../theme';
@@ -57,7 +57,7 @@ export function HushOldImport({ navigation }: any) {
       <CCard style={{ marginTop: 12 }}><Text style={ct.h3}>{$t(K + 'only', "Only you will see it")}</Text><Text style={[ct.small, { marginTop: 4 }]}>{$t(K + 'only_sub', "The other person is not told and gets nothing. It is kept on this device only. Signing out or removing the app deletes it.")}</Text></CCard>
       <CBtn style={{ marginTop: 16 }} title={busy ? $t(K + 'reading', "Reading") : $t(K + 'choose', "Choose the file")} disabled={busy} onPress={choose} /></>
       : <><CHeader title={p.title} sub={$t(K + 'from', "From another app")} onBack={part === null ? close : undefined} />
-        <CCard>{line($t(K + 'messages', "Messages"), p.chat.msgs.length.toLocaleString('en-IN'))}{line($t(K + 'pics', "Photos and videos"), np.length.toLocaleString('en-IN'))}{line($t(K + 'voice', "Voice messages"), nv.length.toLocaleString('en-IN'))}{line($t(K + 'first', "First message"), date(p.chat.first))}</CCard>
+        <CCard>{line($t(K + 'messages', "Messages"), num(p.chat.msgs.length))}{line($t(K + 'pics', "Photos and videos"), num(np.length))}{line($t(K + 'voice', "Voice messages"), num(nv.length))}{line($t(K + 'first', "First message"), date(p.chat.first))}</CCard>
         {p.chat.cut ? <Text style={[ct.small, { marginTop: 8 }]}>{$t(K + 'cut', "This chat is very long. The first 2,00,000 messages are kept.")}</Text> : null}
         {p.chat.people.length > 1 ? <><Text style={[ct.h3, { marginTop: 16, marginBottom: 8 }]}>{$t(K + 'which', "Which one is you?")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{p.chat.people.slice(0, 60).map(x => <CChip key={x} label={x} active={me === x} onPress={() => setMe(me === x ? null : x)} />)}</View></> : null}
         {np.length || nv.length ? <><Text style={[ct.h3, { marginTop: 16, marginBottom: 8 }]}>{$t(K + 'what', "What to bring")}</Text><CCard>
@@ -92,6 +92,6 @@ export function HushOldChat({ route, navigation }: any) {
       return <View>{day ? <Text style={[ct.tiny, { textAlign: 'center', marginVertical: 10 }]}>{date(m.at)}</Text> : null}
         {!m.by ? <Text style={[ct.small, { textAlign: 'center', marginVertical: 6 }]}>{m.text}</Text> : <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', marginBottom: 6, borderRadius: 18, paddingHorizontal: vsp(13), paddingVertical: vsp(9), backgroundColor: mine ? CC.teal : CC.surface, borderWidth: mine ? 0 : 1, borderColor: CC.line }}>
           {group && !mine ? <Text style={[ct.tiny, { color: CC.teal, marginBottom: 2 }]}>{m.by}</Text> : null}{m.file ? <Media id={id} m={m} mine={mine} /> : null}
-          {m.text ? <Text selectable style={{ color: mine ? inkOn(CC.teal) : CC.ink, fontSize: vfs(15), lineHeight: 21 }}>{m.text}</Text> : null}<Text style={{ alignSelf: 'flex-end', fontSize: vfs(11), marginTop: 2, color: mine ? inkOn(CC.teal) : CC.inkSoft }}>{new Date(m.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</Text></View>}</View>; }} />
+          {m.text ? <Text selectable style={{ color: mine ? inkOn(CC.teal) : CC.ink, fontSize: vfs(15), lineHeight: 21 }}>{m.text}</Text> : null}<Text style={{ alignSelf: 'flex-end', fontSize: vfs(11), marginTop: 2, color: mine ? inkOn(CC.teal) : CC.inkSoft }}>{dateTime(new Date(m.at), { hour: '2-digit', minute: '2-digit' })}</Text></View>}</View>; }} />
     <CBtn kind="ghost" style={{ marginVertical: 10 }} title={$t(K + 'drop', "Delete this old chat")} onPress={drop} /></CScreen>{toast}</View>;
 }

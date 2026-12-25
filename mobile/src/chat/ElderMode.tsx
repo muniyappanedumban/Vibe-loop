@@ -23,9 +23,10 @@ import { FieldRow } from '../components/FieldRow';
 import { chat, useChat } from './useChat';
 import { PartEnd } from './PartEnd';
 import { useShown, useVaultForCounts } from './vault';
+import { date } from '../lib/locale';
 
 const SHIELD: string = ['Family', 'Shield'].join('');      // Family Scam Shield's own page (vibeloop8); the row is there only when the page is
-const day = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+const day = () => date(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
 const ring = (n: string) => Linking.openURL(`tel:${n}`).catch(() => {});
 // the 20 s refresh runs only while this page is in front (it kept the realme busy from under other pages, 21 Dec)
 const useBack = () => { const here = useIsFocused(); useEffect(() => { if (!here) return; if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); const t = setInterval(() => chat.refreshConvs().catch(() => {}), 20000); return () => clearInterval(t); }, [here]); };
