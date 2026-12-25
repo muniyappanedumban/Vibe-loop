@@ -715,13 +715,17 @@ def og():
     with open(p, "rb") as f: return Response(f.read(), media_type="image/png", headers={"Cache-Control": "public, max-age=604800"})
 
 
+# Google Play signs the store app with its own key, not the upload key in ANDROID_SHA256: without this line every phone with the store app opened links in the
+# browser (read from the store install on a phone, 26 Dec: pm get-app-links). A certificate's fingerprint is public, never a secret.
+PLAY_SIGNED = {"app.vibeloop.mobile": "52:58:BB:49:6C:E4:90:E1:62:D9:CA:BC:A6:D0:26:57:BC:75:D3:51:54:0E:E4:50:36:64:8C:32:8B:7D:EE:C4"}
+
 @router.get("/.well-known/assetlinks.json")
 def assetlinks():
     """Android App Links: lets https://<site>/@handle and /p/<id> open in the app. Needs the release key fingerprint."""
     fps = [x.strip() for x in os.environ.get("ANDROID_SHA256", "").split(",") if x.strip()]
     ids = ("app.loopvib.mobile", "app.vibeloop.mobile")   # new app ID first; the old one stays while phones still have that app
     pkgs = [*ids, *([f"{i}.staging" for i in ids] if os.environ.get("ENV", "dev") != "prod" else [])]
-    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls", *(["delegate_permission/common.get_login_creds"] if os.environ.get("PASSKEY_RP_ID") else [])], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": fps}} for p in pkgs] if fps else [])
+    return JSONResponse([{"relation": ["delegate_permission/common.handle_all_urls", *(["delegate_permission/common.get_login_creds"] if os.environ.get("PASSKEY_RP_ID") else [])], "target": {"namespace": "android_app", "package_name": p, "sha256_cert_fingerprints": [*fps, *(k for k in [PLAY_SIGNED.get(p)] if k and k not in fps)]}} for p in pkgs] if fps else [])
 
 
 @router.get("/.well-known/apple-app-site-association")

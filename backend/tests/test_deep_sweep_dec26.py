@@ -38,3 +38,12 @@ def test_the_income_desk_only_offers_switches_that_exist(client, admin):
     from app.config_resolver import BASE
     r = client.get("/admin/income/rules", headers=admin); assert r.status_code == 200, r.text
     assert r.json()["sources"] and all(s["switch"] in BASE["features"] for s in r.json()["sources"])
+
+
+def test_links_open_in_the_app_from_the_play_store(client, monkeypatch):
+    from app.public_site import PLAY_SIGNED
+    monkeypatch.setenv("ANDROID_SHA256", "AA:BB")
+    got = {x["target"]["package_name"]: x["target"]["sha256_cert_fingerprints"] for x in client.get("/_site/.well-known/assetlinks.json").json()}
+    assert got["app.vibeloop.mobile"] == ["AA:BB", PLAY_SIGNED["app.vibeloop.mobile"]] and got["app.loopvib.mobile"] == ["AA:BB"]
+    monkeypatch.setenv("ANDROID_SHA256", PLAY_SIGNED["app.vibeloop.mobile"])
+    assert client.get("/_site/.well-known/assetlinks.json").json()[1]["target"]["sha256_cert_fingerprints"] == [PLAY_SIGNED["app.vibeloop.mobile"]]
