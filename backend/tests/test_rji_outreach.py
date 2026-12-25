@@ -122,3 +122,14 @@ def test_auto_scan_only_drafts(client, admin, riya, on):
     with SessionLocal() as db: assert run_auto(db) == 1
     assert msgs() == n0
     assert client.get("/rji/outreach", headers=u1).json()["items"][0]["status"] == "draft"
+
+def test_the_model_really_gets_the_question_in_its_own_shape(client, admin, riya, on, monkeypatch):
+    """26 Dec: the draft was asked for in another shape, so the model never answered and every offer was the template."""
+    import importlib
+    from app import rji_models, rji_outreach as O
+    seen = {}
+    def ask(cfg, model, system, messages): seen.update(system=system, last=messages[-1]["text"]); return "Hello, I can set up a booking page for your shop. Shall I tell you more?"
+    monkeypatch.setattr(rji_models, "_ask", ask)
+    monkeypatch.setattr(rji_models, "generate", lambda db, u, tier, messages, prefer="auto": {"text": rji_models.server_reply({**rji_models.DEFAULTS, "serverOn": True, "serverModel": "m"}, messages), "model": "m", "source": "server"})
+    with SessionLocal() as db: text, source = O.draft_for(db, db.get(M.User, "usr_riya"), "Booking pages for small shops.", {"name": "Shopkart", "gaps": ["hours"]})
+    assert source == "model" and text.startswith("Hello, I can set up") and "Booking pages for small shops." in seen["last"] and "polite first message" in seen["system"]

@@ -4,6 +4,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { sure } from '../Ask';
 import { codeWord } from '../plainWords';
+import { PARTS, PART_NAMES } from '../rjiParts';
 
 type Sum = { asked: number; failed: number; refused: number; shared: number; avgMs: number | null; avgWaitMs: number | null };
 type Row = Sum & { name: string };
@@ -13,8 +14,7 @@ type Cat = Record<string, { size: string; ram: string; licence?: string; busines
 type Cfg = Record<string, unknown> & { catalogue: Cat; serverModel: string; fallbackModel: string; modelByFeature: Record<string, string>; modelByPlan: Record<string, string> };
 const LIMITS: [string, string, number, number, number][] = [['maxAtOnce', 'Answers at the same time', 1, 64, 1], ['queueMax', 'Most people waiting', 0, 1000, 1], ['queueSec', 'Longest wait (seconds)', 0, 60, 1], ['contextTokens', 'Memory of the talk (tokens)', 512, 32768, 1],
   ['temperature', 'Freedom of the answers (0 strict, 1.5 free)', 0, 1.5, 0.1], ['keepAliveMin', 'Unload the model after (minutes idle)', 0, 1440, 1], ['minFreeRamMb', 'Stop when free memory is under (MB, 0 = never)', 0, 512000, 1]];
-const PLANS = ['free', 'plus', 'pro', 'business', 'enterprise']; const PART_NAMES: Record<string, string> = { chat: 'Chat', support: 'Help answers', translate: 'Translation', content: 'Captions and posts', biz: 'Business help', assist: 'Writing help', tools: 'Document tools', leads: 'Leads', auto: 'Automatic replies', editor: 'Editor' };
-const PARTS = ['chat', 'support', 'translate', 'content', 'biz', 'assist', 'tools', 'leads', 'auto', 'editor'];
+const PLANS = ['free', 'plus', 'pro', 'business', 'enterprise'];
 
 export default function RjiGatewayCard({ installed }: { installed: string[] }) {
   const { Card, Pill } = KIT; const [c, setC] = useState<Cfg | null>(null); const [f, setF] = useState<Fig | null>(null); const [days, setDays] = useState(7); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);

@@ -116,9 +116,9 @@ def draft_for(db: Session, u: M.User, offer: str, b: dict) -> tuple[str, str]:
         from .rji_models import generate
         from .rji_plans import tier_of
         r = generate(db, u, tier_of(db, u), [
-            {"role": "system", "text": "Write one short, polite first message from a person to a business, under 60 words, plain text, no emoji, no promises, no prices "
+            {"from": "system", "text": "Write one short, polite first message from a person to a business, under 60 words, plain text, no emoji, no promises, no prices "
                                        "that were not given, no claims about the business beyond the gaps listed. Offer help once and ask if they would like to hear more."},
-            {"role": "user", "text": f"Business: {b['name']}. Its public page has: {gaps}. What I offer: {offer}"}], prefer="server")
+            {"from": "user", "text": f"Business: {b['name']}. Its public page has: {gaps}. What I offer: {offer}"}], prefer="server")
         if r and (t := (r.get("text") or "").strip()): return t[:900], "model"
     except Exception: log.exception("rji outreach draft")
     return f"Hello {b['name']}, I noticed your LoopVib page has {gaps}. {offer.strip()} Would you like to hear more?"[:900], "template"

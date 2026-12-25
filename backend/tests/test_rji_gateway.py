@@ -152,3 +152,19 @@ def test_a_slow_model_is_not_asked_again_and_again(monkeypatch):
     assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 1
     asked.clear(); monkeypatch.setattr(R, "_ask", lambda cfg, model, system, messages: asked.append(model) or "Open the Settings tab.")
     assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 2      # quick: one more try, as before
+
+def test_every_part_asks_the_model_in_the_right_shape():
+    """26 Dec: two parts never got an answer, one by naming "prefer" twice, one by sending "role" where the model layer reads "from". Every call in the code is read here."""
+    import ast, glob
+    n, bad = 0, []
+    for p in sorted(glob.glob("app/**/*.py", recursive=True)):
+        tree = ast.parse(open(p, encoding="utf-8").read())
+        for c in ast.walk(tree):
+            if not isinstance(c, ast.Call) or getattr(c.func, "attr", getattr(c.func, "id", "")) not in ("generate", "server_reply"): continue
+            base = getattr(getattr(c.func, "value", None), "id", "rji_models")
+            if base not in ("rji_models", "R"): continue
+            n += 1; named = {k.arg for k in c.keywords}; takes = ["db", "u", "tier", "messages", "prefer", "feature"][:len(c.args)] if getattr(c.func, "attr", getattr(c.func, "id", "")) == "generate" else ["cfg", "messages"][:len(c.args)]
+            if set(takes) & named: bad.append((p, c.lineno, "given twice"))
+            for d in ast.walk(c):
+                if isinstance(d, ast.Dict) and d.keys and not {k.value for k in d.keys if isinstance(k, ast.Constant)} >= {"from", "text"}: bad.append((p, c.lineno, "not from and text"))
+    assert n >= 20 and not bad, bad
