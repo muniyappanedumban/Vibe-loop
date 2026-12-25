@@ -29,3 +29,20 @@ def test_early_access(client, admin, riya, monkeypatch):
     with SessionLocal() as db: mark_paid(db, o.json()["orderId"], "razorpay"); db.commit()
     p = seen(fan); assert p["text"] == "first look" and p["earlyAccess"]["unlocked"]
     assert client.post(f"/posts/{pid}/early-access/buy", json={}, headers=fan).status_code == 409             # one payment is enough
+
+
+def test_a_locked_drop_sends_no_file(client, admin, riya, monkeypatch, tmp_path):
+    """26 Dec: the list of files stayed in the answer, so whoever hadn't paid was given the address."""
+    from app import models as M, routes_media
+    from tests.test_media_privacy import jpeg_with_exif
+    import app.monetize_eligibility as ME
+    monkeypatch.setattr(routes_media, "MEDIA_DIR", str(tmp_path)); monkeypatch.setattr(ME, "eligible", lambda db, u: True)
+    monkeypatch.setitem(BASE["features"], "earlyAccess", True); from app.cache import cache; cache.clear()
+    up = client.post("/media", headers=riya, files={"file": ("p.jpg", jpeg_with_exif(), "image/jpeg")}).json()
+    pid = client.post("/posts", json={"kind": "photo", "text": "first look", "mediaUrl": up["url"]}, headers=riya).json()["id"]
+    with SessionLocal() as db: x = db.get(M.Post, pid); x.canvas = {"hook": {"text": "first look"}}; db.commit()
+    assert client.put("/admin/early-access/settings", json={"pricePaise": 4900, "maxHours": 24}, headers=admin).status_code == 200
+    fan = login(client, "u4@demo.vibeloop.app"); assert up["id"] in client.get(f"/posts/{pid}", headers=fan).text
+    assert client.put(f"/posts/{pid}/early-access", json={"hours": 5}, headers=riya).status_code == 200
+    r = client.get(f"/posts/{pid}", headers=fan); assert r.json()["earlyAccess"]["locked"] and up["id"] not in r.text and "first look" not in r.text
+    assert up["id"] in client.get(f"/posts/{pid}", headers=riya).text      # its author sees it as always

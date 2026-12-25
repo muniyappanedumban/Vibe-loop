@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { call, useSession, ApiError, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
 import { realFile } from './fileKind';
-import { keepSent } from './showUrl';
+import { keepSent, showUrl } from './showUrl';
 import { uploadLoop, UploadError, uploadMax, DEFAULT_MAX_UPLOAD } from './uploadLoop';
 import { useConfig } from './config';
 import { sha256Hex } from './sha256Bytes';
@@ -89,8 +89,5 @@ export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?
 /** EM-13-062 audio Blinks: voice clips are stored as m4a / aac / mp3 / ogg / wav uploads. */
 export const isAudioUrl = (u?: string | null) => !!u && /\.(m4a|aac|mp3|ogg|oga|wav|weba)(\?|$)/i.test(u);
 
-/** Poster frame made by the server's render worker (null until the video Drop is rendered). */
-export const posterOf = (p: { media?: { poster?: string }[] | null; edit?: any }): string | null => {
-  const u = p.media?.[0]?.poster ?? p.edit?.poster; if (!u) return null;
-  const { useSession } = require('./api'); return u.startsWith('/') ? useSession.getState().apiUrl + u : u;
-};
+/** The cover of a post's video, or of one of its files (null until the server has made it). The cover of a private video opens only by this viewer's link (showUrl), as the video does. */
+export const posterOf = (p: { media?: { poster?: string }[] | null; edit?: any }, i = 0): string | null => showUrl(p.media?.[i]?.poster ?? (i ? null : p.edit?.poster));

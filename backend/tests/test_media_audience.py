@@ -87,3 +87,31 @@ def test_the_author_can_save_the_file_of_a_narrow_post_and_a_made_up_link_stays_
     r = client.get(f"/posts/{p['id']}/download", headers=riya); assert r.status_code == 200, r.text
     assert opens(client, r.json()["url"]) and not opens(client, r.json()["url"][:-1] + "~") and not opens(client, up["url"])
     assert client.get(f"/posts/{p['id']}/download", headers=person(STRANGER_ID)).status_code == 404
+
+# ---- 26 Dec: the cover picture of a video follows the video (before, anybody with the address of a private video's cover could open it)
+def with_cover(client, h, place, audience):
+    """A posted video with its cover, as the render worker leaves it. Returns (post id, cover)."""
+    clip, cover = place.upload(client, h), place.upload(client, h); p = post(client, h, clip["url"], audience)
+    with SessionLocal() as db:
+        db.get(M.MediaFile, cover["id"]).public = True; x = db.get(M.Post, p["id"]); x.media_kind = "video"
+        x.media = [{"url": clip["url"], "kind": "video", "poster": cover["url"]}]; x.edit = {"rendered": True, "poster": cover["url"]}; db.commit()
+    return p["id"], cover
+@pytest.mark.parametrize("audience", ["circle", "quiet"])
+def test_the_cover_of_a_narrow_video_opens_only_by_the_viewers_link(client, riya, place, audience):
+    pid, cover = with_cover(client, riya, place, audience); assert scope(cover["id"]) == "audience"
+    for h in (None, person(STRANGER_ID)): assert get(client, cover["url"], h).status_code == 404
+    mine = client.get(f"/posts/{pid}", headers=riya).json()["view"].get(cover["url"]); assert mine and opens(client, mine)
+def test_the_cover_of_a_public_video_is_open_and_closes_with_the_video(client, riya, place):
+    pid, cover = with_cover(client, riya, place, "public"); assert scope(cover["id"]) == "everyone" and opens(client, cover["url"])
+    assert cover["url"] not in client.get(f"/posts/{pid}", headers=riya).json()["view"]      # everybody's file: its plain address
+    with SessionLocal() as db: db.get(M.Post, pid).audience = "circle"; db.commit()
+    assert not opens(client, cover["url"])
+def test_another_cover_closes_the_one_before(client, riya, place):
+    pid, cover = with_cover(client, riya, place, "public"); new = place.upload(client, riya)
+    with SessionLocal() as db: db.get(M.MediaFile, new["id"]).public = True; x = db.get(M.Post, pid); x.edit = {**x.edit, "poster": new["url"]}; x.media = [{**x.media[0], "poster": new["url"]}]; db.commit()
+    assert opens(client, new["url"]) and not opens(client, cover["url"])
+def test_a_cover_kept_only_in_the_edit_counts_too(client, riya, place):
+    """A video without a list of files keeps its cover in the edit alone."""
+    pid, cover = with_cover(client, riya, place, "circle")
+    with SessionLocal() as db: db.get(M.Post, pid).media = None; db.commit()
+    assert not opens(client, cover["url"]) and client.get(f"/posts/{pid}", headers=riya).json()["view"].get(cover["url"])

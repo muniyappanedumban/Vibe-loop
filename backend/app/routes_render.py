@@ -70,4 +70,5 @@ def set_cover(pid: str, b: CoverIn, u: M.User = Depends(current_user), db: Sessi
     audit(db, u.id, "post.cover", f"{p.id} {at:.2f}s"); db.commit()
     from . import storage
     storage.commit(os.path.join(render.media_dir(), url.split("/")[-1]), url.split("/")[-1], "image/jpeg")
-    return {"poster": url, "at": round(at, 2)}
+    from .media_scope import views
+    return {"poster": url, "at": round(at, 2), "view": views(db, [url], u.id)}      # the cover of a video for some people opens by the author's link

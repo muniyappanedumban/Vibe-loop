@@ -35,6 +35,9 @@ def test_endpoint_off_404_owner_only_and_cached(client, riya, monkeypatch):
     with SessionLocal() as db: db.merge(M.KV(ns=MH.NS, key="usr_riya:mhvid000000000000000001", value={"candidates": [{"at": 1.0, "url": "/media/x.jpg", "score": 0.9}]})); db.commit()
     r = client.post("/media/mhvid000000000000000001/thumbnails", headers=riya)
     assert r.status_code == 200 and r.json()["candidates"][0]["score"] == 0.9                                 # stored: no second run
+    assert r.json()["view"] == {}      # no such file: nothing to sign
+    with SessionLocal() as db: db.merge(M.MediaFile(id="mhcov00000000000000000001", owner_id="usr_riya", mime="image/jpeg", size=10, kind="image", public=True, scope="audience", scan_status="clean")); db.merge(M.KV(ns=MH.NS, key="usr_riya:mhvid000000000000000001", value={"candidates": [{"at": 1.0, "url": "/media/mhcov00000000000000000001.jpg", "score": 0.9}]})); db.commit()
+    v = client.post("/media/mhvid000000000000000001/thumbnails", headers=riya).json()["view"]; assert "vsig=" in v["/media/mhcov00000000000000000001.jpg"]      # a cover for some people: the author's own link, to choose it again
 
 
 def test_one_running_request_per_person_and_erased_with_them(client, riya, monkeypatch):

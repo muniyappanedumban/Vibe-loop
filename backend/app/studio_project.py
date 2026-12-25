@@ -296,7 +296,8 @@ def put_cover(jid: str, b: CoverIn, u: M.User = Depends(current_user), db: Sessi
     if not p or p.author_id != u.id or p.media_url != v.get("out"): raise HTTPException(404, "Post not found")
     goes_live(db, v["cover"], u.id, "The cover"); media = list(p.media or [{"url": p.media_url, "kind": "video"}]); media[0] = {**media[0], "poster": v["cover"]}; p.media = media
     p.edit = {**(p.edit or {}), "poster": v["cover"]}; audit(db, u.handle, "post.cover", f"{p.id} {v['cover']}"); db.commit()
-    return {"poster": v["cover"]}
+    from .media_scope import views; link = views(db, [v["cover"]], u.id)
+    return {"poster": v["cover"], **({"view": link} if link else {})}
 
 
 @router.post("/studio/jobs/{jid}/cancel")

@@ -103,9 +103,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     if a := (pre.get("paths") or {}).get(p.id): d["paths"] = a      # what the viewer can choose next (loopPaths, OFF)
     if x := (pre.get("extras") or {}).get(p.id):
         from .post_extras import shown as _pxs; d.update(_pxs(db, me, p, x))
-    from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
-    urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
-    d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
+    from .media_scope import post_urls, views      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
+    d["view"] = views(db, post_urls(p), me.id)
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
@@ -254,8 +253,8 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None, known: tup
     out["duet"] = _duets(db, posts)
     out["autocap"] = _autocaps(db, posts)
     if me is not None:
-        from .media_scope import held
-        out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])
+        from .media_scope import held, post_urls
+        out["held"] = held(db, [x for p in posts for x in post_urls(p)])
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
     out["away"].load(uids)
     if me is not None:
