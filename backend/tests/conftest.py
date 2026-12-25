@@ -25,6 +25,15 @@ from app.main import app
 # depending on timing). Here every unstubbed send fails at once, as on a machine without a network. Tests that stub httpx.post are unchanged.
 from app import push as _push
 _push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
+# Tests never ask a real model. An unstubbed question to RAJI went to the Ollama of the computer the tests ran on: a 3 GB model was loaded for it (26 Dec), each answer
+# took 20 seconds and depended on the machine. Port 11434 is closed here, as on GitHub; a test that wants an answer gives its own.
+import socket as _socket
+if _first:
+    _connect = _socket.create_connection
+    def _no_model(address, *a, **k):
+        if address[1] == 11434: raise ConnectionRefusedError("no real model server in tests")
+        return _connect(address, *a, **k)
+    _socket.create_connection = _no_model
 
 from app import security as _security
 class _QuickHash:
