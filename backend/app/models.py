@@ -278,6 +278,7 @@ class Report(Base):
     reporter_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); target: Mapped[str] = mapped_column(String(80)); reason: Mapped[str] = mapped_column(String(120))
     reason_code: Mapped[str | None] = mapped_column(String(20), nullable=True); status: Mapped[str] = mapped_column(String(20), default="open", index=True)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
+    __table_args__ = (Index("ix_reports_target", "target"),)      # who reported this ad, post or person
 
 class PrivacyRequest(Base):
     __tablename__ = "privacy_requests"
@@ -322,6 +323,7 @@ class OtpRequest(Base):
     purpose: Mapped[str] = mapped_column(String(16), default="login", server_default="login")
     target: Mapped[str | None] = mapped_column(String(200), nullable=True)
     rate_limited: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
+    __table_args__ = (Index("ix_otp_requests_identifier", "identifier", "expires_at"),)      # the last code of a number or e-mail, asked several times for each sign-up
 
 class HandleChange(Base):
     __tablename__ = "handle_changes"
@@ -499,6 +501,7 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(12), default="created"); fee: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
     paid_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    __table_args__ = (Index("ix_orders_ref", "ref_id"),)      # the payments of one thing
 
 class Subscription(Base):
     __tablename__ = "subscriptions"
