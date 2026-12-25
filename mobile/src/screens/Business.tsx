@@ -3,6 +3,7 @@ import { useEditGuard } from '../lib/unsaved';
 import { useScreenKey } from '../lib/usePulled';
 import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
+import { reachWord } from '../lib/finalLabel';   // finalLabels (OFF)
 import type { Check } from '../lib/businessPlans';
 import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
 import { CampaignMore, SavedPeople } from '../ads/campaignMore';
@@ -348,7 +349,7 @@ function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
 }
 
 export function BusinessCampaign({ route, navigation }: any) {
-  const hold = useAdOptions()?.on.hold === true; const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const fl = useSwitch('finalLabels'); const hold = useAdOptions()?.on.hold === true; const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   // R153: a message button or a form is reviewed as its own part. One still a draft would never run, so it is sent with the campaign.
   const parts = useLoad<{ creatives: Part[] }>(id ? `/business/campaigns/${id}/creatives` : null); const [refused, setRefused] = useState(false);
   const sendAll = async () => { const now = await call<{ creatives: Part[] }>('GET', `/business/campaigns/${id}/creatives`);
@@ -364,7 +365,7 @@ export function BusinessCampaign({ route, navigation }: any) {
         {run ? <View style={{ marginTop: -S.md, marginBottom: S.md }}><AdRun c={c} can onChanged={x => r.setD((v: any) => ({ ...v, status: x?.status ?? v.status, endAt: x?.endAt ?? v.endAt, state: x?.state ?? v.state }))} /></View> : null}
         {c.reviewNote && !(run && c.state.key === 'stopped') ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
-        <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
+        <StatStrip style={{ marginTop: 8 }} items={[{ label: fl && reachWord(c.status, c.closedBefore) ? `${$t("app.screens.Business.reach", "Reach")} · ${reachWord(c.status, c.closedBefore) === 'final' ? $t("app.ads.final", "Final") : $t("app.ads.estimated", "Estimated")}` : 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         {c.objective === 'word_link' && id ? <WordResults id={id} /> : null}
         <AdPreview c={c} parts={parts.d?.creatives} />{toSend ? <AdCheck id={id} /> : null}
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />

@@ -1,11 +1,12 @@
 // Income by source on the income page (screens/Earn.tsx, features.incomePage, OFF; addresses: .coord/INCOME_API.md, backend/app/income.py). First one total and the list; a tap opens the rest.
 // A source that is OFF isn't in the server's list, so it isn't here. An estimate is never added to the total.
 import { vfs, vsp } from '../theme/tokens';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { incomeWord } from '../lib/finalLabel';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, LoadState, Row, Section, ToggleRow } from './UI';
+import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow } from './UI';
 import type { IconName } from './Icon';
 import { call } from '../lib/api';
 import { useGet } from '../lib/useGet';
@@ -23,7 +24,7 @@ type P = { navigation: any; show: (m: string, k?: 'ok' | 'err') => void };
 
 export function IncomeSources({ navigation, show }: P) {
   const [period, setPeriod] = useState<Period>('month'); const [at, setAt] = useState(today()); const [open, setOpen] = useState(''); const [busy, setBusy] = useState(false);
-  const q = `period=${period}&at=${at}`; const { d, err, load } = useGet<Income>(`/me/income?${q}`);
+  const q = `period=${period}&at=${at}`; const { d, err, load } = useGet<Income>(`/me/income?${q}`); const fl = useSwitch('finalLabels');
   const save = async () => { if (busy) return; setBusy(true); try { show(await downloadFile(`/me/income/report.csv?${q}`, `income-${d?.from ?? at}-${d?.to ?? at}.csv`)); } catch (e: any) { show(e?.message ?? $t(K + 'wrong', 'Something went wrong'), 'err'); } finally { setBusy(false); } };
   if (d && !d.on) return null;
   const yes = async (key: string, on: boolean) => { if (busy) return; setBusy(true); try { await call('PUT', `/me/income/sources/${encodeURIComponent(key)}`, { on }); await load(); } catch (e: any) { show(e?.message ?? $t(K + 'wrong', 'Something went wrong'), 'err'); } finally { setBusy(false); } };
@@ -33,6 +34,7 @@ export function IncomeSources({ navigation, show }: P) {
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <Card style={{ marginTop: S.sm }}>
       <Text style={T.small}>{d.from === d.to ? dayOf(d.from) : `${dayOf(d.from)} – ${dayOf(d.to)}`}</Text>
       <Text style={{ color: C.ink, fontWeight: '800', fontSize: vfs(32) }} accessibilityLabel={$t(K + 'total_is', 'Income {sum}').replace('{sum}', rupees(final(d.total)))}>{rupees(final(d.total))}</Text>
+      {fl && incomeWord(d.closed) ? <Tag label={incomeWord(d.closed) === 'final' ? $t("app.components.IncomeSources.final", "Final") : $t("app.components.IncomeSources.estimated", "Estimated")} color={incomeWord(d.closed) === 'final' ? C.ink : C.violet} /> : null}
       {d.total.estimated ? <Text style={T.small}>{$t(K + 'plus_est', 'Plus about {sum} estimated. It counts only after the check.').replace('{sum}', rupees(d.total.estimated))}</Text> : null}
       <View style={[row, { marginTop: S.sm }]}><Btn small kind="ghost" title={$t(K + 'before', 'Before')} onPress={() => setAt(move(at, period, -1))} /><Btn small kind="ghost" title={$t(K + 'after', 'After')} disabled={next > today()} onPress={() => setAt(next)} /></View>
       {!d.eligible ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'not_yet', 'Views don’t earn for you yet.')} {(d.whyNot ?? []).join(' ')}</Text> : null}

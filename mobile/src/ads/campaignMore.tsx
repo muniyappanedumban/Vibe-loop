@@ -9,6 +9,7 @@ import { ApiError, moduleCall } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { rupees } from '../lib/billPreview';
 import { downloadFile } from '../lib/downloadPdf';
+import { adProblems, type AdProblem } from '../lib/adProblems';
 import { ageRows, bodyOf, canCopy, canEdit, changesOf, copyBody, deliveryRows, editOf, editProblem, lastAppeal, refused, type AdCamp, type Appeal, type Delivery, type Earned, type Seen, type Step } from '../lib/adMore';
 
 const call = moduleCall('ads'); const K = 'app.ads.more.'; const path = (id: string) => `/business/campaigns/${encodeURIComponent(id)}`;
@@ -76,7 +77,6 @@ function EditPart({ c, done, close }: { c: AdCamp; done: () => void; close: () =
 export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigation: any; onChanged: () => void }) {
   const on = useSwitch('adsSamePages'), sales = useSwitch('adsEarnings'), why = useSwitch('adsDelivery'), who = useSwitch('adworks.audienceReport'), appeals = useSwitch('adworks.appeals');
   const [open, setOpen] = useState(c.status === 'rejected'), [edit, setEdit] = useState(false), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
-  if (!on) return null;
   const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { setMsg(await f()); } catch (e) { setMsg(e instanceof Error ? e.message : said(e)); } finally { setBusy(false); } };
   const copy = () => run(async () => {      // the ads of the first one come along; one that can't is said, the copy itself stays
     const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
@@ -84,7 +84,9 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
     for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
     navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
   const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
-  return <View style={{ marginTop: S.md }}>
+  const problems = <AdProblems c={c} navigation={navigation} copy={on && canCopy(c) && !busy ? copy : undefined} again={onChanged} />;      // adProblemCards (OFF): also while the More part is off
+  if (!on) return problems;
+  return <View style={{ marginTop: S.md }}>{problems}
     <Card><Row icon="chart" title={$t(K + 'more', 'More about this campaign')} sub={open ? undefined : !ran ? $t(K + 'more_sub_new', 'Change it, copy it, see what changed') : $t(K + 'more_sub', 'Sales, who saw it, history, copy and the report')} onPress={() => setOpen(!open)} /></Card>
     {!open ? null : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
@@ -98,6 +100,23 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
       {ran && sales ? <Sales id={c.id} /> : null}{ran && why ? <Why id={c.id} /> : null}{ran && who ? <Who c={c} /> : null}
       <History id={c.id} /></>}
   </View>;
+}
+
+/** adProblemCards (OFF): budget used up, not enough money in the ad wallet, numbers held back: each with what to do next. Only from the campaign's own state. */
+function AdProblems({ c, navigation, copy, again }: { c: AdCamp; navigation: any; copy?: () => void; again: () => void }) {
+  const on = useSwitch('adProblemCards'); if (!on) return null;
+  const list = adProblems(c as any); if (!list.length) return null;
+  const SAY: Record<AdProblem, [string, string]> = {
+    budget: [$t("app.ads.problems.budget", "The budget is used up"), $t("app.ads.problems.budget_next", "It stops showing. Make a copy with a new budget to keep going.")],
+    money: [$t("app.ads.problems.money", "Not enough money in the ad wallet"), $t("app.ads.problems.money_next", "It is on hold. Add money, then run it again.")],
+    numbers: [$t("app.ads.problems.numbers", "Numbers aren't shown yet"), $t("app.ads.problems.numbers_next", "They show once enough people have seen it. Check again later.")] };
+  return <View style={{ marginBottom: S.md, gap: S.sm }}>{list.map(k => <Card key={k} style={{ borderLeftWidth: 4, borderLeftColor: k === 'numbers' ? C.inkSoft : C.danger }}>
+    <Text style={T.h3} accessibilityRole="header">{SAY[k][0]}</Text><Text style={[T.small, { marginTop: 2 }]}>{SAY[k][1]}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+      {k === 'budget' && copy ? <Btn small title={$t("app.ads.problems.copy", "Make a copy")} icon="copy" onPress={copy} /> : null}
+      {k === 'money' ? <Btn small title={$t("app.ads.problems.add_money", "Add money")} icon="wallet" onPress={() => navigation.navigate('BusinessBilling')} /> : null}
+      {k === 'numbers' ? <Btn small kind="ghost" title={$t("app.ads.problems.check_again", "Check again")} onPress={again} /> : null}
+    </View></Card>)}</View>;
 }
 
 /** In the ad form: saved audiences to choose from, and saving the people chosen now. As on the website it carries the interests and the adults-only switch. */

@@ -6,7 +6,7 @@ import { S, T } from '../theme/tokens';
 import { Btn, Header, Screen } from '../components/UI';
 import { Card } from '../components/CompactCard';
 import { ApiError } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel, statusOf } from './model';
 import { mayOpen, shownPages } from './gates';
@@ -17,6 +17,8 @@ import { LeadChatBtn, FormGroups } from './leadChat';
 import { AdPicture } from './adPicture';
 import { AdRun, useAdOptions } from './shopAd';
 import { CampaignLevels } from './levels';
+import { AdSizes } from './adSizes';   // adsPhonePreview (OFF): feed, story and reel sizes with what is missing
+import { dayWord, reachWord, type FinalWord } from '../lib/finalLabel';   // finalLabels (OFF)
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -121,6 +123,8 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const hold = opts?.on.hold === true && !!now.state;
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
+  const fl = useSwitch('finalLabels'); const shut = fl ? (rep.data as { closedBefore?: string } | null)?.closedBefore : null;      // finalLabels (OFF): days the server closed are final
+  const fw = (w: FinalWord | null) => (w ? ` · ${w === 'final' ? $t("app.ads.final", "Final") : $t("app.ads.estimated", "Estimated")}` : '');
   return <Screen>
     <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(statusOf(c.data)) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
@@ -146,11 +150,12 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
       <Row label="Impressions" value={countOrDash(rep.data.impressions)} />
       <Row label="Clicks" value={countOrDash(rep.data.clicks)} />
       <Row label="Click rate" value={ctrText(rep.data.impressions, rep.data.clicks)} />
-      <Row label="Reach" value={countOrDash(rep.data.reach)} />
+      <Row label="Reach" value={countOrDash(rep.data.reach) + fw(reachWord(now.status, shut))} />
       {rep.data.refunded ? <Row label="Refunded" value={rupees(rep.data.refunded)} /> : null}
       {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
-      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
+      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day + fw(dayWord(d.day, shut))} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
     </Card> : null}
+    <AdSizes c={{ ...(rep.data ?? campaign), id: cid }} />
     <CampaignLevels id={cid} budget={now.budget} ended={['cancelled', 'completed', 'rejected', 'archived'].includes(now.status)} />
   </Screen>;
 }

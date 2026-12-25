@@ -19,6 +19,7 @@ from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["earn"]); BASE["features"].setdefault("incomePage", False); META.setdefault("incomePage", ("money", "vibeloop5", "money", ["money"]))
+BASE["features"].setdefault("finalLabels", False); META["finalLabels"] = ("money", "vibeloop8", "normal", [])   # UX gap 28: "Estimated" or "Final" beside income and ad numbers, from the months and days the server has closed, OFF
 STATES = ("estimated", "held", "waiting", "approved", "available", "paid"); DATE = r"^20\d\d-(0[1-9]|1[0-2])-\d\d$"; MONTH = r"^20\d\d-(0[1-9]|1[0-2])$"; ROW = {"est": "estimated", "held": "held", "waiting": "waiting"}
 ORDERS = {"month": "Monthly memberships", "year": "Memberships for longer", "gifts": "Gifts", "tips": "Tips", "courses": "Courses and sessions", "digital": "Digital products", "premium": "Plans for my videos", "brand": "Work with brands", "affiliate": "Links and recommendations", "sponsored": "Sponsored posts", "shop": "My shop", "delivery": "Deliveries", "change": "Changes by our team"}
 HOW = {"views": "Counted views, for each 1,000", "ads": "Your share of an ad shown right after your video", "month": "What members paid, less our fee", "year": "What members paid, less our fee", "gifts": "What fans paid, less our fee", "tips": "What fans paid, less our fee", "courses": "What people paid, less our fee",
@@ -84,6 +85,13 @@ def parts(db: Session, u: M.User, a: str, z: str, key: str | None = None) -> lis
                 if j["earned"]: put({"Sent": "paid", "Ready": "available", "Waits for a complaint": "held"}.get(j["state"], "approved"), j["earned"] * MILLI, 0, key="delivery", id=j["id"], ref=j["job"], day=today(j["at"]), at=j["at"], gross=j["earned"] * MILLI, fee=0, tax=0)
     return out
 
+def closed_months(db: Session, a: str, z: str) -> bool:
+    """finalLabels: is every month of the period closed (income.close_month)? Read only: the month row is never locked here."""
+    r = db.get(M.KV, (I.CAP, "month")); closed = set(((r.value if r else None) or {}).get("closed") or [])
+    y, m = int(a[:4]), int(a[5:7]); months = set()
+    while f"{y:04d}-{m:02d}" <= z[:7]: months.add(f"{y:04d}-{m:02d}"); y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return months <= closed
+
 def _sum(xs: list[dict]) -> dict[str, int]: return {s: paise(sum(x["net"] for x in xs if x["state"] == s)) for s in STATES}
 def _views(db: Session, u: M.User, a: str, z: str, ref: str | None = None) -> dict | None:
     ok, why = 0, defaultdict(int)
@@ -94,13 +102,14 @@ def _views(db: Session, u: M.User, a: str, z: str, ref: str | None = None) -> di
 
 @router.get("/me/income")
 def mine(period: Literal["day", "week", "month", "year"] = "month", at: str | None = Query(None, pattern=DATE), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
     _need(db, u); a, z = _span(period, at); xs = parts(db, u, a, z); by: dict[str, list] = defaultdict(list); bars: dict[str, int] = defaultdict(int)
     for x in xs: by[x["key"]].append(x); bars[x["day"][:7] if period == "year" else x["day"]] += x["net"]
     no = {k: I.may(db, u, k) for k in I.SOURCES}; keys = [k for k in I.SOURCES if by.get(k) or not no[k]] + [k for k in ORDERS if by.get(k)]; src = []
     for k in keys: src.append({"key": k, "name": _name(k), **_sum(by.get(k, [])), "how": HOW.get(k, "A reward our team made, with its own rules"), **({"mine": I.said_yes(db, u.id, k).get("on") is True} if k in I.OWN_YES else {})})
     r = I.rate_at(db, u, "views", "video", M.now_ms()) if not no["views"] and I.rules(db)["pay"] == "views" else None; v = _views(db, u, a, z); tot = {s: sum(x[s] for x in src) for s in STATES}
     return {"on": True, "eligible": not all(no.values()), "whyNot": sorted(set(no.values()) - {"", "This way to earn isn't open"}) if all(no.values()) else [], "from": a, "to": z, "total": tot, "sources": src, "views": {**(v or {"all": 0, "counted": 0, "leftOut": []}), "perThousand": r.amount if r else None} if v or r else None,
-            "bars": [{"from": k if len(k) == 10 else k + "-01", "net": paise(n)} for k, n in sorted(bars.items())]}
+            "bars": [{"from": k if len(k) == 10 else k + "-01", "net": paise(n)} for k, n in sorted(bars.items())], **({"closed": closed_months(db, a, z)} if feature(db, u, "finalLabels") is True else {})}
 
 @router.get("/me/income/rules")
 def my_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

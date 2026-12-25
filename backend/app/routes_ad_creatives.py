@@ -614,3 +614,7 @@ def put_safety(b: SafetyIn, a: M.User = Depends(MOD), db: Session = Depends(get_
            "blockedDomains": [d.strip().lower() for d in b.blockedDomains if d.strip()][:500], "maxCapsRatio": b.maxCapsRatio}
     db.merge(M.KV(ns="ads", key="brandSafety", value=val)); audit(db, a.handle, "ads.brandSafety", f"{len(val['blockedTerms'])} blocked terms"); db.commit()
     return safety_settings(db)
+
+from .config_resolver import BASE as _BASE_UX  # noqa: E402
+from .feature_registry import META as _META_UX  # noqa: E402
+_BASE_UX["features"].setdefault("adsPhonePreview", False); _META_UX["adsPhonePreview"] = ("ads", "vibeloop8", "normal", ["adsManagerApp"])   # UX gap 26: the ad in feed, story and reel sizes in the Ads Manager app, with what is missing (app only; reads GET .../creatives), OFF

@@ -590,6 +590,8 @@ METRIC_KINDS = {"impressions": "verified", "clicks": "verified", "views": "verif
 def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import ad_numbers as NUM
     _, c = owned_campaign(db, u, cid); r = NUM.quiet(db, c, report(db, c))
+    from .realtime import feature
+    if feature(db, u, "finalLabels") is True: r = {**r, "closedBefore": day()}      # UX gap 28: days before this India day are closed (final); this day is still counting
     return {**r, **NUM.window(db, CR.window_report(db, c, window))} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
 
 @router.get("/business/campaigns/{cid}/report.csv")
