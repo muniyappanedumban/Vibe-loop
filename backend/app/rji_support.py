@@ -146,8 +146,8 @@ def _ask(db: Session, u: M.User, q: str, lang_asked: str | None, module: str | N
         out["say"] = ("This needs a person from our team. I have prepared a ticket; send it and they answer in the app." if out["escalate"] else
                       "I did not find this in the help pages. I can open a support ticket for our team." if cfg["autoTicket"] else "I did not find this in the help pages. Here are the contact lines.")
         if not cfg["autoTicket"]:
-            from .support_help import contacts
-            out["contacts"] = contacts(db, getattr(u, "state", None))
+            from .support_help import public_contacts
+            out["contacts"] = public_contacts(None, getattr(u, "state", None), db)["channels"]      # the checked ones only, like the Help page
     else: out["say"] = out["answer"]
     if voice and s["switches"].get("voiceReplies", True): out["speak"] = speech_for(db, u, out["say"][:1500], lang, float(s.get("speechRate") or 1.0))
     return out
@@ -179,7 +179,7 @@ def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Ses
     from .rji_ai import gate
     from .support_desk import NewIn, create
     if not config(db)["autoTicket"]: raise HTTPException(403, "Tickets through RAJI are off; use the contact lines")
-    gate(db, u, "support", risk="low")
+    gate(db, u, "support", risk="low", count=False)      # reaching a person never costs one of RAJI's answers, and a used-up day doesn't stop it
     t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RAJI first] {b.details}"[:2000]), req, u, db)
     audit(db, u.handle, "rji.support.ticket", t.get("ticket") or t.get("id") or ""); db.commit(); return t
 

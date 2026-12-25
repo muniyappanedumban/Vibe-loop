@@ -20,7 +20,7 @@ from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import client_ip, write_limit
-from .rji_lang import LANGS, base, device_tag, disclosure, label
+from .rji_lang import LANGS, base, device_tag, disclosure, label, voice_lang
 from .security import audit, current_user
 
 router = APIRouter(tags=["rji-voice"])
@@ -53,7 +53,7 @@ def _piper(db: Session, u: M.User, text: str, lang: str) -> str | None:
 
 def speech_for(db: Session, u: M.User, text: str, lang: str, rate: float = 1.0) -> dict:
     """How the app should voice a text: our server's wav when there is one, else the device's own voice in the Indian tag of the language."""
-    cfg = config(db)
+    cfg = config(db); lang = voice_lang(text, lang)
     if (url := _piper(db, u, text, lang)): return {"engine": "server", "url": url, "lang": device_tag(lang), "rate": rate}
     if cfg["deviceSpeech"]: return {"engine": "device", "text": text, "lang": device_tag(lang), "rate": rate}
     return {"engine": "none", "lang": device_tag(lang)}

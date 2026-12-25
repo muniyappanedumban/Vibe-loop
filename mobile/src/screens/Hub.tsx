@@ -31,6 +31,7 @@ import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
 import { twoLines } from '../lib/tall';
 import { CollapsibleSection } from '../components/Collapsible';
+import { ContactRows, type Channels } from '../components/ContactRows';
 import { Fx, useMotion } from '../lib/motion';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
@@ -415,15 +416,12 @@ export function AvailabilityBadge({ department }: { department?: string }) {
 }
 
 // Verified support channels (#343); ?state= uses the state's own channels where an admin set them. Works signed out.
-const CH_LABEL: Record<string, string> = { hush: 'Hush', glow: 'Glow', professional: 'Professional', grievance: 'Grievance', general: 'General', privacy: 'Privacy', business: 'Business', messaging_calls: 'Messages & calls', account_privacy: 'Account privacy', content_creator: 'Creators', moderation: 'Moderation', website: 'Website' };
 function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
   const state = useChat(s => (s.profile as any)?.state) as string | undefined;
-  const [ch, setCh] = useState<Record<string, { email?: string; phone?: string; url?: string; hours?: string }> | null>(null);
+  const [ch, setCh] = useState<Channels | null>(null);
   useEffect(() => { call<any>('GET', `/support/contacts?module=${module}${state ? `&state=${encodeURIComponent(state)}` : ''}`).then(r => setCh(r.channels ?? {})).catch(() => setCh(null)); }, [module, state]);
-  const keys = Object.keys(ch ?? {});
-  if (!keys.length) return null;
-  return <CollapsibleSection screen="AvailabilityBadge" id="contact-us" index={0} title={$t("app.screens.Hub.contact_us", "Contact us")}><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
-    return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></CollapsibleSection>;
+  if (!ch || !Object.keys(ch).length) return null;
+  return <CollapsibleSection screen="AvailabilityBadge" id="contact-us" index={0} title={$t("app.screens.Hub.contact_us", "Contact us")}><Card><ContactRows channels={ch} /></Card></CollapsibleSection>;
 }
 
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {

@@ -22,7 +22,18 @@ def test_support_answers_or_opens_a_real_ticket(client, riya, admin, on):
     assert t.status_code == 200, t.text and t.json()["status"] == "open" and "[asked RAJI first]" in t.json()["details"]
     assert client.put("/admin/rji/support", headers=admin, json={"autoTicket": False}).status_code == 200
     assert client.post("/rji/support/ticket", headers=riya, json={"module": "glow", "category": "payment", "subject": "Refund again", "details": "Paid twice for the same plan."}).status_code == 403
-    assert "contacts" in client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}).json()
+    client.put("/admin/support/contacts", headers=admin, json={"general": {"email": "help@example.in", "verified": True}, "privacy": {"email": "notyet@example.in"}})
+    try: assert client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"}).json()["contacts"] == {"general": {"email": "help@example.in"}}      # only the checked ones, like the Help page
+    finally: client.put("/admin/support/contacts", headers=admin, json={})
+
+def test_a_person_can_always_be_reached_also_when_todays_questions_are_used_up(client, riya, admin, on):
+    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"support": 1}}).status_code == 200
+    ask = lambda: client.post("/rji/support/ask", headers=riya, json={"question": "zzqx plorf wibble"})  # noqa: E731
+    assert ask().status_code == 200 and ask().status_code == 429
+    for n in range(2):
+        t = client.post("/rji/support/ticket", headers=riya, json={"subject": f"Nothing opens {n}", "details": "The page stays white since this morning."}); assert t.status_code == 200, t.text
+        assert t.json()["ticket"] and client.get(f"/support/tickets/{t.json()['id']}", headers=riya).json()["subject"] == f"Nothing opens {n}"      # the app opens it from here
+    assert int(client.get("/rji/status", headers=riya).json()["features"]["support"]["used"]) == 1
 
 def test_studio_avatar_needs_own_photo_and_likeness_and_is_labelled(client, riya, admin, on):
     cap = client.get("/rji/studio/capabilities", headers=riya).json(); assert cap["clipsPerMonth"] == 2 and cap["lipSync"] is False and "AI-made label" in " ".join(cap["limits"])
