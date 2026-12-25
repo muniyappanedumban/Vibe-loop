@@ -10,6 +10,12 @@ export function frameBox(w: number, h: number, ratio: number) {
   return { left: ((w - fw) / 2 / w) * 100, top: ((h - fh) / 2 / h) * 100, width: (fw / w) * 100, height: (fh / h) * 100 };
 }
 
+/** The part of a w×h picture inside a frame (percentages, from frameBox), and the size of the cut photo: at most 2048 on its longer side. */
+export function cutTo(w: number, h: number, b: { left: number; top: number; width: number; height: number }, most = 2048) {
+  const x = Math.round(w * b.left / 100), y = Math.round(h * b.top / 100), cw = Math.max(1, Math.round(w * b.width / 100)), ch = Math.max(1, Math.round(h * b.height / 100)), k = Math.min(1, most / Math.max(cw, ch));
+  return { x, y, w: cw, h: ch, width: Math.max(1, Math.round(cw * k)), height: Math.max(1, Math.round(ch * k)) };
+}
+
 /** Server rule mirrored: the same default as SAFETY_DEFAULTS.maxCapsRatio (an admin can change it on the server). */
 export const MAX_CAPS_RATIO = 0.6;
 export function shouting(text: string, max = MAX_CAPS_RATIO) {

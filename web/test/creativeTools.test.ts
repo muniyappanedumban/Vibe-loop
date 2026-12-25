@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { frameBox, shouting, SIZES, MAX_CAPS_RATIO, NEW_VERSION, changeNote, datesLine, datesProblem, formOf } from '../src/creativeModel.ts';
+import { frameBox, shouting, SIZES, MAX_CAPS_RATIO, NEW_VERSION, changeNote, cutTo, datesLine, datesProblem, formOf } from '../src/creativeModel.ts';
 test('the frame is the largest centred box of the ratio', () => {
   assert.deepEqual(frameBox(200, 100, 1), { left: 25, top: 0, width: 50, height: 100 });
   const p = frameBox(1000, 1000, 1.91); assert.equal(p.left, 0); assert.equal(p.width, 100); assert.ok(Math.abs(p.height - 100 / 1.91) < 1e-9);
@@ -20,6 +20,12 @@ test('the size is a guide only: CreativeIn has no size field and the form sends 
   const pages = readFileSync(new URL('../src/pages.tsx', import.meta.url), 'utf8');
   const post = pages.slice(pages.indexOf("`/business/campaigns/${cid}/creatives`, { method: 'POST'"), pages.indexOf('done();', pages.indexOf("`/business/campaigns/${cid}/creatives`, { method: 'POST'")));
   assert.doesNotMatch(post, /size|aspect|crop/i);
+});
+
+test('cutting a photo keeps the middle and never makes it bigger', () => {
+  assert.deepEqual(cutTo(200, 100, frameBox(200, 100, 1)), { x: 50, y: 0, w: 100, h: 100, width: 100, height: 100 });
+  const c = cutTo(6000, 4000, frameBox(6000, 4000, 1.91)); assert.equal(c.width, 2048); assert.ok(Math.abs(c.width / c.height - 1.91) < 0.01 && Math.abs(c.w / c.h - 1.91) < 0.01 && c.x === 0 && c.y > 0);
+  assert.deepEqual(cutTo(3, 3, frameBox(3, 3, 0.5625)), { x: 1, y: 0, w: 2, h: 3, width: 2, height: 3 });
 });
 
 test('a saved version comes back into its form with nothing left behind', () => {
