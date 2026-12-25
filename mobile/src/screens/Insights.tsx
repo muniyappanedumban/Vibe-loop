@@ -96,7 +96,7 @@ export function Wellbeing() {
       </CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Row title={$t("app.screens.Insights.quiet_mode", "Quiet mode")} sub={$t("app.screens.Insights.hold_notifications_until_you_turn_this_o", "Hold notifications until you turn this off")} right={<Toggle label={$t("app.screens.Insights.quiet_mode", "Quiet mode")} value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
-        <Row title={$t("app.screens.Insights.daily_digest", "Daily digest")} sub={$t("app.screens.Insights.one_summary_a_day_instead_of_every_ping", "One summary a day instead of every ping")} right={<Toggle label={$t("app.screens.Insights.daily_digest", "Daily digest")} value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
+        <Row title={$t("app.screens.Insights.daily_digest", "Daily digest")} sub={$t("app.screens.Insights.one_summary_a_day_instead_of_every_notif", "One summary a day instead of every notification")} right={<Toggle label={$t("app.screens.Insights.daily_digest", "Daily digest")} value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
       </Card>
       {toast}
     </Screen>
