@@ -14,6 +14,8 @@ import { TrialsRow } from './TrialVideos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { mediaUri } from '../lib/mediaUri';
+import { isVideoUrl } from '../lib/uploads';
+import { VideoClip } from '../components/VideoClip';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';
@@ -356,15 +358,16 @@ function ReachBars({ posts }: { posts: any[] }) {
     </View>)}
   </Card></Mo>;
 }
-/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next, 5 s each). */
+/** highlightsViewer: a highlight's Blinks full screen, one after another (tap = next; a picture stays 5 s, a video plays to its end). */
 function HighlightPlayer({ h, onClose }: { h: any; onClose: () => void }) {
   const [i, setI] = useState(0); const b = h.items[i];
-  useEffect(() => { const t = setTimeout(() => (i + 1 < h.items.length ? setI(i + 1) : onClose()), 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const film = isVideoUrl(b?.mediaUrl); const next = () => (i + 1 < h.items.length ? setI(i + 1) : onClose());
+  useEffect(() => { if (film) return; const t = setTimeout(next, 5000); return () => clearTimeout(t); }, [i]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!b) return null;
   return <MoModal visible transparent={false} animationType="fade" onRequestClose={onClose}>
-    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={() => (i + 1 < h.items.length ? setI(i + 1) : onClose())} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
+    <Pressable style={{ flex: 1, backgroundColor: `hsl(${b.hue}, 70%, 45%)`, padding: vsp(24), justifyContent: 'center' }} onPress={next} accessibilityRole="button" accessibilityLabel={$t("app.screens.Insights.next_blink", "Next Blink")}>
       <Mo motionKey="glow.r72_blinks_stories_highlight_cover_morph" now trigger={i} key={i}>
-        {b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
+        {film ? <View style={{ height: 360, borderRadius: 16, overflow: 'hidden' }}><VideoClip uri={mediaUri(b.mediaUrl)!} h={360} once sound onEnd={next} onError={next} /></View> : b.mediaUrl ? <Image source={{ uri: mediaUri(b.mediaUrl)! }} style={{ width: '100%', height: 360, borderRadius: 16 }} resizeMode="cover" /> : null}
         <Text style={{ color: '#fff', fontSize: vfs(22), fontWeight: '800', marginTop: 12 }}>{b.text}</Text>
       </Mo>
       <Text style={{ position: 'absolute', top: 50, left: 24, color: '#fff', fontWeight: '700' }}>{h.title} · {i + 1}/{h.items.length}</Text>

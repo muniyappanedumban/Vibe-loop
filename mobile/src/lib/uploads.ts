@@ -91,3 +91,5 @@ export const isAudioUrl = (u?: string | null) => !!u && /\.(m4a|aac|mp3|ogg|oga|
 
 /** The cover of a post's video, or of one of its files (null until the server has made it). The cover of a private video opens only by this viewer's link (showUrl), as the video does. */
 export const posterOf = (p: { media?: { poster?: string }[] | null; edit?: any }, i = 0): string | null => showUrl(p.media?.[i]?.poster ?? (i ? null : p.edit?.poster));
+/** The picture of a post, a story or a highlight in a list: the photo itself, or the cover of a video. A video file is no picture: a list that was given one stayed dark. null = no cover yet, the coloured ground shows. */
+export const pictureOf = (p: { mediaUrl?: string | null; mediaKind?: string | null; kind?: string | null; media?: any; edit?: any }): string | null => (p.mediaKind === 'video' || p.kind === 'motion' || isVideoUrl(p.mediaUrl) ? posterOf(p) : showUrl(p.mediaUrl));

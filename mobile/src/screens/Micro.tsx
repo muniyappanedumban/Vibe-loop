@@ -19,7 +19,7 @@ import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { View, Text, Pressable, FlatList, Image } from 'react-native';
 import { pickMedia } from '../lib/media';
-import { uploadMedia, isVideoUrl } from '../lib/uploads';
+import { uploadMedia, isVideoUrl, pictureOf } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
@@ -188,7 +188,7 @@ export function LoveTrail({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Micro.love_trail", "Love Trail")} sub={$t("app.screens.Micro.everything_you_reacted_to_private_to_you", "Everything you reacted to — private to you")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
+        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={pictureOf(p)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
       </View>
       <LoadState offline={phase === 'offline'} loading={phase === 'loading'} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !items.length ? "React to posts and they'll show up here." : null} />
     </Screen>

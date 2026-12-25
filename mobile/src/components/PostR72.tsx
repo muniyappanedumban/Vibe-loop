@@ -13,6 +13,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field } from './UI';
 import { FieldRow } from './FieldRow';
 import { mediaUri } from '../lib/mediaUri';
+import { pictureOf } from '../lib/uploads';
 import { tagSpot } from '../lib/tagSpot';
 import type { Post } from '../store/useSocial';
 
@@ -68,7 +69,7 @@ export function RepostOf({ p, navigation }: { p: Post; navigation: any }) {
           <View style={s.peekBack} />
           <Card onPress={() => navigation.navigate('PostDetail', { id: orig.post.id })}>
             <Text style={T.tiny}>{$t("app.components.PostR72.reposted_from", "REPOSTED FROM {who}").replace('{who}', orig.author.handle)}</Text>
-            {orig.post.mediaUrl ? <Image source={{ uri: mediaUri(orig.post.mediaUrl)! }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 6 }} /> : null}
+            {pictureOf(orig.post) ? <Image source={{ uri: pictureOf(orig.post)! }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 6 }} /> : null}
             <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{orig.post.text}</Text>
           </Card></Mo> : <View style={{ height: 120 }} />}
   </View>;

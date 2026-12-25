@@ -56,7 +56,7 @@ import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial, followLabel } from '../store/useSocial';
-import { isVideoUrl, posterOf } from '../lib/uploads';
+import { isVideoUrl, pictureOf, posterOf } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
 import { mediaUri } from '../lib/mediaUri';
@@ -313,7 +313,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {hl.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: vsp(4) }} style={{ marginTop: S.lg }}>
         {hl.map(h => <Pressable key={h.id} onPress={() => navigation.navigate('Highlights', { userId: id })} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
           <View style={{ width: 64, height: 64, borderRadius: 32, padding: vsp(3), borderWidth: 2, borderColor: C.line }}>
-            {h.cover?.mediaUrl ? <Media uri={mediaUri(h.cover.mediaUrl)} hue={h.hue ?? h.cover.hue ?? 260} h={54} radius={27} /> : <View style={{ flex: 1, borderRadius: 27, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color="#fff" /></View>}
+            {h.cover?.mediaUrl ? <Media uri={pictureOf(h.cover)} hue={h.hue ?? h.cover.hue ?? 260} h={54} radius={27} /> : <View style={{ flex: 1, borderRadius: 27, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={20} color="#fff" /></View>}
           </View>
           <Text style={{ fontSize: vfs(11), fontWeight: '700', marginTop: 4, color: C.ink }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}

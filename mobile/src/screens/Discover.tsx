@@ -24,7 +24,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Chip, Row } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
-import { mediaUri } from '../lib/mediaUri';
+import { pictureOf } from '../lib/uploads';
 import { useSocial } from '../store/useSocial';
 import { useT, useConfig } from '../lib/config';
 import { loadExplorePage, exploreEmpty, type ExploreState } from '../lib/explorePages';
@@ -120,7 +120,7 @@ export function Explore({ navigation }: any) {
       <View style={[s.grid, lookC && { gap: 2 }]} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
           <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Mo motionKey="glow.r72_glow_feed_card_tilt_on_scroll" trigger={tilt}><Mo motionKey="glow.r72_discover_search_explore_tile_hover_lift" trigger={lift.id === p.id ? lift.n : 0}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} onLongPress={peekOn ? () => { setLift(l => ({ id: p.id, n: l.n + 1 })); setPeek(p); } : undefined} accessibilityLabel={p.text}>
-            <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
+            <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={pictureOf(p)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media></Mo>
           </Pressable></Mo></Mo><TileExtras p={p} /></Rise>))}
