@@ -544,10 +544,14 @@ def invite(token: str, req: Request):
 @router.get("/open/{kind}/{ref}", response_class=HTMLResponse)
 def open_app(kind: str, ref: str, req: Request, db: Session = Depends(get_db)):
     """openInApp (OFF): Android opens the app by its intent link; a phone without the app goes on to Google Play, or back to the page when no store
-    link is set. Other phones get one page with the app link, the store buttons and the way back. Says nothing more about the post or person."""
+    link is set. Other phones get one page with the app link, the store buttons and the way back. Says nothing more about the post or person.
+    The way on is made from the stored post or person, never from the words of the address; one that the public page does not show is not found here too."""
     from .public_discover import on
+    from .v2common import find_by_handle, moved_to
     if kind not in ("p", "u") or not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", ref) or not on(db, "openInApp"): return not_found(req)
-    c = cfg(req); there = f'{c["base"]}/{"p/" if kind == "p" else "@"}{ref}'; inside = f'{"p/" if kind == "p" else "@"}{ref}'
+    p = db.get(M.Post, ref) if kind == "p" else None; u = (db.get(M.User, p.author_id) if p and _post_ok(p) else None) if kind == "p" else find_by_handle(db, ref) or moved_to(db, ref)
+    if not _visible_user(u): return not_found(req)
+    c = cfg(req); inside = f"p/{p.id}" if p else "@" + u.handle.lstrip("@"); there = f'{c["base"]}/{inside}'
     if "Android" in req.headers.get("user-agent", ""):
         from fastapi.responses import RedirectResponse
         back = quote(c["play"] or there, safe="")

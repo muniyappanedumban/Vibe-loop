@@ -188,3 +188,6 @@ def test_open_in_app_switch(client, riya, monkeypatch):
     h = client.get("/_site/open/u/riya.makes", headers={"user-agent": "Mozilla/5.0 (iPhone)"})
     assert h.status_code == 200 and 'href="loopvib://@riya.makes"' in h.text and h.headers["cache-control"] == "no-store"
     assert client.get("/_site/open/x/abc").status_code == 404 and client.get("/_site/open/p/a%20b").status_code == 404
+    phone = {"user-agent": "Mozilla/5.0 (Linux; Android 14)"}      # nobody and nothing there: no way into the app for words somebody typed in a link
+    assert [client.get(f"/_site/open/{x}", headers=phone, follow_redirects=False).status_code for x in ("p/no_such_post", "u/nobody.here")] == [404, 404]
+    client.delete(f"/posts/{p['id']}", headers=riya); assert client.get(f"/_site/open/p/{p['id']}", headers=phone, follow_redirects=False).status_code == 404
