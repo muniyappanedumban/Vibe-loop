@@ -554,8 +554,9 @@ def open_app(kind: str, ref: str, req: Request, db: Session = Depends(get_db)):
     c = cfg(req); inside = f"p/{p.id}" if p else "@" + u.handle.lstrip("@"); there = f'{c["base"]}/{inside}'
     if "Android" in req.headers.get("user-agent", ""):
         from fastapi.responses import RedirectResponse
-        back = quote(c["play"] or there, safe="")
-        return RedirectResponse(f"intent://{inside}#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url={back};end", status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
+        # The start of the address and the app it opens are ours; only the stored id or name follows, and neither can hold a "/", "#" or ";".
+        to = "intent://" + inside + "#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url=" + quote(c["play"] or there, safe="") + ";end"
+        return RedirectResponse(to, status_code=302, headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"})
     get = f'<p>{store_buttons(c)}</p>' if c["play"] or c["ios"] else ""
     r = page(req, "Open in LoopVib", "Open this in the LoopVib app.", f'<h1>Open in LoopVib</h1><p><a class="cta" href="{E("loopvib://" + inside)}">Open in the app</a></p>{get}<p><a href="{E(there)}">Keep reading on the web</a></p>', path="/open", index=False)
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"

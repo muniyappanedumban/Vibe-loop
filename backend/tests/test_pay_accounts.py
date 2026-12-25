@@ -17,7 +17,7 @@ def selling(client, admin):
     """Payments open, plans paid to the company's UPI ID, a weekly plan on sale."""
     cfg(client, admin, {"features": {"money": True, "subscriptions": True, "payments": True, "payDirectUpi": True}})
     client.put("/admin/money/settings", headers=admin, json={"money": True, "subscriptions": True})
-    d = add(client, admin, "one@bank", label="Main"); d = add(client, admin, "two@bank", label="Second")
+    add(client, admin, "one@bank", label="Main"); d = add(client, admin, "two@bank", label="Second")
     assert client.put("/admin/money/pay-modes", headers=admin, json={"modes": {"subscription": "direct"}, "reason": "test money"}).status_code == 200
     r = client.put(f"{P}/weekly", headers=admin, json={"name": "Weekly plan", "price": 4900, "features": ["hd_download"], "active": True}); assert r.status_code == 200, r.text
     return ids(d)

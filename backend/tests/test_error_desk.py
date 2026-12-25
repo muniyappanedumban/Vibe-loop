@@ -55,3 +55,12 @@ def test_opening_a_persons_data_is_written_once_an_hour(client, admin):
     for _ in range(2):
         for p in ("/admin/users/u4", "/admin/users/u4/security"): assert client.get(p, headers=admin).status_code == 200
     with SessionLocal() as db: assert [db.query(M.Audit).filter_by(action=x, detail="u4").count() for x in ("users.view", "users.security.view")] == [1, 1]
+
+
+def test_the_error_desk_can_be_loaded_first():
+    """The error desk and the error reporter need each other: whichever a script or a worker loads first, the other one is found."""
+    import subprocess, sys
+    from pathlib import Path
+    for m in ("app.error_desk", "app.observability"):
+        r = subprocess.run([sys.executable, "-c", f"import {m}"], cwd=Path(__file__).parents[1], capture_output=True, text=True)
+        assert r.returncode == 0, f"{m}: {r.stderr[-400:]}"

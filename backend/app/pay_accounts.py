@@ -25,7 +25,7 @@ router = APIRouter(tags=["money"]); SHOWN, MOST = "order_upi", 20
 def book(db: Session, v: dict | None = None) -> dict:
     """The list as it is now. The approval form and older versions write only money/direct: what it says is then the default."""
     from .pay_direct import _kv
-    v = _kv(db, "upis") if v is None else v; items = [dict(x) for x in v.get("items") or []]; d = _kv(db, "direct"); now = d.get("upiId") or ""; dft = v.get("def")
+    v = _kv(db, "upis") if v is None else v; items = [dict(x) for x in v.get("items") or []]; d = _kv(db, "direct"); now = d.get("upiId") or ""
     if now:
         x = next((x for x in items if x["upiId"].lower() == now.lower()), None)
         if not x: x = {"id": "main" if not any(i["id"] == "main" for i in items) else "u" + secrets.token_hex(4), "upiId": now, "payee": "", "label": "", "on": True}; items.insert(0, x)

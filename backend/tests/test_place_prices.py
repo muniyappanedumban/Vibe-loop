@@ -56,7 +56,7 @@ def test_what_is_refused(client, admin, riya):
 
 def test_plans_gifts_and_raji_follow_the_place(client, admin, riya, home):
     with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); g = E.GiftItem(id="gft_place", name="Lamp", icon="lamp", price=10_000, animation="pop", active=True, sort=99); p = M.Plan(id="plan_place", name="Place", perks=[], prices={"IN": 20_000}, active=True); db.add_all([g, p]); db.commit()
+        g = E.GiftItem(id="gft_place", name="Lamp", icon="lamp", price=10_000, animation="pop", active=True, sort=99); p = M.Plan(id="plan_place", name="Place", perks=[], prices={"IN": 20_000}, active=True); db.add_all([g, p]); db.commit()
     try:
         _add(client, admin, "gift:gft_place", {"price": 7_500, "cities": ["Coimbatore"], "note": "lamp"}); _add(client, admin, "all:plan", {"pct": -10, "states": ["TN"], "note": "plans"})
         with SessionLocal() as db:
