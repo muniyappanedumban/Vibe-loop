@@ -3,6 +3,7 @@ import { t as $t, useConfig, useSwitch } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
+import { Icon } from '../components/Icon';
 import { Bar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
@@ -88,7 +89,7 @@ function BriefView({ b }: { b: Brief }) {
     allowed: $t("app.screens.Marketplace.ready_allowed", "Creator partnerships are on in your business settings"), room: $t("app.screens.Marketplace.ready_room", "You can have one more open offer") };
   if (b.why) return <Text style={[T.small, { marginTop: S.xs, color: C.danger }]}>{$t("app.screens.Marketplace.removed_why", "Removed by LoopVib: {why}").replace('{why}', b.why)}</Text>;
   if (b.ready) return <View style={{ marginTop: S.sm }} accessibilityLiveRegion="polite"><Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{readyToOpen(b.ready) ? $t("app.screens.Marketplace.ready_yes", "Ready to go live") : $t("app.screens.Marketplace.ready_no", "Before it can go live")}</Text>
-    {b.ready.map(c => <Text key={c.key} style={[T.small, { color: c.ok ? C.inkSoft : C.danger }]}>{c.ok ? '✓' : '✗'} {READY[c.key] ?? c.key}</Text>)}</View>;
+    {b.ready.map(c => <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name={c.ok ? 'check' : 'close'} size={14} color={c.ok ? C.inkSoft : C.danger} /><Text style={[T.small, { flex: 1, color: c.ok ? C.inkSoft : C.danger }]}>{READY[c.key] ?? c.key}</Text></View>)}</View>;
   const p = briefSteps(b.progress); if (!b.progress) return null;
   return <View style={{ marginTop: S.sm, gap: 2 }}>
     {p.notAnswered ? <Text style={T.small}>{$t("app.screens.Marketplace.not_answered", "{n} invited creators haven't answered").replace('{n}', String(p.notAnswered))}</Text> : null}

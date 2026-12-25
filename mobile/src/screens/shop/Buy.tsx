@@ -41,7 +41,7 @@ function LineRow({ l, busy, onQty, onOpen, onLater }: { l: Line; busy: boolean; 
 }
 
 export function ShopCart({ navigation }: any) {
-  const laterOn = useSwitch('cartSaveLater') && usePart('wishes'); const [laterN, laterRev] = useState(0);   // 26 Dec: Save for later (OFF)
+  const later = useSwitch('cartSaveLater'), wishes = usePart('wishes'), laterOn = later && wishes; const [laterN, laterRev] = useState(0);   // 26 Dec: Save for later (OFF)
   const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [code, setCode] = useState(''); const offers = usePart('offers'), points = usePart('rewards');
   const run = async (fn: () => Promise<Cart>) => { if (busy) return; setBusy(true); try { put(keepCart(await fn())); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const stop = d ? cartStop(d) : null;

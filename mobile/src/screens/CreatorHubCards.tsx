@@ -34,13 +34,13 @@ export function CreatorHubCards({ navigation }: { navigation: any }) {
   const cash = moneySplit(money.d as any);
   return <Section title={$t("app.screens.CreatorHubCards.this_week", "Your week")}>
     {plan.err ? <Oops said={$t("app.screens.CreatorHubCards.plan_err", "Your planned posts didn't load.")} again={plan.load} /> : !plan.d ? <ListSkeleton rows={2} label={$t("app.screens.CreatorHubCards.loading_week", "Loading your week")} /> : plan.d.enabled === false && !plan.d.items.length ? null :
-      <Card style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('Scheduled')}>
+      <Card holds style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('Scheduled')}>
         <Text style={T.h3}>{$t("app.screens.CreatorHubCards.planned", "Planned posts")}</Text>
         <View style={{ flexDirection: 'row', gap: 4, marginTop: S.sm }} accessible accessibilityLabel={$t("app.screens.CreatorHubCards.n_this_week", "{n} planned in the next 7 days").replace('{n}', String(week.length))}>
           {strip.map(d => <View key={d.key} style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: d.count ? C.violetSoft : C.track, borderWidth: d.today ? 1 : 0, borderColor: C.violet }}>
             <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text><Text style={[T.small, { color: C.violet }]}>{d.count || ' '}</Text></View>)}
         </View>
-        {week.length ? week.slice(0, 3).map(p => <Text key={p.id} style={[T.small, { marginTop: S.xs }]} numberOfLines={1}>{dateTime(p.publishAt!)} · {(p.text || $t("app.screens.CreatorHubCards.a_post", "A post")).slice(0, 60)}</Text>)
+        {week.length ? week.slice(0, 3).map(p => <Text key={p.id} style={[T.small, { marginTop: S.xs }]} numberOfLines={2}>{dateTime(p.publishAt!)} · {(p.text || $t("app.screens.CreatorHubCards.a_post", "A post")).slice(0, 60)}</Text>)
           : <><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.CreatorHubCards.nothing_planned", "Nothing planned for the next 7 days.")}</Text>
             <Btn small kind="ghost" icon="plus" title={$t("app.screens.CreatorHubCards.plan_one", "Plan a post")} onPress={() => navigation.navigate('NewPost')} style={{ marginTop: S.xs, alignSelf: 'flex-start' }} /></>}
       </Card>}

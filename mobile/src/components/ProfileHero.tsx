@@ -69,7 +69,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: look?.center ? 'center' : 'flex-start' }}>
           {look?.nameOnCover ? null : <Text style={[T.h1, mid, sky && { fontFamily: sky.font.heading, fontSize: vfs(21), lineHeight: 31, fontWeight: '800', color: sky.c.ink }, { flexShrink: 1 }]} numberOfLines={2} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
-        {look?.nameOnCover ? null : <Text style={[T.small, mid, sky && { fontSize: vfs(13), color: sky.c.inkSoft }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
+        {look?.nameOnCover ? null : <Text style={[T.small, mid, sky && { fontSize: vfs(13), color: sky.c.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
         {user.aiPerson ? <View style={{ alignSelf: 'flex-start', marginTop: 8 }}><Tag label={$t('app.components.ProfileHero.ai_person', 'AI-made person')} /></View> : null}
         <ProfileSong song={user.song} />
         {mutualLine || user.mutualFriends ? (
