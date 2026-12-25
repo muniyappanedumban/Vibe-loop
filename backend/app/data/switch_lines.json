@@ -5937,6 +5937,10 @@
     "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
     "ready": false
   },
+  "communityGroups": {
+    "name": "Groups of a community",
+    "line": "A local group's page lists its other groups: the ones a person is in, and public ones to join. Its admins add groups they run."
+  },
   "groupsNearMe": {
     "name": "Groups near me",
     "line": "A public group can name its state and city, and people can find groups of their own place."

@@ -5,6 +5,7 @@ import { useSkyline } from '../../theme/skylineHooks';
 import { inkOn } from '../../lib/contrast';
 import { useStyles } from '../../theme/useStyles';
 import { confirm } from '../../lib/dialog';
+import { TownGroups } from '../TownGroups';
 import { HoodSponsor } from '../HoodSponsor';
 import { FindGroups, GroupTopics, GroupWelcome, InviteFriends, SparkCard } from '../CommunityTools';
 import { colourName } from '../../lib/colourName';
@@ -333,6 +334,7 @@ export function TownRoom({ route, navigation }: any) {
             {isMod ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/towns/${id}/board/${b.id}`).then(() => { show($t('app.chat.screens.People.board_post_removed', 'Board post removed')); chat.town(id).catch(() => {}); }).catch(e => show(e.message, true))} hitSlop={8} accessibilityLabel={$t("app.chat.screens.People.remove_board_post", "Remove board post")}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>)}
           {admin ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.post_an_announcement", "Post an announcement")} value={board} onChangeText={setBoard} /></View><CBtn small title={$t("app.chat.screens.People.post", "Post")} kind="ink" style={{ height: 50 }} disabled={!board.trim()} onPress={() => board.trim() && chat.townBoard(id, board.trim()).then(() => setBoard('')).catch(e => show(e.message, true))} /></View> : null}
         </CCard>) : null}
+      {t.role ? <TownGroups tid={id} show={show} navigation={navigation} /> : null}
       <HoodEventsRow id={id} navigation={navigation} />
       {!admin ? <CBtn small kind="ghost" style={{ marginBottom: S.md }} title={simple ? $t("app.chat.screens.People.report_group", "Report this group") : $t("app.chat.screens.People.report_hood", "Report this Hood")} onPress={() => call('POST', '/reports', { target: `town:${id}`, reason: 'Reported Hood' }).then(() => show(simple ? $t("app.chat.screens.People.group_reported", "Thanks. Our team will look at this group.") : $t("app.chat.screens.People.hood_reported", "Thanks. Our team will look at this Hood."))).catch(e => show(e.message, true))} /> : null}{/* roadmap M83: report a community, through the one report queue */}
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
