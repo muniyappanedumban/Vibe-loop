@@ -37,6 +37,7 @@ import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
 import { Fx, useMotion } from '../lib/motion';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
+import { AdEffect } from '../lib/effectsKit';   // adEffects (OFF): the advertiser's entrance + highlight on the picture
 import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
@@ -193,7 +194,7 @@ export function SponsoredCard({ place, near, words }: { place: 'feed' | 'explore
         <AdMenu ad={ad} place={place} onHide={away} part="trigger" state={menu} />
       </View>
       <AdMenu ad={ad} place={place} onHide={away} part="panel" state={menu} />
-      {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /></Ev> : null}
+      {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><AdEffect fx={(ad as { effects?: React.ComponentProps<typeof AdEffect>['fx'] }).effects}><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /></AdEffect></Ev> : null}
       {snd ? <View style={{ paddingHorizontal: vsp(12) }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: vsp(12) }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: vfs(20) }]}>{ad.title}</Text> : null}
