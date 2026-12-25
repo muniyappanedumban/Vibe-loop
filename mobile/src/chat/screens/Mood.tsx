@@ -48,11 +48,10 @@ const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1
 const STAGE = '#0B1214';
 
 function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: React.ReactNode }) {
-  const ins = useSafeAreaInsets();
   return <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
       <Pressable style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(5,15,20,.55)' }} onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Mood.close", "Close")} />
-      <View accessibilityViewIsModal style={{ backgroundColor: CC.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: vsp(18), paddingBottom: ins.bottom + 18, gap: S.md, maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center' }}>{children}</View>
+      <View accessibilityViewIsModal style={{ backgroundColor: CC.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: vsp(18), gap: S.md, maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center' }}>{children}</View>
     </View></MoModal>;
 }
 /** Red, readable on both themes. */

@@ -7,7 +7,7 @@ import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { keepInRow } from '../lib/topFit';
 import { HOLDS } from '../lib/holds';
-import { View, Text, Pressable, Modal, Linking } from 'react-native';
+import { View, Text, Pressable, Linking, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { useConfig, useStrings } from '../lib/config';
@@ -35,7 +35,7 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
         style={{ position: 'absolute', right: 18, bottom: 100, width: 56, height: 56, borderRadius: 28, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
         <Icon name={(f.icon as any) ?? 'plus'} size={24} color="#fff" />
       </Pressable>
-      <MoModal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+      <MoModal low transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable {...HOLDS} onAccessibilityEscape={() => setOpen(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
           <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: S.lg }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{f.label ?? 'Quick actions'}</Text>
@@ -83,10 +83,10 @@ export function TopMenu({ navigation, unread, IconBtn, max }: { navigation: Nav;
       <Pressable {...HOLDS} onAccessibilityEscape={() => setDrawer(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel={$t("app.components.MenuHost.close_menu", "Close menu")}>
         <Pressable {...HOLDS} style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: vsp(56), paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
           <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.components.MenuHost.menu", "Menu")}</Text>
-          {askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
-            <Icon name="spark" size={20} color={C.violet} /><Text style={T.body}>{$t("app.components.MenuHost.ask_rji", "Ask RAJI")}</Text></Pressable> : null}
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: S.xl }}>{askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
+            <Icon name="spark" size={20} color={C.violet} /><Text style={[T.body, { flexShrink: 1 }]}>{$t("app.components.MenuHost.ask_rji", "Ask RAJI")}</Text></Pressable> : null}
           {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: vsp(12) }}>
-            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}><Lx s={label(strings, rest.includes(it) ? 'top' : 'drawer', it)} /></Text></Pressable>)}
+            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={[T.body, { flexShrink: 1 }]}><Lx s={label(strings, rest.includes(it) ? 'top' : 'drawer', it)} /></Text></Pressable>)}</ScrollView>
         </Pressable>
       </Pressable>
     </MoModal>

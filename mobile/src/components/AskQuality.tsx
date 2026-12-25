@@ -2,6 +2,7 @@
 // Closing it picks nothing. Where a phone can't show it over another open sheet, the usual choice is used, so a pick never hangs.
 import React, { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { S, T } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { MoModal } from '../lib/motion';
@@ -10,12 +11,12 @@ import { UPLOAD_QUALITY, qualitySub, useUploadQuality } from '../lib/uploadQuali
 import { Btn, Card } from './UI';
 
 export function AskQuality() {
-  const open = useAskQuality(s => s.ask); const usual = useUploadQuality(s => s.q); const limits = useConfig(s => (s.cfg as any).limits); const shown = useRef(false);
+  const ins = useSafeAreaInsets(); const open = useAskQuality(s => s.ask); const usual = useUploadQuality(s => s.q); const limits = useConfig(s => (s.cfg as any).limits); const shown = useRef(false);
   useEffect(() => { shown.current = false; if (!open) return; const id = setTimeout(() => { if (!shown.current) answerQuality(useUploadQuality.getState().q); }, 1500); return () => clearTimeout(id); }, [open]);
   if (!open) return null;
   return (
     <MoModal transparent animationType="fade" visible onShow={() => { shown.current = true; }} onRequestClose={() => answerQuality(null)}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.5)', justifyContent: 'flex-end', padding: S.lg }}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.5)', justifyContent: 'flex-end', padding: S.lg, paddingBottom: S.lg + ins.bottom }}>
         <Pressable accessible={false} style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} onPress={() => answerQuality(null)} />
         <Card>
           <Text accessibilityRole="header" style={[T.h3, { marginBottom: 4 }]}>{$t("app.components.AskQuality.title", "Quality for this upload")}</Text>

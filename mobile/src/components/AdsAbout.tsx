@@ -43,7 +43,7 @@ export function AdsAboutHost() {
     return () => { live = false; clearTimeout(t); }; }, [on, uid, ready, side]);
   const say = async (gender: Gender) => { const who = ask; if (!who || busy || useSession.getState().activeId !== who) return; setBusy(true); setErr(null); try { await put({ gender }); setAsk(a => (a === who ? null : a)); } catch (e: any) { setErr(e?.message || $t(K + 'not_saved', 'Not saved. Try again.')); } finally { setBusy(false); } };
   if (!ask || papers || side !== 'social') return null;
-  return <MoModal transparent animationType="fade" visible onRequestClose={() => say('unsaid')}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
+  return <MoModal low transparent animationType="fade" visible onRequestClose={() => say('unsaid')}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
     <View accessibilityViewIsModal style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }}>
       <Text style={T.h3} accessibilityRole="header">{$t(K + 'q', 'Woman or man?')}</Text><Text style={[T.body, { marginVertical: S.sm }]}>{$t(K + 'once', 'Optional, and we ask only once. It helps ads fit you. Nobody sees it. You can change it in Ad preferences.')}</Text>
       {err ? <Text accessibilityLiveRegion="assertive" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{err}</Text> : null}

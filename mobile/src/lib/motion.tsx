@@ -43,10 +43,10 @@ function usePhoneStill() {
   return v;
 }
 /** A page over the page: there at once when motion is off. */
-export function MoModal(p: ModalProps & { children?: React.ReactNode }) {
+export function MoModal({ low, ...p }: ModalProps & { children?: React.ReactNode; /** a sheet that fades in at the bottom instead of sliding up */ low?: boolean }) {
   const rm = useReduceMotion(); const ins = useSafeAreaInsets();
-  // owner 20 Dec: a sheet (slides up over the page) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground
-  const sheet = p.transparent === true && p.animationType === 'slide' && ins.bottom > 0;
+  // owner 20 Dec: a sheet (slides up over the page, or stands there: `low`) keeps its last button above the phone's own buttons; the band under it wears the sheet's ground. So a sheet never adds that room itself.
+  const sheet = p.transparent === true && (low || p.animationType === 'slide') && ins.bottom > 0;
   return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'}>{sheet ? <View style={{ flex: 1, paddingBottom: ins.bottom }}>{p.children}<View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: ins.bottom, backgroundColor: C.bg }} /></View> : p.children}</Modal>;
 }
 const ND = true;  // native driver for transform / opacity

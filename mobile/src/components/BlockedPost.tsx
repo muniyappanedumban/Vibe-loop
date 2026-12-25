@@ -10,7 +10,7 @@ import { appealWords, useBlocked } from '../lib/blockedPost';
 export function BlockedPost({ navigate }: { navigate: (route: string, params?: object) => void }) {
   const b = useBlocked(x => x.b); if (!b) return null;
   const close = () => useBlocked.setState({ b: null });
-  return <MoModal transparent visible animationType="fade" onRequestClose={close}><View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'flex-end' }}>
+  return <MoModal low transparent visible animationType="fade" onRequestClose={close}><View style={{ flex: 1, backgroundColor: '#0006', justifyContent: 'flex-end' }}>
     <View accessibilityViewIsModal style={{ backgroundColor: C.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: S.lg }}>
       <Ev motionKey="both.r132_safety_blocked_notice" kind="wobble"><Text style={T.h3} accessibilityRole="header">{$t("app.components.BlockedPost.title", "This can’t be posted")}</Text></Ev>
       <Text style={[T.body, { marginTop: S.xs }]}>{b.rule ? `${$t("app.components.BlockedPost.breaks_the_rules_on", "It breaks the LoopVib rules on:")} ${b.rule}` : $t("app.components.BlockedPost.breaks_the_rules", "It breaks the LoopVib rules.")}</Text>

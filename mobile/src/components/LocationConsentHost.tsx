@@ -53,7 +53,7 @@ export function LocationConsentHost() {
     if ((choice === 'approx' || choice === 'precise') && mine()) { const r = await askPlace(require('expo-location')).catch(() => null); if (r?.granted) send(who, choice, 'login').catch(() => {}); }
   };
   if (!ask || papers) return null;
-  return <MoModal transparent animationType="fade" visible onRequestClose={() => decide('later')}>
+  return <MoModal low transparent animationType="fade" visible onRequestClose={() => decide('later')}>
     <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.45)', justifyContent: 'flex-end' }}>
       <View style={{ backgroundColor: C.surface, padding: S.lg, borderTopLeftRadius: 20, borderTopRightRadius: 20 }} accessibilityViewIsModal>
         <Text style={T.h3} accessibilityRole="header">Use your location?</Text>

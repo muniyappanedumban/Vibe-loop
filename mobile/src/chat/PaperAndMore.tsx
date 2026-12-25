@@ -75,9 +75,9 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
 
 /** movingPhotos: asked once, before a photo that has a film goes out. Closing sends nothing. */
 export function MovingAsk({ file, onDone }: { file: PickedMedia | null; onDone: (f: PickedMedia | null) => void }) {
-  const ins = useSafeAreaInsets(); const [on, setOn] = useState(true); const [sound, setSound] = useState(false); useEffect(() => { setOn(true); setSound(false); }, [file?.uri]);
+  const [on, setOn] = useState(true); const [sound, setSound] = useState(false); useEffect(() => { setOn(true); setSound(false); }, [file?.uri]);
   return <MoModal visible={!!file} transparent animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,.45)' }}>
-    <View accessibilityViewIsModal style={{ backgroundColor: CC.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: vsp(18), paddingBottom: ins.bottom + 18, gap: 10 }}>
+    <View accessibilityViewIsModal style={{ backgroundColor: CC.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: vsp(18), gap: 10 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.PaperAndMore.this_moves", "This photo can move")}</Text>
       {file ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: 220, borderRadius: 16 }} resizeMode="cover" /> : null}
       <CToggleRow value={on} onChange={setOn} label={$t("app.chat.PaperAndMore.moving", "Moving photo")} />
