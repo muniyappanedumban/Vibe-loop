@@ -25,13 +25,14 @@ import { useFeature } from '../lib/config';
 import { useShown } from '../chat/vault';
 import { HushLockInline } from '../components/HushLock';
 import { Mo } from '../lib/motionKit';
+import { num } from '../lib/locale';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
 const SECTIONS: [string, string][] = [['glow', 'Glow numbers'], ['moods', 'Moods'], ['places', 'Places'], ['friends', 'Friends'], ['hush', 'Hush counts'], ['creator', 'Creator'], ['bucket', 'Bucket list']];
 const PERIOD_LABEL: Record<Period, string> = { all: 'All time', year: 'This year', month: 'This month' };
 const monthName = (m: string) => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-IN', { month: 'short' }); };
-const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
+const fmt = (n: number) => num(Math.round(n));
 
 function Bars({ data }: { data: { month: string; drops: number }[] }) {
   const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));

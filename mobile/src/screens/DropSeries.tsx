@@ -7,6 +7,8 @@ import { call, online, useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, Screen, LoadState } from '../components/UI';
 import { S, T } from '../theme/tokens';
+import { dateTime } from '../lib/locale';
+import { count } from '../lib/plural';
 
 type Series = { id: string; title: string; count: number };
 type Drop = { id: string; text?: string; kind?: string; at?: number; mediaKind?: string };
@@ -28,7 +30,7 @@ export function DropSeries({ route, navigation }: any) {
       .catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.not_saved', 'That didn’t save. Try again.'))).finally(() => setBusy(false)); };
   const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/drop-series/${sid}`).then(() => { setOpen(null); load(); }).catch(() => {}).finally(() => setBusy(false)); };
   // without words: what it is and the day, so two photos aren't both called "photo"
-  const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || [d.mediaKind === 'video' || d.kind === 'motion' ? $t('app.screens.DropSeries.video', 'Video') : d.kind === 'thought' ? $t('app.screens.DropSeries.post', 'Post') : $t('app.screens.DropSeries.photo', 'Photo'), d.at ? new Date(d.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · ');
+  const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || [d.mediaKind === 'video' || d.kind === 'motion' ? $t('app.screens.DropSeries.video', 'Video') : d.kind === 'thought' ? $t('app.screens.DropSeries.post', 'Post') : $t('app.screens.DropSeries.photo', 'Photo'), d.at ? dateTime(new Date(d.at), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''].filter(Boolean).join(' · ');
   /** The posts it has now come first: saving a new title must not empty it. */
   const edit = (s: Series) => { setBusy(true); setMsg(null); call<{ posts: Drop[] }>('GET', `/creators/${encodeURIComponent(cid)}/series/${s.id}`).then(r => { setPick(r.posts.map(x => x.id)); setTitle(s.title); setEditing(s.id); setMineDrops(l => [...r.posts.filter(x => !l.some(y => y.id === x.id)), ...l]); })
     .catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.open_failed', "Couldn't open it."))).finally(() => setBusy(false)); };
@@ -43,7 +45,7 @@ export function DropSeries({ route, navigation }: any) {
     <Header title={$t('app.screens.DropSeries.title', 'Series')} sub={mine ? $t('app.screens.DropSeries.sub_mine', 'Put your Drops in order. Members-only Drops show to your members only.') : undefined} />
     {err || !list?.length ? <LoadState loading={!list && !err} err={err} onRetry={load} offline={!online()} empty={$t('app.screens.DropSeries.none', 'No series yet.')} /> : null}
     {(list ?? []).map(s => <Card key={s.id} style={{ marginTop: S.sm }}>
-      <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{`${s.count} ${s.count === 1 ? 'post' : 'posts'}`}</Text></Pressable>
+      <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{count(s.count, $t("app.screens.DropSeries.post_one", "post"), $t("app.screens.DropSeries.post_other", "posts"))}</Text></Pressable>
       {mine ? <Btn small kind="ghost" title={$t('app.screens.DropSeries.edit', 'Edit')} disabled={busy} onPress={() => edit(s)} style={{ marginTop: S.xs }} /> : null}
     </Card>)}
     {mine ? <Card style={{ marginTop: S.md }}>

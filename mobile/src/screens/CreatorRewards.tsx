@@ -5,12 +5,12 @@ import { Btn, Card, Header, LoadError, Screen, ToggleRow, useToast } from '../co
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { date, inr } from '../lib/locale';
+import { date, inr, num } from '../lib/locale';
 import { usePulled } from '../lib/usePulled';
 import { levelName, nextLevel, nothing, percent, type Aim, type Rewards } from '../lib/creatorRewards';
 import { C, S, T } from '../theme/tokens';
 
-const n = (x: number) => x.toLocaleString('en-IN');
+const n = (x: number) => num(x, 3);
 const unit = (w: string) => w === 'watch' ? $t('app.screens.CreatorRewards.minutes', 'minutes watched') : $t('app.screens.CreatorRewards.views', 'checked views');
 function Bar({ have, goal, what }: { have: number; goal: number; what: string }) {
   const p = percent(have, goal);

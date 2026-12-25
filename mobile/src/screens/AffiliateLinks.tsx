@@ -11,11 +11,12 @@ import { date } from '../lib/locale';
 import { monthNow } from '../lib/myBills';
 import { EmptyNote } from '../components/ListStates';
 import { MonthPick } from '../components/MonthFiles';
+import { num } from '../lib/locale';
 
 type Link = { code: string; product: string; title?: string | null; paused: boolean; opens: number; paidOrders: number; paidAmount: number; commission: number };
 type Mine = { items: Link[]; percent: number; windowDays: number };
 type Prod = { id: string; title: string; on: boolean };
-const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const inr = (p: number) => `₹${num(p / 100, 2)}`;
 
 type Owed = { code: string; creator: string | null; commission: number; paid: number; left: number; upiId: string | null; pay: string | null };
 /** The seller pays the creator straight from their own UPI app (features.affiliateUpiDirect, OFF). LoopVib holds no money and does not check the payment. */

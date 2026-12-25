@@ -9,9 +9,10 @@ import { call, online } from '../lib/api';
 import { onEvent } from '../lib/realtime';
 import { useGet } from '../lib/useGet';
 import { badgeName, byRound, COMP_STATUS, GAME, GAME_SCREEN, matchWords, myMatch, roundName, type Comp, type CompFull } from '../lib/competitions';
+import { dateTime } from '../lib/locale';
 
 const useOn = (k: 'competitions' | 'gamingPassport' | 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Competitions.off", "This isn't switched on right now.")}</Text></Screen>;
 
 export function Competitions({ navigation }: any) {

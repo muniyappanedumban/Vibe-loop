@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { count } from '../lib/plural';
 
 type Side = { postId: string; userId: string; handle: string; title: string; votes: number };
 type Battle = { id: string; status: 'asked' | 'live' | 'ended'; endsAt: number | null; a: Side; b: Side; myVote: 'a' | 'b' | null; canVote: boolean; asked?: boolean };
@@ -23,7 +24,7 @@ export function LoopBattles({ navigation, route }: any) {
     const all = b.a.votes + b.b.votes;
     return <Card key={b.id} style={{ marginBottom: S.md }}>
       {(['a', 'b'] as const).map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} onPress={() => navigation.navigate('PostDetail', { id: b[k].postId })}>{b[k].title || b[k].handle}</Text><Text style={T.small}>{b[k].handle}{b.status === 'asked' ? '' : ` · ${b[k].votes} ${b[k].votes === 1 ? 'vote' : 'votes'}${all ? ` (${Math.round((100 * b[k].votes) / all)}%)` : ''}`}</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} onPress={() => navigation.navigate('PostDetail', { id: b[k].postId })}>{b[k].title || b[k].handle}</Text><Text style={T.small}>{b[k].handle}{b.status === 'asked' ? '' : ` · ${count(b[k].votes, $t("app.screens.LoopBattles.vote_one", "vote"), $t("app.screens.LoopBattles.vote_other", "votes"))}${all ? ` (${Math.round((100 * b[k].votes) / all)}%)` : ''}`}</Text></View>
         {b.canVote ? <Btn small title={$t("app.screens.LoopBattles.vote", "Vote")} disabled={busy} onPress={() => run(() => call('POST', `/loop-battles/${b.id}/vote`, { choice: k }), 'Vote counted')} /> : b.myVote === k ? <Text style={T.small}>{$t("app.screens.LoopBattles.your_vote", "Your vote")}</Text> : null}
       </View>)}
       <Text style={T.small}>{b.status === 'ended' ? $t("app.screens.LoopBattles.ended", "Ended") : b.status === 'asked' ? (b.asked ? $t("app.screens.LoopBattles.they_ask", "They're asking you. It starts only if you say yes.") : $t("app.screens.LoopBattles.waiting", "Waiting for their answer")) : left(b.endsAt!)}</Text>

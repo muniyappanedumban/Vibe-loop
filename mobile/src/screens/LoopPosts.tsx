@@ -17,6 +17,7 @@ import { uploadMedia } from '../lib/uploads';
 import { CheckedByUs, TeacherDoor } from '../components/TeacherCheck';
 import { AlertCard, SESSION_MODULES } from './LoopSessions';
 import { mediaUri } from '../lib/mediaUri';
+import { num } from '../lib/locale';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string; teacherChecked?: boolean };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
@@ -29,7 +30,7 @@ const Photo = ({ url, h = 220, label }: { url: string; h?: number; label: string
 export const POST_MODULES: Record<string, string> = { helpLoop: 'HelpLoop', loopMarket: 'LoopMarket', findBack: 'FindBack', reuseLoop: 'ReuseLoop', loopServices: 'Loop Services', localLoop: 'LocalLoop', decisionHub: 'DecisionHub', splitNow: 'SplitNow', approveFlow: 'ApproveFlow' };
 const GLOW_ONLY = ['lifeSync', 'splitNow', 'approveFlow'];      // their Hush side is in the chat (LoopChat.tsx)
 const VOTES = 'decisionHub';
-const inr = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+const inr = (n: number) => `₹${num(n, 3)}`;
 const statusName = (s: Line['status']) => ({ review: $t(K + 'review', 'Waiting for approval'), open: $t(K + 'open', 'Open'), agreed: $t(K + 'agreed', 'Agreed'), done: $t(K + 'done', 'Done'), closed: $t(K + 'closed', 'Closed') })[s];
 const line = (p: Line) => [p.typeName, p.kind, p.area, p.price ? inr(p.price) : '', p.status === 'open' ? '' : statusName(p.status)].filter(Boolean).join(' · ');
 

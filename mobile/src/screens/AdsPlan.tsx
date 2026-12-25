@@ -16,9 +16,10 @@ import { openPaymentResult } from '../lib/payResult';
 import { paySay, payTitle, phaseOf } from '../lib/paySay';
 import { inr } from '../lib/locale';
 import { checkout } from './Money2';
+import { date } from '../lib/locale';
 
 const K = 'app.screens.AdsPlan.';
-const dayOf = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const dayOf = (at: number) => date(new Date(at), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 /** Asked only while the switch is on, and again when the app comes back from the payment page. */
 export function useAdsPlan() {

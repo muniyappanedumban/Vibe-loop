@@ -22,6 +22,7 @@ import { OrderOnTop, useIsWaiting } from '../shop/WaitingOrder';
 import { inChat } from '../lib/phoneGames';
 import { LOCAL_ROUTE } from '../lib/gameRoutes';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
+import { plural } from '../lib/plural';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
 export { LOCAL_ROUTE };
@@ -54,7 +55,7 @@ export function GamesHub({ navigation }: any) {
     <TourSpot id="games.play">{list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
-          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}</Text></View>
+          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {plural(g.max, $t("app.screens.GamesHub.player_one", "player"), $t("app.screens.GamesHub.player_other", "players"))} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>

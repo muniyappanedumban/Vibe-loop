@@ -9,6 +9,8 @@ import { Screen, Header, Card, Row, Btn, Chip, Field, LoadState, Tag, useToast }
 import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago, avgWords, byPrice, cheapestIndex, isOffer, money, offerTags, reviewProblem, type Product, type Review } from '../lib/compare';
+import { count } from '../lib/plural';
+import { t as $t } from '../lib/config';
 
 const OFF = 'This isn’t available yet.';
 const useOn = () => useConfig(x => (x.cfg.features as any).oneTap === true && (x.cfg.features as any).priceCompare === true);
@@ -25,7 +27,7 @@ export function Compare({ navigation }: any) {
   return <Screen><Header title="Compare prices" sub="Prices from our partner shops" />
     <Field placeholder="Search a product" value={q} onChangeText={setQ} />
     {!items ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : !items.length ? <Text style={T.body}>Nothing found.</Text>
-      : <Card>{items.map(p => <Row key={p.id} icon="shop" title={p.title} sub={`${p.brand ? p.brand + ' · ' : ''}${p.offers} offer${p.offers === 1 ? '' : 's'}${p.lowest ? ` · from ${money(p.lowest.priceMinor, p.lowest.currency)} at ${p.lowest.partner}` : ''}`} onPress={() => navigation.navigate('CompareProduct', { id: p.id })} />)}</Card>}
+      : <Card>{items.map(p => <Row key={p.id} icon="shop" title={p.title} sub={`${p.brand ? p.brand + ' · ' : ''}${count(p.offers, $t("app.screens.Compare.offer_one", "offer"), $t("app.screens.Compare.offer_other", "offers"))}${p.lowest ? ` · from ${money(p.lowest.priceMinor, p.lowest.currency)} at ${p.lowest.partner}` : ''}`} onPress={() => navigation.navigate('CompareProduct', { id: p.id })} />)}</Card>}
     {items && err ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title="Try again" onPress={() => load()} /></View> : null}
     {next ? <Btn kind="ghost" title="More" onPress={() => load(true)} style={{ marginTop: S.sm }} /> : null}
   </Screen>;

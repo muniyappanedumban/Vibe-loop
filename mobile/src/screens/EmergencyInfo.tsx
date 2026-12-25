@@ -13,6 +13,7 @@ import { useAppLock } from '../lib/appLock';
 import { askPerson } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { BLOOD, CALL_112, NOTICE, infoProblem, isInfo, openingLine, type Contact, type EmergencyInfo as Info, type Opening } from '../lib/emergencyInfo';
+import { dateTime } from '../lib/locale';
 
 const NOTICE_VERSION = '2026-12-03';
 const blank: Contact = { name: '', relation: '', phone: '' };
@@ -29,7 +30,7 @@ function Openings({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     <Text style={T.h3} accessibilityRole="header">{$t("app.screens.EmergencyInfo.who_opened_this", "Who opened this")}</Text>
     {!items ? <Btn small kind="ghost" title={$t("app.screens.EmergencyInfo.show_the_list", "Show the list")} disabled={busy} onPress={open} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} />
       : !items.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.EmergencyInfo.nobody_has_opened_it", "Nobody has opened it.")}</Text>
-      : items.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={{ fontWeight: '700', color: C.ink }}>{new Date(o.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text><Text style={T.small}>{openingLine(o)}</Text></View>)}
+      : items.map(o => <View key={o.id} style={{ marginTop: S.sm }}><Text style={{ fontWeight: '700', color: C.ink }}>{dateTime(new Date(o.at), { dateStyle: 'medium', timeStyle: 'short' })}</Text><Text style={T.small}>{openingLine(o)}</Text></View>)}
   </Card>;
 }
 
