@@ -1,6 +1,7 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
-import { useVideoWait, VideoWait } from './VideoWait';
+import { ClipCover, useVideoWait, VideoWait } from './VideoWait';
+import { ahead, capAt, drawAgain, goOnAt, running, type Spot } from '../lib/clipShow';
 import { DubSound, useDub } from '../ideas/dub';
 import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
@@ -10,7 +11,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, AppState, ViewStyle, Animated, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, Pressable, AppState, ViewStyle, Animated, PanResponder, Platform } from 'react-native';
 import { flickFit, pinchScale, type FlickFit } from '../lib/flickFit';
 import { SpeakerBtn, SpeakerIcon, speakerWord } from './SpeakerBtn';
 import { Icon } from './Icon';
@@ -54,6 +55,7 @@ export function CaptionView({ c }: { c: Caption }) {
 // seek: play/pause and a seek bar inside the trim, never on a `once` clip (a Zap can't be wound back). seekBottom: its distance from the bottom. ctlTop: top of the speaker button (64 without it).
 // frame: where the picture sits when the viewer can turn it (set from the first render: Android can only turn a textureView, and the kind can't change later).
 // active: false pauses the clip (off-screen pages), so two clips never play sound together.
+// poster: the video's cover picture, on the screen until the first frame is there. keepPlace: when the page comes back from behind another one, the video goes on where it was.
 const voice = oneVoice();
 function useLocalVoice(on: boolean) {
   const me = React.useRef(Symbol('clip')).current; const [, bump] = useState(0);
@@ -68,10 +70,11 @@ export const silenceFeed = voice.silence;
 export const ClipPlace = React.createContext<Place>('here');
 export function VideoClip(props: Parameters<typeof Clip>[0]) {
   const at = React.useContext(ClipPlace); const focused = useScreenFocused();   // owner 20 Dec: a clip behind another screen kept playing
-  if (at === 'far' || !focused) return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
-  return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
+  const spot = React.useRef<Spot | null>(null); if (at === 'far') spot.current = null;      // scrolled away: it starts anew, as always
+  if (at === 'far' || !focused) return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000', overflow: 'hidden' }}>{props.poster && at !== 'far' ? <ClipCover uri={props.poster} fit={props.fit} whole={!props.flick && props.fit !== 'contain'} /> : null}</View>;
+  return <Clip {...props} spot={props.keepPlace ? spot : undefined} active={(props.active ?? true) && at === 'here'} />;
 }
-function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, ownSpeaker = true, localSound = false, low: lowAsked = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, ctlLeft, sideTop, frame, onReady, onError, onEnd, onLength, resumeId, resumeNow, bleed }: { /** owner 21 Dec, Videos looks: the picture always fills the screen, no bands, no Fit button */ bleed?: boolean; /** the clip's real length in seconds, once known (Stories run as long as their video) */ onLength?: (sec: number) => void; /** the Videos page: the volume stands alone at this height on the left; the small buttons sit in one row under the title */ sideTop?: number; /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeNow?: boolean; resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean; /** the buttons are away: only the picture */ clean?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; /** the sound and quality buttons on the left (Videos: the right side has the rail) */ ctlLeft?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; /** false: the page draws the speaker itself (RailSpeaker); the sound still follows the person's choice */ ownSpeaker?: boolean; localSound?: boolean; /** a video among other things on a page: its speaker sits in the bottom right corner (always so with localSound) */ low?: boolean; active?: boolean; /** offers the app's player (OpenInPlayer); hush: a private video. A trimmed or decorated video stays here, where its edit is shown */ player?: { title?: string; post?: string; hush?: boolean; list?: any[]; before?: () => void; style?: any } }) {
+function Clip({ poster, keepPlace: _keep, spot, flick, uri, edit, lens, city, side, player: host, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, ownSpeaker = true, localSound = false, low: lowAsked = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, ctlLeft, sideTop, frame, onReady, onError, onEnd, onLength, resumeId, resumeNow, bleed }: { /** the cover picture (uploads.posterOf) */ poster?: string | null; /** go on at the same second after another page was in front (never for a one-time video) */ keepPlace?: boolean; /** only from VideoClip */ spot?: { current: Spot | null }; /** owner 21 Dec, Videos looks: the picture always fills the screen, no bands, no Fit button */ bleed?: boolean; /** the clip's real length in seconds, once known (Stories run as long as their video) */ onLength?: (sec: number) => void; /** the Videos page: the volume stands alone at this height on the left; the small buttons sit in one row under the title */ sideTop?: number; /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeNow?: boolean; resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean; /** the buttons are away: only the picture */ clean?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; /** the sound and quality buttons on the left (Videos: the right side has the rail) */ ctlLeft?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; /** false: the page draws the speaker itself (RailSpeaker); the sound still follows the person's choice */ ownSpeaker?: boolean; localSound?: boolean; /** a video among other things on a page: its speaker sits in the bottom right corner (always so with localSound) */ low?: boolean; active?: boolean; /** offers the app's player (OpenInPlayer); hush: a private video. A trimmed or decorated video stays here, where its edit is shown */ player?: { title?: string; post?: string; hush?: boolean; list?: any[]; before?: () => void; style?: any } }) {
   // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
   const [wide, setWide] = useState(false);
   const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
@@ -99,7 +102,10 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); }); useOneSound(player);   // one sound app-wide, stops behind other screens
+  const goTo = React.useRef<number | null>(once ? null : goOnAt(spot?.current, uri)); const wentOn = React.useRef(goTo.current !== null).current;   // back from another page: the second it was at
+  const watched = active && autoPlay; const ran = React.useRef(false);
+  const source = React.useMemo(() => clipSource(uri), [uri]);   // asked for once: with a renewed sign-in the same private video was loaded again and began from its start
+  const player = useVideoPlayer(source, p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (!once) p.bufferOptions = ahead(watched, false, Platform.OS === 'ios'); const from = goTo.current ?? e.trimStart; if (from) p.currentTime = from; if (playing) p.play(); }); useOneSound(player);   // one sound app-wide, stops behind other screens
   useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); if (z) setDims({ width: z.width, height: z.height }); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const fitOn = useConfig(c => (c.cfg.features as any).flickFit === true) && !!flick;
   const [dims, setDims] = useState<{ width: number; height: number } | null>(null); const [choice, setChoice] = useState<FlickFit | null>(null);
@@ -113,7 +119,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   }), [fitOn, zoom]);
   const shownFit = bleed ? 'cover' : fitOn ? flickFit(true, dims, choice) : fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
-  useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
+  useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = goTo.current ?? player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
   useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
@@ -125,9 +131,13 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   useWatchTune(player, playing && !muted && !once);   // the person's equaliser and volume (soundWatch, OFF)
   const extra = useConfig(c => (c.cfg.features as any).videoControls === true) && seek && !once;   // start again and volume, OFF until the admin turns it on
   const barOn = useConfig(c => (c.cfg.features as any).videoControls === true);
-  const [t, setT] = useState(e.trimStart || 0);
+  const [t, setT] = useState(goTo.current ?? (e.trimStart || 0)); const drawn = React.useRef({ t, caps: e.captions, bar: false }); drawn.current.caps = e.captions; drawn.current.bar = seek && !once;
+  useEffect(() => { if (!once) try { player.bufferOptions = ahead(watched, ran.current, Platform.OS === 'ios'); } catch { /* released */ } }, [player, watched]);   // the video being watched gets the line, its neighbours only what a start needs
+  // Back from another page: a player that lost the place while loading (a browser has none before its <video> is there) is set to it as soon as it can play.
+  useEffect(() => { if (goTo.current === null) return; let sub: any; const jump = (ev?: { status?: string }) => { try { if ((ev?.status ?? player.status) !== 'readyToPlay' || goTo.current === null) return; const to = goTo.current, d = player.duration; goTo.current = null; if (Math.abs((player.currentTime ?? 0) - to) > 0.5 && !(d > 0 && to > d - 0.5)) player.currentTime = to; } catch { /* released */ } };
+    try { sub = player.addListener('statusChange', jump); } catch {} jump(); return () => { try { sub?.remove(); } catch {} }; }, [player]);
   const libOn = useConfig(c => (c.cfg.features as any).library === true) && !!resumeId && !once; const [resumeAt, setResumeAt] = useState<number | null>(null);
-  useEffect(() => { setResumeAt(null); if (!libOn) return; call<any>('GET', `/me/library/resume/${resumeId}`).then(r => setResumeAt(typeof r?.at === 'number' ? r.at : null)).catch(() => {}); }, [resumeId, libOn]);
+  useEffect(() => { setResumeAt(null); if (!libOn || wentOn) return; call<any>('GET', `/me/library/resume/${resumeId}`).then(r => setResumeAt(typeof r?.at === 'number' ? r.at : null)).catch(() => {}); }, [resumeId, libOn]);
   // Opened from "Continue watching": it goes to the place by itself, as soon as the video can play (the event says so: the web player changes its own status only after telling). If that fails, the button stays.
   useEffect(() => { if (!resumeNow || !resumeAt) return; let sub: any; const jump = (e?: { status?: string }) => { try { if ((e?.status ?? player.status) !== 'readyToPlay') return;  player.currentTime = resumeAt; setResumeAt(null); } catch { /* released */ } };
     try { sub = player.addListener('statusChange', jump); } catch {} jump(); return () => { try { sub?.remove(); } catch {} }; }, [resumeNow, resumeAt, player]);
@@ -161,18 +171,22 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   }, [player, wants, sound]);
   useEffect(() => {
     try { player.loop = !tr && !onEnd && !stopAtEnd; } catch {}   // the native loop restarts at 0, outside the trim
-    let h: any; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
+    let h: any, was = -1, runs = 0; ran.current = false; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {}
+      if (!ran.current && was >= 0) { runs = running(was, ct) ? runs + 1 : 0; if (runs > 1) { ran.current = true; wait.tell('frame'); if (!once) try { player.bufferOptions = ahead(true, true, Platform.OS === 'ios'); } catch { /* released */ } } }   // it runs: the cover goes, also on a phone that never tells of its first frame
+      was = ct; if (spot && goTo.current === null && ct > 0) spot.current = { uri, at: ct };
+      const d = drawn.current; if (drawAgain(d.caps, d.t, ct, d.bar)) { d.t = ct; setT(ct); } h = setTimeout(look, nextLook(tr, ct, e.speed)); };
     look(); return () => clearTimeout(h);
   }, [player, e.trimStart, e.trimEnd, e.speed, stopAtEnd]);
   useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
   const endCb = React.useRef(onEnd); endCb.current = onEnd;
   useEffect(() => { if (!endCb.current) return; let sub: any; try { sub = player.addListener('playToEnd', () => endCb.current?.()); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
-  const cap0 = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at).find((c, i) => i === 0 && !(typeof c.until === 'number' && t >= c.until));   // L1101: a hook caption ends at until
+  const cap0 = capAt(e.captions, t);   // L1101: a hook caption ends at until
   const cap = cap0 && track ? trackLine(track, cap0) : cap0;   // L1636: the viewer's language first, the original under it
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
       <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { wait.tell('frame'); if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
+      {poster && !wait.shown ? <ClipCover uri={poster} fit={shownFit} whole={fit === 'cover' && !flick && !frame} /> : null}
       {fitOn && !bleed && !flick?.clean ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={[s.fitBtn, sideTop != null && { left: 14 + 52, bottom: undefined, top: ctlTop, height: 36, justifyContent: 'center' }]}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
       <LensOverlay lens={lens} city={city} />
       <VideoWait seen={wait.seen} onAgain={again} />

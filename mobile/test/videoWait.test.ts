@@ -10,5 +10,8 @@ test('an error offers Try again after a moment, and trying starts the wait again
   let w = step(fresh(0), 'error', 100); assert.equal(look(w, 200, true), 'spin'); assert.equal(look(w, 100 + ERROR_AFTER, true), 'error'); w = step(w, 'loading', 2000); assert.equal(look(w, 3000, true), 'error');
   w = step(w, 'again', 3000); assert.equal(look(w, 3100, true), 'none'); assert.equal(look(w, 3600, true), 'spin');
 });
-test('the Videos page never says "no videos" when the list could not be loaded', () => { const p = at('screens/Social.tsx'); assert.match(p, /srv\.failed \? <[^\n]*load\(\)/); });
+test('the Videos page never says "no videos" when the list could not be loaded', () => {
+  assert.match(at('screens/Social.tsx'), /<FlickNone [^\n]*state=\{!on \? 'offline' : srv\.failed \? 'failed' : 'none'\} onAgain=\{\(\) => load\(\)\}/);
+  const p = at('components/FlickPages.tsx'); for (const x of ["state === 'offline'", "state === 'failed'"]) assert.match(p.slice(p.indexOf(`if (${x})`)).split('\n')[0], /try_again[^\n]*onAgain/);
+  assert.ok(p.indexOf("if (state === 'failed')") < p.indexOf('no_videos')); });
 test('the clip shows the cover on the Videos page and in the feed', () => { assert.match(at('components/VideoClip.tsx'), /<VideoWait seen=\{wait\.seen\}/); });

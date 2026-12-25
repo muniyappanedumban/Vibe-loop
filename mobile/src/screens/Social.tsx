@@ -20,7 +20,7 @@ import { useOwn, useOwnLook, useOwnWord } from '../lib/own';
 import { WatchButtons } from '../components/WatchButtons';
 import { newFromPicks } from '../lib/ownLook';
 import { inkOn as readable } from '../lib/contrast';
-import { WatchSound } from '../components/SoundControls';
+import { useWatchSheet, WatchSound } from '../components/SoundControls';
 import { KeptSpeaker } from '../components/SpeakerBtn';
 import { useRajiMine } from '../lib/rajiMine';
 import { useInboxUnread } from '../chat/useInboxUnread';
@@ -69,7 +69,11 @@ import { OfflinePill } from '../components/OfflinePill';
 import { MissingParam, withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import { FlickMore } from '../components/FlickMore';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useOutbox } from '../lib/outbox';
+import { FlickEnd, FlickNone, FlickShape } from '../components/FlickPages';
+import { AD_AFTER, asked, broke, came, cleared, endOf, left, pageOf, pagesOf, stillGood, tabOf, videoAt, WAIT_MS, without, type Tabs } from '../lib/flickTabs';
 import { MojiInline } from '../components/MojiText';
 import { foldsLong, FOLD_LINES } from '../lib/glowGaps';
 import { useSwitch } from '../lib/config';
@@ -85,7 +89,7 @@ import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { usePlain } from '../lib/comfort';
 import { Tagline } from '../components/Tagline';
-import { AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
+import { Image, AccessibilityInfo, ActivityIndicator, Dimensions, Platform, View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
 import { untouched, useTravelOn } from '../lib/travel';
@@ -121,7 +125,7 @@ import { ownEdit } from '../lib/trim';
 import { Media } from '../components/Lens';
 import { DENSE_GAP, railFit, TIGHT_GAP } from '../lib/railFit';
 import { RailSpeaker, VideoClip, ClipPlace } from '../components/VideoClip';
-import { isVideoUrl } from '../lib/uploads';
+import { isVideoUrl, posterOf } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { adPages } from '../lib/adPages';
@@ -381,7 +385,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <Pressable accessibilityRole="button" onPress={tapPicture} accessible={!twoButtons} onLongPress={() => p.kind === 'motion' && !simpleShare && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View>{isDual((p as any).layout ? { ...(p as any).canvas, __layout: (p as any).layout } : (p as any).canvas, p.media) ? <DualPhoto onTap={tapPicture} labels={require('../lib/config').useConfig.getState().cfg?.features?.nowThen === true ? (p as any).canvas?.dualLabels : null} layout={dualLayout((p as any).layout ? { ...(p as any).canvas, __layout: (p as any).layout } : (p as any).canvas, p.media)!} items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
-          (p as any).mediaKind === 'video' && p.mediaUrl ? <View><VideoClip key={p.mediaUrl} onEnd={inDetail ? () => setEnded(true) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} low active={playHere && (!inDetail || preDone)} />{inDetail && playHere && !preDone ? <PreRollAd near={p.id} h={440} onDone={() => setPreDone(true)} /> : null}{inDetail && ended && !postDone ? <PreRollAd place="video_post" near={p.id} h={440} onDone={() => setPostDone(true)} /> : null}</View> :
+          (p as any).mediaKind === 'video' && p.mediaUrl ? <View><VideoClip key={p.mediaUrl} onEnd={inDetail ? () => setEnded(true) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} poster={posterOf(p)} keepPlace edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} low active={playHere && (!inDetail || preDone)} />{inDetail && playHere && !preDone ? <PreRollAd near={p.id} h={440} onDone={() => setPreDone(true)} /> : null}{inDetail && ended && !postDone ? <PreRollAd place="video_post" near={p.id} h={440} onDone={() => setPostDone(true)} /> : null}</View> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} alt={(p.media as any)?.[0]?.alt} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
@@ -687,32 +691,46 @@ export function Motion({ navigation }: any) {
   const word = useOwnWord(); const isOwnOn = useOwn(); const side = useOwnLook().videoSide !== false; const under = isOwnOn && !side;   /* round D: buttons on the glass side rail by default; words under only when the person picks it */   // our own places (ownNames, OFF): the buttons as words under the text, or at the side when the person chose that
   const simple = useSimple(); const [stopped, setStopped] = useState<string | null>(null); const [holding, setHolding] = useState(false);   // simple mode: tap = pause, double tap = like, hold = pause while held
   const tapAt = useRef(0); const tapT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapT.current) clearTimeout(tapT.current); }, []);
-  const st = useSocial(); const isVid = (p: Post) => p.kind === 'motion' || (p as any).mediaKind === 'video';
+  const st = useSocial(useShallow(x => ({ posts: x.posts, myReacts: x.myReacts, blocked: x.blocked, saved: x.saved, following: x.following, requested: x.requested, react: x.react, save: x.save, share: x.share, follow: x.follow })));   // only what this page shows: a new chat or story doesn't draw three videos again
+  const isVid = (p: Post) => p.kind === 'motion' || (p as any).mediaKind === 'video';
   // pause the visible Flick while another screen (comments, profile, chat) is on top
   const [focused, setFocused] = useState(true);
   useEffect(() => { const a = navigation?.addListener?.('focus', () => setFocused(true)); const b = navigation?.addListener?.('blur', () => setFocused(false)); return () => { a?.(); b?.(); }; }, [navigation]);
-  // Flicks from the ranked server feed (/feed/v2?kind=video), paged as you swipe; the cached posts are the offline fallback.
-  const [srv, setSrv] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean }>({ items: [], next: null, loading: false, failed: false });
+  // Flicks from the ranked server feed (/feed/v2?kind=video), paged as you swipe; the cached posts are the offline fallback. One list for each tab (lib/flickTabs).
+  const [tabs, setTabs] = useState<Tabs<Post>>({});
   // EM-13-092: For you / Trending / Following / Fresh — the same ranked feed modes as the Stream, Flicks only
   const [fmode, setFmode] = useState<'foryou' | 'trending' | 'circle' | 'fresh' | 'friends'>('foryou'); const friendsOn = useConfig(c => (c.cfg.features as any).videosFriends === true); const fmodeRef = useRef(fmode); fmodeRef.current = fmode;
+  const srv = tabOf(tabs, fmode); const asking = useRef(new Set<string>()); const listNow = useRef<{ list: any[]; phone: boolean; ad: boolean }>({ list: [], phone: false, ad: false });
   const load = (cursor: string | null = null) => {
-    if (!online()) return; setSrv(x => ({ ...x, loading: true }));
-    apiCall<any>('GET', flicksPath(fmodeRef.current, cursor))
-      .then(r => { rememberBoosts('flicks', r.items, !cursor); setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })); })
-      .catch(() => { dropBoosts('flicks'); setSrv(x => ({ ...x, loading: false, failed: true })); });
+    const k = fmodeRef.current, one = `${k}|${cursor ?? ''}`; if (!online() || asking.current.has(one)) return; asking.current.add(one); setTabs(t => asked(t, k));
+    apiCall<any>('GET', flicksPath(k, cursor))
+      .then(r => { const here = fmodeRef.current === k, l = listNow.current;
+        const keep: Post[] = here && !cursor && l.phone ? l.list.slice(0, at.current + 1).filter(x => !x.__ad && !x.__end) : [];      // the phone's own copy is on the screen: what the person has seen stays, the new ones come after it
+        if (here) rememberBoosts('flicks', r.items.filter((p: any) => !keep.some(q => q.id === p.id)), !cursor);
+        setTabs(t => came(t, k, r.items.filter(isVid), r.next ?? null, cursor, Date.now(), keep)); })
+      .catch(() => { if (fmodeRef.current === k && !cursor) dropBoosts('flicks'); setTabs(t => broke(t, k)); })
+      .finally(() => asking.current.delete(one));
   };
   // Pull: page 1 again. Keeps the current Flicks and says so when it fails (load() above swallows errors by design).
   const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
   const pull = async () => {
     if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
-    try { const r = await apiCall<any>('GET', flicksPath(mode)); if (fmodeRef.current === mode) { rememberBoosts('flicks', r.items, true); empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    try { const r = await apiCall<any>('GET', flicksPath(mode)); if (fmodeRef.current === mode) { rememberBoosts('flicks', r.items, true); empties.current = 0; } setTabs(t => left(came(t, mode, r.items.filter(isVid), r.next ?? null, null, Date.now()), mode, 0)); }
     catch { setPullErr(true); } finally { setPulling(false); }
   };
-  useEffect(() => { empties.current = 0; dropBoosts('flicks'); setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
+  useEffect(() => { empties.current = 0; if (srv.items.length) { rememberBoosts('flicks', srv.items as any, true); return; } dropBoosts('flicks'); load(); }, [fmode]);      // a tab left a moment ago is found as it was (openTab)
+  const [slow, setSlow] = useState<string | null>(null); const net = useOutbox(x => x.online); const on = net && online(); const wasOff = useRef(false);
+  const waiting = !srv.items.length && !srv.at && !srv.failed && on;      // the server hasn't answered yet
+  useEffect(() => { if (!waiting) return; const h = setTimeout(() => setSlow(fmode), WAIT_MS); return () => { clearTimeout(h); setSlow(null); }; }, [fmode, waiting]);
+  useEffect(() => { if (!net) { wasOff.current = true; return; } if (!wasOff.current) return; wasOff.current = false; if (!srv.items.length) load(); else if (srv.failed) load(srv.next); }, [net]);      // the line is back: it goes on by itself
   // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
   const empties = useRef(0);
-  useEffect(() => { if (!srv.loading && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
-  const reels = (srv.items.length && !srv.failed ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p) : st.posts.filter(isVid)).filter(p => !st.blocked.includes(p.by));
+  useEffect(() => { if (!srv.loading && !srv.failed && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
+  // The phone's own copy: offline, when the server can't be reached or takes long. In Following and Friends only what belongs there.
+  const phone = !srv.items.length && !srv.at && (!on || srv.failed || slow === fmode); const [gone, setGone] = useState<string[]>([]);
+  const reels = useMemo(() => { const mine = new Map(st.posts.map(p => [p.id, p]));
+    const all: Post[] = srv.items.length ? srv.items.map(p => { const own = mine.get(p.id); return own ? { ...p, ...own } : p; }) : phone ? st.posts.filter(p => isVid(p) && (fmode === 'circle' ? st.following.includes(p.by) : fmode === 'friends' ? !!(p as any).friendsLiked?.length : true)) : [];
+    return all.filter(p => !st.blocked.includes(p.by) && !gone.includes(p.id)); }, [srv.items, st.posts, st.blocked, st.following, phone, fmode, gone]);
   const [burst, setBurst] = useState<string | null>(null); const bare = useFocus().hides('counts');
   const tapReact = (p: Post) => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); };
   const flip = (p: Post) => setStopped(x => (x === p.id ? null : p.id));
@@ -735,11 +753,12 @@ export function Motion({ navigation }: any) {
   const [shopOpen, setShopOpen] = useState<string | null>(null); const still = !!stopped && stopped === activeId; const held = still || (!!shopOpen && shopOpen === activeId);      // the product list of this video is open: the buttons stay
   const clean = hides && !bars && !held;
   useEffect(() => { setBars(true); }, [activeId, hides]);
-  useEffect(() => { if (!hides || !bars || held || !focused || !activeId) return; const h = setTimeout(() => setBars(false), own.ms); return () => clearTimeout(h); }, [hides, bars, held, focused, activeId, own.ms]);
+  useEffect(() => { if (!hides || !bars || held || !focused || !activeId || activeId === 'end') return; const h = setTimeout(() => setBars(false), own.ms); return () => clearTimeout(h); }, [hides, bars, held, focused, activeId, own.ms]);
   useEffect(() => { hideBars(clean && focused); return () => hideBars(false); }, [clean, focused]);
   const onView = useRef(({ viewableItems }: any) => {
+    if (!viewableItems?.length && listNow.current.list.length) return;      // between two pages: the video goes on until the next one is there
     if (viewableItems?.[0]?.index != null) { at.current = viewableItems[0].index; if (at.current > 0) setSwiped(true); setStopped(null); }
-    const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
+    const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad && !it0.__end ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
     if (current.current && current.current !== id) viewEnd(current.current);
     if (id && id !== current.current) viewStart(id, 'flicks');
     current.current = id;
@@ -748,50 +767,62 @@ export function Motion({ navigation }: any) {
   // #74: one sponsored page after the 3rd Flick (Glow only — useAd returns nothing in Hush or when ads are off)
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
   if (flickAd && reels.length >= 3) cameAfter(flickAd, reels[2].id);
-  const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
+  const at0 = useRef(false); if (flickAd && !adGone && reels.length >= AD_AFTER && at.current < AD_AFTER) at0.current = true;      // an ad that comes late never moves the video somebody is watching
+  const withAdOn = !!flickAd && !adGone && at0.current && reels.length >= AD_AFTER;
+  const withAd: any[] = useMemo(() => pagesOf<any, any>(reels, withAdOn ? { id: `ad-${flickAd!.campaignId ?? flickAd!.id}`, __ad: flickAd } : null), [reels, withAdOn, flickAd]);
+  listNow.current = { list: withAd, phone, ad: withAdOn };
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
-  const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
-  const flickList = withAd.filter((x: any) => !x.__ad && x.mediaKind === 'video' && x.mediaUrl && untouched(x.edit, lensOf(x))).map((x: any) => outside(mediaUri(x.mediaUrl)!, x.text, false, x.id));      // up next in the app's player
+  const tabWas = useRef(fmode); const startAt = useRef(0); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = startAt.current = pageAt(pageOf(srv.page, withAdOn), withAd.length); }   // another tab starts at its first Flick, one left a moment ago at the Flick it was on
+  const flickList = useMemo(() => withAd.filter((x: any) => !x.__ad && x.mediaKind === 'video' && x.mediaUrl && untouched(x.edit, lensOf(x))).map((x: any) => outside(mediaUri(x.mediaUrl)!, x.text, false, x.id)), [withAd]);      // up next in the app's player
   // hands-free (handsFreeVideos, OFF): at a video's end the next one comes by itself; a sponsored page waits 15 s, a page without a video 8 s. Over: the video in view stops.
   const barSpace = useBarSpace(); const pageH = useFeature('lookCompact') ? height - barSpace : height; // the clean look stops each page above the bar
   const hf = useHandsFree(); const stillHere = useReduceMotion(); const flicks = useRef<FlatList>(null); const ran = useRef(false);
   const goOn = (id: string) => { const i = withAd.findIndex(x => x.id === id); if (i >= 0 && i === at.current && focused && i + 1 < withAd.length) flicks.current?.scrollToIndex({ index: i + 1, animated: !stillHere }); };
-  const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
+  const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x || x.__end ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
   useEffect(() => { if (!hf.until || !noClip || !activeId || !focused) return; const t = setTimeout(() => goNow.current(activeId), noClip); return () => clearTimeout(t); }, [hf.until, noClip, activeId, focused]);
   useEffect(() => { if (hf.until) { ran.current = true; return; } if (ran.current) { ran.current = false; setStopped(activeId); } }, [hf.until]);
+  const toTop = () => flicks.current?.scrollToOffset({ offset: 0, animated: !stillHere });
+  const openTab = (k: typeof fmode) => { if (k === fmode) return toTop(); const now = Date.now(), video = videoAt(at.current, listNow.current.ad); setTabs(t => { const x = left(t, fmode, video); return stillGood(tabOf(x, k), now) ? x : cleared(x, k); }); setFmode(k); };
+  useEffect(() => { const i = withAd.findIndex(x => x.id === activeId); if (i >= 0) for (const x of withAd.slice(i + 1, i + 4)) { const u = x.__ad || x.__end ? null : posterOf(x); if (u) Image.prefetch(u).catch(() => {}); } }, [activeId, withAd]);      // the covers of the next three are there before the swipe
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
   useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
+  // The title and the tabs. They are also there while videos load, when a tab is empty and after the last video: from an empty tab there was no way back to the others.
+  const head = <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={[s.reelTitle, width < 400 && { fontSize: vfs(19) }]}>{isOwnOn ? word('watch', 'Videos') : simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
+              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', marginTop: S.xs }} contentContainerStyle={{ paddingRight: S.lg }}>{/* round D: the tabs sit on their own row under the title, so none is cut ("Frien") or under the side rail */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', isOwnOn ? word('picks', 'Following') : 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => openTab(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: width < 400 ? 6 : S.sm, paddingVertical: S.xs, ...(lookC ? { minHeight: 32, justifyContent: 'center', borderRadius: R.pill, marginRight: S.xs, backgroundColor: fmode === k ? 'rgba(255,255,255,0.22)' : 'transparent' } : {}) }}>{/* 19 Dec compact look: small pill tabs */}
+                <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: vfs(13) }}>{l}</Text></Pressable>)}</ScrollView>}</View>;
+  const sheet = useWatchSheet();
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <TourSpot id="videos.watch" style={{ flex: 1 }}><FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={pageH} decelerationRate="fast"
-        onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
+        onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 60 }} initialScrollIndex={startAt.current}
         getItemLayout={(_: any, index: number) => ({ length: pageH, offset: pageH * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
-        onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
-        ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: vsp(30) }}>{srv.failed ? <View style={{ gap: S.md, alignItems: 'center' }}><Text accessibilityRole="alert" style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t('app.screens.Social.videos_failed', 'Videos could not be loaded. Check your connection.')}</Text><Btn small title={$t('app.components.UI.try_again', 'Try again')} onPress={() => load()} /></View> : <Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading videos…' : 'No videos yet — be the first to post a video.'}</Text></Ev>}</View>}
-        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id];
+        onEndReached={() => { if (srv.next && !srv.loading && !srv.failed) load(srv.next); }} onEndReachedThreshold={3}
+        ListEmptyComponent={<View style={{ height: pageH }}>
+          {on && !srv.failed && (srv.loading || !srv.at) ? <><FlickShape /><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text accessibilityLiveRegion="polite" style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.loading_videos", "Loading videos…")}</Text></Ev></View></>
+            : <FlickNone tab={fmode} state={!on ? 'offline' : srv.failed ? 'failed' : 'none'} onAgain={() => load()} onForYou={() => openTab('foryou')} onMake={() => navigation.navigate('NewPost', { mode: 'post' })} />}
+          {head}</View>}
+        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; if (p0.__end) return <FlickEnd key="end" h={pageH} head={head} state={endOf(srv, on)} onAgain={() => load(srv.next)} onTop={toTop} onForYou={fmode === 'foryou' ? undefined : () => openTab('foryou')} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id];
           const btns: any[] = [...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
                 { i: 'comment', n: bare ? '' : p.comments.length ? String(p.comments.length) : $t('app.screens.Social.comment_word', 'Comment'), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : p.shares ? String(p.shares) : $t('app.screens.Social.share_word', 'Share'), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(simple && (p as any).mediaKind === 'video' ? [{ i: stopped === p.id ? 'play' : 'pause', n: '', on: () => flip(p), l: stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause") }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])];
-          const more = <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />;
+          const more = <FlickMore post={p} navigation={navigation} onSound={vlook ? sheet.open : undefined} onHidden={id => { setGone(x => [...x, id]); setTabs(t => without(t, id)); }} />;
           // owner 20 Dec: the rail never climbs into the header or the status bar (railFit measures what is really drawn)
           const isVid = (p as any).mediaKind === 'video', shown = btns.filter(b => b.n).length + (vlook && isVid ? 1 : 0) + (!sideOn && isVid ? 1 : 0);
           const fit = railFit({ n: btns.length + 1 + (vlook && isVid ? 1 : 0) + (!sideOn && isVid ? 1 : 0), words: shown, numbers: btns.filter(b => /^\d/.test(b.n)).length, room: pageH - (ins.top + 112) - (newLook ? 204 : 188), btn: vlook ? 48 : 50, gap: vlook ? Number(vlook.rail.gap) : newLook ? 22 : 18, pad: vlook?.key === 'B' ? 24 : 0, fontScale, short }); const tight = fit !== 'full';
-          const sound = !sideOn && (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, vlook && vlook.btn, tight && s.railBtnS]} label={tight ? undefined : $t('app.screens.Social.sound_word', 'Sound')} /> : null;
+          const sound = !sideOn && !vlook && (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, tight && s.railBtnS]} label={tight ? undefined : $t('app.screens.Social.sound_word', 'Sound')} /> : null;
           return (
           <Pressable key={p.id} {...HOLDS} accessibilityRole="button" accessibilityLabel={`${$t('app.screens.Social.a11y_video', 'Video')}${p.text ? ': ' + String(p.text).slice(0, 80) : ''}`} accessibilityHint={$t('app.screens.Social.a11y_video_hint', 'Tap to pause or play')} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height: pageH }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ownSpeaker={!vlook} bleed={!!vlook} ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} poster={posterOf(p)} keepPlace edit={(p as any).edit} lens={lensOf(p)} h={height} sound ownSpeaker={!vlook} bleed={!!vlook} ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {under ? <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.6)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }} /> : null}
             {touchOwn && still && activeId === p.id ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><View style={s.bigPlay}><Icon name="play" size={40} color="#fff" /></View></View> : null}
             {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: ins.top + 190 + (helpOn && !simple ? 40 : 0) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(13) }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
-            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={[s.reelTitle, width < 400 && { fontSize: vfs(19) }]}>{isOwnOn ? word('watch', 'Videos') : simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
-              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ width: '100%', marginTop: S.xs }} contentContainerStyle={{ paddingRight: S.lg }}>{/* round D: the tabs sit on their own row under the title, so none is cut ("Frien") or under the side rail */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', isOwnOn ? word('picks', 'Following') : 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: width < 400 ? 6 : S.sm, paddingVertical: S.xs, ...(lookC ? { minHeight: 32, justifyContent: 'center', borderRadius: R.pill, marginRight: S.xs, backgroundColor: fmode === k ? 'rgba(255,255,255,0.22)' : 'transparent' } : {}) }}>{/* 19 Dec compact look: small pill tabs */}
-                <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: vfs(13) }}>{l}</Text></Pressable>)}</ScrollView>}</View>
+            {head}
             {under ? null : <View style={[s.rail, { bottom: newLook ? 204 : 188 }, tight && { gap: fit === 'dense' ? DENSE_GAP : TIGHT_GAP }, newLook && !tight && { gap: 22 }, vlook && !tight && vlook.rail]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {btns.map((b: any) => (<TourSpot key={b.l} id={b.l === 'Share' ? 'videos.share' : 'videos.' + b.l}>
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l === 'Reel2Talk' ? $t('app.components.WatchButtons.talk', 'Send in a chat') : b.l} style={{ alignItems: 'center', gap: S.xs }}>
@@ -821,7 +852,7 @@ export function Motion({ navigation }: any) {
               {activeId === p.id ? <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} dark /> : null}
               <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} dark onOpen={o => setShopOpen(o ? p.id : null)} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />
               {activeId === p.id ? <OnPost post={p} mine={p.by === 'me' || !!p.mine} navigation={navigation} dark /> : null}
-              {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
+              {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{vlook && isVid ? <RailSpeaker size={20} style={[s.railBtn, s.railBtnS]} /> : sound}{more}</WatchButtons> : null}
             </View>
             </View>
           </Pressable>); }} /></TourSpot>
@@ -829,7 +860,8 @@ export function Motion({ navigation }: any) {
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
       {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
-      {hint && !clean && withAd.length > 1 ? <SwipeHint /> : null}
+      {hint && !clean && reels.length > 1 ? <SwipeHint /> : null}
+      {sheet.panel}
     </View>
   );
 }

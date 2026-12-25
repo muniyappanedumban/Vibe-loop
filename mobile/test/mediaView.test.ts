@@ -28,6 +28,7 @@ test('wired: every answer of call() for the account that asked, and every player
   assert.match(src('lib/api.ts'), /if \(r\.ok\) try \{ noteViews\(data, callerId\); \}/);
   for (const f of ['lib/mediaUri.ts', 'chat/media.tsx', 'components/AudioPlayer.tsx', 'components/ProfileHero.tsx']) assert.match(src(f), /=> showUrl\(u\)/, f);
   for (const f of ['components/UI.tsx', 'chat/ui.tsx']) assert.match(src(f), /picture\(require\('\.\.\/lib\/showUrl'\)\.showUrl\(uri\), size\)/, f);
-  for (const f of ['components/VideoClip.tsx', 'components/EditedMedia.tsx', 'components/ProfileHero.tsx', 'components/Blueprint.tsx', 'components/Look360.tsx', 'chat/media.tsx', 'screens/Chains.tsx', 'screens/Premieres.tsx']) assert.doesNotMatch(src(f), /useVideoPlayer\((?!clipSource\()/, f);
+  for (const f of ['components/VideoClip.tsx', 'components/EditedMedia.tsx', 'components/ProfileHero.tsx', 'components/Blueprint.tsx', 'components/Look360.tsx', 'chat/media.tsx', 'screens/Chains.tsx', 'screens/Premieres.tsx']) assert.doesNotMatch(src(f), /useVideoPlayer\((?!clipSource\(|source, )/, f);
+  assert.match(src('components/VideoClip.tsx'), /const source = React\.useMemo\(\(\) => clipSource\(uri\), \[uri\]\)/);      // once for each video: a renewed sign-in doesn't load it again
 });
 test('what is saved or sent is never the address to show', () => assert.doesNotMatch(src('screens/Studio.tsx') + src('screens/PostMedia.tsx'), /mediaUrl: mediaUri\(|[{,] ?url: mediaUri\(/));
