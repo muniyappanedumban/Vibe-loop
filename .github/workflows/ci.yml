@@ -236,7 +236,11 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
       - name: pip-audit (locked backend requirements)
-        run: pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip
+        # CVE-2026-137940 (pillow 13.0.0, ImageMath divides INT32_MIN by -1): no fixed pillow exists yet and the app never uses ImageMath
+        # (the grep fails this step if that changes). Remove the ignore as soon as a fixed release is out.
+        run: |
+          if grep -rn "ImageMath" backend/app; then echo "::error::ImageMath is used: CVE-2026-137940 applies"; exit 1; fi
+          pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
       # ENT-15: Python SAST; HIGH severity with medium+ confidence fails the job
       - name: bandit (backend/app)
         run: pipx run bandit -q -r backend/app --severity-level high --confidence-level medium
