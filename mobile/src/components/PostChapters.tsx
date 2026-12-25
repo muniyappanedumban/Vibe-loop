@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field } from './UI';
+import { Btn, Card, Field, LoadState } from './UI';
 import { FieldRow } from './FieldRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
@@ -14,10 +14,12 @@ export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s
 const secs = (v: string) => { const m = v.trim().match(/^(\d{1,3}):([0-5]\d)$/); return m ? Number(m[1]) * 60 + Number(m[2]) : /^\d+$/.test(v.trim()) ? Number(v) : NaN; };
 
 export function PostChapters({ id, mine, video, onJump, show }: { id: string; mine: boolean; video: boolean; onJump?: (at: number) => void; show?: (m: string, k?: any) => void }) {
-  const on = useSwitch('studioChapters'); const auto = useSwitch('autoHighlights'); const [xs, setXs] = useState<Mark[] | null>(null);
+  const on = useSwitch('studioChapters'); const auto = useSwitch('autoHighlights'); const [xs, setXs] = useState<Mark[] | null>(null); const [bad, setBad] = useState<string | null>(null);
   const [edit, setEdit] = useState(false); const [draft, setDraft] = useState<{ at: string; name: string }[]>([]); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (on && video) call<{ items: Mark[] }>('GET', `/posts/${id}/chapters`).then(r => setXs(r.items)).catch(() => setXs([])); }, [on, video, id]);
-  useEffect(load, [load]);
+  // Not read = not shown: Save sends every chapter at once, so an empty list after an error would replace the real one.
+  const load = useCallback(() => { setBad(null); if (on && video) call<{ items: Mark[] }>('GET', `/posts/${id}/chapters`).then(r => setXs(r.items)).catch((e: any) => { if (e?.status !== 403 && e?.status !== 404) setBad(e?.message ?? w('fail', 'That did not work')); }); }, [on, video, id]);
+  useEffect(() => { setXs(null); setEdit(false); load(); }, [load]);
+  if (on && video && mine && !xs && bad) return <LoadState err={bad} onRetry={load} />;
   if (!on || !video || !xs || (!xs.length && !mine)) return null;
   const open = () => { setDraft(xs.map(x => ({ at: clock(x.at), name: x.name }))); setEdit(true); };
   const save = () => { const items = draft.map(d => ({ at: secs(d.at), name: d.name.trim() })).filter(d => isFinite(d.at) && d.name);

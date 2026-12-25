@@ -164,7 +164,7 @@ export const LendLog = withVault('LendLog', LendLogScreen);
 // ---------------- Habit Buddies ----------------
 type Habit = { id: string; title: string; status: string; buddy: U; invitedMe: boolean; meToday: boolean; buddyToday: boolean; streak: number; bothDays: number; week: { day: string; me: boolean; buddy: boolean }[] };
 export function HabitBuddies() {
-  const [d, err, reload] = useLoad<Habit[]>('/addons/b7/habits'); const [fr] = useLoad<{ friends: { id: string; name: string }[] }>('/friends');
+  const [d, err, reload] = useLoad<Habit[]>('/addons/b7/habits'); const [fr, frErr, frLoad] = useLoad<{ friends: { id: string; name: string }[] }>('/friends');
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [buddy, setBuddy] = useState<string | null>(null);
   if (!isOn('habitBuddies')) return <Off title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} />;
   const add = async () => { if (await run('POST', '/addons/b7/habits', { title: title.trim(), buddy }, 'Invite sent')) setTitle(''); };
@@ -172,7 +172,7 @@ export function HabitBuddies() {
     <Header title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} sub={$t("app.screens.extras.B7.a_streak_only_counts_when_you_both_show_", "A flame only counts when you both show up")} />
     <Card><Field label={$t("app.screens.extras.B7.habit", "Habit")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.read_20_pages", "Read 20 pages")} />
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B7.buddy_from_your_squad", "BUDDY (FROM YOUR SQUAD)")}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ListLoading /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <Wait err={frErr} retry={frLoad} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.invite_buddy", "Invite buddy")} icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
     <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title={$t("app.screens.extras.B7.shared_habits", "Shared habits")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
       <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Chain ${h.streak}`} />} />

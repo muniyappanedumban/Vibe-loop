@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { useVoiceRecorder } from '../chat/VoiceNote';
-import { Btn, Card, Chip, Field, Header, Row, Screen, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
@@ -51,6 +51,7 @@ export function ShopHelp({ navigation, route }: any) {
     {raji ? <Card style={{ marginBottom: S.md }}><Field label={lines.length ? $t(K + 'h_more', 'Ask something else') : $t(K + 'h_ask', 'Ask anything')} value={q} onChangeText={setQ} maxLength={300} onSubmitEditing={() => ask(q)} returnKeyType="send" placeholder={side === 'buyer' ? $t(K + 'h_ph', 'A cotton sari below 1,000') : undefined} />
       <View style={[wrap, { marginTop: S.sm }]}><Btn small title={$t(K + 'h_send', 'Ask')} disabled={busy || q.trim().length < 2 || !online()} onPress={() => ask(q)} />{spoken ? <Btn small kind={rec.on ? 'danger' : 'ghost'} icon="mic" title={rec.on ? $t(K + 'h_stop', 'Stop') : $t(K + 'h_speak', 'Speak')} disabled={busy} onPress={() => (rec.on ? rec.stop() : rec.start())} /> : null}{lines.length ? <Btn small kind="ghost" title={$t(K + 'h_person', 'Write to a person')} onPress={person} /> : null}</View>
       {!lines.length ? <View style={[wrap, { marginTop: S.md }]}>{FIRST[side]().map(x => <Chip key={x} label={x} onPress={() => ask(x)} />)}</View> : null}</Card> : null}
+    {!d ? <LoadState loading={!h.err} err={h.err} onRetry={h.load} offline={!online()} /> : null}
     {d ? <><Card>{d.order && side === 'buyer' && can('ShopOrder') ? <Row icon="archive" title={$t(K + 'h_order', 'My order')} sub={d.order.say} onPress={() => goTo(navigation, 'ShopOrder', { id: d.order!.id })} /> : null}{side === 'buyer' && can('ShopOrders') ? <Row icon="shop" title={$t(K + 'h_orders', 'All my orders')} onPress={() => goTo(navigation, 'ShopOrders')} /> : null}
         {d.stores.length ? <Row icon="shop" title={d.stores.length === 1 ? d.stores[0].name : $t(K + 'h_stores', 'My stores')} sub={$t(K + 'h_mystore', 'Orders, stock and money')} onPress={() => (d.stores.length === 1 ? navigation.navigate('ShopStoreHome', { id: d.stores[0].id }) : navigation.navigate('ShopStores'))} /> : null}
         {d.driver && can('ShopDriverMoney') ? <Row icon="wallet" title={$t(K + 'h_drive', 'My delivery money')} onPress={() => goTo(navigation, 'ShopDriverMoney')} /> : null}{guides ? <Row icon="play" title={$t(K + 'guides', 'Guides')} onPress={() => navigation.navigate('ShopGuides', { side, store: storeId })} /> : null}<Row icon="shield" title={$t(K + 'h_account', 'My account and safety')} onPress={() => navigation.navigate('SafetyCentre')} /></Card>

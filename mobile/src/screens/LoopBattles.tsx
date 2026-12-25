@@ -5,7 +5,7 @@ import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Header, Screen, useToast } from '../components/UI';
+import { Btn, Card, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
 import { call } from '../lib/api';
 
 type Side = { postId: string; userId: string; handle: string; title: string; votes: number };
@@ -15,7 +15,7 @@ const left = (t: number) => { const m = Math.max(0, Math.ceil((t - Date.now()) /
 
 export function LoopBattles({ navigation, route }: any) {
   const theirs: string | undefined = route?.params?.theirPostId; const [d, setD] = useState<Data | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  const load = useCallback(() => call<Data>('GET', '/loop-battles').then(setD).catch(e => { setD({ mine: [], live: [], myDrops: [] }); show(e.message, 'err'); }), []);
+  const [bad, setBad] = useState<string | null>(null); const load = useCallback(() => { setBad(null); return call<Data>('GET', '/loop-battles').then(setD).catch(e => setBad(e.message)); }, []);
   usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>, said: string) => { if (busy) return; setBusy(true); try { await f(); show(said); await load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -39,6 +39,7 @@ export function LoopBattles({ navigation, route }: any) {
         : <Text style={T.small}>{$t("app.screens.LoopBattles.none_yet", "Link one of your public Drops to a released Loop first.")}</Text>}</Card> : null}
     {d?.mine.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.yours", "Yours")}</Text>{d.mine.map(b => card(b, true))}</> : null}
     <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.LoopBattles.live_now", "Live now")}</Text>
-    {d?.live.length ? d.live.map(b => card(b, false)) : <Text style={T.small}>{d ? $t("app.screens.LoopBattles.nothing", "No battles right now.") : $t("app.screens.LoopBattles.loading", "Loading…")}</Text>}
+    {bad || !d ? <LoadState loading={!bad} err={bad} onRetry={load} /> : null}
+    {d?.live.length ? d.live.map(b => card(b, false)) : d && !bad ? <Text style={T.small}>{$t("app.screens.LoopBattles.nothing", "No battles right now.")}</Text> : null}
   </Screen>{toast}</View>;
 }

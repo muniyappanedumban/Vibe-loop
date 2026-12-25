@@ -35,9 +35,10 @@ const NoConv = () => <Card><Text style={T.body}>{$t("app.screens.extras.B8.open_
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const parseHM = (s: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); if (!m) return null; const v = +m[1] * 60 + +m[2]; return +m[1] < 24 && +m[2] < 60 ? v : null; };
-function useFriends() { const [d] = useLoad<{ friends: Friend[] }>('/friends'); return d?.friends ?? null; }
-const FriendPick = ({ friends, picked, onPick }: { friends: Friend[] | null; picked: string[]; onPick: (id: string) => void }) => !friends
-  ? <ListLoading /> : friends.length === 0 ? <Empty text="Add friends first." />
+type Friends = { list: Friend[] | null; err: string | null; retry: () => void };
+function useFriends(): Friends { const [d, err, retry] = useLoad<{ friends: Friend[] }>('/friends'); return { list: d?.friends ?? null, err, retry }; }
+const FriendPick = ({ friends: { list: friends, err, retry }, picked, onPick }: { friends: Friends; picked: string[]; onPick: (id: string) => void }) => !friends
+  ? <Wait err={err} retry={retry} /> : friends.length === 0 ? <Empty text="Add friends first." />
   : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{friends.map(f => <Chip key={f.id} label={f.name} active={picked.includes(f.id)} onPress={() => onPick(f.id)} />)}</View>;
 
 // ---------------- Emergency Card ----------------

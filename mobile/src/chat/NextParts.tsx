@@ -78,16 +78,16 @@ export function CallBoard({ callId }: { callId: string | null }) {
 
 // vl6 preview idea 11 (callAgenda, OFF): the caller writes up to three points; both people see them on the call screen.
 export function CallAgenda({ callId, caller }: { callId: string | null; caller: boolean }) {
-  const on = useFeature('callAgenda'); const [pts, setPts] = useState<string[]>([]); const [text, setText] = useState(''); const [edit, setEdit] = useState(false); const [err, setErr] = useState(false);
+  const on = useFeature('callAgenda'); const [pts, setPts] = useState<string[] | null>(null); const [text, setText] = useState(''); const [edit, setEdit] = useState(false); const [err, setErr] = useState(false);
   useEffect(() => { if (!on || !callId) return; const get = () => call<{ points: string[] }>('GET', `/calls/${callId}/agenda`).then(r => setPts(r.points)).catch(() => {}); get(); const t = setInterval(get, 5000); return () => clearInterval(t); }, [on, callId]);
   if (!on || !callId) return null;
   const save = () => call<{ points: string[] }>('PUT', `/calls/${callId}/agenda`, { points: text.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 3) }).then(r => { setPts(r.points); setEdit(false); setErr(false); }).catch(() => setErr(true));
   const white = { color: '#fff' };
   return <View style={{ alignSelf: 'stretch', paddingHorizontal: 16, gap: 4 }}>
-    {pts.map((p, i) => <Text key={i} style={[ct.small, white]}>• {p}</Text>)}
+    {(pts ?? []).map((p, i) => <Text key={i} style={[ct.small, white]}>• {p}</Text>)}
     {caller && edit ? <><CInput value={text} onChangeText={setText} multiline maxLength={250} placeholder={$t('app.chat.NextParts.agenda_hint', 'Up to 3 points, one per line')} />
       {err ? <Text style={[ct.small, white]}>{$t('app.chat.NextParts.not_saved', 'Not saved. Try again.')}</Text> : null}
       <CBtn small title={$t('app.chat.NextParts.agenda_save', 'Save points')} onPress={save} /></>
-      : caller ? <CBtn small kind="ghost" title={pts.length ? $t('app.chat.NextParts.agenda_edit', 'Change points') : $t('app.chat.NextParts.agenda_add', 'Add call points')} onPress={() => { setText(pts.join('\n')); setEdit(true); }} /> : null}
+      : caller && pts /* read first (asked again every 5 seconds): saving sends all points at once */ ? <CBtn small kind="ghost" title={pts.length ? $t('app.chat.NextParts.agenda_edit', 'Change points') : $t('app.chat.NextParts.agenda_add', 'Add call points')} onPress={() => { setText(pts.join('\n')); setEdit(true); }} /> : null}
   </View>;
 }

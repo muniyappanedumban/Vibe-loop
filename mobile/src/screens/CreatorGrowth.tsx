@@ -87,7 +87,8 @@ export function ReachWindows({ route }: any) {
   useEffect(() => { setSite(null); if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/web-views`).then(x => setSite(x?.on === true ? Number(x.webViews) || 0 : null)).catch(() => undefined); }, [on, pid]);
   const moodOn = useConfig(x => (x.cfg.features as any).commentMood === true); const [cm, setCm] = useState<{ good: number; bad: number; neutral: number; total: number } | null>(null);   // owner 21 Dec: comment mood, own post only
   useEffect(() => { setCm(null); if (on && moodOn && pid && online()) call<any>('GET', `/me/posts/${encodeURIComponent(pid)}/comment-mood`).then(setCm).catch(() => undefined); }, [on, moodOn, pid]);
-  useEffect(() => { if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, pid]);
+  const load = () => { if (!on || !pid || !online()) return; setErr(''); call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, [on, pid]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} />;
   if (!pid) return <PickPost mode={mode} />;
   if (canCompare && route?.params?.compare === true) return <PickPost mode={mode} against={pid} />;
@@ -95,7 +96,7 @@ export function ReachWindows({ route }: any) {
   const row = d?.windows.find(x => x.label === w);
   const line = (l: string, a: any, b: any) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: vsp(6) }}><Text style={T.body}>{l}</Text><Text style={T.body}>{showCount(a)}{b !== undefined ? ` · ${showCount(b)}` : ''}</Text></View>;
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {err || !d ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>
     {d?.opening ? <OpeningCard o={d.opening} /> : null}
     {cm && cm.total ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.CreatorGrowth.comment_mood", "Comment mood")}</Text>{line($t("app.screens.CreatorGrowth.mood_good", "Warm"), cm.good, undefined)}{line($t("app.screens.CreatorGrowth.mood_bad", "Harsh"), cm.bad, undefined)}{line($t("app.screens.CreatorGrowth.mood_neutral", "Neutral"), cm.neutral, undefined)}<Text style={T.small}>{$t("app.screens.CreatorGrowth.mood_how", "Counted from common words in English, Hindi and Tamil: a guide, not a judgement.")}</Text></Card> : null}
@@ -112,10 +113,11 @@ export function ReachWindows({ route }: any) {
 
 export function AudienceGrowth({ route }: any) {
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'audienceGrowth'); const [q, setQ] = useState<any>(null); const [sent, setSent] = useState(false); const [err, setErr] = useState('');
-  useEffect(() => { if (on && online()) call<any>('GET', '/me/audience/quality').then(setQ).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
+  const load = () => { if (!on || !online()) return; setErr(''); call<any>('GET', '/me/audience/quality').then(setQ).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, [on]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} />;
   return <Screen><View testID="audience-growth"><Header title={$t("app.screens.CreatorGrowth.audience_growth", "Audience growth")} sub={$t("app.screens.CreatorGrowth.grow_real_followers_a_person_reviews_any", "Grow real followers. A person reviews anything suspicious; nobody is removed automatically.")} />
-    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {!q ? <LoadState loading={!err} err={err} onRetry={load} offline={!online()} /> : err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {q ? <Card><Text style={T.h3}>{$t("app.screens.CreatorGrowth.audience", "Audience:")} {q.band ?? '—'}</Text>{q.unusual != null ? <Text style={T.small}>{showCount(q.unusual)} {$t("app.screens.CreatorGrowth.accounts_look_unusual", "accounts look unusual")}</Text> : null}<Text style={T.small}>{$t("app.screens.CreatorGrowth.review", "Review:")} {q.reviewState ?? 'none'}{q.method ? ` · ${q.method}` : ''}</Text>
       {!sent && q.reviewState !== 'requested' ? <Btn small kind="ghost" title={$t("app.screens.CreatorGrowth.ask_for_a_human_review", "Ask for a human review")} onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.status === 429 ? 'You can ask again later' : e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.review_requested", "Review requested.")}</Text>}</Card> : null}
   </View></Screen>;

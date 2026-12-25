@@ -6,7 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, Screen, LoadState } from '../components/UI';
-import { C, S, T } from '../theme/tokens';
+import { S, T } from '../theme/tokens';
 
 type Series = { id: string; title: string; count: number };
 type Drop = { id: string; text?: string; kind?: string; at?: number; mediaKind?: string };
@@ -16,9 +16,9 @@ export function DropSeries({ route, navigation }: any) {
   const [list, setList] = useState<Series[] | null>(null); const [open, setOpen] = useState<{ id: string; title: string; posts: Drop[] } | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const [title, setTitle] = useState(''); const [mineDrops, setMineDrops] = useState<Drop[]>([]); const [pick, setPick] = useState<string[]>([]); const [editing, setEditing] = useState<string | null>(null);
-  const load = () => { if (!online()) return; setErr(null);
-    call<{ items: Series[] }>('GET', `/creators/${encodeURIComponent(cid)}/series`).then(r => setList(r.items)).catch((e: any) => { setList([]); setErr(e?.message ?? $t('app.screens.DropSeries.load_failed', "Couldn't load the series.")); });
-    if (mine) call<{ items: Drop[] }>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setMineDrops(r.items ?? [])).catch(() => setMineDrops([])); };
+  const load = () => { if (!online()) return; setErr(null); const no = (e: any) => setErr(e?.message ?? $t('app.screens.DropSeries.load_failed', "Couldn't load the series."));
+    call<{ items: Series[] }>('GET', `/creators/${encodeURIComponent(cid)}/series`).then(r => setList(r.items)).catch(no);
+    if (mine) call<{ items: Drop[] }>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setMineDrops(r.items ?? [])).catch(no); };
   useEffect(load, [cid]);
   const show = (sid: string) => call<any>('GET', `/creators/${encodeURIComponent(cid)}/series/${sid}`).then(setOpen).catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.open_failed', "Couldn't open it.")));
   const save = () => { setBusy(true); setMsg(null);
@@ -41,8 +41,7 @@ export function DropSeries({ route, navigation }: any) {
   </Screen>;
   return <Screen>
     <Header title={$t('app.screens.DropSeries.title', 'Series')} sub={mine ? $t('app.screens.DropSeries.sub_mine', 'Put your Drops in order. Members-only Drops show to your members only.') : undefined} />
-    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {list && !list.length ? <LoadState empty={$t('app.screens.DropSeries.none', 'No series yet.')} /> : null}
+    {err || !list?.length ? <LoadState loading={!list && !err} err={err} onRetry={load} offline={!online()} empty={$t('app.screens.DropSeries.none', 'No series yet.')} /> : null}
     {(list ?? []).map(s => <Card key={s.id} style={{ marginTop: S.sm }}>
       <Pressable onPress={() => show(s.id)} accessibilityRole="button"><Text style={T.h3}>{s.title}</Text><Text style={T.small}>{`${s.count} ${s.count === 1 ? 'post' : 'posts'}`}</Text></Pressable>
       {mine ? <Btn small kind="ghost" title={$t('app.screens.DropSeries.edit', 'Edit')} disabled={busy} onPress={() => edit(s)} style={{ marginTop: S.xs }} /> : null}

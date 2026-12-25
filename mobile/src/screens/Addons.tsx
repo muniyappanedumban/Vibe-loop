@@ -220,7 +220,7 @@ type SA = { id: string; note: string; dueAt: number; status: string; user: U; wa
 export function SafeArrival() {
   const moHome = useMotion('hush.safe_arrival'); const [home, setHome] = useState(0);
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
-  const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
+  const [fr, frErr, frLoad] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
   const [mins, setMins] = useState(30); const [w, setW] = useState<string[]>([]); const [note, setNote] = useState('');
   const [choose, setChoose] = useState(false); const [busy, setBusy] = useState(false); const going = useRef(false);
   // Whether someone can be reached changes without us: asked again while the page is open.
@@ -253,7 +253,7 @@ export function SafeArrival() {
       <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} placeholder={$t("app.screens.Addons.cab_from_airport_ka_01_1234", "Cab from airport · KA-01-1234")} />
       <Text style={T.tiny}>{$t("app.screens.Addons.who_should_know_up_to_5", "WHO SHOULD KNOW (UP TO 5)")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{(fr?.friends ?? []).map(f => <Chip key={f.id} label={f.name} active={w.includes(f.id)} onPress={() => setW(w.includes(f.id) ? w.filter(x => x !== f.id) : w.length < 5 ? [...w, f.id] : w)} />)}</View>
-      {fr && !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
+      {!fr ? <Wait err={frErr} retry={frLoad} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.Addons.add_friends_in_squad_first", "Add friends in Squad first.")}</Text> : null}
       <Btn title={$t("app.screens.Addons.start_safe_arrival", "Start Safe Arrival")} icon="clock" disabled={!w.length || busy} onPress={start} />
       {choose ? <Btn small kind="ghost" title={$t("app.screens.Addons.back", "Back")} onPress={() => setChoose(false)} style={{ marginTop: 8 }} /> : null}
       {choose ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Addons.safe_runs_on", "The one that is running goes on until the new one has started.")}</Text> : null}

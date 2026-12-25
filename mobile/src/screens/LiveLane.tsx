@@ -55,7 +55,7 @@ export function Live({ navigation }: any) {
 function ScheduledLives({ navigation }: any) {
   const [list, setList] = useState<any[] | null>(null); const [title, setTitle] = useState(''); const [hours, setHours] = useState('2'); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
-  const load = () => call<any[]>('GET', '/live/scheduled').then(setList).catch(e => { setList([]); show(e.message, 'err'); });
+  const [bad, setBad] = useState<string | null>(null); const load = () => { setBad(null); return call<any[]>('GET', '/live/scheduled').then(setList).catch(e => setBad(e.message)); };
   usePulled(load);
   React.useEffect(() => { load(); }, []);
   const add = () => { const at = Date.now() + Math.round(Number(hours) * 3_600_000); if (busy) return;
@@ -77,7 +77,7 @@ function ScheduledLives({ navigation }: any) {
           : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}
       </View>
     </Card>)}
-    {list && !list.length ? <LoadState empty={$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")} /> : null}
+    {bad || !list?.length ? <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")} /> : null}
     {toast}
   </Section>;
 }

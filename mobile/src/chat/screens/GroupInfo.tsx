@@ -18,6 +18,7 @@ import { GroupStickers } from '../GroupStickers';  // CAT10K M029/M030 extras
 import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
 import { KINDS, kindName, type GroupKind } from '../groupKinds';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
+import { LoadState } from '../../components/UI';
 import { CC } from '../theme';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
@@ -222,23 +223,23 @@ export function JoinCode({ navigation, route }: any) {
 
 /** Rooms inside a group (HGV2-11): list, open, and (admins) make a room from group members. */
 export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; members: Member[]; admin: boolean; navigation: any }) {
-  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
-  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(setRooms).catch(() => setRooms([]));
+  const { toast, show } = useCToast(); const [rooms, setRooms] = useState<any[]>([]); const [got, setGot] = useState(false), [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [pick, setPick] = useState<string[]>([]); const [making, setMaking] = useState(false);
+  const load = () => call<any[]>('GET', `/conv/${cid}/rooms`).then(r => { setRooms(r); setGot(true); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
-  useEffect(() => { load(); }, [cid]);
+  useEffect(() => { setRooms([]); setGot(false); setErr(null); load(); }, [cid]);
   const make = () => call<any>('POST', `/conv/${cid}/rooms`, { title: title.trim(), members: pick }).then(r => { setMaking(false); setTitle(''); setPick([]); chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const enter = (r: any) => (r.joined ? Promise.resolve() : call('POST', `/conv/${cid}/rooms/${r.id}/join`)).then(() => { chat.loadAll(); navigation.navigate('ChatRoom', { id: r.id }); }).catch(e => show(e.message, true));
   const tmplOn = useConfig(x => (x.cfg.features as any).roomTemplates === true); const [busy, setBusy] = useState(false);
   const fromTemplate = (template: string) => { setBusy(true); call<any>('POST', `/conv/${cid}/rooms/template`, { template }).then(r => { show(r.rooms.length ? `${$t("app.chat.screens.GroupInfo.rooms_made", "Rooms made:")} ${r.rooms.map((x: any) => x.title).join(', ')}` : $t("app.chat.screens.GroupInfo.rooms_there", "These rooms are already there.")); load(); chat.loadAll(); }).catch(e => show(e.message, true)).finally(() => setBusy(false)); };
   const [sure, setSure] = useState<string | null>(null);   // removing someone takes a second tap
   const removeOutsider = (path: string) => call('DELETE', path).then(() => { show($t('app.chat.screens.GroupInfo.removed_from_the_room', 'Removed from the room')); load(); }).catch(e => show(e.message, true)).finally(() => setSure(null));
-  if (!rooms.length && !admin) return null;
+  if (!rooms.length && !admin && !err) return null;
   return (
     <CCard style={{ marginBottom: 10 }}>
       <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.rooms", "Rooms")}</Text>
       {rooms.map(r => <CRow key={r.id} icon="chats" title={r.title} sub={`${r.members} members${r.joined ? '' : ' · not in it'}`} onPress={() => enter(r)} />)}
       {admin ? outsiderRows(rooms).map(o => <CRow key={o.key} icon="user" title={o.title} sub={o.sub} right={o.path ? <CBtn small kind="coral" title={sure === o.key ? 'Tap again to remove' : 'Remove from room'} onPress={() => { if (o.path) sure === o.key ? removeOutsider(o.path) : setSure(o.key); }} /> : undefined} />) : null}
-      {!rooms.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.split_the_group_into_smaller_rooms_only_", "Split the group into smaller rooms — only group members can be in them.")}</Text> : null}
+      {err || !got ? <LoadState loading={!err} err={err} onRetry={() => { setErr(null); load(); }} /> : !rooms.length ? <Text style={ct.small}>{$t("app.chat.screens.GroupInfo.split_the_group_into_smaller_rooms_only_", "Split the group into smaller rooms — only group members can be in them.")}</Text> : null}
       {admin && !making ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.new_room", "New room")} onPress={() => setMaking(true)} /> : null}
       {admin && tmplOn ? <><Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.GroupInfo.rooms_from", "Or make several rooms at once:")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {([['class', $t("app.chat.screens.GroupInfo.rooms_class", "Class")], ['club', $t("app.chat.screens.GroupInfo.rooms_club", "Club")], ['event', $t("app.chat.screens.GroupInfo.rooms_event", "Event")], ['work', $t("app.chat.screens.GroupInfo.rooms_work", "Work")]] as const).map(([k, l]) => <CBtn key={k} small kind="ghost" disabled={busy} title={l} onPress={() => fromTemplate(k)} />)}</View></> : null}

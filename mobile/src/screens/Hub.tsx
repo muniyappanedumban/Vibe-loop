@@ -165,14 +165,14 @@ export function PageView({ navigation, route }: any) {
 }
 
 export function Blog({ navigation, route }: any) {
-  const module = route?.params?.module ?? 'glow'; const [items, setItems] = useState<Page[]>([]); const [kind, setKind] = useState<'blog' | 'news'>('blog');
-  useEffect(() => { call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(l => setItems(l.map(plainPage))).catch(() => setItems([])); }, [module, kind]);
+  const module = route?.params?.module ?? 'glow'; const [items, setItems] = useState<Page[] | null>(null); const [err, setErr] = useState<string | null>(null); const [again, setAgain] = useState(0); const [kind, setKind] = useState<'blog' | 'news'>('blog');
+  useEffect(() => { let live = true; setItems(null); setErr(null); call<Page[]>('GET', `/pages?module=${module}&kind=${kind}`).then(l => { if (live) setItems(l.map(plainPage)); }).catch(e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [module, kind, again]);
   return (
     <Screen>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the LoopVib team' : 'Product news & updates'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label={$t("app.screens.Hub.fresh_wire", "Fresh Wire")} active={kind === 'news'} onPress={() => setKind('news')} /></View>
-      {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: vfs(11) }]}>{date(p.updatedAt)}</Text> : null}</Card>)}
-      {!items.length ? <LoadState empty={$t("app.screens.Hub.nothing_here_yet", "Nothing here yet.")} /> : null}
+      {(items ?? []).map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: vfs(11) }]}>{date(p.updatedAt)}</Text> : null}</Card>)}
+      {!items?.length ? <LoadState loading={!items && !err} err={err} onRetry={() => setAgain(n => n + 1)} empty={$t("app.screens.Hub.nothing_here_yet", "Nothing here yet.")} /> : null}
     </Screen>
   );
 }

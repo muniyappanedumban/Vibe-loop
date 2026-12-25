@@ -5,7 +5,7 @@ import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native';
 import { R, T } from '../theme/tokens';
-import { Screen, Header, Card, Tag, Btn } from '../components/UI';
+import { Screen, Header, Card, Tag, Btn, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
@@ -41,20 +41,22 @@ export function BrandDropsRail({ navigation }: { navigation: any }) {
 
 /** Brand page: the brand card + its live drops. */
 export function BrandPage({ route }: any) {
-  const id: string = route?.params?.id; const [b, setB] = useState<any>(null); const [items, setItems] = useState<Drop[]>([]); const [err, setErr] = useState<string | null>(null);
+  const id: string = route?.params?.id; const [b, setB] = useState<any>(null); const [items, setItems] = useState<Drop[] | null>(null); const [err, setErr] = useState<{ msg: string; gone?: boolean } | null>(null); const [dropErr, setDropErr] = useState<string | null>(null); const [again, setAgain] = useState(0); const retry = () => setAgain(n => n + 1);
   const alertsOn = useConfig(c => (c.cfg.features as any).dropAlerts === true); const [bell, setBell] = useState<boolean | null>(null);   // features.dropAlerts (OFF)
   useEffect(() => { setBell(null); if (alertsOn && online()) call<any>('GET', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => setBell(null)); }, [id, alertsOn]);
   const ring = () => { const want = !bell; call<any>(want ? 'POST' : 'DELETE', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => {}); };
   useEffect(() => {
-    call<any>('GET', `/brands/${id}`).then(setB).catch(e => setErr(e?.status === 404 ? 'This brand isn’t available.' : e.message));
-    call<any>('GET', `/brands/${id}/drops`).then(r => setItems(Array.isArray(r) ? r : r?.items ?? [])).catch(() => setItems([]));
-  }, [id]);
+    let live = true; setErr(null); setDropErr(null); setItems(null);
+    call<any>('GET', `/brands/${id}`).then(r => { if (live) setB(r); }).catch(e => { if (live) setErr(e?.status === 404 ? { msg: 'This brand isn’t available.', gone: true } : { msg: e.message }); });
+    call<any>('GET', `/brands/${id}/drops`).then(r => { if (live) setItems(Array.isArray(r) ? r : r?.items ?? []); }).catch(e => { if (live) setDropErr(e.message); });
+    return () => { live = false; };
+  }, [id, again]);
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={b?.name ?? 'Brand'} sub={b?.verified ? 'Verified brand' : undefined} />
-    {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
+    {err ? <LoadState err={err.msg} onRetry={err.gone ? undefined : retry} /> : <>
       {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Post alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {b?.logoUrl ? <Image source={{ uri: mediaUri(b.logoUrl) ?? b.logoUrl }} style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 10 }} accessibilityLabel={`${b.name} logo`} /> : null}
-      {items.length ? items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} wide /></Ev>) : <Text style={T.small}>No drops right now.</Text>}
+      {!items ? <LoadState loading={!dropErr} err={dropErr} onRetry={retry} /> : items.length ? items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} wide /></Ev>) : <Text style={T.small}>No drops right now.</Text>}
     </>}
   </Screen></View>);
 }

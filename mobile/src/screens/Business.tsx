@@ -371,7 +371,7 @@ export function BusinessCampaign({ route, navigation }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: fl && reachWord(c.status, c.closedBefore) ? `${$t("app.screens.Business.reach", "Reach")} · ${reachWord(c.status, c.closedBefore) === 'final' ? $t("app.ads.final", "Final") : $t("app.ads.estimated", "Estimated")}` : 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         {c.objective === 'word_link' && id ? <WordResults id={id} /> : null}
-        <AdPreview c={c} parts={parts.d?.creatives} />{toSend ? <AdCheck id={id} /> : null}
+        {parts.err ? <LoadError msg={parts.err.msg} onRetry={parts.reload} style={{ marginTop: S.md }} /> : null}<AdPreview c={c} parts={parts.d?.creatives} />{toSend ? <AdCheck id={id} /> : null}
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>

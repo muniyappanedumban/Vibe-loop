@@ -84,7 +84,7 @@ type Swap = { id: string; status: string; message: string; at: number; from: U; 
 export function SkillSwapBoard({ navigation }: any) {
   const { toast, busy, run } = useAct(); const [q, setQ] = useState('');
   const [d, err, reload] = useLoad<{ board: Skill[]; mine: Skill[] }>('/addons/b3/skills');
-  const [swaps, , reloadSwaps] = useLoad<Swap[]>('/addons/b3/swaps');
+  const [swaps, swapErr, reloadSwaps] = useLoad<Swap[]>('/addons/b3/swaps');
   const [teach, setTeach] = useState(''); const [learn, setLearn] = useState('');
   const [matches, setMatches] = useState<{ id: string; rows: Skill[] } | null>(null);
   const refresh = () => { reload(); reloadSwaps(); };
@@ -115,7 +115,7 @@ export function SkillSwapBoard({ navigation }: any) {
         </View> : null}
         {matches?.id === s.id ? (matches.rows.length ? <Mo motionKey="glow.r72_glow_extras_skill_match_connect" trigger={matches.rows.length} now>{matches.rows.map(m => <SkillCard key={m.id} s={m} req />)}</Mo> : <Empty text="No matches yet — check back soon." />) : null}
       </Card>)}</CollapsibleSection>
-      <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
+      <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps ? <Wait err={swapErr} retry={reloadSwaps} /> : !swaps.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
         right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
           <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /><ReportFlag id={`swap:${s.id}`} /></View> : undefined} />)}</CollapsibleSection>

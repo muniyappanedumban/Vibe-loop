@@ -44,7 +44,7 @@ const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => e
 export function SecurityCenter({ navigation }: any) {
   const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
   const sky = useSkyline('glow');
-  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
+  const sec = useSec(); const [mfa, mfaErr] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const pinOn = useConfig(s => (s.cfg.features as any).duressPin === true), hasPin = useAppPin(s => !!s.pins); const shared = usePhoneAccounts();
   const rootOn = useConfig(s => (s.cfg.features as any).rootedWarning === true); const [rooted, setRooted] = React.useState<boolean | null>(null);      // L1528
   React.useEffect(() => { if (rootOn) require('../lib/rootCheck').rootedNow().then(setRooted).catch(() => setRooted(null)); }, [rootOn]);
@@ -53,7 +53,7 @@ export function SecurityCenter({ navigation }: any) {
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
       {rootOn && rooted ? <Card style={{ marginBottom: 12 }}><Row icon="shield" title={$t("app.screens.Security.rooted_title", "This phone looks rooted or jailbroken")} sub={$t("app.screens.Security.rooted_sub", "Apps on it can read more than usual. Keep two-factor sign-in on and avoid unknown apps.")} /></Card> : null}
       <Card>
-        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
+        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : mfaErr ?? '…'}
           right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={sky ? (mfa.enabled ? 'On' : 'Off') : mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? noGreenSoft(C.mintSoft) : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
@@ -250,8 +250,9 @@ export function AccountActivity() {
 
 /** R163 two-step PIN (features.twoStepPin, OFF): six digits asked after the password on a new sign-in. Setting and removing need the password. */
 function TwoStepPin() {
-  const { toast, show } = useToast(); const [st, , reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin');
+  const { toast, show } = useToast(); const [st, noSt, reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin'); const offered = useConfig(c => (c.cfg.features as any).twoStepPin === true);
   const [pin, setPin] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [codes, setCodes] = useState<string[] | null>(null);
+  if (!st && noSt && offered) return <Section title={$t("app.screens.Security.two_step_pin", "Two-step PIN")}><Loading err={noSt} retry={reload} /></Section>;
   if (!st || (!st.available && !st.on)) return null;
   const go = async (method: 'PUT' | 'DELETE') => {
     setBusy(true);
