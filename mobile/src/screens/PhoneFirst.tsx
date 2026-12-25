@@ -20,6 +20,7 @@ import { birthProblem, maskBirth, toIsoBirth, tooYoung } from '../lib/birthDate'
 import { call } from '../lib/api';
 import { phoneFirstStart, phoneFirstVerify, registerPhoneFirst, verifySignup, resendSignupCode } from '../lib/sync';
 import { goHomeAfterLogin } from '../lib/afterLogin';
+import { refusedByServer } from '../lib/retryId';
 import { HandlePicker, HandleState, bareHandle, handleFormOk } from '../components/HandlePicker';
 import { ShareProfileCard } from '../components/ShareProfileCard';
 import { QrSignIn } from '../components/QrSignIn';
@@ -41,16 +42,17 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const [proof, setProof] = useState<string | null>(null); const [emailRequired, setEmailRequired] = useState(true);
   const [sent, setSent] = useState<{ to: string; demoCode: string | null } | null>(null); const [wait, setWait] = useState(0);
   const [busy, setBusy] = useState(false); const [down, setDown] = useState(false); const [hover, setHover] = useState<string | null>(null); const [focus, setFocus] = useState(false);
-  const { toast, show: say } = useToast(); const [err, setErr] = useState('');
+  const { toast, show: say } = useToast(); const [err, setErr] = useState(''); const [prove, setProve] = useState(false);      // the proof of the number ran out (30 minutes) or is used up
   // an error is also written under the field: the toast can sit behind the keyboard (vibeloop9, iOS)
   const show = (m: string, k?: 'ok' | 'err') => { if (k === 'err') setErr(m); say(m, k); };
-  useEffect(() => { setErr(''); }, [step, phone, code, dob, name, email, handle, emailCode]);
+  useEffect(() => { setErr(''); setProve(false); }, [step, phone, dob, name, email, handle]);
+  useEffect(() => { if (code || emailCode) setErr(''); }, [code, emailCode]);      // typing clears the words; emptying the boxes after a wrong code does not
   const inFlight = useRef(false); const me = useRef<{ name: string; handle: string; r: any; addEmail?: boolean; older?: boolean } | null>(null);
   const [shutLine, setShutLine] = useState('');      // 20 Dec: the same line for every number when sign-ups are shut (switch smsTrack; off = 404 = nothing shown)
   useEffect(() => { call<{ open: boolean }>('GET', '/auth/signups').then(r => setShutLine(r.open ? '' : $t('app.screens.PhoneFirst.signups_shut', 'New sign-ups are closed right now. Only existing accounts get a code.'))).catch(() => {}); }, []);
   useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   const full = '+91' + digits(phone); const steps: Step[] = emailRequired ? [...phoneFirstSteps(true), 'emailCode'] : phoneFirstSteps(false); const at = Math.max(0, steps.indexOf(step));   // the e-mail code is its own step: never "6 of 6" twice
-  const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
+  const run = async (f: () => Promise<void>) => { if (busy || inFlight.current) return; inFlight.current = true; setBusy(true); try { await f(); } catch (e: any) { if (e?.retryAfter && (step === 'phone' || step === 'code' || step === 'emailCode')) setWait(e.retryAfter); show(e?.message ?? $t('app.screens.PhoneFirst.failed', 'Something went wrong. Try again.'), 'err'); } finally { inFlight.current = false; setBusy(false); } };
 
   const sendCode = () => { if (digits(phone).length !== 10) return show($t('app.screens.PhoneFirst.bad_phone', 'Enter your 10-digit mobile number'), 'err');
     return run(async () => { const t = await phoneFirstStart(full); setSent({ to: t.to ?? full, demoCode: t.demoCode ?? null }); setWait(t.resendIn ?? 30); setCode(''); setStep('code'); }); };
@@ -60,21 +62,21 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
       if (r.signup) { setProof(r.phoneProof); setEmailRequired(r.emailRequired); setStep('dob'); return; }
       if (r.phoneTicket || r.mfaTicket) { navigation.replace('SignIn', { other: true, handoff: { ident: full, phoneTicket: r.phoneTicket, mfaTicket: r.mfaTicket, pin: r.method === 'pin' } }); return; }
       await goHomeAfterLogin(navigation, r);
-    } catch (e) { setCode(''); throw e; } }); };
+    } catch (e) { if (refusedByServer(e)) setCode(''); throw e; } }); };      // no internet: the code stays, one tap on Verify tries again
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) checkCode(d); };
   const afterDob = () => { const p = birthProblem(dob); if (p) return show(p, 'err');
     if (tooYoung(dob, minAge)) return show(`${$t('app.screens.PhoneFirst.h_dob', 'You must be at least')} ${minAge}.`, 'err'); setStep('name'); };
   const afterName = () => { if (name.trim().length < 2) return show($t('app.screens.PhoneFirst.bad_name', 'Add your name'), 'err'); setStep(emailRequired ? 'email' : 'id'); };
   const afterEmail = () => { if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email.trim())) return show($t('app.screens.PhoneFirst.bad_email', 'Enter a valid email'), 'err'); setStep('id'); };
   const create = () => { if (!handleFormOk(handle) || !avail?.available || !proof) return; return run(async () => {
-    const r: any = await registerPhoneFirst({ handle: bareHandle(handle), name, birthDate: toIsoBirth(dob)!, phone: full, phoneProof: proof, ...(emailRequired ? { email } : {}) });
+    const r: any = await registerPhoneFirst({ handle: bareHandle(handle), name, birthDate: toIsoBirth(dob)!, phone: full, phoneProof: proof, ...(emailRequired ? { email } : {}) }).catch(e => { if (e?.status === 400 && /mobile number again/i.test(String(e.message))) setProve(true); throw e; });
     if (r.user) { me.current = { name: r.user.name ?? name, handle: r.user.handle ?? '@' + bareHandle(handle), r: null, addEmail: !!r.addEmail, older: !!(r as any).olderAccount }; setStep('done'); return; }
     setSent({ to: r.ticket.to ?? email, demoCode: r.ticket.demoCode ?? null }); setWait(r.ticket.resendIn ?? 30); setEmailCode(''); setStep('emailCode'); }); };
   const checkEmailCode = (v = emailCode) => { if (v.length !== 6) return; return run(async () => {
     try { const r: any = await verifySignup(email, { emailCode: v }); if (r.done === false) throw new Error($t('app.screens.PhoneFirst.bad_code', 'Invalid or expired code'));
       if (r.mfaTicket) { navigation.replace('SignIn', { other: true, handoff: { ident: email, mfaTicket: r.mfaTicket } }); return; }
       me.current = { name: r.user?.name ?? name, handle: r.user?.handle ?? '@' + bareHandle(handle), r }; setStep('done');
-    } catch (e) { setEmailCode(''); throw e; } }); };
+    } catch (e) { if (refusedByServer(e) || (e as any)?.status === undefined) setEmailCode(''); throw e; } }); };
   const onEmailCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setEmailCode(d); if (d.length === 6) checkEmailCode(d); };
   const resend = () => run(async () => { if (step === 'code') { const t = await phoneFirstStart(full); setSent({ to: t.to ?? full, demoCode: t.demoCode ?? null }); setWait(t.resendIn ?? 30); }
     else { const t = await resendSignupCode(email, 'email'); setSent({ to: t.to ?? email, demoCode: t.demoCode ?? null }); setWait(t.resendIn ?? 30); } });
@@ -144,12 +146,13 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           {step === 'id' ? <Ev motionKey="both.signin_id_card_tilt" kind="fan"><HandlePicker value={handle} onChange={setHandle} onState={setAvail} look={look} autoFocus /></Ev> : null}
           {step === 'emailCode' ? boxes(emailCode, onEmailCode) : null}
           {err && step !== 'done' ? <Text accessibilityRole="alert" style={[st.small, { color: c.danger, marginTop: 6 }]}>{err}</Text> : null}
+          {prove ? <Pressable onPress={() => { setCode(''); setWait(0); setStep('phone'); }} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.prove', 'Get a new code. Your details stay filled in.')}</Text></Pressable> : null}
           {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onForward={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ShareToChat', params: { type: 'profile', id: me.current!.handle, title: me.current!.name } }] })} onDone={m => show(m)} /> : null}
         </View></Fx>
         <Pressable onPress={go} disabled={busy || !ready} onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onHoverIn={() => setHover('cta')} onHoverOut={() => setHover(null)} accessibilityRole="button" accessibilityState={{ disabled: busy || !ready }}
           style={{ marginTop: S.sm, opacity: busy ? 0.7 : 1, transform: [{ scale: press && down ? 0.97 : hover === 'cta' && ready ? 1.02 : 1 }] }}>
           {/* vibeloop9 phone check: a switched-off button is a flat quiet pill (not a dimmed gradient), and the label uses the colour made for the gradient */}
-          {ready || busy ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: (c as any).onAccent ?? '#fff' }]}>{busy ? '…' : cta}</Text></LinearGradient>
+          {ready || busy ? <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.cta}><Text style={[st.ctaT, { color: (c as any).onAccent ?? '#fff' }]}>{busy ? (step === 'phone' ? $t('app.screens.NewSignIn.sending', 'Sending…') : $t('app.screens.PhoneFirst.wait', 'One moment…')) : cta}</Text></LinearGradient>
             : <View style={[st.cta, { backgroundColor: c.surface2, borderWidth: 1, borderColor: c.line }]}><Text style={[st.ctaT, { color: c.inkSoft }]}>{cta}</Text></View>}</Pressable>
         {step === 'done' && me.current?.older ? <Text style={[st.small, { color: c.inkSoft, marginTop: 10, textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.older', 'This number had an older LoopVib account. If it was yours, ask Support to get it back.')}</Text> : null}
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>

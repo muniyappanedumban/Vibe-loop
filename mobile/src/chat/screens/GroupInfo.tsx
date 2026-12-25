@@ -256,7 +256,7 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
 /** R44 #2: people banned from a public group chat (owner/admin). A ban removes them and stops re-adding, requests and codes. */
 export function GroupBans({ cid }: { cid: string }) {
   const [rows, setRows] = useState<{ userId: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => setRows(Array.isArray(r) ? r : r?.items ?? [])).catch(e => setErr(e.message));
+  const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => { setRows(Array.isArray(r) ? r : r?.items ?? []); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
   useEffect(() => { load(); }, [cid]);
   if (!rows?.length && !err) return null;

@@ -585,7 +585,7 @@ export const SnapView = withVault('SnapView', SnapViewScreen);
 export function FollowRequests() {
   const sky = useSkyline('glow');   // Skyline ON: sentence-case section labels
   const [d, setD] = useState<{ incoming: any[]; outgoing: any[] } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
-  const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
+  const load = () => call<any>('GET', '/follow/requests').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
   usePulled(load);
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
   const yes = useLeave('glow.r72_profile_creator_knock_accept_slide'); const no = useLeave('glow.r72_profile_creator_knock_decline_slide');   // the one fade-out piece (useLeave)

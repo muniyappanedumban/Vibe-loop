@@ -431,9 +431,14 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
   const botOn = useConfig(x => chatbotOn(x.cfg.features));   // R44 #10 (OFF)
   const rajiA = useSwitch('raji01'), rajiB = useSwitch('rji'); const rajiOn = rajiA && rajiB;      // RAJI 1.0: Ask RAJI from Help (owner 15 Dec), only while RAJI is on
-  const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
-  useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } let live = true; const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(r => { if (live) setRes(r); }).catch(() => { if (live) setRes(null); }), 300); return () => { live = false; clearTimeout(t); }; }, [q]);
+  const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [failed, setFailed] = useState(false), [tries, setTries] = useState(0); const [open, setOpen] = useState<string | null>(null);
+  const [down, setDown] = useState(false); const [again, setAgain] = useState(0);      // Help did not open: say so, and keep the way to a person
+  useEffect(() => { let live = true; call<any>('GET', `/support/help/home?module=${module}`).then(r => { if (live) { setHome(r); setDown(false); } }, e => { if (live) { setHome(null); setDown(e?.status !== 404); } }); return () => { live = false; }; }, [module, again]);
+  useEffect(() => { const k = q.trim(); setFailed(false); if (k.length < 2) { setRes(null); return; } let live = true; const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(r => { if (live) setRes(r); }, () => { if (live) { setRes(null); setFailed(true); } }), 300); return () => { live = false; clearTimeout(t); }; }, [q, tries]);
+  if (!home && down) return (<View>
+    <LoadState err={$t('app.screens.Hub.home_failed', 'Help did not open. Check your internet and try again.')} onRetry={() => setAgain(n => n + 1)} />
+    <Btn icon="chat" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
+  </View>);
   if (!home) return null;  // older server: the Content Hub pages below still work
   const go = (slug: string) => navigation.navigate('HelpArticle', { slug });
   return (
@@ -441,10 +446,11 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
       {rajiOn ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
-      {q.trim().length >= 2 && !res ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
+      {failed ? <LoadState err={$t('app.screens.Hub.search_failed', 'Search did not work. Check your internet and try again.')} onRetry={() => setTries(n => n + 1)} /> : null}
+      {q.trim().length >= 2 && !res && !failed ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
         : <Text style={T.small}>{$t("app.screens.Hub.no_articles_matched", "No articles matched.")}</Text>}
-        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
+        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} onPress={() => navigation.navigate('ContactSupport', { module, ...(q.trim().length >= 4 ? { subject: q.trim().slice(0, 120) } : {}) })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
       {botOn ? <Btn icon="chat" kind="ghost" title={$t("app.screens.Hub.ask_saathi_automated_helper", "Ask Saathi (automated helper)")} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
       <Btn icon="chat" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
@@ -461,7 +467,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
 export function HelpArticle({ navigation, route }: any) {
   const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
   const guideMod = route?.params?.module; // R62 guides (vibeloop5 b9e74fe1) live under /learn/guides/{slug}?module=
-  const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${encodeURIComponent(guideMod)}` : `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${encodeURIComponent(guideMod)}` : `/support/help/${encodeURIComponent(slug)}`).then(r => { setA(r); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
   useEffect(() => { load(); }, [slug]);
   // R71 #40 "Read next" (OFF): the guide after this one in its own section's order; the person's own reads, nothing sent beyond the list request.

@@ -140,3 +140,15 @@ def test_a_model_the_server_lacks_is_never_asked_and_health_says_so(client, admi
     R._TAGS.clear(); assert not R.same("qwen2.5:3b", "qwen2.5:1.5b-instruct") and R.same("llama3", "llama3:latest")
     j = client.get("/admin/rji/models/health", headers=admin).json()
     if j["reachable"]: assert j["hasModel"] is any(R.same(h, j["serverModel"]) for h in have) and (j["hasModel"] or "not installed" in j["warning"])
+
+def test_a_slow_model_is_not_asked_again_and_again(monkeypatch):
+    """The app waits 60 seconds at most: after a slow first answer there is no second try and no second model, the rules answer instead."""
+    asked, clock = [], [100.0]
+    class T:      # only rji_models' own clock moves
+        monotonic = staticmethod(lambda: clock[0])
+    monkeypatch.setattr(R, "time", T)
+    def ask(cfg, model, system, messages): asked.append(model); clock[0] += 18; return "Open the Settings tab."      # breaks a rule (names a section), so a quick one would be asked again
+    monkeypatch.setattr(R, "_ask", ask); q = [{"from": "user", "text": "Where is my order?"}]
+    assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 1
+    asked.clear(); monkeypatch.setattr(R, "_ask", lambda cfg, model, system, messages: asked.append(model) or "Open the Settings tab.")
+    assert R.server_reply(me(timeoutSec=20), q) is None and len(asked) == 2      # quick: one more try, as before

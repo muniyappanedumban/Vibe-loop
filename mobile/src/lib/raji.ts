@@ -6,7 +6,7 @@ export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products'
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; agree?: boolean; dated?: boolean; open?: string; left?: number | null };
 export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number; /** from the place search: what it is, its area in words, open now (null = not known) */ what?: string; where?: string; open?: boolean | null };
 export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
-export type RajiTurn = { q: string; a?: RajiAnswer; err?: string };
+export type RajiTurn = { q: string; a?: RajiAnswer; err?: string; /** sent along again on Try again */ at?: { lat: number; lng: number }; why?: string };
 export const RAJI_MAX = 600;
 
 export const askable = (t: string) => { const n = t.trim().length; return n >= 2 && n <= RAJI_MAX; };

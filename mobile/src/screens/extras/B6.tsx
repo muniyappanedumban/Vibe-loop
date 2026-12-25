@@ -39,7 +39,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'shor
 const cur = (minor: number, c: string) => `${c === 'INR' ? '₹' : c + ' '}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
-  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(() => { reload(); if (ok) show(ok); }).catch(e => show(e.message, 'err'));
+  (method: string, path: string, body?: any, ok?: string): Promise<boolean> => call(method, path, body).then(() => { reload(); if (ok) show(ok); return true; }).catch(e => { show(e.message, 'err'); return false; });      // false: not sent, so the words stay in the box
 
 // ---------------- Check-in Circle ----------------
 const MOODS = ['😞', '🙁', '😐', '🙂', '😄'];
@@ -61,7 +61,7 @@ function CheckInCircleScreen({ route, navigation }: any) {
             style={{ padding: vsp(8), borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? moodC(i) : 'transparent' }}><Text style={{ fontSize: vfs(30) }}>{m}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B6.add_a_note_optional", "Add a note (optional)")} />
-        <Btn title={$t("app.screens.extras.B6.check_in", "Check in")} icon="smile" disabled={!mood} onPress={() => act('POST', `/addons/b6/convs/${cid}/checkins`, { mood, note: note.trim() }, 'Checked in').then(() => setNote(''))} />
+        <Btn title={$t("app.screens.extras.B6.check_in", "Check in")} icon="smile" disabled={!mood} onPress={() => act('POST', `/addons/b6/convs/${cid}/checkins`, { mood, note: note.trim() }, 'Checked in').then(done => { if (done) setNote(''); })} />
       </Card>
       <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.extras.B6.mood_not_medical", "Everybody in this group sees it. This is not medical advice.")}</Text>
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B6.last_7_days", "Last 7 days")}</Text>
@@ -85,7 +85,7 @@ function PlanBoardScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show); const moEvent = useMotion('hush.community_event');
   const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 19:00', 'err');
-    act('POST', `/addons/b6/convs/${cid}/plans`, { title: title.trim(), place: place.trim(), startsAt: t }, 'Plan added').then(() => { setTitle(''); setPlace(''); setAt(''); }); };
+    act('POST', `/addons/b6/convs/${cid}/plans`, { title: title.trim(), place: place.trim(), startsAt: t }, 'Plan added').then(done => { if (!done) return; setTitle(''); setPlace(''); setAt(''); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.plan_board", "Plan Board")} sub={$t("app.screens.extras.B6.what_s_coming_up_in_this_chat", "What’s coming up in this chat")} />
     <Card>
@@ -149,7 +149,7 @@ function RideRotaScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Ride[]>(cid ? `/addons/b6/convs/${cid}/rides` : null);
   const [dest, setDest] = useState(''); const [at, setAt] = useState(''); const [seats, setSeats] = useState('3'); const act = useAct(reload, show);
   const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 08:30', 'err');
-    act('POST', `/addons/b6/convs/${cid}/rides`, { dest: dest.trim(), leavesAt: t, seats: +seats || 0 }, 'Trip posted').then(() => { setDest(''); setAt(''); }); };
+    act('POST', `/addons/b6/convs/${cid}/rides`, { dest: dest.trim(), leavesAt: t, seats: +seats || 0 }, 'Trip posted').then(done => { if (!done) return; setDest(''); setAt(''); }); };
   const ride = (r: Ride, action: string, ok: string) => act('POST', `/addons/b6/rides/${r.id}`, { action }, ok);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.ride_rota", "Ride Rota")} sub={$t("app.screens.extras.B6.who_s_driving_and_who_s_in_the_car", "Who’s driving, and who’s in the car")} />
@@ -186,7 +186,7 @@ function DecisionDiceScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.question", "Question")} value={q} onChangeText={setQ} maxLength={120} placeholder={$t("app.screens.extras.B6.where_do_we_eat", "Where do we eat?")} />
       <Field label={$t("app.screens.extras.B6.options_one_per_line", "Options (one per line)")} value={opts} onChangeText={setOpts} multiline placeholder={'Dosa\nPizza\nMomos'} />
       <Btn title={$t("app.screens.extras.B6.ask_the_chat", "Ask the chat")} icon="bolt" disabled={!q.trim() || list.length < 2}
-        onPress={() => act('POST', `/addons/b6/convs/${cid}/dice`, { question: q.trim(), options: list }, 'Posted').then(() => { setQ(''); setOpts(''); })} />
+        onPress={() => act('POST', `/addons/b6/convs/${cid}/dice`, { question: q.trim(), options: list }, 'Posted').then(done => { if (!done) return; setQ(''); setOpts(''); })} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(x => { const total = x.options.reduce((a, o) => a + o.votes, 0); return <Card key={x.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{x.question}</Text>
@@ -214,9 +214,9 @@ function GiftPoolScreen({ route, navigation }: any) {
   const [who, setWho] = useState(''); const [idea, setIdea] = useState(''); const [target, setTarget] = useState(''); const [pl, setPl] = useState<Record<string, string>>({});
   const act = useAct(reload, show);
   const make = () => { const minor = Math.round(parseFloat(target) * 100); if (!(minor > 0)) return show('Enter a target amount', 'err');
-    act('POST', `/addons/b6/convs/${cid}/gifts`, { forName: who.trim(), idea: idea.trim(), target: minor }, 'Gift Pool started').then(() => { setWho(''); setIdea(''); setTarget(''); }); };
+    act('POST', `/addons/b6/convs/${cid}/gifts`, { forName: who.trim(), idea: idea.trim(), target: minor }, 'Gift Pool started').then(done => { if (!done) return; setWho(''); setIdea(''); setTarget(''); }); };
   const pledge = (g: Gift) => { const minor = Math.round(parseFloat(pl[g.id] ?? '0') * 100); if (!(minor >= 0)) return show('Enter an amount', 'err');
-    act('POST', `/addons/b6/gifts/${g.id}/pledge`, { amount: minor }, minor ? 'Pledged' : 'Pledge withdrawn').then(() => setPl({ ...pl, [g.id]: '' })); };
+    act('POST', `/addons/b6/gifts/${g.id}/pledge`, { amount: minor }, minor ? 'Pledged' : 'Pledge withdrawn').then(done => { if (done) setPl({ ...pl, [g.id]: '' }); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B6.gift_pool", "Gift Pool")} sub={$t("app.screens.extras.B6.chip_in_on_a_group_gift_pledges_only_no_", "Chip in on a group gift — pledges only, no money moves here")} />
     <Card>

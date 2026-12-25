@@ -6,7 +6,7 @@ On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and ask
 Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
   GET/PUT /admin/rji/models        serverUrl, serverModel, serverOn, externalOn, timeoutSec, byTier (config perm, audited)
   GET     /admin/rji/models/health  pings the server model and lists what it has"""
-import logging, os
+import logging, os, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -141,7 +141,6 @@ _TAGS: dict = {}      # serverUrl -> (until, [installed names]); asked at most o
 
 def installed(cfg: dict) -> list[str] | None:
     """The model names the server has (full names, with the tag). None when it can't be asked."""
-    import time
     url = cfg["serverUrl"]; hit = _TAGS.get(url)
     if hit and hit[0] > time.monotonic(): return hit[1]
     try:
@@ -191,6 +190,7 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     the real list of app sections, the checks, one retry, then None (the caller's rules answer instead of a wrong reply)."""
     off = cfg.get("disabledModels") or []
     if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in off: return None      # a model the admin disabled never answers
+    t0 = time.monotonic()
     try:
         own = [m["text"] for m in messages if m["from"] == "system"]
         base = (cfg.get("modelByFeature") or {}).get(cfg.get("_feature") or "") or (cfg.get("modelByPlan") or {}).get(cfg.get("_tier") or "") or cfg["serverModel"]
@@ -202,6 +202,7 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
         if plan["lang"] == "ta-Latn": return CANT_READ             # 13 Dec: both free models misread Tamil in English letters; an honest line beats a wrong answer
         system = f'{SYSTEM} Never name an app screen, section, tab or menu: say only that it is in the app. Use no quotation marks. {plan["rule"]}'
         for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks and no English words, and use only the letters of the language asked for."):
+            if strict and time.monotonic() - t0 > float(cfg["timeoutSec"]) * .75: return None      # the person has waited long enough: the rules answer now
             t = _ask(cfg, model, system + strict, messages)
             if not t: return None
             faults = reply_faults(t, plan)
@@ -239,8 +240,8 @@ def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: st
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
         if tier == "staff" or int(usage(db, u.id).get("server") or 0) < quota:      # the admin panel's own jobs go first and have no daily number
-            t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
-            if not t and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
+            t0 = time.monotonic(); t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
+            if not t and time.monotonic() - t0 < float(cfg["timeoutSec"]) and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
                 name = cfg["fallbackModel"]; t = _one_at_a_time(db, u, tier, {**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)
             if t: count_use(db, u.id, "server"); return {"text": t, "model": name, "source": "server"}
     return None

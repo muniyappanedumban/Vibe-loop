@@ -9,6 +9,7 @@ import { View, Text, Linking, Platform, Pressable } from 'react-native';
 import { useHoldToTalk } from '../lib/holdToTalk';
 import { inkOn } from '../lib/contrast';
 import { RajiSources } from '../components/RajiSources';
+import { RajiWait } from '../components/RajiWait';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -28,15 +29,18 @@ export function RajiAsk({ navigation, route }: any) {
   useEffect(() => { if (full && st?.on && st.mine !== false && !turns.length) send(); }, [st]);      // eslint-disable-line react-hooks/exhaustive-deps
   const hold = useHoldToTalk('en-IN', w => setTxt(x => (x ? `${x} ${w}` : w).slice(0, RAJI_MAX)), () => setErr($t(K + 'no_mic', "This phone can't listen right now. Check the microphone permission, or type.")));
   const why = recentWhy();
-  const send = async (q0?: string, at?: { lat: number; lng: number }, notifyWhy?: string) => {
+  const turn = useRef(0);      // an answer that comes after Stop is dropped
+  const stop = () => { turn.current++; setBusy(false); setTurns(t => t.map((x, i) => (i === t.length - 1 && !x.a ? { ...x, err: $t(K + 'stopped', 'You stopped this answer.') } : x))); };
+  const send = async (q0?: string, at?: { lat: number; lng: number }, notifyWhy?: string, again = false) => {
     const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
-    setBusy(true); setTxt(''); setTurns(t => [...t, { q }]);
+    const me = ++turn.current, live = () => me === turn.current;
+    setBusy(true); if (!again) setTxt(''); setTurns(t => [...(again ? t.slice(0, -1) : t), { q, at, why: notifyWhy }]);
     try {
-      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}), ...(notifyWhy ? { notifyWhy } : {}) }, 60000);
+      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}), ...(notifyWhy ? { notifyWhy } : {}) }, 60000); if (!live()) return;
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
-    } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
-    finally { setBusy(false); }
+    } catch (e: any) { if (live()) setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.') } : x))); }
+    finally { if (live()) setBusy(false); }
   };
   // "Why?" on the notification list: the question is asked once, as soon as RAJI is ready
   const asked = useRef(false); const whyRow = typeof route?.params?.why === 'string' ? route.params.why.slice(0, 60) : '';
@@ -47,7 +51,7 @@ export function RajiAsk({ navigation, route }: any) {
       if (!perm.granted) { setErr($t(K + 'no_perm', 'Location is off for LoopVib. Name the town in your question instead.')); return; }
       const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }); await send(q, { lat: +c.coords.latitude.toFixed(4), lng: +c.coords.longitude.toFixed(4) });
     } catch { setErr($t(K + 'no_fix', "Couldn't find your place. Name the town in your question instead.")); } };
-  const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(() => {});
+  const mine = (on: boolean) => call<{ mine: boolean }>('PUT', '/raji/me', { on }).then(r => setSt(s => (s ? { ...s, mine: r.mine } : s))).catch(e => setErr(e?.message ?? $t('app.screens.RajiAsk.fb2', 'That did not work. Try again.')));
   if (st && !st.on) return <Screen><Header title={as.name} /><Text style={T.small}>{$t(K + 'off', "RAJI isn't available right now.")}</Text></Screen>;
   return (
     <Screen>
@@ -95,13 +99,16 @@ export function RajiAsk({ navigation, route }: any) {
                 {t.a.kind === 'contacts' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="users" title={$t(K + 'open_contacts', 'Open Find people')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
                 <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>
-              </Card> : t.err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>
-                : <Text style={[T.small, { color: C.inkSoft }]} accessibilityLiveRegion="polite">{$t(K + 'thinking', 'Thinking…')}</Text>}
+              </Card> : t.err ? <View style={{ gap: S.xs }}><Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{i === turns.length - 1 && !busy ? <Btn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={() => send(t.q, t.at, t.why, true)} /> : null}
+                  <Btn small kind="ghost" title={$t('app.screens.RjiAi.person', 'Get help from a person')} onPress={() => navigation.navigate('ContactSupport', { subject: t.q.slice(0, 120) })} /></View></View>
+                : <RajiWait />}
             </View>)}
           </View>
           {full ? null : <>
             <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
-            <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
+            {busy ? <Btn kind="danger" title={$t('app.screens.RjiAi.stop_answer', 'Stop')} onPress={stop} /> : null}
+            <Btn title={$t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
             {hold.can ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'hold', 'Hold to talk')} onPressIn={hold.down} onPressOut={hold.up}
               style={{ minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: S.sm, borderWidth: 1, borderColor: C.line, backgroundColor: hold.on ? C.violetSoft : 'transparent' }}>
               <Text style={{ color: C.ink, fontWeight: '700' }}>{hold.on ? $t(K + 'listening', 'Listening… let go to stop') : $t(K + 'hold', 'Hold to talk')}</Text></Pressable> : null}

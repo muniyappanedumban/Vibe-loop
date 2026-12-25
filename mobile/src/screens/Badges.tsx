@@ -18,7 +18,7 @@ export function Badges({ navigation }: any) {
   const { toast, show } = useToast(); const shown = usePayShown('service');
   const [types, setTypes] = useState<BType[] | null>(null); const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [pay, setPay] = useState<PayOrder | null>(null);
-  const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); }).catch(e => setErr(e.message));
+  const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); setErr(null); }).catch(e => setErr(e.message));
   const sealsOn = useFeature('trust');   // one badge system: badges are seals then, the server refuses here
   usePulled(load);
   useEffect(() => { if (online() && !sealsOn) load(); }, [sealsOn]);

@@ -13,6 +13,7 @@ import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
 import { openRoute } from '../lib/guard';
 import { RajiSources } from '../components/RajiSources';
+import { RajiWait } from '../components/RajiWait';
 import type { Source } from '../lib/rajiTrust';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
 import { recentWhy } from '../lib/push';
@@ -110,7 +111,7 @@ export function RjiAi({ navigation, route }: any) {
   const askNew = async (asTemp: boolean) => { if (temp && lines.length && !(await confirm({ title: $t('app.screens.RjiAi.temp_leave', 'Leave this temporary chat?'), message: $t('app.screens.RjiAi.temp_leave_sub', 'It was not saved, so it cannot be opened again.'), ok: $t('app.screens.RjiAi.new_chat', 'New chat') }))) return; fresh(asTemp); };
   const send = (text?: string, notifyWhy?: string, again = false) => { const t = (text ?? txt).trim(); if (!t || busy) return; const me = ++turn.current, live = () => me === turn.current;
     const redo = (again || editing) && !temp && !!cid && savedPair(lines); const base = again || editing ? lines.slice(0, Math.max(0, lastAsk(lines))) : lines;
-    setBusy(true); setTxt(''); setEditing(false); setErr(null); Speech.stop(); setLines([...base, { from: 'user', text: t }]);
+    setBusy(true); setTxt(''); setEditing(false); setErr(null); voiceAgain.current = null; Speech.stop(); setLines([...base, { from: 'user', text: t }]);
     // The model on this phone (lib/rjiLocal) answers when the server has no model, or when there is no internet. Nothing is sent anywhere then.
     const onPhone = () => RjiLocal.answer([...base, { from: 'user' as const, text: t }].filter(x => x.from === 'user' || x.from === 'rji').map(x => ({ from: x.from as 'user' | 'rji', text: x.text })));
     const showPhone = (a: string) => live() && setLines(l => [...l, { from: 'rji', text: a, label: 'RAJI · on this phone', source: 'phone', actions: [] }]);
@@ -130,14 +131,15 @@ export function RjiAi({ navigation, route }: any) {
   };
   const copy = (t: string) => Clipboard.setStringAsync(t).then(() => show($t('app.screens.RjiAi.copied', 'Copied'))).catch(() => {});
   const voiceOn = useConfig(x => (x.cfg.features as any).rjiVoice === true); const [heardUrl, setHeardUrl] = useState<string | null>(null);
-  const voiceTurn = async (f: { uri: string; durationSec: number }) => { setBusy(true); setErr(null);
+  const voiceAgain = React.useRef<{ uri: string; durationSec: number } | null>(null);      // a recording that was not sent: kept, so nobody has to say it twice
+  const voiceTurn = async (f: { uri: string; durationSec: number }) => { setBusy(true); setErr(null); voiceAgain.current = null;
     try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); const r = await call<VoiceTurn>('POST', '/rji/voice/turn', { url: up.url, conversationId: cid });
       if (!r.reply) { setErr(r.message ?? $t('app.screens.RjiAi.fb4', 'Not heard')); return; }
       if (r.conversationId) setCid(r.conversationId);
       setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions, sources: r.reply!.sources, agree: r.reply!.agree, unsourced: r.reply!.unsourced }]);
       if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 });
       else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
-    } catch (e: any) { setErr(e?.message ?? $t('app.screens.RjiAi.fb5', 'Not sent. Please try again.')); } finally { setBusy(false); } };
+    } catch (e: any) { voiceAgain.current = f; setErr(e?.message ?? $t('app.screens.RjiAi.fb5', 'Not sent. Please try again.')); } finally { setBusy(false); } };
   const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
   // A phone action from RAJI is a link the person taps; nothing opens by itself. iOS has no alarm link: RAJI offers its reminder instead.
   const openAction = (a: Reply['actions'][number]) => {
@@ -178,11 +180,13 @@ export function RjiAi({ navigation, route }: any) {
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: l.from === 'user' ? 'flex-end' : 'flex-start' }}>
         {l.from === 'rji' ? <><Chip label={$t('app.screens.RjiAi.copy', 'Copy')} onPress={() => copy(l.text)} /><Chip label={$t('app.screens.RjiAi.share', 'Share')} onPress={() => { Share.share({ message: `${l.text}\n\n${l.label ?? 'RAJI'}` }).catch(() => {}); }} />{saveOn ? (['pdf', 'xlsx'] as const).map(x => <Chip key={x} label={x === 'pdf' ? $t('app.screens.RjiAi.save_pdf', 'Save as PDF') : $t('app.screens.RjiAi.save_xlsx', 'Save as Excel')} onPress={() => saveAs(i, x)} />) : null}</> : null}
-        {!busy && l.from === 'rji' && i === lines.length - 1 && lastAsk(lines) >= 0 ? <Chip label={$t('app.screens.RjiAi.again', 'Try again')} onPress={() => send(lines[lastAsk(lines)].text, undefined, true)} /> : null}
+        {!busy && i === lines.length - 1 && lastAsk(lines) >= 0 ? <Chip label={$t('app.screens.RjiAi.again', 'Try again')} onPress={() => send(lines[lastAsk(lines)].text, undefined, true)} /> : null}
         {!busy && l.from === 'user' && i === lastAsk(lines) ? <Chip label={$t('app.screens.RjiAi.edit', 'Edit')} active={editing} color={k.accent} onPress={() => { setEditing(!editing); setTxt(editing ? '' : l.text); }} /> : null}</View></View>)}
-    {busy && lines.length ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: k.soft, marginBottom: 8 }]}>{$t('app.screens.RjiAi.thinking', 'RAJI is writing…')}</Text> : null}
+    {busy ? <RajiWait color={k.soft} /> : null}
     {heardUrl ? <AudioPlayer url={heardUrl} title={$t("app.screens.RjiAi.rji_ai", "RAJI")} start /> : null}
-    {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    {err ? <View style={{ marginBottom: 8 }}><Text accessibilityRole="alert" style={[T.small, { color: C.pink }]}>{err}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{!busy && voiceAgain.current ? <Chip label={$t('app.screens.RjiAi.voice_again', 'Send the recording again')} color={k.accent} onPress={() => { const f = voiceAgain.current; if (f) void voiceTurn(f); }} /> : null}
+        <Chip label={$t('app.screens.RjiAi.person', 'Get help from a person')} onPress={() => navigation.navigate('ContactSupport', { subject: (lines[lastAsk(lines)]?.text ?? '').slice(0, 120) })} /></View></View> : null}
     {rec.on ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.listening', 'Listening… tap the mic again to send. Nothing is kept unless you turned transcripts on.')}</Text> : null}
     {temp ? <Tag label={$t('app.screens.RjiAi.temp_on', 'Temporary chat: not saved, and RAJI’s memory is not used')} color={k.accent} bg={k.surface} /> : null}
     {editing ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.editing', 'Changing your last question. The old answer is replaced.')}</Text> : null}

@@ -107,7 +107,8 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
   return (
     <View style={{ marginBottom: 12 }}>
       <TourSpot id="settings.find"><Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} /></TourSpot>
-      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}</Card>
+      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}
+        {hits.length ? null : <Row icon="bulb" title={$t('app.screens.SettingsFinder.ask_help', 'Look in Help instead')} onPress={() => navigation.navigate('ContentHub')} />}</Card>
         : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.SettingsFinder.favourites", "Favourites")}</Text>{fav.map(e => row(e))}</Card> : null}
     </View>
   );
