@@ -242,6 +242,9 @@ export const SKY_NAMES: Record<string, string> = {
   Fans: 'Followers', Fan: 'Follower', Glint: 'Pinned',
   // owner 13 Dec: the approved name of the temporary-connection feature
   VibeLink: 'Circuit Mode',
+  // on the owner's phone, 26 Dec: a row said one name (Insights) and its page another (Pulse Board)
+  'Pulse Board': 'Insights', Pulseboard: 'Insights', Lovetrail: 'My Reactions', VibeControl: 'Settings', HushSpace: 'Hush Settings', Starbox: 'Starred Messages', Ringlog: 'Call History', Vaultbox: 'My Files',
+  'Daily Spark': 'Question of the Day', Sparkday: 'Question of the Day',
 };
 // Inside longer copy only the coined words change; everyday words (You, Updates, Stream, Mix…) change only as a whole label.
 // The list itself is backend/app/data/plain_names.json (served to the admin panel, the Ads website and the landing site at /plain-names);
@@ -254,6 +257,8 @@ const SKY_BACK: Record<string, string> = Object.fromEntries(Object.entries(LEXIC
 // LoopVib names (features.ownNames, OFF): our own word for a label that stands alone, asked before the plain one. null = the plain names.
 const ownNow = (s: string): string | null => { try { const o = require('./own') as typeof import('./own'); return o.isOwn() ? ownLabel(s, o.ownCfg()) : null; } catch { return null; } };
 export const skyTitle = (coined: string, plain?: string) => ownNow(coined) ?? ownNow(plain ?? '') ?? SKY_NAMES[coined] ?? SKY_BACK[coined] ?? plain ?? coined;
+/** The name of a row as its page says it, for lists that join several names in one line. */
+export const shownName = (label: string): string => { const n = lexName(label); return skyOnNow() ? skyTitle(n, label) : n; };
 export const skyName = (s: string) => typeof s !== 'string' ? s : ownNow(s) ?? SKY_NAMES[s] ?? SKY_BACK[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
 function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); const o = require('./own') as typeof import('./own'); o.useOwn(); /* draw again when the person changes the names */ return useSwitch('skyline'); }
 

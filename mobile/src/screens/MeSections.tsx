@@ -13,7 +13,7 @@ import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { withGo } from '../lib/meGo';
 import { rowShown, reachableRoutes } from '../lib/meGate';
-import { lexName } from '../lib/lexicon';
+import { shownName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
 import { SaveStack } from './Micro';
@@ -101,7 +101,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ContentHub', label: 'Help & Support', sub: 'Help Hub, House Rules, Privacy Promise, SOS Lane', icon: 'bulb' },
     { route: 'Learn', label: 'Level Up', sub: 'Short lessons', icon: 'book' },
     { route: 'Features', label: "What's In", sub: 'Every feature and its status (staff / testing)', icon: 'star', needs: 'trendcheck' }] },
-  { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
+  { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', sub: 'Account, privacy, notifications and more', icon: 'gear' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
     { route: 'BizApiPeople', label: 'Businesses that can message me', sub: 'Allow or stop each one', icon: 'users', needs: 'bizApiPeople' },
@@ -134,7 +134,8 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
   const list: MeSectionDef[] = withGo(DEFAULT_SECTIONS.find(x => x.key === 'go')!, Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
+    .map(s => { const rows = s.rows.filter(rowOk); return { ...s, rows, label: strings[`me.section.${s.key}`] ?? (rows.length === 1 ? rows[0].label : s.label) }; })   // one row left ("Jobs"): the card opens that page, so it says its name, not "Shop, travel and work"
+    .filter(s => s.rows.length);
 }
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
@@ -143,7 +144,7 @@ export function MeSectionCards({ module, navigation, title, skip }: { module: 's
   if (!secs.length) return null;  // no rows on: no cards and no empty section header
   const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: vsp(4) }}>
-      <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
+      <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? shownName(sec.rows[0].label)) : sec.rows.map(r => shownName(r.label)).join(' · ')} tint={C.violet}
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
@@ -157,7 +158,7 @@ export function MeSection({ navigation, route }: any) {
   const module = (route?.params?.module ?? 'social') as 'social' | 'chat'; const key = route?.params?.key as string;
   const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
-    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={lexName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
+    {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={shownName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
       : <Text style={T.small}>{$t("app.screens.MeSections.this_section_isn_t_available", "This section isn't available.")}</Text>}
   </Screen>;
 }
