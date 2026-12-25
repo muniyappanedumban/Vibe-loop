@@ -48,6 +48,24 @@ def test_fx_ops(client, riya, admin):
         assert s["mediaUrl"].endswith(".png" if body["op"] == "frame" else ".mp4")
 
 
+@pytest.mark.skipif(not FF, reason="ffmpeg not installed")
+def test_bounce_clip(client, riya, admin):
+    """The social engines, 26 Dec: shorter clips, a trail and forward only (features.bounceClip, OFF)."""
+    from app import render
+    set_features(client, admin, videoRender=True); vid = upload(client, riya, "v.mp4", clip(3, True), durationSec=3)
+    ask = lambda **k: client.post("/studio/fx", headers=riya, json={"op": "boomerang", "videoUrl": vid["url"], "start": 0.5, "seconds": 0.5, "times": 2, **k})
+    assert ask().status_code == 400                                              # OFF: one second at least, as before
+    set_features(client, admin, videoRender=True, bounceClip=True)
+    try:
+        for bad in ({"ghost": 9}, {"ghost": 1.5}, {"way": "back"}, {"seconds": 0.3}): assert ask(**bad).status_code == 400, bad
+        for more, long in (({"ghost": 4}, 2.0), ({"ghost": 0, "way": "forward"}, 1.0), ({}, 2.0)):
+            r = ask(**more); assert r.status_code == 200, r.text
+            s = wait(client, riya, r.json()["id"]); assert s["status"] == "done", s
+            got = subprocess.run([shutil.which("ffprobe") or "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=duration", "-of", "csv=p=0", render.path_of(s["mediaUrl"])], capture_output=True, text=True).stdout
+            assert abs(float(got.strip()) - long) < 0.15, (more, got)
+    finally: set_features(client, admin, videoRender=False, bounceClip=False)
+
+
 def test_fx_validation(client, riya, admin):
     set_features(client, admin, videoRender=True)
     assert client.post("/studio/fx", headers=riya, json={"op": "nope"}).status_code == 400

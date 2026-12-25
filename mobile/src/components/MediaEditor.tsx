@@ -12,6 +12,9 @@ import { S, C } from '../theme/tokens';
 import { CC } from '../chat/theme';
 import { Icon, IconName } from './Icon';
 import { LENSES } from './Lens';
+import { LookPicker, SwipeLooks } from './LookPicker';
+import { useTrueLooks } from './TrueLook';
+import { LOOKS, isNewKey, nowKey } from '../lib/newLooks';
 import { offeredFor } from '../lib/lensFx';
 import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
@@ -66,7 +69,9 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   }), [frameW, srcAr, id]);
   const adminPresets = useAdminPresets();
   const { presets, add: addPreset, remove: removePreset } = usePresets();
-  const presetName = () => `${LENSES.find(l => l.key === e.filter)?.name ?? 'Raw'}${e.light ? ` ${e.light > 0 ? '+' : ''}${Math.round(e.light * 100)}` : ''}`;
+  const trueOn = useTrueLooks(); const lookNow = trueOn ? nowKey((e.filter ?? 'none').split('@')[0]) : 'none'; const powerNow = parseFloat((e.filter ?? '').split('@')[1] ?? '1') || 1; const withPower = (k: string, n: number) => (k === 'none' || n >= 1 ? k : `${k}@${n}`);
+  const presetName = () => `${trueOn ? LOOKS.find(l => l.id === lookNow)?.name ?? 'Original' : LENSES.find(l => l.key === e.filter)?.name ?? 'Raw'}${e.light ? ` ${e.light > 0 ? '+' : ''}${Math.round(e.light * 100)}` : ''}`;
+  const presetOk = (f: string) => offeredFor(f, it?.file.kind) && (f === 'none' || trueOn || !allowedFilters || allowedFilters.includes(f));
   const filters = LENSES.filter(l => (l.key === 'none' || !allowedFilters || allowedFilters.includes(l.key)) && offeredFor(l.key, it?.file.kind));
   const save = () => { if (!id) return; if (all && onSaveAll) onSaveAll(e); else onSave(id, e); onClose(); };
   const tool = (icon: IconName, label: string, onPress: () => void, on?: boolean) => (
@@ -85,13 +90,15 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
 
         <View style={st.stage} onLayout={l => setRoom(l.nativeEvent.layout.height)}>
           <Pressable onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.MediaEditor.compare', 'Compare with the original')} hitSlop={10} style={{ position: 'absolute', top: 8, right: 8, zIndex: 2, paddingVertical: S.xs, paddingHorizontal: S.sm, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{'\u25C9'} {$t('app.components.MediaEditor.compare_short', 'Compare')}</Text></Pressable>
-          <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
+          <SwipeLooks off={tab !== 'filter'} kind={it.file.kind === 'video' ? 'video' : 'photo'} value={lookNow} onPick={(k, a) => set({ filter: withPower(k, a ?? 1) })} peek={k => <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={{ ...(api ?? { rotate: 0, flip: false, srcAr }), filter: k === 'none' ? undefined : k }} width={frameW} radius={18} />}>
+          <View {...(trueOn && tab === 'filter' ? null : pan.panHandlers)} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
             <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={peek && api ? { ...api, filter: undefined, light: 0 } : (api ?? { rotate: 0, flip: false, srcAr })} width={frameW} radius={18} play sound={soundOn} />
             {it.file.kind === 'video' ? <Pressable onPress={() => setSoundOn(v => !v)} accessibilityRole="switch" accessibilityState={{ checked: soundOn }} accessibilityLabel={$t('app.components.MediaEditor.sound', 'Sound')}
               style={{ position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 16, paddingHorizontal: S.sm, paddingVertical: S.xs }}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>{soundOn ? $t('app.components.MediaEditor.sound_on', 'Sound on') : $t('app.components.MediaEditor.sound_off', 'Sound off')}</Text></Pressable> : null}
             <Mo motionKey="glow.r72_create_make_crop_grid_fade" trigger={dragN} style={StyleSheet.absoluteFill}><View pointerEvents="none" style={StyleSheet.absoluteFill}>{[1, 2].map(i => <View key={'v' + i} style={[st.grid, { left: `${(i * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]} />)}{[1, 2].map(i => <View key={'h' + i} style={[st.grid, { top: `${(i * 100) / 3}%`, left: 0, right: 0, height: 1 }]} />)}</View></Mo>
           </View>
+          </SwipeLooks>
           <Text style={st.hint}>{e.zoom > 1 || e.aspect !== 'orig' ? 'Drag to move the crop' : 'Pick a size, then drag to position'}</Text>
         </View>
 
@@ -125,6 +132,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
                 bakeBeauty(it.file.uri, it.file.width!, it.file.height!, b.key).then(f => onBaked!(it.id, f)).catch((x: any) => setBakeErr(x?.message ?? 'That look did not work on this phone')).finally(() => setBaking(null)); }} />)}
               {bakeErr ? <Text style={{ color: '#E5484D', fontSize: vfs(12), width: '100%' }}>{bakeErr}</Text> : null}
             </View> : null}
+            {trueOn ? <View style={{ marginTop: S.sm }}><LookPicker uri={it.file.kind === 'video' ? null : it.file.uri} kind={it.file.kind === 'video' ? 'video' : 'photo'} value={lookNow} onPick={(k, a) => set({ filter: withPower(k, a ?? 1) })} art={onBaked && it.file.kind === 'image' ? { uri: it.file.uri, w: it.file.width, h: it.file.height, onMade: f => onBaked(it.id, f) } : null} strength={powerNow} onStrength={n => set({ filter: withPower(lookNow, n) })} /></View> : <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.md, flexGrow: 0 }}>
               {filters.map(l => (
                 <Pressable key={l.key} onPress={() => set({ filter: l.key })} accessibilityRole="button" accessibilityLabel={`Filter ${l.name}`} accessibilityState={{ selected: (e.filter ?? '').split('@')[0] === l.key }} style={{ alignItems: 'center', width: 66 }}>
@@ -139,11 +147,12 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
               <Text style={st.fName}>{$t("app.components.MediaEditor.intensity", "Intensity")}</Text>
               {[25, 50, 75, 100].map(pct => { const base = e.filter.split('@')[0]; const cur = Math.round(parseFloat(e.filter.split('@')[1] ?? '1') * 100) || 100; return <Chip key={pct} label={`${pct}%`} active={cur === pct} onPress={() => set({ filter: pct === 100 ? base : `${base}@${pct / 100}` })} />; })}
             </View> : null}
+            </>}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, alignItems: 'center' }} style={{ marginTop: S.sm, flexGrow: 0 }}>
               <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_the_current_filter_and_light_as_my_", "Save the current filter and light as my preset")} style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
-              {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
+              {adminPresets.filter(p => (LENSES.some(l => l.key === p.filter) || isNewKey(p.filter)) && presetOk(p.filter)).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`LoopVib preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
-              {presets.filter(p => offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
+              {presets.filter(p => presetOk(p.filter)).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint={$t("app.components.MediaEditor.long_press_to_delete", "Long press to delete")} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
               {presets.length ? <Text style={st.presetHint}>{$t("app.components.MediaEditor.long_press_to_delete_up_to", "Long-press to delete · up to")} {MAX_PRESETS}</Text> : null}
             </ScrollView>

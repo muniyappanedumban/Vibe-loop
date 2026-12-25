@@ -45,6 +45,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
   TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], TripCost: ['travel', 'travelCost'], WaysToGo: ['travel', 'travelGo'], LocalGuide: ['travel', 'travelLocal'], Trips: ['travel', 'travelTrips'], TripTickets: ['travel', 'travelTrips', 'travelTickets'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  Engines: ['photoBooth|autoCollage|mirrorLens'],   // the social engines' pages; each also checks its own switch
   MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
   CompanyPanel: ['enterprise'],   // enterprise.py
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],

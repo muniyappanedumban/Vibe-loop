@@ -1,13 +1,14 @@
-/* Filter manager (features.filterCatalog, OFF): the one filter catalog of backend/app/filter_catalog.py. The 71 photo filters and 54 video
-   presets of the approved preview, the other Vibe Lenses and the magic filters, in one table: on/off, premium, order (up/down), and
-   categories on/off. Magic filters switched here are the same switch as /admin/magic/filters. Every save is kept in the history by the server. */
+/* Filter manager: the one place for every filter (backend/app/filter_catalog.py). On top the new list of 26 Dec (NewFilters.tsx). Under it the old list it takes the
+   place of (features.filterCatalog), for people whose switch or app still shows that one: on/off, premium, order, categories. Magic filters switched here are the
+   same switch as /admin/magic/filters. Every save is kept in the history by the server. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
+import { NewFilters, type Cat, type Look, type LookPatch } from './NewFilters';
 
 type Item = { id: string; name: string; cat: string; source: 'vibe' | 'lens' | 'magic'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean };
-type Data = { items: Item[]; cats: { name: string; on: boolean }[] };
+type Data = { items: Item[]; cats: Cat[]; looks?: Look[]; lookCats?: Cat[] };
 type Patch = { items?: Record<string, { on?: boolean; premium?: boolean; order?: number }>; cats?: Record<string, boolean> };
 
 export function FilterManager() {
@@ -16,7 +17,7 @@ export function FilterManager() {
   const [q, setQ] = useState(''); const [kind, setKind] = useState('all');
   const load = useCallback(async () => { try { setData(await api<Data>('/admin/filters')); setErr(null); } catch (e) { setErr((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]); useSettingsChanged(load);
-  const save = async (p: Patch) => {
+  const save = async (p: Patch | LookPatch) => {
     setBusy(true);
     try { setData(await api<Data>('/admin/filters', { method: 'PUT', body: p })); setErr(null); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
@@ -27,8 +28,11 @@ export function FilterManager() {
   };
   return <div>
     <h2>Filter manager</h2>
-    <p style={{ opacity: 0.75 }}>One catalog for the camera and editor: the approved preview's photo filters and video presets, the Vibe Lenses and the magic filters. While it is off, the app shows its own lenses.</p> <SwitchHere k={'filterCatalog'} />
+    <p style={{ opacity: 0.75 }}>Every filter of the camera, Create, Studio, the photo editor and Hush in one place.</p>
     {err ? <p role="alert" style={{ color: '#c0392b' }}>{err}</p> : null}
+    {data?.looks ? <NewFilters looks={data.looks} cats={data.lookCats ?? []} busy={busy} save={save} /> : null}
+    <h3>The old list</h3>
+    <p style={{ opacity: 0.75 }}>People see it only while New filters is off for them, or in an app from before it. Old posts keep a matching look.</p> <SwitchHere k={'filterCatalog'} />
     <Card title="Categories">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         {(data?.cats ?? []).map(c => <label key={c.name} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><Toggle on={c.on} disabled={busy} label={`Category ${c.name}`} onClick={() => save({ cats: { [c.name]: !c.on } })} />{c.name}</label>)}

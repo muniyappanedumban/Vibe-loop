@@ -3,6 +3,11 @@
 // once (as liveShot.ts does), never through the route, where a link could name any file.
 export type Pair = [string, string];
 let waiting: Pair | null = null;
+/** Two-way photo (features.twoWayPhoto, OFF): how the small picture looks and how often the two swap by themselves (0 = only by a tap). */
+export type DualLook = { shape: 'rounded' | 'circle' | 'heart'; size: number; every: number };
+export const dualLook = (l: Partial<DualLook> | null | undefined, own: { twoShape: string; twoSize: number; twoEvery: number }): DualLook => { const n = (v: unknown, a: number, b: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d); const s = l?.shape ?? own.twoShape; return { shape: s === 'circle' || s === 'heart' ? s : 'rounded', size: n(l?.size, 22, 50, own.twoSize), every: n(l?.every, 0, 10, own.twoEvery) }; };
+let chosen: Pick<DualLook, 'shape'> | null = null;
+export const chooseLook = (l: Pick<DualLook, 'shape'> | null) => { chosen = l; }; export const chosenLook = () => chosen;
 export const handPair = (p: Pair) => { waiting = p; };
 export const takePair = (): Pair | null => { const p = waiting; waiting = null; return p; };
 

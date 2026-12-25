@@ -241,7 +241,7 @@ def lens_overlay(size: tuple[int, int], lens: str | None) -> Image.Image | None:
     return None
 
 
-def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[str]]:
+def apply_edit(img: Image.Image, edit: dict | None, new_looks: bool = False) -> tuple[Image.Image, list[str]]:
     """R187 G6: a photo's Darkroom edit (routes_signature.PhotoEdit) applied to the pixels, in the order the app's preview shows it
     (components/EditedMedia.tsx): turn clockwise by `rotate`, mirror when `flip`, cut out `crop` (parts of that turned and mirrored
     picture), then a simple lens, then `light` as the same overlay (white at light*0.8, black at -light*0.9). → (image, what was not applied: a lens
@@ -258,8 +258,11 @@ def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[s
         x1, y1 = round((float(c.get("x", 0)) + float(c.get("w", 1))) * W), round((float(c.get("y", 0)) + float(c.get("h", 1))) * H)
         out = out.crop((max(0, x0), max(0, y0), min(W, x1), min(H, y1)))
     if e.get("filter"):          # the lens first, then the light veil above it: the preview's stacking (EditedMedia.tsx)
-        veil = lens_overlay(out.size, e["filter"])
-        if veil is None: left.append("filter")          # a special lens: the app draws it; named, not guessed
+        from . import look_pixels      # the filters of 26 Dec: real colour. new_looks: an old key is drawn with the look that took its place
+        if (hit := look_pixels.apply(out, e["filter"], old=new_looks)):
+            out, whole = hit
+            if not whole: left.append("filter")
+        elif (veil := lens_overlay(out.size, e["filter"])) is None: left.append("filter")          # a special lens: the app draws it; named, not guessed
         else: out = Image.alpha_composite(out, veil)
     light = float(e.get("light", 0) or 0)
     if light:
@@ -333,7 +336,7 @@ def _render(db: Session, u: M.User, p: M.Post, item: int) -> tuple[M.MediaFile, 
     try:
         with Image.open(src) as im:
             im = ImageOps.exif_transpose(im); im.thumbnail((MAX_SIDE, MAX_SIDE))      # a phone's photo stands as the app shows it
-            edited, not_applied = apply_edit(im, edit)      # crop/turn/mirror/light first: the layers sit on the picture as shown
+            edited, not_applied = apply_edit(im, edit, feature(db, u, "trueFilters") is True)      # crop/turn/mirror/light first: the layers sit on the picture as shown
             out, skipped = burn(edited, layers, own_image)
         out.convert("RGB").save(tmp, "JPEG", quality=92)
         new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)     # moves tmp into the media folder

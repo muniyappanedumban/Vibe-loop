@@ -128,9 +128,11 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
         return c + ["-i", inp["image"], "-vf", fg + ",format=rgb24", "-frames:v", "1", out]
     if op == "boomerang":
         st, se, n = float(v.get("start") or 0), float(v["seconds"]), int(v["times"])
-        fg = (f"[0:v]trim=start={st}:duration={se},setpts=PTS-STARTPTS,{_scale(h)},fps=30,split[f][r0];[r0]reverse[r];[f][r]concat=n=2:v=1:a=0,"
-              f"loop=loop={n - 1}:size={int(se * 60)}:start=0,setpts=N/30/TB,format=yuv420p[v];anullsrc=r=44100:cl=stereo,atrim=duration={se * 2 * n}[a]")
-        return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", "-map", "[a]", *enc, "-t", str(se * 2 * n), out]
+        g = int(v.get("ghost") or 0); one = v.get("way") == "forward"; part = 1 if one else 2      # the trail is made after the turn, so it follows the movement both ways
+        turn = "" if one else ",split[f][r0];[r0]reverse[r];[f][r]concat=n=2:v=1:a=0"; trail = f",tmix=frames={g + 1}:weights='{' '.join(f'{0.15 + 0.35 * i / (g + 1):.2f}' for i in range(g))} 1'" if g else ""
+        fg = (f"[0:v]trim=start={st}:duration={se},setpts=PTS-STARTPTS,{_scale(h)},fps=30{turn},"
+              f"loop=loop={n - 1}:size={int(se * 30 * part)}:start=0,setpts=N/30/TB{trail},format=yuv420p[v];anullsrc=r=44100:cl=stereo,atrim=duration={se * part * n}[a]")
+        return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", "-map", "[a]", *enc, "-t", str(se * part * n), out]
     if op in ("lowerthird", "counter"):
         f = font(); st = float(v.get("from") or 0); du = float(v.get("seconds") or 4)
         en = f"enable='between(t,{st},{st + du})'"
@@ -197,7 +199,13 @@ def _clip(db, u, b, v) -> float:
 def _boomerang(db, u, b, v):
     dur = _clip(db, u, b, v)
     st, se, n = b.get("start", 0), b.get("seconds", 2), b.get("times", 3)
-    if not isinstance(st, (int, float)) or not 0 <= st < dur or not isinstance(se, (int, float)) or not 1 <= se <= 6 or not isinstance(n, int) or not 1 <= n <= 4:
+    from .realtime import feature
+    low = 1
+    if feature(db, u, "bounceClip"):      # the social engines, 26 Dec (OFF): shorter clips, a trail of the last pictures, and forward only
+        ghost, way = b.get("ghost", 0), b.get("way", "both"); low = 0.4
+        if type(ghost) is not int or not 0 <= ghost <= 8 or way not in ("both", "forward"): raise HTTPException(400, "ghost 0-8, way: both or forward")
+        v.update(ghost=ghost, way=way)
+    if not isinstance(st, (int, float)) or not 0 <= st < dur or not isinstance(se, (int, float)) or not low <= se <= 6 or not isinstance(n, int) or not 1 <= n <= 4:
         raise HTTPException(400, "start inside the clip, seconds 1–6, times 1–4")
     v.update(start=float(st), seconds=float(se), times=n)
 

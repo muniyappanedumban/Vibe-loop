@@ -6,7 +6,6 @@ import { liveSheet } from '../theme/liveSheet';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React from 'react';
-import { LENSES } from '../components/Lens';
 import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, T } from '../theme/tokens';
@@ -16,7 +15,7 @@ const ALL_LESSONS: { id: string; track: string; t: string; d: string; mins: numb
   { id: 's1', track: 'Start here', t: 'Your @ID', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
   { id: 's2', track: 'Start here', t: 'Glow \u21c4 Hush in one tap', d: 'D-Switch, swipe the switch, Chat Bubble, Dual Pulse, Hop Back', mins: 2, icon: 'chat', route: 'Main' },
   { id: 's3', track: 'Start here', t: 'Two Faces profile', d: 'Separate photo & bio for Glow and Hush', mins: 2, icon: 'user', route: 'EditProfile' },
-  { id: 'c1', track: 'Create', t: 'Make your first post', d: `Photo or video, ${LENSES.length} tints, tags, place, sound`, mins: 3, icon: 'image', route: 'NewPost' },
+  { id: 'c1', track: 'Create', t: 'Make your first post', d: 'Photo or video, filters, tags, place, sound', mins: 3, icon: 'image', route: 'NewPost' },
   { id: 'c2', track: 'Create', t: 'Auto Edit a video', d: '15s hook, speed, timed captions with alignment', mins: 3, icon: 'film', route: 'NewPost' },
   { id: 'c3', track: 'Create', t: 'Stories with a timer', d: 'Gone after 1, 6, 12 or 24 hours, Circle only', mins: 2, icon: 'clock', route: 'NewPost', params: { mode: 'story' } },
   { id: 'c4', track: 'Create', t: 'Test in the Loop Lab first', d: 'Real reactions \u2192 Loop Score \u2192 Go-Live Gate', mins: 4, icon: 'loops', route: 'Loops' },

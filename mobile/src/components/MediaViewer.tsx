@@ -13,6 +13,7 @@ import { outside } from '../lib/playing';
 import { Look360 } from './Look360';
 import { EditedMedia } from './EditedMedia';
 import { LensOverlay } from './Lens';
+import { LookPic } from './TrueLook';
 import { CanvasText } from './CanvasText';
 import { CC } from '../chat/theme';   // read at render time: admin palettes are written into it
 import { useConfig, useLooksOn } from '../lib/config';
@@ -40,8 +41,10 @@ function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onF
   useEffect(() => { if (!need) return; let on = true; const uri = it.uri; const bad = () => { if (on) { on = false; clearTimeout(limit); onFail(); } };
     const limit = setTimeout(bad, SIZE_MS); Image.getSize(uri, (w, h) => { if (!on) return; if (!(w > 0 && h > 0)) return bad(); clearTimeout(limit); setSize({ uri, ar: w / h }); }, bad); return () => { on = false; clearTimeout(limit); }; }, [it.uri, need]);
   const box = fitted(size?.uri === it.uri ? size.ar : null, W, H); if (need && !box) return null;
-  return <><Image source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />
-    {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={lensWith(it.lens, it.recipe, looks)} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
+  const lens = lensWith(it.lens, it.recipe, looks); const own = need && box && !!it.lens && it.lens !== 'none';   // the photo goes inside its own box, beside its look: a wash works on what is in the same box
+  const pic = <LookPic lens={own ? lens : null} source={{ uri: it.uri }} resizeMode="contain" style={StyleSheet.absoluteFill} onError={onFail} accessible accessibilityLabel={it.caption ? `Photo: ${it.caption}` : 'Photo'} />;
+  return <>{own ? null : pic}
+    {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}>{own ? pic : null}<LensOverlay lens={lens} city={it.city} live={false} /><CanvasText stickers={it.stickers} /></View> : null}</>;
 }
 
 function Item({ side, onEnd, onClose, list, it, v, turn, W, H, top, bottom, onFail, again, fill }: { onEnd?: () => void; onClose: () => void; list: ViewerItem[]; fill?: boolean; side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {

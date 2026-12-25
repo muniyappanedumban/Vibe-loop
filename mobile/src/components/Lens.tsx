@@ -14,6 +14,7 @@ import { SlowZoom } from './SlowZoom';
 import { lensFx, PORTRAIT_WINDOW as PW } from '../lib/lensFx';
 import { parseLens } from '../lib/recipe';
 import { defOf, lookStyle } from '../lib/filterCatalog';
+import { LookPic, LookTop, useLook } from './TrueLook';
 
 // Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
@@ -43,8 +44,10 @@ export const LENSES: LensDef[] = [
 export const LENS_KEYS = LENSES.map(l => l.key);
 export type LensKey = string;
 
-export function LensOverlay({ lens, city, moji }: { lens?: string | null; city?: string | null; moji?: number }) {
-  const { key, strength } = parseLens(lens);
+/** The picture under it is recoloured by LookPic or LookBox (TrueLook.tsx) and this lies beside it in the same box. `live`: it can't be, so a plain tint stands in. */
+export function LensOverlay({ lens, city, moji, live = true, video }: { lens?: string | null; city?: string | null; moji?: number; live?: boolean; video?: boolean }) {
+  const { key, strength } = parseLens(lens); const L = useLook(lens);
+  if (L) return <><LookTop look={L.look} t={L.t} tune={L.tune} live={live} video={video} />{L.look.frame ? <Overlay lens={L.look.frame === 'heart' ? 'heartframe' : L.look.frame} city={city} moji={moji} /> : null}</>;
   const cat = defOf(key);
   if (cat) return <CatalogOverlay look={lookStyle(cat, strength)} />;
   const o = <Overlay lens={key} city={city} moji={moji} />;
@@ -105,12 +108,12 @@ export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, childre
   const sized = full ? picture(full, Math.min(h, Dimensions.get('window').width)) : full; const uri = sized && sizedBad === sized ? full : sized;
   return (
     <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
-      {uri ? <SlowZoom on={!!fx.zoom}><Image source={{ uri }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors onError={() => { if (uri !== full) setSizedBad(sized ?? null); }} />
+      {uri ? <SlowZoom on={!!fx.zoom}><LookPic lens={lens} source={{ uri }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors onError={() => { if (uri !== full) setSizedBad(sized ?? null); }} />
         {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: `${PW.left * 100}%`, top: `${PW.top * 100}%`, width: `${PW.width * 100}%`, height: `${PW.height * 100}%`, borderRadius: 999, overflow: 'hidden' }}>
-          <Image source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />
+          <LookPic lens={lens} source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />
         </View> : null}</SlowZoom> : (
         <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
-      <LensOverlay lens={lens} city={city} />
+      <LensOverlay lens={lens} city={city} live={false} />
       <MovingOver uri={full} h={h} />
       {children}
     </View>

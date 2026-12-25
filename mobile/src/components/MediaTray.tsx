@@ -14,6 +14,7 @@ import { CC } from '../chat/theme';
 import { Icon, IconName } from './Icon';
 import { pickMany, PickOpts, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { EditedMedia } from './EditedMedia';
+import { putArt } from '../lib/artTray';
 import { MediaEditor } from './MediaEditor';
 import { MagicEdit } from './MagicEdit';
 import type { Use } from '../lib/textFonts';
@@ -89,7 +90,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
           {allow !== 'images' ? opt('film', 'Record', () => run('camera', 'videos')) : null}
         </View>) : null}
       {editable ? <MediaEditor visible={!!editId && !tray.locked} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
-        onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onBaked={async (id, f) => { let size = 0; try { const F: any = await import('expo-file-system/legacy'); size = (await F.getInfoAsync(f.uri))?.size ?? 0; } catch {} if (!tray.replace(id, { uri: f.uri, name: `look-${Date.now()}.jpg`, mime: 'image/jpeg', size, kind: 'image', width: f.w, height: f.h })) onError?.('Your media is being posted, so it was not changed'); }} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
+        onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onBaked={(id, f) => putArt(tray, id, f, m => onError?.(m))} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
       {magic && tray.items.length ? <MagicEdit tray={tray} use={magic} onError={m => onError?.(m)} onSwap={onSwap} /> : null}
       {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>{$t("app.components.MediaTray.some_uploads_failed_tap_retry_on_the_ite", "Some uploads failed — tap Retry on the item, or remove it.")}</Text>
         : tray.items.length ? <Text style={[st.hint, { color: k.muted }]}>{editable ? 'Tap to edit size, crop & filter' : 'Tap to replace'}{tray.items.length > 1 ? ' · ‹ › to reorder' : ''}</Text> : null}

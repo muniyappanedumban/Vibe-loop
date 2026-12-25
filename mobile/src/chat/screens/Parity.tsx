@@ -58,6 +58,9 @@ import { MAX_BLINK, MAX_TEXT, type Layer } from '../../lib/layers';
 import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
+import { LookPicker, SwipeLooks } from '../../components/LookPicker';
+import { LookPic, useTrueLooks } from '../../components/TrueLook';
+import { nowKey } from '../../lib/newLooks';
 import { lexText } from '../../lib/lexicon';
 import { BlinkReplyBar } from '../BlinkReplyBar';
 import { dmWith, mayGoPlain } from '../sealGate';
@@ -448,7 +451,7 @@ function LiveCameraScreen({ navigation, route }: any) {
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
-  const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const ref = useRef<any>(null);
+  const [facing, setFacing] = useState<'front' | 'back'>('front'); const [lens, setLens] = useState<string>(LENSES[0].key); const trueOn = useTrueLooks(); const ref = useRef<any>(null);
   const [cam, setCam] = useState<LiveShotState>(() => new LiveShot().state); const ls = useRef<LiveShot | null>(null); if (!ls.current) ls.current = new LiveShot(setCam); const live = ls.current;
   const shot = cam.shot?.uri ?? null; const magicUrl = cam.shot?.magicUrl ?? null; const magicBusy = cam.magic; const busy = cam.sending;
   // Every hook stays ABOVE the returns below: granting the camera must not change how many hooks run (React throws).
@@ -499,12 +502,13 @@ function LiveCameraScreen({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} {...(focusOn ? { autofocus: af } : {})} />}
+      {shot ? <LookPic lens={lens} source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} {...(focusOn ? { autofocus: af } : {})} />}
       {focusOn && !shot ? <Pressable style={StyleSheet.absoluteFill} onPress={(e: any) => refocus(e.nativeEvent.locationX, e.nativeEvent.locationY)} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.tap_to_focus", "Tap to focus")} /> : null}
       {focusOn && !shot && focusAt ? <View pointerEvents="none" style={{ position: 'absolute', left: focusAt.x - 35, top: focusAt.y - 35 }}><Mo motionKey="glow.r72_create_make_focus_square_tap" now trigger={focusAt.n} key={focusAt.n}><View style={{ width: 70, height: 70, borderWidth: 2, borderColor: '#FFD27A', borderRadius: 6 }} /></Mo></View> : null}
       {gridOn && grid && !shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_create_make_grid_toggle_lines" now trigger={gridN} style={StyleSheet.absoluteFill}>
         {['33.3%', '66.6%'].map(p => <React.Fragment key={p}><View style={{ position: 'absolute', left: p as any, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /><View style={{ position: 'absolute', top: p as any, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /></React.Fragment>)}</Mo></View> : null}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} />{shot ? <CanvasText stickers={onIt} /> : null}</View>
+      {shot ? <LensOverlay lens={lens} live={false} /> : <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>}{shot ? <View style={StyleSheet.absoluteFill} pointerEvents="none"><CanvasText stickers={onIt} /></View> : null}
+      {trueOn && !typing ? <View style={StyleSheet.absoluteFill}><SwipeLooks value={lens} onPick={k => setLens(k)} peek={shot ? k => <><LookPic lens={k} source={{ uri: shot }} style={StyleSheet.absoluteFill} /><LensOverlay lens={k} live={false} /></> : undefined}><View style={{ width: '100%', height: '100%' }} /></SwipeLooks></View> : null}
       {shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><ShutterFlash key={shot} /></View> : null}
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
@@ -517,10 +521,10 @@ function LiveCameraScreen({ navigation, route }: any) {
         <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={town} onChangeText={v => setTown(townOnly(v))} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.town", "Town")} accessibilityLabel={$t("app.chat.screens.Parity.town", "Town")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 2 }]} />
       </View> : null}
       <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
-        {lookOn && shot ? <View style={{ paddingHorizontal: vsp(16) }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={setLens} onError={m => show(m, true)} /></View> : null}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: vsp(16), marginBottom: 18 }}>
+        {lookOn && shot ? <View style={{ paddingHorizontal: vsp(16) }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={k => setLens(trueOn ? nowKey(k) : k)} onError={m => show(m, true)} /></View> : null}
+        {trueOn ? <View style={{ marginBottom: 14 }}><LookPicker dark uri={shot} value={lens} onPick={k => setLens(k)} art={shot && !busy ? { uri: shot, onMade: f => { live.swap(shot, f.uri); } } : null} /></View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: vsp(16), marginBottom: 18 }}>
           {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}
-        </ScrollView>
+        </ScrollView>}
         {shot && magic.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: vsp(16), marginBottom: 10 }}>
           <Pressable accessibilityRole="button" accessibilityState={{ selected: !magicUrl }} onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
           {magic.map(m => <Pressable accessibilityRole="button" key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{magicBusy === m.id ? '…' : m.label}</Text></Pressable>)}
@@ -560,14 +564,14 @@ function SnapViewScreen({ navigation, route }: any) {
   const close = () => { if (closing.current) return; closing.current = true; if (moClose) Animated.timing(fade, { toValue: 0, duration: DUR.quick, useNativeDriver: true }).start(() => navigation.goBack()); else navigation.goBack(); };   // the view is over: it fades instead of cutting
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); close(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
   const full = url?.startsWith('/') ? base + url : url;
-  const audio = kind === 'audio'; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
+  const trueOn = useTrueLooks(); const audio = kind === 'audio'; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   if (audio && full) return <PlayOnce uri={full} sec={route?.params?.sec} onClose={() => navigation.goBack()} />;
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}><Pressable {...HOLDS} onAccessibilityEscape={close} style={{ flex: 1, backgroundColor: '#000' }} onPress={close} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Quick Look is no longer available')}</Text>
-        : <Ev motionKey="hush.zap_open" kind="pop" when={ready} trigger={ready} style={StyleSheet.absoluteFill}>{kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
-        : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}</Ev>}
-      {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
+        : <Ev motionKey="hush.zap_open" kind="pop" when={ready} trigger={ready} style={StyleSheet.absoluteFill}>{kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} lens={trueOn ? look?.lens : undefined} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
+        : <LookPic key={go} lens={look?.lens} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}</Ev>}
+      {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>{kind === 'video' && trueOn ? null : <LensOverlay lens={look.lens} />}<CanvasText stickers={look.layers} /></View> : null}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: vsp(30) }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Ev motionKey="hush.expiry" kind="pop" when={ready && left <= 5} trigger={left} style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */ }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(18) }} accessibilityLabel={`${left} seconds left`}>{left}</Text></Ev>
       {mark && ready && me ? <ViewerMark name={me} /> : null}

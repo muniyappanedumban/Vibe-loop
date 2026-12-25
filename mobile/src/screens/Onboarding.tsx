@@ -11,7 +11,6 @@ import { DUR } from '../theme/motionTokens';
 import { useStillFor } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
-import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, Animated, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -49,8 +48,8 @@ export function Splash() {
 }
 
 const SLIDES = [
-  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Posts, stories and videos with ${LENSES.length} tints, auto-edit and music — for your circle or the whole city.`,
-    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Tints, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
+  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: 'Posts, stories and videos with filters, auto-edit and music, for your circle or the whole city.',
+    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Filters, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and local groups — all under one @ID.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
   { key: 'india', tag: 'LOOPVIB', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',

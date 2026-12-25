@@ -21,6 +21,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { OpenInPlayer } from './OpenInPlayer';
 import { usePlaying } from '../lib/playingNow';
 import { LensOverlay } from './Lens';
+import { LookBox, useLook } from './TrueLook';
 import { SlowZoom } from './SlowZoom';
 import { lensFx } from '../lib/lensFx';
 import { SeekBar } from './SeekBar';
@@ -143,6 +144,7 @@ function Clip({ poster, keepPlace: _keep, spot, flick, uri, edit, lens, city, si
     try { sub = player.addListener('statusChange', jump); } catch {} jump(); return () => { try { sub?.remove(); } catch {} }; }, [resumeNow, resumeAt, player]);
   useEffect(() => { if (!libOn) return; const save = () => { try { const d = player.duration, at = player.currentTime; if (d >= 60 && at > 0) call('PUT', `/me/library/resume/${resumeId}`, { at, dur: d }).catch(() => {}); } catch { /* released */ } };
     const iv = setInterval(save, 15000); return () => { clearInterval(iv); save(); }; }, [resumeId, libOn, player]);
+  const soft = !!useLook(lens);   // a recoloured video is drawn in the page, not behind it (Android)
   const tracksOn = useConfig(c => (c.cfg.features as any).captionTracks === true); const myLang = useConfig(c => shownLang(c.cfg));
   const track = tracksOn && myLang !== 'en' ? (edit as any)?.captionTracks?.[myLang] : null;
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
@@ -185,10 +187,10 @@ function Clip({ poster, keepPlace: _keep, spot, flick, uri, edit, lens, city, si
   const cap = cap0 && track ? trackLine(track, cap0) : cap0;   // L1636: the viewer's language first, the original under it
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { wait.tell('frame'); if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
+      <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><LookBox lens={lens}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame || soft ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { wait.tell('frame'); if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></LookBox></SlowZoom></Animated.View>
       {poster && !wait.shown ? <ClipCover uri={poster} fit={shownFit} whole={fit === 'cover' && !flick && !frame} /> : null}
       {fitOn && !bleed && !flick?.clean ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={[s.fitBtn, sideTop != null && { left: 14 + 52, bottom: undefined, top: ctlTop, height: 36, justifyContent: 'center' }]}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
-      <LensOverlay lens={lens} city={city} />
+      <LensOverlay lens={lens} city={city} live={false} video />
       <VideoWait seen={wait.seen} onAgain={again} />
       {dubUrl && active ? <DubSound key={dubUrl} url={dubUrl} video={player} playing={playing} muted={wantsMute} /> : null}
       {!autoPlay && active ? <Pressable onPress={() => setTapped(true)} accessibilityRole="button" accessibilityLabel={$t('app.components.VideoClip.play', 'Play the video')} style={[StyleSheet.absoluteFill, s.tap]}><View style={s.tapI}><Icon name="play" size={28} color="#fff" /></View></Pressable> : null}

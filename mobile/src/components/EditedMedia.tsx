@@ -3,21 +3,22 @@
 import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import React, { useState } from 'react';
 import { clipSource } from '../lib/showUrl';
-import { View, Image, StyleSheet, ViewStyle } from 'react-native';
+import { View, StyleSheet, ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { LookBox, LookPic, useLook } from './TrueLook';
 import type { ApiEdit } from '../lib/media';
 import { lensFx, PORTRAIT_WINDOW } from '../lib/lensFx';
 import { SlowZoom } from './SlowZoom';
 
 
 /** Behind another screen the player is let go (released), not only paused: kept players filled the phone's memory (owner 20 Dec, realme). */
-function Vid(p: { uri: string; play?: boolean; sound?: boolean }) { return useScreenFocused() ? <VidOn {...p} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} />; }
-function VidOn({ uri, play, sound }: { uri: string; play?: boolean; sound?: boolean }) {
+function Vid(p: { uri: string; play?: boolean; sound?: boolean; soft?: boolean }) { return useScreenFocused() ? <VidOn {...p} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} />; }
+function VidOn({ uri, play, sound, soft }: { uri: string; play?: boolean; sound?: boolean; soft?: boolean }) {
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = !sound; if (play) p.play(); });      // silent unless asked (thumbnails, lists)
   useOneSound(player);   // one sound app-wide, stops behind other screens
   React.useEffect(() => { try { player.muted = !sound; } catch {} }, [player, sound]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="fill" nativeControls={false} />;
+  return <VideoView player={player} style={StyleSheet.absoluteFill} surfaceType={soft ? 'textureView' : 'surfaceView'} contentFit="fill" nativeControls={false} />;
 }
 
 /** `width` fixes the frame width; height follows the edited aspect (or `height` when given, e.g. fixed feed tiles). */
@@ -35,21 +36,21 @@ export function EditedMedia({ uri, kind = 'image', edit, width, height, srcAr: s
   const left = -c.x * RW + (W - RW * c.w) / 2, top = -c.y * RH + (H - RH * c.h) / 2;  // centred cover; exact fit → 0
   const rot = edit?.rotate ?? 0; const sideways = rot % 180 !== 0;
   const iw = sideways ? RH : RW, ih = sideways ? RW : RH;
-  const light = edit?.light ?? 0; const fx = lensFx(edit?.filter);
+  const light = edit?.light ?? 0; const fx = lensFx(edit?.filter); const soft = !!useLook(edit?.filter);   // soft: a video that is recoloured is drawn in the page, not behind it
   return (
     <View onLayout={width ? undefined : e => { const w = e.nativeEvent.layout.width; if (Math.abs(w - (box?.w ?? 0)) > 0.5) setBox({ w, h: 0 }); }}
       style={[{ width: width ?? '100%', height: H || undefined, aspectRatio: H ? undefined : shownA, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }, style]}>
       {W ? (<SlowZoom on={!!fx.zoom}>
         <View style={{ position: 'absolute', left, top, width: RW, height: RH, transform: edit?.flip ? [{ scaleX: -1 }] : [] }}>
           <View style={{ position: 'absolute', left: (RW - iw) / 2, top: (RH - ih) / 2, width: iw, height: ih, transform: rot ? [{ rotate: `${rot}deg` }] : [] }}>
-            {kind === 'video' ? <Vid uri={uri} play={play} sound={sound} /> : <>
-              <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" blurRadius={fx.blur} accessibilityIgnoresInvertColors />
+            {kind === 'video' ? <LookBox lens={edit?.filter}><Vid uri={uri} play={play} sound={sound} soft={soft} /></LookBox> : <>
+              <LookPic lens={edit?.filter} source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="stretch" blurRadius={fx.blur} accessibilityIgnoresInvertColors />
               {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: iw * PORTRAIT_WINDOW.left, top: ih * PORTRAIT_WINDOW.top, width: iw * PORTRAIT_WINDOW.width, height: ih * PORTRAIT_WINDOW.height, borderRadius: iw, overflow: 'hidden' }}>
-                <Image source={{ uri }} style={{ position: 'absolute', left: -iw * PORTRAIT_WINDOW.left, top: -ih * PORTRAIT_WINDOW.top, width: iw, height: ih }} resizeMode="stretch" accessibilityIgnoresInvertColors />
+                <LookPic lens={edit?.filter} source={{ uri }} style={{ position: 'absolute', left: -iw * PORTRAIT_WINDOW.left, top: -ih * PORTRAIT_WINDOW.top, width: iw, height: ih }} resizeMode="stretch" accessibilityIgnoresInvertColors />
               </View> : null}</>}
           </View>
         </View></SlowZoom>) : null}
-      {edit?.filter ? <LensOverlay lens={edit.filter} /> : null}
+      {edit?.filter ? <LensOverlay lens={edit.filter} live={false} video={kind === 'video'} /> : null}
       {light ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: light > 0 ? `rgba(255,255,255,${light * 0.8})` : `rgba(0,0,0,${-light * 0.9})` }]} /> : null}
       {children}
     </View>

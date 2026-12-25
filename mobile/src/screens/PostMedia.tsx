@@ -63,6 +63,7 @@ import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from '../lib/mediaUri';
 import { posterOf } from '../lib/uploads';
 import type { DualLayout } from '../lib/dual';
+import { TwoWay } from '../components/TwoWay';
 import { PostCard } from './Social';
 import { MomentCard, useMoments } from '../components/MomentCard';
 import { momentTrim } from '../lib/moment';
@@ -118,8 +119,8 @@ function BeforeAfter({ items, h, pic, width, onLayoutW }: { items: any[]; h: num
   </View>;
 }
 
-export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels }: { /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
-  const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
+export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels, look }: { /** how the small one looks (features.twoWayPhoto) */ look?: any; /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
+  const twoWay = useFeature('twoWayPhoto'); const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
   if (layout === 'slider') return <BeforeAfter items={items} h={h} pic={pic} width={width} onLayoutW={setW} />;
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
@@ -127,6 +128,7 @@ export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photo
     return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
       {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: vsp(8), paddingVertical: vsp(3), borderRadius: 8, fontWeight: '800', fontSize: vfs(13) }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
   }
+  if (twoWay) return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}><TwoWay look={look} w={width} h={h} pic={pic} uris={items.map(i => mediaUri(i.url) ?? null)} plain={!photos?.some(Boolean)} alts={items.map(i => i.alt)} onSwap={onIndex} /></View>;
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
       {pic(big, width, h)}

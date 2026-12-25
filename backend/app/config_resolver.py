@@ -218,6 +218,8 @@ from .next_phase import NEW_KEYS as _NP_KEYS   # next phase (owner 21 Dec): 45 n
 for _k in _NP_KEYS: BASE["features"].setdefault(_k, False)
 from .ideas26 import NEW_KEYS as _I26   # the 21 features of 26 Dec (vibeloop4), all OFF
 for _k in _I26: BASE["features"].setdefault(_k, False)
+from .social_engines import NEW_KEYS as _SE   # the social engines, lenses and filters of 26 Dec (vibeloop10), all OFF
+for _k in _SE: BASE["features"].setdefault(_k, False)
 BASE["features"].setdefault("postLinks", False)     # owner 21 Dec (next phase): a website on a photo/video/post, shown as a link bar (vibeloop3)
 BASE["features"].setdefault("inAppBrowser", False)  # owner 21 Dec (next phase): links open in a sheet inside the app (posts and Hush), after the link check (vibeloop3)
 BASE["features"]["placeBlinks"] = False  # L1327 (vibeloop4): "Blinks from <place>": live Blinks for everyone with that place name; never under-18s, never coordinates

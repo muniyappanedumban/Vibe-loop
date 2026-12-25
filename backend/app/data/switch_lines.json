@@ -6100,5 +6100,14 @@
   "postBackground": {
     "name": "Post while using the app",
     "line": "A post or story with one photo or video is sent while the person goes on using the app. Home shows how far it is."
-  }
+  },
+  "trueFilters": {"name": "New filters", "line": "One new filter list for posts, stories, Studio and both cameras. The old filters leave the pickers, and old posts keep a matching look."},
+  "artFilters": {"name": "30 photo filters", "line": "Thirty filters that remake a photo on the phone, like mango light, paper fold and pencil, each with its own control."},
+  "faceLens30": {"name": "30 face lenses", "line": "Thirty moving lenses that follow your face, live or on a photo you have. They take the place of the 12 drawn tints."},
+  "twoWayPhoto": {"name": "Two-way photo", "line": "Front and back photo as one: drag the small one, tap it to swap, and it swaps by itself. The author picks its shape."},
+  "cutoutBorder": {"name": "Cut-out sticker border", "line": "Stickers from a photo get a white border, and people choose how closely the photo is cut."},
+  "photoBooth": {"name": "Photo booth", "line": "Counts down, takes two to four photos and makes a strip with your words on it."},
+  "autoCollage": {"name": "Collage", "line": "Two to eight photos laid out by themselves. Each tap gives another layout."},
+  "mirrorLens": {"name": "Mirror lens", "line": "Folds a photo into a turning pattern that people move with a finger."},
+  "bounceClip": {"name": "Bounce clip", "line": "Short clips that play forward and back, with a trail behind what moves."}
 }
