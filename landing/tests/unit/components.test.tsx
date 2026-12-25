@@ -33,7 +33,7 @@ describe('site', () => {
       expect(hrefs.filter(h => /admin/i.test(h))).toEqual([]);
       unmount();
     }
-  });
+  }, 30000);   // every page, one after another
 
   it('mobile menu opens, traps focus, and closes with Escape returning focus', async () => {
     const user = userEvent.setup();

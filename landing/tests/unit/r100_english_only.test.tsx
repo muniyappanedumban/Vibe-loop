@@ -32,5 +32,5 @@ describe('R100 English only', () => {
       expect(NON_LATIN.test(container.textContent || ''), r.path).toBe(false);
       unmount();
     }
-  });
+  }, 30000);   // every page, one after another
 });
