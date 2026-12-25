@@ -67,7 +67,7 @@ def test_limits_reach_the_model_and_the_plan_or_feature_picks_it(monkeypatch):
     class Resp:
         status_code = 200
         def json(self): return {"message": {"content": "Please look in the app."}}
-    monkeypatch.setattr(httpx, "post", lambda url, json, **k: sent.append(json) or Resp())
+    monkeypatch.setattr(httpx, "post", lambda url, json, **k: sent.append(json) or Resp()); monkeypatch.setattr(R, "installed", lambda cfg: None)      # not the server list here
     c = {"contextTokens": 2048, "temperature": 0.2, "keepAliveMin": 3, "modelByPlan": {"pro": "llama3.2:3b"}, "modelByFeature": {"translate": "gemma2:2b"}}
     R.server_reply(me(tier="pro", **c), [{"from": "user", "text": "Where is my order?"}]); R.server_reply(me(feat="translate", tier="pro", **c), [{"from": "system", "text": "x"}, *MSG]); R.server_reply(me(**c), [{"from": "user", "text": "Where is my order?"}])
     assert [x["model"] for x in sent] == ["llama3.2:3b", "gemma2:2b", "qwen2.5:7b"] and sent[0]["keep_alive"] == "3m" and sent[0]["options"] == {"num_predict": 400, "num_ctx": 2048, "temperature": 0.2}

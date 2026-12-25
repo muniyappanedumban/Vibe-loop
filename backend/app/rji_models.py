@@ -129,8 +129,39 @@ def reply_faults(answer: str, plan: dict) -> list[str]:
     if plan["lang"] == "hi-Latn" and sum(w.lower() in HINGLISH for w in words) < 2: out.append("lang")
     return out
 
+NOT_CHAT = ("embed", "moondream", "llava", "vision", "clip", "bakllava", "minicpm-v")      # picture and search-index models cannot hold a talk
+_TAGS: dict = {}      # serverUrl -> (until, [installed names]); asked at most once a minute
+
+def installed(cfg: dict) -> list[str] | None:
+    """The model names the server has (full names, with the tag). None when it can't be asked."""
+    import time
+    url = cfg["serverUrl"]; hit = _TAGS.get(url)
+    if hit and hit[0] > time.monotonic(): return hit[1]
+    try:
+        import httpx
+        from .paid_ai import url_allowed
+        if not url_allowed(url): return None
+        r = httpx.get(url.rstrip("/") + "/api/tags", timeout=3.0, trust_env=False)
+        names = [m.get("name") for m in (r.json().get("models") or []) if m.get("name")] if r.status_code == 200 else None
+    except Exception: names = None
+    _TAGS[url] = (time.monotonic() + (60 if names is not None else 10), names); return names
+
+def same(a: str, b: str) -> bool: return (a if ":" in a else a + ":latest") == (b if ":" in b else b + ":latest")
+
+def usable(cfg: dict, model: str) -> str:
+    """The model asked for when the server has it; else an installed chat model the admin has not disabled (live 26 Dec: the setting named a model
+    the server didn't have, so every question got a 404 and RAJI answered nothing). The admin is warned once per name."""
+    have = installed(cfg)
+    if not have or any(same(h, model) for h in have): return model
+    off = cfg.get("disabledModels") or []
+    alt = next((h for h in have if not any(w in h.lower() for w in NOT_CHAT) and not any(same(h, o) for o in off)), None)
+    if alt and _WARNED.get(model) != alt: _WARNED[model] = alt; log.error("ALARM RAJI model %s is not installed on the model server: using %s instead. Install it or choose an installed model in admin.", model, alt)
+    return alt or model
+_WARNED: dict = {}
+
 def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
     from .rji_gateway import run
+    model = usable(cfg, model)
     if MODELS.get(model, {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
     return run(cfg, model, system, messages, lambda: _call(cfg, model, system, messages))
 
@@ -308,7 +339,9 @@ def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0, trust_env=False)
         if r.status_code == 200:
             out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
-            out["hasModel"] = any((m or "").split(":")[0] == cfg["serverModel"].split(":")[0] for m in out["models"])
+            out["hasModel"] = any(same(m or "", cfg["serverModel"]) for m in out["models"])      # the full name: qwen2.5:3b is not qwen2.5:1.5b-instruct
+            _TAGS.pop(cfg["serverUrl"], None); out["using"] = usable(cfg, cfg["serverModel"])
+            if not out["hasModel"]: out["warning"] = f'{cfg["serverModel"]} is not installed on the model server. RAJI uses {out["using"]} until you install it or choose another.' if out["using"] != cfg["serverModel"] else f'{cfg["serverModel"]} is not installed and no other chat model is: RAJI answers by rules only.'
     except Exception as e: out["error"] = type(e).__name__
     try:
         from . import claude_ai
