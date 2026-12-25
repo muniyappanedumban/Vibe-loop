@@ -50,7 +50,7 @@ class CutIn(BaseModel): kind: Literal["power", "water", "network"]; area: str = 
 @router.put("/town/cuts")
 def cut(b: CutIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     t = _cuts(db, u); area = N.place(b.area)
-    if re.search(r"\d+\s*/\s*\d+|\b(no|door|flat|plot)\.?\s*\d+", area, re.I): raise HTTPException(422, "Write the street or the area only, without a house number")
+    if re.search(r"\d ?/ ?\d|\b(?:no|door|flat|plot)\.? ?\d", " ".join(area.split()), re.I): raise HTTPException(422, "Write the street or the area only, without a house number")
     N.once_more(db, "areacutday", u.id, 30, "That is enough for today")
     kv_put(db, C, f"{u.id}:{b.kind}", {"where": f"{t}|{N.norm(area)}|{b.kind}", "area": area, "at": M.now_ms(), "back": False}); db.commit(); return cuts(u, db)
 
