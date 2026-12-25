@@ -52,9 +52,9 @@ export const iconOf = (k?: string | null): IconName => ICONS[k ?? ''] ?? 'shop';
 
 /** A product's picture; without one, a quiet tile with the kind's mark. */
 export function Pic({ uri, kind, size, ratio = 1, name }: { uri: string | null; kind?: string | null; size?: number; ratio?: number; name?: string }) {
-  const soft = useSoft();
+  const soft = useSoft(); const [bad, setBad] = useState<string | null>(null); if (bad && bad === uri) uri = null;   // a picture that fails to load shows the kind's mark
   const box = { width: size ?? ('100%' as const), aspectRatio: ratio, borderRadius: size && size < 80 ? 12 : 18, backgroundColor: soft, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
-  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
+  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} onError={() => setBad(uri)} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
 }
 
 export function Price({ price, was, big }: { price: number | null; was: number | null; big?: boolean }) {

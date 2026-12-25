@@ -7,7 +7,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { CCard, CRow, CToggle, CChip, CInput, ct } from './ui';
 import { call, online } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { flash } from '../lib/flash';
+import { t as $t } from '../lib/config';
 
+const oops = (e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err');   // a change that did not save is said, not dropped
 const mb = (b: number) => b >= 1 << 30 ? `${(b / (1 << 30)).toFixed(1)} GB` : `${Math.max(1, Math.round(b / (1 << 20)))} MB`;
 function useGet<X>(path: string, enabled: boolean): [X | null, () => void] {
   const [d, setD] = useState<X | null>(null);
@@ -19,7 +22,7 @@ export function StorageToolsCard() {
   const sumOn = useCatalogOn(itemId(23, 4, 1), 'hush'), bigOn = useCatalogOn(itemId(23, 5, 1), 'hush'), dupOn = useCatalogOn(itemId(23, 6, 1), 'hush'), warnOn = useCatalogOn(itemId(23, 10, 2), 'hush');
   const [s, reload] = useGet<any>('/me/storage/status', sumOn); const [big] = useGet<any>('/me/storage/large?minMb=10', bigOn); const [dup] = useGet<any>('/me/storage/duplicates', dupOn);
   if (!sumOn && !bigOn && !dupOn) return null;
-  const setWarn = (gb: number | null) => call('PUT', '/me/storage/prefs', { warnBytes: gb ? gb * 1073741824 : null }).then(reload).catch(() => {});
+  const setWarn = (gb: number | null) => call('PUT', '/me/storage/prefs', { warnBytes: gb ? gb * 1073741824 : null }).then(reload).catch(oops);
   return (
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3}>Storage tools</Text>
@@ -39,7 +42,7 @@ export function NotifRulesCard() {
   const digestOn = useCatalogOn(itemId(24, 10, 1), 'glow'), prioOn = useCatalogOn(itemId(24, 3, 1), 'hush');
   const [r, reload] = useGet<any>('/me/notif-rules', digestOn || prioOn);
   if (!r) return null;
-  const put = (b: any) => call('PUT', '/me/notif-rules', b).then(reload).catch(() => {});
+  const put = (b: any) => call('PUT', '/me/notif-rules', b).then(reload).catch(oops);
   return (
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3}>Smart notifications</Text>
@@ -63,7 +66,7 @@ export function PrivacyExceptionsCard() {
     <CCard style={{ marginTop: 12, marginBottom: 12 }}>
       <Text style={ct.h3}>Exceptions</Text>
       <Text style={[ct.small, { marginTop: 4 }]}>{any ? 'Change them from a chat\'s settings (⋯).' : 'None yet — set them from a chat\'s settings (⋯).'}</Text>
-      {rows.filter(([k]) => r[k]?.length).map(([k, l]) => <CRow key={k} icon="eye" title={l} sub={`${r[k].length} ${k.endsWith('Chats') ? 'chats' : 'people'}`} right={<CChip label="Clear" onPress={() => call('PUT', '/me/privacy/exceptions', { [k]: [] }).then(reload).catch(() => {})} />} />)}
+      {rows.filter(([k]) => r[k]?.length).map(([k, l]) => <CRow key={k} icon="eye" title={l} sub={`${r[k].length} ${k.endsWith('Chats') ? 'chats' : 'people'}`} right={<CChip label="Clear" onPress={() => call('PUT', '/me/privacy/exceptions', { [k]: [] }).then(reload).catch(oops)} />} />)}
     </CCard>
   );
 }

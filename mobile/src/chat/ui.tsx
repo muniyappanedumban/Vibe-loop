@@ -149,6 +149,11 @@ export function CCard({ children, style, onPress, onLongPress, hint, holds, dim 
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const sky = useSkyline('hush');
+  // as Glow's Btn (owner 22 Dec, one tap = one action): while the press is still working (a promise) or within 250 ms, more taps do nothing
+  const busy = React.useRef(0); const given = onPress;
+  onPress = given ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; let r: any; try { r = (given as any)(); } catch (e) { busy.current = 0; throw e; }
+    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, () => { busy.current = 0; }); } } : undefined;
+  const slop = small ? { top: 2, bottom: 2 } : undefined;   // a small button is 40 tall: 2 more above and below makes the 44 pt touch target
   // R190 full rebuild (Hush): pills, one line. aqua = the brand gradient; ink = quiet accent fill; ghost = outline; coral = danger.
   if (sky) {
     const off = !!disabled && kind === 'aqua';   // as Glow's Btn: a switched-off main button is a quiet flat pill with readable words
@@ -156,7 +161,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
     const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' || off ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
     const content = <View style={{ height: sh, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1 }}>{title}</Text></View>;
     return (
-      <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
+      <PressScale onPress={onPress} hitSlop={slop} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
         {kind === 'aqua' && !off ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
       </PressScale>
     );
@@ -164,7 +169,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
   const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
-    <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: ctl()?.r ?? 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
+    <PressScale onPress={onPress} hitSlop={slop} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: ctl()?.r ?? 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
     </PressScale>
   );

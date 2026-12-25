@@ -6,6 +6,7 @@ import { DrawPad, type DrawStroke } from '../components/DrawPad';
 import { toMarkup } from './MarkupSheet';
 import { MoModal } from '../lib/motion';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { t as $t, useFeature } from '../lib/config';
 import { CBtn, CCard, CInput, ct } from './ui';
 import { CC } from './theme';
@@ -19,7 +20,7 @@ export function SeasonCard() {
   useEffect(() => { if (on) call<Season>('GET', '/me/season').then(setS).catch(() => setS(null)); }, [on]);
   if (!on || !s || (!s.festivals?.length && !s.exam)) return null;
   const now = s.festivals?.find(f => f.today); const next = (s.festivals ?? []).filter(f => !f.today).slice(0, 2);
-  const hide = (k: 'noFestivals' | 'noExam') => call<Season>('PUT', '/me/season', { [k]: true }).then(() => call<Season>('GET', '/me/season')).then(setS).catch(() => {});
+  const hide = (k: 'noFestivals' | 'noExam') => call<Season>('PUT', '/me/season', { [k]: true }).then(() => call<Season>('GET', '/me/season')).then(setS).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err'));
   return <CCard style={{ marginBottom: 12, gap: 6 }}>
     {now ? <Text style={ct.h3}>{$t('app.chat.NextParts.happy', 'Happy {name}!').replace('{name}', now.name)}</Text> : null}
     {next.length ? <Text style={ct.small}>{$t('app.chat.NextParts.coming', 'Coming up')}: {next.map(f => `${f.name} · ${day(f.date)}`).join('  ·  ')}</Text> : null}

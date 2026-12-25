@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { call } from '../lib/api';
+import { flash } from '../lib/flash';
 import { t as $t, useSwitch } from '../lib/config';
 import { vfs, vsp } from '../theme/tokens';
 import { CC } from './theme';
@@ -14,7 +15,7 @@ const K = 'app.chat.ChannelThread.';
 export function ThreadsToggle({ cid, mine }: { cid: string; mine: boolean }) {
   const on = useSwitch('channelThreads'); const [v, setV] = useState<boolean | null>(null);
   if (!on || !mine) return null;
-  return <CToggleRow label={$t(K + 'allow', 'Readers can comment')} value={!!v} onChange={x => call<{ on: boolean }>('PUT', `/channels/${cid}/threads`, { on: x }).then(r => setV(r.on)).catch(() => {})} />;
+  return <CToggleRow label={$t(K + 'allow', 'Readers can comment')} value={!!v} onChange={x => call<{ on: boolean }>('PUT', `/channels/${cid}/threads`, { on: x }).then(r => setV(r.on)).catch((e: any) => flash(e?.message || $t("app.ux6.not_saved", "Not saved. Try again."), 'err'))} />;
 }
 
 export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; owner: boolean }) {
@@ -33,7 +34,7 @@ export function ChannelThread({ cid, pid, owner }: { cid: string; pid: string; o
         <View style={{ flexDirection: 'row', gap: vsp(12) }}>
           <Text style={ct.tiny}>{when(c.at)}</Text>
           <Pressable accessibilityRole="button" onPress={() => setReply(c)}><Text style={[ct.tiny, { color: CC.teal }]}>{$t(K + 'reply', 'Reply')}</Text></Pressable>
-          {c.mine || owner ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `${base}/${c.id}`).then(load).catch(() => {})}><Text style={[ct.tiny, { color: CC.coral }]}>{$t(K + 'remove', 'Remove')}</Text></Pressable> : null}
+          {c.mine || owner ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `${base}/${c.id}`).then(load).catch((e: any) => flash(e?.message || $t("app.ux6.not_removed", "Not removed. Try again."), 'err'))}><Text style={[ct.tiny, { color: CC.coral }]}>{$t(K + 'remove', 'Remove')}</Text></Pressable> : null}
         </View></View>)}
       {reply ? <Text style={ct.tiny}>{$t(K + 'replying', 'Replying to {name}').replace('{name}', reply.by?.name ?? '')} · <Text onPress={() => setReply(null)} style={{ color: CC.coral }}>{$t(K + 'cancel', 'Cancel')}</Text></Text> : null}
       <CInput value={text} onChangeText={setText} onSubmitEditing={send} returnKeyType="send" maxLength={500} placeholder={$t(K + 'write', 'Add a comment')} accessibilityLabel={$t(K + 'write', 'Add a comment')} />

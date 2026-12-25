@@ -67,8 +67,8 @@ export function guidesFirst(e: any, nav: any, side: 'store' | 'driver', store?: 
 export const Wait = ({ v, err, load }: { v: unknown; err: string | null; load: () => void }) => (v && !err ? null : <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />);
 export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>; }
 
-export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: number; label?: string }) => uri ? <Image source={{ uri: showUrl(uri) ?? uri }} style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible={!!label} accessibilityLabel={label} />
-  : <View style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="image" size={size / 2.6} color={C.inkSoft} /></View>;
+export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: number; label?: string }) => { const [bad, setBad] = useState<string | null>(null); return uri && uri !== bad ? <Image source={{ uri: showUrl(uri) ?? uri }} style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible={!!label} accessibilityLabel={label} onError={() => setBad(uri)} />
+  : <View style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="image" size={size / 2.6} color={C.inkSoft} /></View>; };   // a picture that fails to load shows the quiet tile
 
 /** Photos from the phone, sent up one after the other. `told`: how many are there already. */
 export async function photosUp(from: 'gallery' | 'camera', max: number, told?: (done: number, of: number) => void): Promise<string[]> {

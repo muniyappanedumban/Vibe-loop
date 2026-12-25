@@ -19619,5 +19619,7 @@
   "app.ux6.chat_failed": "Couldn't open the chat. Try again.",
   "app.ux6.load_failed": "Couldn't load this. Try again.",
   "app.ux6.chain_empty": "This chain has no thoughts to show.",
-  "app.ux6.not_saved": "Not saved. Try again."
+  "app.ux6.not_saved": "Not saved. Try again.",
+  "app.ux6.not_removed": "Not removed. Try again.",
+  "app.ux6.not_sent": "Not sent. Try again."
 }
