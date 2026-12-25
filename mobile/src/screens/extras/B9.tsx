@@ -16,6 +16,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Ba
 import { call, useSession } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { useConfig } from '../../lib/config';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -102,7 +103,7 @@ function TimeZoneBoardScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title={$t("app.screens.extras.B9.right_now", "Right now")}>{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
         <Ev key={p.user?.id} motionKey="hush.r72_hush_extras_zone_clock_hands" kind="pop"><Row icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} /></Ev>)}</Card>}
-        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{d.missing} {$t("app.screens.extras.B9.member", "member")}{d.missing > 1 ? 's' : ''} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
+        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{count(d.missing, $t("app.screens.extras.B9.member_one", "member"), $t("app.screens.extras.B9.member_other", "members"))} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
       <CollapsibleSection screen="TimeZoneBoard" id="good-overlap-your-time" index={1} title={$t("app.screens.extras.B9.good_overlap_your_time", "Good overlap (your time)")}>{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}>

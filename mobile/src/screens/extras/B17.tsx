@@ -20,6 +20,8 @@ import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { askAgainIn, callLine, helpLine, helpLost, isOld, stillOut, words } from '../../lib/helpCall';
+import { dateTime, date, num } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -34,7 +36,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B17.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // "2026-11-20 18:30" (or "2026-11-20") → epoch ms; NaN when malformed
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
@@ -170,12 +172,12 @@ function GroupAnniversaryScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         {d.isToday ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><Icon name="gift" size={56} color={C.violet} /><Ev motionKey="hush.r72_squad_moods_hoods_anniversary_candle" kind="wobble"><Candle /></Ev></View> : <Icon name="calendar" size={56} color={C.violet} />}
-        <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
-        <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+        <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${count(d.years, $t("app.screens.extras.B17.year_one", "year"), $t("app.screens.extras.B17.year_other", "years"))} together` : `${count(d.days, $t("app.screens.extras.B17.day_one", "day"), $t("app.screens.extras.B17.day_other", "days"))} together`}</Text>
+        <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {date(new Date(d.createdAt), { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
       </Card>
       <Section title={$t("app.screens.extras.B17.by_the_numbers", "By the numbers")}><Card>
-        <Row icon="chat" title={`${d.stats.messages.toLocaleString('en-IN')} messages`} sub={`${d.stats.messagesLastYear.toLocaleString('en-IN')} in the last 12 months`} />
+        <Row icon="chat" title={`${num(d.stats.messages)} messages`} sub={`${num(d.stats.messagesLastYear)} in the last 12 months`} />
         <Row icon="users" title={`${d.stats.members} members`} />
         {d.stats.topSenders.length ? <View style={{ marginTop: 8 }}>
           <Text style={T.tiny}>{$t("app.screens.extras.B17.most_talkative", "MOST TALKATIVE")}</Text>

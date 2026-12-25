@@ -20,6 +20,8 @@ import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
 import { mediaUri } from '../../lib/mediaUri';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -36,7 +38,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text, action, onAction }: { text: string; action?: string; onAction?: () => void }) => <EmptyNote text={text} action={action} onAction={onAction} />;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{children}</View>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 function useAct() {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -63,7 +65,7 @@ export function PhotoPrompt() {
         <Mo motionKey="glow.r72_glow_extras_prompt_card_drop"><Text style={[T.h2, { marginTop: 6 }]}>{d.theme?.title ?? 'No theme yet'}</Text></Mo>
         <Text style={T.small}>{d.theme ? d.theme.hint || 'Shoot it your way.' : 'The LoopVib team hasn’t set this week’s theme — check back soon.'}</Text></Card>
       {d.theme ? <Card style={{ marginTop: S.md }}>
-        {d.myEntry ? <Row icon="image" title={$t("app.screens.extras.B4.your_entry_is_in", "Your entry is in")} sub={`${d.myEntry.votes} vote${d.myEntry.votes === 1 ? '' : 's'}${d.myEntry.caption ? ' · ' + d.myEntry.caption : ''}`} right={<Btn small kind="ghost" title={$t("app.screens.extras.B4.withdraw", "Withdraw")} onPress={() => withdraw(d.myEntry!)} />} /> : null}
+        {d.myEntry ? <Row icon="image" title={$t("app.screens.extras.B4.your_entry_is_in", "Your entry is in")} sub={`${count(d.myEntry.votes, $t("app.screens.extras.B4.vote_one", "vote"), $t("app.screens.extras.B4.vote_other", "votes"))}${d.myEntry.caption ? ' · ' + d.myEntry.caption : ''}`} right={<Btn small kind="ghost" title={$t("app.screens.extras.B4.withdraw", "Withdraw")} onPress={() => withdraw(d.myEntry!)} />} /> : null}
         <Field label={$t("app.screens.extras.B4.caption_optional", "Caption (optional)")} value={caption} onChangeText={setCaption} maxLength={140} placeholder={$t("app.screens.extras.B4.where_when_why", "Where, when, why")} />
         <Btn title={busy ? 'Uploading…' : d.myEntry ? 'Replace my photo' : 'Pick a photo & enter'} icon="camera" disabled={busy} onPress={enter} />
       </Card> : null}

@@ -22,6 +22,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { Mo } from '../../lib/motionKit';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -45,7 +47,7 @@ const Pill = ({ label, onPress, active, a11y }: { label: string; onPress: () => 
   <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={6}>
     <Tag label={label} color={active ? C.violet : C.inkSoft} bg={active ? C.violetSoft : C.track} /></Pressable>;
 const Chips = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{children}</View>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 // ---------------- Curious Corner (Q&A) ----------------
 type Ans = { id: string; text: string; at: number; user: U; mine: boolean; upvotes: number; upvoted: boolean; best: boolean };
@@ -78,13 +80,13 @@ export function CuriousCorner({ navigation }: any) {
       {d?.tags.length ? <Chips>{d.tags.map(t => <Pill key={t} label={`#${t}`} active={tag === t} a11y={`Filter by ${t}`} onPress={() => setTag(tag === t ? null : t)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.questions.map(x => <Row key={x.id} icon={x.solved ? 'check' : 'bulb'} title={x.title}
-          sub={`${x.user?.name ?? 'Someone'} · ${x.answers} answer${x.answers === 1 ? '' : 's'} · ${x.tags.map(t => '#' + t).join(' ')} · ${ago(x.at)}`}
+          sub={`${x.user?.name ?? 'Someone'} · ${count(x.answers, $t("app.screens.extras.B13.answer_one", "answer"), $t("app.screens.extras.B13.answer_other", "answers"))} · ${x.tags.map(t => '#' + t).join(' ')} · ${ago(x.at)}`}
           right={x.solved ? <Tag label={$t("app.screens.extras.B13.solved", "SOLVED")} color={C.money} bg={C.moneySoft} /> : undefined} onPress={() => navigation.navigate('CuriousQuestion', { id: x.id })} />)}
         {!d.questions.length ? <Empty text={q || tag || filter !== 'all' ? 'Nothing matches — try another filter.' : 'No questions yet — ask the first one.'} /> : null}
       </Card>}
     </Section>
     <Section title={`Top helpers${lb ? ` · ${lb.perBest} pts per best answer` : ''}`}><Card>
-      {(lb?.leaders ?? []).map((l, i) => <Row key={l.user?.id ?? i} icon="trophy" title={`#${i + 1} ${l.user?.name ?? 'Someone'}`} sub={`${l.best} best answer${l.best === 1 ? '' : 's'}`} right={<Tag label={`${l.points} pts`} />} />)}
+      {(lb?.leaders ?? []).map((l, i) => <Row key={l.user?.id ?? i} icon="trophy" title={`#${i + 1} ${l.user?.name ?? 'Someone'}`} sub={count(l.best, $t("app.screens.extras.B13.best_answer_one", "best answer"), $t("app.screens.extras.B13.best_answer_other", "best answers"))} right={<Tag label={`${l.points} pts`} />} />)}
       {lb && !lb.leaders.length ? <Empty text="No best answers picked yet." /> : null}
       {!lb ? <Wait err={lbErr} retry={reloadLb} /> : null}
     </Card></Section>
@@ -96,7 +98,7 @@ export function CuriousQuestion({ route, navigation }: any) {
   const [txt, setTxt] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B13.question", "Question")} /><Card><Empty text="Open a question from Curious Corner." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B13.question", "Question")} sub={d ? `${d.answers} answer${d.answers === 1 ? '' : 's'}${d.solved ? ' · solved' : ''}` : ''} />
+    <Header title={$t("app.screens.extras.B13.question", "Question")} sub={d ? `${count(d.answers, $t("app.screens.extras.B13.answer_one", "answer"), $t("app.screens.extras.B13.answer_other", "answers"))}${d.solved ? ' · solved' : ''}` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.h2}>{d.title}</Text>

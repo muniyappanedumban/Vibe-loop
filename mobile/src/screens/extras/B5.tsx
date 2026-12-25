@@ -20,6 +20,8 @@ import { useNewest } from '../../lib/newest';
 import { uploadMedia } from '../../lib/uploads';
 import { ago, DAY, HOUR } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
+import { dateTime } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -35,7 +37,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B5.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ t }: { t: string }) => <Text style={T.small}>{t}</Text>;
-const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => dateTime(new Date(t), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const chips = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, marginVertical: 8 };
 function useAct(show: (m: string, k?: 'ok' | 'err') => void, after: () => void) {
   const [busy, setBusy] = useState(false);
@@ -98,7 +100,7 @@ export function OfficeHours({ navigation }: any) {
     <SessionsLink module="learnLive" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="OfficeHours" id="creators-with-open-slots" index={0} title={$t("app.screens.extras.B5.creators_with_open_slots", "Creators with open slots")}><Card>
-        {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={`${h.open} open slot${h.open === 1 ? '' : 's'}`} onPress={() => h.user && loadHost(h.user.id)} />)}
+        {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={count(h.open, $t("app.screens.extras.B5.open_slot_one", "open slot"), $t("app.screens.extras.B5.open_slot_other", "open slots"))} onPress={() => h.user && loadHost(h.user.id)} />)}
         {!d.hosts.length ? <Empty t="No one you follow has open slots right now." /> : null}
       </Card></CollapsibleSection>
       {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} own title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
@@ -174,7 +176,7 @@ export function MoodboardPins() {
       <Btn title={$t("app.screens.extras.B5.create", "Create")} icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards" index={0} title={`Your moodboards · ${d.length}`}><Card>
-      {d.map(m => <Row key={m.id} icon={m.public ? 'globe' : 'lock'} title={m.name} sub={`${m.count} pin${m.count === 1 ? '' : 's'} · ${m.public ? 'Public' : 'Private'}`} onPress={() => setOpenId(openId === m.id ? null : m.id)} />)}
+      {d.map(m => <Row key={m.id} icon={m.public ? 'globe' : 'lock'} title={m.name} sub={`${count(m.count, $t("app.screens.extras.B5.pin_one", "pin"), $t("app.screens.extras.B5.pin_other", "pins"))} · ${m.public ? 'Public' : 'Private'}`} onPress={() => setOpenId(openId === m.id ? null : m.id)} />)}
       {!d.length ? <Empty t="No moodboards yet." /> : null}
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
@@ -211,7 +213,7 @@ export function TimeLockPolls() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="TimeLockPolls" id="polls-from-you-people-you-follow" index={0} title={$t("app.screens.extras.B5.polls_from_you_people_you_follow", "Polls from you + people you follow")}>
       {d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
-        <Ev motionKey="hush.r72_hush_messages_unlock_time_reached" kind="pop" when={p.revealed} trigger={p.revealed}><Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text></Ev>
+        <Ev motionKey="hush.r72_hush_messages_unlock_time_reached" kind="pop" when={p.revealed} trigger={p.revealed}><Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {count(p.votes, $t("app.screens.extras.B5.vote_one", "vote"), $t("app.screens.extras.B5.vote_other", "votes"))}</Text></Ev>
         <Text style={[T.h2, { marginVertical: 6 }]}>{p.question}</Text>
         {p.options.map((o, i) => <View key={i} style={{ marginBottom: 8 }}>
           {p.revealed && p.results ? <><Text style={T.body}>{o}{p.myVote === i ? ' · your vote' : ''} — {p.results[i]}</Text><Bar pct={p.votes ? (p.results[i] / p.votes) * 100 : 0} /></>

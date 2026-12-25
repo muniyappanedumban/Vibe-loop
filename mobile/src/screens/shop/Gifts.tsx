@@ -8,7 +8,7 @@ import { PaySheet } from '../../components/PaySheet';
 import { LinearGradient } from 'expo-linear-gradient';
 import { call } from '../../lib/api';
 import { t as $t } from '../../lib/config';
-import { inr } from '../../lib/locale';
+import { inr, date } from '../../lib/locale';
 import { usePayShown } from '../../lib/payShown';
 import { gap, ShopPage, useLoad } from './bits';
 const K = 'app.shop.gifts.';
@@ -31,7 +31,7 @@ export function ShopGifts() {
         <Field label={$t(K + 'to', 'Send to @ID (empty: for me)')} value={to} onChangeText={setTo} autoCapitalize="none" maxLength={40} />
         <Btn title={$t(K + 'pay', 'Pay')} disabled={busy || !amt} onPress={buy} />
         {msg ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.xs }]}>{msg}</Text> : null}</Card> : null}
-      {d.lines.length ? <Card style={gap}>{d.lines.map(x => <Row key={x.id} icon={x.amount > 0 ? 'gift' : 'cash'} title={x.why || x.kind} sub={new Date(x.at).toLocaleDateString('en-IN')} right={<Text style={{ fontWeight: '700', color: x.amount > 0 ? C.money : C.ink }}>{inr(x.amount)}</Text>} />)}</Card> : null}
+      {d.lines.length ? <Card style={gap}>{d.lines.map(x => <Row key={x.id} icon={x.amount > 0 ? 'gift' : 'cash'} title={x.why || x.kind} sub={date(new Date(x.at), { day: 'numeric', month: 'numeric', year: 'numeric' })} right={<Text style={{ fontWeight: '700', color: x.amount > 0 ? C.money : C.ink }}>{inr(x.amount)}</Text>} />)}</Card> : null}
     </> : null}
     <PaySheet order={order} title={$t(K + 'title', 'Gift cards')} onClose={() => { setOrder(null); void load(); }} />
   </ShopPage>;

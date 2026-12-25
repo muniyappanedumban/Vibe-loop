@@ -24,6 +24,7 @@ import { DUR } from '../../theme/motionTokens';
 import { useMatch } from '../../lib/useMatch';
 import { matchLine } from '../../lib/phoneGames';
 import { delivery, play, matchNew, record, ballNo, overs, OVERS, WICKETS, type Ball, type Shot, type Match } from '../../lib/games16/cricket';
+import { plural } from '../../lib/plural';
 
 const BOUNCE: Record<Ball['length'], number> = { full: 0.86, good: 0.72, short: 0.55 };
 const LINE_X: Record<Ball['line'], number> = { leg: -0.09, middle: 0, off: 0.07, wide: 0.17 };
@@ -71,7 +72,7 @@ export function GameCricket({ route, navigation }: any = {}) {
   const batAngle = phase === 'ball' && tapped.current != null ? -40 + Math.min(1, (t - tapped.current) / 120) * 140 : phase === 'shot' && shot && shot.quality !== 'miss' ? 100 : -40;
   const inn = m.inn[m.batting]; const target = m.batting === 1 ? m.inn[0].runs + 1 : null;
   const word = !shot ? (m.batting === 1 ? `${names[1]} needs ${target! - inn.runs} from ${OVERS * 6 - inn.balls} balls` : 'Tap Bowl, then tap the field as the ball reaches the bat.')
-    : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} run${shot.runs === 1 ? '' : 's'}`;
+    : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} ${plural(shot.runs, $t("app.screens.games16.Cricket.run_one", "run"), $t("app.screens.games16.Cricket.run_other", "runs"))}`;
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
     {!matchId && navigation ? <FindPlayer game="cricket" navigation={navigation} /> : null}
