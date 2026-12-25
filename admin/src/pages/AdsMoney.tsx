@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending, downloadCsv } from '../api';
+import { Quiet } from '../TurnOn';
 import { whole } from '../adView';
 
 type Row = { id: string; name?: string; business: string; status?: string; campaigns?: number; left?: number; impressions: number; clicks: number; views: number; invalid: number; spent: number; refunds: number; ctr: number | null; cpc: number | null; cpm: number | null };
@@ -15,7 +16,7 @@ const said = (e: unknown) => e instanceof ApprovalPending ? e.message : `Not don
 
 function TotalsCard({ write }: { write: boolean }) {
   const { Card } = KIT; const [days, setDays] = useState(7), [by, setBy] = useState<'advertisers' | 'campaigns'>('advertisers'), [msg, setMsg] = useState('');
-  const q = useApi<Totals>(`/admin/ads/totals?days=${days}`); if (q.error || !q.data) return null;
+  const q = useApi<Totals>(`/admin/ads/totals?days=${days}`); if (q.error || !q.data) return <Quiet r={q} title="Ads totals" />;
   const rows = q.data[by];
   return <Card title="Ads totals">
     <div className="row wrap"><select aria-label="Days" value={days} onChange={e => setDays(+e.target.value)}><option value={1}>Today</option><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>
@@ -29,7 +30,7 @@ function TotalsCard({ write }: { write: boolean }) {
 
 function JumpsCard({ write }: { write: boolean }) {
   const { Card } = KIT; const q = useApi<Jumps>('/admin/ads/spend-jumps'); const [f, setF] = useState<{ times?: string; min?: string }>({}), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-  if (q.error || !q.data) return null;
+  if (q.error || !q.data) return <Quiet r={q} title="Spending that jumped" />;
   const times = f.times ?? String(q.data.rule.times), min = f.min ?? String(q.data.rule.minPaise / 100); const ok = whole(times, 2, 50) && whole(min, 0, 1_000_000);
   const save = async () => { setBusy(true); try { await api('/admin/ads/spend-jumps', { method: 'PUT', body: { times: +times, minPaise: +min * 100 } }); setMsg('Saved successfully.'); setF({}); q.reload(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
   return <Card title="Spending that jumped">

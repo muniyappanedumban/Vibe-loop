@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
-import { Off } from '../TurnOn';
+import { Off, Quiet } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Kind = { kind: string; name: string; mode: string };
@@ -87,7 +87,7 @@ export function PayConfig({ write }: { write: boolean }) {
 /** Daily money checks (payDailyChecks): what needs a person today; each row says where it is worked. */
 export function DailyChecks() {
   const { Card } = KIT; const c = useApi<{ items: { check: string; count: number; ok: boolean; where: string }[]; allOk: boolean }>('/admin/money/daily-checks');
-  if (c.error) return null;      // switch off: nothing shown
+  if (c.error) return <Quiet r={c} title="Daily money checks" />;      // switch off: nothing shown
   if (!c.data) return <p className="loading">Loading…</p>;
   return <Card title={c.data.allOk ? 'Daily money checks: all clear' : 'Daily money checks'}>
     <table><thead><tr><th>Check</th><th>Count</th><th>Where</th></tr></thead><tbody>{c.data.items.map(x => <tr key={x.check}><td>{x.check.replace(/_/g, ' ')}</td><td className={x.ok ? '' : 'neg'}>{x.count}</td><td>{x.where}</td></tr>)}</tbody></table>

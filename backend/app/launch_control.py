@@ -47,27 +47,30 @@ def server(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def _kv(db: Session, key: str) -> dict:
     r = db.get(M.KV, ("appcfg", key), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
 
-def alone(key: str, seen: tuple = ()) -> str | None:
-    """Why this one is never part of the button, or None. What it needs counts too."""
-    from .settings_guard import money_switches
+def alone(key: str, seen: tuple = (), money: set | None = None) -> str | None:
+    """Why this one is never part of the button, or None. What it needs counts too. A list of switches passes the money switches once (money)."""
+    if money is None:
+        from .settings_guard import money_switches
+        money = money_switches()
     side, _, risk, needs = (*FR.META.get(key, ("core", "", "normal", [])), None, None, None, None)[:4]
-    if key in money_switches() or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
+    if key in money or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
     if LICENCE.search(key): return "Needs a licence: switched on alone"
     if FC.essential(key) or key in FC.QUIET or risk in ALONE_RISK or side in ALONE_SIDE: return "Protects people or data: switched on alone"
     for n in needs or []:
-        if n not in seen and (w := alone(n, (*seen, key))): return f"Works only with {FC.about(n)['name']}. {w}"
+        if n not in seen and (w := alone(n, (*seen, key), money)): return f"Works only with {FC.about(n)['name']}. {w}"
     return None
 
 def rows(db: Session) -> list[dict]:
     from .config_resolver import resolve
+    from .settings_guard import money_switches
     from .shop_admin import MASTER, PARTS
     from .shop_opening import waits as shop_waits
-    SHOP = {MASTER, *PARTS}; cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); out = {}
+    SHOP = {MASTER, *PARTS}; cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); money = money_switches(); out = {}
     def is_on(k):
         b = k.split("."); return (((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)) is True
     def one(k, seen=()):
         if k in out: return out[k]
-        a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k)
+        a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k, money=money)
         r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why)}
         if is_on(k): s, w = "on", "On"
         elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"
