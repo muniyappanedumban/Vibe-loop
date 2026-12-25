@@ -69,7 +69,7 @@ export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [writing, setWriting] = useState(false); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [aud, setAud] = useState<Audience | null>(null); const [audPid, setAudPid] = useState(''); const [audNums, setAudNums] = useState(''); const [audConsent, setAudConsent] = useState(''); const [audAttest, setAudAttest] = useState(false); const [audMsg, setAudMsg] = useState<string | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
   const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
   const [agent, setAgent] = useState<Agent | null>(null); const [vision, setVision] = useState<Vision | null>(null); const [sup, setSup] = useState<SupportCfg | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
@@ -90,7 +90,8 @@ export function RjiAi() {
   };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
-    if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
+    if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk?summary=false')); } catch (e) { setDeskErr((e as Error).message); return; }
+      setWriting(true); api<Pick<Desk, 'summary'>>('/admin/rji/desk/summary').then(r => { if (r.summary) setDesk(d => d && { ...d, summary: r.summary }); }).catch(() => undefined).finally(() => setWriting(false)); });      // the model needs seconds: the desk is drawn first
     // Audience tab loads on demand by promotion id
     if (t === 'Super agent' && !agent) run(async () => { setAgent(await api<Agent>('/admin/rji/agent')); setSup(await api<SupportCfg>('/admin/rji/support')); });
     if (t === 'Vision' && !vision) run(async () => setVision(await api<Vision>('/admin/rji/vision')));
@@ -267,6 +268,7 @@ export function RjiAi() {
         {desk.numbers.leads && <p className="muted">Lead responses, 7 days: {desk.numbers.leads.week}</p>}
         <h4>RAJI suggests (you decide)</h4><ul>{desk.suggestions.map(s => <li key={s}>{s}</li>)}</ul>
         {desk.summary && <p className="muted"><b>{desk.summary.model}:</b> {desk.summary.text} <i>{desk.summary.note}</i></p>}
+        {writing && !desk.summary && <p className="muted" role="status">RAJI is writing a short summary…</p>}
       </Card>
       <Card title="Draft a promotion with RAJI (goes to the Promotion Centre as a draft; a second person approves)">
         <input aria-label="idea" placeholder="What to tell people (RAJI writes the title and text)" value={idea.idea} onChange={e => setIdea({ ...idea, idea: e.target.value })} />

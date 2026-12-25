@@ -27,6 +27,22 @@ def test_desk_reads_and_drafts_a_promotion(client, admin, riya, on):
     assert client.post("/admin/rji/desk/promotion-draft", headers=admin, json={"idea": "No reason full screen", "brandId": bid, "format": "fullscreen", "skippable": False, "maxSec": 5}).status_code == 400   # the Centre's own rule: a reason
 
 
+def test_the_desk_does_not_wait_for_the_model(client, admin, riya, on, monkeypatch):
+    """26 Dec: the desk took 7 seconds because the model's summary was written before anything was shown."""
+    from app import rji_models
+    asked = []; monkeypatch.setattr(rji_models, "server_reply", lambda cfg, m: asked.append(m) or "Two promotions wait.")
+    from app.db import SessionLocal
+    with SessionLocal() as db: cfg = {**rji_models.config(db), "serverOn": True}
+    monkeypatch.setattr(rji_models, "config", lambda db: cfg)
+    d = client.get("/admin/rji/desk?summary=false", headers=admin).json(); assert d["summary"] is None and d["suggestions"] and d["queues"] and not asked
+    s = client.get("/admin/rji/desk/summary", headers=admin); assert s.status_code == 200 and s.json()["summary"]["text"] == "Two promotions wait." and len(asked) == 1
+    assert client.get("/admin/rji/desk", headers=admin).json()["summary"]["text"] == "Two promotions wait."      # an admin page from before asks as it did
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, m: None); assert client.get("/admin/rji/desk/summary", headers=admin).json() == {"summary": None}
+    assert client.get("/admin/rji/desk/summary", headers=riya).status_code == 403
+
+def test_the_summary_is_off_with_the_desk(client, admin): assert client.get("/admin/rji/desk/summary", headers=admin).status_code == 404
+
+
 def test_emergency_stop_turns_raji_off_for_everyone(client, admin, riya, on):
     assert client.get("/rji/status", headers=riya).json()["on"] is True
     assert client.post("/admin/rji/emergency", headers=admin, json={"on": True}).status_code == 422          # reason required
