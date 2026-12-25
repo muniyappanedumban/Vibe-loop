@@ -1,6 +1,7 @@
 // Group info (HGV2-08, #266): settings, members with roles, add / remove / leave, admins, hand-over, linked Hoods community.
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
+import { useUnsavedGuard } from '../../lib/unsaved';
 import { vfs, vsp } from '../../theme/tokens';
 import { HistoryCard } from '../PaperAndMore';
 import { HandOver, OfferCard, type OwnerOffer } from '../GroupOwner';
@@ -63,6 +64,7 @@ function GroupInfoScreen({ navigation, route }: any) {
   usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
+  useUnsavedGuard(navigation, !!g && (title.trim() !== (g.title ?? '').trim() || purpose !== (g.purpose ?? '') || rules !== (g.rules ?? '')));   // typed name, purpose or rules not saved yet: leaving asks first
   const act = async (fn: () => Promise<any>, ok?: string) => { setBusy(true); try { const r = await fn(); if (r && r.id) setG(r); if (ok) show(ok); chat.loadAll?.(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   const actOwner = (path: string, body: object, ok?: (r: any) => string) => { act(async () => { const r = await call<any>('POST', `/conv/${id}/${path}`, body); if (ok) show(ok(r)); return r; }); };
   if (err) return <CScreen><CHeader title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} /><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.try_again", "Try again")} onPress={load} /></CScreen>;

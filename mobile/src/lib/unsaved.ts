@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { confirm } from './dialog';
 import { catalogOn, itemId } from './catalog10k';
 import { useConfig } from './config';
+import { formChanged } from './unsavedRule';
 
 export function useUnsavedGuard(navigation: any, dirty: boolean) {
   const d = useRef(dirty); d.current = dirty;
@@ -35,4 +36,10 @@ export function useEditGuard(navigation: any, key?: string) {
     });
     return () => { off?.(); edited.delete(key); };
   }, [navigation, key]);
+}
+
+/** The same guard for such a form: leaving the page with changes in it asks first. */
+export function useOpenFormGuard(navigation: any, form: unknown) {
+  const was = useRef<string | null>(null);
+  return useUnsavedGuard(navigation, formChanged(was, form));
 }

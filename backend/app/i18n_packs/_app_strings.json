@@ -19621,5 +19621,8 @@
   "app.ux6.chain_empty": "This chain has no thoughts to show.",
   "app.ux6.not_saved": "Not saved. Try again.",
   "app.ux6.not_removed": "Not removed. Try again.",
-  "app.ux6.not_sent": "Not sent. Try again."
+  "app.ux6.not_sent": "Not sent. Try again.",
+  "app.ux6.delete_draft_q": "Delete this draft?",
+  "app.ux6.delete_draft_m": "It goes from all your devices.",
+  "app.ux6.delete": "Delete"
 }

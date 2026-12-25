@@ -144,7 +144,7 @@ export function PageView({ navigation, route }: any) {
     <Screen onScrollY={rp.onScrollY}>
       <Header title={p.title} sub={p.updatedAt ? `Updated ${date(p.updatedAt)}${p.version ? ` · v${p.version}` : ''}` : undefined} />
       {follows !== null ? <Mo motionKey="glow.r72_glow_extras_page_follow_pop" trigger={follows}><Btn small kind={follows ? 'ghost' : 'prism'} icon="bell" title={follows ? 'Following this page' : 'Tell me when this page changes'} onPress={flipFollow} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
-      {p.coverUrl ? <Image source={{ uri: mediaUri(p.coverUrl)! }} style={{ height: 160, borderRadius: 18, marginBottom: 12 }} /> : null}
+      {p.coverUrl ? <Image source={{ uri: mediaUri(p.coverUrl)! }} style={{ height: 160, borderRadius: 18, marginBottom: 12, backgroundColor: C.line }} /> : null}
       {p.kind === 'faq' && p.items ? p.items.map((it: any, i: number) => (
         <Card key={i} style={{ marginBottom: 8 }} onPress={() => setOpen(open === i ? null : i)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]}>{it.q}</Text><Fx on={moFaq} kind="spin" trigger={open === i}><Text style={{ color: C.inkSoft, fontSize: vfs(16) }} accessibilityElementsHidden importantForAccessibility="no">{open === i ? '▴' : '▾'}</Text></Fx></View>
@@ -489,7 +489,7 @@ function ArticleBody({ body, media }: { body: string; media?: { url: string; alt
   const show = (m: { url: string; alt: string; caption?: string }, k: string) => {
     const uri = mediaUri(m.url) ?? m.url;
     return (<View key={k} style={{ marginVertical: 8 }}>
-      {isVideoUrl(m.url) ? <View accessible accessibilityLabel={m.alt}><VideoClip uri={uri} h={200} autoPlay={false} muted={false} sound /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12 }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
+      {isVideoUrl(m.url) ? <View accessible accessibilityLabel={m.alt}><VideoClip uri={uri} h={200} autoPlay={false} muted={false} sound /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12, backgroundColor: C.line }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
       {m.caption ? <Text style={[T.small, { marginTop: 4 }]}>{m.caption}</Text> : null}
     </View>);
   };

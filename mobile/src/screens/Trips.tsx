@@ -1,6 +1,7 @@
 import { WarmHeader } from '../components/WarmLook';
 // Trips (R154 step 2, off): days and stops, alone or with friends who said yes. The chat's Trip Planner (extras/B7) draws its trips with the same TripDays.
 // Places come from the list, costs and dates from people. Nothing reads the phone's location.
+import { useUnsavedGuard } from '../lib/unsaved';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -88,6 +89,7 @@ function TripTop({ title, sub }: { title: string; sub?: string }) { return <Warm
 export function Trips({ navigation, route }: any) {
   const add: { id: string; name: string } | undefined = route?.params?.add; const [d, err, load] = useGet<List>('/travel/trips'); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [n, setN] = useState('2'); const [from, setFrom] = useState(''); const [busy, setBusy] = useState(false); const iso = toIsoDate(from.trim());
+  useUnsavedGuard(navigation, !!title.trim() || !!from.trim());   // a half-typed new trip asks before the page closes
   const go = (id: string) => navigation.navigate('Trip', { id, add }); const tix = useTravelOn('travelTickets', 'glow') && !add;
   const run = (f: () => Promise<unknown>) => { if (busy) return; setBusy(true); f().catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const make = () => run(async () => { const t = await call<Own>('POST', '/travel/trips', { title: title.trim(), days: Math.min(d!.maxDays, Math.max(1, parseInt(n, 10) || 1)), starts: iso }); setTitle(''); setFrom(''); go(t.id); });

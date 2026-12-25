@@ -4,7 +4,8 @@ import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Tag, Btn, Field, useToast } from '../components/UI';
+import { Screen, Header, Card, Tag, Btn, Field, useToast, LoadState } from '../components/UI';
+import { confirm } from '../lib/dialog';
 import { Icon } from '../components/Icon';
 import { Mo } from '../lib/motionKit';
 import { listDrafts, deleteDraft, renameDraft, copyDraft, Draft } from '../lib/drafts';
@@ -32,7 +33,7 @@ export function Drafts({ navigation }: any) {
   const on = useFeature('drafts'); const [d, setD] = useState<{ items: Draft[]; max: number } | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [opened, setOpened] = useState('');
   const manage = useConfig(s => (s.cfg.features as any).draftsManage === true); const [look, setLook] = useState(''); const [name, setName] = useState(''); const [busy, setBusy] = useState(false);   // R187 §17 (OFF): preview, name, copy
   const act = (p: Promise<unknown>, done: string) => { setBusy(true); p.then(() => { show(done); return load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
-  const load = () => listDrafts().then(setD).catch(e => setErr(e.message));
+  const load = () => listDrafts().then(r => { setD(r); setErr(''); }).catch(e => setErr(e?.message || $t("app.ux6.load_failed", "Couldn't load this. Try again.")));
   usePulled(() => { if (on) load(); });
   useEffect(() => { if (on && online()) { const unsub = navigation.addListener?.('focus', load); load(); return unsub; } }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.Drafts.drafts", "Drafts")} /><Text style={T.small}>{$t("app.screens.Drafts.draft_sync_is_switched_off", "Draft sync is switched off.")}</Text></Screen>;
@@ -40,7 +41,7 @@ export function Drafts({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Drafts.drafts", "Drafts")} sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
-      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+      {err || !d ? <LoadState loading={!d && !err} err={err || null} onRetry={() => { setErr(''); load(); }} /> : null}
       {/* R72: useLeave('glow.r72_create_make_draft_delete_fold') (vl4-r72) when joined: the fold goes on the row that leaves, not the list */}{d?.items.map(x => (
         <Mo key={x.id} motionKey="glow.r72_create_make_draft_resume_zoom" trigger={opened === x.id}><Card holds onPress={() => { setOpened(x.id); navigation.navigate('NewPost', { draftId: x.id, mode: x.kind }); }} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
@@ -49,7 +50,7 @@ export function Drafts({ navigation }: any) {
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Drafts.edited", "Edited")} {ago(x.updatedAt)}{x.device ? ` · on ${x.device}` : ''}</Text>
           </View>
           {manage ? <Pressable onPress={() => { setLook(look === x.id ? '' : x.id); setName(x.body?.draftName ?? ''); }} hitSlop={10} accessibilityRole="button" accessibilityState={{ expanded: look === x.id }} accessibilityLabel={$t("app.screens.Drafts.preview", "Preview, name or copy this draft")}><Icon name="eye" size={20} color={C.inkSoft} /></Pressable> : null}
-          <Pressable onPress={() => deleteDraft(x.id).then(() => { show('Draft deleted'); load(); }).catch(e => show(e.message, 'err'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Drafts.delete_draft", "Delete draft")}><Icon name="trash" size={20} color={C.inkSoft} /></Pressable>
+          <Pressable onPress={async () => { if (!(await confirm({ title: $t("app.ux6.delete_draft_q", "Delete this draft?"), message: $t("app.ux6.delete_draft_m", "It goes from all your devices."), ok: $t("app.ux6.delete", "Delete"), destructive: true }))) return; deleteDraft(x.id).then(() => { show('Draft deleted'); load(); }).catch(e => show(e.message, 'err')); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Drafts.delete_draft", "Delete draft")}><Icon name="trash" size={20} color={C.inkSoft} /></Pressable>
         </Card>{manage && look === x.id ? <Preview d={x} /> : null}
           {manage && look === x.id ? <View style={{ marginBottom: S.md }}>
             <Field label={$t("app.screens.Drafts.name", "Draft name")} value={name} onChangeText={setName} maxLength={80} placeholder={$t("app.screens.Drafts.name_hint", "Only you see this name")} />
