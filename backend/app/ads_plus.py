@@ -45,8 +45,8 @@ def _pins(db: Session, u: M.User) -> set[str]:
 def _match_now(db: Session, now: int) -> bool: return any(int(m.get("from", 0)) <= now <= int(m.get("to", 0)) for m in cfg(db)["matches"])
 
 
-def keep_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> str | None:
-    if o.get("pincodes") and _on(db, u, "pincodeAds") and not (_pins(db, u) & set(o["pincodes"])): return "pincode"
+def rests(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> str | None:
+    """The rests that are the same for everybody who looks (the website asks these too, with the ad's own business as u)."""
     if o.get("matchMode") == "pause" and _on(db, u, "matchMode") and _match_now(db, now): return "match"
     if o.get("stockProduct") and _on(db, u, "stockPause"):
         from .models_shop import ShopStock, ShopStore
@@ -54,6 +54,12 @@ def keep_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> str |
         left = db.scalar(select(func.coalesce(func.sum(ShopStock.on_hand - ShopStock.held), 0)).join(ShopStore, ShopStore.id == ShopStock.store_id)
                          .where(ShopStock.product_id == o["stockProduct"], ShopStore.owner_id == owner)) or 0
         if left <= 0: return "outOfStock"
+    return None
+
+
+def keep_more(db: Session, u: M.User, c: A.Campaign, now: int, o: dict) -> str | None:
+    if o.get("pincodes") and _on(db, u, "pincodeAds") and not (_pins(db, u) & set(o["pincodes"])): return "pincode"
+    if why := rests(db, u, c, now, o): return why
     if o.get("rivals") and _on(db, u, "rivalBlock"):
         last = db.scalar(select(A.Campaign.advertiser_id).join(A.AdEvent, A.AdEvent.campaign_id == A.Campaign.id)
                          .where(A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression").order_by(A.AdEvent.id.desc()).limit(1))
