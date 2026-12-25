@@ -9,6 +9,7 @@ import pathlib, re
 
 APP_ROUTES = {
     "JoinFee",
+    "VoiceMode", "TownAsk", "NearNow", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "PostTimes",      # the 21 new features of 26 Dec (App.tsx STACK); RAJI's lessons open them
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)

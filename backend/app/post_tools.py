@@ -132,10 +132,10 @@ IST = 19_800_000
 @router.get("/me/post-times")
 def post_times(by: Literal["town", "lang"] = Query("town"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     N.need(db, u, "bestTime"); least = N.count(db, u, "limits.bestTimeLeast", 30, 10, 1000); since = M.now_ms() - 28 * N.DAY; out = {"by": by, "least": least, "perDay": N.count(db, u, "limits.crossPostsDay", 2, 1, 20)}
-    if by == "town": N.town(u); who = select(M.User.id).where(func.lower(func.trim(M.User.city)) == N.norm(u.city), M.User.suspended == False); out["of"] = u.city  # noqa: E712
-    else: lang = str((u.settings or {}).get("lang") or "en")[:2]; who = select(M.User.id).where(M.User.settings["lang"].as_string() == lang, M.User.suspended == False); out["of"] = lang  # noqa: E712
+    if by == "town": N.town(u); whom = select(M.User.id).where(func.lower(func.trim(M.User.city)) == N.norm(u.city), M.User.suspended == False); out["of"] = u.city  # noqa: E712
+    else: lang = str((u.settings or {}).get("lang") or "en")[:2]; whom = select(M.User.id).where(M.User.settings["lang"].as_string() == lang, M.User.suspended == False); out["of"] = lang  # noqa: E712
     hour = ((M.PostReaction.at + IST) / N.HOUR) % 24 if db.bind.dialect.name != "postgresql" else func.mod(func.div(M.PostReaction.at + IST, N.HOUR), 24)
-    rows = [(int(h), n) for h, n in db.execute(select(hour.label("h"), func.count(func.distinct(M.PostReaction.user_id))).where(M.PostReaction.at > since, M.PostReaction.user_id.in_(who)).group_by("h")) if n >= least]
+    rows = [(int(h), n) for h, n in db.execute(select(hour.label("h"), func.count(func.distinct(M.PostReaction.user_id))).where(M.PostReaction.at > since, M.PostReaction.user_id.in_(whom)).group_by("h")) if n >= least]
     if not rows: return {**out, "enough": False, "hours": [], "note": "Too few people to say. Pick a time yourself."}
     top = sorted(rows, key=lambda x: (-x[1], x[0]))[:3]; hi = top[0][1]; now = M.now_ms(); day0 = (now + IST) // N.DAY * N.DAY - IST
     nxt = lambda h: day0 + h * N.HOUR if day0 + h * N.HOUR > now + 10 * 60_000 else day0 + N.DAY + h * N.HOUR  # noqa: E731

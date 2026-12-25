@@ -77,9 +77,12 @@ def how_many(db: Session, ns: str, prefix: str) -> int:
 def get(db: Session, ns: str, key: str) -> dict:
     r = db.get(M.KV, (ns, key[:80])); return dict(r.value) if r and isinstance(r.value, dict) else {}
 
-def person(db: Session, uid: str) -> dict | None:
-    from .routes_addons import who
-    return who(db, uid)
+GONE = {"id": "", "handle": "", "name": "Someone who left", "hue": 0, "verified": False, "avatar": None, "gone": True}
+def person(db: Session, uid: str) -> dict:
+    """The card of a person in a list. Somebody who is suspended, erased or leaving is not named any more (leaving.gone_for); nobody is hidden from themselves."""
+    from .leaving import gone_for
+    from .v2common import VIEWER, user_json
+    t = db.get(M.User, uid); return dict(GONE) if gone_for(t if t and (VIEWER.get() or {}).get("id") == t.id else None, t) else user_json(t)
 
 def tell(uid: str, title: str, body: str, route: str, params: dict | None = None) -> None:
     from .routes_addons import push

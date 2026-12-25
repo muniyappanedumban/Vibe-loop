@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Look after an elder (family_care.py, elderCare OFF): the only name in the answer is that of the person's own medicine": ["PUT /me/elder/care"],
+    "Swap skills (pairs_more.py, skillPairs OFF): a listing is shown only after near_base.meets(), which asks gone_for, the block and the age": ["GET /skills/pairs"],
     "refund-request rule (rji_auto.on_ticket, vibeloop10, rajiTicketRules OFF): the shop owner's own notice names the buyer's handle on that owner's own order; nothing is sent to the buyer": ["POST /me/refund-requests"],
     "claim a place by SMS code (places_next.py, vibeloop4, placeClaimSms OFF): the person claims for their own checked business; the answer is only {claimed: true}, nobody else is named": ["POST /business-list/{pid}/sms-check"],
     "LoopVib Sites (sites.py, vibeloop9, sites OFF): the maker's own site only (mine()); the phone and e-mail are what the maker types for their own resume, site or card, published only when they choose": ["POST /me/sites", "PUT /me/sites/{sid}", "POST /me/sites/{sid}/backup"],

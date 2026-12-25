@@ -77,10 +77,10 @@ def took(b: TookIn, u: M.User = Depends(write_limit("react")), db: Session = Dep
 @router.post("/me/elder/home")
 def home(u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     """The person's own word. No place is read or sent."""
-    _need(db, u); last = _home(db, u.id); kv_put(db, HOME, u.id, {"at": M.now_ms()}); db.commit(); who = _friends(db, u, N.get(db, C, u.id).get("watchers") or [])
+    _need(db, u); last = _home(db, u.id); kv_put(db, HOME, u.id, {"at": M.now_ms()}); db.commit(); whom = _friends(db, u, N.get(db, C, u.id).get("watchers") or [])
     if not last or last < M.now_ms() - 10 * 60_000:
-        for i in who: N.tell(i, f"{u.name} reached home", "They tapped: I reached home.", "ElderCare", {"family": True})
-    return {"homeAt": _home(db, u.id), "told": len(who)}
+        for i in whom: N.tell(i, f"{u.name} reached home", "They tapped: I reached home.", "ElderCare", {"family": True})
+    return {"homeAt": _home(db, u.id), "told": len(whom)}
 
 @router.get("/family/elders")
 def elders(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
