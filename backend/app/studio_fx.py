@@ -169,6 +169,7 @@ def _preset(db, u, b, v):
     from .realtime import feature
     if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
     if b.get("preset") not in PRESETS: raise HTTPException(400, "Choose a movement from the list")
+    if b["preset"] in _ready_off(db, u): raise HTTPException(400, "Choose a movement from the list")      # the Effects desk switched this one off
     s = b.get("seconds", 6); v["preset"] = b["preset"]
     if b.get("videoUrl"):
         mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
@@ -266,10 +267,18 @@ def motions(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
     global _LIB
     if _LIB is None: _LIB = library()
-    return {"groups": _LIB}
+    off = _ready_off(db, u)
+    return {"groups": [{**g, "items": [x for x in g["items"] if x["id"] not in off]} for g in _LIB] if off else _LIB}
 
 
 _LIB: list | None = None
+
+
+def _ready_off(db, u) -> set:
+    """Ready movements the admin switched off by name in the Effects desk (effects_engine.ready_off); none set = all, as before."""
+    from .config_resolver import resolve
+    from .effects_engine import ready_off
+    return ready_off((resolve(db, u).get("motion") or {}).get("effects"))
 
 
 @router.get("/studio/fx/{jid}")

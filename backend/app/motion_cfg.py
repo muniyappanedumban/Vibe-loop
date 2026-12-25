@@ -34,9 +34,14 @@ IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG:
 DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
            "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False},
            "heavyLowEnd": False}      # R190 Skyline (preview "Heavy motion on low-end phones"): OFF = places marked heavy stay still on low-end phones
+_FX = json.load(open(os.path.join(os.path.dirname(__file__), "data", "effects.json")))   # effects engine (effects_engine.py): everything OFF, places = today's movement until a side is on
+DEFAULT["effects"] = {"sides": {k: False for k, _ in _FX["sides"]}, "groups": {}, "families": {}, "items": {}, "speed": 1, "strength": 1, "presets": {}, "places": _FX["places"], "ads": {}}
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"master", "areas", "places", "reduced", "userControl", "heavyLowEnd"}
+    bad = set(v) - {"master", "areas", "places", "reduced", "userControl", "heavyLowEnd", "effects"}
+    if "effects" in v:
+        from .effects_engine import validate as _fx
+        if (err := _fx(v["effects"])): return err
     if "master" in v and not isinstance(v["master"], bool): return "motion.master must be true/false"
     if "heavyLowEnd" in v and not isinstance(v["heavyLowEnd"], bool): return "motion.heavyLowEnd must be true/false"
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
