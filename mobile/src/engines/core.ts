@@ -5,7 +5,7 @@ export type PrivateKind = 'card' | 'aadhaar' | 'pan' | 'code';
 export type Found = { kind: PrivateKind; at: number; text: string };
 const digits = (s: string) => s.replace(/\D/g, '');
 /** The digits of our own scripts read as 0 to 9, one for one, so every place in the text stays where it is. */
-const plain = (s: string) => s.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯٠-٩۰-۹]/g, c => { const n = c.charCodeAt(0); return String(n < 0x0900 ? n & 15 : (n & 15) - 6); });
+export const plain = (s: string) => s.replace(/[०-९০-৯੦-੯૦-૯୦-୯௦-௯౦-౯೦-೯൦-൯٠-٩۰-۹]/g, c => { const n = c.charCodeAt(0); return String(n < 0x0900 ? n & 15 : (n & 15) - 6); });
 /** The numbers payment cards really start with, by length: without this an order number or a phone's own serial number would pass too. */
 const CARD = /^(?:4\d{12}(?:\d{3}){0,2}|(?:5[0-8]|6\d|2[2-7]|35|8[12])\d{14}|(?:5[06]|6\d)\d{17}|3[47]\d{13}|3[068]\d{12})$/;
 /** A payment card: its start, its length and its check digit are right. */
@@ -189,10 +189,12 @@ export function renderBeat(b: Beat): Float32Array {
     else put(at, 0.42, i => { const t = i / RATE; ph += W * NOTES[j] * (1 + 0.004 * Math.sin(2 * Math.PI * 5.5 * t)); return 0.24 * (Math.sin(ph) + 0.18 * Math.sin(2 * ph)) * Math.min(1, t * 25) * Math.exp(-t * 5); }); }));
   let top = 0; for (const v of out) top = Math.max(top, Math.abs(v)); if (top > 0.95) for (let i = 0; i < n; i++) out[i] *= 0.95 / top; return out;
 }
-/** The loop as a sound file, `rounds` times over. */
-export function beatWav(b: Beat, rounds = 4): Uint8Array {
-  const one = renderBeat(b), n = one.length * rounds, u = new Uint8Array(44 + n * 2), v = new DataView(u.buffer); const word = (at: number, s: string) => { for (let i = 0; i < 4; i++) u[at + i] = s.charCodeAt(i); };
+/** Sound numbers between -1 and 1 as a file every phone can play, `rounds` times over. */
+export function wavOf(one: Float32Array, rounds = 1): Uint8Array {
+  const n = one.length * rounds, u = new Uint8Array(44 + n * 2), v = new DataView(u.buffer); const word = (at: number, s: string) => { for (let i = 0; i < 4; i++) u[at + i] = s.charCodeAt(i); };
   word(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); word(8, 'WAVE'); word(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(one[i % one.length] * 32767), true); return u;
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, one[i % one.length])) * 32767), true); return u;
 }
+/** The loop as a sound file. */
+export const beatWav = (b: Beat, rounds = 4): Uint8Array => wavOf(renderBeat(b), rounds);
 export const beatIsEmpty = (b: Beat) => !b.grid.some(r => r.some(Boolean));
