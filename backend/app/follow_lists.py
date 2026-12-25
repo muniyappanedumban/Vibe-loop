@@ -3,11 +3,11 @@
   GET /users/{uid}/followers?cursor=&q=   GET /users/{uid}/following?cursor=&q=
 A private account's lists are visible only to the owner and people who follow them; blocked pairs see nothing (404,
 same as the profile). Either side of a block is left out of the lists. Accounts that asked to be hidden from
-discovery still appear (they chose to follow), but deleted accounts don't. 30 per page, newest first.
+discovery still appear (they chose to follow), but deleted and suspended accounts don't. 30 per page, by name.
 """
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -16,6 +16,24 @@ from .v2common import blocked_between, user_json
 
 router = APIRouter(tags=["social"])
 PAGE = 30
+EXACT = 5_000
+
+def _sides(which: str): return (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
+
+def _shown(uid: str, which: str, viewer: str) -> tuple:
+    """Who is on this list for this viewer, as conditions of one question to the database (the first one joins the account): the account is open (not
+    suspended, not erased) and not leaving, switched off or blocked either way. The list, its total and the numbers on the profile all ask this, so a
+    profile never says "Following 3" over a list of one (found on the phone, 26 Dec)."""
+    from .leaving import away_sql
+    me, other = _sides(which)
+    return M.User.id == other, M.Edge.kind == "follow", me == uid, M.User.suspended == False, away_sql(other, viewer)  # noqa: E712
+
+def number(db: Session, uid: str, which: Literal["followers", "following"], viewer: str) -> int:
+    """How many people that list has. Above EXACT the follows are only counted, not looked at one by one: a closed account or two does not show in "12.4K",
+    and a profile must open at once."""
+    n = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", _sides(which)[0] == uid)) or 0
+    if not n or n > EXACT: return n
+    rule = _shown(uid, which, viewer); return db.scalar(select(func.count()).select_from(M.Edge).join(M.User, rule[0]).where(*rule[1:])) or 0
 
 def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: str, u: M.User, db: Session):
     t = db.get(M.User, uid[:40])
@@ -25,19 +43,14 @@ def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: st
     if is_private(t) and u.id != t.id and not db.get(M.Edge, (u.id, "follow", t.id)): raise HTTPException(403, "This account is private")
     from .profile_parts import parts
     if u.id != t.id and not parts(t)["numbers"]: raise HTTPException(403, "This person keeps these lists to themselves")
-    col_me, col_other = (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
-    ids = db.scalars(select(col_other).where(M.Edge.kind == "follow", col_me == t.id)).all()
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
-    from .v2common import pending
-    P = pending(db).load(ids); blocked |= {i for i in ids if i in P and i != u.id}   # a pending deletion or a deactivation is hidden from lists too (asked about these people only)
-    people = [p for p in (db.get(M.User, i) for i in ids if i not in blocked) if p and not (p.settings or {}).get("deletedAt") and not hidden_from(u, p)]
-    k = q.strip().lower().lstrip("@")
-    if k: people = [p for p in people if k in (p.name or "").lower() or k in (p.handle or "").lower()]
-    people.sort(key=lambda p: (p.name or p.handle or "").lower())
-    page = people[cursor:cursor + PAGE]
-    mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
-    return {"items": [{**{k: v for k, v in user_json(p).items() if k in ("id", "handle", "name", "hue", "avatar", "verified")}, "following": p.id in mine, "me": p.id == u.id} for p in page], "total": len(people),
-            "next": cursor + PAGE if cursor + PAGE < len(people) else None}
+    rule = _shown(t.id, which, u.id); k = q.strip().lower().lstrip("@")
+    if k: rule = (*rule, func.lower(M.User.name).contains(k, autoescape=True) | func.lower(M.User.handle).contains(k, autoescape=True))
+    total = db.scalar(select(func.count()).select_from(M.Edge).join(M.User, rule[0]).where(*rule[1:])) or 0
+    name = func.lower(func.coalesce(func.nullif(M.User.name, ""), M.User.handle, ""))
+    page = db.scalars(select(M.User).join(M.Edge, rule[0]).where(*rule[1:]).order_by(name, M.User.id).offset(cursor).limit(PAGE)).all()
+    mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_([p.id for p in page])))) if page else set()
+    return {"items": [{**{k: v for k, v in user_json(p).items() if k in ("id", "handle", "name", "hue", "avatar", "verified")}, "following": p.id in mine, "me": p.id == u.id} for p in page], "total": total,
+            "next": cursor + PAGE if cursor + PAGE < total else None}
 
 @router.get("/users/{uid}/followers")
 def followers(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -51,8 +64,7 @@ def following(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_len
 @router.get("/me/followers-count")
 def my_followers_count(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """R72 (LiveRoom liveNewFollowers): one number, so a live host's phone needn't load their Drops to read it."""
-    from sqlalchemy import func
-    return {"followers": db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0}
+    return {"followers": number(db, u.id, "followers", u.id)}
 
 @router.get("/me/graph")
 def my_graph(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

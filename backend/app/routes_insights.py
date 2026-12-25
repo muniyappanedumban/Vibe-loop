@@ -42,7 +42,8 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     tot = {k: sum(r[k] for r in rows) for k in ("views", "reactions", "comments", "shares", "saves", "engagement")}
     tot["reach"] = total_reach  # distinct accounts across all your posts in the period (not the sum per post)
     tot["posts"] = len(rows); tot["engagementRate"] = round(tot["engagement"] / tot["views"], 4) if tot["views"] else None
-    followers = _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id))
+    from .follow_lists import number
+    followers = number(db, u.id, "followers", u.id)
     import datetime as dt
     new_f: dict[str, int] = {}
     for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since)):
