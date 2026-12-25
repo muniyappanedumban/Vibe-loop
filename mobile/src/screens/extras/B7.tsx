@@ -19,6 +19,8 @@ import { ago, DAY } from '../../lib/util';
 import { useConfig } from '../../lib/config';
 import { useTravelOn } from '../../lib/travel';
 import { Trip, TripDays } from '../Trips';
+import { date } from '../../lib/locale';
+import { count } from '../../lib/plural';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -36,7 +38,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
 const Empty = ({ text }: { text: string }) => <Card><Text style={T.small}>{text}</Text></Card>;
 const isOn = (k: string) => (useConfig.getState().cfg as any)?.addons?.hush?.[k] !== false;
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Empty text={`${title} is switched off right now.`} /></Screen>;
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short' });
 function useAct(reload: () => void) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (m: string, p: string, body?: any, ok?: string) => {
@@ -95,7 +97,7 @@ function WatchQueueScreen({ route }: any) {
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
       </View></Ev>)}</Card>}</CollapsibleSection>
       <CollapsibleSection screen="WatchQueue" id="watched" index={1} title={$t("app.screens.extras.B7.watched", "Watched")}>{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
-        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}${skyOn ? ' stars' : '★'} average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
+        <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}${skyOn ? ' stars' : '★'} average · ${count(w.ratings, $t("app.screens.extras.B7.rating_one", "rating"), $t("app.screens.extras.B7.rating_other", "ratings"))}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
       </View>)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -200,7 +202,7 @@ function TripPlannerScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B7.days", "Days")} value={n} onChangeText={setN} keyboardType="number-pad" maxLength={2} />
       <Btn title={$t("app.screens.extras.B7.create_trip", "Create trip")} icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
     <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Ev key={t.id} motionKey="hush.r72_squad_moods_hoods_day_route_draw" kind="rise"><Card style={{ marginBottom: S.sm }}>
-      <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
+      <Row icon="compass" title={t.title} sub={`${count(t.days.length, $t("app.screens.extras.B7.day_one", "day"), $t("app.screens.extras.B7.day_other", "days"))} · ${count(t.stops, $t("app.screens.extras.B7.stop_one", "stop"), $t("app.screens.extras.B7.stop_other", "stops"))} · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <TripDays t={t} plus={plus} busy={busy} onPlan={a => run('POST', `/travel/trips/${t.id}/plan`, { area: a }, 'Days planned')} patch={(b, ok) => run('PATCH', `/addons/b7/trips/${t.id}`, b, ok)} remove={t.mine ? () => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted') : undefined} /> : null}
     </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;

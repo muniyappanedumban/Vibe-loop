@@ -8,7 +8,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { downloadFile } from '../lib/downloadPdf';
 import { useFiles } from '../components/useFiles';
-import { inr } from '../lib/locale';
+import { inr, date, clockTime } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
 import { PaperFiles } from './PaperFiles';
 import { keep } from './storeApi';
@@ -18,7 +18,7 @@ import type { MoneyRow, StoreOffer } from './storeTypes';
 
 const K = 'app.shop.store.';
 
-const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+const day = (t: number) => date(new Date(t), { day: 'numeric', month: 'short' });
 const MS = (s: MoneyRow['state']) => ({ waiting: $t(K + 'ms_waiting', 'Coming'), ready: $t(K + 'ms_ready', 'Ready to be sent'), paid: $t(K + 'ms_paid', 'Sent'), held: $t(K + 'ms_held', 'Waits for an answer') })[s];
 const CASH = (k: string) => ({ cash_in: $t(K + 'c_in', 'Cash came in'), cash_out: $t(K + 'c_out', 'Cash went out'), we_owe: $t(K + 'c_owe', 'We owe somebody'), owes_us: $t(K + 'c_owes', 'Somebody owes us'), we_paid: $t(K + 'c_paid', 'We paid back'), paid_us: $t(K + 'c_paidus', 'They paid us back') } as Record<string, string>)[k] ?? k;
 const REPORT = (k: string) => ({ store_sales: $t(K + 'r_sales', 'Sales'), store_fees: $t(K + 'r_fees', 'Fees'), to_stores: $t(K + 'r_sent', 'Money sent to us'), gst: $t(K + 'r_gst', 'GST'), money_back: $t(K + 'r_back', 'Money back to buyers'), cash_book: $t(K + 'r_cash', 'Cash book'), plans: $t(K + 'r_plans', 'Plans'), opening: $t(K + 'r_opening', 'Opening fees') } as Record<string, string>)[k];
@@ -52,7 +52,7 @@ function Cash({ id }: { id: string }) {
     {v ? <><View style={wrap}><Num big={inr(v.box)} small={$t(K + 'c_box', 'should be in the box')} /><Num big={inr(v.in)} small={$t(K + 'c_came', 'came in')} /><Num big={inr(v.out)} small={$t(K + 'c_went', 'went out')} /></View>
       <Card style={{ marginTop: S.md }}><View style={wrap}>{KINDS.map(k => <Chip key={k} label={CASH(k)} active={kind === k} onPress={() => setKind(k)} />)}</View><Field label={$t(K + 'c_amount', 'Amount')} value={n} onChangeText={setN} keyboardType="decimal-pad" placeholder="₹" maxLength={12} />{debt ? <Field label={$t(K + 'c_who', 'Who?')} value={who} onChangeText={setWho} maxLength={60} /> : null}<Field label={$t(K + 'c_note', 'What for?')} value={note} onChangeText={setNote} maxLength={120} /><Btn small style={{ alignSelf: 'flex-start', marginTop: S.md }} title={$t(K + 'c_write', 'Write it down')} disabled={busy} onPress={save} /><Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'c_fix', 'A line stays. If it was wrong, write one the other way.')}</Text></Card>
       {list($t(K + 'c_owedus', 'They owe us'), v.owedToUs)}{list($t(K + 'c_weowe', 'We owe them'), v.weOwe)}
-      {v.lines.length ? <Section title={$t(K + 'c_lines', 'This day')}><Card>{[...v.lines].reverse().map(x => <Row key={x.id} title={CASH(x.kind)} sub={[x.who, x.note, new Date(x.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(', ')} right={<Text style={[T.body, { fontWeight: '700' }]}>{inr(x.amount)}</Text>} />)}</Card></Section> : null}</> : null}{toast}</>;
+      {v.lines.length ? <Section title={$t(K + 'c_lines', 'This day')}><Card>{[...v.lines].reverse().map(x => <Row key={x.id} title={CASH(x.kind)} sub={[x.who, x.note, clockTime(new Date(x.at))].filter(Boolean).join(', ')} right={<Text style={[T.body, { fontWeight: '700' }]}>{inr(x.amount)}</Text>} />)}</Card></Section> : null}</> : null}{toast}</>;
 }
 
 /** Our invoice to the store for its fees, so it can claim the GST. Nothing is drawn before the first one. */

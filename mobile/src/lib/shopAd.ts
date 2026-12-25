@@ -1,5 +1,6 @@
 // Small-shop ads (contract v1, .coord/ADS_TARGETING_14DEC.md): the pure half. Every choice shows only while GET /business/ads/options says it is on.
 // Times are India time whatever the phone is set to: the server decides by the same clock.
+import { num } from './locale';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type AdOptions = { on: Partial<Record<'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'raji' | 'circle' | 'parts' | 'formatPage' | 'groups' | 'festival' | 'offer' | 'reach' | 'versions', boolean>>; /** the looks open to this business */ looks?: string[]; /** how many pages a story ad may have */ storyPages?: number; slots: Slot[]; minBudget: number; cpm: number;
   radius: { enabled: boolean; minKm: number; maxKm: number }; minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
@@ -54,7 +55,7 @@ export function easyProblem(step: number, e: Easy, o: AdOptions, free: EasyFree 
   if (step === 1) { if (!e.byPins) return e.at ? null : 'Choose where your shop is.'; const p = pins(e.pins, o.maxPins); return p.problem ?? (p.list.length ? null : 'Type at least one PIN code.'); }
   if (step === 2) {
     const min = o.minBudget / 100, b = Number(e.budget), d = Number(e.days), most = free?.days ?? 90;
-    if (!free && (!/^\d+$/.test(e.budget) || b < min)) return `The smallest budget is ₹${min.toLocaleString('en-IN')}.`;
+    if (!free && (!/^\d+$/.test(e.budget) || b < min)) return `The smallest budget is ₹${num(min, 3)}.`;
     return /^\d+$/.test(e.days) && d >= 1 && d <= most ? null : most === 1 ? 'This ad runs for 1 day.' : `Choose 1 to ${most} days.`;
   }
   return null;

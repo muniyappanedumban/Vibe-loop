@@ -7,7 +7,7 @@ import { online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { useFiles } from '../components/useFiles';
-import { inr } from '../lib/locale';
+import { inr, date } from '../lib/locale';
 import { pickMany, uploadPicked } from '../lib/media';
 import { S, T } from '../theme/tokens';
 import { Screen } from '../components/UI';
@@ -23,7 +23,7 @@ import { goodDay, newKey } from './storeRules';
 const K = 'app.shop.ban.';
 const SAY = (s: string) => ({ draft: $t(K + 's_draft', 'Not sent'), paying: $t(K + 's_paying', 'Not paid yet'), waiting: $t(K + 's_waiting', 'Waiting for staff'), approved: $t(K + 's_approved', 'Approved'), running: $t(K + 's_running', 'Running'), ended: $t(K + 's_ended', 'Ended'), refused: $t(K + 's_refused', 'Not accepted'), full: $t(K + 's_full', 'Somebody was first'), stopped: $t(K + 's_stopped', 'Stopped'), cancelled: $t(K + 's_cancelled', 'Cancelled') } as Record<string, string>)[s] ?? s;
 const UNIT = (u: Unit) => ({ day: $t(K + 'u_day', 'Day'), week: $t(K + 'u_week', 'Week'), month: $t(K + 'u_month', 'Month'), pack: $t(K + 'u_pack', 'Package') })[u];
-const days = (a: number, b: number) => { const f = (x: number) => new Date(x).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); return $t(K + 'from_to', '{a} to {b}').replace('{a}', f(a)).replace('{b}', f(b - 1)); };
+const days = (a: number, b: number) => { const f = (x: number) => date(new Date(x), { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }); return $t(K + 'from_to', '{a} to {b}').replace('{a}', f(a)).replace('{b}', f(b - 1)); };
 const price = (p: FreePlace): string => (p.quote.total === null ? $t(K + 'no_price', 'No price yet') : p.quote.inPlan ? $t(K + 'in_plan', 'In your plan') : inr(p.quote.total));
 const blank: Creative = { title: '', text: '', button: 'Open', media: '', tone: 'a', moving: false, opens: 'store', productId: null };
 
