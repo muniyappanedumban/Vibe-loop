@@ -20,6 +20,7 @@
  {"key":"extras","name":"Extras","help":"Small extra features people can use, such as Kudos and Time Capsules. Turn each on or off.","section":"03 Application management","sub":"Extras","words":""},
  {"key":"addondesk","name":"Add-ons desk","help":"What people made with the extra features. Remove something that was reported, and write the question of the day.","section":"03 Application management","sub":"Extras","words":""},
  {"key":"ideas","name":"Ideas","help":"What people wish for and how many voted for it. Plan it, say no, or join two that are the same.","section":"08 Communication","sub":"Leads and feedback","words":""},
+ {"key":"otherapps","name":"Other apps and town help","help":"Keys for Instagram, Facebook, Threads, YouTube and Telegram, who checks blood requests, our accounts that repost with credit, and the story book questions.","section":"10 Configuration","sub":"Keys and integrations","words":""},
  {"key":"legaldesk","name":"Business name & documents","help":"The registered name of the business, and which version of the terms people agree to.","section":"11 Security and audit","sub":"Law and compliance","words":""},
  {"key":"companylegal","name":"Company & legal details","help":"The details the law asks us to show: Grievance Officer, support e-mail, court city and refund rules.","section":"11 Security and audit","sub":"Law and compliance","words":""},
  {"key":"revenue","name":"Revenue","help":"How our income grows or falls over time.","section":"06 Finance","sub":"Tax and books","words":""},

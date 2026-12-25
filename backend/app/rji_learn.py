@@ -20,7 +20,8 @@ router = APIRouter(tags=["rji"])
 NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
-          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites")
+          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites",
+          "TownAsk", "NearNow", "CartHere", "AreaCuts", "BloodHelp", "ElderCare", "StoryBook", "SkillPairs", "CrossPost", "CrossInbox", "ShopWords", "PostTimes", "VoiceMode")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -34,6 +35,17 @@ LESSONS = [
     {"id": "write",    "title": "Captions and posts in your language", "body": "Give a few words; get a caption and hashtags in the language you write. You edit and post it yourself.", "route": "RjiWrite", "needs": "rjiSocial"},
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
     {"id": "sites",    "title": "Help with websites", "body": "RAJI reads a page, or fills the boxes of a form on a listed website after your yes. You sign in, send and pay yourself, and Stop now is always there.", "route": "RjiSites", "needs": "rjiSites"},
+    {"id": "voicemode", "title": "Use LoopVib by voice", "body": "RAJI reads what is new and does what you say. It repeats the action and waits for your yes before anything is sent.", "route": "VoiceMode", "needs": "voiceMode"},
+    {"id": "town", "title": "Ask your town", "body": "Ask one question and people nearby who chose to answer get it. Your exact place is never shown.", "route": "TownAsk", "needs": "askTown"},
+    {"id": "near", "title": "What is open near you now", "body": "Shops, food and helpers near you that are open at this moment.", "route": "NearNow", "needs": "nearNow"},
+    {"id": "cuts", "title": "Power and water cuts", "body": "See cuts that people near you reported, and report one yourself.", "route": "AreaCuts", "needs": "areaCuts"},
+    {"id": "blood", "title": "Blood help", "body": "Ask for blood or offer to give it. A checker looks at each request first, and phone numbers stay hidden.", "route": "BloodHelp", "needs": "bloodHelp"},
+    {"id": "elder", "title": "Look after an elder", "body": "With their yes, set daily medicine and check-in reminders for a parent. They can stop it at any time.", "route": "ElderCare", "needs": "elderCare"},
+    {"id": "book", "title": "A book from your family's stories", "body": "Answer short questions with your family and keep the answers together as a book you can print.", "route": "StoryBook", "needs": "storyBook"},
+    {"id": "skills", "title": "Swap skills", "body": "Teach what you know and learn what someone else knows. No money is involved.", "route": "SkillPairs", "needs": "skillPairs"},
+    {"id": "crosspost", "title": "Post once, share to your other apps", "body": "Connect your own accounts, choose the apps and post. RAJI shows which app took it and which did not.", "route": "CrossPost", "needs": "crossPost"},
+    {"id": "crossinbox", "title": "Messages from your other apps", "body": "Read and answer messages from your connected business accounts here. RAJI can suggest a reply; you send it.", "route": "CrossInbox", "needs": "crossInbox"},
+    {"id": "posttimes", "title": "The best time to post", "body": "See when your own followers are here, from your own posts only.", "route": "PostTimes", "needs": "bestTime"},
     {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]

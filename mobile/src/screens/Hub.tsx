@@ -17,6 +17,7 @@ import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { plain, useSwitch } from '../lib/config';
+import { WaOnProfile } from '../ideas/Hooks';
 import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
@@ -297,6 +298,7 @@ function CreatorProfileShown({ navigation, route }: any) {
           : <Btn small kind="ink" title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} icon={dmGate ? 'user' : 'chat'} disabled={dmGate === 'sent'} style={{ flex: 1 }}
           onPress={message} />) : null}
       </View>
+      <WaOnProfile id={id} />{/* ideas26 #17 (waTaps, OFF) */}
       {online() && (f as any).creatorRequests === true ? <Btn small kind="ghost" icon="bulb" title={$t("app.screens.Hub.request_a_drop", "Request a Drop")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('Asks', { kind: 'request', creatorId: id, creatorName: shown.name })} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {f.money && f.tips && tipOn ? <Btn small kind="ghost" title={$t("app.screens.Hub.send_props", "Send Props")} icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}

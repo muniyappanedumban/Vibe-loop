@@ -1,4 +1,5 @@
 import { PostExtras } from '../components/PostExtras';
+import { PostIdeas } from '../ideas/Hooks';
 import { PlaceCardPick } from '../components/ProfilePostMore';
 import { VideoOwnerTools } from '../components/VideoMore';
 import { vfs, vsp } from '../theme/tokens';
@@ -346,7 +347,7 @@ export function EditPost({ navigation, route }: any) {
               <Btn small kind="ghost" title={$t("app.r187.keep_editing", "Keep editing")} disabled={busy} onPress={() => setAskVersion(false)} />
             </View>
           </Card> : null}
-          <PostExtras post={p} />
+          <PostExtras post={p} /><PostIdeas post={p} navigation={navigation} />
           <PlaceCardPick post={p} show={show} />
           <VideoOwnerTools post={p} show={show} />
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />

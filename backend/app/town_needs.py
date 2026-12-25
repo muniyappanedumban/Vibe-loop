@@ -123,7 +123,7 @@ def ask(b: NeedIn, u: M.User = Depends(write_limit("post")), db: Session = Depen
     N.once_more(db, "bloodday", u.id, 2, "Two requests a day at most. Call the hospital or the helpline")
     i, now = M.nid("bl"), M.now_ms(); kv_put(db, R, i, {"by": u.id, "town": t, "group": b.group, "units": b.units, "hospital": hospital, "when": when, "phone": encrypt(b.phone.replace(" ", "")), "state": "waiting", "at": now, "until": now + 2 * N.DAY})
     db.commit()
-    for c in _cfg(db)["checkers"]: N.tell(c, "A blood request waits for your call", f"{b.group}, {hospital}", "Notices", {})
+    for c in _cfg(db)["checkers"]: N.tell(c, "A blood request waits for your call", f"{b.group}, {hospital}", "BloodHelp", {})
     return _rj(db, i, _req(db, i), u)
 
 def _asked(db: Session, u: M.User, v: dict) -> bool:

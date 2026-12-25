@@ -1,3 +1,4 @@
+import { PageLink } from '../../ideas/Hooks';
 import { vsp } from '../../theme/tokens';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { niceDay } from '../../lib/niceDay';
@@ -99,7 +100,7 @@ export function SkillSwapBoard({ navigation }: any) {
   </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.skill_swap_board", "Skill Swap Board")} sub={$t("app.screens.extras.B3.teach_one_thing_learn_another", "Teach one thing, learn another")} />
-    <SessionsLink module="skillSwap" navigation={navigation} />
+    <SessionsLink module="skillSwap" navigation={navigation} /><PageLink sw="skillPairs" route="SkillPairs" navigation={navigation} />
     <Card>
       <Field label={$t("app.screens.extras.B3.i_can_teach", "I can teach")} value={teach} onChangeText={setTeach} maxLength={60} placeholder={$t("app.screens.extras.B3.guitar", "Guitar")} />
       <Field label={$t("app.screens.extras.B3.i_want_to_learn", "I want to learn")} value={learn} onChangeText={setLearn} maxLength={60} placeholder={$t("app.screens.extras.B3.python", "Python")} />

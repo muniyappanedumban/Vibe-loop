@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { DubSound, useDub } from '../ideas/dub';
 import { useOneSound, useScreenFocused } from '../lib/oneSound';
 import { vfs, vsp } from '../theme/tokens';
 import { noGreen } from '../theme/skylineTheme';
@@ -76,8 +77,8 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
   const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
   const autoPlay = autoPlayAsked && sw.autoplay;
-  const vol = edit?.volume ?? 100; const muted = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted);
-  const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
+  const vol = edit?.volume ?? 100; const dubUrl = useDub(d => d.by[uri] ?? null); const wantsMute = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted); const muted = wantsMute || !!dubUrl;      // ideas26 #5: another voice plays instead of the video's own sound
+  const toggle = () => once ? setOnceMuted(!wantsMute) : sound ? setPrefMuted(!wantsMute) : setLocal(wantsMute);
   const [front, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
@@ -169,9 +170,10 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
       <Animated.View {...(fitOn ? pinch.panHandlers : null)} style={[StyleSheet.absoluteFill, fitOn ? { transform: [{ scale: zoom }] } : null]}><SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom></Animated.View>
       {fitOn && !bleed && !flick?.clean ? <Pressable onPress={() => setChoice(shownFit === 'cover' ? 'contain' : 'cover')} accessibilityRole="button" accessibilityLabel={shownFit === 'cover' ? $t('app.components.VideoClip.show_whole', 'Show the whole video') : $t('app.components.VideoClip.fill_screen', 'Fill the screen')} hitSlop={8} style={[s.fitBtn, sideTop != null && { left: 14 + 52, bottom: undefined, top: ctlTop, height: 36, justifyContent: 'center' }]}><Text style={s.fitTxt}>{shownFit === 'cover' ? $t('app.components.VideoClip.fit', 'Fit') : $t('app.components.VideoClip.fill', 'Fill')}</Text></Pressable> : null}
       <LensOverlay lens={lens} city={city} />
+      {dubUrl && active ? <DubSound key={dubUrl} url={dubUrl} video={player} playing={playing} muted={wantsMute} /> : null}
       {resumeAt ? <Pressable accessibilityRole="button" onPress={() => { try { player.currentTime = resumeAt; } catch { /* not ready */ } setResumeAt(null); }} style={s.resume}><Text style={s.resumeT}>{$t('app.components.VideoClip.resume', 'Carry on from {at}').replace('{at}', mmss(resumeAt))}</Text></Pressable> : null}
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
-      {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
+      {extra ? <ClipControls player={player} muted={wantsMute} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
       {host && !flick?.clean && !once && active && untouched(edit, lens) ? <OpenInPlayer uri={uri} {...host} at={() => player.currentTime} style={[{ position: 'absolute', left: 14, top: (ctlTop ?? 64) }, host.style]} /> : null}
       {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} /></Mo></View> : <CaptionView c={cap} />) : null}
       {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} chipStyle={sideTop != null ? { right: 'auto', left: 14, top: ctlTop, height: 36, borderRadius: 18, minWidth: 44 } : undefined} onTap={flick.onTap} plain={flick.plain} clean={flick.clean} /> : null}
@@ -179,8 +181,8 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
       {sound && ownSpeaker && !flick?.clean && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: vsp(10) }, ctlLeft != null && { left: ctlLeft, right: undefined }, sideTop != null && { top: ctlTop, left: 14 + 52 + 56 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
-      {sideTop != null ? <SideVolume player={player} muted={muted} onMute={toggle} most={Math.min(1, vol / 100)} bar={barOn && !flick?.clean} style={{ left: 14, top: sideTop }} />   /* owner 21 Dec: the speaker stays visible in the clean picture too; only the volume bar hides */ : ((sound && ownSpeaker) || localSound) ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }, ctlLeft != null && { left: ctlLeft, right: undefined }]}>
-        <Ev motionKey="glow.mute_toggle" kind="pop" when={sound && !once && !seek} trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Ev></Pressable> : null}
+      {sideTop != null ? <SideVolume player={player} muted={wantsMute} onMute={toggle} most={Math.min(1, vol / 100)} bar={barOn && !flick?.clean} style={{ left: 14, top: sideTop }} />   /* owner 21 Dec: the speaker stays visible in the clean picture too; only the volume bar hides */ : ((sound && ownSpeaker) || localSound) ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={wantsMute ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !wantsMute }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }, ctlLeft != null && { left: ctlLeft, right: undefined }]}>
+        <Ev motionKey="glow.mute_toggle" kind="pop" when={sound && !once && !seek} trigger={wantsMute}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{wantsMute ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Ev></Pressable> : null}
     </View>
   );
 }

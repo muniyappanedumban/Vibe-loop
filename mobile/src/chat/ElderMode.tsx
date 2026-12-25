@@ -36,7 +36,7 @@ function Big({ icon, word, sub, onPress }: { icon?: ChatIconName; word: string; 
 const Grid = ({ children }: { children: React.ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14, marginBottom: 14 }}>{children}</View>;
 
 export function ElderHome({ navigation }: any) {
-  useBack(); const vaultIds = useVaultForCounts(); const d = useElder(s => s.d); const convs = useChat(s => s.convs), shown = useShown(); const raji = useSwitch('rji'); const callsOn = useConfig(s => (s.cfg.features as any)?.calls !== false);
+  useBack(); const careOn = useSwitch('elderCare'); const vaultIds = useVaultForCounts(); const d = useElder(s => s.d); const convs = useChat(s => s.convs), shown = useShown(); const raji = useSwitch('rji'); const callsOn = useConfig(s => (s.cfg.features as any)?.calls !== false);
   const name = useSession(s => s.accounts.find(a => a.id === s.activeId)?.name ?? ''); const [last, setLast] = useState<any>(null);
   useEffect(() => { if (callsOn && online()) call<any[]>('GET', callsPath('all')).then(r => setLast(r.find(x => x.peer) ?? null)).catch(() => {}); }, [callsOn]);
   const n = hushUnreadChats(convs, vaultIds); const part = partOfDay(new Date().getHours());
@@ -48,6 +48,7 @@ export function ElderHome({ navigation }: any) {
       <Big icon="camera" word={$t('app.chat.ElderMode.photos', 'Photos')} onPress={() => go('photos')} /><Big icon="shield" word={$t('app.chat.ElderMode.help', 'Help')} onPress={() => go('help')} /></Grid>
     {callsOn && last && shown(d?.people.find(p => p.id === last.peer.id)?.convId ?? convs.find(c => !c.group && c.members?.[0]?.id === last.peer.id)?.id) ? <HushLockInline><CCard style={{ marginBottom: 14, gap: 10 }}><CRow lead={<CAvatar name={last.peer.name} h={last.peer.hue ?? 180} size={48} uri={last.peer.avatar} />} title={last.peer.name} sub={`${last.status === 'missed' && last.direction !== 'out' ? $t('app.chat.ElderMode.missed', 'Missed call') : $t('app.chat.ElderMode.last_call', 'Last call')} · ${when(last.startedAt)}`} />
       <CBtn title={$t('app.chat.ElderMode.call_back', 'Call back')} icon="phone" onPress={() => navigation.navigate('Call', { peer: last.peer, media: 'audio' })} /></CCard></HushLockInline> : null}
+    {careOn ? <View style={{ marginBottom: 14 }}><CBtn title={$t('app.chat.ElderMode.care', 'Medicine and “I reached home”')} icon="clock" onPress={() => navigation.navigate('ElderCare')} /></View> : null}
     {raji ? <CBtn title={$t('app.chat.ElderMode.speak', 'Speak to RAJI')} icon="mic" onPress={() => navigation.navigate('RjiAi')} /> : null}</CScreen>;
 }
 

@@ -91,6 +91,7 @@ import { PlaceStrip } from './Travel';
 import { QuestionCard, LinkCard, LinkBar } from '../components/PostKinds';
 import { DishOnPost } from '../own/Dish';
 import { ProductTags } from '../components/ProductTags';
+import { OnPost } from '../ideas/Hooks';
 import { viewStart, viewEnd, flushViews, seenBefore, useSeenSkip } from '../lib/views';
 import { boostEnd, boostStart, dropBoosts, rememberBoosts } from '../lib/boostSeen';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -394,6 +395,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
       <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} />
       {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />}
+      {inDetail ? <OnPost post={p} mine={p.by === 'me' || !!p.mine} navigation={navigation} /> : null}{/* ideas26 #5 and #6: other voices, ask the shop (OFF) */}
       {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', ...(lc ? { gap: tight ? S.sm : S.md, paddingHorizontal: S.md, paddingTop: S.sm, minHeight: LOOK.actionRow } : { gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }) }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, minWidth: 44, justifyContent: 'center' }}>
@@ -812,6 +814,7 @@ export function Motion({ navigation }: any) {
               <PlaceStrip p={p} navigation={navigation} light />
               {activeId === p.id ? <DishOnPost postId={p.id} has={!!(p as any).canvas?.dish} dark /> : null}
               <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} dark onOpen={o => setShopOpen(o ? p.id : null)} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />
+              {activeId === p.id ? <OnPost post={p} mine={p.by === 'me' || !!p.mine} navigation={navigation} dark /> : null}
               {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
             </View>
             </View>

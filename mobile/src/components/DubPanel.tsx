@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
 import { AudioPlayer } from './AudioPlayer';
+import { ShareVoice } from '../ideas/Hooks';
 import { T, S } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, LANG_NAMES } from '../lib/config';
@@ -40,6 +41,7 @@ export function DubPanel({ path }: { path: string }) {
     {busy(job?.status) ? <Text style={T.small} accessibilityLiveRegion="polite">{$t("app.components.DubPanel.making", "Making the dubbed sound. You can leave this screen.")} ({name(job?.lang)})</Text> : null}
     {job?.status === 'done' && job.url ? <View style={{ gap: S.xs }}>
       <AudioPlayer url={job.url} title={`${$t("app.components.DubPanel.dubbed_in", "Dubbed in")} ${name(job.lang)}`} sub={$t("app.components.DubPanel.by_machine", "Made by a machine. Check every line before you use it.")} />
+      <ShareVoice path={path} lang={job.lang!} />{/* ideas26 #5 (dubTracks, OFF) */}
       {(job.lines ?? []).slice(0, 60).map((l, i) => <Text key={i} style={T.small} selectable>{`${Math.floor(l.at / 60)}:${String(Math.floor(l.at % 60)).padStart(2, '0')}  ${l.said}  →  ${l.dubbed}`}</Text>)}
     </View> : null}
     {job && !busy(job.status) && job.status !== 'none' && job.error ? <Text style={T.small}>{job.error}</Text> : null}

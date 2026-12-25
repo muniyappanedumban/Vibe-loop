@@ -37,7 +37,7 @@ const named = (k: string): string => ({ police: $t(K + 'kind_police', 'Pretendin
 type Msg = { id: string; from: string; text?: string; plain?: string; enc?: unknown; deleted?: boolean };
 /** Above the typing box of a 1:1 chat: the newest of their last few messages that looks like a scam. */
 export function ScamWarn({ msgs, peer, onShow }: { msgs: Msg[]; peer?: string; onShow: (words: string, bad?: boolean) => void }) {
-  const on = useFamilyOn() && !!peer; const { d, known } = useFamily(on); const [busy, setBusy] = useState(false);
+  const more = useSwitch('shieldMore'); const on = useFamilyOn() && !!peer; const { d, known } = useFamily(on); const [busy, setBusy] = useState(false);
   if (!on || !d?.warn) return null;
   let hit: { id: string; kind: ScamKind } | null = null;
   for (const m of msgs.slice(-12).reverse()) { if (m.from === 'me' || m.deleted || known.includes(m.id)) continue; const kind = scamKind(m.enc ? m.plain : m.text, d); if (kind) { hit = { id: m.id, kind }; break; } }
@@ -46,11 +46,13 @@ export function ScamWarn({ msgs, peer, onShow }: { msgs: Msg[]; peer?: string; o
   const run = (f: () => Promise<void>) => { if (busy) return; setBusy(true); f().catch(e => onShow(wordsOf(e), true)).finally(() => setBusy(false)); };
   const tellable = d.tell && d.trusted?.state === 'yes';
   return <View key={id} accessibilityRole="alert"><CCard style={{ marginBottom: S.sm, gap: S.sm }}>
-    <Text style={ct.h3}>{$t(K + 'looks', 'This looks like a scam')}</Text><Text style={ct.small}>{why(kind)}</Text>
+    <Text style={ct.h3}>{more ? $t(K + 'stop_looks', 'Stop. This looks like a scam.') : $t(K + 'looks', 'This looks like a scam')}</Text><Text style={ct.small}>{why(kind)}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <CBtn small kind="coral" title={$t(K + 'block', 'Block and report')} disabled={busy} onPress={() => run(async () => { const r = await blockAndReport({ account: () => useSession.getState().activeId, block: () => block(peer!, true), report: () => call('POST', '/reports', { target: peer, reason: 'Scam' }) }); onShow(r.words, !r.ok); if (r.ok) fine(); })} />
-      {tellable ? <CBtn small kind="ghost" title={$t(K + 'tell', 'Tell {name}').replace('{name}', d.trusted!.name)} disabled={busy} onPress={() => run(async () => { await call('POST', '/family-shield/tell', { kind }); onShow($t(K + 'told', '{name} knows you may need them').replace('{name}', d.trusted!.name)); })} /> : null}
-      <CBtn small kind="ghost" title={$t(K + 'know', 'I know this person')} disabled={busy} onPress={fine} /></View></CCard></View>;
+      {tellable ? <CBtn small kind="ghost" title={(more ? $t(K + 'ask_trust', 'Ask {name}, who you trust') : $t(K + 'tell', 'Tell {name}')).replace('{name}', d.trusted!.name)} disabled={busy} onPress={() => run(async () => { await call('POST', '/family-shield/tell', { kind }); onShow($t(K + 'told', '{name} knows you may need them').replace('{name}', d.trusted!.name)); })} /> : null}
+      <CBtn small kind="ghost" title={$t(K + 'know', 'I know this person')} disabled={busy} onPress={fine} />
+      {more ? <CBtn small kind="ghost" icon="phone" title={$t(K + 'lost', 'Lost money? Call {n}').replace('{n}', d.helpLine)} onPress={() => { Linking.openURL(`tel:${d.helpLine}`).catch(() => {}); }} /> : null}</View>
+    {more ? <Text style={ct.small}>{$t(K + 'on_phone', 'Checked on this phone. The message was not sent to LoopVib.')}</Text> : null}</CCard></View>;
 }
 
 /** On the RAJI Shield screen: the person's own control, and the people who asked them. */

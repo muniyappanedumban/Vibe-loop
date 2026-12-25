@@ -123,6 +123,7 @@ import * as Speech from 'expo-speech';
 import * as Clipboard from 'expo-clipboard';
 import { polish, phrasebook } from '../textTools';
 import { useFeature as useFlag } from '../../lib/config';
+import { planLine } from '../../ideas/rules';
 import { mayGoPlain } from '../sealGate';
 import { sealedSupported, sealedReadyFor, startSealed, decideDevice, deviceSnapshot, NewDeviceError, type PendingDevice } from '../sealed/machine';
 import { unverifiedSenderNote, groupDeviceLines, keyStateNote } from '../keyPins';
@@ -527,12 +528,14 @@ function ChatRoomScreen({ navigation, route }: any) {
   });
   const closeOnce = () => { const v = onceView; setOnceView(null); if (v?.media.length) import('../sealMedia').then(x => x.forgetOpened(v.media)).catch(() => {}); };
   const sendCard = (text: string): Promise<any> => (sealed ? sendText(text) : chat.send(id, { text }));
+  const planOn = [useSwitch('chatPlan'), useSwitch('rji')].every(Boolean);
   const send = () => { if (sendingNow.current) return; sendingNow.current = true; buzz(); return run(sendOnce).finally(() => { sendingNow.current = false; }); };
   const sendOnce = async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show($t('app.chat.screens.Chats.poll_sent_polls_are_not_end_to', 'Poll sent · polls are not end-to-end encrypted')); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
     if (editing) { await chat.edit(id, editing.id, txt); setEditing(null); setTxt(''); return; }
     if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts, ...(pollPicsOn && picsFor(opts, pollPics) ? { pics: picsFor(opts, pollPics) } : {}), ...quizBody(opts, quizRight, quizWhy) } }); setPollPics({}); setQuizRight(null); setQuizWhy(''); setPollQ(''); setMode('text'); return; }
     if (!txt.trim()) return;
+    if (planOn && c?.group && planLine(txt)) { await call('POST', `/conv/${id}/plan`, { text: txt.trim().slice(0, 300) }); setTxt(''); navigation.navigate('GroupPlan', { convId: id }); return; }      // ideas26 #4: the one line goes to RAJI, not into the chat
     if (mode === 'viewonce' && once === 'hidden') { setMode('text'); throw new Error($t('app.chat.screens.Chats.once_not_here', 'View-once isn’t available in this encrypted chat yet. Your text is still here: send it as a normal message.')); }
     if (mode === 'viewonce' && once === 'sealed') await sendText(txt.trim(), { replyTo: reply?.id, viewOnce: true });
     else if (mode === 'viewonce') await chat.send(id, { text: txt.trim(), replyTo: reply?.id, viewOnce: true, ...(peek === 'three' ? { viewLimit: 3 } : peek === 'hour' ? { viewForSec: 3600 } : {}) } as any);
