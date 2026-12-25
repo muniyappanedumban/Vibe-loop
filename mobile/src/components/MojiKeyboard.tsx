@@ -79,7 +79,7 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
         accessibilityLabel={$t('app.components.MojiKeyboard.search', 'Search emojis (English or Hindi)')} />
       <Pressable onPress={f.back} accessibilityRole="button" accessibilityLabel={$t('app.components.MojiKeyboard.delete', 'Delete')} hitSlop={6} style={s.btn}><Icon name="undo" size={22} color={C.ink} /></Pressable>
     </View>
-    {q.trim() ? null : <FlatList horizontal data={tabs} keyExtractor={t => t} showsHorizontalScrollIndicator={false} style={s.tabs} contentContainerStyle={{ gap: 6 }}
+    {q.trim() ? null : <FlatList horizontal keyboardShouldPersistTaps="handled" data={tabs} keyExtractor={t => t} showsHorizontalScrollIndicator={false} style={s.tabs} contentContainerStyle={{ gap: 6 }}
       renderItem={({ item: t }) => <Pressable onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[s.chip, tab === t && s.chipOn]}>
         {t === 'recent' ? <Icon name="clock" size={16} color={tab === t ? C.white : C.ink} /> : t === 'favs' ? <Icon name="star" size={16} color={tab === t ? C.white : C.ink} /> : null}
         <Text style={{ fontWeight: '700', color: tab === t ? C.white : C.ink }}>{label(t)}</Text></Pressable>} />}

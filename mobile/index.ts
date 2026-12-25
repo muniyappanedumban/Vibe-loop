@@ -4,6 +4,7 @@ import { registerRootComponent } from 'expo';
 import './src/lib/installRandom';   // first: encryption, vault and backup need it
 import './src/lib/crash';   // ENT-2: report uncaught errors to /client-errors
 import './src/lib/openWords';   // a link, UPI or phone app that does not open says so in plain words
+import './src/lib/firstTapOn';   // with the keyboard open, a tap on a chip or a result counts the first time
 import { loadAppliedTheme, applyTheme } from './src/theme/applyTheme';
 import { loadSkyline, skylineTheme, skylineSoftInk } from './src/theme/skylineTheme';
 import { SKY_TYPE, skylineType } from './src/theme/skyline';
