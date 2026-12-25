@@ -35,7 +35,7 @@ function Gated({ page, navigation, children }: { page: string; navigation: NavPr
       .catch(e => { if (live) { setWhy(noAccount(e?.message) ? 'account' : 'failed'); setOk(false); } });
     return () => { live = false; }; }, [page, n]);
   if (ok === null) return <Screen><Header title="Ads Manager" /><LoadState loading /></Screen>;
-  return ok ? <>{children}</> : <Screen><Header title="Ads Manager" />{why === 'account' ? <CreateAccount open={() => navigation.navigate('Business')} /> : <Card><Text style={T.h3}>{why2(why)[0]}</Text><Text style={[T.small, { marginTop: 4 }]}>{why2(why)[1]}</Text>
+  return ok ? <>{children}</> : <Screen><Header title={$t("app.ads.adsScreens.ads_manager", "Ads Manager")} />{why === 'account' ? <CreateAccount open={() => navigation.navigate('Business')} /> : <Card><Text style={T.h3}>{why2(why)[0]}</Text><Text style={[T.small, { marginTop: 4 }]}>{why2(why)[1]}</Text>
     <Btn small title={why === 'failed' ? $t('app.ads.again', 'Try again') : $t('app.ads.go', 'Go to your ads')} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { if (why === 'failed') { setOk(null); setN(n + 1); } else navigation.navigate('Business'); }} /></Card>}</Screen>;
 }
 
