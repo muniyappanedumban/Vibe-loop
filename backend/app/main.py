@@ -1844,6 +1844,7 @@ from . import live_tickets; app.include_router(live_tickets.router)  # L1659 tic
 from . import installtrack; app.include_router(installtrack.router)  # R170 InstallTrack (+R169 AppLaunch): install funnel per product, kept once per event (features.installTrack OFF; tab vibeloop4)
 from . import business_appeals  # noqa: E402,F401  R169 refused businesses appeal through /appeals (features.businessAppeals OFF; vibeloop5 bg)
 from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood Bubble: my bubbles in one chat take a mood colour for a day (features.moodBubble OFF; vibeloop4)
+from . import chat_moods; app.include_router(chat_moods.router)  # owner 26 Dec LoopVib Chat effects engine: mood emoji, send effects, chat mood (chatMoodSet, chatSendFx, chatRoomMood OFF; vibeloop8)
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
