@@ -5,7 +5,8 @@ import { useSkyline } from '../theme/skylineHooks';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput } from 'react-native';
 import { C, T } from '../theme/tokens';
-import { Card, Btn } from './UI';
+import { Card, Btn, Screen, Header, Chip, Field, Row, useToast } from './UI';
+import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
 import { pageSideOpen } from '../lib/sides';
 
@@ -28,4 +29,48 @@ export function FeedbackPrompt({ app }: { app: 'glow' | 'hush' }) {
         <Btn small title="Send" disabled={!score} onPress={() => send(score)} /><Btn small kind="ghost" title="Not now" onPress={() => send(null)} /></View>
     </Card>
   );
+}
+
+/** UX gap 12 (features.feedbackAnytime, OFF): the same 1 to 5 and a note, whenever the person wants to tell us (Settings, Help). Feeds POST /feedback/anytime,
+ *  which lands with the survey's answers (no name). Three a week; the server says so plainly. */
+export function SendFeedback({ route }: any) {
+  const K = 'app.components.FeedbackPrompt.';
+  const [app, setApp] = useState<'glow' | 'hush'>(route?.params?.app === 'hush' ? 'hush' : 'glow'); const [score, setScore] = useState<number | null>(null);
+  const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [done, setDone] = useState(false); const { toast, show } = useToast();
+  const send = async () => {
+    if (busy || !score) return; if (!online()) return show($t(K + 'offline', 'You are offline. Try again when you are back online.'), 'err');
+    setBusy(true);
+    try { await call('POST', '/feedback/anytime', { app, score, note: note.trim() }); setDone(true); }
+    catch (e: any) { show(e?.message ?? $t(K + 'not_sent', 'Not sent. Try again.'), 'err'); }
+    finally { setBusy(false); }
+  };
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title={$t(K + 'title', 'Send feedback')} sub={$t(K + 'sub', 'A person on our team reads every note')} />
+    {done ? <Card><Text style={T.h3}>{$t(K + 'thanks', 'Thank you')}</Text><Text style={[T.body, { marginTop: 4 }]}>{$t(K + 'thanks_sub', 'We read it. To get an answer about a problem, contact support instead.')}</Text>
+      <Btn small kind="ghost" title={$t(K + 'another', 'Send another')} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={() => { setDone(false); setScore(null); setNote(''); }} /></Card> : <>
+      <Card>
+        <Text style={T.h3} accessibilityRole="header">{$t(K + 'which', 'Which part?')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['glow', 'hush'] as const).filter(a => pageSideOpen(a)).map(a => <Chip key={a} label={a === 'glow' ? 'Glow' : 'Hush'} active={app === a} onPress={() => setApp(a)} />)}</View>
+        <Text style={[T.h3, { marginTop: 14 }]} accessibilityRole="header">{$t(K + 'how', 'How is it for you?')}</Text>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n =>
+          <Pressable key={n} onPress={() => setScore(n)} accessibilityRole="radio" accessibilityState={{ selected: score === n }} accessibilityLabel={`${n} / 5`}
+            style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: score === n ? C.violet : C.line }}>
+            <Text style={{ color: score === n ? '#fff' : C.ink, fontWeight: '700' }}>{n}</Text></Pressable>)}</View>
+        <Field label={$t(K + 'note', 'What should we fix or keep? (optional)')} value={note} onChangeText={setNote} multiline maxLength={600} />
+        <Text style={[T.tiny, { color: C.inkSoft, textAlign: 'right' }]}>{note.length}/600</Text>
+      </Card>
+      <Btn title={busy ? $t(K + 'sending', 'Sending…') : $t(K + 'send', 'Send')} icon="send" disabled={busy || !score} onPress={send} style={{ marginTop: 12 }} />
+      <Text style={[T.small, { marginTop: 10, color: C.inkSoft }]}>{$t(K + 'no_name', 'Your note is kept without your name. Never write a password or a code here.')}</Text>
+    </>}
+  </Screen>{toast}</View>;
+}
+
+/** Settings and Help: Send feedback and Messages from LoopVib (UX gaps 10 and 12). Nothing at all while both switches are off. */
+export function TellUsRows({ navigation, app = 'glow', dark }: { navigation: any; app?: 'glow' | 'hush'; dark?: boolean }) {
+  const fb = useSwitch('feedbackAnytime'), past = useSwitch('pastAnnouncements');
+  if (!fb && !past) return null;
+  return <Card dark={dark} style={{ marginBottom: 12 }}>
+    {fb ? <Row icon="spark" title={$t('app.components.FeedbackPrompt.row_feedback', 'Send feedback')} sub={$t('app.components.FeedbackPrompt.row_feedback_sub', 'Tell us what to fix or keep, any time')} onPress={() => navigation.navigate('SendFeedback', { app })} /> : null}
+    {past ? <Row icon="bell" title={$t('app.components.FeedbackPrompt.row_past', 'Messages from LoopVib')} sub={$t('app.components.FeedbackPrompt.row_past_sub', 'Announcements you saw before')} onPress={() => navigation.navigate('PastAnnouncements')} /> : null}
+  </Card>;
 }

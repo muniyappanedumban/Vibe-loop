@@ -25,7 +25,7 @@ import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
-import { FeedbackPrompt } from '../../components/FeedbackPrompt';
+import { FeedbackPrompt, TellUsRows } from '../../components/FeedbackPrompt';
 import { SkySide } from '../../theme/skylineHooks';
 import { catalogOn, itemId } from '../../lib/catalog10k';
 import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';
@@ -344,7 +344,7 @@ export function HushChats({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
-      <SkySide.Provider value="hush"><FeedbackPrompt app="hush" /></SkySide.Provider>
+      <SkySide.Provider value="hush"><FeedbackPrompt app="hush" /><TellUsRows navigation={navigation} app="hush" /></SkySide.Provider>
       <BringChatRow navigation={navigation} />
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>

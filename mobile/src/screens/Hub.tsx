@@ -1,4 +1,5 @@
 import { vfs, vsp } from '../theme/tokens';
+import { TellUsRows } from '../components/FeedbackPrompt';
 import { ProfileMore } from '../components/ProfilePostMore';
 import { ChannelTrailer } from '../components/VideoMore';
 import { tabAlias } from '../lib/tabs';
@@ -102,6 +103,7 @@ export function ContentHub({ navigation, route }: any) {
       <HowToVideos />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
       <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title={$t("app.screens.Hub.service_status", "Service status")} sub={$t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first")} /></Card>
+      <TellUsRows navigation={navigation} app={module === 'hush' ? 'hush' : 'glow'} />
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>

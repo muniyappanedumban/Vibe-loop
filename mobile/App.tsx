@@ -58,7 +58,8 @@ import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
 import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, OFF
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
-import { AnnouncementHost } from './src/components/AnnouncementHost';
+import { AnnouncementHost, PastAnnouncements } from './src/components/AnnouncementHost';
+import { SendFeedback } from './src/components/FeedbackPrompt';
 import { InAppHost } from './src/components/InAppHost';
 import { LinkSheetHost } from './src/components/LinkSheet';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
@@ -111,7 +112,7 @@ import { landOn } from './src/lib/sides';
 import { pageFor } from './src/lib/pushOpen';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
-import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
+import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote, MaintenanceSoon } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
 import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
@@ -254,7 +255,8 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   TownAsk: needs('askTown', TownAsk), NearNow: needs('nearNow', NearNow), CartHere: needs('cartHere', CartHere), AreaCuts: needs('areaCuts', AreaCuts), BloodHelp: needs('bloodHelp', BloodHelp), GroupPlan: needs('chatPlan', GroupPlan), ElderCare: needs('elderCare', ElderCare), StoryBook: needs('storyBook', StoryBook), SkillPairs: needs('skillPairs', SkillPairs), CapsulePair: needs('capsulePair', CapsulePair), CrossPost: needs('crossPost', CrossPost), CrossInbox: needs('crossInbox', CrossInbox), CreditAsks: needs('creditRepost', CreditAsks), ShopWords: needs('shopWords', ShopWords), WaButton: needs('waTaps', WaButton), PostTimes: needs('bestTime', PostTimes), VoiceMode: needs('voiceMode', VoiceMode),   // owner 26 Dec: 21 new features (each OFF)
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
-  PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
+  PublishPreview: needs('publishRules', PublishPreview),
+  PastAnnouncements: needs('pastAnnouncements', PastAnnouncements), SendFeedback: needs('feedbackAnytime', SendFeedback),   // 26 Dec UX gaps 10 and 12 (both OFF)   // R187 s18: per-destination preview (publishRules, OFF)
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
   AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
@@ -464,6 +466,7 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <MaintenanceSoon navigate={r => { try { (navRef as any).navigate(r); } catch {} }} />
       <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />

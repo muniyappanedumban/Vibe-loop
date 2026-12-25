@@ -20,7 +20,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { followBackId } from '../lib/smallRules';
 import { Mo } from '../lib/motionKit';
 import { AppIconPicker } from '../components/AppIconPicker';
-import { FeedbackPrompt } from '../components/FeedbackPrompt';
+import { FeedbackPrompt, TellUsRows } from '../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../lib/catalog10k';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useRef, useState } from 'react';
@@ -208,6 +208,7 @@ export function Settings({ route, navigation }: any) {
         <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><SkyTop title={simple ? (sec ? plainSec[sec] : $t("app.screens.Extras.settings", "Settings")) : sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec && !simple ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
+        {!sec ? <TellUsRows navigation={navigation} /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
