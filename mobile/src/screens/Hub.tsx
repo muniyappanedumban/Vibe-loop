@@ -29,6 +29,7 @@ import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
+import { twoLines } from '../lib/tall';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
@@ -514,7 +515,7 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${shelfPrice(p.price)}`}
           style={{ width: 150 }}><Card style={{ padding: vsp(10) }}>
-            <Text style={T.h3} numberOfLines={2}>{p.title}</Text>
+            <Text style={[T.h3, twoLines(T.h3.fontSize)]} numberOfLines={2}>{p.title}</Text>
             <Text style={[T.small, { marginTop: 4 }]}>{shelfPrice(p.price)}{p.stock === 0 ? ' · sold out' : ''}</Text>
             {p.owned ? <Tag label={$t("app.screens.Hub.yours", "YOURS")} /> : null}{p.demo ? <Tag label={$t("app.screens.Hub.demo", "DEMO")} /> : null}
           </Card></Pressable>)}

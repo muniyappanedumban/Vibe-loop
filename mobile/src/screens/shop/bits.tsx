@@ -12,6 +12,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
 import { picture } from '../../lib/picture';
+import { twoLines } from '../../lib/tall';
 import { t as $t, useSwitch } from '../../lib/config';
 import { mediaUri } from '../../lib/mediaUri';
 import { columns, isVideo, kmText, notNow, percentOff, starsText } from '../../shop/rules';
@@ -72,7 +73,7 @@ export function ProductCard({ p, width, navigation }: { p: Product; width: numbe
   const plus = async () => { if (p.way === 'online' || notNow(p, $t)) return navigation.push('ShopProduct', { id: p.id }); setBusy(true); try { const c = await shop.cart(); const had = c.parts.flatMap(x => x.lines).find(l => l.productId === p.id && !l.variantId)?.qty ?? 0; await putLine(p.id, null, had + 1); } catch { navigation.push('ShopProduct', { id: p.id }); } finally { setBusy(false); } };
   return <Card style={{ width, padding: vsp(10), gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
     <View><Pic uri={p.picture} kind={p.kind} />{warm ? <PlusButton busy={busy} onPress={plus} label={$t('app.warm.add', 'Add {n} to the cart').replace('{n}', p.name)} /> : null}</View>
-    <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }]}>{p.name}</Text>
+    <Text numberOfLines={2} style={[bold(), { fontSize: vfs(14), marginTop: 4 }, twoLines(vfs(14))]}>{p.name}</Text>
     <Price price={p.price} was={p.was} />
     <Text numberOfLines={2} style={T.small}>{[p.store.name, p.km === null ? '' : kmText(p.km)].filter(Boolean).join(', ')}</Text>
     <Text numberOfLines={1} style={{ color: notNow(p, $t) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: vfs(12) }}>{notNow(p, $t) ?? wayText(p)}</Text>
