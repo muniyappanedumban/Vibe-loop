@@ -1,7 +1,7 @@
 // Send effects (owner 26 Dec, chatSendFx, OFF): ONE list of 37 in three groups; an effect plays once, only on a fresh message; a hidden one opens
 // once; the wipe grid, the letters and the magic words follow their rules; the rain is capped; quotes are cut.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync as readText } from 'node:fs';      // named so: these tests read $t calls and moodSet as written (the strings sweep would wrap plain file reads in untr)
 import { askMagic, askRain, cellAt, chatQuake, clearedShare, excerpt, FRESH_MS, fxForget, fxFresh, fxWords, isOpened, LETTER_MAX, magicMatch, magicOnce, onMagic, onOpened, onQuake, onRain, onShake, openHushed, rainRoom, shakeMsg, steady, wipe } from '../src/lib/sendFxRule';
 import { EFFECTS, EFFECT_IDS, FX_GROUPS, FX_TEXT, HIDE_FX, ICONS, isHideFx, PHONE_RAIN_MAX, readToken } from '../src/lib/moodSet';
 
@@ -22,7 +22,7 @@ test('ONE list of 37 effects in three groups; renamed ids, names, pictures and t
   assert.deepEqual(FX_GROUPS, ['arrive', 'play', 'hide']);
   assert.deepEqual([...HIDE_FX], ['foggy', 'scratch_ticket', 'two_thumbs', 'mirror_note', 'candle_read', 'ribbon_box']); assert.ok(isHideFx('foggy') && !isHideFx('ember') && !isHideFx(undefined));
   assert.equal(EFFECTS.blink.ms, 900 * 3); assert.equal(EFFECTS.ripple.ms, 1600 * 2); assert.equal(EFFECTS.ember.ms, 2200); assert.equal(EFFECTS.pop.rain, 34);
-  const src = readFileSync(new URL('../src/chat/SendFx.tsx', import.meta.url), 'utf8');
+  const src = readText(new URL('../src/chat/SendFx.tsx', import.meta.url), 'utf8');
   for (const f of EFFECT_IDS) {
     const d = EFFECTS[f]; assert.ok(d.ms >= 500 && d.ms <= 3200 && d.rain <= 34, f);
     assert.ok(d.pic.startsWith(':') ? readToken(d.pic) && !readToken(d.pic)!.icon : Object.prototype.hasOwnProperty.call(ICONS, d.pic), `${f} picture`);

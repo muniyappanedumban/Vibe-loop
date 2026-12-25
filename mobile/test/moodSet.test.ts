@@ -1,6 +1,6 @@
 // Owner 26 Dec, LoopVib Chat effects engine: the mood set is complete and unique, tokens are checked part by part, an invalid one stays text,
 // 1-3 emoji alone show big, the picker's diagonal walk never repeats, and the server, admin and phone hold the same lists.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync as readText } from 'node:fs';      // named so: these tests read $t calls and moodSet as written (the strings sweep would wrap plain file reads in untr)
 import * as M from '../src/lib/moodSet';
 import { parseStd, toned, stdFilter, TONES, stdGroups } from '../src/lib/standardEmoji';
 
@@ -16,11 +16,11 @@ test('the shipped ids never change order or go away', () => {
   assert.deepEqual([...M.MOOD_IDS], ['joy', 'love', 'calm', 'party', 'hype', 'cool', 'shy', 'silly', 'hush', 'sleepy', 'dreamy', 'sad', 'lonely', 'angry', 'grumpy', 'shock', 'nervous', 'confused', 'sick', 'bored', 'focus', 'proud', 'thanks', 'mischief']);
   assert.deepEqual([...M.SHADE_IDS], ['mango', 'tangerine', 'coral', 'rose', 'bubblegum', 'orchid', 'grape', 'indigo', 'ocean', 'ice', 'lagoon', 'mint', 'lime', 'sand', 'cocoa', 'slate']);
   assert.deepEqual([...M.PATTERN_IDS], ['plain', 'stripes', 'dots', 'checks', 'waves', 'zigzag', 'grid', 'rings', 'confetti', 'stars', 'scales', 'diamonds', 'camo', 'bricks']);
-  const py = readFileSync(new URL('../../backend/app/chat_moods.py', import.meta.url), 'utf8');
+  const py = readText(new URL('../../backend/app/chat_moods.py', import.meta.url), 'utf8');
   const tuple = (name: string) => JSON.parse('[' + new RegExp(`^${name} = \\(([^)]*)\\)`, 'm').exec(py)![1].replace(/,\s*$/, '') + ']');
   assert.deepEqual(tuple('MOODS'), [...M.MOOD_IDS]); assert.deepEqual(tuple('SHADES'), [...M.SHADE_IDS]); assert.deepEqual(tuple('PATTERNS'), [...M.PATTERN_IDS]);
   assert.deepEqual(tuple('ICONS'), [...M.ICON_IDS]); assert.deepEqual(tuple('EFFECTS'), [...M.EFFECT_IDS]); assert.deepEqual(tuple('MOOD_LABELS'), M.MOOD_IDS.map(m => M.MOODS[m][0]));
-  assert.equal(readFileSync(new URL('../../admin/src/moodSet.ts', import.meta.url), 'utf8'), readFileSync(new URL('../src/lib/moodSet.ts', import.meta.url), 'utf8'));   // admin's copy is the same file
+  assert.equal(readText(new URL('../../admin/src/moodSet.ts', import.meta.url), 'utf8'), readText(new URL('../src/lib/moodSet.ts', import.meta.url), 'utf8'));   // admin's copy is the same file
 });
 
 test('tokens: every part checked, an invalid one stays plain text', () => {
@@ -70,7 +70,7 @@ test('gates: off lists, live count, what falls for an effect', () => {
 });
 
 test('standard emoji: 1,906, each one and each skin tone a real emoji', () => {
-  const l = parseStd(JSON.parse(readFileSync(new URL('../src/data/standardEmoji.json', import.meta.url), 'utf8')));
+  const l = parseStd(JSON.parse(readText(new URL('../src/data/standardEmoji.json', import.meta.url), 'utf8')));
   assert.equal(l.length, 1906); assert.equal(l.filter(e => e.tone).length, 328); assert.equal(stdGroups(l).length, 9);
   const rgi = /^\p{RGI_Emoji}$/v; const bad: string[] = [];
   for (const e of l) { if (!rgi.test(e.ch)) bad.push(e.ch); if (e.tone) for (let t = 1; t < TONES.length; t++) if (!rgi.test(toned(e, t))) bad.push(toned(e, t)); }
