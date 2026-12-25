@@ -175,6 +175,7 @@ const GeoIndia = lazy(() => import('./pages/GeoIndia').then(m => ({ default: m.G
 const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m.BadgeDesk })));
 const GlowTools = lazy(() => import('./pages/GlowTools').then(m => ({ default: m.GlowTools })));
 const MotionGraphics = lazy(() => import('./pages/MotionGraphics').then(m => ({ default: m.MotionGraphics })));
+const EffectsDesk = lazy(() => import('./pages/EffectsDesk').then(m => ({ default: m.EffectsDesk })));   // effects engine (owner yes 26 Dec)
 const VibeMarks = lazy(() => import('./pages/VibeMarks').then(m => ({ default: m.VibeMarks })));
 const StickerPacks = lazy(() => import('./pages/StickerPacks').then(m => ({ default: m.StickerPacks })));
 const HookTemplatesPage = lazy(() => import('./pages/HookTemplates').then(m => ({ default: m.HookTemplatesPage })));
@@ -402,6 +403,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['badges', 'Badge Desk'],
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
+  ['effects', 'Effects'],
   ['vibemarks', 'Vibe Marks'],
   ['stickerpacks', 'Sticker packs'],
   ['hooks', 'Hook Templates'],
@@ -3370,6 +3372,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   badges: BadgeDesk,
   glowtools: GlowTools,
   motion: MotionGraphics,
+  effects: EffectsDesk,
   vibemarks: VibeMarks,
   stickerpacks: StickerPacks,
   hooks: HookTemplatesPage,

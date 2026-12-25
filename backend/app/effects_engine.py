@@ -157,9 +157,13 @@ def admin_list(layer: str = Query("base", max_length=60), a: M.User = Depends(ST
 
 
 def _merge(cur: dict, patch: dict) -> dict:
+    """A part's keys merge; null takes a key out again ("as the group", "the family's preset"). In places, null means today's movement."""
     out = dict(cur)
     for k, v in patch.items():
-        out[k] = {**(cur.get(k) or {}), **v} if isinstance(v, dict) and k not in ("ads",) else v
+        if isinstance(v, dict) and k != "ads":
+            m = {**(cur.get(k) or {}), **v}
+            out[k] = m if k == "places" else {x: y for x, y in m.items() if y is not None}
+        else: out[k] = v
     return out
 
 
