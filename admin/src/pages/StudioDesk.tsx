@@ -2,6 +2,7 @@
    Who gets what is ordinary config in a layer, so every change is versioned; the server's own numbers are studio_desk.py. Staff never see a film here. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { sure } from '../Ask';
 import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { was } from '../settingsTag';
@@ -16,7 +17,7 @@ const WAITS: Record<string, string> = { stopped: 'All film work is stopped by st
 const STATE: Record<string, [string, string]> = { queued: ['Waiting', 'amber'], running: ['Being made', 'violet'], failed: ['Did not work', 'red'] };
 
 export function StudioDesk() {
-  const { Card, Pill, Toggle, sure } = KIT as any; const [tab, setTab] = useState<(typeof TABS)[number]>('Parts'); const [d, setD] = useState<Desk | null>(null); const [ls, setLs] = useState<Record<string, StudioLayer> | null>(null); const [plans, setPlans] = useState<[string, string][]>([]);
+  const { Card, Pill, Toggle } = KIT as any; const [tab, setTab] = useState<(typeof TABS)[number]>('Parts'); const [d, setD] = useState<Desk | null>(null); const [ls, setLs] = useState<Record<string, StudioLayer> | null>(null); const [plans, setPlans] = useState<[string, string][]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [q, setQ] = useState(''); const [found, setFound] = useState<Person[] | null>(null); const [typed, setTyped] = useState<Record<string, string>>({});
   const layers = async () => (await api<{ layers: Record<string, StudioLayer> }>('/admin/config/layers')).layers;
   const load = useCallback(async () => { try { const [a, b] = await Promise.all([api<Desk>('/admin/studio/desk'), layers()]); setD(a); setLs(b); } catch (e) { setMsg((e as Error).message); } }, []);
