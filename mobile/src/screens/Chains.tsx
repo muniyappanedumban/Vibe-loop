@@ -1,6 +1,7 @@
 import { useOneSound } from '../lib/oneSound';
 import { vfs } from '../theme/tokens';
 import { AllAnswers } from '../components/StoryMore';
+import { StoryLine } from '../components/StoryLine';
 import { useSwitch } from '../lib/config';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -45,21 +46,19 @@ import { Mo } from '../lib/motionKit';
 export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
-  const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
+  const [i, setI] = useState(0); const [ran, setRan] = useState(false); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
   useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
-  useEffect(() => { setProg(0); }, [i]);
-  useEffect(() => { if (!chain || held || (allOn && grid)) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
-  useEffect(() => { if (prog >= 1 && chain) (i < chain.frames.length - 1 ? setI(i + 1) : setProg(1)); }, [prog]);
+  useEffect(() => { setRan(false); }, [i]);
   if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
   if (allOn && grid) return <AllAnswers chain={chain} onPlay={n => { setI(n); setGrid(false); }} onAdd={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />;
-  const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
+  const f = chain.frames[i]; const last = i === chain.frames.length - 1 && ran;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
-        <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
+        <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}>{j === i ? <StoryLine id={i} runs={!held} part={() => 0.02} onEnd={() => (i < chain.frames.length - 1 ? setI(i + 1) : setRan(true))} full={last} style={st.progFg} /> : j < i ? <View style={[st.progFg, { width: '100%' }]} /> : null}</View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>

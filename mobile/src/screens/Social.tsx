@@ -9,6 +9,7 @@ import { SideTiles } from '../components/SideTiles';
 import { useReduceMotion } from '../lib/motion';
 import { storyRoom, storySecs } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
+import { StoryLine } from '../components/StoryLine';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
@@ -846,7 +847,7 @@ function SparksScreen({ navigation, start }: any) {
   const [paused, setPaused] = useState(false);   // simple mode: the visible Pause button; holding still pauses too
   const viewersOn = useFeature('storyViewers');   // the reply box comes with it
   const repostOn = useSwitch('blinkReposts');   // R187 s21: a repost draws its original (agreed with vibeloop6); OFF = today exactly
-  const [i, setI] = useState<number>(start); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
+  const [i, setI] = useState<number>(start); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
   // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
   // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
@@ -856,8 +857,8 @@ function SparksScreen({ navigation, start }: any) {
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
   const lenRef = useRef(0);
-  useEffect(() => { if (!sp) return; lenRef.current = 0; st.seeSpark(sp.id); setProg(0); setSent(null); setPaused(false); }, [i]);
-  useEffect(() => { if (!sp || held || paused || closed) return; const t = setInterval(() => setProg(p => p + 0.1 / storySecs(isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? (lenRef.current || -1) : 0)), 100); return () => clearInterval(t); }, [i, held, paused, !closed]);   // owner 21 Dec: a video Story runs its whole length (up to 60 s), not 5 s  // hold anywhere to pause
+  useEffect(() => { if (!sp) return; lenRef.current = 0; st.seeSpark(sp.id); setSent(null); setPaused(false); }, [i]);
+  const part = () => 0.1 / storySecs(isVideoUrl(st.sparks[i]?.mediaUrl ?? '') ? (lenRef.current || -1) : 0);   // owner 21 Dec: a video Story runs its whole length (up to 60 s), not 5 s; StoryLine keeps the time (hold anywhere to pause)
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
@@ -865,7 +866,6 @@ function SparksScreen({ navigation, start }: any) {
   useEffect(() => { if (!adOn || adMany) return; const t = setTimeout(() => { setAdOn(false); setI(x => x + 1); }, adStay(blinkAd)); return () => clearTimeout(t); }, [adOn, adMany]);
   useEffect(() => { if (!sp || adOn) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id, adOn]);   // a boosted Blink counts when it is seen, not under the ad
   useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
-  useEffect(() => { if (prog >= 1) advance(); }, [prog]);
   const nothing = !sp || !c; const seen = useRef(false); if (!nothing) seen.current = true;
   useEffect(() => { if (!(nothing && !adOn && (seen.current || st.sparks.length))) return; const t = setTimeout(() => { if (useSocial.getState().sparks[i]) return; if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); }, 800); return () => clearTimeout(t); }, [nothing, adOn, st.sparks.length]);   /* vl2 21 Dec: re-check after 800 ms, so a list refresh at open never closes the viewer at once */   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
   if (adOn && blinkAd) return (
@@ -882,7 +882,7 @@ function SparksScreen({ navigation, start }: any) {
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <LinearGradient pointerEvents="none" colors={['rgba(8,12,30,0.5)', 'rgba(8,12,30,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: ins.top + 132 }} />{/* the top row stays readable on a light story */}
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
-        <Mo motionKey="glow.r72_blinks_stories_hold_to_pause_dim" trigger={held}><View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <Ev key={j} motionKey="glow.progress_bars" kind="pop" when={j === i} trigger={i} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></Ev>)}</View></Mo>
+        <Mo motionKey="glow.r72_blinks_stories_hold_to_pause_dim" trigger={held}><View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <Ev key={j} motionKey="glow.progress_bars" kind="pop" when={j === i} trigger={i} style={s.progBg}>{j === i ? <StoryLine id={i} runs={!held && !paused && !closed} part={part} onEnd={advance} style={s.progFg} /> : j < i ? <View style={[s.progFg, { width: '100%' }]} /> : null}</Ev>)}</View></Mo>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{placeOn && (sp as any).place ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('PlaceBlinks', { name: (sp as any).place })}><Text style={{ color: '#fff', fontWeight: '700', textDecorationLine: 'underline' }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{(sp as any).place}</Text></Pressable> : null}{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12), opacity: 0.9 }}>Boost</Text></Pressable> : null}
