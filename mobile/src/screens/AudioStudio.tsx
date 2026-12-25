@@ -56,11 +56,12 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   useEffect(() => { call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10').then(r => setHot(r.items)).catch(() => setHot([])); }, []);
   const nearOn = useConfig(x => (x.cfg.features as any).soundsNearMe === true); const [near, setNear] = useState<Sound[]>([]);      // popular in my state (STUDIO-020)
   useEffect(() => { if (nearOn) call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10&near=true').then(r => setNear(r.items)).catch(() => setNear([])); else setNear([]); }, [nearOn]);
+  const turn = useRef(0);
   const load = async (query: string) => {
-    setBusy(true); setBad(null);
-    try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); setItems(r.items); }
-    catch (e: any) { setBad(e?.message ?? 'Could not load sounds'); }
-    finally { setBusy(false); }
+    const mine = ++turn.current; setBusy(true); setBad(null);      // a slow answer to the words before never replaces the newer one
+    try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); if (mine === turn.current) setItems(r.items); }
+    catch (e: any) { if (mine === turn.current) setBad(e?.message ?? 'Could not load sounds'); }
+    finally { if (mine === turn.current) setBusy(false); }
   };
   useEffect(() => { load(''); }, []);
   const t = useRef<any>(null);
