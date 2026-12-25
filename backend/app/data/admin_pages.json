@@ -207,6 +207,7 @@
  {"key":"stickers","name":"Sticker Watch","help":"Stickers people reported. Block the ones that are not fit.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
  {"key":"settings","name":"General settings","help":"The reasons staff can choose from when they decide on a report.","section":"10 Configuration","sub":"Features and settings","words":""},
  {"key":"emoji","name":"VibeMoji Vault","help":"Our own emoji, called VibeMoji. Add a set or take one away.","section":"03 Application management","sub":"Filters, stickers and emoji","words":""},
+ {"key":"chatmoods","name":"Chat moods and effects","help":"LoopVib mood emoji (5,376), chat icons, the 37 send effects, magic words and chat moods: switches, what is live, effect use.","section":"03 Application management","sub":"Hush","words":""},
  {"key":"search","name":"Search","help":"Find a page, setting, person or ad anywhere in this admin panel.","section":"01 Overview","sub":"Home","words":""},
  {"key":"learn","name":"Admin help","help":"What each page of this admin panel is for.","section":"12 System and maintenance","sub":"Help","words":""}
 ],
