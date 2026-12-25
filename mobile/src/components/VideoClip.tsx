@@ -196,10 +196,11 @@ const s = liveSheet(() => StyleSheet.create({
 
 /** The one speaker icon for every video screen (owner 22 Dec: always visible, same look, state shown at once). */
 /** Sound on or off among the buttons at the side of the Videos page: one choice, kept for the next video. */
-export function RailSpeaker({ style, size = 26 }: { style?: any; size?: number }) {
+export function RailSpeaker({ style, size = 26, word }: { style?: any; size?: number; /** the look of the word under it, as the other side buttons have */ word?: any }) {
   const [muted, set] = useFlickMuted();
-  return <Pressable onPress={() => set(!muted)} hitSlop={6} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={style}>
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable>;
+  return <Pressable onPress={() => set(!muted)} hitSlop={6} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={{ alignItems: 'center', gap: 4 }}>
+    <View style={style}><Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></View>
+    {word ? <Text style={word}>{muted ? $t('app.components.VideoClip.sound_is_off', 'Sound off') : $t('app.components.VideoClip.sound_is_on', 'Sound on')}</Text> : null}</Pressable>;
 }
 export function SpeakerBtn({ muted, onPress, style }: { muted: boolean; onPress: () => void; style?: ViewStyle }) {
   return <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, { position: 'relative', right: undefined, top: undefined }, style]}>

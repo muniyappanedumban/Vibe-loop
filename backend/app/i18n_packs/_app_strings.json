@@ -1,4 +1,6 @@
 {
+  "app.components.VideoClip.sound_is_off": "Sound off",
+  "app.components.VideoClip.sound_is_on": "Sound on",
   "app.chat.SealedBubble.opening": "Opening\u2026",
   "app.chat.SealedBubble.cant_open": "Can\u2019t be opened on this phone",
   "app.chat.SealedBubble.not_saved": "This file could not be saved. Try again.",
