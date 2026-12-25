@@ -141,18 +141,20 @@ def test_who_may(client, admin, riya, sw):
 
 def test_the_words_of_an_ad(client, admin, riya, sw):
     on(client, admin); business(client, admin, riya); fund(client, riya, 200000); c = campaign(client, riya, post(client, riya)); u = f"/business/campaigns/{c['id']}/creatives"
-    t = {"format": "text", "title": "Fresh tea", "body": "Hot tea all day long", "tagline": "Chai, always  fresh", "offer": "2 for 1", "brand": "Chai Corner", "hashtags": ["#chai", "Chai", "சென்னை"], "alt": "A cup", "langs": {"ta": {"title": "சூடான டீ", "tagline": "எப்போதும் புதுசு"}}}
-    x = client.post(u, headers=riya, json=t).json(); assert "tagline" not in x and "alt" not in x      # off: nothing kept
+    t = {"format": "text", "title": "Fresh tea", "body": "Hot tea all day long", "tagline": "Chai, always  fresh", "offer": "2 for 1", "brand": "Chai Corner", "hashtags": ["#chai", "Chai", "சென்னை"], "terms": "Only in  our shop", "alt": "A cup", "langs": {"ta": {"title": "சூடான டீ", "tagline": "எப்போதும் புதுசு"}}}
+    x = client.post(u, headers=riya, json=t).json(); assert not {"tagline", "terms", "alt"} & set(x)      # off: nothing kept
     sw("adsTagline", "adsAccess"); x = client.post(u, headers=riya, json=t).json(); assert (x["tagline"], x["offer"], x["hashtags"], x["alt"]) == ("Chai, always fresh", "2 for 1", ["chai", "சென்னை"], "A cup"), x
-    assert client.post(u, headers=riya, json={**t, "hashtags": ["two words"]}).status_code == 400 and client.post(u, headers=riya, json={**t, "tagline": "x" * 81}).status_code == 422
+    assert client.post(u, headers=riya, json={**t, "hashtags": ["two words"]}).status_code == 400 and client.post(u, headers=riya, json={**t, "tagline": "x" * 81}).status_code == 422 and client.post(u, headers=riya, json={**t, "terms": "x" * 301}).status_code == 422
     assert client.post(u, headers=riya, json={**t, "tagline": "Official notice: verify your account"}).status_code == 400
     bad = client.post(u, headers=riya, json={**t, "langs": {"hi": {"title": "miracle cure"}}}).json(); assert any(f["code"] == "blocked_term" for f in bad["safety"]["flags"])      # read in every language
+    bad = client.post(u, headers=riya, json={**t, "terms": "miracle cure"}).json(); assert any(f["code"] == "blocked_term" for f in bad["safety"]["flags"])
     y = client.post(f"/business/creatives/{x['id']}/copy", headers=riya, json={"campaignId": c["id"]}).json(); assert y["tagline"] == x["tagline"] and y["style"] == "classic"
     client.post(f"/business/creatives/{x['id']}/submit", headers=riya); r = client.post(f"/admin/ads/creatives/{x['id']}/review", headers=admin, json={"action": "approve"}); assert r.status_code == 200 and r.json()["tagline"], r.text
     do(client, riya, c["id"], "submit"); yes(client, admin, c["id"]); v = login(client, "u4@demo.vibeloop.app"); ad = slot(client, v).json()["ad"]; assert ad["tagline"] == "Chai, always fresh" and ad["title"] == "Fresh tea" and "langs" not in ad
+    assert ad["terms"] == "Only in our shop" and set(ad["about"]) == {"category", "until"} and ad["about"]["until"] == client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["endAt"]      # the kind of business, the last day, the terms
     with SessionLocal() as db: k = db.get(M.User, "u4"); k.profile = {**(k.profile or {}), "lang": "ta"}; db.commit()
     ad = slot(client, v).json()["ad"]; assert ad["title"] == "சூடான டீ" and ad["tagline"] == "எப்போதும் புதுசு" and ad["offer"] == "2 for 1" and ad["lang"] == "ta"
-    sw("adsTagline", "adsAccess", value=False); ad = slot(client, v).json()["ad"]; assert ad["title"] == "Fresh tea" and "tagline" not in ad
+    sw("adsTagline", "adsAccess", value=False); ad = slot(client, v).json()["ad"]; assert ad["title"] == "Fresh tea" and not {"tagline", "terms", "about"} & set(ad)
     sw("adsTagline"); d = campaign(client, riya, post(client, riya), creative={"title": "a", "tagline": " Good  tea ", "hashtags": ["#tea"]}); assert d["creative"]["tagline"] == "Good tea" and d["creative"]["hashtags"] == ["tea"]
 
 

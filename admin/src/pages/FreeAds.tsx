@@ -21,10 +21,10 @@ const Num = ({ label, v, set, busy }: { label: string; v: number; set: (n: numbe
 const Ticks = ({ title, all, now, set, busy, name }: { title: string; all: string[]; now: string[]; set: (xs: string[]) => void; busy: boolean; name: (x: string) => string }) => <fieldset className="mt" style={{ border: 0, padding: 0, margin: 0 }}><legend><b>{title}</b></legend>
   <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>{all.map(x => <label key={x} className="row" style={{ gap: 6 }}><input type="checkbox" checked={now.includes(x)} disabled={busy} onChange={() => set(turn(now, x))} /> {name(x)}</label>)}</div></fieldset>;
 
-export type AdWordsV = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; alt?: string; captions?: { at: number; until: number; text: string }[]; langs?: Record<string, Record<string, string>> };
+export type AdWordsV = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; terms?: string; alt?: string; captions?: { at: number; until: number; text: string }[]; langs?: Record<string, Record<string, string>> };
 /** Every extra word of an ad, for the person who checks it: an approval covers all of them, in every language. */
 export function AdWords({ w }: { w?: AdWordsV | null }) {
-  if (!w) return null; const rows = ([['Tagline', w.tagline], ['Offer', w.offer], ['Brand on the ad', w.brand], ['Hashtags', w.hashtags?.map(t => `#${t}`).join(' ')], ['Said about the picture', w.alt], ['Under the video', w.captions?.map(c => c.text).join(' / ')],
+  if (!w) return null; const rows = ([['Tagline', w.tagline], ['Offer', w.offer], ['Brand on the ad', w.brand], ['Hashtags', w.hashtags?.map(t => `#${t}`).join(' ')], ['Terms of the offer', w.terms], ['Said about the picture', w.alt], ['Under the video', w.captions?.map(c => c.text).join(' / ')],
     ...Object.entries(w.langs ?? {}).map(([k, v]) => [`In ${new Intl.DisplayNames(['en'], { type: 'language' }).of(k) ?? k}`, Object.values(v).join(' / ')])] as [string, string | undefined][]).filter(([, t]) => t);
   return rows.length ? <ul className="small">{rows.map(([k, t]) => <li key={k}><b>{k}:</b> {t}</li>)}</ul> : null;
 }
@@ -106,7 +106,7 @@ function Order() {
 /** The small parts of the ad form: a switch each, nothing to set. */
 function Parts() {
   const { Card } = KIT;
-  return <Card title="More for every ad"><p className="muted">Tagline, offer, brand name and hashtags. Words for people who can’t see the picture, lines under a video, and the same ad in more languages. Seven more buttons. Dates for one version, so a festival picture comes and goes by itself. A question to our team about one ad.</p><SwitchHere k={['adsTagline', 'adsAccess', 'adsMoreButtons', 'adsVersionDates', 'adsHelpAsk']} />
+  return <Card title="More for every ad"><p className="muted">Tagline, offer, brand name and hashtags. Words for people who can’t see the picture, lines under a video, and the same ad in more languages. Seven more buttons. Dates for one version, so a festival picture comes and goes by itself. More days for an ad from our team, in Ads Desk. A question to our team about one ad.</p><SwitchHere k={['adsTagline', 'adsAccess', 'adsMoreButtons', 'adsVersionDates', 'adsMoreDays', 'adsHelpAsk']} />
     <p><a className="btn sm ghost" href="#/campaigns">Ads waiting for a check</a> <a className="btn sm ghost" href="#/adspricing">Prices and packages</a> <a className="btn sm ghost" href="#/switchdesk">Who gets each feature</a></p></Card>;
 }
 

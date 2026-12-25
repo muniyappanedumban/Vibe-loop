@@ -48,7 +48,8 @@ export function AdWords({ a, w, set, video, picture = true }: { a: Allowed | nul
       {a.taglines ? <ReadyLines pick={tagline => put({ tagline })} /> : null}
       <Field label="Offer" hint="Like: 20% off until Sunday"><input value={w.offer} maxLength={60} onChange={e => put({ offer: e.target.value })} /></Field>
       <Field label="Brand name on the ad" hint="Empty: the name of your business"><input value={w.brand} maxLength={60} onChange={e => put({ brand: e.target.value })} /></Field>
-      <Field label="Hashtags" hint="At most 5, one word each"><input value={w.hashtags} maxLength={170} onChange={e => put({ hashtags: e.target.value })} /></Field></div></> : null}
+      <Field label="Hashtags" hint="At most 5, one word each"><input value={w.hashtags} maxLength={170} onChange={e => put({ hashtags: e.target.value })} /></Field></div>
+      <Field label="Terms of the offer" hint="Like: only in our shop, one for each person. People read it under “Why this ad”"><textarea rows={2} value={w.terms} maxLength={300} onChange={e => put({ terms: e.target.value })} /></Field></> : null}
     {a.access ? <>
       {picture ? <Field label="What the picture shows" hint="Read aloud to people who can’t see it"><input value={w.alt} maxLength={200} onChange={e => put({ alt: e.target.value })} /></Field> : null}
       {video ? <Field label="Words under the video" hint="One line for each part: the time, then the words. Like 0:00-0:03 Fresh tea all day"><textarea rows={3} value={w.captions} maxLength={8000} onChange={e => put({ captions: e.target.value })} /></Field> : null}
@@ -62,8 +63,8 @@ export function AdWords({ a, w, set, video, picture = true }: { a: Allowed | nul
 
 /** The extra words as people see them on the ad. */
 export function WordsOn({ w }: { w: Words | null | undefined }) {
-  if (!w || (!w.tagline && !w.offer && !w.hashtags?.length)) return null;
-  return <>{w.tagline ? <p className="ad-tagline">{w.tagline}</p> : null}{w.offer ? <span className="ad-offer">{w.offer}</span> : null}{w.hashtags?.length ? <p className="muted small">{w.hashtags.map(t => `#${t}`).join(' ')}</p> : null}</>;
+  if (!w || (!w.tagline && !w.offer && !w.hashtags?.length && !w.terms)) return null;
+  return <>{w.tagline ? <p className="ad-tagline">{w.tagline}</p> : null}{w.offer ? <span className="ad-offer">{w.offer}</span> : null}{w.hashtags?.length ? <p className="muted small">{w.hashtags.map(t => `#${t}`).join(' ')}</p> : null}{w.terms ? <p className="muted small">Terms: {w.terms}</p> : null}</>;
 }
 
 type Seen = { ok: boolean; why: string; kind?: string; name?: string; host?: string; title?: string | null; description?: string | null; read: boolean };

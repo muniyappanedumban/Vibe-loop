@@ -5322,5 +5322,12 @@
   "category": "future",
   "place": "Ads",
   "status": "development"
+ },
+ "adsMoreDays": {
+  "name": "Staff give an ad more days",
+  "purpose": "People who check ads can let one run up to 90 days longer, with a reason the business reads. No money moves.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
  }
 }

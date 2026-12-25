@@ -8,10 +8,10 @@ export type Say = { key: string; label: string; reason?: string; by?: string; fr
 export type FreeOf = { viewsADay: number | null; days: number | null; gift: boolean; renewalsLeft: number };
 export type CaptionLine = { at: number; until: number; text: string };
 export type LangWords = { title?: string; body?: string; tagline?: string; offer?: string; cta?: string };
-export type Words = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; alt?: string; captions?: CaptionLine[]; langs?: Record<string, LangWords> };
+export type Words = { tagline?: string; offer?: string; brand?: string; hashtags?: string[]; /** the terms of the offer */ terms?: string; alt?: string; captions?: CaptionLine[]; langs?: Record<string, LangWords> };
 /** The words as they stand in the form: hashtags and captions are typed as text. */
-export type WordsForm = { tagline: string; offer: string; brand: string; hashtags: string; alt: string; captions: string; langs: { code: string; title: string; body: string; tagline: string; offer: string }[] };
-export const NO_WORDS: WordsForm = { tagline: '', offer: '', brand: '', hashtags: '', alt: '', captions: '', langs: [] };
+export type WordsForm = { tagline: string; offer: string; brand: string; hashtags: string; terms: string; alt: string; captions: string; langs: { code: string; title: string; body: string; tagline: string; offer: string }[] };
+export const NO_WORDS: WordsForm = { tagline: '', offer: '', brand: '', hashtags: '', terms: '', alt: '', captions: '', langs: [] };
 /** English names only: this site is in English; the ad itself may be in any of them. */
 export const LANGUAGES: [string, string][] = [['en', 'English'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['mr', 'Marathi'], ['bn', 'Bengali'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['or', 'Odia'], ['as', 'Assamese'], ['ur', 'Urdu']];
 const DAY = 86_400_000;
@@ -34,7 +34,7 @@ export function readCaptions(text: string): { rows: CaptionLine[]; problem: stri
 }
 export const readTags = (s: string) => [...new Set(s.split(/[\s,]+/).map(x => x.replace(/^#+/, '')).filter(Boolean))].slice(0, 5);
 
-export const wordsForm = (w?: Words | null): WordsForm => ({ tagline: w?.tagline ?? '', offer: w?.offer ?? '', brand: w?.brand ?? '', hashtags: (w?.hashtags ?? []).map(t => `#${t}`).join(' '), alt: w?.alt ?? '', captions: captionsText(w?.captions),
+export const wordsForm = (w?: Words | null): WordsForm => ({ tagline: w?.tagline ?? '', offer: w?.offer ?? '', brand: w?.brand ?? '', hashtags: (w?.hashtags ?? []).map(t => `#${t}`).join(' '), terms: w?.terms ?? '', alt: w?.alt ?? '', captions: captionsText(w?.captions),
   langs: Object.entries(w?.langs ?? {}).map(([code, l]) => ({ code, title: l.title ?? '', body: l.body ?? '', tagline: l.tagline ?? '', offer: l.offer ?? '' })) });
 export const wordsProblem = (w: WordsForm): string | null => readCaptions(w.captions).problem ?? (new Set(w.langs.map(l => l.code)).size < w.langs.length ? 'Each language stands in the list once' : null);
 /** Only what was typed goes to the server, so an ad without these words looks the same as before. */
@@ -42,7 +42,7 @@ export function wordsBody(w: WordsForm): Words {
   const line = (s: string) => s.trim().replace(/\s+/g, ' '), tags = readTags(w.hashtags), rows = readCaptions(w.captions).rows; const langs: Record<string, LangWords> = {};
   for (const l of w.langs) { const v = Object.fromEntries((['title', 'body', 'tagline', 'offer'] as const).map(k => [k, l[k].trim()] as const).filter(([, s]) => s)); if (Object.keys(v).length) langs[l.code] = v; }
   return { ...(line(w.tagline) ? { tagline: line(w.tagline) } : {}), ...(line(w.offer) ? { offer: line(w.offer) } : {}), ...(line(w.brand) ? { brand: line(w.brand) } : {}), ...(tags.length ? { hashtags: tags } : {}),
-    ...(line(w.alt) ? { alt: line(w.alt) } : {}), ...(rows.length ? { captions: rows } : {}), ...(Object.keys(langs).length ? { langs } : {}) };
+    ...(line(w.terms) ? { terms: line(w.terms) } : {}), ...(line(w.alt) ? { alt: line(w.alt) } : {}), ...(rows.length ? { captions: rows } : {}), ...(Object.keys(langs).length ? { langs } : {}) };
 }
 
 export type Way = { id: string; name: string; line: string; ok: boolean; why: string };

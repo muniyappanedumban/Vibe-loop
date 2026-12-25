@@ -40,8 +40,8 @@ test('the easy ad: free has no budget and its own number of days', () => {
 
 test('only what was typed is sent, and it comes back the same', () => {
   assert.deepEqual(wordsBody(NO_WORDS), {}); assert.equal(wordsProblem(NO_WORDS), null);
-  const w = { ...NO_WORDS, tagline: '  Fresh   tea ', offer: '20% off', hashtags: '#tea, tea chai #fresh', alt: 'A cup of tea', captions: '0:00-0:03 Fresh tea\n\n0:03 - 0:07.5 All day', langs: [{ code: 'ta', title: 'Tea', body: '', tagline: ' ', offer: '' }, { code: 'hi', title: '', body: '', tagline: '', offer: '' }] };
-  const b = wordsBody(w); assert.deepEqual(b, { tagline: 'Fresh tea', offer: '20% off', hashtags: ['tea', 'chai', 'fresh'], alt: 'A cup of tea', captions: [{ at: 0, until: 3, text: 'Fresh tea' }, { at: 3, until: 7.5, text: 'All day' }], langs: { ta: { title: 'Tea' } } });
+  const w = { ...NO_WORDS, tagline: '  Fresh   tea ', terms: ' One  each ', offer: '20% off', hashtags: '#tea, tea chai #fresh', alt: 'A cup of tea', captions: '0:00-0:03 Fresh tea\n\n0:03 - 0:07.5 All day', langs: [{ code: 'ta', title: 'Tea', body: '', tagline: ' ', offer: '' }, { code: 'hi', title: '', body: '', tagline: '', offer: '' }] };
+  const b = wordsBody(w); assert.deepEqual(b, { tagline: 'Fresh tea', terms: 'One each', offer: '20% off', hashtags: ['tea', 'chai', 'fresh'], alt: 'A cup of tea', captions: [{ at: 0, until: 3, text: 'Fresh tea' }, { at: 3, until: 7.5, text: 'All day' }], langs: { ta: { title: 'Tea' } } });
   assert.deepEqual(wordsBody(wordsForm(b)), b); assert.equal(captionsText(b.captions), '0:00-0:03 Fresh tea\n0:03-0:07.5 All day'); assert.equal(readTags('a b c d e f').length, 5);
 });
 

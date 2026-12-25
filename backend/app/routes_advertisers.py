@@ -842,7 +842,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
                    "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"), **LINKS.of_ad(db, own, cr, say("url"), say("cta")), **said,
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
-                   "why": PPL.why(db, u, c.targeting or {}),
+                   "why": PPL.why(db, u, c.targeting or {}), **WORDS.about(db, adv, c, own),
                    **({"effects": fx} if cr and (fx := __import__("app.effects_engine", fromlist=["x"]).for_ad(db, u, cr.id)) else {}),   # adEffects (OFF): the advertiser's entrance + highlight
                    **({"learnRoute": lr} if old.get("learnRouteId") and (lr := __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place)) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place, cr.id if cr else None)},

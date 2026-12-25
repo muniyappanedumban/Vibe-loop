@@ -44,3 +44,17 @@ def test_an_edit_keeps_the_dates_and_a_copy_has_none(client, admin, riya, sw):
     two = client.post(f"/business/creatives/{one}/copy", headers=riya, json={"campaignId": cid}).json(); assert two["title"] == "Festival lamps" and "showFrom" not in two
     with SessionLocal() as db: a = db.get(AdCreative, one); db.add_all([AdCreative(campaign_id=cid, advertiser_id=a.advertiser_id, format="image", title=str(n)) for n in range(8)]); db.commit()
     r = client.post(f"/business/creatives/{one}/copy", headers=riya, json={"campaignId": cid}); assert r.status_code == 400 and "At most 10" in r.json()["detail"]      # a copy counts like a new one
+
+
+def test_staff_give_an_ad_more_days_and_no_money_moves(client, admin, riya, sw):
+    from tests.test_ads_free import money, pages
+    _, cp = setup(client, admin, riya); cid = cp["id"]; u = f"/admin/campaigns/{cid}/more-days"; go = lambda h, n, why="Rain on two days": client.post(u, headers=h, json={"days": n, "reason": why})      # noqa: E731
+    assert go(admin, 2).status_code == 404 and client.get("/admin/ad-review/meta", headers=admin).json()["moreDays"] is False; sw("adsManager", D.MORE); assert client.get("/admin/ad-review/meta", headers=admin).json()["moreDays"] is True
+    assert go(riya, 2).status_code == 403 and go(admin, 2).status_code == 409      # staff only, and not a draft
+    go_live(client, admin, riya, cp); assert go(admin, 0).status_code == 422 and go(admin, 91).status_code == 422 and go(admin, 2, "x").status_code == 422
+    was = money(), pages(client, admin, riya); r = go(admin, 2); assert r.status_code == 200, r.text
+    assert r.json()["endAt"] == cp["endAt"] + 2 * DAY and r.json()["budget"] == cp["budget"] and r.json()["left"] == 88 and (money(), pages(client, admin, riya)) == was
+    with SessionLocal() as db: n = [x for x in db.query(M.Notice).filter_by(user_id="usr_riya", kind="business") if "2 days longer" in x.title]; assert len(n) == 1 and "Rain on two days" in n[0].body and "price stays the same" in n[0].body
+    v = client.get(f"/business/campaigns/{cid}/versions", headers=riya).json(); assert "more_days" in str(v)
+    assert go(admin, 88).status_code == 200; r = go(admin, 1); assert r.status_code == 400 and "0 are left" in r.json()["detail"]
+    client.post(f"/admin/campaigns/{cid}/review", headers=admin, json={"action": "cancel", "note": "stopped for the test"}); assert go(admin, 1).status_code == 409
