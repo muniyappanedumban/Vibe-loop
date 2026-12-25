@@ -33,6 +33,7 @@ GIVEN = {
     "join": (["{u}"], some("state", "why", "kind", "place", "amount", "at", "openAt")),      # the joining fee: what was asked and how the account was opened
     "resume": (["{u}"], lambda v: {"stoppedAt": {k: x[0] for k, x in v.items()}}),      # where they stopped in long videos (seconds, by Drop)
     "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service
+    "play_token": (["=user"], some("item", "state", "until", "auto", "at")),      # plans they pay through Google Play (the payments are in their orders)
     "nogift": (["{u}"], some("at")), "creator_rewards_me": (["{u}"], some("on", "since", "level", "months", "seasons", "got")), "income_yes": (["{u}:*"], some("on", "at")),      # income: what they said yes or no to (the amounts are in their report)
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
@@ -157,6 +158,7 @@ GIVEN |= {k: (p, some(*f)) for k, (p, f) in _E26.GIVEN.items()}      # the engin
 BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "the code Google Play knows them by, and which plan belongs to which Google purchase (the plan is in the download)": "play_acct play_sub",
     "how often they did something today (Ask my town, cuts, blood help, posts to other apps)": "townaskday areacutday bloodday bloodtold crossday",
     "marks that point at other people's words or carts, and the ticks behind the medicine list": "townaskh cartfollow shopwordsent eldertook",
     "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",

@@ -122,6 +122,7 @@ def start_loops(stop):
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .play_billing import loop as play_loop; jobs.start("playcheck", play_loop, stop)      # Google Play plans: renewals and returned money whose message was lost
     from .money_book import loop as moneybook_loop; jobs.start("moneybook", moneybook_loop, stop)      # bills to pay that are due soon or late (hourly)
     from .shop_pay import loop as shoppay_loop; jobs.start("shopmoney", shoppay_loop, stop)      # shop plans that end, store money that is ready (hourly)
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
@@ -1864,6 +1865,7 @@ from . import track_links, shop_dispatch; app.include_router(track_links.router)
 from . import secret_chat; app.include_router(secret_chat.router)
 from . import shop_loyalty; app.include_router(shop_loyalty.router)  # loyalty points (owner 19 Dec), features.shopLoyalty OFF  # Secret chat (owner 19 Dec), features.secretChat OFF
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router); from . import raji_tasks as _raji_tasks; app.include_router(_raji_tasks.router); from . import raji_why as _raji_why, raji_bills as _raji_bills; assert _raji_bills; app.include_router(_raji_why.router)  # prices by area and person, monthly limits (OFF)
+from . import play_billing as _play; app.include_router(_play.router)  # Google Play payment for plans in the Play Store app (playBilling, OFF)
 from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)

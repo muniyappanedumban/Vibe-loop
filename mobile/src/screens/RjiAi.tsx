@@ -14,6 +14,7 @@ import { hushShown } from '../lib/sides';
 import { openRoute } from '../lib/guard';
 import { RajiSources } from '../components/RajiSources';
 import { RajiWait } from '../components/RajiWait';
+import { PlayPlans } from '../components/PlayPlans';
 import type { Source } from '../lib/rajiTrust';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
 import { recentWhy } from '../lib/push';
@@ -317,6 +318,7 @@ export function RjiPlans({ navigation }: any) {
     <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN')}` : ''}` : ''} />
     <LoadState loading={!p && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {p ? <>
+      <PlayPlans kind="rji" changed={load} />
       {p.needsPlan && shown ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPlans.needs', 'Choose a plan to use RAJI. You are charged only when you pay, and nothing renews by itself.')}</Text></Card> : null}
       {p.tiers.filter(t => shown || t.tier === p.mine.tier).map(t => { const mine = t.tier === p.mine.tier; return <Card key={t.tier} style={mine ? { borderColor: k.accent, borderWidth: 1 } : undefined}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.h3, { color: k.ink }]}>{t.name} {mine && !p.needsPlan ? <Text style={{ color: k.accent, fontSize: vfs(12) }}>· current</Text> : null}</Text><Text style={[T.small, { color: k.soft }]}>{t.blurb}</Text></View>
@@ -326,7 +328,7 @@ export function RjiPlans({ navigation }: any) {
           <Btn title={`${payTitle(rupees(t.month))} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${payTitle(rupees(t.year))} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
       </Card>; })}
       {shown ? <Text style={[T.small, { color: k.soft }]}>{p.note}</Text> : null}
-      {p.mine.paid && p.mine.paid.source !== 'admin' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}
+      {p.mine.paid && p.mine.paid.source !== 'admin' && (p.mine as { via?: string }).via !== 'play' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}
       {p.mine.bundled ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiPlans.bundled', 'Included in your LoopVib plan: ')}{p.mine.bundled}</Text> : null}
     </> : null}
   </Screen>{toast}</View>;

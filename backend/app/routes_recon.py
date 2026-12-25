@@ -109,6 +109,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
+    if o.provider == "play": raise HTTPException(409, "Google Play took this payment. Refund it in Play Console: it is written down here by itself within an hour.")
     case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
     remaining = o.amount - refunded_sum(db, o.id, LIVE)
     amount = b.amount or remaining

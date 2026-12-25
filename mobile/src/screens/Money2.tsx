@@ -7,6 +7,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { PlanTrial } from '../components/PlanTrial';
+import { PlayPlans } from '../components/PlayPlans';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
@@ -207,6 +208,7 @@ export function BackstagePass({ navigation, route }: any) {
       {plans.length ? <><PayLabel /><PayMethods kind="subscription" /></> : null /* nothing to buy: no word about paying */}
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ListLoading style={{ marginVertical: 24 }} /> : null}
+      <PlayPlans kind="plan" changed={load} />
       {pick ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{apps.map(a => <Chip key={a} label={names[a]} active={a === pick} onPress={() => setApp(a)} />)}</View> : null}
       {shown.map(p => (
         <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>

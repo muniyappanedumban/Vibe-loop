@@ -10,6 +10,7 @@ import { PayLimits } from './PayMethods';
 import { EveryKind } from './EveryKind';
 import { PlacePrices } from './PlacePrices';
 import { PayReady } from './PayReady';
+import { PlayPay } from './PlayPay';
 import { PayConfig, PayProblems, SellerWays, UtrChecks } from './PayWays';
 
 type Upi = { id: string; upiId: string; payee: string; label: string; on: boolean; default: boolean };
@@ -147,6 +148,7 @@ function Ways({ upis, modes, ways, own, live, write, go }: P) {
       <p className="small muted">Debit and credit cards can be set apart with Razorpay and Cashfree. The others show both or none.</p>
       {gate ? <button className="btn sm ghost" aria-expanded={keys} onClick={() => setKeys(!keys)}>{keys ? 'Close' : 'Payment company and keys'}</button> : null}</Card>
     {keys ? <PayReady /> : null}
+    {keys ? <PlayPay /> : null}
     <SellerWays key={JSON.stringify(kinds)} write={write} />
     <details className="card"><summary><b>Limits and times</b> <span className="small muted">Smallest and largest payment, how long a payment page stays open. Works without changes.</span></summary><PayLimits /></details>
   </div>;

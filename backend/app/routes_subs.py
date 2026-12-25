@@ -23,6 +23,7 @@ from . import plan_extras as _PX  # noqa: E402  #175 plan module/type, team seat
 router.include_router(_PX.router)
 from . import plan_now as _PN  # noqa: E402  part-month price, planChangeNow (OFF)
 router.include_router(_PN.router)
+from . import play_billing as play  # noqa: E402  plans paid through Google Play (playBilling, OFF)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
@@ -99,6 +100,7 @@ def fmt(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone
 def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscription:
     """Apply time-based transitions. Idempotent; safe to call on every read."""
     now = now or M.now_ms(); cfg = sub_settings(db); lc = life(db, s)
+    if s.status in ("active", "past_due") and now >= s.renews_at - cfg["renewalNoticeDays"] * DAY and (v := play.row(db, s)): return play.tick(db, s, v, now)      # Google renews it: nobody is asked to pay
     if s.status == "active" and is_trial(s) and now >= s.renews_at:
         # a free trial simply ends: no charge, no grace, no automatic paid plan
         s.status = "expired"; event(db, s, "trial_ended", "free trial ended — nothing was charged")
@@ -171,7 +173,7 @@ def on_renewal_paid(db: Session, o: M.Order) -> bool:
     lc = life(db, s)
     paid = o.paid_at or M.now_ms()
     # expired: a fresh period from payment; otherwise the period continues from the old renewal date (no free days in grace)
-    s.renews_at = (paid if s.status in ("expired", "cancelled") else s.renews_at) + period_ms(db, o.ref_id)
+    s.renews_at = (play.until(db, s) if o.provider == play.PROVIDER else None) or (paid if s.status in ("expired", "cancelled") else s.renews_at) + period_ms(db, o.ref_id)
     s.plan_id = o.ref_id; s.status = "active"; s.order_id = o.id
     lc.grace_until = None; lc.renewal_order_id = None; lc.notified_at = None; lc.pending_plan_id = None
     event(db, s, "renewed", f"order {o.id}, next renewal {fmt(s.renews_at)}")
@@ -195,7 +197,8 @@ def due(db: Session, s: M.Subscription) -> bool:
     """Would advance() write something now? Asked first, so a plain read (has_feature inside other work) holds no row."""
     now = M.now_ms(); lc = life_read(db, s)
     if s.status == "past_due": return bool(lc.grace_until and now >= lc.grace_until)
-    return now >= s.renews_at or (not lc.cancel_at_period_end and not lc.notified_at and now >= s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY)
+    if not (now >= s.renews_at or (not lc.cancel_at_period_end and not lc.notified_at and now >= s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY)): return False
+    return not play.row(db, s) or now >= s.renews_at + DAY
 
 def settle_time(db: Session, uid: str) -> None:
     """Time-based transitions on a read; held by somebody else right now: their turn, the next read does it."""
@@ -211,13 +214,14 @@ def sub_json(db: Session, s: M.Subscription | None) -> dict | None:
     return {"id": s.id, "planId": s.plan_id, "planName": p.name if p else s.plan_id, "period": p.period if p else "month", "status": s.status,
             "renewsAt": s.renews_at, "cancelAtPeriodEnd": lc.cancel_at_period_end, "graceUntil": lc.grace_until,
             "pendingPlan": {"id": pend.id, "name": pend.name} if pend else None, "failedRenewals": lc.failed_renewals,
-            "renewalOrderId": lc.renewal_order_id, "entitlements": {"active": entitled(s), "perks": (p.perks if p else []) if entitled(s) else []}}
+            "renewalOrderId": lc.renewal_order_id, "entitlements": {"active": entitled(s), "perks": (p.perks if p else []) if entitled(s) else []}, **play.view(db, s)}
 
 
 # ---------------- subscriber ----------------
 def renewal(db: Session, s: M.Subscription, u: M.User) -> dict | None:
     """What the next period costs THIS person, and from when it can be paid: shown before anything is opened. A link that is open already keeps the price it was made with. None: can't be renewed."""
     from .routes_money import country_of, inr, price_for
+    if play.row(db, s): return None      # Google takes the next payment
     lc = life_read(db, s); cur = db.get(M.Plan, s.plan_id); p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
     if lc.cancel_at_period_end or (cur and cur.period == "once" and not lc.pending_plan_id) or not p or not p.active: return None
     o = db.get(M.Order, lc.renewal_order_id) if lc.renewal_order_id else None; open_ = bool(o and o.status == "created" and o.pay_url)
@@ -268,6 +272,7 @@ def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get
 def _mine(db: Session, u: M.User) -> M.Subscription:
     s = held(db, u.id, wait=True)
     if not s: raise HTTPException(404, "No active subscription")
+    play.guard(db, s)
     return advance(db, s)
 
 @router.post("/me/subscription/cancel")
@@ -396,6 +401,7 @@ class AdminActIn(BaseModel):
 def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s = db.get(M.Subscription, sid, with_for_update=True, populate_existing=True)      # a renewal paid at this moment comes first and stays
     if not s: raise HTTPException(404, "Subscription not found")
+    play.guard(db, s)
     if b.action == "extend" and b.days:
         from . import makerchecker as MC      # free time on a paid plan is money given away
         if (g := MC.gate(db, a, "policy", "subs.extend", {"sid": sid, **b.model_dump()}, 0, f"extend plan {s.plan_id} of {s.user_id} by {b.days} days for free: {b.reason}")): return g
