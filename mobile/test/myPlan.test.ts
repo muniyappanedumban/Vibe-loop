@@ -31,3 +31,9 @@ test('plans by app, and the month by the clock in India', () => {
   assert.deepEqual(appsOf([{ module: 'hush' }, { module: 'glow' }, {}]), ['glow', 'hush', 'both']); assert.deepEqual(appsOf([{ module: 'glow' }]), ['glow']); assert.equal(appOf({ module: 'x' }), 'both');
   const now = Date.UTC(2026, 11, 1, 0, 0); assert.equal(thisMonth([Date.UTC(2026, 10, 30, 18, 29), Date.UTC(2026, 10, 30, 18, 31), now], now), 2);
 });
+test('planUsage: the words use the server numbers, and the bar stays between empty and full', async () => {
+  const { usedWords, fill } = await import('../src/lib/myPlan.ts'); const t = (_k: string, en: string) => en;
+  assert.equal(usedWords({ key: 'autoEdits', used: 12, limit: 120, unit: 'minutes', month: true }, t), '12 of 120 minutes');
+  assert.equal(usedWords({ key: 'storage', used: 1610612736, limit: 21474836480, unit: 'bytes', month: false }, t), '1.5 of 20 GB');
+  assert.equal(fill({ used: 150, limit: 120 }), 1); assert.equal(fill({ used: 5, limit: 0 }), 0); assert.equal(fill({ used: 30, limit: 120 }), 0.25);
+});

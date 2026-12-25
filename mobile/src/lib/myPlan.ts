@@ -40,3 +40,10 @@ const WORDS: Record<string, string> = { renewed: 'Renewed', renewal_due: 'Renewa
 /** The server's own details hold order and plan ids: not for a person to read. */
 export const historyWords = (kind: string): string | null => WORDS[kind] ?? null;
 export const isSub = (x: any): x is Sub => !!x && typeof x === 'object' && typeof x.planName === 'string' && typeof x.status === 'string' && typeof x.renewsAt === 'number' && typeof x.cancelAtPeriodEnd === 'boolean';
+/** planUsage (OFF): a counter that has a limit (server: plan_now.usage). bytes: storage, all of it, not only this month. */
+export type Use = { key: string; used: number; limit: number; unit: 'minutes' | 'bytes'; month: boolean };
+const gb = (b: number): string => { const g = b / 1073741824; return g >= 10 ? String(Math.round(g)) : g >= 0.1 ? g.toFixed(1) : g > 0 ? '0.1' : '0'; };
+/** "12 of 120 minutes", "1.5 of 20 GB". t gives the words; numbers are the server's own. */
+export const usedWords = (x: Use, t: (k: string, en: string) => string): string => (x.unit === 'bytes' ? t('app.plan.use_gb', '{a} of {b} GB').replace('{a}', gb(x.used)).replace('{b}', gb(x.limit)) : t('app.plan.use_min', '{a} of {b} minutes').replace('{a}', String(x.used)).replace('{b}', String(x.limit)));
+/** How full, 0 to 1, for the bar. */
+export const fill = (x: Pick<Use, 'used' | 'limit'>): number => (x.limit > 0 ? Math.max(0, Math.min(1, x.used / x.limit)) : 0);

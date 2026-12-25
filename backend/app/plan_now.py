@@ -52,6 +52,34 @@ def choices(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = current_sub(db, u.id)
     return {"items": [q for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True))) if (q := quote(db, u, s, p))] if s else []}
 
+# ---------------------------------------------------------------- the plan page: this month's use, and what a smaller plan takes away (vibeloop8 UX, planUsage OFF)
+BASE["features"].setdefault("planUsage", False); META["planUsage"] = ("both", "vibeloop8", "normal", [])
+
+def lose(db: Session, cur: M.Plan | None, to: M.Plan) -> list[str]:
+    """What the person has now and the other plan doesn't: its features by name, its perks as written, fewer team seats. Nothing else is guessed."""
+    from .plan_extras import meta
+    from .plan_slots import names
+    from .routes_subs import plan_features
+    if not cur or cur.id == to.id: return []
+    a, b = plan_features(db, cur.id), set(plan_features(db, to.id)); out = names([k for k in a if k not in b]); have = set(out)
+    out += [x for x in cur.perks or [] if x not in set(to.perks or []) and x not in have]
+    s1, s2 = int(meta(db, cur.id).get("seats") or 0), int(meta(db, to.id).get("seats") or 0)
+    if s1 > s2: out.append(f"Team seats: {s1} to {s2}")
+    return out
+
+@router.get("/me/plan-usage")
+def usage(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only counters that have a limit: automatic video edits this month, and storage (all of it, not only this month). lose: per plan the person could move to."""
+    if not feature(db, u, "planUsage"): raise HTTPException(404, "Not available")
+    from . import transfer_limits as TL, video_ops as V
+    from .routes_subs import current_sub
+    items = []
+    if feature(db, u, "videoTimeline") and feature(db, u, "autoEdits") and (lim := V.limit_sec(db, u)): items.append({"key": "autoEdits", "used": V.used_sec(db, u.id) // 60, "limit": lim // 60, "unit": "minutes", "month": True})
+    c = TL.caps(db, u)
+    if c["quota"]: items.append({"key": "storage", "used": c["used"] + c["reserved"], "limit": c["quota"], "unit": "bytes", "month": False})
+    s = current_sub(db, u.id); cur = db.get(M.Plan, s.plan_id) if s else None
+    return {"month": V._month(), "items": items, "lose": {p.id: x for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True), M.Plan.id != (cur.id if cur else ""))) if (x := lose(db, cur, p))} if cur else {}}
+
 class NowIn(BaseModel):
     planId: str = Field(max_length=40); amount: int = Field(ge=0)      # what the person was shown and said yes to
 
