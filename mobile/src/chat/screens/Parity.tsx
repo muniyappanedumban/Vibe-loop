@@ -15,7 +15,7 @@ import { useStyles } from '../../theme/useStyles';
 import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
-import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
+import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind, callWords } from '../callList';
 import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t, useSwitch } from '../../lib/config';
@@ -437,7 +437,7 @@ export function CallLog({ navigation }: any) {
       {err ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
       {!soonOnly && rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const tint = missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: vsp(6), paddingVertical: vsp(2), overflow: 'hidden', fontWeight: '800', fontSize: vfs(11) }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : null;   // one renderer for the missed tint, with or without the call-back button
-        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
+        const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? $t('app.chat.screens.Parity.unknown', 'Unknown')} sub={`${callWords(r, $t)} · ${when(r.startedAt)}`} onPress={back} right={hub && r.peer ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{tint}<CallBack name={r.peer.name} media={r.media} onPress={back} /></View> : tint ?? undefined} />;
         return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {!soonOnly && rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
