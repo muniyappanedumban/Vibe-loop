@@ -3,7 +3,8 @@ The file is the answer of the same admin address the page downloads from, asked 
 right, limit and audit line of that address applies as it always does. Only GET addresses under /admin/ that give a file.
 Kept short: a file goes after an hour (the "exports" cleanup in the jobs runner, and on every read). Only the one who made it can download it.
 KV ns "admin_export" holds the job, "admin_export_file" the file. The sign-in used to ask again stays in this process's memory only and is
-never stored; a job whose server restarted meanwhile says "Try again". Staff tool only, people never see it: no switch.
+never stored. The maker says "still working" every BEAT_S seconds, so any server process can tell a long job from one whose server stopped
+(that one says "Try again"). Staff tool only, people never see it: no switch.
   POST /admin/exports {path, name} · GET /admin/exports · GET /admin/exports/{id}/file · DELETE /admin/exports/{id}"""
 import base64, logging, re, secrets, threading
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -22,8 +23,8 @@ NS, FILES = "admin_export", "admin_export_file"
 KEEP_MS = 3_600_000          # an hour
 MOST_BYTES = 20 * 1024 * 1024
 AT_ONCE = 3                  # files one staff member may have in the making
+BEAT_S, LOST_MS = 20, 90_000      # how often the maker says it still works, and after how long without a word its server has stopped
 _threads: list[threading.Thread] = []
-_running: set[str] = set()      # jobs this process is making now
 
 
 class ExportIn(BaseModel):
@@ -49,10 +50,9 @@ def sweep(db: Session) -> int:
         v = r.value or {}
         if now - int(v.get("at", 0)) > KEEP_MS:
             db.execute(delete(M.KV).where(M.KV.ns == FILES, M.KV.key == r.key)); db.delete(r); gone += 1
-        elif v.get("status") == "working" and r.key not in _running and now - int(v.get("at", 0)) > 60_000:
+        elif v.get("status") == "working" and now - int(v.get("beat") or v.get("at", 0)) > LOST_MS:
             r.value = {**v, "status": "failed", "error": "The server restarted while it was being made."}
     db.commit(); return gone
-
 
 
 def sweep_loop(stop):
@@ -62,20 +62,37 @@ def sweep_loop(stop):
         except Exception: log.exception("exports sweep failed")
 
 
-def _finish(jid: str, **v) -> None:
+def _finish(jid: str, file: dict | None = None, **v) -> None:
+    """The job and its file together. Removed while it was being made: nothing is kept."""
     with SessionLocal() as db:
-        r = db.get(M.KV, (NS, jid))
-        if r: r.value = {**(r.value or {}), **v, "doneAt": M.now_ms()}
+        r = db.get(M.KV, (NS, jid), with_for_update=True)
+        if r:
+            if file: kv_put(db, FILES, jid, file)
+            r.value = {**(r.value or {}), "error": None, **v, "doneAt": M.now_ms()}
         db.commit()
+
+
+def _beat(jid: str) -> None:
+    try:
+        with SessionLocal() as db:
+            r = db.get(M.KV, (NS, jid), with_for_update=True)
+            if r and (r.value or {}).get("status") == "working": r.value = {**r.value, "beat": M.now_ms()}
+            db.commit()
+    except Exception as e: log.warning("export %s could not say it still works (%s)", jid, type(e).__name__)
 
 
 def run(jid: str, path: str, headers: dict, client: tuple[str, int]) -> None:
     """Asks the address again as the same staff member and keeps the answer. Never raises."""
     import asyncio, httpx
     from .main import app
+    async def beats():
+        while True: await asyncio.sleep(BEAT_S); await asyncio.to_thread(_beat, jid)
     async def ask():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=client, raise_app_exceptions=False), base_url="http://admin-export") as c:
-            return await c.get(path, headers=headers, timeout=900)
+        still = asyncio.create_task(beats())
+        try:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, client=client, raise_app_exceptions=False), base_url="http://admin-export") as c:
+                return await c.get(path, headers=headers, timeout=900)
+        finally: still.cancel()
     try:
         r = asyncio.run(ask())
         if r.status_code != 200:
@@ -87,12 +104,9 @@ def run(jid: str, path: str, headers: dict, client: tuple[str, int]) -> None:
             return _finish(jid, status="failed", error=str(msg)[:300], direct=need)
         body = r.content
         if len(body) > MOST_BYTES: return _finish(jid, status="failed", error="Too big to keep for later: use Download now.", direct=True)
-        with SessionLocal() as db:
-            kv_put(db, FILES, jid, {"b64": base64.b64encode(body).decode(), "type": r.headers.get("content-type", "application/octet-stream")[:100]}); db.commit()
-        _finish(jid, status="ready", size=len(body))
+        _finish(jid, {"b64": base64.b64encode(body).decode(), "type": r.headers.get("content-type", "application/octet-stream")[:100]}, status="ready", size=len(body))
     except Exception as e:
         log.warning("export %s failed (%s)", jid, type(e).__name__); _finish(jid, status="failed", error="The file could not be made. Try again.")
-    finally: _running.discard(jid)
 
 
 @router.post("/admin/exports")
@@ -102,10 +116,10 @@ def start(b: ExportIn, request: Request, a: M.User = Depends(perm()), db: Sessio
     if sum(1 for r in _mine(db, a.id) if (r.value or {}).get("status") == "working") >= AT_ONCE: raise HTTPException(429, "Three files are already being made: wait for one to finish")
     jid = secrets.token_hex(10); name = _safe_name(b.name)
     db.add(M.KV(ns=NS, key=jid, value={"by": a.id, "path": b.path, "name": name, "status": "working", "at": M.now_ms()}))
-    audit(db, a.handle, "export.start", f"{name} {b.path}"[:300]); db.commit()
+    audit(db, a.handle, "export.start", f"{name} {b.path.split('?')[0]}"[:300]); db.commit()      # not what was searched for: it can hold a phone number
     headers = {k: v for k, v in request.headers.items() if k in ("authorization", "x-step-up", "x-forwarded-for", "user-agent")}
     client = (request.client.host, 0) if request.client else ("127.0.0.1", 0)
-    _running.add(jid); t = threading.Thread(target=run, args=(jid, b.path, headers, client), daemon=True, name=f"export-{jid}")
+    t = threading.Thread(target=run, args=(jid, b.path, headers, client), daemon=True, name=f"export-{jid}")
     _threads[:] = [x for x in _threads if x.is_alive()] + [t]; t.start()
     return {"id": jid, "status": "working", "name": name}
 

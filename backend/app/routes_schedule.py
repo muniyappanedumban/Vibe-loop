@@ -196,6 +196,7 @@ class ReschedIn(BaseModel): publishAt: int = Field(ge=0)
 def reschedule(pid: str, b: ReschedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _mine(db, pid, u); from .voice_effects import not_waiting; not_waiting(p)
     p.publish_at = p.at = check_publish_at(db, u, b.publishAt)
+    if (f := db.get(M.KV, (FAILED_NS, p.id))): db.delete(f)      # a new time of their own: it no longer "didn't go out"
     audit(db, u.handle, "post.reschedule", p.id); db.commit(); return post_json(db, p, u)
 
 

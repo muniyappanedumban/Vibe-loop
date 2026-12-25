@@ -109,6 +109,18 @@ def test_a_planned_post_that_failed_shows_and_can_go_now(client, riya, admin):
         assert db.get(M.Post, "p_stuck1").publish_at is None and db.get(M.KV, (RS.FAILED_NS, "p_stuck1")) is None
 
 
+def test_a_failed_post_given_a_new_time_is_only_planned_again(client, riya, admin):
+    from app import routes_schedule as RS
+    on(client, admin, "postDidntGo")
+    with SessionLocal() as db:
+        db.add(M.Post(id="p_stuck2", author_id="usr_riya", kind="thought", text="Pongal hours", hue=200, publish_at=M.now_ms() + 600_000, at=M.now_ms()))
+        db.add(M.KV(ns=RS.FAILED_NS, key="p_stuck2", value={"at": M.now_ms(), "n": 1})); db.commit()
+    assert [x["id"] for x in client.get("/me/posts/didnt-go", headers=riya).json()["items"]] == ["p_stuck2"]
+    r = client.patch("/posts/p_stuck2/schedule", headers=riya, json={"publishAt": M.now_ms() + 3 * 86_400_000}); assert r.status_code == 200, r.text
+    assert client.get("/me/posts/didnt-go", headers=riya).json()["items"] == []
+    with SessionLocal() as db: assert db.get(M.Post, "p_stuck2").publish_at > M.now_ms() + 2 * 86_400_000
+
+
 def test_publish_loop_records_a_failure(client, riya, monkeypatch):
     from app import routes_schedule as RS
     with SessionLocal() as db:

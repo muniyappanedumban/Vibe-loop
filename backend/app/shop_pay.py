@@ -556,7 +556,8 @@ def refund_steps(db: Session, part_id: str) -> list[dict]:
     sent: dict[str, int] = {}
     if live := [i for i, r in rs.items() if r.status in ("processing", "processed")]:
         from sqlalchemy import or_
-        for d, at in db.execute(select(M.Audit.detail, M.Audit.at).where(M.Audit.action.in_(("refund.sending", "refund.sent")), or_(*[M.Audit.detail.startswith(f"{i} ", autoescape=True) for i in live])).order_by(M.Audit.at)): sent.setdefault(d.split(" ", 1)[0], at)
+        a, z = min(rs[i].at for i in live), max(rs[i].processed_at or M.now_ms() for i in live)      # only the days of these refunds: the audit log is long
+        for d, at in db.execute(select(M.Audit.detail, M.Audit.at).where(M.Audit.at.between(a, z + 60_000), M.Audit.action.in_(("refund.sending", "refund.sent")), or_(*[M.Audit.detail.startswith(f"{i} ", autoescape=True) for i in live])).order_by(M.Audit.at)): sent.setdefault(d.split(" ", 1)[0], at)
     out = []
     for x in xs:
         r = rs.get(x.get("refundId") or ""); st = r.status if r else None; hand = x.get("state") == "by hand"

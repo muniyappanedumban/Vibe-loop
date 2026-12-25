@@ -62,6 +62,23 @@ def test_export_made_in_background_only_its_maker_downloads(client, admin):
     assert X.sweep(db) >= 1 and db.get(M.KV, (X.FILES, r["id"])) is None; db.close()
 
 
+def test_a_long_export_is_not_called_lost_by_another_server_process(client):
+    """Two server processes run: the one that looks can't see the other's memory, only what the maker last said."""
+    from app import admin_exports as X
+    now = M.now_ms(); job = lambda **v: M.KV(ns=X.NS, value={"by": "usr_admin", "path": "/admin/roles.csv", "name": "a.csv", "status": "working", "at": now - 300_000, **v})
+    long, lost, gone = job(beat=now - 5_000), job(beat=now - X.LOST_MS - 1), job(beat=now)
+    long.key, lost.key, gone.key = "x_long", "x_lost", "x_gone"
+    with SessionLocal() as db:
+        db.add_all([long, lost, gone]); db.commit(); X.sweep(db)
+        st = lambda k: db.get(M.KV, (X.NS, k), populate_existing=True).value["status"]
+        assert (st("x_long"), st("x_lost")) == ("working", "failed")
+        db.delete(db.get(M.KV, (X.NS, "x_gone"))); db.commit()
+    X._beat("x_long"); X._finish("x_long", {"b64": "YQ==", "type": "text/csv"}, status="ready", size=1); X._finish("x_gone", {"b64": "YQ==", "type": "text/csv"}, status="ready", size=1)
+    with SessionLocal() as db:
+        v = db.get(M.KV, (X.NS, "x_long")).value; assert v["status"] == "ready" and v["error"] is None and v["beat"] >= now
+        assert db.get(M.KV, (X.FILES, "x_long")) and db.get(M.KV, (X.FILES, "x_gone")) is None      # removed while it was being made: no file stays behind
+
+
 def test_someone_else_changed_it_promos_catalogue_people(client, admin):
     p = client.post("/admin/promos", headers=admin, json={"title": "T", "placement": ["explore"], "target": {"global": True}, "active": False}).json()
     tag = next(x for x in client.get("/admin/promos", headers=admin).json() if x["id"] == p["id"])["tag"]
