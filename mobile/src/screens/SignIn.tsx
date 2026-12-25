@@ -324,7 +324,10 @@ export default function SignIn(props: any) {
   // Owner, 12 Dec (features.phoneFirstSignup, OFF): sign-in and sign-up both open on the mobile number. Adding a second account, a hand-over from another step
   // and "Use email, @ID or a passkey instead" (params.other) stay on the screens below.
   const pf = useConfig(c => (c.cfg.features as any)?.phoneFirstSignup === true); const prm = props.route?.params;
-  if (pf && !prm?.add && !prm?.other && !prm?.handoff) return <PhoneFirst navigation={props.navigation} />;
-  if (prm?.other) return <SignInLegacy {...props} />;      // "Use email, @ID or a passkey instead": the page that takes all three (the new one takes a number or an email only)
-  return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
+  // "Use email, @ID or a passkey instead" (params.other) is the page that takes all three; the new one takes a number or an email only
+  const now = pf && !prm?.add && !prm?.other && !prm?.handoff ? 'phone' : !prm?.other && on && !prm?.add && prm?.tab !== 'up' ? 'new' : 'all';
+  // the settings may arrive while somebody is already typing: from the first touch the form stays the one they see, so nothing they typed is lost
+  const held = useRef<{ prm: any; form: typeof now } | null>(null); const form = held.current && held.current.prm === prm ? held.current.form : now;
+  const hold = () => { if (!held.current || held.current.prm !== prm) held.current = { prm, form }; };
+  return <View style={{ flex: 1 }} onTouchStart={hold} onPointerDown={hold}>{form === 'phone' ? <PhoneFirst navigation={props.navigation} /> : form === 'new' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />}</View>;
 }
