@@ -291,6 +291,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("group plans", lambda: __import__("app.group_plan", fromlist=["x"]).forget(db, uid)))
     steps.append(("family care lists", lambda: __import__("app.family_care", fromlist=["x"]).forget(db, uid)))
     steps.append(("capsules for two", lambda: __import__("app.pairs_more", fromlist=["x"]).forget(db, uid)))
+    steps.append(("follows of them", lambda: db.execute(delete(M.Edge).where(M.Edge.kind.in_(("follow", "block", "restrict")), M.Edge.target == uid))))   # else their followers keep "Following 3" over a list of one
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("booked sessions", lambda: _sessions(db, uid)))
     steps.append(("raji folders", lambda: __import__("app.raji_folders", fromlist=["erase"]).erase(db, uid)))
