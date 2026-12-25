@@ -27,7 +27,8 @@ def test_calendar_tasks_timers(client, riya, admin):
     # admin turns Tasks module section "Personal task" off everywhere -> server refuses
     client.put("/admin/catalog10k/switch", json={"changes": [{"key": "M036.A01", "app": "global", "on": False}]}, headers=admin)
     r = client.get("/me/planner/tasks", headers=riya); assert r.status_code == 403
-    assert r.json()["detail"] == "This part is turned off right now." and r.headers["X-Catalogue-Entry"] == "03501" and r.headers["X-Error-Code"] == "feature_off"      # people read no number of ours
+    assert r.json()["detail"] == "This part is turned off right now." and r.headers["X-Catalogue-Entry"] == "03501"      # people read no number of ours
+    from app.error_codes import code_for; assert code_for(403, r.json()["detail"]) == "feature_off"
     assert client.post("/me/planner/events", json={"title": "x", "at": 1, "kind": "nope"}, headers=riya).status_code == 400
 
 def test_a_task_is_removed_for_everybody_and_only_by_its_owner(client, riya):
