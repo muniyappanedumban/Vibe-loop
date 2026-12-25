@@ -19,12 +19,12 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
            "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelParking", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelTickets", "travelPnr", "travelBooking", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
-         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)", "travelGoogleMap": "Google Maps inside the app (needs the owner's key; Google bills past its free allowance)",
+         "travelSendPlace": "Send a place in a chat", "travelGoogleLink": "Open in Google Maps (link)",
          "travelNearMe": "Near me: food, shops, fuel, cash, health and views around the person or the middle of the map (owner 13 Dec; open map data only)",
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
@@ -58,7 +58,7 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelAsk": "Ask for a place in plain words, also through RAJI: a kind of place near a street or area. What the map can't know (quiet, cheap) is said, never guessed (owner 15 Dec)",
          "travelEverywhere": "VibeMap where a place is written: posts, shops, events, plans, jobs, meetings, Learn Route (owner 15 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere")
 # 16 Dec 2026 (city3d.py): the 3D city and the map video maker. On their own lines so they travel with the other map switches.
 PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
@@ -70,7 +70,7 @@ PARTS |= {"travelLines": "Metro and bus lines on the map, with their stops in or
 for _k in ("travelLines", "travelLive", "travelBookLinks"): BASE["features"].setdefault(_k, False)
 MAP_KEYS = (*MAP_KEYS, "travelLines", "travelLive")
 TRANSIT = ("station", "metro", "bus_station", "aerodrome")
-NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
+NOT_BUILT: set[str] = set()   # parts the server answers for while no screen uses them: the admin sees that, people are not shown them. None now: Google's own map inside the app was taken out on 26 Dec (owner 13 Dec: the open map only, no Google key).
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
 ALONE = {"view360", "travelEmergency"}   # works without Places and travel, and for every age: one only turns a picture, the other is help numbers
@@ -323,10 +323,6 @@ def set_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends
 
 
 # ---------- travel list ----------
-def _google(db: Session) -> bool:
-    """Google Maps inside the app works only with the key the owner enters (settings / travelGoogleKey, never in the code): without one it stays shut."""
-    r = db.get(M.KV, ("settings", "travelGoogleKey")); return bool(r is not None and isinstance(r.value, dict) and str(r.value.get("key") or "").strip())
-
 MAP_CITIES = 60
 @router.get("/travel/map")
 def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -335,7 +331,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
     from .map_shapes import map_name, map_tiles
     # deep test 20 Dec: the middles come from the cached area list (no whole-table scan per open), and only the biggest MAP_CITIES areas are sent
     return {"tiles": map_tiles(db), "mapName": map_name(db), "cities": [{**c, "lat": m[0], "lng": m[1]} for c in sorted(sorted(areas(db), key=lambda c: -c["places"])[:MAP_CITIES], key=lambda c: c["area"]) if (m := _AREAS.get("mid", {}).get(c["area"]))], "layers": [k for k in LAYERS if may(db, u, k, side)], "sendPlace": may(db, u, "travelSendPlace", "hush"),
-            "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
+            "googleLink": may(db, u, "travelGoogleLink", side),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
@@ -580,7 +576,7 @@ def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     f = resolve(db, None)["features"]
     rows = db.execute(select(TravelPlace.area, func.count(), func.max(TravelPlace.at)).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
     return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False, "built": k not in NOT_BUILT} for k in KEYS],
-            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "googleKeySet": _google(db), "offline": offline_rules(db), "offlineLimits": {k: [lo, hi] for k, (_d, lo, hi) in OFFLINE.items()}}
+            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi", "audience": audience(db), "audiences": list(AUDIENCES), "offline": offline_rules(db), "offlineLimits": {k: [lo, hi] for k, (_d, lo, hi) in OFFLINE.items()}}
 
 class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool
 

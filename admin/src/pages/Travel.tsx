@@ -16,7 +16,7 @@ import { numbersProblem, MOST, type Num } from '../stateNumbers';
 import { codeWord } from '../plainWords';
 
 type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean; built?: boolean };
-type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; googleKeySet?: boolean; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
+type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string; audience?: Record<string, string>; offline?: Off; offlineLimits?: Record<keyof Off, [number, number]> };
 type Off = { radiusKm: number; maxZoom: number; maxTiles: number };
 const OFF_NAMES: Record<keyof Off, string> = { radiusKm: 'Distance from the city centre (km)', maxZoom: 'Deepest map level (higher = more street detail)', maxTiles: 'Most map pictures for one city' };
 
@@ -49,7 +49,7 @@ export function TravelPage() {
             <td>{r.data!.audience?.[s.key] ? <select aria-label={`Who can use ${s.title}`} value={r.data!.audience[s.key]} disabled={busy}
               onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
-        <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
+        <p className="note">The map parts (City view, metro, buses, airports, send a place, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
         <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>. The circle around a place in ads: <a className="link" href="#/adsdesk">Ads Desk</a>.</p>
       </Card>
       {r.data!.offline ? <Card title="Saved city maps (offline)">

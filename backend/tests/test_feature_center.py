@@ -114,6 +114,5 @@ def test_every_switch_has_a_plain_line_and_none_uses_old_or_machine_words():
     assert [k for k in keys if not FC.about(k)["purpose"]] == []
     inv = FC.inventory(); k = next(k for k in inv if inv[k].get("purpose"))
     assert FC.about(k)["purpose"] == inv[k]["purpose"]                      # Part A's list wins where it has the switch
-    assert FC.about("travelGoogleMap")["purpose"].startswith("Not built yet")
-    assert FC.about("travelGoogleMap").get("notReady") is True and "notReady" not in FC.about("storyMaker")
+    assert FC.about("townLibrary").get("notReady") is True and "notReady" not in FC.about("storyMaker")      # which lines may say so: test_dead_switches.test_not_built_says_the_truth
     assert not re.search(r"\bRJI\b", json_text := " ".join(v["name"] + " " + v["line"] for v in lines.values())) and "RAJI" in json_text

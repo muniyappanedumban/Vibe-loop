@@ -5,6 +5,7 @@ A reader is the key as a string literal, `features…​.key`, or `features["key
 import json, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py",
+               "next_phase.py", "feature_controls.py",      # lists of ideas and of controls: naming a switch there gates nothing (26 Dec: three switches looked alive because of them)
                "defaultFeatures.ts"}      # the app's built-in "ON as shipped" table: it sets starting values and gates nothing (R114: switches with no reader stay not connected)
 
 
@@ -14,7 +15,7 @@ BUILT = {"game_": 'f"game_{', "pay_": 'f"pay_{'}   # keys read through a name bu
 
 def _readers_blob() -> str:
     out = []
-    for top, exts in (("backend/app", (".py",)), ("mobile/src", (".ts", ".tsx")), ("web/src", (".ts", ".tsx"))):
+    for top, exts in (("backend/app", (".py",)), ("mobile/src", (".ts", ".tsx")), ("web/src", (".ts", ".tsx")), ("landing/src", (".ts", ".tsx"))):
         for d, _, fs in os.walk(os.path.join(ROOT, top)):
             for f in fs:
                 if f.endswith(exts) and f not in DEFINE_ONLY:
@@ -79,6 +80,30 @@ def test_dead_list_is_true_both_ways():
     parents = {r["key"]: list(r.get("dependsOn") or []) for r in registry()}
     found = dead_features(BASE["features"], _readers_blob(), parents)
     assert sorted(listed) == found, f"admin/src/deadSwitches.ts must be {found}"
+
+
+# Built on the server, but no screen asks for it yet: the switch and the address of its part. Only these may say "ready": false in switch_lines.json.
+WAITING = {"townLibrary": r"/towns/[^\s\"'`]*/library", "districtInvites": r"/invites/districts", "invitePoints": r"/me/invite/points",
+           "affiliateUpiDirect": r"/affiliate/owed", "linkShopPrice": r"/me/links/shop-price"}
+
+
+def test_not_built_says_the_truth():
+    """26 Dec: 109 parts that were built stood in Launch control and Find helper as "not built yet": the flag was typed once and nobody took it out.
+    Now it goes with the code: a screen that asks for the part makes this red until the flag is out, and a flag needs its line here."""
+    import app.main  # noqa: F401
+    import app.feature_center as FC
+    from app.feature_registry import registry
+    lines = FC.switch_lines(); marked = {k for k, v in lines.items() if v.get("ready") is False}
+    assert marked == set(WAITING), f"marked not built, without an address in WAITING, or the other way round: {sorted(marked ^ set(WAITING))}"
+    served = _readers_blob(); screens = []
+    for top in ("mobile/src", "web/src", "landing/src", "admin/src/pages"):
+        for d, _, fs in os.walk(os.path.join(ROOT, top)): screens += [open(os.path.join(d, f), errors="ignore").read() for f in fs if f.endswith((".ts", ".tsx"))]
+    blob = "\n".join(screens)
+    for k, at in WAITING.items():
+        assert re.search(r'@router\.\w+\("' + at, served), f"{k}: the server has no {at}"
+        assert not re.search(at, blob), f'{k}: a screen asks for it now. Take "ready": false out of switch_lines.json and the line out of WAITING'
+    assert not [k for k in lines if k not in {e["key"] for e in registry()}], "a line for a switch that does not exist"
+    assert not [k for k, v in lines.items() if k not in marked and re.search(r"next phase|not built", v["line"], re.I)], "a built part says it is not built"
 
 
 def test_the_scan_finds_readers_and_non_readers():

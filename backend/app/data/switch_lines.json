@@ -473,8 +473,7 @@
   },
   "callRinging": {
     "name": "Ringing on a locked phone",
-    "line": "A call fills the screen and rings when the app is closed or the phone is locked.",
-    "ready": false
+    "line": "A call fills the screen and rings when the app is closed or the phone is locked."
   },
   "callQuickReply": {
     "name": "Answer a call with a message",
@@ -2683,8 +2682,7 @@
   },
   "storeRevoke": {
     "name": "Take back shop access",
-    "line": "The server can take back a buyer's access to a shop file, but no admin page uses it yet.",
-    "ready": false
+    "line": "Staff can take back what a person bought from a shop; the person is told the reason."
   },
   "storiesDownloads": {
     "name": "Save own stories",
@@ -2798,11 +2796,6 @@
   "travelGoogleLink": {
     "name": "Open in Google Maps",
     "line": "On the city map, a picked place shows an Open in Google Maps button that opens the link outside the app."
-  },
-  "travelGoogleMap": {
-    "name": "Google map in Travel",
-    "line": "Not built yet: turning it on changes nothing.",
-    "ready": false
   },
   "travelGuide": {
     "name": "Area guide",
@@ -3918,23 +3911,19 @@
   },
   "kiranaCatalogue": {
     "name": "Corner shop catalogue",
-    "line": "Corner shops list items in two minutes. Next phase.",
-    "ready": false
+    "line": "Corner shops list items in two minutes."
   },
   "groupBuy": {
     "name": "Group buy",
-    "line": "Neighbours join one order. Money: needs payments on. Next phase.",
-    "ready": false
+    "line": "Neighbours join one order. Money: needs payments on."
   },
   "shopCounter": {
     "name": "Shop counter in chat",
-    "line": "Catalogue and bill in a chat the customer starts. Next phase.",
-    "ready": false
+    "line": "Catalogue and bill in a chat the customer starts."
   },
   "multiStop": {
     "name": "One trip, many stops",
-    "line": "A ride picks up a shop order on the way. Next phase.",
-    "ready": false
+    "line": "A ride picks up a shop order on the way."
   },
   "homeTrust": {
     "name": "Helper record",
@@ -4995,188 +4984,138 @@
   },
   "abuseRadar": {
     "name": "Report map for staff",
-    "line": "Reports and spam signals on one staff map, no private text. Next phase.",
-    "ready": false
-  },
-  "adTips": {
-    "name": "Ad tips from your numbers",
-    "line": "Advice for a campaign from its own real counts only. Next phase.",
-    "ready": false
+    "line": "Reports and spam signals on one staff map, no private text."
   },
   "billReader": {
     "name": "Bill reader",
-    "line": "A photo of a paper bill goes into transactions. Next phase.",
-    "ready": false
-  },
-  "boostPost": {
-    "name": "Promote my best post",
-    "line": "Promote a top post in one tap with a map radius. Next phase.",
-    "ready": false
+    "line": "A photo of a paper bill goes into transactions."
   },
   "budgetGuard": {
     "name": "Budget guard",
-    "line": "A campaign rests by itself: too much of the budget in one day, or clicks that cost too much. Next phase.",
-    "ready": false
+    "line": "A campaign rests by itself: too much of the budget in one day, or clicks that cost too much."
   },
   "callBoard": {
     "name": "Whiteboard in calls",
-    "line": "A whiteboard opens inside a call. Next phase.",
-    "ready": false
+    "line": "A whiteboard opens inside a call."
   },
   "creatorMap": {
     "name": "Creator map",
-    "line": "Fans follow where a creator posted. Next phase.",
-    "ready": false
-  },
-  "creatorSplit": {
-    "name": "Creator split",
-    "line": "Joint posts share tips by an admin rule. Money: needs payments on. Next phase.",
-    "ready": false
+    "line": "Fans follow where a creator posted."
   },
   "districtInvites": {
     "name": "Invites by district",
-    "line": "Invite leaderboard per district. Next phase.",
+    "line": "Which districts invite the most people. The server counts it; no app screen shows it yet.",
     "ready": false
   },
   "electionSafe": {
     "name": "Calm political ads",
-    "line": "Staff can calm political ads in a state. Next phase.",
-    "ready": false
+    "line": "Staff can calm political ads in a state."
   },
   "examMode": {
     "name": "Exam season mode",
-    "line": "A quieter feed and study groups in exam weeks. Next phase.",
-    "ready": false
+    "line": "A quieter feed and study groups in exam weeks."
   },
   "familyCircle": {
     "name": "Family circle",
-    "line": "Family check-ins, pets and location in one private space. Next phase.",
-    "ready": false
+    "line": "Family check-ins, pets and location in one private space."
   },
   "farmerMap": {
     "name": "Farm produce map",
-    "line": "Local produce sellers near you. Next phase.",
-    "ready": false
+    "line": "Local produce sellers near you."
   },
   "festivalBooster": {
     "name": "Festival ad booster",
-    "line": "Ads timed to each state festival. Next phase.",
-    "ready": false
+    "line": "Ads timed to each state festival."
   },
   "festivalCalendar": {
     "name": "Festival calendar",
-    "line": "Festival looks per state, like Pongal and Onam. Next phase.",
-    "ready": false
+    "line": "Festival looks per state, like Pongal and Onam."
   },
   "footfallAds": {
     "name": "Visits after an ad",
-    "line": "Anonymous visit counts after an ad, with consent. Next phase.",
-    "ready": false
+    "line": "Anonymous visit counts after an ad, with consent."
   },
   "healthBoard": {
     "name": "Health board",
-    "line": "Real crash and slow-screen counts next to each switch. Next phase.",
-    "ready": false
+    "line": "Real crash and slow-screen counts next to each switch."
   },
   "inAppBrowser": {
     "name": "Open links inside the app",
-    "line": "Links from posts and chats open in a sheet after the link check.",
-    "ready": false
+    "line": "Links from posts and chats open in a sheet after the link check."
   },
   "mapMemories": {
     "name": "Your posts on a map",
-    "line": "Your own posts shown as pins on your private trip map. Next phase.",
-    "ready": false
+    "line": "Your own posts shown as pins on your private trip map."
   },
   "matchRooms": {
     "name": "Match watch rooms",
-    "line": "Live match party rooms by state team. Next phase.",
-    "ready": false
+    "line": "Live match party rooms by state team."
   },
   "monsoonAlerts": {
     "name": "Rain and road notes",
-    "line": "Rain and road notes from real posts on the map. Next phase.",
-    "ready": false
+    "line": "Rain and road notes from real posts on the map."
   },
   "motherTongue": {
     "name": "Mother tongue first",
-    "line": "App, RAJI and captions start in the state language. Next phase.",
-    "ready": false
+    "line": "App, RAJI and captions start in the state language."
   },
   "partyKaraoke": {
     "name": "Party sing-along",
-    "line": "Sing along with state songs in a party. Next phase.",
-    "ready": false
+    "line": "Sing along with state songs in a party."
   },
   "postLinks": {
     "name": "Website on posts",
-    "line": "Creators add a website to a photo, video or post; viewers see a link bar.",
-    "ready": false
+    "line": "Creators add a website to a photo, video or post; viewers see a link bar."
   },
   "regionalAdPacks": {
     "name": "Ad prices per state",
-    "line": "Staff set ad prices for each state. Next phase.",
-    "ready": false
+    "line": "Staff set ad prices for each state."
   },
   "splitBill": {
     "name": "Split a bill",
-    "line": "A group splits a bill and marks shares paid. Money: needs payments on. Next phase.",
-    "ready": false
+    "line": "A group splits a bill and marks shares paid. Money: needs payments on."
   },
   "stateLeague": {
     "name": "State creator league",
-    "line": "Monthly top creators per state from real counts. Next phase.",
-    "ready": false
+    "line": "Monthly top creators per state from real counts."
   },
   "statePages": {
     "name": "State launch pages",
-    "line": "One landing page per state. Next phase.",
-    "ready": false
+    "line": "One landing page per state."
   },
   "invitePoints": {
     "name": "Invite points",
-    "line": "Points for friends who really joined; used for an ad credit or a Party extra that staff give. Never cash.",
+    "line": "Points for friends who really joined, for an ad credit or a Party extra, never cash. No app screen shows them yet.",
     "ready": false
   },
   "madeWithFooter": {
     "name": "Made with LoopVib on bills",
-    "line": "A small LoopVib line and link at the foot of bills a business shares.",
-    "ready": false
+    "line": "A small LoopVib line and link at the foot of bills a business shares."
   },
   "affiliateUpiDirect": {
     "name": "Promote link paid by UPI",
-    "line": "The seller pays the creator's share straight from their own UPI app. LoopVib holds no money.",
+    "line": "The seller pays the creator's share from their own UPI app; LoopVib holds no money. No app screen shows it yet.",
     "ready": false
   },
   "glowWeb": {
     "name": "Glow videos on the website",
-    "line": "A public page of Glow videos and photos. Only creators who chose to be found by search engines.",
-    "ready": false
+    "line": "A public page of Glow videos and photos. Only creators who chose to be found by search engines."
   },
   "madeInDharmapuri": {
     "name": "Made in Dharmapuri",
-    "line": "A monthly local-business story on the website, chosen by staff.",
-    "ready": false
+    "line": "A monthly local-business story on the website, chosen by staff."
   },
   "tripStory": {
     "name": "Trip story",
-    "line": "Your posts with a place from one trip, in order on a map, as a story you can share. Next phase.",
-    "ready": false
-  },
-  "villageListing": {
-    "name": "Small shops on the map",
-    "line": "Small shops listed free on the map. Next phase.",
-    "ready": false
+    "line": "Your posts with a place from one trip, in order on a map, as a story you can share."
   },
   "walkUnlock": {
     "name": "Walk-and-unlock offers",
-    "line": "Shop offers that open only on arrival at the shop. Next phase.",
-    "ready": false
+    "line": "Shop offers that open only on arrival at the shop."
   },
   "weatherAds": {
     "name": "Weather and time ads",
-    "line": "An ad shows only in set weather or hours. Next phase.",
-    "ready": false
+    "line": "An ad shows only in set weather or hours."
   },
   "rajiPayHelp": {
     "name": "RAJI: help with payments",
@@ -5527,10 +5466,6 @@
     "name": "Money: my month by kind",
     "line": "The person's spending this month by kind: Shop, Lift, Plans and more."
   },
-  "rajiMoneyBrief": {
-    "name": "RAJI: staff money brief",
-    "line": "A short read-only money summary for staff: paid, refunded, mismatches, GST and checks waiting."
-  },
   "callAgenda": {
     "name": "Call agenda",
     "line": "Write up to three points before a call; both people see them during the call."
@@ -5546,18 +5481,15 @@
   "rankingProfiles": {"name": "Home and Videos with their own numbers", "line": "Staff give Home and Videos their own numbers for the order of posts, next to the main ones."},
   "commentMood": {
     "name": "Comment mood",
-    "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list.",
-    "ready": false
+    "line": "Authors see how many comments on their own post are warm, harsh or neutral, from a free word list."
   },
   "peopleMarks": {
     "name": "People's map marks",
-    "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny.",
-    "ready": false
+    "line": "People mark ramps, lit streets, shade, clean toilets and drinking water; others confirm or deny."
   },
   "routeStory": {
     "name": "Trip story maker",
-    "line": "Turns a person's own trip posts into a moving loop map story, in the way of travelling they pick. Next phase.",
-    "ready": false
+    "line": "Turns a person's own trip posts into a moving loop map story, in the way of travelling they pick."
   },
   "shopKhata": {
     "name": "Credit book",
@@ -5725,188 +5657,151 @@
   },
   "siteChapters": {
     "name": "Website: chapters",
-    "line": "Chapters under the player from the creator's own list; a tap jumps there.",
-    "ready": false
+    "line": "Chapters under the player from the creator's own list; a tap jumps there."
   },
   "siteLive": {
     "name": "Website: Live now",
-    "line": "A row of public live broadcasts on the Watch page.",
-    "ready": false
+    "line": "A row of public live broadcasts on the Watch page."
   },
   "siteLangFilter": {
     "name": "Website: language chips",
-    "line": "Filter the Watch page by the video's language.",
-    "ready": false
+    "line": "Filter the Watch page by the video's language."
   },
   "siteStateShelf": {
     "name": "Website: creators by state",
-    "line": "Pick a state to see videos from creators there. Uses the creator's own state.",
-    "ready": false
+    "line": "Pick a state to see videos from creators there. Uses the creator's own state."
   },
   "sitePlaylists": {
     "name": "Website: public collections",
-    "line": "A creator's collection as a public page, only after they make it public.",
-    "ready": false
+    "line": "A creator's collection as a public page, only after they make it public."
   },
   "siteTranscript": {
     "name": "Website: transcript",
-    "line": "Read-along text under the player from the video's captions.",
-    "ready": false
+    "line": "Read-along text under the player from the video's captions."
   },
   "siteClipShare": {
     "name": "Website: share from a moment",
-    "line": "A link that starts the video at the chosen second.",
-    "ready": false
+    "line": "A link that starts the video at the chosen second."
   },
   "siteFestivals": {
     "name": "Website: festival pages",
-    "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts.",
-    "ready": false
+    "line": "Pongal, Diwali, Onam and other festival pages of public tagged posts."
   },
   "siteTheatre": {
     "name": "Website: theatre mode",
-    "line": "A wide player button on the video page.",
-    "ready": false
+    "line": "A wide player button on the video page."
   },
   "siteCalm": {
     "name": "Website: Calm page",
-    "line": "Quiet topics the admin picks; nothing plays by itself.",
-    "ready": false
+    "line": "Quiet topics the admin picks; nothing plays by itself."
   },
   "siteReport": {
     "name": "Website: report without signing in",
-    "line": "One report an hour per connection; staff read them in admin.",
-    "ready": false
+    "line": "One report an hour per connection; staff read them in admin."
   },
   "sites": {
     "name": "LoopVib Sites",
-    "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs",
-    "ready": false
+    "line": "Make resume websites, business sites, link pages, visiting cards and ID card designs"
   },
   "sitesResume": {
     "name": "Resume websites",
-    "line": "A one-page resume website with a share link and QR",
-    "ready": false
+    "line": "A one-page resume website with a share link and QR"
   },
   "sitesBusiness": {
     "name": "Business and portfolio sites",
-    "line": "One or many pages built from blocks",
-    "ready": false
+    "line": "One or many pages built from blocks"
   },
   "sitesBio": {
     "name": "Link in bio",
-    "line": "All your links on one page",
-    "ready": false
+    "line": "All your links on one page"
   },
   "sitesCards": {
     "name": "Visiting cards",
-    "line": "Front and back, share link and QR",
-    "ready": false
+    "line": "Front and back, share link and QR"
   },
   "sitesIdCards": {
     "name": "Staff and event ID cards",
-    "line": "Card designs for staff or events, never a government ID",
-    "ready": false
+    "line": "Card designs for staff or events, never a government ID"
   },
   "sitesDownloads": {
     "name": "Site downloads",
-    "line": "PDF, Word, PNG, JPG and whole-site files, open after payment",
-    "ready": false
+    "line": "PDF, Word, PNG, JPG and whole-site files, open after payment"
   },
   "sitesPrint": {
     "name": "Print a site or card",
-    "line": "Send the PDF to a nearby print shop after a size and margin check",
-    "ready": false
+    "line": "Send the PDF to a nearby print shop after a size and margin check"
   },
   "sitesRaji": {
     "name": "RAJI help for Sites",
-    "line": "Tidy, shorter and formal suggestions and a check before sharing",
-    "ready": false
+    "line": "Tidy, shorter and formal suggestions and a check before sharing"
   },
   "sitesVersions": {
     "name": "Sites: versions and backup",
-    "line": "The last 10 versions of each site, restore one, and a backup file",
-    "ready": false
+    "line": "The last 10 versions of each site, restore one, and a backup file"
   },
   "sitesDomains": {
     "name": "Sites: your own domain",
-    "line": "Link a domain you own after a check over HTTPS; staff connect it",
-    "ready": false
+    "line": "Link a domain you own after a check over HTTPS; staff connect it"
   },
   "sitesSeo": {
     "name": "Sites: search text",
-    "line": "The maker's own title and description for search engines",
-    "ready": false
+    "line": "The maker's own title and description for search engines"
   },
   "sitesAnalytics": {
     "name": "Sites: page opens",
-    "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept",
-    "ready": false
+    "line": "How many times the page was opened each day, counted on LoopVib, nothing about the visitor kept"
   },
   "sitesForms": {
     "name": "Sites: contact form",
-    "line": "A form on the site; answers go only to the maker",
-    "ready": false
+    "line": "A form on the site; answers go only to the maker"
   },
   "landingCompare": {
     "name": "Website: what makes LoopVib different",
-    "line": "A page on the website with how LoopVib works differently",
-    "ready": false
+    "line": "A page on the website with how LoopVib works differently"
   },
   "landingPress": {
     "name": "Website: press kit",
-    "line": "Logo files, a short description and the press contact",
-    "ready": false
+    "line": "Logo files, a short description and the press contact"
   },
   "landingStatus": {
     "name": "Website: status page",
-    "line": "The website asks the service from the visitor's browser whether LoopVib is working",
-    "ready": false
+    "line": "The website asks the service from the visitor's browser whether LoopVib is working"
   },
   "landingA11y": {
     "name": "Website: accessibility page",
-    "line": "What LoopVib does for people who read, hear, see or move differently",
-    "ready": false
+    "line": "What LoopVib does for people who read, hear, see or move differently"
   },
   "landingPartners": {
     "name": "Website: partner page",
-    "line": "Colleges, shops and groups can write to work with LoopVib",
-    "ready": false
+    "line": "Colleges, shops and groups can write to work with LoopVib"
   },
   "webShortcuts": {
     "name": "Web: keyboard keys",
-    "line": "Press ? in the web app for keys; g then h, c, s or n opens a page",
-    "ready": false
+    "line": "Press ? in the web app for keys; g then h, c, s or n opens a page"
   },
   "webDesktopNotices": {
     "name": "Web: desktop notices",
-    "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks",
-    "ready": false
+    "line": "A desktop notice for new LoopVib notices while the tab is in the background, after the browser asks"
   },
   "webLargeText": {
     "name": "Web: text size keys",
-    "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller",
-    "ready": false
+    "line": "Ctrl or Cmd + Shift + = or - makes the web app larger or smaller"
   },
   "webDragDrop": {
     "name": "Web: drop files to post",
-    "line": "Drop photos or videos on the web app window to start a post",
-    "ready": false
+    "line": "Drop photos or videos on the web app window to start a post"
   },
   "webPopOut": {
     "name": "Web: chat in a new window",
-    "line": "Open a chat in its own window from the chat menu",
-    "ready": false
+    "line": "Open a chat in its own window from the chat menu"
   },
   "webSplitView": {
     "name": "Web: chat list and chat side by side",
-    "line": "On a wide screen the open chat shows next to the list",
-    "ready": false
+    "line": "On a wide screen the open chat shows next to the list"
   },
   "landingDownloadQr": {
     "name": "Website: QR on the download page",
-    "line": "A QR code that opens the Google Play page, drawn on the page",
-    "ready": false
+    "line": "A QR code that opens the Google Play page, drawn on the page"
   },
   "travelPhrases": {
     "name": "Language card",
@@ -5946,13 +5841,11 @@
   },
   "teenQuiet": {
     "name": "Teen quiet hours",
-    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers.",
-    "ready": false
+    "line": "At night, under-18s get no new 1:1 messages from people who are not mutual followers."
   },
   "trustedContacts": {
     "name": "Trusted contacts",
-    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery.",
-    "ready": false
+    "line": "People name up to 5 mutual followers whom support can ask to confirm it is them during account recovery."
   },
   "communityGroups": {
     "name": "Groups of a community",
@@ -5968,83 +5861,68 @@
   },
   "linkCardStyle": {
     "name": "Link card look",
-    "line": "Big, small or text-only link cards, chosen by each person",
-    "ready": false
+    "line": "Big, small or text-only link cards, chosen by each person"
   },
   "readLater": {
     "name": "Read later",
-    "line": "Keep links to read later",
-    "ready": false
+    "line": "Keep links to read later"
   },
   "shortLinks": {
     "name": "Short links",
-    "line": "A person's own short link that opens after the safety check",
-    "ready": false
+    "line": "A person's own short link that opens after the safety check"
   },
   "linkStats": {
     "name": "Short link opens",
-    "line": "How often each short link was opened, per day; nothing about who opened it",
-    "ready": false
+    "line": "How often each short link was opened, per day; nothing about who opened it"
   },
   "deadLinks": {
     "name": "Dead-link notice",
-    "line": "Shows a person which of their own posts link to a page that is gone",
-    "ready": false
+    "line": "Shows a person which of their own posts link to a page that is gone"
   },
   "landingCounter": {
     "name": "Website: people count",
-    "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000",
-    "ready": false
+    "line": "Home page shows how many people joined, rounded down to thousands, hidden below 1,000"
   },
   "landingLanguages": {
     "name": "Website: language picker",
-    "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed",
-    "ready": false
+    "line": "Pick a language on the website; only languages staff marked as native-reviewed are listed"
   },
   "landingStories": {
     "name": "Website: creator stories",
-    "line": "A page of real creator stories that staff type in; hidden while empty",
-    "ready": false
+    "line": "A page of real creator stories that staff type in; hidden while empty"
   },
   "mapCrowds": {
     "name": "VibeMap: festival crowds",
-    "line": "People mark a place as crowded now; the mark goes after 6 hours",
-    "ready": false
+    "line": "People mark a place as crowded now; the mark goes after 6 hours"
   },
   "mapHours": {
     "name": "VibeMap: temple and market hours",
-    "line": "People add opening hours for temples and markets; others confirm or deny",
-    "ready": false
+    "line": "People add opening hours for temples and markets; others confirm or deny"
   },
   "mapOfflineSize": {
     "name": "VibeMap: offline size",
-    "line": "Choose Small, Medium or Full detail before saving a city for offline use",
-    "ready": false
+    "line": "Choose Small, Medium or Full detail before saving a city for offline use"
   },
   "mapFlyThrough": {
     "name": "VibeMap: fly around in 3D",
-    "line": "A slow circle round the 3D city; any touch stops it",
-    "ready": false
+    "line": "A slow circle round the 3D city; any touch stops it"
   },
   "photo360": {
     "name": "360 photos",
-    "line": "Wide panorama photos open as a look-around view",
-    "ready": false
+    "line": "Wide panorama photos open as a look-around view"
   },
   "speedAlert": {
     "name": "VibeMap: speed alert",
-    "line": "The phone buzzes above the speed the person picked; the speed is never sent",
-    "ready": false
+    "line": "The phone buzzes above the speed the person picked; the speed is never sent"
   },
   "linkShopPrice": {
     "name": "Shop price on links",
-    "line": "A link to a LoopVib Shop product shows its name and price on the card",
+    "line": "A link to a LoopVib Shop product shows its name and price on the card. No app screen uses it yet.",
     "ready": false
   },
   "rjiLinkCheck": {
     "name": "RAJI: link safety check",
-    "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent",
-    "ready": false
+    "line": "Paste a link and see if it looks unsafe; checked on the phone, nothing is sent"
   },
   "videoFonts": {
     "name": "Videos fonts",
@@ -6052,48 +5930,35 @@
   },
   "proofKeeper": {
     "name": "Proof on reports",
-    "line": "People add up to 5 of their own screenshots to their report for the safety team.",
-    "ready": false
+    "line": "People add up to 5 of their own screenshots to their report for the safety team."
   },
   "safeWord": {
     "name": "Safe word",
-    "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone.",
-    "ready": false
+    "line": "Typing your own safe word alerts your trusted contacts; the word stays on your phone."
   },
   "fakeSignals": {
     "name": "Fake-account facts",
-    "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them.",
-    "ready": false
+    "line": "Staff see plain facts that often go with fake accounts; nothing is decided by them."
   },
   "streetOfDay": {
     "name": "Street of the day",
-    "line": "The most-seen public post near you from the last day.",
-    "ready": false
+    "line": "The most-seen public post near you from the last day."
   },
   "thenNow": {
     "name": "Then and now",
-    "line": "Your oldest and newest post at the same spot, side by side.",
-    "ready": false
+    "line": "Your oldest and newest post at the same spot, side by side."
   },
   "photoWalk": {
     "name": "Photo walk",
-    "line": "Public photo posts nearby, put in walking order.",
-    "ready": false
-  },
-  "draftSync": {
-    "name": "Drafts on two phones",
-    "line": "Unfinished posts are kept so another phone can carry on; at most 10.",
-    "ready": false
+    "line": "Public photo posts nearby, put in walking order."
   },
   "localHero": {
     "name": "Local hero",
-    "line": "Thank a person who helps your neighbourhood, once a month each.",
-    "ready": false
+    "line": "Thank a person who helps your neighbourhood, once a month each."
   },
   "kindFirst": {
     "name": "Kind comments first",
-    "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads.",
-    "ready": false
+    "line": "Under a post, warm comments show before harsh ones on each page; the author's pinned comment still leads."
   },
   "versionPairs": {
     "name": "Version pairs",
@@ -6117,38 +5982,31 @@
   },
   "studioExtras": {
     "name": "Studio extras",
-    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too.",
-    "ready": false
+    "line": "A screen with old photo fix, background blur, collage by colour and brand kit; each part has its own switch too."
   },
   "oldPhotoFix": {
     "name": "Old photo fix",
-    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo.",
-    "ready": false
+    "line": "Less noise and dust, faded colour and contrast brought back, on your own photo."
   },
   "photoBlur": {
     "name": "Background blur",
-    "line": "Keeps the subject sharp and softly blurs the rest of your photo.",
-    "ready": false
+    "line": "Keeps the subject sharp and softly blurs the rest of your photo."
   },
   "colourCollage": {
     "name": "Collage by colour",
-    "line": "Two to nine of your photos in one picture, ordered warm to cool.",
-    "ready": false
+    "line": "Two to nine of your photos in one picture, ordered warm to cool."
   },
   "brandKit": {
     "name": "Brand kit",
-    "line": "Your colours, font and logo kept for the Studio.",
-    "ready": false
+    "line": "Your colours, font and logo kept for the Studio."
   },
   "postTemplate": {
     "name": "Template from a post",
-    "line": "Use the layout of a post you can see, never its words or pictures.",
-    "ready": false
+    "line": "Use the layout of a post you can see, never its words or pictures."
   },
   "glowNearby": {
     "name": "Glow nearby",
-    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too.",
-    "ready": false
+    "line": "A screen with street of the day, then and now and photo walk; each part has its own switch too."
   },
   "talkCardStyles": {
     "name": "Talk Card looks",
