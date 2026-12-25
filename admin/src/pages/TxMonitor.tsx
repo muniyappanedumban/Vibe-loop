@@ -10,7 +10,6 @@ import { todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
-import { codeWord } from '../plainWords';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
