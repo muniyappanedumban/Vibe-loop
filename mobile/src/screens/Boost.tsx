@@ -93,7 +93,7 @@ export function BoostDetail({ route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Boost.boost", "Boost")} sub={b ? `${b.targetKind === 'blink' ? 'Story' : 'Post'} · ${day(b.startsAt)} – ${day(b.endsAt)}` : ''} />
       {err ? <LoadError msg={err} onRetry={load} /> : !b ? <SkeletonCard media={false} /> : (<>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: S.md }}><BoostedTag /><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
         <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.Boost.paid_because_of_the_boost", "PAID (BECAUSE OF THE BOOST)")}</Text>
         <StatStrip items={[{ label: 'Boosted views', value: boostViews(b.paid?.impressions) }, { label: 'People reached', value: boostCount(b.paid?.reach) }, { label: b.kind === 'awarded' ? 'Awarded' : 'Spent', value: b.kind === 'awarded' ? `${b.maxImpressions ?? 0} views` : `${inr(b.spent)} of ${inr(b.budget)}`, money: b.kind !== 'awarded' }]} />
         <Text style={[T.tiny, { marginTop: S.md, marginBottom: 6 }]}>{$t("app.screens.Boost.organic_would_have_seen_it_anyway", "ORGANIC (WOULD HAVE SEEN IT ANYWAY)")}</Text>

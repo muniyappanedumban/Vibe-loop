@@ -13,7 +13,7 @@ export function OfflinePill({ style, label = 'Offline · showing saved' }: { sty
     <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={`You're offline. ${label}`}
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: vsp(10), paddingVertical: vsp(5), borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.55)' }, style]}>
       <Icon name="globe" size={13} color="#fff" />
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{label}</Text>
+      <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700', fontSize: vfs(12) }}>{label}</Text>
     </View>
   );
 }

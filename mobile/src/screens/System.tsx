@@ -316,7 +316,7 @@ function VideosLookRow() {
   const on = usePerPersonLook(); const now = useVideoLook();
   if (!on) return null;
   return <Row icon="play" title={$t('app.screens.System.videos_look', 'Videos look')} sub={LOOKS.find(l => l.key === now?.key)?.name ?? ''}
-    right={<View style={{ flexDirection: 'row', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}<AskRajiBtn about={$t('app.screens.System.videos_look_raji', 'Which Videos look suits me?')} /></View>} />;
+    right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{LOOKS.map(l => <Btn key={l.key} small kind={now?.key === l.key ? 'ink' : 'ghost'} title={l.name} onPress={() => pickLook(l.key)} />)}<AskRajiBtn about={$t('app.screens.System.videos_look_raji', 'Which Videos look suits me?')} /></View>} />;
 }
 
 /** 26 Dec (owner OK six gaps): staff only. The server answers 404 to everyone else and while staffBuild is OFF, so nothing shows. */

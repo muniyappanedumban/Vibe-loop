@@ -21,7 +21,7 @@ const K = 'app.screens.PartyParts.';
 export type PartyPerson = { id: string; name: string; hue?: number; avatar?: string | null; host: boolean; guest: boolean; muted: boolean };
 type Show = (m: string, k?: any) => void;
 const linkOf = (code: string) => `loopvib://open/PartyJoin?code=${code}`;
-const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
+const wrap = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm } as const;
 
 /** Who is in the party, in one line; a tap opens the people. */
 export function PartyFaces({ people, onPress }: { people: PartyPerson[]; onPress: () => void }) {

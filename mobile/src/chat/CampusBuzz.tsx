@@ -7,6 +7,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { S } from '../theme/tokens';
 import { CCard, CBtn, CInput, ct } from './ui';
+import { FieldRow } from '../components/FieldRow';
 import { chat } from './useChat';
 import { College, onCampusDomain, campusPath, campusPlace } from '../lib/campusBuzz';
 
@@ -26,7 +27,7 @@ export function CampusBuzz({ navigation, show }: { navigation: any; show: (m: st
   return (
     <View style={{ marginBottom: S.md }}>
       <Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.CampusBuzz.title", "CAMPUS")}</Text>
-      <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.CampusBuzz.search", "Find your college")} value={q} onChangeText={setQ} onSubmitEditing={find} /></View><CBtn small title={$t("app.chat.CampusBuzz.find", "Find")} onPress={find} style={{ height: 50 }} /></View>
+      <FieldRow><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.CampusBuzz.search", "Find your college")} value={q} onChangeText={setQ} onSubmitEditing={find} /></View><CBtn small title={$t("app.chat.CampusBuzz.find", "Find")} onPress={find} /></FieldRow>
       {items && !items.length ? <Text style={ct.small}>{$t("app.chat.CampusBuzz.none", "No college by that name yet.")}</Text> : null}
       {(items ?? []).map(c => (
         <CCard key={c.id} onPress={() => (c.member && c.town ? navigation.navigate('TownRoom', { id: c.town }) : pick(c.id))} style={{ marginTop: S.sm }} holds>

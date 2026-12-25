@@ -38,7 +38,7 @@ function Pic({ p, h, play = false, radius = 0, words }: { p: Post; h: number; pl
   if (!hasPicture(p)) { const bg = p.bg ?? C.violet; return <View style={{ height: h, borderRadius: radius, backgroundColor: bg, padding: h > 200 ? S.xl : S.md, justifyContent: 'center' }}>
     <Text style={[{ color: /^#[0-9a-f]{6}$/i.test(bg) ? inkOn(bg) : '#fff', fontSize: h > 300 ? 28 : h > 170 ? 19 : 15, fontWeight: '600' }, words]} numberOfLines={h > 200 ? 8 : 5}>{p.text}</Text></View>; }
   return <View style={{ height: h, borderRadius: radius, overflow: 'hidden' }}>
-    {isVideo(p) ? <VideoClip uri={uri!} edit={p.edit} lens={lensOf(p)} city={p.place} h={h} active={play} /> : crop ? <EditedMedia uri={uri!} edit={crop} height={h} /> : <Media uri={uri} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={h} />}
+    {isVideo(p) ? <VideoClip uri={uri!} edit={p.edit} lens={lensOf(p)} city={p.place} h={h} active={play} localSound={play} ctlTop={radius * 2 >= h ? h / 2 - 18 : n > 1 ? 46 : 14} /> : crop ? <EditedMedia uri={uri!} edit={crop} height={h} /> : <Media uri={uri} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={h} />}
     {n > 1 ? <View style={{ position: 'absolute', top: 10, right: 10, backgroundColor: 'rgba(5,8,26,0.7)', borderRadius: R.pill, paddingHorizontal: vsp(8), paddingVertical: vsp(3) }}><Text style={{ color: '#fff', fontSize: vfs(12), fontWeight: '700' }}>{`1/${n}`}</Text></View> : null}
     {isVideo(p) && !play ? <View pointerEvents="none" style={{ position: 'absolute', top: 10, left: 10 }}><Icon name="play" size={18} color="#fff" /></View> : null}
   </View>;

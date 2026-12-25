@@ -32,7 +32,7 @@ export function IconKitScreen({ route }: any) {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  search: { height: 46, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
+  search: { height: 46, paddingVertical: 0, borderRadius: 14, backgroundColor: C.surface, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600', borderWidth: 1, borderColor: C.line },
   cell: { flex: 1, maxWidth: '16.66%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface, borderWidth: 1.5, borderColor: C.line },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: C.surface, borderRadius: 24, padding: vsp(16), borderWidth: 1, borderColor: C.line },
 }));

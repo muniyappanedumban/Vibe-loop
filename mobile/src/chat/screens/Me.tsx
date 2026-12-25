@@ -83,7 +83,7 @@ function ChatMeFull({ navigation }: any) {
       <CCard>
         {sess.accounts.map((a, i) => (
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
               <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show($t('app.chat.screens.Me.account_removed_from_this_devi', 'Account removed from this device'))); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}

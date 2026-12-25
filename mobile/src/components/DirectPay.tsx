@@ -58,7 +58,7 @@ export function PayProblem({ orderId, show }: { orderId: string; show: Show }) {
   return <Card>
     {WHAT.map(([k, n]) => <Btn key={k} small kind={what === k ? 'ink' : 'ghost'} title={$t(K + k, n)} onPress={() => setWhat(k)} style={{ marginBottom: S.xs }} />)}
     <TextInput value={text} onChangeText={setText} multiline maxLength={500} placeholder={$t(K + 'tell', 'What happened? Time, amount, UTR')} placeholderTextColor={C.inkSoft}
-      style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 72 }} accessibilityLabel={$t(K + 'tell_label', 'What happened')} />
+      style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: S.sm, marginVertical: S.sm, color: C.ink, minHeight: 72, textAlignVertical: 'top' }} accessibilityLabel={$t(K + 'tell_label', 'What happened')} />
     <Btn title={$t(K + 'tell_send', 'Send to our team')} disabled={busy || text.trim().length < 5} onPress={() => { setBusy(true); call('POST', '/me/pay-problems', { orderId, what, text: text.trim() }).then(() => { setOpen(false); show($t(K + 'told', 'Sent. We answer in your notices'), 'ok'); }, e => show(e?.message ?? 'Something went wrong', 'err')).finally(() => setBusy(false)); }} />
   </Card>;
 }

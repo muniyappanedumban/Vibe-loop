@@ -56,7 +56,7 @@ export function PromoInterstitial() {
   return (
     <MoModal visible animationType="fade" onRequestClose={() => { if (it.skippable && left === 0) close('close'); }}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        {media ? (it.media!.kind === 'video' ? <VideoClip uri={media} h={9999} sound active /> : <Image source={{ uri: media }} style={{ flex: 1 }} resizeMode="cover" />) : null}
+        {media ? (it.media!.kind === 'video' ? <VideoClip uri={media} h={9999} sound ctlTop={100} active /> : <Image source={{ uri: media }} style={{ flex: 1 }} resizeMode="cover" />) : null}
         <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 8, paddingHorizontal: vsp(8), paddingVertical: vsp(4) }}><Text style={{ fontSize: vfs(11), fontWeight: '800', color: '#111' }}>{label.toUpperCase()}{it.brand?.name && !label.toLowerCase().includes(it.brand.name.toLowerCase()) ? ` · ${it.brand.name}` : ''}</Text></View>
           <View style={{ flex: 1 }} />

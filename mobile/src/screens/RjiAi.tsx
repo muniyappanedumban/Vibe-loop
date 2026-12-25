@@ -42,6 +42,7 @@ import { OpenInPlayer } from '../components/OpenInPlayer';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
 import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -186,11 +187,11 @@ export function RjiAi({ navigation, route }: any) {
     {temp ? <Tag label={$t('app.screens.RjiAi.temp_on', 'Temporary chat: not saved, and RAJI’s memory is not used')} color={k.accent} bg={k.surface} /> : null}
     {editing ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.editing', 'Changing your last question. The old answer is replaced.')}</Text> : null}
     <TourSpot id="raji.ask">
-    {compact ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 4, paddingLeft: 4, borderRadius: 26, backgroundColor: k.surface, borderWidth: 1, borderColor: C.line }}>
+    {compact ? <FieldRow bar style={{ gap: 8, padding: 4, paddingLeft: 4, borderRadius: 26, backgroundColor: k.surface, borderWidth: 1, borderColor: C.line }}>
       <View style={{ flex: 1 }}><Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RAJI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" /></View>
       {micShown ? <Btn iconOnly icon="mic" title={rec.on ? $t('app.screens.RjiAi.stop', 'Send') : $t('app.screens.RjiAi.speak', 'Speak')} kind={rec.on ? 'danger' : 'ghost'} small disabled={busy} onPress={mic} /> : null}
       {busy ? <Btn iconOnly icon="close" title={$t('app.screens.RjiAi.stop_answer', 'Stop')} kind="danger" small onPress={stop} /> : <Btn iconOnly icon="send" title={$t('app.screens.RjiAi.send', 'Send')} small disabled={!txt.trim()} onPress={() => send()} />}
-    </View> : <>    <Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RAJI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" />
+    </FieldRow> : <>    <Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RAJI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{busy ? <Btn title={$t('app.screens.RjiAi.stop_answer', 'Stop')} kind="danger" onPress={stop} small style={{ flex: 1 }} /> : <Btn title={$t('app.screens.RjiAi.send', 'Send')} onPress={() => send()} disabled={!txt.trim()} small style={{ flex: 1 }} />}
       {voiceOn && st?.settings?.switches?.voice !== false ? <Btn icon="mic" title={rec.on ? $t('app.screens.RjiAi.stop', 'Send') : $t('app.screens.RjiAi.speak', 'Speak')} kind={rec.on ? 'danger' : 'ghost'} small disabled={busy}
         onPress={mic} /> : null}
@@ -672,9 +673,9 @@ export function RjiAds({ navigation, route }: any) {
         <Row title={`${c.name || '(untitled)'} · ${c.status}`} sub={`${c.objective} · ${c.spentText} of ${c.budgetText} (${c.pctSpent}%)`} tint={c.pctSpent >= 80 ? k.accent : k.soft} />
         <Text style={[T.tiny, { color: k.soft }]}>{c.impressions} {$t("app.screens.RjiAi.views", "views ·")} {c.clicks} {$t("app.screens.RjiAi.taps", "taps")}{c.cpc != null ? ` · CPC ${c.cpc}` : ''}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
         {c.recommendations.map((r, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 4 }]}>• {r.text}</Text>)}
-        {c.status === 'draft' || c.status === 'changes' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'flex-end' }}>
+        {c.status === 'draft' || c.status === 'changes' ? <FieldRow style={{ gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.newbudget', 'New budget (₹)')} value={newBudget[c.id] ?? ''} onChangeText={v => { setNewBudget(s => ({ ...s, [c.id]: v })); setConfirmCid(null); }} keyboardType="number-pad" /></View>
-          <Btn small kind={confirmCid === c.id ? 'ink' : 'ghost'} title={confirmCid === c.id ? $t('app.screens.RjiAds.confirm', 'Confirm') : $t('app.screens.RjiAds.change', 'Change')} onPress={() => changeBudget(c)} /></View> : null}
+          <Btn small kind={confirmCid === c.id ? 'ink' : 'ghost'} title={confirmCid === c.id ? $t('app.screens.RjiAds.confirm', 'Confirm') : $t('app.screens.RjiAds.change', 'Change')} onPress={() => changeBudget(c)} /></FieldRow> : null}
       </Card>)}
     </> : null}
   </Screen>{toast}</View>;

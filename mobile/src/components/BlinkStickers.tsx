@@ -7,6 +7,7 @@ import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
 import { C, S, T, INK_ON_LIGHT } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
+import { FieldRow } from './FieldRow';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
 import { Mo } from '../lib/motionKit';
@@ -48,7 +49,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
   if (s.kind === 'music') return (   // R72 (features.musicSticker OFF): one of our own sounds; the bars are drawn, not the sound's levels
     <View accessibilityLabel={`Sound: ${s.config.title}`} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginVertical: 4 }}>
       <Mo motionKey="glow.r72_blinks_stories_music_sticker_bars"><View style={{ flexDirection: 'row', gap: 2, alignItems: 'flex-end', height: 14 }}>{[6, 12, 9, 14].map((h, k) => <View key={k} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: '#111' }} />)}</View></Mo>
-      <Text style={{ fontWeight: '800', color: '#111' }}>♪ {String(s.config.title ?? '')}</Text>
+      <Text style={{ flexShrink: 1, fontWeight: '800', color: '#111' }}>♪ {String(s.config.title ?? '')}</Text>
     </View>);
   if (s.kind === 'mention') return (
     <Pressable onPress={() => { try { require('../../App').navRef?.navigate?.('CreatorProfile', { id: s.config.userId }); } catch {} }} accessibilityRole="button" accessibilityLabel={`Mentioned ${s.config.name}`}
@@ -94,7 +95,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
     return (
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
-        {can ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {can ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
           <TextInput value={text} onChangeText={setText} placeholder={$t("app.components.BlinkStickers.type_your_answer", "Type your answer")} maxLength={280} style={st.input} placeholderTextColor="#A6A2BC" />
           <Btn small title={$t("app.components.BlinkStickers.send", "Send")} disabled={!text.trim()} onPress={() => onAnswer({ text })} />
         </View> : <Text style={st.meta}>{mine ? `${s.responses} answer${s.responses === 1 ? '' : 's'}` : 'Answer sent'}</Text>}
@@ -160,10 +161,10 @@ function BlinkStickersEditScreen({ route }: any) {
           {kind !== 'link' && kind !== 'mention' && kind !== 'music' ? <Field label={$t("app.components.BlinkStickers.question_title", "Question / title")} value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
           {kind === 'quiz' ? (<>
             {opts.map((o, i) => (
-              <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <FieldRow key={i}>
                 <View style={{ flex: 1 }}><Field label={`Option ${i + 1}`} value={o} onChangeText={v => setOpts(x => x.map((y, j) => (j === i ? v : y)))} maxLength={60} /></View>
                 <Chip label={correct === i ? 'Correct' : 'Mark correct'} active={correct === i} onPress={() => setCorrect(i)} />
-              </View>
+              </FieldRow>
             ))}
             {opts.length < 4 ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}
           </>) : null}

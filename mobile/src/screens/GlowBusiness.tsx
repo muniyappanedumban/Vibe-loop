@@ -32,7 +32,7 @@ export function GlowBusiness() {
           : <Text style={T.small}>{$t('app.screens.GlowBusiness.no_towns', 'You don’t run a Town yet.')}</Text>}</Card></Section>
     </>}
     {tiers && tiers.length ? <Section title={$t('app.screens.GlowBusiness.plans', 'Business plans')}>{tiers.map(t => <Card key={t.tier} style={{ marginBottom: S.sm }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.h3}>{t.name}</Text><Tag label={t.plan ? (t.plan.price ? rupees(t.plan.price.amount) : $t('app.screens.GlowBusiness.free', 'Free')) : $t('app.screens.GlowBusiness.not_offered', 'Not offered yet')} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={T.h3}>{t.name}</Text><Tag label={t.plan ? (t.plan.price ? rupees(t.plan.price.amount) : $t('app.screens.GlowBusiness.free', 'Free')) : $t('app.screens.GlowBusiness.not_offered', 'Not offered yet')} /></View>
       <Text style={T.small}>{t.includes}</Text></Card>)}</Section> : null}
   </Screen>{toast}</View>;
 }

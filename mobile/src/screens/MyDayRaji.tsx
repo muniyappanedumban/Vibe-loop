@@ -7,6 +7,7 @@ import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Row, ToggleRow } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { MyDayPart, NotRead, type Act } from '../components/MyDayPart';
 import { call } from '../lib/api';
 import { dayOf, saveMyDay, saveMyDayList, useMyDay, useMyDayList } from '../lib/myDayStore';
@@ -88,9 +89,9 @@ function Slots({ slots, change, ticks }: { slots: Slot[]; change: (s: Slot[]) =>
   const [edit, setEdit] = useState<number | null>(null); const [at, setAt] = useState('');
   return <>{slots.map((s, i) => <View key={`${s.time}${s.text}${i}`} style={{ marginTop: S.sm }}>
     <Row icon={s.done ? 'check' : 'clock'} title={`${s.time}  ${s.text}`} sub={s.fixed ? $t(K + 'own', 'Yours: RAJI doesn’t move it') : undefined} onPress={() => { setEdit(edit === i ? null : i); setAt(s.time); }} />
-    {edit === i ? <View style={[wrap, { alignItems: 'flex-end' }]}>
+    {edit === i ? <FieldRow style={wrap}>
       <View style={{ width: 110 }}><Field label={$t(K + 'time', 'Time')} value={at} onChangeText={setAt} maxLength={5} keyboardType="numbers-and-punctuation" /></View>
       <Btn small kind="ghost" title={$t(K + 'set_time', 'Set time')} disabled={!validTime(at) || at === s.time} onPress={() => { change(retime(slots, i, at)); setEdit(null); }} />
       {ticks ? <Btn small kind="ghost" title={s.done ? $t(K + 'undone', 'Not done') : $t(K + 'done', 'Done')} onPress={() => { change(tick(slots, i)); setEdit(null); }} /> : null}
-      <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => { change(without(slots, i)); setEdit(null); }} /></View> : null}</View>)}</>;
+      <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => { change(without(slots, i)); setEdit(null); }} /></FieldRow> : null}</View>)}</>;
 }

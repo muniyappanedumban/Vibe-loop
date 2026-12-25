@@ -33,6 +33,7 @@ import { lookCreative, lookProblem, type Look } from '../lib/adLevels';
 import { RadiusMap, RadiusPick, useCircle } from '../components/RadiusMap';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { Card } from '../components/CompactCard';
 import { HowItWorks } from '../components/Tour';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -131,10 +132,10 @@ export function Business({ navigation }: any) {
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
         {!topups ? <Card><Text style={T.body}>{$t('app.screens.Business.in_wallet', 'In your ad wallet: {x}').replace('{x}', inr(a.wallet))}</Text></Card> : <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
-          {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+          {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><FieldRow style={{ gap: 8, marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
-            <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
-          </View>
+            <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} />
+          </FieldRow>
           {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}</>}
         </Card>}
         </CollapsibleSection>

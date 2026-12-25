@@ -120,7 +120,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
               {tool('plus', 'Zoom +', () => set({ zoom: Math.min(3, Math.round((e.zoom + 0.25) * 100) / 100) }))}
             </View>
           </>) : tab === 'filter' ? (<>
-            {beautyOn && it?.file.kind === 'image' && it.file.width && it.file.height ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+            {beautyOn && it?.file.kind === 'image' && it.file.width && it.file.height ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
               {BEAUTY_LOOKS.map(b => <Chip key={b.key} label={baking === b.key ? 'Applying…' : b.name} active={baking === b.key} onPress={() => { if (baking) return; setBaking(b.key); setBakeErr(null);
                 bakeBeauty(it.file.uri, it.file.width!, it.file.height!, b.key).then(f => onBaked!(it.id, f)).catch((x: any) => setBakeErr(x?.message ?? 'That look did not work on this phone')).finally(() => setBaking(null)); }} />)}
               {bakeErr ? <Text style={{ color: '#E5484D', fontSize: vfs(12), width: '100%' }}>{bakeErr}</Text> : null}

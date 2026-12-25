@@ -56,6 +56,6 @@ export function MoodByHand({ open, onDone }: { open: boolean; onDone: (p: Picked
     </ScrollView></ScrollHostCtx.Provider>
     <View style={{ paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: S.md + ins.bottom, gap: 8 }}>
       {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>{busy ? <ActivityIndicator /> : <Btn title={$t(K + 'use', 'Use this')} disabled={empty} onPress={done} />}<Btn kind="ghost" title={$t('app.chat.MarkupSheet.cancel', 'Cancel')} disabled={busy} onPress={() => close(null)} /></View></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{busy ? <ActivityIndicator /> : <Btn title={$t(K + 'use', 'Use this')} disabled={empty} onPress={done} />}<Btn kind="ghost" title={$t('app.chat.MarkupSheet.cancel', 'Cancel')} disabled={busy} onPress={() => close(null)} /></View></View>
   </View></MoModal>;
 }

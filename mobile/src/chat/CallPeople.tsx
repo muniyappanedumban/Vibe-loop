@@ -38,7 +38,7 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
       {waiting.map(w => <View key={w.id} style={st.row}><CAvatar name={w.name} h={190} size={40} /><Text numberOfLines={1} style={st.name}>{w.name}</Text><Small main title={$t('app.chat.CallPeople.let_in', 'Let in')} onPress={() => onLetIn(w.id)} /></View>)}
       {seats.map(x => <View key={x.id} style={st.row} accessible accessibilityLabel={`${x.name}, ${x.note}${x.muted ? `, ${$t('app.chat.CallPeople.mic_off', 'microphone off')}` : ''}`}><CAvatar name={x.name} h={x.hue ?? 190} size={40} />
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{x.name}</Text><Text style={st.note}>{x.note}</Text></View>
-        {x.video ? <ChatIcon name="video" size={20} color={x.camOff ? 'rgba(255,255,255,.35)' : '#fff'} /> : null}<ChatIcon name={x.muted ? 'mute' : 'mic'} size={20} color="#fff" /></View>)}
+        {x.video ? <ChatIcon name="video" size={20} color={x.camOff ? 'rgba(255,255,255,.35)' : '#fff'} /> : null}<ChatIcon name={x.muted ? 'micOff' : 'mic'} size={20} color="#fff" /></View>)}
       {locked ? <Text style={[st.note, { marginTop: 8 }]}>{$t('app.chat.CallPeople.is_locked', 'This call is locked. Nobody else can join.')}</Text> : null}
       {away.length ? <Text style={st.head}>{$t('app.chat.CallPeople.away', 'Not on the call')}</Text> : null}
       {away.map(a => <View key={a.id} style={st.row}><CAvatar name={a.name} h={a.hue ?? 190} size={40} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{a.name}</Text>{rung[a.id] ? <Text style={st.note} accessibilityLiveRegion="polite">{rung[a.id]}</Text> : null}</View>{locked ? null : <Small title={$t('app.chat.CallPeople.ring', 'Ring')} onPress={() => { ring(a.id); }} />}</View>)}

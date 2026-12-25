@@ -25,7 +25,7 @@ export function VibeMarket({ navigation }: any) {
     {no ? <Text style={T.small}>{no}</Text> : !rows ? <Text style={T.small}>{$t('app.screens.VibeMarket.loading', 'Loading…')}</Text>
       : !rows.length ? <LoadState empty={$t('app.screens.VibeMarket.empty', 'Nothing here yet.')} />
       : rows.map(x => <Card key={`${x.kind}:${x.id}`} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate(x.open.screen, x.open.params)}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={2}>{x.title}</Text><Tag label={$t(`app.screens.VibeMarket.k_${x.kind}`, x.kind)} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={2}>{x.title}</Text><Tag label={$t(`app.screens.VibeMarket.k_${x.kind}`, x.kind)} /></View>
         <Text style={T.small}>{x.by.name} · {x.price ? rupees(x.price) : $t('app.screens.VibeMarket.free', 'Free')}{x.minutes ? ` · ${x.minutes} min` : ''}{x.at ? ` · ${new Date(x.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</Text></Card>)}
     <Btn small kind="ghost" title={$t('app.screens.VibeMarket.turn_off', 'Turn VibeMarket off for me')} onPress={off} style={{ marginTop: S.md, alignSelf: 'flex-start' }} />
   </Screen>{toast}</View>;

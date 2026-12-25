@@ -51,7 +51,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
   };
   const opt = (icon: IconName, label: string, onPress: () => void) => (
     <Pressable key={label} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[st.opt, { borderColor: k.line, backgroundColor: k.surface }]}>
-      <Icon name={icon} size={18} color={k.brand} /><Text style={[st.optT, { color: k.ink }]}>{label}</Text>
+      <Icon name={icon} size={18} color={k.brand} /><Text style={[st.optT, { flexShrink: 1, color: k.ink }]}>{label}</Text>
     </Pressable>);
   return (
     <View>

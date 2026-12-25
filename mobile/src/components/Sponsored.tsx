@@ -21,6 +21,7 @@ import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, 
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
 import { VideoClip } from './VideoClip';
+import { KeptSpeaker } from './SpeakerBtn';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
 import { CC } from '../chat/theme';   // Hush rows use the Hush palette
@@ -245,12 +246,13 @@ function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; heig
   useEffect(() => { const n = pages[i + 1]; if (n && !n.video) void Image.prefetch(abs(n.url)!).catch(() => undefined); }, [i, pages]);
   const word = `${$t("app.components.Sponsored.page", "Page")} ${i + 1} / ${pages.length}`;
   return <View style={StyleSheet.absoluteFill}>
-    {p.video ? <VideoClip key={i} uri={abs(p.url)!} h={height} sound active={on && !held && !hold} onEnd={() => next.current(false)} ctlTop={110} /> : <Image key={i} source={{ uri: abs(p.url)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors onLoad={() => setShown(i)} />}
+    {p.video ? <VideoClip key={i} uri={abs(p.url)!} h={height} sound ownSpeaker={false} active={on && !held && !hold} onEnd={() => next.current(false)} /> : <Image key={i} source={{ uri: abs(p.url)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors onLoad={() => setShown(i)} />}
     <View pointerEvents="none" style={st.scrim} />
     <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; go(x < 120); }}
       accessibilityRole="button" accessibilityLabel={`${word}. ${$t("app.components.Sponsored.next_page", "Next page")}`} accessibilityActions={[{ name: 'previous', label: $t("app.components.Sponsored.previous_page", "Previous page") }]} onAccessibilityAction={() => go(true)} />
     <View pointerEvents="none" style={{ position: 'absolute', top: 44, left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
-    {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: vfs(18), textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
+    {p.video ? <KeptSpeaker style={{ position: 'absolute', right: 10, top: 106 }} /> : null}{/* over the touch area: under it a tap on the speaker went to the next page */}
+    {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: p.video ? 64 : 20, color: '#fff', fontWeight: '700', fontSize: vfs(18), textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
   </View>;
 }
 

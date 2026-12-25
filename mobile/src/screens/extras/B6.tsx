@@ -13,6 +13,7 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
@@ -231,10 +232,10 @@ function GiftPoolScreen({ route, navigation }: any) {
       <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} {$t("app.screens.extras.B6.of", "of")} {cur(g.target, g.currency)}</Text>
       <Ev motionKey="hush.r72_squad_moods_hoods_pool_jar_fill" kind="rise" trigger={g.pct}><Bar pct={g.pct} color={g.purchased ? C.money : C.violet} /></Ev>
       <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B6.organised_by", "Organised by")} {g.organiser?.name}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
-      {!g.purchased ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
+      {!g.purchased ? <FieldRow style={{ gap: 8, marginTop: 8 }}>
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>
-        <Btn small title={$t("app.screens.extras.B6.pledge", "Pledge")} disabled={!(pl[g.id] ?? '').trim()} onPress={() => pledge(g)} style={{ marginBottom: 12 }} />
-      </View> : null}
+        <Btn small title={$t("app.screens.extras.B6.pledge", "Pledge")} disabled={!(pl[g.id] ?? '').trim()} onPress={() => pledge(g)} />
+      </FieldRow> : null}
       {!g.isOrganiser ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B6.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'giftpool', id: g.id } })} /> : null}
       {g.isOrganiser && !g.purchased ? <Btn small kind="ink" title={$t("app.screens.extras.B6.mark_as_bought", "Mark as bought")} onPress={() => act('POST', `/addons/b6/gifts/${g.id}/purchased`, undefined, 'Marked bought')} /> : null}
     </Card>)}

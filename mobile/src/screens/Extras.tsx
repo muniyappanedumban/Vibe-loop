@@ -42,6 +42,7 @@ import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, ToggleRow, useToast, Field, Bar, Segmented, LoadState, Choices, Avatar } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { useNavigation } from '@react-navigation/native';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { TypingThemePick } from '../components/TypingThemePick';
@@ -195,7 +196,7 @@ export function Trust({ navigation }: any) {
           <Card>
             <Row icon="shield" title={$t("app.screens.Extras.filter_comments", "Filter comments")} sub={$t("app.screens.Extras.comments_with_these_words_are_hidden", "Comments with these words are hidden")} right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label={$t("app.screens.Extras.comment_guard_2", "Comment guard")} />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
-            <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
+            <FieldRow><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Extras.add_a_word", "Add a word")} value={w} onChangeText={setW} /></View><Btn small kind="ink" title={$t("app.screens.Extras.add", "Add")} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></FieldRow>
             <CommentReviewRows navigation={navigation} show={show} />
           </Card>
         </CollapsibleSection>
@@ -337,7 +338,7 @@ function LookPack({ a, save }: { a: any; save: (n: any) => void }) {
       <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.density_sub", "Compact fits more on each screen. The app restarts once to apply it.")}</Text></View> : null}
     {rd ? <Row title={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} right={<Toggle label={$t("app.screens.Extras.reading_look", "Reading look: roomier lines for long posts")} value={a.reading === true} onChange={(v: boolean) => save({ ...a, reading: v })} />} /> : null}
     {sh ? <View style={{ gap: 6 }}><Text style={T.small}>{$t("app.screens.Extras.look_code", "My look code, for a friend to paste")}</Text><Text selectable style={[T.body, { color: C.ink }]}>{lookCode(a)}</Text>
-      <TextInput value={paste} onChangeText={x => { setPaste(x); setBad(false); }} placeholder={$t("app.screens.Extras.paste_code", "Paste a look code")} placeholderTextColor={C.inkSoft} accessibilityLabel={$t("app.screens.Extras.paste_code", "Paste a look code")} style={{ minHeight: 44, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink }} />
+      <TextInput value={paste} onChangeText={x => { setPaste(x); setBad(false); }} placeholder={$t("app.screens.Extras.paste_code", "Paste a look code")} placeholderTextColor={C.inkSoft} accessibilityLabel={$t("app.screens.Extras.paste_code", "Paste a look code")} style={{ minHeight: 44, paddingVertical: 0, borderWidth: 1, borderColor: C.line, borderRadius: 12, paddingHorizontal: 12, color: C.ink }} />
       {paste ? <Btn small title={$t("app.screens.Extras.use_code", "Use this look")} onPress={() => { const n = readLookCode(paste); if (n) save({ ...a, ...n }); else setBad(true); }} /> : null}
       {bad ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.Extras.bad_code", "That code isn't a look code. Check it and paste again.")}</Text> : null}</View> : null}
     {ic ? <View><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.icon_weight", "Icon weight")}</Text>

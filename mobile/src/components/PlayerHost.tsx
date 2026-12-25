@@ -1,6 +1,7 @@
 // The media player everywhere (lib/playingNow holds the queue; owner approved 15 Dec): the whole page, and the small bar while other pages are used.
 // One expo-video player for both, so the sound never breaks between them. Sound choices are SoundControls', captions and sizes are lib/stream's.
-import { useFlickMuted, setFlickMuted } from '../lib/sound';
+import { useFlickMuted } from '../lib/sound';
+import { SpeakerBtn } from './SpeakerBtn';
 import { vfs, vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -147,8 +148,8 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
             <Round big name={playing ? 'pause' : 'play'} label={playing ? L.pause : L.play} onPress={() => set({ playing: !playing })} />
             <Round text="+10" label={$t(K + 'fwd10', 'Forward 10 seconds')} onPress={() => seek(at.current.t + 10)} /><Round name="chevron" label={$t(K + 'next', 'Next')} disabled={!P.hasNext(q)} onPress={fwd} /></View>}
         <View style={[st.foot, { paddingBottom: safe.bottom + S.sm }]}><View style={{ height: 48 }}><SeekBar key={it.key} player={player} t={t} trim={null} paused={!playing} onPaused={p => set({ playing: !p })} onSeek={x => { at.current.t = x; setT(x); }} bottom={0} /></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
-            <Pill label={muted ? $t(K + 'sound_on', 'Sound on') : $t(K + 'mute', 'Mute')} on={muted} onPress={() => setMuted(!muted)} /><Pill label={$t(K + 'sound', 'Sound')} onPress={() => setSheet('sound')} />
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, alignItems: 'center' }}>
+            <SpeakerBtn bar muted={muted} onPress={() => setMuted(!muted)} /><Pill label={$t(K + 'sound', 'Sound')} onPress={() => setSheet('sound')} />
             <Pill label={`${speed}×`} say={$t(K + 'speed', 'Speed')} onPress={() => setSheet('more')} />
             {it.post && saves ? <Pill label={$t(K + 'save', 'Save')} onPress={() => setSheet('save')} /> : null}
             {it.kind === 'video' ? <Pill label={fill ? $t(K + 'fit', 'Whole picture') : $t(K + 'fill', 'Fill the screen')} onPress={() => setFill(!fill)} /> : null}

@@ -64,7 +64,7 @@ export function WordLinkBar({ w, show }: { w: WordLink; show: (m: string, bad?: 
   const [sure, setSure] = useState(false);
   const open = () => { call('POST', `/word-links/${encodeURIComponent(w.post)}/opened`).catch(() => {}); openLinkSafely(w.url); };
   const stop = (from?: string) => call('PUT', '/me/word-messages', { stop: true, ...(from ? { from } : null) }).then(() => { setSure(false); show($t(K + 'stop_ok', 'Stopped. You can allow it again on the page “Messages I get”.')); }).catch(e => show(e.message, true));
-  return <View style={{ alignSelf: 'flex-start', maxWidth: '88%', marginBottom: 8 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CBtn small title={$t(K + 'open', 'Open the link')} onPress={open} /><CChip icon={'bell' as any} label={$t(K + 'stop', 'Stop these messages')} active={sure} onPress={() => setSure(!sure)} /></View>
+  return <View style={{ alignSelf: 'flex-start', maxWidth: '88%', marginBottom: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}><CBtn small title={$t(K + 'open', 'Open the link')} onPress={open} /><CChip icon={'bell' as any} label={$t(K + 'stop', 'Stop these messages')} active={sure} onPress={() => setSure(!sure)} /></View>
     {sure ? <CCard style={{ marginTop: 6 }}><Text style={ct.small}>{$t(K + 'stop_q', 'You get such a message only after you comment a word.')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}><CBtn small title={$t(K + 'stop_one', 'From this person')} onPress={() => stop(w.by)} /><CBtn small kind="ghost" title={$t(K + 'stop_all', 'From everybody')} onPress={() => stop()} /></View></CCard> : null}</View>;
 }
 

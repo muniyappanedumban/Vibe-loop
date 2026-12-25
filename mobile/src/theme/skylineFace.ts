@@ -8,9 +8,15 @@ export function skyFaceFor(weight: unknown, os: string, haveBold = false): { fon
   return w >= 600 && haveBold ? { fontFamily: 'PlusJakartaSans-Bold', fontWeight: 'normal' } : { fontFamily: 'PlusJakartaSans' };
 }
 
+/** Android puts the empty room at the top of a font file above the first line. Our two faces have much more of it above than below, so every
+ *  word without a line height of its own sat 1.4 to 1.9 px too low (at 14 px) in its button, tag, tab or beside its icon, on Android only
+ *  (owner 26 Dec, "alignment issues"; measured from the font files in test/evenText.test.ts). A line height already places the words itself. */
+export const evenFor = (style: any, os: string): { includeFontPadding: false } | null =>
+  os === 'android' && style.lineHeight == null && style.includeFontPadding == null ? { includeFontPadding: false } : null;
+
 const OURS = new WeakMap<object, any>();   // the props we changed -> the props as written
 /** Wraps the function that makes every element so that a Text or text box that names no font gets Skyline's. A text that names its own
- *  font (the kit, an icon font, a font the person picked) is passed through untouched. A text INSIDE another text that sets no weight of its
+ *  font (the kit, an icon font, a font the person picked) keeps it. A text INSIDE another text that sets no weight of its
  *  own is given back as written, so it keeps its parent's face (a coloured name inside a bold line stays bold). */
 export function withSkyFont<F extends (...a: any[]) => any>(make: F, isText: (type: unknown) => boolean, flatten: (s: unknown) => any, os: string, haveBold: () => boolean = () => false): F {
   const inner = (c: any): any => {
@@ -21,8 +27,8 @@ export function withSkyFont<F extends (...a: any[]) => any>(make: F, isText: (ty
   return function (this: unknown, type: unknown, props: any, ...rest: unknown[]) {
     if (props && isText(type)) {
       if (props.children != null && typeof props.children === 'object') { const kids = inner(props.children); if (kids !== props.children) props = { ...props, children: kids }; }
-      const f = flatten(props.style) || {};
-      if (!f.fontFamily) { const mine = { ...props, style: [props.style, skyFaceFor(f.fontWeight, os, haveBold())] }; OURS.set(mine, props); props = mine; }
+      const f = flatten(props.style) || {}, even = evenFor(f, os);
+      if (!f.fontFamily || even) { const mine = { ...props, style: [props.style, f.fontFamily ? null : skyFaceFor(f.fontWeight, os, haveBold()), even] }; OURS.set(mine, props); props = mine; }
     }
     return make.call(this, type, props, ...rest);
   } as F;

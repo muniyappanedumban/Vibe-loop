@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { Card } from '../components/CompactCard';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
@@ -19,8 +20,8 @@ export function FriendOffer({ oid }: { oid: string }) {
   if (!on) return null;
   return <View style={{ gap: S.sm, marginTop: S.sm }}>
     <Btn small kind="ghost" title={$t(K + 'get', 'Get a friend code')} onPress={() => call<any>('POST', `/biz-referral/${encodeURIComponent(oid)}/code`).then(x => { setMsg(x.offer); Share.share({ message: `${x.offer}\n${$t(K + 'code', 'Code')}: ${x.code}` }).catch(() => {}); }, e => setMsg(said(e)))} />
-    <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field label={$t(K + 'have', 'Have a friend code?')} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={12} /></View>
-      <Btn small title={$t(K + 'use', 'Use')} disabled={code.trim().length < 4} onPress={() => call<any>('POST', `/biz-referral/use/${encodeURIComponent(code.trim())}`).then(x => setMsg(x.offer), e => setMsg(said(e)))} /></View>
+    <FieldRow><View style={{ flex: 1 }}><Field label={$t(K + 'have', 'Have a friend code?')} value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={12} /></View>
+      <Btn small title={$t(K + 'use', 'Use')} disabled={code.trim().length < 4} onPress={() => call<any>('POST', `/biz-referral/use/${encodeURIComponent(code.trim())}`).then(x => setMsg(x.offer), e => setMsg(said(e)))} /></FieldRow>
     {msg ? <Text accessibilityLiveRegion="polite" style={T.small}>{msg}</Text> : null}
   </View>;
 }
@@ -42,7 +43,7 @@ export function BizGrowth() {
     {ref ? <><Text style={T.h3}>{$t(K + 'ref', 'Friend offer')}</Text>
       <Field label={$t(K + 'offer', 'What the friend gets')} value={ref.offer} onChangeText={v => setRef({ ...ref, offer: v })} maxLength={200} />
       <Field label={$t(K + 'reward', 'What the customer who brings them gets')} value={ref.reward} onChangeText={v => setRef({ ...ref, reward: v })} maxLength={200} />
-      <View style={{ flexDirection: 'row', gap: S.sm }}><Chip label={$t(K + 'on', 'Offer is on')} active={ref.on} onPress={() => setRef({ ...ref, on: !ref.on })} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Chip label={$t(K + 'on', 'Offer is on')} active={ref.on} onPress={() => setRef({ ...ref, on: !ref.on })} />
         <Btn small title={$t(K + 'save', 'Save')} onPress={() => run(call('PUT', '/org/referral', { on: ref.on, offer: ref.offer, reward: ref.reward }))} /></View>
       <Text style={T.small}>{$t(K + 'by_hand', 'You give the reward yourself. Nothing is paid by LoopVib.')}</Text>
       {(ref.people ?? []).map((p: any) => <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
@@ -60,7 +61,7 @@ export function BizGrowth() {
     {auto ? <><Text style={T.h3}>{$t(K + 'auto', 'Automatic Hush messages')}</Text>
       <Text style={T.small}>{$t(K + 'sent', 'Sent so far: {n}').replace('{n}', String(auto.sent ?? 0))}</Text>
       {rules.map((r, i) => <View key={r.id} style={{ gap: S.xs }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{WHEN.map(([w, l]) => <Chip key={w} label={l} active={r.when === w} onPress={() => setRules(rules.map((x, j) => j === i ? { ...x, when: w } : x))} />)}
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm }}>{WHEN.map(([w, l]) => <Chip key={w} label={l} active={r.when === w} onPress={() => setRules(rules.map((x, j) => j === i ? { ...x, when: w } : x))} />)}
           <Chip label={$t(K + 'r_on', 'On')} active={r.on} onPress={() => setRules(rules.map((x, j) => j === i ? { ...x, on: !x.on } : x))} />
           <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} onPress={() => setRules(rules.filter((_, j) => j !== i))} /></View>
         <Field label={$t(K + 'text', 'Message')} value={r.text} onChangeText={v => setRules(rules.map((x, j) => j === i ? { ...x, text: v } : x))} maxLength={300} /></View>)}

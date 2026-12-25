@@ -58,7 +58,7 @@ function StopBell({ stops }: { stops: Stop[] }) {
       }); })();
     return () => { gone = true; sub.current?.remove?.(); };
   }, [pick]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{stops.filter(s => s.place).map(s => <Chip key={s.id} label={s.place!} active={pick === s.id} onPress={() => setPick(pick === s.id ? null : s.id)} />)}
+  return <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>{stops.filter(s => s.place).map(s => <Chip key={s.id} label={s.place!} active={pick === s.id} onPress={() => setPick(pick === s.id ? null : s.id)} />)}
     {rang ? <Text style={[T.body, w]}>{$t('app.components.TripFacts.near', 'You are near your stop.')}</Text> : null}</View>;
 }
 

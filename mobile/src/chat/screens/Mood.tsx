@@ -33,6 +33,7 @@ import { absUrl, useMediaViewer } from '../media';
 import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat, useChatParts } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
+import { FieldRow } from '../../components/FieldRow';
 import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
 import { MoodReplies } from '../MoodReplies';
@@ -60,7 +61,7 @@ export function RedBtn({ title, icon, onPress, disabled }: { title: string; icon
   const sky = useSkyline('hush');   // R190 full rebuild: Skyline danger pill
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
     style={({ pressed }) => ({ minHeight: sky ? 50 : 52, borderRadius: sky ? sky.radius.pill : 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: vsp(16), backgroundColor: dark ? '#3A1C1A' : '#FDEAE7', opacity: disabled ? 0.5 : pressed ? 0.75 : 1 })}>
-    {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: vfs(16) }}>{title}</Text></Pressable>;
+    {icon ? <ChatIcon name={icon} size={19} color={fg} fill="transparent" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, color: fg, fontWeight: '700', fontSize: vfs(16) }}>{title}</Text></Pressable>;
 }
 function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: string; text: string; btn: string; onPress: () => void }) {
   return <View style={{ flex: 1, minHeight: 360, alignItems: 'center', justifyContent: 'center', gap: S.sm, paddingHorizontal: vsp(24) }}><ChatIcon name={icon} size={34} color={CC.inkSoft} fill="transparent" />
@@ -141,7 +142,7 @@ function StatusViewInner({ navigation, route }: any) {
           {mine ? <CIconBtn size={44} name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} /> : <CIconBtn size={44} name="more" label={$t("app.chat.screens.Mood.more", "More")} onPress={() => setSheet('more')} />}
         </View>
         <View onLayout={e => { setH(e.nativeEvent.layout.height); w.current = e.nativeEvent.layout.width; }} style={{ flex: 1, minHeight: 300, borderRadius: R.lg, overflow: 'hidden', backgroundColor: dark ? STAGE : v.bg ?? CC.teal }}>
-          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} h={h} fit="contain" muted={false} seek player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
+          {kind === 'video' ? (h && !bad ? <VideoClip key={`${v.id}${tries}`} uri={absUrl(v.media!.url)} h={h} fit="contain" sound seek ctlTop={12} player={{ hush: true, style: { top: 12 } }} active={focused && !sheet} onReady={() => setReady(true)} onError={() => setBad(true)} /> : null)
             : <Pressable onPress={e => press(e.nativeEvent.locationX, w.current)} onLongPress={() => setHeld(true)} onPressOut={() => setHeld(false)} delayLongPress={200} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
                 accessibilityRole="imagebutton" accessibilityLabel={kind === 'image' ? $t("app.chat.screens.Mood.photo_mood", "Photo Mood") : v.text || $t("app.chat.screens.Mood.mood", "Mood")} accessibilityHint={$t("app.chat.screens.Mood.hold_to_pause", "Hold to pause")}
                 accessibilityActions={[{ name: 'increment', label: $t("app.chat.screens.Mood.next_mood", "Next Mood") }, { name: 'decrement', label: $t("app.chat.screens.Mood.previous_mood", "Previous Mood") }]} onAccessibilityAction={e => go(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
@@ -164,7 +165,7 @@ function StatusViewInner({ navigation, route }: any) {
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
-          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View></Mo> : null}</>}
+          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><FieldRow><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></FieldRow></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 
       <Sheet open={sheet === 'delete'} onClose={() => { if (!busy.current) { setSheet(null); setFailed(false); } }}>

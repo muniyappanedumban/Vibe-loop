@@ -208,7 +208,7 @@ export function CityMap({ route, navigation }: any) {
             <Text style={{ fontWeight: '800', fontSize: vfs(13), color: tilt ? '#fff' : C.ink }}>{tilt ? '2D' : '3D'}</Text></Pressable> : null}
         </View>
         <View style={{ position: 'absolute', left: 6, bottom: 4, right: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text maxFontSizeMultiplier={1.3} style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
+          <Text maxFontSizeMultiplier={1.3} style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(6), paddingVertical: vsp(2), borderRadius: 6, overflow: 'hidden' }}>{mapName(info)}</Text>
           {credit ? <Pressable onPress={() => setCreditOpen(!creditOpen)} accessibilityRole="button" accessibilityLabel={$t("app.screens.CityMap.credit", "Map data credit")} accessibilityState={{ expanded: creditOpen }} hitSlop={12}
             style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface + "E6", borderWidth: 1, borderColor: C.line }}><Text style={{ fontSize: vfs(12), fontWeight: '700', color: C.ink }}>i</Text></Pressable> : null}
           {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: vfs(10), color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: vsp(4), paddingVertical: vsp(2), borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}

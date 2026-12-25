@@ -14,7 +14,7 @@ import { C, S, T } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { Btn, Chip, Field } from './UI';
 
-const row = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm } as const;
+const row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: S.sm, marginTop: S.sm } as const;
 
 function FontChip({ id, name, on, onPress }: { id: string; name: string; on: boolean; onPress: () => void }) {
   const family = useTextFont(id);

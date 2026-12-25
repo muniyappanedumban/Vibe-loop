@@ -32,7 +32,7 @@ import { uid } from '../lib/util';
 import * as E from '../lib/studioEdit';
 
 const K = 'app.screens.StudioEditor.'; const w = (k: string, en: string) => $t(K + k, en);
-const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = { marginBottom: S.md } as const;
+const wrap = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 } as const, gap = { marginBottom: S.md } as const;
 type Tool = 'smart' | 'cut' | 'words' | 'sound' | 'look' | 'add' | 'frame'; type Draft = { id: string; title: string; body: any; version: number; updatedAt: number };
 type Job = { id: string; status: string; progress?: number; out?: string; view?: string | null; error?: string; checks?: { key: string; ok: boolean; says: string }[]; note?: string; madeAt?: string; cover?: string; test?: boolean; size?: number };
 const TOOLS: [Tool, any, string][] = [['cut', 'scissors', 'Trim'], ['sound', 'music', 'Music'], ['words', 'text', 'Text'], ['look', 'wand', 'Effects'], ['add', 'smile', 'Sticker'], ['frame', 'image', 'Shape']];

@@ -44,7 +44,7 @@ const LETTER: Record<Letters, () => string> = { simple: () => $t('app.components
 const FIELD: Record<string, () => string> = { title: () => $t('app.components.Story3D.f_title', 'Title or names'), line: () => $t('app.components.Story3D.f_line', 'One line'), date: () => $t('app.components.Story3D.f_day', 'Day, like 2027-02-12'), place: () => $t('app.components.Story3D.f_place', 'Place'), photo: () => $t('app.components.Story3D.f_photo', 'Photo') };
 const FOR = { free: () => $t('app.components.Story3D.for_free', 'Free'), plan: () => $t('app.components.Story3D.for_plan', 'With a plan'), ad: () => $t('app.components.Story3D.for_ad', 'Free after an ad') };
 const PATTERN = (p: string) => $t(`app.components.Story3D.p_${p.toLowerCase()}`, p);
-const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm, marginBottom: S.md };
+const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: S.sm, marginBottom: S.md };
 const ASKS = (): string[] => [$t('app.components.Story3D.try_night', 'Make it night'), $t('app.components.Story3D.try_lotus', 'Use the Lotus pattern'), $t('app.components.Story3D.try_banner', 'Wide banner')];
 
 /** The photo as the engine takes it: on a phone a file that lies on the phone, in a browser an address it may read. */

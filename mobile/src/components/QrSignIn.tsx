@@ -57,7 +57,7 @@ function QrCodeStep({ requestId, secret, onDone, onGone }: { requestId: string; 
   return (<View style={{ alignSelf: 'stretch', marginTop: 8 }}>
     <TextInput value={c} onChangeText={t => setC(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoFocus
       accessibilityLabel={$t("app.screens.SignIn.qr_code_label", "Code from your phone")} placeholder="••••••" placeholderTextColor={C.inkSoft}
-      style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(24), letterSpacing: 10, textAlign: 'center' }} />
+      style={{ height: 56, paddingVertical: 0, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: vfs(24), letterSpacing: 10, textAlign: 'center' }} />
     {msg ? <Text style={[T.small, { marginTop: 6, color: C.danger }]}>{msg}</Text> : null}
     <Btn style={{ marginTop: 8 }} title={busy ? $t("app.screens.SignIn.qr_checking", "Checking…") : $t("app.screens.SignIn.qr_sign_in", "Sign in")} disabled={busy || c.length !== 6} onPress={go} />
   </View>);

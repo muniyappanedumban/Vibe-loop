@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
 import { skyHero, noGreen, onSpark, sparkOnHero, skyTint, skylineOn } from '../theme/skylineTheme';   // R190: no green, Skyline hero while on
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError, LoadState } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
 import { useStore } from '../store/useStore';
@@ -55,7 +56,7 @@ export function LoopsScreen({ navigation }: any) {
             <Card key={l.id} onPress={() => navigation.navigate(l.status === 'archived' ? 'Archive' : 'LoopDetail', { id: l.id })} style={{ flexDirection: 'row', gap: 14, padding: vsp(12) }}>
               <Thumb hue={l.drafts[0].hue} w={narrow ? 64 : 86} h={narrow ? 96 : 118} radius={16} />
               <View style={{ flex: 1, paddingVertical: vsp(4) }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -215,10 +216,10 @@ export function LoopDetail({ navigation, route }: any) {
 
         {online() && !l.demo ? <InviteSupporters loopId={l.id} show={show} /> : null}
         <Section title={$t("app.screens.Loops.learning_notes", "Learning notes")}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <FieldRow>
             <View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Loops.pin_a_note_to_this_loop", "Pin a note to this Loop")} value={note} onChangeText={setNote} /></View>
-            <Btn title={$t("app.screens.Loops.pin", "Pin")} small kind="ink" style={{ marginTop: 6 }} onPress={() => { if (note.trim()) { st.addNote(l.id, note.trim()); setNote(''); } }} />
-          </View>
+            <Btn title={$t("app.screens.Loops.pin", "Pin")} small kind="ink" onPress={() => { if (note.trim()) { st.addNote(l.id, note.trim()); setNote(''); } }} />
+          </FieldRow>
           {l.notes.map((n, i) => <Row key={i} icon="bulb" title={n} tint={C.tangerine} />)}
         </Section>
 
@@ -322,7 +323,7 @@ export function Archive({ navigation }: any) {
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
             <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} />{l.demo ? <DemoTag /> : null}</View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} />{l.demo ? <DemoTag /> : null}</View>
               <Text style={[T.h3, { marginTop: 6 }]}>{l.title}</Text>
               <Text style={[T.small, { marginTop: 4, lineHeight: 17 }]}>{l.failReason ?? 'No reason recorded'}</Text>
             </View>

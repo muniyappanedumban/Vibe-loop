@@ -12,6 +12,7 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
@@ -178,11 +179,11 @@ function PackingKitsScreen({ route }: any) {
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
         <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
       </Pressable>)}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      <FieldRow>
         <View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} maxLength={100} placeholder={$t("app.screens.extras.B16.add_an_item", "Add an item")} /></View>
-        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()} style={{ marginBottom: 12 }}
+        <Btn small title={$t("app.screens.extras.B16.add", "Add")} disabled={busy || !(adds[p.id] ?? '').trim()}
           onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { add: (adds[p.id] ?? '').trim() }).then(r => { if (r) setAdds({ ...adds, [p.id]: '' }); })} />
-      </View>
+      </FieldRow>
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete_list", "Delete list")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/packing/${p.id}`, undefined, 'Deleted')} /> : null}
     </Card>)}
     {lists && !lists.length ? <Empty text="No packing lists here yet. Unpack one of your kits below." /> : null}

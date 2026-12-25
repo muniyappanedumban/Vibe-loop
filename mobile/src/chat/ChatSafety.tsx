@@ -41,7 +41,7 @@ export function ChatSafety({ c, show }: { c: Conv; show: (m: string, e?: boolean
     {proofOn && rid && sent === 'sent' ? <CRow icon="shield" title={$t('app.chat.ChatSafety.add_shots', 'Add screenshots as proof')} sub={$t('app.chat.ChatSafety.add_shots_sub', 'Up to 5 of your own pictures, only for the safety team')} onPress={addShots} /> : null}
     {ask ? <View accessibilityLiveRegion="polite" style={{ marginVertical: 8 }}>
       <Text style={ct.small}>{ask === 'leave' ? $t("app.chat.ChatSafety.leave_ask", "Leave this group? To come back you have to be added or invited again.") : reasons ? $t("app.chat.ChatSafety.why", "What is it about?") : $t("app.chat.ChatSafety.block_ask", "Block this person? You can undo it in Settings.")}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
         {reasons ? REASONS.map(r => <CChip key={r} icon="shield" label={reasonWords(r)} onPress={busy || sent === 'sending' ? undefined : () => go(r)} />)
           : <CBtn small kind="coral" disabled={busy} title={ask === 'leave' ? $t("app.chat.ChatSafety.leave", "Leave group") : $t("app.chat.ChatSafety.block", "Block")} onPress={() => go()} />}
         <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.ChatSafety.cancel", "Cancel")} onPress={() => setAsk(null)} /></View></View> : null}

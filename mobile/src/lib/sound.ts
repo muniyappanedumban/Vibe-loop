@@ -14,6 +14,8 @@ export function useFlickMuted(): [boolean, (m: boolean) => void] {
   useEffect(() => { subs.add(setM); setM(muted); return () => { subs.delete(setM); }; }, []);
   return [m, setFlickMuted];
 }
+/** How a player that opens starts: without sound when the person last chose that, or when the admin starts every video that way (playerSwitches). */
+export const startsMuted = (soundOnDefault = true) => muted || !soundOnDefault;
 /** Play through the speaker even when an iPhone's ring/silent switch is on; restored after every recording (lib/audioSession). */
 export const audio = audioSession(m => require('expo-audio').setAudioModeAsync(m));
 export const ensurePlaybackMode = audio.playback;

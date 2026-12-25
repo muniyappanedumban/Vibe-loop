@@ -5,7 +5,7 @@ import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { SpeakerIcon, speakerWord } from './SpeakerBtn';
 import { Icon } from './Icon';
 import { nextLevel } from '../lib/seek';
 import { setSound, useSoundPrefs } from '../lib/soundPrefs';
@@ -35,8 +35,8 @@ export function SideVolume({ player, muted, onMute, bar, most, style }: { player
     {bar && shown ? <><Text style={[x.t, { marginTop: 8 }]}>{pct}</Text><View {...drag.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel={$t('app.components.ClipControls.volume_bar', 'Volume')} accessibilityValue={{ min: 0, max: 100, now: Math.round(heard * 100), text: pct }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => set(heard + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))} style={x.track}>
       <View pointerEvents="none" style={x.line}><View style={[x.fill, { height: `${heard * 100}%` }]} /></View><View pointerEvents="none" style={[x.knob, { bottom: heard * (TALL - 18) }]} /></View></> : null}
-    <Pressable onPress={onMute} onLongPress={bar ? () => setSound({ ...pref, bar: !shown }) : undefined} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={x.spk}>
-      <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable>
+    <Pressable onPress={onMute} onLongPress={bar ? () => setSound({ ...pref, bar: !shown }) : undefined} accessibilityRole="button" accessibilityLabel={speakerWord(muted)} style={x.spk}>
+      <SpeakerIcon muted={muted} size={22} /></Pressable>
   </View>;
 }
 const x = liveSheet(() => StyleSheet.create({

@@ -66,7 +66,7 @@ export function TripStoryCard({ ts, h = 420 }: { ts: TripStoryData; h?: number }
         {pts.map((q, i) => <Circle key={i} cx={q.x} cy={q.y} r={i === at ? 7 : 5} fill={i <= at ? '#fff' : '#ffffff66'} stroke="#11161d" strokeWidth={2} />)}
       </Svg>
       <View style={{ position: 'absolute', top: 10, left: 10, right: 10, backgroundColor: '#000a', borderRadius: 12, padding: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.TripStory.loop', 'Loop')} <Text style={{ color: look.c }}>{pct}%</Text> · {s?.place ?? ''}</Text>
+        <Text style={{ flexShrink: 1, color: '#fff', fontWeight: '700' }} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.TripStory.loop', 'Loop')} <Text style={{ color: look.c }}>{pct}%</Text> · {s?.place ?? ''}</Text>
         <Text style={{ color: '#fff' }}>{String(at + 1).padStart(2, '0')} / {String(ts.stops.length).padStart(2, '0')}</Text>
       </View>
       {s?.photo ? <View style={{ position: 'absolute', left: 12, bottom: 54, width: 120, backgroundColor: '#fff', padding: 6, paddingBottom: 20, transform: [{ rotate: '-4deg' }] }}>

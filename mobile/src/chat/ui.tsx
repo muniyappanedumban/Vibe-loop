@@ -169,7 +169,7 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
     );
   }
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
-  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
+  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
     <PressScale onPress={onPress} hitSlop={slop} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: ctl()?.r ?? 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
@@ -191,7 +191,7 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, k?.chip, active && (k?.on ?? { backgroundColor: CC.teal, borderColor: CC.teal })]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? onC : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: vfs(14), color: active ? onC : CC.ink }}><Lx s={label} /></Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontWeight: active ? '700' : '500', fontSize: vfs(14), color: active ? onC : CC.ink }}><Lx s={label} /></Text>
       {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(active ? CC.teal : CC.coral), fontSize: vfs(10), fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );
@@ -259,6 +259,7 @@ export function CInput(p: TextInputProps & { label?: string }) {
     </View>
   );
 }
+CInput.isBox = true;   // components/FieldRow puts the buttons beside it on its middle
 export function CNotReady({ what, why, featureKey }: { what: string; why: string; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));

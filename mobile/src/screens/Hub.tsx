@@ -294,7 +294,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {creatorOn && ident!.category ? <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.creator_category", "Creator · {c}").replace('{c}', ident!.category)}</Text> : null}
       {shownLinks.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{shownLinks.filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} {...linkKey(() => { Linking.openURL(l).catch(() => {}); })} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>{l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
       {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}<SkyGlyph name="star" off="★" size={12} /> by {v.count}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 }}>
         <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}>{sky ? <SkylineButton sky={sky} title={following ? `✓ ${fl}` : fl} outline={following} onPress={() => so.follow(id)} /> : <Btn small icon={following ? 'check' : undefined} title={fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} />}</Pop>
         {online() ? (sky ? <SkylineButton sky={sky} outline title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} disabled={dmGate === 'sent'} onPress={message} />
           : <Btn small kind="ink" title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} icon={dmGate ? 'user' : 'chat'} disabled={dmGate === 'sent'} style={{ flex: 1 }}
@@ -491,7 +491,7 @@ function ArticleBody({ body, media }: { body: string; media?: { url: string; alt
   const show = (m: { url: string; alt: string; caption?: string }, k: string) => {
     const uri = mediaUri(m.url) ?? m.url;
     return (<View key={k} style={{ marginVertical: 8 }}>
-      {isVideoUrl(m.url) ? <View accessible accessibilityLabel={m.alt}><VideoClip uri={uri} h={200} autoPlay={false} muted={false} sound /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12, backgroundColor: C.line }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
+      {isVideoUrl(m.url) ? <View accessibilityLabel={m.alt} style={{ borderRadius: 12, overflow: 'hidden' }}><VideoClip uri={uri} h={200} autoPlay={false} sound low seek ctlTop={14} /></View> : <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 12, backgroundColor: C.line }} resizeMode="cover" accessible accessibilityLabel={m.alt} />}
       {m.caption ? <Text style={[T.small, { marginTop: 4 }]}>{m.caption}</Text> : null}
     </View>);
   };

@@ -35,7 +35,7 @@ export function CreatorTeam({ navigation }: any) {
       {!d?.team.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t('app.screens.CreatorTeam.none', 'Nobody is on your team yet.')}</Text>
         : d.team.map(x => <View key={x.id} style={{ marginTop: S.sm, gap: 4 }}>
           <Text style={T.body}>{x.name} (@{x.handle}) · {x.status === 'accepted' ? roleWord(x.role) : $t('app.screens.CreatorTeam.waiting', 'waiting for a yes')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
             {x.role === 'agency' ? CAN.map(c => <Chip key={c} label={canWord(c)} active={(x.can ?? []).includes(c)} onPress={() => { if (!busy) go(call('PATCH', `/me/team/${x.id}`, { role: 'agency', can: flip(x.can ?? [], c) }), $t('app.screens.CreatorTeam.can_changed', 'Changed. It counts from now.')); }} />)
               : ROLES.map(r => <Chip key={r} label={r} active={x.role === r} onPress={() => x.role !== r && go(call('PATCH', `/me/team/${x.id}`, { role: r }), $t('app.screens.CreatorTeam.role_changed', 'Role changed'))} />)}
             <Btn small kind="ghost" title={$t('app.screens.CreatorTeam.remove', 'Remove')} disabled={busy} onPress={() => go(call('DELETE', `/me/team/${x.id}`), $t('app.screens.CreatorTeam.removed', 'Removed from your team'))} />

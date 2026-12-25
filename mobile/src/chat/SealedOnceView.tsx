@@ -19,7 +19,7 @@ export function SealedOnceView({ text, media, style, onClose, onReport }: { text
       {media.length ? <SealedBubble files={media} me={false} onOpen={() => {}} /> : null}
       {text ? <Text selectable={false} style={{ marginVertical: 8, fontSize: vfs(16), color: CC.ink }}>{text}</Text> : null}
       <Text style={[ct.small, { marginBottom: 8 }]}>{$t('app.chat.SealedOnceView.gone', 'This closes for good. It can’t be copied, saved or forwarded, and the server copy is already deleted.')}</Text>
-      {asking ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {asking ? <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
         <Text style={ct.small}>{$t('app.chat.SealedOnceView.report_copy', 'A copy of what you see now goes to LoopVib safety staff with the report.')}</Text>
         {CATS.map(([k, l]) => <CChip key={k} label={l} onPress={() => onReport(k)} />)}</View> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>

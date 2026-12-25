@@ -24,7 +24,7 @@ export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
   return (
     <View style={{ flexDirection: top ? 'column' : 'row', height: h, gap: 2, backgroundColor: '#000', borderRadius: 14, overflow: 'hidden' }}>
       <View style={{ flex: 1 }}><VideoClip uri={mediaUri(e.duetMediaUrl)!} h={top ? h / 2 : h} /></View>
-      <View style={{ flex: 1 }}><VideoClip uri={mediaUri(post.mediaUrl)!} h={top ? h / 2 : h} sound /></View>
+      <View style={{ flex: 1 }}><VideoClip uri={mediaUri(post.mediaUrl)!} h={top ? h / 2 : h} sound low /></View>
     </View>
   );
 }

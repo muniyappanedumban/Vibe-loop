@@ -76,7 +76,7 @@ export function GoButton({ title, onPress, disabled, icon, driver }: { title: st
   const [a, b] = driver ? [SKY.violet, SKY.blue] : [SKY.coral, SKY.sun];
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={({ pressed }) => [{ height: 56, borderRadius: 20, overflow: 'hidden', opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
     <Svg width="100%" height={56} style={{ position: 'absolute' }}><Defs><LinearGradient id={`go${driver ? 'd' : ''}`} x1="0" x2="1" y1="0" y2="1"><Stop offset="0" stopColor={a} /><Stop offset="1" stopColor={b} /></LinearGradient></Defs><Rect width="100%" height={56} fill={`url(#go${driver ? 'd' : ''})`} /></Svg>
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{icon ? <Icon name={icon} color="#fff" /> : null}<Text style={{ color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{title}</Text></View></Pressable>;
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>{icon ? <Icon name={icon} color="#fff" /> : null}<Text style={{ flexShrink: 1, color: '#fff', fontWeight: '800', fontSize: vfs(16) }}>{title}</Text></View></Pressable>;
 }
 
 export type DockTab = 'ride' | 'give' | 'trips' | 'choice';

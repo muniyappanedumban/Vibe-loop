@@ -98,7 +98,7 @@ export function NightSheet({ open, onClose, head, big, rows, pal }: { open: bool
           <Pressable key={a.label} onPress={() => run(a)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: vsp(12), paddingVertical: vsp(13), paddingHorizontal: vsp(6), borderRadius: 16, backgroundColor: pressed ? pal.tint : 'transparent' })}>
             <ChatIcon name={a.icon} size={21} color={a.danger ? NIGHT.coral : NIGHT.violet} />
             <Text style={{ color: a.danger ? NIGHT.coral : pal.ink, fontWeight: '600', fontSize: vfs(15), flex: 1 }}>{a.label}</Text>
-            {a.note ? <Text style={{ color: pal.soft, fontSize: vfs(12) }}>{a.note}</Text> : null}
+            {a.note ? <Text style={{ flexShrink: 1, color: pal.soft, fontSize: vfs(12) }}>{a.note}</Text> : null}
           </Pressable>))}
       </View>
     </MoModal>

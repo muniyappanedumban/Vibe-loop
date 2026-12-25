@@ -151,7 +151,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={w?.text ?? title} /></Text>}
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} adjustsFontSizeToFit={!!sky} minimumFontScale={0.75} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={w?.text ?? title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -193,7 +193,8 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 export function Tag({ label, color: given = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
   const color = bg === C.lime && given === C.ink ? onSpark(given) : bg === C.danger && given === '#fff' ? inkOn(bg) : given;   // the spark is accent blue in Skyline: dark ink on it was hard to read
   const sky = useSkyline('glow'); const w = sky ? skyWords(label) : null;   // R190: a tick/cross/star in the label is drawn as an icon
-  return <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View>;
+  // The outer box follows the place it is put in: beside a title it is centred (pinned to the top in 70 rows before, 26 Dec), under a title it stays left; the pill itself never stretches.
+  return <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%' }}><View style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: vsp(9), paddingVertical: vsp(4), borderRadius: R.pill, backgroundColor: bg }}>{w?.icon ? <Icon name={w.icon} size={11} color={color} /> : null}<Text maxFontSizeMultiplier={1.4} style={{ flexShrink: 1, fontSize: vfs(11), fontWeight: '700', color, letterSpacing: 0.2 }}>{w?.text ?? label}</Text></View></View>;
 }
 export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg={skyTint('#ECE9F5')} />;
 export const SyntheticTag = () => { const sky = useSkyline('glow'); return <Tag label={sky ? $t("app.components.UI.ai_generated_plain", "AI-generated") : $t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />; };
@@ -348,6 +349,7 @@ export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean
     </View>
   );
 }
+Field.isBox = true;   // components/FieldRow puts the buttons beside it on its middle
 
 export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { icon?: IconName; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; tint?: string }) {
   const sky = useSkyline('glow'); const skyTitle = useLexTitle(title);

@@ -10,10 +10,13 @@ import { Mo } from '../lib/motionKit';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import { ReportFlag } from '../components/ReportFlag';
+import { KeptSpeaker } from '../components/SpeakerBtn';
+import { useFlickMuted } from '../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, Row, useToast } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call, online, useSession } from '../lib/api';
 import { StageCard } from './VibeStage';
 
@@ -51,6 +54,7 @@ export function LiveRoom({ navigation, route }: any) {
   const [v, setV] = useState<Live | null>(route?.params?.live ?? null); const [err, setErr] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<{ id: number; text: string; by: string; at: number; mine?: boolean }[]>([]); const [txt, setTxt] = useState('');
   const [media, setMedia] = useState<'none' | 'connecting' | 'on' | 'unsupported'>('none'); const roomRef = useRef<any>(null); const box = useRef<any>(null);
+  const [quiet] = useFlickMuted(); const quietNow = useRef(quiet); quietNow.current = quiet; const hush = () => box.current?.querySelectorAll?.('video,audio').forEach((e: any) => { e.muted = quietNow.current; }); useEffect(hush, [quiet]);      // the kept sound choice
   const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
   const me = useSession(s => s.activeId); const mine = !!v?.token && v.hostId === me;  // also when the host comes back to a live that is still on
   const over = useRef(false), host = useRef(false);
@@ -75,7 +79,7 @@ export function LiveRoom({ navigation, route }: any) {
         setMedia('connecting'); box.current?.replaceChildren?.();
         const room = new L.Room(); roomRef.current = room;
         if (sigRef.current && L.RoomEvent.ConnectionQualityChanged) room.on(L.RoomEvent.ConnectionQualityChanged, (q: any, p: any) => { if (p?.identity === j.hostId || (p?.isLocal && host.current)) setSig(String(q)); });
-        room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
+        room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') { box.current.appendChild(track.attach()); hush(); } });
         room.on(L.RoomEvent.Disconnected, (why: any) => { if (why === 2 && alive && roomRef.current === room) { over.current = true; setErr($t("app.screens.LiveRoom.open_elsewhere", "This live is open on another device or tab. It goes on there.")); return; }   // 2 = the same account joined again: coming back would throw the other one out
           if (alive && !over.current && roomRef.current === room) { setMedia('connecting'); clearTimeout(again); again = setTimeout(() => go(false), 3000); } });   // the live goes on: back in, or told that it ended
         await room.connect(j.url, j.token); if (!alive) { room.disconnect(); return; }
@@ -110,9 +114,9 @@ export function LiveRoom({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
       {err ? <Ev motionKey="glow.r72_glow_live_live_ended_fade_card" kind="rise" when={err === 'This live has ended.'}><Card><Text style={T.small}>{err}</Text></Card></Ev> : <>
-        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: vsp(30) }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'You can\'t listen here. Comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: vsp(30) }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'You can\'t listen here. Comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}{media === 'on' ? <KeptSpeaker style={{ marginTop: S.sm }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: vsp(20) }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : null}
+          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: vsp(20) }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : <KeptSpeaker style={{ position: 'absolute', right: 10, bottom: 10 }} />}
         </View>}
         {sigOn && (sig === 'poor' || sig === 'lost') ? <Mo motionKey="glow.r72_glow_live_connection_weak_bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginBottom: 8 }}>
           {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}
@@ -123,7 +127,7 @@ export function LiveRoom({ navigation, route }: any) {
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
         <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text><ReportFlag id={`livecomment:${m.id}`} mine={m.mine} /></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></View>
+        <FieldRow><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></FieldRow>
         {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
         {mine && ended ? <Ev motionKey="glow.end_of_live_summary" kind="rise"><Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>
           <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.LiveRoom.vibeloop_doesn_t_record_lives_if_you_sav", "LoopVib doesn't record lives. If you saved your own recording, you can post it as a Flick.")}</Text>
@@ -176,7 +180,7 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
         {!x.mine && !x.answered ? <Chip label={x.upvoted ? '▲ Upvoted' : '▲ Upvote'} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
         {host && !x.answered ? <><Chip label={$t("app.screens.LiveRoom.answered", "Answered")} onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label={$t("app.screens.LiveRoom.hide", "Hide")} onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
       </View></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_questions_yet", "No questions yet.")}</Text>}
-      {!host ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.LiveRoom.ask_the_host_a_question", "Ask the host a question")} maxLength={200} /></View><Btn small title={$t("app.screens.LiveRoom.ask", "Ask")} onPress={ask} /></View> : null}
+      {!host ? <FieldRow style={{ gap: 8, marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.LiveRoom.ask_the_host_a_question", "Ask the host a question")} maxLength={200} /></View><Btn small title={$t("app.screens.LiveRoom.ask", "Ask")} onPress={ask} /></FieldRow> : null}
     </Card> : null}
   </>);
 }
@@ -206,8 +210,8 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
       {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.let_back_in", "Let back in")} onPress={() => act('unremove', { handle: r }, 'Let back in')} />} />)}
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.blocked_words_in_comments", "Blocked words in comments")}</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={x} icon="close" onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder={$t("app.screens.LiveRoom.add_a_word", "Add a word")} maxLength={30} /></View>
-        <Btn small title={$t("app.screens.LiveRoom.add", "Add")} disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></View>
+      <FieldRow><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder={$t("app.screens.LiveRoom.add_a_word", "Add a word")} maxLength={30} /></View>
+        <Btn small title={$t("app.screens.LiveRoom.add", "Add")} disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></FieldRow>
     </Card>
   );
 }

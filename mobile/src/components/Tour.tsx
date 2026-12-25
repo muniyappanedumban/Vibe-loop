@@ -4,8 +4,10 @@
 //  <HowItWorks module="ads" />           a "How it works" row, shown only once the admin has uploaded a video
 // A step whose button is not on the screen shows as a card in the middle. Nothing shows while the switch is off.
 import { useOneSound } from '../lib/oneSound';
+import { startsMuted } from '../lib/sound';
+import { VideoControls } from './VideoControls';
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { call } from '../lib/api';
 import { t as $t, useFeature, useShownLang } from '../lib/config';
@@ -63,9 +65,9 @@ export function TourHost({ module }: { module: string }) {
 }
 
 function Player({ url, onClose }: { url: string; onClose: () => void }) {
-  const player = useVideoPlayer(showUrl(url) ?? '', p => { p.play(); }); useOneSound(player);
+  const player = useVideoPlayer(showUrl(url) ?? '', p => { p.muted = startsMuted(); p.play(); }); useOneSound(player);
   return <MoModal animationType="slide" visible onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
-    <VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: '90%' }} nativeControls fullscreenOptions={{ enable: false }} contentFit="contain" />
+    <View style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: '90%' }}><VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="contain" /><VideoControls player={player} speeds={false} /></View>
     <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'close', 'Close')} onPress={onClose} style={{ position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={22} color="#fff" /></Pressable>
   </View></MoModal>;
 }

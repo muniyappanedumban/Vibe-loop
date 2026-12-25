@@ -97,7 +97,7 @@ export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEdi
   const keep = () => setEditing(false);
   return <View style={{ marginTop: S.sm, gap: S.sm }}>
     {ok && editing && l.kind === 'text' ? <View><Field label={$t(K + 'words', 'Words on the photo')} value={words} placeholder={hint} onChangeText={type} maxLength={MAX_TEXT} autoFocus onSubmitEditing={keep} /><Btn small title={$t(K + 'done', 'Done')} icon="check" onPress={keep} style={{ alignSelf: 'flex-start' }} /></View> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.xs }}>
       <Ev motionKey="glow.text_tool" kind="pop" trigger={list.filter(x => x.kind === 'text').length}><Btn small kind="ghost" icon="text" title={$t(K + 'add', 'Add text')} onPress={onAddText} /></Ev>
       {ok ? <>
         {l.kind === 'text' && !editing ? <Btn small kind="ghost" title={$t(K + 'edit', 'Change the words')} onPress={() => setEditing(true)} /> : null}

@@ -131,7 +131,7 @@ export function LearnRouteDetail({ navigation, route }: any) {
       {l.description ? <Text style={[T.body, { marginTop: S.sm }]}>{l.description}</Text> : null}
       {l.address ? <><Text style={[T.small, { marginTop: S.sm }]}>{l.address}</Text><OnMap place={l.address} /></> : null}
       {l.languages.length ? <Text style={T.small}>{l.languages.map(x => (LANG_NAMES as Record<string, string>)[x] ?? x).join(' · ')}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}
         <KeepButtons l={l} />
         {l.share && hushShown() ? <Btn small kind="ghost" icon="send" title={$t("app.chat.screens.Chats.send_learn", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'learn', id: l.id, title: l.name })} /> : null}

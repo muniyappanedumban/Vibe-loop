@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Choices, Field, LoadState, Tag, ToggleRow } from './UI';
+import { FieldRow } from './FieldRow';
 import { mediaUri } from './AudioPlayer';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
@@ -15,7 +16,7 @@ import { DEVICE } from '../lib/drafts';
 import * as E from '../lib/studioEdit';
 import { apply, choose, cutOut, film, type Step, type Style } from '../lib/studioPlan';
 
-const w = (k: string, en: string) => $t('app.components.StudioSmart.' + k, en); const gap = { marginBottom: S.md } as const, row = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const;
+const w = (k: string, en: string) => $t('app.components.StudioSmart.' + k, en); const gap = { marginBottom: S.md } as const, row = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 } as const;
 export type Word = { w: string; at: number; until: number; sure: number | null };
 export type Seen = { state: 'none' | 'queued' | 'running' | 'done' | 'failed' | 'cancelled'; sec?: number; strip?: { n: number; img: string } | null; wave?: number[]; quiet?: number[][]; words?: Word[] | null; silent?: boolean };
 const tell = (e: any) => e?.message ?? w('failed', 'That didn’t work. Try again.');
@@ -91,6 +92,6 @@ function Brand({ p, edit, show }: { p: E.Project; edit: (f: (x: E.Project) => E.
   const put = () => edit(q => { const all = E.total(q.clips); let z = b.colours[0] ? { ...q, captions: { ...q.captions, mark: b.colours[0] } } : q; if (b.logo) z = E.addItem(z, 'overlay', { at: 0, until: all, layer: { kind: 'image', src: b.logo, x: 0.14, y: 0.08, scale: 0.6 } }); if (b.name) z = E.addItem(z, 'overlay', { at: Math.max(0, all - 2), until: all, layer: { kind: 'text', value: b.name.slice(0, 40), x: 0.5, y: 0.45, scale: 1, color: '#FFFFFF', outline: true } }); return z; });
   return <View style={{ marginTop: 10 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{b.logo ? <Image source={{ uri: mediaUri(b.logo) }} style={{ width: 54, height: 54, borderRadius: 12 }} resizeMode="contain" accessibilityLabel={w('logo', 'Logo')} /> : null}<Btn small kind="ghost" icon="image" title={b.logo ? w('logo_new', 'Another logo') : w('logo_add', 'Add a logo')} disabled={busy} onPress={logo} /></View><View style={{ height: 12 }} />
     <Field label={w('brand_name', 'Name')} value={b.name} maxLength={60} onChangeText={v => setB({ ...b, name: v })} /><View style={row}>{b.colours.map(c => <Pressable key={c} accessibilityRole="button" accessibilityLabel={w('colour_out', 'Take out {c}').replace('{c}', c)} onPress={() => setB({ ...b, colours: b.colours.filter(x => x !== c) })} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 1, borderColor: C.line }} />)}</View>
-    {b.colours.length < 5 ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label={w('colour', 'Colour, like #1A2B3C')} value={col} maxLength={7} autoCapitalize="characters" onChangeText={setCol} /></View><Btn small kind="ghost" title={w('add', 'Add')} disabled={!/^#[0-9a-f]{6}$/i.test(col) || b.colours.includes(col.toUpperCase())} onPress={() => { setB({ ...b, colours: [...b.colours, col.toUpperCase()] }); setCol(''); }} /></View> : null}
+    {b.colours.length < 5 ? <FieldRow><View style={{ flex: 1 }}><Field label={w('colour', 'Colour, like #1A2B3C')} value={col} maxLength={7} autoCapitalize="characters" onChangeText={setCol} /></View><Btn small kind="ghost" title={w('add', 'Add')} disabled={!/^#[0-9a-f]{6}$/i.test(col) || b.colours.includes(col.toUpperCase())} onPress={() => { setB({ ...b, colours: [...b.colours, col.toUpperCase()] }); setCol(''); }} /></FieldRow> : null}
     <View style={[row, { marginTop: 10 }]}><Btn small title={w('save', 'Save')} disabled={busy} onPress={() => save(b)} /><Btn small kind="ghost" icon="check" title={w('brand_put', 'Put it on this film')} disabled={busy || !p.clips.length || !(b.logo || b.name || b.colours.length)} onPress={() => { put(); show(w('brand_done', 'On the film. Undo takes it off')); }} /></View></View>;
 }

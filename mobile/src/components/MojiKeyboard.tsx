@@ -82,7 +82,7 @@ export function MojiKeyboard({ f, hush = false }: { f: ReturnType<typeof useMoji
     {q.trim() ? null : <FlatList horizontal keyboardShouldPersistTaps="handled" data={tabs} keyExtractor={t => t} showsHorizontalScrollIndicator={false} style={s.tabs} contentContainerStyle={{ gap: 6 }}
       renderItem={({ item: t }) => <Pressable onPress={() => setTab(t)} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} style={[s.chip, tab === t && s.chipOn]}>
         {t === 'recent' ? <Icon name="clock" size={16} color={tab === t ? C.white : C.ink} /> : t === 'favs' ? <Icon name="star" size={16} color={tab === t ? C.white : C.ink} /> : null}
-        <Text style={{ fontWeight: '700', color: tab === t ? C.white : C.ink }}>{label(t)}</Text></Pressable>} />}
+        <Text style={{ flexShrink: 1, fontWeight: '700', color: tab === t ? C.white : C.ink }}>{label(t)}</Text></Pressable>} />}
     <FlatList data={list} numColumns={8} keyExtractor={m => m.key} initialNumToRender={48} windowSize={5} keyboardShouldPersistTaps="handled"
       columnWrapperStyle={{ gap: 4 }} contentContainerStyle={{ gap: 4, paddingBottom: vsp(8) }} style={{ flex: 1 }}
       ListEmptyComponent={<Text style={s.empty}>{empty}</Text>}

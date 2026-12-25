@@ -11,6 +11,7 @@ import { Mo } from '../lib/motionKit';
 import { call, online, useSession } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field } from './UI';
+import { FieldRow } from './FieldRow';
 import { mediaUri } from '../lib/mediaUri';
 import { tagSpot } from '../lib/tagSpot';
 import type { Post } from '../store/useSocial';
@@ -42,7 +43,7 @@ export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; s
         {tags.map(t => <View key={t.userId} pointerEvents="none" style={[s.dot, { left: t.x * w - 6, top: t.y * w - 6, opacity: t.status === 'approved' ? 1 : 0.5 }]} />)}
         {at ? <View pointerEvents="none" style={{ position: 'absolute', left: at.x * w - 9, top: at.y * w - 9 }}><Mo motionKey="glow.r72_glow_feed_tag_people_dot" now trigger={`${at.x},${at.y}`} key={`${at.x},${at.y}`}><View style={[s.dot, { position: 'relative', width: 18, height: 18, borderRadius: 9 }]} /></Mo></View> : null}
       </Pressable> : null}
-      {mine && at ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={who} onChangeText={setWho} autoCapitalize="none" autoCorrect={false} placeholder={$t("app.components.PostR72.their_id", "Their @ID")} maxLength={40} /></View><Btn small title={$t("app.components.PostR72.ask", "Ask to tag")} onPress={ask} /></View> : mine ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.PostR72.tap_to_tag", "Tap the picture to tag someone. They approve it first.")}</Text> : null}
+      {mine && at ? <FieldRow><View style={{ flex: 1 }}><Field value={who} onChangeText={setWho} autoCapitalize="none" autoCorrect={false} placeholder={$t("app.components.PostR72.their_id", "Their @ID")} maxLength={40} /></View><Btn small title={$t("app.components.PostR72.ask", "Ask to tag")} onPress={ask} /></FieldRow> : mine ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.PostR72.tap_to_tag", "Tap the picture to tag someone. They approve it first.")}</Text> : null}
       <Mo motionKey="glow.r72_glow_feed_tag_people_dot" trigger={n} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {tags.map(t => <View key={t.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable onPress={() => navigation.navigate('CreatorProfile', { id: t.userId })} accessibilityRole="button"><Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{t.handle ?? t.name}{t.status === 'pending' ? ` ${$t("app.components.PostR72.waiting", "(waiting)")}` : ''}</Text></Pressable>

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field } from './UI';
+import { FieldRow } from './FieldRow';
 import { call } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 
@@ -33,10 +34,10 @@ export function PostChapters({ id, mine, video, onJump, show }: { id: string; mi
         <Text style={[T.small, { color: C.violet, fontWeight: '700', minWidth: 44 }]}>{clock(x.at)}</Text><Text style={[T.body, { flex: 1 }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>{x.name}</Text></Pressable>)}
       {mine ? <Btn small kind="ghost" title={xs.length ? w('edit', 'Change chapters') : w('add', 'Add chapters')} onPress={open} /> : null}
     </> : <>
-      {draft.map((d, i) => <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+      {draft.map((d, i) => <FieldRow key={i}>
         <View style={{ width: 80 }}><Field label={w('at', 'At (m:ss)')} value={d.at} onChangeText={v => setDraft(x => x.map((y, j) => j === i ? { ...y, at: v } : y))} /></View>
         <View style={{ flex: 1 }}><Field label={w('name', 'Name')} value={d.name} maxLength={60} onChangeText={v => setDraft(x => x.map((y, j) => j === i ? { ...y, name: v } : y))} /></View>
-        <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => setDraft(x => x.filter((_, j) => j !== i))} /></View>)}
+        <Btn small kind="ghost" icon="trash" title={w('remove', 'Remove')} onPress={() => setDraft(x => x.filter((_, j) => j !== i))} /></FieldRow>)}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <Btn small kind="ghost" icon="plus" title={w('one_more', 'One more')} disabled={draft.length >= 30} onPress={() => setDraft(x => [...x, { at: '', name: '' }])} />
         {auto ? <Btn small kind="ghost" title={w('find', 'RAJI: find them at scene changes')} disabled={busy} onPress={find} /> : null}

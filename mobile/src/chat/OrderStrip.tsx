@@ -10,6 +10,6 @@ import type { Conv } from './useChat';
 
 export function OrderStrip({ c, show }: { c: Conv; show: (m: string, k?: 'err') => void }) {
   const nav = useNavigation<any>(), x = c.shopOrder; if (!x) return null;
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: S.md, paddingVertical: S.xs }}><Chip icon="shop" label={$t('app.chat.OrderStrip.order', 'Order')} onPress={() => (x.store ? nav.navigate('ShopStoreOrder', { id: x.store, part: x.part }) : nav.navigate('ShopOrder', { id: x.order }))} />
+  return <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: S.md, paddingVertical: S.xs }}><Chip icon="shop" label={$t('app.chat.OrderStrip.order', 'Order')} onPress={() => (x.store ? nav.navigate('ShopStoreOrder', { id: x.store, part: x.part }) : nav.navigate('ShopOrder', { id: x.order }))} />
     <PaperFiles path={billOf(x)} name={c.title.split(':')[0]} show={show} /></View>;
 }

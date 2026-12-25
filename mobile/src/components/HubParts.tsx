@@ -27,7 +27,7 @@ export function ProductHeart({ id }: { id: string }) {
   const toggle = () => { const next = has ? list.filter(x => x !== id) : [id, ...list].slice(0, 300); setList(next); setN(x => x + 1); AsyncStorage.setItem(WISH(), JSON.stringify(next)).catch(() => {}); };
   return <Pressable onPress={toggle} hitSlop={10} accessibilityRole="button" accessibilityState={{ checked: has }} accessibilityLabel={has ? $t("app.components.HubParts.remove_wishlist", "Remove from wishlist") : $t("app.components.HubParts.add_wishlist", "Add to wishlist")} style={s.heart}>
     <Mo motionKey="glow.r72_kiosk_shop_paid_files_wishlist_heart_fill" trigger={n}><Icon name="heart" size={20} color={has ? C.danger : C.inkSoft} /></Mo>
-    <Text style={{ fontSize: vfs(12), fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;
+    <Text style={{ flexShrink: 1, fontSize: vfs(12), fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;
 }
 
 function Look360({ uri, ratio }: { uri: string; ratio: number }) {
@@ -72,7 +72,7 @@ export function useReadProgress(on: boolean) {
 }
 
 const s = liveSheet(() => StyleSheet.create({
-  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), height: 38, color: C.ink },
+  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: vsp(10), height: 38, paddingVertical: 0, color: C.ink },
   add: { backgroundColor: C.violet, borderRadius: 10, paddingHorizontal: vsp(14), height: 38, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)' },

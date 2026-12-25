@@ -62,6 +62,6 @@ const s = liveSheet(() => StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: vsp(16) },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
   title: { fontWeight: '700', fontSize: vfs(17), marginBottom: 8, color: C.ink },
-  search: { height: 44, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600' },
+  search: { height: 44, paddingVertical: 0, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: vsp(14), marginBottom: 10, fontWeight: '600' },
   cell: { flex: 1, maxWidth: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.bg },
 }));

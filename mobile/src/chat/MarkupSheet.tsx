@@ -81,7 +81,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
     <View style={{ backgroundColor: C.bg, paddingHorizontal: S.lg, paddingTop: S.sm, paddingBottom: S.md + ins.bottom }}>
       {ask ? <Text style={[T.body, { marginTop: S.sm }]}>{ask.text}</Text> : null}
       {err ? <Text style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {busy ? <ActivityIndicator /> : <Btn title={ask ? $t('app.components.MagicEdit.pay', 'Pay and continue') : words || edit.changed || hands.length ? $t('app.chat.MarkupSheet.send_edited', 'Send edited photo') : strokes.length ? $t('app.chat.MarkupSheet.send_drawn', 'Send with drawing') : $t('app.chat.MarkupSheet.send_plain', 'Send as is')} onPress={() => send(ask?.pay ?? 0)} />}
         <Btn kind="ghost" title={$t('app.chat.MarkupSheet.cancel', 'Cancel')} disabled={busy} onPress={() => close(null)} />
       </View>

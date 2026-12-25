@@ -12,7 +12,7 @@ import { useSession } from '../lib/api';
 import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
 import { fillFor, type Saved } from '../lib/formFill';
 
-const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
+const K = 'app.screens.RajiLife.'; const gap = { marginBottom: S.md } as const; const wrap = { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: S.sm } as const;
 const KEYS = ['rajiErrands', 'rajiPacker', 'rajiGifts', 'rajiRecap', 'rajiCoach', 'rajiBillDue', 'rajiFamily', 'rajiFormFill'] as const;
 
 export function RajiLifeEntry({ navigation }: any) {

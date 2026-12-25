@@ -8,5 +8,5 @@ test('speaker shown in the clean picture, only the bar hides', () => {
   assert.doesNotMatch(clip, /flick\?\.clean \? null : <SideVolume/);
   assert.match(clip, /<SideVolume [^>]*bar=\{barOn && !flick\?\.clean\}/);
   const side = readFileSync(new URL('../src/components/ClipControls.tsx', import.meta.url), 'utf8');
-  assert.match(side, /accessibilityLabel=\{muted \? 'Turn sound on' : 'Turn sound off'\}/);
+  assert.match(side, /accessibilityLabel=\{speakerWord\(muted\)\}/);
 });

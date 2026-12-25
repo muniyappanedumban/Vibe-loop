@@ -62,7 +62,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
   return (
     <Leaving going={end.going.has('promo')}><Ev motionKey="glow.promo_banner" kind="slide"><View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
-        {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} edit={subsEdit(p.subs)} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
+        {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} localSound edit={subsEdit(p.subs)} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{badgeText(p.label, p.brand)}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{hideT}</Text></Pressable></View>
         {L.look !== 'card' ? <Ev motionKey="both.moment_onetap_69" kind="pop" when={L.look === 'story'}><Ev motionKey="both.moment_onetap_68" kind="slide" when={L.look !== 'carousel'} trigger={at}><PromoLook look={L.look} frames={L.frames} at={at} setAt={go} subs={p.subs} /></Ev></Ev> : null}
         <Text style={s.title}>{p.title}</Text>

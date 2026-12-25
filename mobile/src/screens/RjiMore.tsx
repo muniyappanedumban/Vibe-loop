@@ -102,7 +102,7 @@ export function RjiLearn({ navigation }: any) {
     <LoadState loading={!d && !err} err={err} empty={d && d.lessons.length === 0 ? $t('app.screens.RjiLearn.empty', 'No lessons yet.') : null} />
     {(d?.lessons ?? []).map(l => <Card key={l.id}><Text style={[T.body, { color: k.ink, fontWeight: '700' }]}>{l.title}</Text>
       <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{l.body}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t('app.screens.RjiLearn.go', 'Take me there')} onPress={() => navigation.navigate(l.route)} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><Btn small title={$t('app.screens.RjiLearn.go', 'Take me there')} onPress={() => navigation.navigate(l.route)} />
         {l.done ? <Tag label={$t('app.screens.RjiLearn.isdone', 'Done')} color={k.accent} bg={k.surface} /> : <Btn small kind="ghost" title={$t('app.screens.RjiLearn.mark', 'Mark done')} onPress={() => call('POST', `/rji/learning/${l.id}/done`).then(load).catch(e => setErr(e?.message ?? $t('app.screens.RjiMore.fb7', 'Not saved')))} />}</View></Card>)}
     {d?.aboutYou ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiLearn.about', 'YOUR OWN USE THIS WEEK')}</Text>
       {d.aboutYou.usedThisWeek.map(x => <Row key={x.feature} title={x.name} sub={`${x.times} ${$t('app.screens.RjiLearn.times', 'times')}`} />)}

@@ -19,7 +19,7 @@ import { StyleInfo, StylePick, dropStyle, loadStyle, saveStyle } from '../lib/st
 import { AREA, Area, BOTTOMS, FACES, Fit, HAIR_COLOURS, HAIR_TYPES, OCCASIONS, PAGE, PAGE_PX, Part, RGB, Seeds, TINT, TONES, Tone, Wear, Who, colourAt, colourName, faceOf, hairLines, hairStyles, maskOf, matchOf, outfit, pageOps, pairsFor, profileCode, rgb, seasonOf, sizes, spots, stateCode, tintOf, toneOf, wearLines, weekNo, weekOf, hex } from '../lib/styleCore';
 
 const K = 'app.screens.MyStyle.'; const slug = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, ''); const say = (s: string) => $t(`${K}w_${slug(s)}`, s);
-const PARTS: [Part, string][] = [['skin', 'Skin'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Bottom']]; const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
+const PARTS: [Part, string][] = [['skin', 'Skin'], ['hair', 'Hair'], ['top', 'Top'], ['bottom', 'Bottom']]; const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, alignItems: 'center' as const, gap: 8 };
 type Pic = { uri: string; w: number; h: number };
 const Head = ({ s }: { s: string }) => <Text accessibilityRole="header" style={[T.h2, { marginTop: S.lg, marginBottom: S.sm }]}>{s}</Text>;
 const Lines = ({ rows }: { rows: [string, string][] }) => <View style={{ gap: 10 }}>{rows.map(([a, b]) => <View key={a}><Text style={[T.small, { color: C.inkSoft }]}>{say(a)}</Text><Text style={T.body}>{b}</Text></View>)}</View>;

@@ -142,7 +142,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
       {s.who ? <View pointerEvents="none" style={[x.who, { top: ins.top + LY.header }]}><Text style={x.count} numberOfLines={1}>{s.who.name}</Text>{s.who.tag ? <Text style={x.tag}>{s.who.tag}</Text> : null}</View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
         <B hush={hush} label={$t("app.components.MediaViewer.close_viewer", "Close viewer")} t="✕" on={close} />
-        {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : it && !s.who ? <Text style={x.count} accessibilityRole="header">{it.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : <View />}
+        {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : it && !s.who ? <Text style={[x.count, { flexShrink: 1 }]} accessibilityRole="header">{it.kind === 'video' ? $t('app.components.MediaViewer.video', 'Video') : $t('app.components.MediaViewer.photo', 'Photo')}</Text> : <View />}
         {s.actions && it && what === 'media' ? <B hush={hush} label={$t("app.components.MediaViewer.more_actions", "More actions")} t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
       </View>
       <View style={[x.row, { bottom: ins.bottom + LY.edge, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">

@@ -21,6 +21,7 @@ import { colourName } from '../lib/colourName';
 import { t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { FixedFooter, FooterHost } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { captionMissing } from '../lib/captionRule';
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import { tabAlias } from '../lib/tabs';
@@ -527,7 +528,7 @@ export function NewPost({ navigation, route }: any) {
               {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} video={{ caption: text, captions: vEdit.captions, trimStart: vEdit.trimStart, coverAt: vEdit.coverAt }} /> : null}
               {timelineOn && fromHush ? <Btn small kind="ghost" title={$t("app.screens.Studio.open_the_timeline", "Open the timeline")} onPress={() => navigation.navigate('VideoTimeline', { mode: fromHush ? 'hush' : 'glow', duration: (local?.duration ?? 0) >= 1 ? local!.duration : 20, els: local?.kind === 'video' ? [{ id: 'clip', track: 'video', start: 0, end: (local.duration ?? 0) >= 1 ? local.duration : 20, label: $t("app.screens.Studio.clip", "Clip") }] : [] })} style={{ marginBottom: S.sm }} /> : null}
               <Text style={T.small}>{$t("app.screens.Studio.original_kept", "Your original clip is kept. Trims and captions can be changed later.")}</Text>
-              <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
                 <Btn small title={$t("app.screens.Studio.auto_cut_15s_hook", "Auto Cut · 15s hook")} icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show('Trimmed to a 15s hook' + (text.trim() ? ' with your caption' : '')); }} />
                 {[0.5, 1, 1.5, 2].map(sp => <Chip key={sp} label={`${sp}×`} active={vEdit.speed === sp} onPress={() => setVEdit(v => ({ ...v, speed: sp }))} />)}
               </View>
@@ -563,11 +564,11 @@ export function NewPost({ navigation, route }: any) {
                 <Text style={T.tiny}>{$t("app.screens.Studio.remove_parts", "REMOVE PARTS")}</Text>
                 {cuts.map((c, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.small, { flex: 1 }]}>{c.at.toFixed(1)}s → {c.until.toFixed(1)}s</Text>
                   <Chip label={$t("app.screens.Studio.keep_it", "Keep it")} onPress={() => setCuts(x => x.filter((_, j) => j !== i))} /></View>)}
-                <View style={{ flexDirection: 'row', gap: S.xs, marginTop: S.xs, alignItems: 'flex-end' }}>
+                <FieldRow style={{ gap: S.xs, marginTop: S.xs }}>
                   <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.from_s", "From (s)")} value={cutFrom} onChangeText={setCutFrom} keyboardType="decimal-pad" /></View>
                   <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.to_s", "To (s)")} value={cutTo} onChangeText={setCutTo} keyboardType="decimal-pad" /></View>
                   <Btn small title={$t("app.screens.Studio.remove", "Remove")} icon="scissors" onPress={() => { const len = (vEdit.trimEnd || local.duration || 0) - vEdit.trimStart; const c = cleanCuts([...cuts, { at: Number(cutFrom.replace(',', '.')), until: Number(cutTo.replace(',', '.')) }], 0, len); if (c.length === cuts.length) return show($t("app.screens.Studio.cut_bad", "Pick a part at least 0.2 s long inside the clip"), 'err'); setCuts(c); setCutFrom(''); setCutTo(''); }} />
-                </View>
+                </FieldRow>
               </View> : null}
               {/* #366 thumbnail picker: the frame used as the cover in grids and before play (rendered server-side) */}
               <Text style={[T.tiny, { marginTop: S.md, marginBottom: S.xs }]}>{$t("app.screens.Studio.cover_frame", "COVER FRAME")}</Text>

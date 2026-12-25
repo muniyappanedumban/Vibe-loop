@@ -175,7 +175,7 @@ const st = liveSheet(() => StyleSheet.create({
   h1: { fontSize: vfs(28), lineHeight: 36, fontWeight: '800' },
   sub: { fontSize: vfs(15), lineHeight: 22 },
   small: { fontSize: vfs(13), lineHeight: 18 },
-  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, fontSize: vfs(18), fontWeight: '600' },
+  input: { borderRadius: R.md, paddingHorizontal: S.md, minHeight: 52, paddingVertical: 0, fontSize: vfs(18), fontWeight: '600' },
   inputT: { fontSize: vfs(18), fontWeight: '700' },
   phoneRow: { flexDirection: 'row', gap: S.sm },
   cc: { minHeight: 52, paddingHorizontal: S.md, borderRadius: R.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
