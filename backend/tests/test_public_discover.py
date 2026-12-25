@@ -163,3 +163,19 @@ def test_you_links_and_card_video(client, admin):
     w = client.get("/_site/watch").text
     for n in ("Subscriptions", "History", "Playlists", "Watch later", "Upload", "Notifications"): assert f"</span>{n}</a>" in w, n
     assert 'data-v="/media/x.mp4"' in w and "vs-len" in w
+
+
+def test_a_drop_its_fans_pay_to_see_first_is_on_no_public_page(client, admin):
+    """L1415: until the window ends it isn't readable without signing in, whichever way the switch stands. Afterwards it comes back by itself."""
+    pid = seed(); put(client, admin, **{"publicSite.discover": True, "publicSite.embed": True, "sharePage": True}); word = "Public Flick for Watch"
+    with SessionLocal() as db: who = db.get(M.User, "usr_riya").handle.lstrip("@")
+    lists = ("/_site/watch", "/_site/trending", "/_site/c/Food", "/_site/flicks", f"/_site/@{who}", f"/_site/@{who}?tab=flicks", "/_site/search?q=public+flick", "/_site/sitemap.xml")
+    shown = lambda p: (word in (t := client.get(p).text)) or f"/p/{pid}" in t      # noqa: E731
+    before = {p for p in lists if shown(p)}; assert {"/_site/watch", "/_site/trending", "/_site/c/Food", "/_site/search?q=public+flick", "/_site/sitemap.xml"} <= before, before
+    assert word in client.get(f"/_site/p/{pid}").text and client.get(f"/_site/embed/p/{pid}").status_code == 200
+    def window(until):
+        with SessionLocal() as db: db.merge(M.KV(ns="early", key="posts", value={pid: {"until": until, "by": "usr_riya"}})); db.commit()
+        cache.clear()
+    window(M.now_ms() + 3_600_000)
+    assert [p for p in lists if shown(p)] == [] and word not in client.get(f"/_site/p/{pid}").text and client.get(f"/_site/embed/p/{pid}").status_code == 404
+    window(M.now_ms() - 1); assert {p for p in lists if shown(p)} == before and word in client.get(f"/_site/p/{pid}").text

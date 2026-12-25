@@ -12,12 +12,13 @@ from . import models as M, public_site as S
 from .adult import is_known_adult
 from .cache import cache
 from .db import get_db
+from .early_access import not_early
 from .leaving import gone_for
 from .routes_onboarding import INTERESTS
 
 E, router, page, not_found = S.E, S.router, S.page, S.not_found
 PAGE, KEEP, DAY = 24, 300, 86_400_000
-PUBLIC = (M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience == "public")
+def public(db: Session) -> tuple: return (M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))      # not_early: its fans pay to see it first
 
 
 def on(db: Session, key: str) -> bool:
@@ -42,7 +43,7 @@ def _ids(db: Session, key: str, q) -> list[str]:
 
 
 def _items(db: Session, ids: list[str], most: int = PAGE) -> list:
-    rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""]), *PUBLIC))}
+    rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""]), *public(db)))}
     who = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows.values()} or {""})))}
     return [(rows[i], who[rows[i].author_id]) for i in ids if i in rows and shown(who.get(rows[i].author_id))][:most]
 
@@ -150,13 +151,13 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
 def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, ge=0, le=1), lang: str = Query("", max_length=3), state: str = Query("", max_length=3), db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     from . import site_extras as X
-    c = S.cfg(req); narrow = X.watch_where(db, lang, state); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC, *narrow).order_by(M.Post.at.desc(), M.Post.id)
+    c = S.cfg(req); narrow = X.watch_where(db, lang, state); vids = select(M.Post.id).where(or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *public(db), *narrow).order_by(M.Post.at.desc(), M.Post.id)
     page_ids: list = []
     if narrow and not page: page_ids = list(db.scalars(vids.limit(PAGE * 2)))      # a language or state: fresh, not the shared cache
     if page:      # the next screenful as the page is scrolled (vl9 21 Dec): only the cards, no cache, never past 40 pages
         cards = _cards(c, _items(db, list(db.scalars(vids.offset(page * PAGE).limit(PAGE * 2)))))
         return HTMLResponse(cards, headers={"X-Robots-Tag": "noindex"}) if part else _show(req, "watch", f"/watch?page={page}", "Watch", "More public videos.", cards, "No more videos.", db=db)
-    shorts = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), 12)
+    shorts = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *public(db)).order_by(M.Post.at.desc())), 12)
     shelf = X.filters(db, c, lang, state) + X.watch_shelves(db, c, _items, _cards) + ((f'<h2 class="vs-h2">Flicks</h2><div class="vs-shelf">{_cards(c, shorts)}</div><h2 class="vs-h2">Videos</h2>') if shorts and not narrow else "")
     more = f'<div class="vs-more" data-next="{E(c["base"])}/watch?part=1&amp;page=1"></div><script>{MORE_JS}</script>'
     return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(c, _items(db, page_ids if narrow else _ids(db, "watch", vids))), "No public videos yet.", db=db, top=shelf, after=more)
@@ -172,7 +173,7 @@ MORE_JS = ("(()=>{const m=document.querySelector('.vs-more');if(!m||!('Intersect
 def trending(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
     since = M.now_ms() - 7 * DAY
-    ids = _ids(db, "trending", select(M.PostReaction.post_id).join(M.Post, M.Post.id == M.PostReaction.post_id).where(M.Post.at >= since, *PUBLIC).group_by(M.PostReaction.post_id).order_by(func.count().desc(), M.PostReaction.post_id))
+    ids = _ids(db, "trending", select(M.PostReaction.post_id).join(M.Post, M.Post.id == M.PostReaction.post_id).where(M.Post.at >= since, *public(db)).group_by(M.PostReaction.post_id).order_by(func.count().desc(), M.PostReaction.post_id))
     return _show(req, "trending", "/trending", "Trending this week", "Public Drops from the last 7 days with the most reactions.", _cards(S.cfg(req), _items(db, ids)), "Nothing is trending yet.", db=db)
 
 
@@ -188,7 +189,7 @@ def categories(req: Request, db: Session = Depends(get_db)):
 def category(name: str, req: Request, db: Session = Depends(get_db)):
     if not discover_on(db) or name not in INTERESTS: return not_found(req)      # made-up names never reach the posts table or fill the cache
     from urllib.parse import quote
-    ids = _ids(db, f"c:{name}", select(M.Post.id).where(M.Post.interest == name, *PUBLIC).order_by(M.Post.at.desc()))
+    ids = _ids(db, f"c:{name}", select(M.Post.id).where(M.Post.interest == name, *public(db)).order_by(M.Post.at.desc()))
     return _show(req, "category", f"/c/{quote(name, safe='')}", name, f"Public Drops about {name}.", _cards(S.cfg(req), _items(db, ids)), "No public Drops here yet.", chip=name, db=db)
 
 
@@ -238,7 +239,7 @@ def embed(pid: str, req: Request, db: Session = Depends(get_db)):
 # ---------------- channel page (vl9 21 Dec: the video-site layout for a creator's public page; follow and the rest open in the app)
 def channel(req: Request, db: Session, u: M.User, tab: str) -> HTMLResponse:
     c = S.cfg(req); h = u.handle.lstrip("@"); base = f'{E(c["base"])}/@{E(h)}'
-    q = select(M.Post.id).where(M.Post.author_id == u.id, *PUBLIC)
+    q = select(M.Post.id).where(M.Post.author_id == u.id, *public(db))
     q = q.where(M.Post.kind == "motion") if tab == "flicks" else q.where(M.Post.media_kind == "video", M.Post.kind != "motion") if tab == "videos" else q
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
     tabs = "".join(f'<b aria-current="page">{n}</b>' if k == tab else f'<a href="{base}?tab={k}">{n}</a>' for k, n in (("all", "All"), ("videos", "Videos"), ("flicks", "Flicks"), ("about", "About")))
@@ -253,7 +254,7 @@ def channel(req: Request, db: Session, u: M.User, tab: str) -> HTMLResponse:
 def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reacts: int | None, comments: int, when, ld_head: list) -> HTMLResponse:
     from . import site_extras as X
     c = S.cfg(req); h = u.handle.lstrip("@")
-    q = select(M.Post.id).where(M.Post.id != p.id, or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *PUBLIC)
+    q = select(M.Post.id).where(M.Post.id != p.id, or_(M.Post.media_kind == "video", M.Post.kind == "motion"), *public(db))
     near = list(db.scalars((q.where(M.Post.interest == p.interest) if p.interest else q).order_by(M.Post.at.desc()).limit(PAGE)))
     if len(near) < 6: near += [i for i in db.scalars(q.order_by(M.Post.at.desc()).limit(PAGE)) if i not in near]
     nums = " · ".join(x for x in (_views(int(p.views or 0)), when.strftime("%d %b %Y"), None if reacts is None else f"{reacts:,} likes", f"{comments:,} comments") if x)
@@ -284,7 +285,7 @@ WATCH_CSS = (".vs-one{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap
 @router.get("/flicks", response_class=HTMLResponse)
 def flicks(req: Request, db: Session = Depends(get_db)):
     if not discover_on(db): return not_found(req)
-    c = S.cfg(req); items = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *PUBLIC).order_by(M.Post.at.desc())), PAGE)
+    c = S.cfg(req); items = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *public(db)).order_by(M.Post.at.desc())), PAGE)
     one = lambda p, u: ('<article class="fl-one">' + (f'<video src="{E(p.media_url)}" muted loop playsinline preload="none"' + (f' poster="{E(_poster(p))}"' if _poster(p) else "") + '></video>' if p.media_url else f'<div class="vs-noplayer">{E((p.text or "Flick")[:60])}</div>')
                         + f'<div class="fl-meta"><a href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b></a><p>{E((p.text or "")[:140])}</p><a href="{E(c["base"])}/p/{E(p.id)}">Open</a></div></article>')
     feed = "".join(one(p, u) for p, u in items) or '<p class="muted">No Flicks yet.</p>'

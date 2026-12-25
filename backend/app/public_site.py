@@ -27,12 +27,13 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONRes
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from .db import get_db
 from . import models as M
 from .security import current_user
 from .route_path import route_path
 from . import site_settings as SS
+from .early_access import not_early
 
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 
@@ -261,7 +262,10 @@ def indexable_user(u: M.User | None) -> bool:
     return _visible_user(u) and bool(((u.social or {}).get("privacy") or {}).get("searchEngines"))
 
 
-def _post_ok(p: M.Post | None) -> bool: return bool(p and not p.hidden and p.publish_at is None and p.audience == "public")
+def _post_ok(p: M.Post | None) -> bool:
+    if not (p and not p.hidden and p.publish_at is None and p.audience == "public"): return False
+    from .early_access import windows
+    db = object_session(p); return db is None or p.id not in windows(db)      # its fans pay to see it first (early_access)
 
 
 def in_web_app(db: Session, screen: str, rid: str, words: str) -> str:
@@ -485,7 +489,7 @@ def profile(handle: str, req: Request, tab: str = Query("all", max_length=10), d
     from . import public_discover as PD
     if PD.discover_on(db) and PD.shown(u): return PD.channel(req, db, u, tab if tab in ("all", "videos", "flicks", "about") else "all")      # vl9 21 Dec: video-site channel page while the public video pages are on
     c = cfg(req); idx = indexable_user(u)
-    posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+    posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))  # noqa: E712
                        .order_by(M.Post.at.desc()).limit(24)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0
     from .share_page import poster_of
@@ -515,7 +519,7 @@ def like_this(db: Session, c: dict, p: M.Post) -> str:
     tags = [x for x in (p.tags or []) if isinstance(x, str) and re.fullmatch(r"[\w-]{1,40}", x)][:3]
     if not tags or feature(db, None, "glowWeb") is not True: return ""
     from sqlalchemy import String as _S, cast
-    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.id != p.id, M.Post.author_id != p.author_id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db),  # noqa: E712
                                            M.Post.media_url.is_not(None), or_(*[cast(M.Post.tags, _S).like('%"' + x.replace("_", "\\_") + '"%', escape="\\") for x in tags]),
                                            M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
                       .order_by(M.Post.at.desc()).limit(18)).all()
@@ -632,7 +636,7 @@ def search(req: Request, q: str = Query("", max_length=60), type: str = Query("a
         cand = list(found.values())
         fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([u.id for u in cand] or [""])).group_by(M.Edge.target)).all())
         people = sorted(cand, key=lambda u: _rank(qq, u, fol.get(u.id, 0)), reverse=True)[:12]
-        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", has(func.lower(M.Post.text), qq),  # noqa: E712
+        rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db), has(func.lower(M.Post.text), qq),  # noqa: E712
                                                 M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False, chose_search())))  # noqa: E712
                           .order_by(M.Post.at.desc()).limit(60)).all()
         authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows} or {""})))}
@@ -685,7 +689,7 @@ def sitemap(req: Request, db: Session = Depends(get_db)):
         users = [u for u in db.scalars(select(M.User).where(M.User.suspended == False, chose_search()).order_by(M.User.id).limit(20000)) if indexable_user(u)]  # noqa: E712
         for u in users[:5000]: urls.append((f"{c['base']}/@{u.handle.lstrip('@')}", None, "daily"))
         ids = [u.id for u in users] or [""]
-        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
+        for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(ids), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *not_early(db))  # noqa: E712
                             .order_by(M.Post.at.desc()).limit(20000)):
             urls.append((f"{c['base']}/p/{p.id}", p.at, "monthly"))
         from . import public_discover as PD, sites as SI

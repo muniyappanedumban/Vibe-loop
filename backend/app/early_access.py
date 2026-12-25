@@ -32,6 +32,11 @@ def windows(db: Session) -> dict:
     r = db.get(M.KV, ("early", "posts")); now = M.now_ms()
     return {k: v for k, v in ((r.value if r else None) or {}).items() if (v or {}).get("until", 0) > now}
 
+def not_early(db: Session) -> tuple:
+    """For every list that can be read without signing in (public pages, embeds, the site map, search on the site): a Drop inside its paid window isn't there yet.
+    Whichever way the switch stands now: somebody may have paid for it while it was on."""
+    ids = list(windows(db)); return (M.Post.id.not_in(ids),) if ids else ()
+
 def has_paid(db: Session, uid: str, pid: str) -> bool:
     return db.scalar(select(M.Order.id).where(M.Order.user_id == uid, M.Order.kind == "early", M.Order.ref_id == pid, M.Order.status == "paid").limit(1)) is not None
 

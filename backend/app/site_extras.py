@@ -123,9 +123,9 @@ def playlist(cid: str, req: Request, db: Session = Depends(get_db)):
 
 @site.get("/festival/{name}", response_class=HTMLResponse)
 def festival(name: str, req: Request, db: Session = Depends(get_db)):
-    from .public_discover import PUBLIC, _cards, _items, _show, not_found
+    from .public_discover import public, _cards, _items, _show, not_found
     if name not in FESTIVALS or not on(db, "siteFestivals"): return not_found(req)
-    ids = list(db.scalars(select(M.Post.id).where(*PUBLIC, M.Post.media_url.is_not(None), or_(M.Post.text.ilike(f"%#{name}%"), cast(M.Post.tags, String).ilike(f'%"{name}"%'))).order_by(M.Post.at.desc()).limit(96)))
+    ids = list(db.scalars(select(M.Post.id).where(*public(db), M.Post.media_url.is_not(None), or_(M.Post.text.ilike(f"%#{name}%"), cast(M.Post.tags, String).ilike(f'%"{name}"%'))).order_by(M.Post.at.desc()).limit(96)))
     chips = "".join(f'<b>{v}</b>' if k == name else f'<a href="{E(S.cfg(req)["base"])}/festival/{k}">{v}</a>' for k, v in FESTIVALS.items())
     return _show(req, "", f"/festival/{name}", FESTIVALS[name], f"Public videos and photos tagged #{name}.", _cards(S.cfg(req), _items(db, ids, 48)), "Nothing tagged yet.", db=db,
                  tabs=f'<h1 style="margin:0 0 8px">{FESTIVALS[name]}</h1><nav class="vs-chips" aria-label="Festivals">{chips}</nav>')
@@ -133,10 +133,10 @@ def festival(name: str, req: Request, db: Session = Depends(get_db)):
 
 @site.get("/calm", response_class=HTMLResponse)
 def calm(req: Request, db: Session = Depends(get_db)):
-    from .public_discover import PUBLIC, _cards, _items, _show, not_found
+    from .public_discover import public, _cards, _items, _show, not_found
     if not on(db, "siteCalm"): return not_found(req)
     topics = [t for t in (_kv(db, "site", "calm") or CALM) if isinstance(t, str)][:10]
-    ids = list(db.scalars(select(M.Post.id).where(*PUBLIC, M.Post.interest.in_(topics or [""]), M.Post.media_url.is_not(None)).order_by(M.Post.at.desc()).limit(96)))
+    ids = list(db.scalars(select(M.Post.id).where(*public(db), M.Post.interest.in_(topics or [""]), M.Post.media_url.is_not(None)).order_by(M.Post.at.desc()).limit(96)))
     cards = _cards(S.cfg(req), _items(db, ids, 48)).replace(' data-v="', ' data-x="')      # no hover preview here
     return _show(req, "", "/calm", "Calm", "Quiet videos. Nothing plays by itself.", cards, "Nothing here yet.", db=db)
 
