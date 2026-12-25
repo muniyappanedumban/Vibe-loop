@@ -85,7 +85,7 @@ def _now(db: Session, adv, r: dict, but: str | None = None) -> str:
 
 def allowed(db: Session, u: M.User) -> dict:
     from .ad_limits import person_open
-    from . import ads_help as HELP, ads_links as LINKS, ads_taglines as TL
+    from . import ads_dates as DATES, ads_help as HELP, ads_links as LINKS, ads_taglines as TL
     from .ads_links import kinds as link_kinds
     from .ads_words import access as access_on, on as words_on
     from .routes_ad_creatives import MORE_CTAS, more_buttons
@@ -101,7 +101,7 @@ def allowed(db: Session, u: M.User) -> dict:
             "free": {"open": open_, "ok": open_ and not why, "why": why, "leftThisMonth": max(0, r["perMonth"] - (_used(db, a.id) if a else 0)) if r["perMonth"] else None, "days": r["days"], "viewsADay": r["viewsADay"] or None,
                      "running": r["running"], "renewals": r["renewals"], "formats": r["formats"], "places": r["places"], "states": r["states"], "review": r["review"]},
             "paid": {"ok": not paid, "why": paid, "draft": WHO.paid_ok(db, own, a)}, "links": link_kinds(db, own), "linkNames": {k: LINKS.NAMES[k] for k in link_kinds(db, own)}, "linkCheck": LINKS.on(db, own),
-            "tagline": words_on(db, own), "taglines": _on(db, u, TL.KEY), "access": access_on(db, own), "moreButtons": list(MORE_CTAS) if more_buttons(db, own) else [], "help": _on(db, u, HELP.KEY),
+            "tagline": words_on(db, own), "taglines": _on(db, u, TL.KEY), "access": access_on(db, own), "moreButtons": list(MORE_CTAS) if more_buttons(db, own) else [], "help": _on(db, u, HELP.KEY), "versionDates": DATES.on(db, u),
             "gifts": [{k: g.get(k) for k in ("id", "days", "viewsADay", "places", "until", "note")} for g in gifts(db, a.id)] if a and _on(db, own, GIFT) else []}
 
 @router.get("/ads/allowed")

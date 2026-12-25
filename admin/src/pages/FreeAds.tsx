@@ -106,7 +106,7 @@ function Order() {
 /** The small parts of the ad form: a switch each, nothing to set. */
 function Parts() {
   const { Card } = KIT;
-  return <Card title="More for every ad"><p className="muted">Tagline, offer, brand name and hashtags. Words for people who can’t see the picture, lines under a video, and the same ad in more languages. Seven more buttons. A question to our team about one ad.</p><SwitchHere k={['adsTagline', 'adsAccess', 'adsMoreButtons', 'adsHelpAsk']} />
+  return <Card title="More for every ad"><p className="muted">Tagline, offer, brand name and hashtags. Words for people who can’t see the picture, lines under a video, and the same ad in more languages. Seven more buttons. Dates for one version, so a festival picture comes and goes by itself. A question to our team about one ad.</p><SwitchHere k={['adsTagline', 'adsAccess', 'adsMoreButtons', 'adsVersionDates', 'adsHelpAsk']} />
     <p><a className="btn sm ghost" href="#/campaigns">Ads waiting for a check</a> <a className="btn sm ghost" href="#/adspricing">Prices and packages</a> <a className="btn sm ghost" href="#/switchdesk">Who gets each feature</a></p></Card>;
 }
 

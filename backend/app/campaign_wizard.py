@@ -108,8 +108,8 @@ class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
 @router.post("/business/creatives/{crid}/copy")
 def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_ad_creatives import AdCreative, _apply, _own, _own_creative, as_input, cr_json
-    _, _, src = _own_creative(db, u, crid); a, c = _own(db, u, b.campaignId)
+    from .routes_ad_creatives import AdCreative, _apply, _own, _own_creative, as_input, cr_json, room
+    _, _, src = _own_creative(db, u, crid); a, c = _own(db, u, b.campaignId); room(db, c.id)
     if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Campaign is {c.status}")
     new = AdCreative(campaign_id=c.id, advertiser_id=a.id, format=src.format)
     _apply(db, a, c, new, as_input(src))      # all of it: a text ad keeps its look, an event its date

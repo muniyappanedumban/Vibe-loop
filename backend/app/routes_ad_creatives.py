@@ -37,7 +37,7 @@ from . import ad_groups as AG
 from .security import current_user, audit
 from .perms import perm
 from .ratelimit import write_limit
-from . import ads_words as WORDS      # tagline, offer, brand, hashtags, alt, captions, languages (owner 26 Dec; adsTagline, adsAccess: OFF)
+from . import ads_dates as DATES, ads_words as WORDS      # tagline, offer, brand, hashtags, alt, captions, languages (owner 26 Dec; adsTagline, adsAccess: OFF)
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 _BASE["features"].setdefault("adsMoreButtons", False); _META["adsMoreButtons"] = ("glow", "vibeloop4", "normal", ["adsManager"])
@@ -351,7 +351,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
     if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
     if (w := (cr.lead_form or {}).get("words")):
         adv = db.get(A.Advertiser, cr.advertiser_id); d.update(WORDS.shown(db, w, db.get(M.User, adv.owner_id) if adv else None))
-    if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
+    if full: d.update({**DATES.told(cr), "status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
 
 
@@ -366,7 +366,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
           if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)
-          and AG.creative_ok(db, c, x.id, place, u, M.now_ms())]      # L1549: its ad group (adGroups OFF = as before)
+          and DATES.now_ok(x, M.now_ms()) and AG.creative_ok(db, c, x.id, place, u, M.now_ms())]      # L1549: its ad group (adGroups OFF = as before)
     from .ad_tools import version_for
     ok = version_for(db, c.id, u.id, ok)      # owner 16 Dec: a test of two versions, or the one its owner chose
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
@@ -418,26 +418,30 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     if not cta_fits(db, c.objective, b.cta): raise HTTPException(400, f"'{b.cta}' doesn't fit this campaign's goal; choose one of: {', '.join(CTA_GOALS.get(c.objective, CTAS))}")
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
-    cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
+    dates = DATES.of(cr); cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
     cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else
                     {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {"jobId": b.jobId} if b.format == "job_ad" else {"productIds": [b.productId]} if b.format == "product_ad" else {"productIds": list(dict.fromkeys(b.productIds or []))} if b.format == "collection_ad" else {"serviceId": b.serviceId} if b.format == "service_ad" else {})  # text ads keep their template here
     if b.cta == "Call now": cr.lead_form = {**cr.lead_form, "phone": call_phone(db, a)}
+    if dates: cr.lead_form = {**cr.lead_form, "dates": dates}      # when it is shown stays as it was (ads_dates)
     if (w := WORDS.clean(db, db.get(M.User, a.owner_id), b)): cr.lead_form = {**cr.lead_form, "words": w}
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
 
+def room(db: Session, cid: str) -> None:
+    if db.scalar(select(func.count()).select_from(AdCreative).where(AdCreative.campaign_id == cid)) >= 10: raise HTTPException(400, "At most 10 creatives per campaign")
+
 @router.post("/business/campaigns/{cid}/creatives")
 def add_creative(cid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, c = _own(db, u, cid)
-    if db.scalar(select(func.count()).select_from(AdCreative).where(AdCreative.campaign_id == cid)) >= 10: raise HTTPException(400, "At most 10 creatives per campaign")
+    a, c = _own(db, u, cid); room(db, cid)
     cr = AdCreative(campaign_id=cid, advertiser_id=a.id, format=b.format)
     _apply(db, a, c, cr, b); db.add(cr); audit(db, u.handle, "creative.create", f"{cr.id} {b.format}"); db.commit()
     return cr_json(db, cr)
 
 @router.get("/business/campaigns/{cid}/creatives")
 def list_creatives(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    a, _ = _own(db, u, cid); no = () if more_buttons(db, db.get(M.User, a.owner_id)) else MORE_CTAS
-    return {"creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
+    a, c = _own(db, u, cid); no = () if more_buttons(db, db.get(M.User, a.owner_id)) else MORE_CTAS
+    return {"gap": DATES.gap(db, c),      # when no version could be shown (ads_dates)
+            "creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
             "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if (x != "Call now" or call_phone(db, a)) and x not in no], "ctasByGoal": {k: [x for x in v if x not in no] for k, v in CTA_GOALS.items()}, "leadFields": list(LEAD_FIELDS)}
 
 @router.put("/business/creatives/{crid}")

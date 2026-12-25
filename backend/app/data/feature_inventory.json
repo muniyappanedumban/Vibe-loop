@@ -5315,5 +5315,12 @@
   "category": "future",
   "place": "Ads",
   "status": "development"
+ },
+ "adsVersionDates": {
+  "name": "Dates for one version of an ad",
+  "purpose": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
  }
 }

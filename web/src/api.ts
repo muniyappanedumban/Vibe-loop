@@ -2,6 +2,7 @@
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
 import { after401, makeRefresher, sendFresh, type RefreshDeps } from './tokenRefresh';
+import type { SavedVersion } from './creativeModel';
 import type { FreeOf, Say, Words } from './freeAdsModel';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
@@ -132,7 +133,7 @@ export interface Campaign { id: string; name: string; type: string; objective: s
   reviewNote: string | null; spent: number; remaining: number; impressions: number | null; clicks: number | null; /** null: too few people to show */ ctr: number | null; cpmRate: number | null; at: number; /** shop_ads.state_of, while adsHold is on */ state?: { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
   /** the state in one plain word (shop_ads.say) */ say?: Say; /** "Free ad" or "Gift from LoopVib" */ label?: string; free?: FreeOf }
 export interface Report extends Campaign { reach: number | null; reachNote: string; refunded: number; metricsNote: string; invalid?: { total: number | null; byReason: Record<string, number> }; byDay: { day: string; impressions: number; clicks: number; spend: number }[] }
-export interface Creative extends Words { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: { url?: string; view?: string }[]; leadForm?: unknown }
+export interface Creative extends Words { id: string; campaignId?: string; format: string; title: string; body: string; cta: string; url: string; status: string; reviewNote?: string | null; media?: SavedVersion['media']; leadForm?: SavedVersion['leadForm']; style?: string | null; event?: SavedVersion['event']; group?: { id: string } | null; job?: { id: string } | null; shop?: SavedVersion['shop']; service?: { id: string } | null; /** the dates of this one version (ads_dates) */ showFrom?: number | null; showUntil?: number | null }
 export interface Invoice { id: string; number: string; kind: string; month: string; fy: string; gross: number; taxable: number; cgst: number; sgst: number; igst: number; tax: number;
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;

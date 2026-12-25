@@ -73,11 +73,11 @@ def shown(url: str | None) -> dict | None:
     return {"kind": (k := kind(url)), "name": NAMES[k], "host": (urlsplit(url).hostname or "").removeprefix("www.")} if url else None
 
 
-def of_ad(db: Session, owner: M.User | None, cr, url: str | None) -> dict:
-    """For the ad a person sees. No link and nothing else to open: no button, instead of one that does nothing."""
+def of_ad(db: Session, owner: M.User | None, cr, url: str | None, cta: str | None = None) -> dict:
+    """For the ad a person sees. No link and nothing else to open: no button, instead of one that does nothing. cta: the button of an ad without a version of its own."""
     from .routes_ad_creatives import PROFILE_CTAS
     out: dict = {}
-    if cr is not None and cr.cta in PROFILE_CTAS and owner: out["profile"] = {"id": owner.id, "handle": owner.handle, "name": owner.name}
+    if (cr.cta if cr is not None else cta) in PROFILE_CTAS and owner: out["profile"] = {"id": owner.id, "handle": owner.handle, "name": owner.name}
     if not on(db, owner): return out
     if url: return {**out, "link": shown(url)}
     return out if out or cr is None or cr.format not in ("image", "video", "carousel", "blink", "flick", "audio", "text", "banner_ad") else {"cta": None}

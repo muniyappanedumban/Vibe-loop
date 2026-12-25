@@ -325,8 +325,8 @@ KEPT = {
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
         "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
     ],
-    "free ads (ads_free, ads_links, ads_help; vibeloop4, 26 Dec): one's own business, its own campaign, its own published pages and one's own help ticket; nobody else is named": [
-        "GET /business/ads/my-pages", "POST /business/campaigns/{cid}/ask", "POST /business/campaigns/{cid}/renew"],
+    "free ads (ads_free, ads_links, ads_help, ads_dates; vibeloop4, 26 Dec): one's own business, its own campaign, its own published pages and one's own help ticket; nobody else is named": [
+        "GET /business/ads/my-pages", "POST /business/campaigns/{cid}/ask", "POST /business/campaigns/{cid}/renew", "PUT /business/creatives/{crid}/dates"],
     "find_by_handle only compares the post's collaborator with the writer (no own review of one's own product); the answer is the writer's own review": [
         "POST /posts/{pid}/worthit/reviews",   # R114 WorthIt port; the post itself passes visible() first
     ],

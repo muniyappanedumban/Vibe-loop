@@ -174,6 +174,7 @@ def test_links_and_buttons(client, admin, riya, sw, monkeypatch):
     monkeypatch.setattr(LP, "fetch", lambda db, url, *a, **k: {"url": "https://wa.me/91", "title": "Chat"}); r = client.post("/business/ads/link-check", headers=riya, json={"url": "https://tea.example/go"}).json(); assert r["ok"] is False and "goes on to another page" in r["why"]
     def gone(*a, **k): raise LP.Gone(422, "x")
     monkeypatch.setattr(LP, "fetch", gone); assert client.post("/business/ads/link-check", headers=riya, json={"url": "https://tea.example/no"}).json()["ok"] is False
+    with SessionLocal() as db: own = db.get(M.User, "usr_riya"); assert L.of_ad(db, own, None, None, "View profile")["profile"]["id"] == own.id and "profile" not in L.of_ad(db, own, None, None, "Learn more")      # an ad without a version of its own
     assert L.kind("https://play.google.com/store/apps/details?id=a") == "play" and L.kind("https://notinstagram.com/x") == "website" and L.kind("https://m.youtube.com/x") == "youtube"
 
 

@@ -43,8 +43,8 @@ from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, devic
 router.include_router(PPL.router)
 from . import ads_reach as RCH  # noqa: E402  owner 19 Dec: customer lists, similar people, retargeting, safe places (each OFF)
 router.include_router(RCH.router)
-from . import ads_free as FREE, ads_help as HELP, ads_links as LINKS, ads_order as ORDER, ads_outside as OUTSIDE, ads_taglines as TL, ads_who as WHO, ads_words as WORDS  # noqa: E402  owner 26 Dec: free ads, who may, words, links, order (each OFF)
-for _r in (FREE, HELP, LINKS, ORDER, OUTSIDE, TL, WHO): router.include_router(_r.router)
+from . import ads_dates as DATES, ads_free as FREE, ads_help as HELP, ads_links as LINKS, ads_order as ORDER, ads_outside as OUTSIDE, ads_taglines as TL, ads_who as WHO, ads_words as WORDS  # noqa: E402  owner 26 Dec: free ads, who may, words, links, order (each OFF)
+for _r in (DATES, FREE, HELP, LINKS, ORDER, OUTSIDE, TL, WHO): router.include_router(_r.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -840,7 +840,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     words = {**words, **{k: said.pop(k) for k in ("title", "body") if k in said}}; cta = said.pop("cta", None) or cta
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
                    "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
-                   "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"), **LINKS.of_ad(db, own, cr, say("url")), **said,
+                   "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"), **LINKS.of_ad(db, own, cr, say("url"), say("cta")), **said,
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}),
                    **({"effects": fx} if cr and (fx := __import__("app.effects_engine", fromlist=["x"]).for_ad(db, u, cr.id)) else {}),   # adEffects (OFF): the advertiser's entrance + highlight

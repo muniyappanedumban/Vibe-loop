@@ -3,7 +3,7 @@
 export type FreeRules = { open: boolean; ok: boolean; why: string; leftThisMonth: number | null; days: number; viewsADay: number | null; running: number; renewals: number; formats: string[]; places: string[]; states: string[]; review: boolean };
 export type Gift = { id: string; days: number; viewsADay: number; places: string[]; until: number; note?: string | null };
 export type Allowed = { accountName: string; free: FreeRules; paid: { ok: boolean; why: string; draft: boolean }; gifts: Gift[]; links: string[]; linkNames?: Record<string, string>; linkCheck?: boolean;
-  tagline: boolean; taglines?: boolean; access?: boolean; moreButtons?: string[]; help?: boolean };
+  tagline: boolean; taglines?: boolean; access?: boolean; moreButtons?: string[]; help?: boolean; versionDates?: boolean };
 export type Say = { key: string; label: string; reason?: string; by?: string; from?: number };
 export type FreeOf = { viewsADay: number | null; days: number | null; gift: boolean; renewalsLeft: number };
 export type CaptionLine = { at: number; until: number; text: string };

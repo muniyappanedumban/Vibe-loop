@@ -6120,5 +6120,6 @@
   "adsOrder": {"name": "Which ad comes first", "line": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself."},
   "adsHelpAsk": {"name": "Help about one ad", "line": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached."},
   "adsTaglineIdeas": {"name": "Ready taglines", "line": "A list of short lines that staff write in six groups. People pick one for an ad and change it as they like."},
-  "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."}
+  "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."},
+  "adsVersionDates": {"name": "Dates for one version of an ad", "line": "The festival picture from Friday to Sunday, the usual one before and after. The ad goes on and its versions change by themselves."}
 }

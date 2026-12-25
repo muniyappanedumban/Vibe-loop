@@ -1,6 +1,7 @@
 // Free ads, gifts, the extra words of an ad, its link and a question about it (owner 26 Dec). The rules are the server's (ads_free.py and its neighbours); logic: freeAdsModel.ts.
 import { useState } from 'react';
-import { api, rupees, type Campaign, type Report } from './api';
+import { api, fromIstInput, rupees, toIstInput, when, type Campaign, type Creative, type Report } from './api';
+import { datesLine, datesProblem } from './creativeModel';
 import { ASK, LANGUAGES, SAY_TONE, chooseWay, mayRenew, views, wayOf, ways, type Allowed, type Words, type WordsForm } from './freeAdsModel';
 import { Field, FormError, Status, statusOf, useAction, useLoad } from './ui';
 
@@ -98,3 +99,18 @@ export function AskAd({ a, c }: { a: Allowed | null | undefined; c: Report }) {
 
 /** The price column of a list: a free ad has none. */
 export const Cost = ({ c }: { c: Campaign }) => <>{c.pricing === 'free' ? 'Free' : rupees(c.budget)}</>;
+
+/** When one version is shown: the festival picture from Friday to Sunday, the usual one before and after. The ad itself goes on. */
+export function VersionDates({ cr, c, open, done }: { cr: Creative; c: Campaign; open: boolean; done: () => void }) {
+  const a = useAction(), put = (ms?: number | null) => ms ? toIstInput(ms) : ''; const [d, setD] = useState({ from: put(cr.showFrom), until: put(cr.showUntil) });
+  const has = !!(cr.showFrom || cr.showUntil), ms = { from: d.from ? fromIstInput(d.from) : null, until: d.until ? fromIstInput(d.until) : null }, bad = datesProblem(ms, c);
+  const line = datesLine(cr.showFrom ? when(cr.showFrom) : null, cr.showUntil ? when(cr.showUntil) : null);
+  const save = (b: { from: number | null; until: number | null }) => a.run(async () => { await api(`/business/creatives/${cr.id}/dates`, { method: 'PUT', body: b }); setD({ from: put(b.from), until: put(b.until) }); done(); });
+  if (!open) return has ? <p className="muted small">{line}</p> : null;
+  return <details className="small" data-version-dates><summary>{line}</summary><form onSubmit={e => { e.preventDefault(); if (!bad) save(ms); }}>
+    <Field label="First moment (IST)" hint="Empty: from the start of the ad"><input type="datetime-local" value={d.from} onChange={e => setD({ ...d, from: e.target.value })} /></Field>
+    <Field label="Last moment (IST)" hint="Empty: until the end of the ad"><input type="datetime-local" value={d.until} onChange={e => setD({ ...d, until: e.target.value })} /></Field>
+    {bad && <p className="muted small" role="status">{bad}</p>}<FormError err={a.err} />
+    <div className="row"><button className="btn" disabled={a.busy || !!bad || (!d.from && !d.until)}>{a.busy ? 'Saving…' : 'Save the dates'}</button>{has && <button type="button" className="btn btn--link" disabled={a.busy} onClick={() => save({ from: null, until: null })}>Take the dates away</button>}</div>
+  </form></details>;
+}

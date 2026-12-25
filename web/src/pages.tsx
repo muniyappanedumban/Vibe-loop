@@ -48,9 +48,10 @@ import { withDiffs, type Version } from './versionDiff';
 import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stagePill, type Stage } from './leadStage';
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
-import { AdWords, AskAd, Cost, FreeFacts, LinkHelp, PayPick, RunAgain, SayStatus, WordsOn, useAllowed } from './freeAds';
+import { AdWords, AskAd, Cost, FreeFacts, LinkHelp, PayPick, RunAgain, SayStatus, VersionDates, WordsOn, useAllowed } from './freeAds';
 import { NO_WORDS, PROFILE_BUTTONS, byKind, rulesOf, wordsBody, wordsForm, wordsProblem, firstWay, chooseWay, type Allowed, type WordsForm } from './freeAdsModel';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
+import { NEW_VERSION, changeNote, formOf, type VersionForm } from './creativeModel';
 import { AlertLogo, CopyButton, Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, StatesMissing, Status, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
@@ -799,16 +800,19 @@ export function Library({ studio = false, magic = false }: { studio?: boolean; m
 
 // ================= creatives =================
 function Creatives({ campaign }: { campaign: Campaign }) {
-  const q = useLoad(() => api<Creative[] | { creatives: Creative[] }>(`/business/campaigns/${campaign.id}/creatives`).then(r => Array.isArray(r) ? r : r.creatives ?? []), [campaign.id]);
-  const [open, setOpen] = useState(false);
-  const a = useAction();
+  const q = useLoad(() => api<Creative[] | { creatives: Creative[]; gap?: { from: number; until: number } | null }>(`/business/campaigns/${campaign.id}/creatives`).then(r => Array.isArray(r) ? { creatives: r, gap: null } : { creatives: r.creatives ?? [], gap: r.gap }), [campaign.id]);
+  const [open, setOpen] = useState(false); const [edit, setEdit] = useState<Creative | null>(null);
+  const a = useAction(), top = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (edit) top.current?.scrollIntoView({ block: 'start' }); }, [edit]);
   const editable = !['completed', 'cancelled'].includes(campaign.status);
   const allowed = useAllowed().data;
-  return (<div data-mscreen="Creatives">
-    <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
+  return (<div data-mscreen="Creatives" ref={top}>
+    <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => { setEdit(null); setOpen(!open); }}>{open ? 'Close' : 'Add creative'}</button>}</div>
     {open && <CreativeForm cid={campaign.id} name={campaign.name} allowed={allowed} free={campaign.pricing === 'free'} giftId={String(campaign.creative?.giftId ?? '')} done={() => { setOpen(false); q.reload(); }} />}
+    {edit && <CreativeForm key={edit.id} edit={edit} close={() => setEdit(null)} cid={campaign.id} name={campaign.name} allowed={allowed} free={campaign.pricing === 'free'} giftId={String(campaign.creative?.giftId ?? '')} done={() => { setEdit(null); q.reload(); }} />}
     <FormError err={a.err} />
-    <Gate q={q}>{list => list.length ? (
+    <Gate q={q}>{({ creatives: list, gap }) => list.length ? (<>
+      {gap && editable && <p className="notice" role="status">From {when(gap.from)} until {when(gap.until)} no version is shown, so the ad rests then.</p>}
       <div className="cards">{list.map(cr => (
         <article key={cr.id} className="card creative">
           <div className="creative__preview" aria-label="Preview">
@@ -820,17 +824,20 @@ function Creatives({ campaign }: { campaign: Campaign }) {
           <p><Status s={cr.status} /> <span className="muted small">{formatLabel(cr.format)}</span></p>
           {cr.reviewNote && <p className="small">Reviewer: {cr.reviewNote}</p>}
           {cr.status === 'rejected' && <AppealBox kind="creative" id={cr.id} />}
+          <VersionDates cr={cr} c={campaign} open={!!allowed?.versionDates && editable} done={q.reload} />
           <div className="row">
             {['draft', 'rejected', 'changes'].includes(cr.status) && <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/creatives/${cr.id}/submit`, { method: 'POST' }); q.reload(); })}>Submit for review</button>}
+            {editable && <button className="btn btn--link" disabled={a.busy} onClick={() => { setOpen(false); setEdit(cr); }}>Edit</button>}
+            {editable && list.length < 10 && <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/business/creatives/${cr.id}/copy`, { method: 'POST', body: { campaignId: campaign.id } }); q.reload(); })}>Make a copy</button>}
             <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask('Delete this creative?', 'Delete')) a.run(async () => { await api(`/business/creatives/${cr.id}`, { method: 'DELETE' }); q.reload(); }); }}>Delete</button>
           </div>
-        </article>))}</div>
+        </article>))}</div></>
     ) : <Empty title="No creatives">Without creatives the campaign shows your post or profile as-is.</Empty>}</Gate>
   </div>);
 }
 
-function CreativeForm({ cid, name, allowed, free, giftId, done }: { cid: string; name: string; allowed: Allowed | null | undefined; free: boolean; giftId: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string; headline?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string; words: WordsForm }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '', words: NO_WORDS });
+function CreativeForm({ cid, name, allowed, free, giftId, done, edit, close }: { cid: string; name: string; allowed: Allowed | null | undefined; free: boolean; giftId: string; done: () => void; /** a saved version to change */ edit?: Creative; close?: () => void }) {
+  const [f, setF] = useState<VersionForm>(() => edit ? formOf(edit, mediaSrc, toIstInput) : NEW_VERSION);
   const only = free ? rulesOf(allowed, giftId)?.formats ?? null : null, wordsNow = f.words ?? NO_WORDS;
   useEffect(() => { if (only?.length && !only.includes(f.format)) setF(cur => ({ ...cur, format: only[0], cta: ctaFor(only[0], cur.cta) })); }, [only?.join()]);      // eslint-disable-line react-hooks/exhaustive-deps
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
@@ -838,7 +845,7 @@ function CreativeForm({ cid, name, allowed, free, giftId, done }: { cid: string;
   const shopIds = (f.productIds ?? '').split(/[\s,]+/).filter(Boolean);
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
   const { media: _m, ...words } = f;      // pictures and videos are added again
-  const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
+  const [kept, sent] = useKept(edit ? `ad.${cid}.${edit.id}` : `ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.'
     : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : wordsProblem(wordsNow);
@@ -858,11 +865,11 @@ function CreativeForm({ cid, name, allowed, free, giftId, done }: { cid: string;
   });
   return (
     <div className={simple && !looks ? 'beside' : undefined}><form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
-      await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null, ...wordsBody(wordsNow),
+      await api(edit ? `/business/creatives/${edit.id}` : `/business/campaigns/${cid}/creatives`, { method: edit ? 'PUT' : 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
+        media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}), ...(m.link ? { url: m.link } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl, ...(f.thankYou ? { thankYou: f.thankYou } : {}) } : null, style: isText ? f.style : null, ...wordsBody(wordsNow),
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
-    }); }}>{kept}
+    }); }}>{edit && <h3>Change this version</h3>}{edit && changeNote(edit.status) && <p className="notice">{changeNote(edit.status)}</p>}{kept}
       {looks ? <LookPick now={f.format} on={x => (!only || only.includes(x)) && (opts.data?.looks ? opts.data.looks.includes(x) : !formats.data || formatOn(formats.data, x))} pick={x => setF({ ...f, format: x, cta: ctaFor(x, f.cta) })} title={f.title} body={f.body} cta={f.cta} photo={f.media.find(m => m.local)?.local} words={wordsBody(wordsNow)} /> : null}
       <div className="grid2">
         {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.filter(x => !only || only.includes(x)).map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
@@ -910,7 +917,7 @@ function CreativeForm({ cid, name, allowed, free, giftId, done }: { cid: string;
       </fieldset>}
       {problem && (f.evName || f.evPlace || f.evStart || f.title || f.groupId) ? <p className="muted small" role="status">{problem}</p> : null}
       <FormError err={a.err} />
-      <button className="btn btn--primary" disabled={a.busy || up.busy || !!problem}>{a.busy ? 'Saving…' : 'Save creative'}</button>
+      <div className="row"><button className="btn btn--primary" disabled={a.busy || up.busy || !!problem}>{a.busy ? 'Saving…' : edit ? 'Save the change' : 'Save creative'}</button>{close && <button type="button" className="btn btn--link" onClick={close}>Cancel</button>}</div>
     </form>
     {simple && !looks ? <LiveAd name={name} title={f.title} body={f.body} cta={isText && !f.url ? undefined : f.cta} picture={f.media.find(m => m.local)?.local} textStyle={isText ? f.style : null} words={wordsBody(wordsNow)} /> : null}</div>
   );
