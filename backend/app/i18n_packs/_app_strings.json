@@ -1365,7 +1365,7 @@
   "app.chat.screens.HushSettings.push_on_this_account_glow_hush": "Push on this account · Glow + Hush",
   "app.chat.screens.HushSettings.quiet_hours": "Quiet hours",
   "app.chat.screens.HushSettings.read_receipts": "Read receipts",
-  "app.chat.screens.HushSettings.register_this_device_send_a_test_ping": "Register this device & send a test ping",
+  "app.chat.screens.HushSettings.register_this_device_send_a_test_ping": "Send me a test notification",
   "app.chat.screens.HushSettings.removed_content_limits_appeals": "Removed content, limits, appeals",
   "app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only": "Removes chats saved on this device only",
   "app.chat.screens.HushSettings.report_a_problem": "Report a problem",

@@ -204,7 +204,7 @@ def push_test(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import push
     if not feature(db, u, "push"): raise HTTPException(403, "Not enabled")
     n = db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0
-    if n: push.queue(u.id, "test", "Hush test ping", "Push works on this device ✨", force=True)
+    if n: push.queue(u.id, "test", "Test notification", "Notifications work on this phone ✨", force=True)
     return {"devices": int(n), "sent": bool(n)}
 
 
