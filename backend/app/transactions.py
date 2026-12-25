@@ -21,8 +21,8 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["money"]); log = logging.getLogger("vibeloop.bills")
-for _k, _needs in (("transactions", ["money"]), ("billPhoto", ["transactions", "invoicePdf"]), ("billSend", ["transactions", "invoicePdf"]), ("billHush", ["money"])):
-    BASE["features"].setdefault(_k, False); META[_k] = ("money", "vibeloop9", "normal", _needs)
+for _k, _needs in (("txLines", ["transactions"]), ("transactions", ["money"]), ("billPhoto", ["transactions", "invoicePdf"]), ("billSend", ["transactions", "invoicePdf"]), ("billHush", ["money"])):
+    BASE["features"].setdefault(_k, False); META[_k] = ("money", "vibeloop8" if _k == "txLines" else "vibeloop9", "normal", _needs)
 AUTO, SET, BOT, MOST = "billauto", ("bills", "settings"), "bot_loopvib", 500
 WAITING, STATES = ("created", "creating", "unknown"), ("paid", "refunded", "failed", "waiting", "received")
 
@@ -125,13 +125,33 @@ def shown(L: dict) -> list[list[str]]:
     """What stands on it, for the person to read before it goes to somebody."""
     return [["Paper", L["title"]], *[["From" if i == 0 else "", w] for i, w in enumerate(L["left"])], *[["", w] for w in L["right"]], *[["To" if i == 0 else "", w] for i, w in enumerate(L["to"])], *L["rows"][1:], *[["", w] for w in L["below"]]]
 
+def detail(db: Session, u: M.User, x: dict, bill: dict | None) -> dict:
+    """txLines (OFF): what one payment was made of, as the server keeps it: the order's own cost lines, GST from the bill, how it was paid, its reference, its time.
+    A line the server doesn't know is left out, never guessed. The person's own view only: none of it goes on the copy for others."""
+    tid, out = x["id"], {"at": x["at"], "lines": [], "gst": None, "way": None, "ref": None, "number": None}
+    if tid.startswith("ord_"):
+        from .models_shop import ShopOrder, ShopOrderPart
+        from .routes_my_orders import label_of
+        from .shop_pay import papers
+        o = db.get(M.Order, tid); so = db.get(ShopOrder, o.ref_id) if o.kind == "shop_order" and o.ref_id else None
+        if so and so.buyer_id == u.id:
+            out |= {"lines": [{"key": str(c.get("key") or ""), "name": str(c.get("name") or ""), "amount": int(c["amount"])} for c in so.costs or [] if isinstance(c, dict) and c.get("amount")], "number": so.number, "way": so.pay_way or None}
+            ds = [d for p in db.scalars(select(ShopOrderPart).where(ShopOrderPart.order_id == so.id)) for d in papers(db, p) if d.get("kind") == "bill"]
+            if ds and (t := sum(int(d.get("tax") or 0) for d in ds)): out["gst"] = {"tax": t, "taxable": sum(int(d["total"]) for d in ds) - t}
+        else: out["lines"] = [{"key": "item", "name": label_of(db, o), "amount": o.amount}]
+        if (tax := (bill or {}).get("tax")) and not out["gst"]: out["gst"] = {"tax": tax["cgst"] + tax["sgst"] + tax["igst"], "taxable": tax["taxable"], "cgst": tax["cgst"], "sgst": tax["sgst"], "igst": tax["igst"], "rateBps": tax.get("rateBps")}
+        if o.paid_at: out |= {"way": out["way"] or ("credits" if o.provider == "credits" else "online"), "ref": o.provider_ref or None, "at": o.paid_at}
+    elif tid.startswith("back:") and (r := db.get(Refund, tid[5:])):
+        out |= {"lines": [{"key": "refund", "name": "", "amount": r.amount}], "way": "back", "ref": r.provider_ref if r.status == "processed" else None}
+    return out
+
 @router.get("/me/transactions/{tid}")
 def one(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u); x = _one(db, u, tid); bill = None
     if x["hasBill"] and tid.startswith("ord_"):
         from .routes_my_orders import _doc
         bill = _doc(db, db.get(M.Order, tid), True)
-    return {**x, "bill": bill, "shared": shown(lines(db, u, x, True)) if x["hasBill"] else [], "can": can(db, u)}
+    return {**x, "bill": bill, "shared": shown(lines(db, u, x, True)) if x["hasBill"] else [], "can": can(db, u), **({"detail": detail(db, u, x, bill)} if _on(db, u, "txLines") else {})}
 
 @router.get("/me/transactions/{tid}/file")
 def file(tid: str, format: Literal["pdf", "png"] = "pdf", copy: Literal["own", "share"] = "own", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):

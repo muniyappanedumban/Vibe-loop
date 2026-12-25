@@ -6222,5 +6222,16 @@
   "avatarFallback": {"name": "First letter when a picture fails", "line": "A profile picture that can't load shows the first letter of the name instead of an empty circle."},
   "formResume": {"name": "Long forms keep what was typed", "line": "Store and business set-up keep what was typed on the phone and start where the person stopped. Cleared once sent."},
   "publishFinalCheck": {"name": "Last look before posting", "line": "Before a post goes out: which account, who sees it, when, where else, and any missing photo or broken link."},
-  "postDidntGo": {"name": "Posts that didn't go out", "line": "A post that failed on our side says Didn't go out, with Try again and Open. Planned posts and video effects."}
+  "postDidntGo": {"name": "Posts that didn't go out", "line": "A post that failed on our side says Didn't go out, with Try again and Open. Planned posts and video effects."},
+  "txLines": {"name": "Payment lines", "line": "One payment shows its lines: price, delivery, fees, GST, discount, how it was paid, its reference and time. Only what the bill says."},
+  "shopRefundSteps": {"name": "Refund steps", "line": "On a shop order the buyer sees money going back step by step: asked, on the way, refunded, each with its day."},
+  "shopCancelAsk": {"name": "Ask to cancel", "line": "After the store said yes, a buyer may ask to cancel. The order says “Cancellation asked” until the store says yes or no."},
+  "planUsage": {"name": "Plan use and what you lose", "line": "My plan shows this month's use against the plan's limits, and before a smaller plan, what the person would no longer have."},
+  "shopAddressReach": {"name": "Delivers to this address?", "line": "When a buyer saves or picks an address, each store in the cart says at once whether it delivers there, from the store's own area."},
+  "shopSetupList": {"name": "Store set-up list", "line": "After opening, the owner sees what is still missing: photo and name, hours, delivery area, first products, payout details."},
+  "shopQuickStock": {"name": "Sold out with one tap", "line": "In the list of products a store marks one sold out or back in stock with one tap. The count before is kept."},
+  "shopFailReasons": {"name": "Why it couldn't be delivered", "line": "A driver who brings an order back picks why: nobody at home, address not found, refused, not safe, other. Store and buyer read it."},
+  "liftDriverDesk": {"name": "Lift driver's papers and earnings", "line": "Lift drivers see how their papers stand and what lifts brought today, this week or this month, as Shop drivers do."},
+  "shopSetupReview": {"name": "Store set-up summary", "line": "Before a new store is sent, the last page lists every answer with an Edit link."},
+  "bizSetupReview": {"name": "Business set-up summary", "line": "Before a business page opens, the last page lists every answer with an Edit link."}
 }
