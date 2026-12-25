@@ -10,7 +10,7 @@ for (const n of ['Header', 'Card', 'Btn', 'Chip', 'Section', 'Field', 'Row', 'Se
   const b = body(n); assert.match(b, /useSkyline\('glow'\)/); assert.match(b, /sky\.(c|radius|space|type)\./);
 });
 test('Skyline text is left-aligned in Header, Section, Field and Row', () => { for (const n of ['Header', 'Section', 'Field', 'Row']) assert.match(body(n), /textAlign: 'left'/); });
-test('Skyline buttons are pills with one line of text', () => { const b = body('Btn'); assert.match(b, /sky\.radius\.pill/); assert.match(b, /numberOfLines=\{sky \? 1 : undefined\}/); });
+test('Skyline buttons are pills with one line of text; a long title gets a second line before it is cut', () => { const b = body('Btn'); assert.match(b, /sky\.radius\.pill/); assert.match(b, /numberOfLines=\{sky \? lines : undefined\}/); });
 test('no screen or component declares its own SkyScreen/SkyHeader/SkyCard/SkyRow', () => {
   const walk = (d: URL): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.tsx?$/.test(e.name) ? [new URL(e.name, d).pathname] : []);
   const bad = walk(new URL('../src/', import.meta.url)).filter(f => /export (function|const) Sky(Screen|Header|Card|Row|Section|Field|Btn)\b/.test(__RFS(f, 'utf8')));

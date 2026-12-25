@@ -6,6 +6,7 @@ import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
 import { useSimple } from '../lib/simple';
 import { picture } from '../lib/picture';
+import { titleLines } from '../lib/titleLines';
 import { useStyles } from '../theme/useStyles';
 import { StatusVeil } from '../components/StatusVeil';
 import { useSkyline } from '../theme/skylineHooks';
@@ -161,9 +162,9 @@ export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, sty
     const off = !!disabled && kind === 'aqua';   // as Glow's Btn: a switched-off main button is a quiet flat pill with readable words
     const sfg = off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : sky.c.onAccent; const sh = small ? 40 : 50;
     const fill = kind === 'ghost' ? 'transparent' : kind === 'ink' || off ? sky.c.surface2 : kind === 'coral' ? sky.c.danger : undefined;
-    const content = <View style={{ height: sh, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1 }}>{title}</Text></View>;
+    const lines = titleLines(title); const content = <View style={{ minHeight: sh, paddingVertical: lines === 2 ? 4 : 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: sky.space.s, paddingHorizontal: small ? sky.space.l : sky.space.xl }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={sfg} /> : null}<Text maxFontSizeMultiplier={1.4} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: sfg, fontWeight: '700', fontSize: small ? 13 : 15, fontFamily: sky.font.body, flexShrink: 1, textAlign: lines === 2 ? 'center' : undefined }}>{title}</Text></View>;
     return (
-      <PressScale onPress={onPress} hitSlop={slop} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
+      <PressScale onPress={onPress} hitSlop={slop} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: sky.radius.pill, overflow: 'hidden', maxHeight: lines === 2 ? undefined : sh + (kind === 'ghost' ? 2 : 0)/* beside a taller field the button stretched and its gradient stopped short, which looked cut off */, opacity: disabled && !off ? 0.45 : 1, backgroundColor: fill, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: sky.c.line }, style]}>
         {kind === 'aqua' && !off ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
       </PressScale>
     );
@@ -280,7 +281,7 @@ export function CSegmented<K extends string>({ options, value, onChange, style }
   // R190 full rebuild (Hush): a quiet pill track; the chosen tab is the brand gradient (as the kit's Segmented).
   if (sky) return (
     <View style={[{ flexDirection: 'row', borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, padding: sky.space.xs }, style]} accessibilityRole="tablist">
-      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={titleLines(o.label, 10)} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
           {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
             : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}

@@ -1,6 +1,7 @@
 import { vfs, vsp, TAP44 } from '../theme/tokens';
 import { PageRules } from './RulesButton';
 import { picture } from '../lib/picture';
+import { titleLines } from '../lib/titleLines';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { skyHue, onSpark, skylineOn, sparkOnHero, skyTint } from '../theme/skylineTheme';
@@ -145,13 +146,13 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
     if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, (e: any) => { busy.current = 0; tellPress(e); }); } } : undefined;
   const tap = once && kind !== 'ghost' ? () => { buzz(); once(); } : once;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
-  const h = sky ? (small ? 44 : 50) : small ? 44 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
+  const h = sky ? (small ? 44 : 50) : small ? 44 : 54, lines = titleLines(w?.text ?? title); const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
   const off = !!sky && !!disabled && kind === 'prism';   // conform check 13 Dec: a main button that can't be pressed is a quiet flat pill, so its words stay readable in dark and glass
   const fg = sky ? (off ? sky.c.inkSoft : kind === 'ghost' ? sky.c.ink : kind === 'ink' ? sky.c.accent : kind === 'prism' ? sky.c.onAccent : kind === 'danger' ? inkOn(sky.c.danger) : sky.c.onAccent) : kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: h, paddingVertical: sky && lines === 2 ? 4 : 0, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? 1 : undefined} adjustsFontSizeToFit={!!sky} minimumFontScale={0.75} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1 }}><Lx s={w?.text ?? title} /></Text>}
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} numberOfLines={sky ? lines : undefined} adjustsFontSizeToFit={!!sky} minimumFontScale={0.7} style={{ color: fg, fontWeight: '700', fontSize: sky ? (small ? 13 : 15) : small ? 14 : 16, letterSpacing: 0, fontFamily: sky?.font.body, flexShrink: 1, textAlign: lines === 2 ? 'center' : undefined }}><Lx s={w?.text ?? title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -429,7 +430,7 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
   // R190 full rebuild: a quiet pill track; the chosen tab is the brand gradient.
   if (sky) return (
     <View style={[seg.track, { borderRadius: sky.radius.pill, backgroundColor: sky.c.surface2, borderWidth: 0, padding: sky.space.xs }, style]} accessibilityRole="tablist">
-      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
+      {options.map(o => { const on = o.key === value; const words = <Text style={[sky.type.label, { color: on ? sky.c.onAccent : sky.c.inkSoft, fontWeight: on ? '700' : '600', fontFamily: sky.font.body, textAlign: 'center' }]} numberOfLines={titleLines(o.label, 10)} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>; return (
         <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={{ flex: 1, minHeight: 40, borderRadius: sky.radius.pill, overflow: 'hidden' }}>
           {on ? <LinearGradient colors={sky.c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</LinearGradient>
             : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sky.space.sm }}>{words}</View>}

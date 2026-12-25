@@ -17,3 +17,8 @@ test('Hush chip words in ta/hi fit one chip at 360 dp (shrunk to 75%: about 20 l
     for (const k of used) assert.ok(!all[k] || [...all[k]].length <= 20, `${lang} ${k}: ${all[k]}`);
   }
 });
+test('a long button title of several words takes a second line before it is cut; short ones and single words stay on one line', async () => {
+  const { titleLines } = await import('../src/lib/titleLines.ts');
+  assert.equal(titleLines('Send Props'), 1); assert.equal(titleLines('Release gate'), 1); assert.equal(titleLines('Veröffentlichungsfreigabe'), 1);
+  assert.equal(titleLines('Set notifications back to the start'), 2); assert.equal(titleLines('Chosen people', 10), 2); assert.equal(titleLines(undefined), 1);
+});
