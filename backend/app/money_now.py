@@ -25,9 +25,9 @@ def _count(db: Session) -> dict:
     return {"plansRunning": running, "plansLate": late, "plansEnded": ended, "paymentsWaiting": waiting, "paymentsToCheck": check, "refundsWaiting": back}
 
 
-def of_time(db: Session, lo: int) -> dict:
-    """Failed payments, and what advertisers paid in, since `lo`."""
-    O = M.Order
-    failed = db.scalar(select(func.count()).select_from(O).where(O.status == "failed", O.at >= lo, O.test_mode.is_(False))) or 0
-    ads = db.scalar(select(func.coalesce(func.sum(O.amount), 0)).where(O.kind == "ad_topup", O.paid_at >= lo, O.status == "paid", O.test_mode.is_(False))) or 0
+def of_time(db: Session, lo: int, hi: int | None = None) -> dict:
+    """Failed payments, and what advertisers paid in, since `lo` (and before `hi`)."""
+    O = M.Order; hi = hi or M.now_ms() + 60_000
+    failed = db.scalar(select(func.count()).select_from(O).where(O.status == "failed", O.at >= lo, O.at < hi, O.test_mode.is_(False))) or 0
+    ads = db.scalar(select(func.coalesce(func.sum(O.amount), 0)).where(O.kind == "ad_topup", O.paid_at >= lo, O.paid_at < hi, O.status == "paid", O.test_mode.is_(False))) or 0
     return {"failed": failed, "adsPaise": int(ads)}

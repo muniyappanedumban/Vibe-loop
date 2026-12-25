@@ -10,6 +10,8 @@ export const PEOPLE_FILTERS: [string, string, [string, string][]][] = [
   ['group', 'Group', [['creator:*', 'Creators'], ['business:*', 'Businesses']]],
   ['newest', 'Order', [['true', 'Newest first']]],
 ];
+/** The filters that always show; the others wait behind More filters. State shows too. */
+export const PEOPLE_FIRST = ['status', 'paid'];
 export function peopleQuery(q: string, f: Record<string, string>, from: number): string {
   const p = new URLSearchParams({ more: 'true', limit: String(PEOPLE_PAGE), offset: String(from) });
   if (q.trim()) p.set('q', q.trim());

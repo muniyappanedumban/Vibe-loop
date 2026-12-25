@@ -3,7 +3,7 @@ import CountedViewsCard from './pages/CountedViewsCard';
 import { EmojiKeyboardAdmin } from './pages/EmojiKeyboardAdmin';      // the emoji keyboard's switch and packs, shown on the VibeMoji page (it had no place before)
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
-import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
+import { PEOPLE_FILTERS, PEOPLE_FIRST, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { type ComponentType, Fragment, Suspense, lazy, createContext, useContext, useEffect, useMemo, useState, useRef } from 'react';
@@ -786,11 +786,12 @@ function MostUsed() {
 
 /** The same figures for today, 7 days and 30 days. India days, today counted; test payments are left out by the server. */
 function DashPeriods({ by }: { by: NonNullable<Overview['periods']> }) {
-  const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k]; const n = (x: number) => x.toLocaleString('en-IN');
+  const [k, setK] = useState<'day' | 'week' | 'month'>('day'); const p = by[k], b = p.before; const n = (x: number) => x.toLocaleString('en-IN'), rs = (x: number) => `₹${(x / 100).toLocaleString('en-IN')}`;
+  const was = (x: number | null | undefined, show = n) => x === null || x === undefined ? undefined : `${{ day: 'Yesterday by now', week: 'The 7 days before', month: 'The 30 days before' }[k]}: ${show(x)}`;      // the same length of time just before
   return <Card title="New in this time" extra={<Tabs v={k} set={setK} opts={[['day', 'Today'], ['week', '7 days'], ['month', '30 days']]} />}>
-    <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} /><Kpi label="People who used the app" value={n(p.active)} /><Kpi label="New posts" value={n(p.posts)} /><Kpi label="New reactions" value={n(p.reactions)} />
-      <Kpi label="New reports" value={n(p.reports)} />{p.payments === null || p.paidPaise === null ? null : <Kpi label="Payments" value={n(p.payments)} sub={`₹${(p.paidPaise / 100).toLocaleString('en-IN')} paid`} />}
-      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={`₹${(p.adsPaise / 100).toLocaleString('en-IN')}`} />}</div></Card>;
+    <div className="kpis"><Kpi label="New accounts" value={n(p.accounts)} sub={was(b?.accounts)} /><Kpi label="People who used the app" value={n(p.active)} sub={b && k === 'day' ? `Yesterday, whole day: ${n(b.active)}` : was(b?.active)} /><Kpi label="New posts" value={n(p.posts)} sub={was(b?.posts)} /><Kpi label="New reactions" value={n(p.reactions)} sub={was(b?.reactions)} />
+      <Kpi label="New reports" value={n(p.reports)} sub={was(b?.reports)} />{p.payments === null || p.paidPaise === null ? null : <><Kpi label="Payments" value={n(p.payments)} sub={was(b?.payments)} /><Kpi label="Money paid" value={rs(p.paidPaise)} sub={was(b?.paidPaise, rs)} /></>}
+      {p.failed === undefined ? null : <Kpi label="Failed payments" value={n(p.failed)} sub={was(b?.failed)} />}{p.adsPaise === undefined ? null : <Kpi label="Money from ads" value={rs(p.adsPaise)} sub={was(b?.adsPaise, rs)} />}</div></Card>;
 }
 /** Owner, 26 Dec: plans, payments and refunds on the first page. Each line opens the page where it is worked on. */
 const MONEY_NOW: [keyof MoneyNow, string, string, string][] = [['paymentsToCheck', 'Payments to check', 'recon', 'myupi'], ['paymentsWaiting', 'Payments not finished today', 'txmon', 'txmon'], ['refundsWaiting', 'Refunds asked for', 'refunds', 'refunds'],
@@ -845,7 +846,6 @@ function Users() {
   const [f, setF] = useState<Record<string, string>>({}); const [from, setFrom] = useState(0); const geo = useApi<{ code: string; name: string }[]>('/geo/states');
   const r = useApi<ApiUser[]>(peopleQuery(q, f, from)); const filter = (k: string, v: string) => { setF(o => ({ ...o, [k]: v })); setFrom(0); };
   const { run, busy } = useAct();
-  const patch = (u: ApiUser, body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body }), msg, r.reload);
   const me = getUser(); const toast = useContext(ToastCtx);
   const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
   const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
@@ -853,10 +853,12 @@ function Users() {
   const bulk = async (suspended: boolean) => { if (!await sure(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
     run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
       const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
-  const openId = hp('open');
-  return <>{openId && <MemberDrawer id={openId} close={() => setHp('open', null)} />}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
-    <div className="row mb" style={{ flexWrap: 'wrap' }}>{PEOPLE_FILTERS.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+  const openId = hp('open'); const [all, setAll] = useState(false);
+  const hidden = all ? [] : PEOPLE_FILTERS.filter(([k]) => !PEOPLE_FIRST.includes(k) && !f[k]), shown = PEOPLE_FILTERS.filter(x => !hidden.includes(x));
+  return <>{openId && <MemberDrawer id={openId} row={r.data?.find(x => x.id === openId)} changed={r.reload} close={() => setHp('open', null)} />}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
+    <div className="row mb" style={{ flexWrap: 'wrap' }}>{shown.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
       <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+      {hidden.length ? <button className="linkbtn" onClick={() => setAll(true)}>More filters</button> : null}
       {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}</div>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
     <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
@@ -864,21 +866,16 @@ function Users() {
       <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
       <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Last sign-in</th><th>Joined</th><th /></tr></thead><tbody>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th /><th>Person</th><th>Status</th><th>Place</th><th>Last seen</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select style={{ maxWidth: 110 }} value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
-        <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
-        <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}{u.verified ? <> <Pill tone="violet">verified</Pill></> : null}</td>
-        <td className="small">{cap(u.kind ?? 'personal')}</td><td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
-        <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}{u.phoneChecked ? <><br /><small className="muted">number checked</small></> : null}</td><td className="small">{u.plan ?? 'Free'}</td>
+        <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}{u.verified ? <> <Pill tone="violet">verified</Pill></> : null}{u.role === 'fan' ? null : <> <Pill tone="gray">{cap(u.role.replace('_', ' '))}</Pill></>}{u.plan ? <> <Pill tone="gray">{u.plan}</Pill></> : null}{u.failed30 ? <><br /><small role="note"><b>{u.failed30} failed</b> sign-ins in 30 days</small></> : null}</td>
+        <td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
-        <td className="muted small">{u.lastSignInAt ? ago(u.lastSignInAt) : 'not known'}{u.failed30 ? <><br /><small role="note"><b>{u.failed30} failed</b> in 30 days</small></> : null}</td>
-        <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
-        <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
+        <td className="r"><button className="btn sm ghost" aria-label={`Open ${u.handle}`} onClick={() => setHp('open', u.id)}>Open</button></td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={13} className="empty">No accounts match.</td></tr>}
+      {!r.data.length && <tr><td colSpan={6} className="empty">No accounts match.</td></tr>}
     </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
   </Card><FamilyRules /></>;
 }
@@ -2650,15 +2647,27 @@ function Member360({ id }: { id: string }) {
   const r = useApi<Record<'money' | 'shop' | 'delivery' | 'safety', Part360>>('/admin/users/' + encodeURIComponent(id) + '/360');
   if (!r.data) return null;
   const name = { money: 'Money', shop: 'Shop', delivery: 'Delivery', safety: 'Safety' } as const;
-  const show = (v: unknown) => Array.isArray(v) ? (v.length ? v.map(x => Object.values(x as object).join(' ')).join(', ') : 'none') : String(v);
+  const words: Record<string, string> = { payments: 'Payments made', paid: 'Money paid', payouts: 'Payouts', paidOut: 'Money paid out', orders: 'Orders', stores: 'Works at stores', jobs: 'Delivery jobs', delivered: 'Delivered', reportsMade: 'Reports they made', reportsAbout: 'Reports about them' };
+  const show = (f: string, v: unknown) => f === 'paid' || f === 'paidOut' ? paise(Number(v)) : Array.isArray(v) ? (v.length ? v.map(x => Object.values(x as object).join(' ')).join(', ') : 'None') : typeof v === 'number' ? n0(v) : String(v);      // the server counts money in paise
   return <>{(Object.keys(name) as (keyof typeof name)[]).map(k => <div key={k}><h6 className="dsec">{name[k]}</h6>
-    {r.data![k].hidden ? <p className="note">Your role does not show this part.</p> : <div className="kv">{Object.entries(r.data![k]).flatMap(([f, v]) => [<span key={f + ":k"}>{f}</span>, <b key={f + ":v"}>{show(v)}</b>])}</div>}</div>)}</>;
+    {r.data![k].hidden ? <p className="note">Your role does not show this part.</p> : <div className="kv">{Object.entries(r.data![k]).flatMap(([f, v]) => [<span key={f + ":k"}>{words[f] ?? f}</span>, <b key={f + ":v"}>{show(f, v)}</b>])}</div>}</div>)}</>;
 }
 /** Link to the one page of a person from any admin place: it opens over the current page. */
 export const Who = ({ id, children }: { id?: string | null; children: import('react').ReactNode }) => id ? <a className="who-link" href={personHref(id)}>{children}</a> : <>{children}</>;
 export const personHref = (id: string) => { const [p, qs = ''] = location.hash.split('?'); const u = new URLSearchParams(qs); u.set('person', id); return `${p || '#/dashboard'}?${u}`; };
 
-function MemberDrawer({ id, close }: { id: string; close: () => void }) {
+/** Role, plan, sign-in and Suspend, in the person's own page. The list shows only what tells people apart (owner's list, 26 Dec). */
+function MemberAccount({ m, row, changed }: { m: Member; row?: ApiUser; changed: () => void }) {
+  const { run, busy } = useAct(); const me = getUser(); const u = { ...row, ...m }; const phones = (row?.phones ?? []).map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ');
+  const patch = (body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${m.id}`, { method: 'PATCH', body }), msg, changed);
+  const suspend = async () => { if (await sure(m.suspended ? `Restore ${m.name}? They can sign in and use the app again.` : `Suspend ${m.name}? They can't use the app until you restore the account.`)) void patch({ suspended: !m.suspended }, `${m.handle} ${m.suspended ? 'restored' : 'suspended'}`); };
+  return <><h6 className="dsec">Account</h6>
+    <div className="kv"><span>Role</span><span><select aria-label="Role" value={m.role} disabled={busy || m.id === me?.id} onChange={e => void patch({ role: e.target.value }, `${m.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></span>
+      <span>Two-step sign-in</span><span>{u.twoFactor ? 'On' : 'Off'}</span>
+      {row ? <><span>Kind</span><span>{cap(row.kind ?? 'personal')}</span><span>Plan</span><span>{row.plan ?? 'Free'}</span><span>Phone</span><span>{phones || 'Not known'}{row.phoneChecked ? ', number checked' : ''}</span><span>Last sign-in</span><span>{row.lastSignInAt ? ago(row.lastSignInAt) : 'Not known'}</span></> : null}</div>
+    {m.id === me?.id ? <p className="note">This is your own account.</p> : <div className="row mt"><button disabled={busy} className={'btn sm ' + (m.suspended ? 'ghost' : 'danger')} onClick={() => void suspend()}>{m.suspended ? 'Restore' : 'Suspend'}</button></div>}</>;
+}
+function MemberDrawer({ id, close, row, changed }: { id: string; close: () => void; row?: ApiUser; changed?: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
   const m = r.data;
@@ -2668,6 +2677,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
       <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
         <div className="row mt">{m.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}<Pill tone="gray">{m.role}</Pill>{m.verified && <Pill tone="violet">verified</Pill>}</div></div></div>
       <div className="mstats">{Object.entries(m.counts).map(([k, v]) => <div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
+      <MemberAccount m={m} row={row} changed={() => { r.reload(); changed?.(); }} />
       <Member360 id={id} />
       <h6 className="dsec">Presence</h6>
       <div className="kv"><span>Last seen</span><b>{m.lastSeenAt ? <>{ago(m.lastSeenAt)} <small className="muted">{when(m.lastSeenAt)}</small></> : 'never'}</b>

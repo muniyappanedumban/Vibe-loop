@@ -12,7 +12,7 @@ const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1)
 
 export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean;
   verified?: boolean; lastSignInAt?: number | null; failed30?: number; state?: string | null; district?: string | null; kind?: string; phones?: string[]; phoneChecked?: boolean; emailChecked?: boolean; plan?: string | null; closing?: boolean }
-export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number }
+export interface OverviewSpan { accounts: number; active: number; posts: number; reactions: number; reports: number; payments: number | null; paidPaise: number | null; failed?: number; adsPaise?: number; before?: Omit<OverviewSpan, 'before'> }
 /** What is waiting right now (backend money_now.py); null for staff who may not see finance. */
 export interface MoneyNow { plansRunning: number; plansLate: number; plansEnded: number; paymentsWaiting: number; paymentsToCheck: number; refundsWaiting: number }
 export interface Overview { money?: MoneyNow | null; periods?: Record<'day' | 'week' | 'month', OverviewSpan>; users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number | null; pendingPrivacy: number; gross: number | null; fees: number | null }
