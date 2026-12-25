@@ -182,7 +182,8 @@ def _do(db: Session, key: str) -> None:
     from .routes_media import mark_public
     for f in (pic, vid):
         if f and f.startswith("/media/"): mark_public(db, f, u)      # it is on a public post already
-    link = f"{PUBLIC_API_URL}/p/{p.id}"; full = lambda x: x if not x or x.startswith("http") else PUBLIC_API_URL + x.split("?")[0]  # noqa: E731
+    from .public_site import site_base
+    link = f"{site_base()}/p/{p.id}"; full = lambda x: x if not x or x.startswith("http") else PUBLIC_API_URL + x.split("?")[0]  # noqa: E731
     uid = u.id; db.commit()
     from . import render as R
     try:

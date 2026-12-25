@@ -22,9 +22,8 @@ NOTE = "Profile card. Not an identity document or official verification."
 
 def card_link(db: Session, u: M.User) -> str | None:
     """The public profile's address, only when others can open it."""
-    from .config_resolver import resolve
-    from .public_site import _visible_user
-    site = ((resolve(db, u).get("links") or {}).get("site") or "").rstrip("/"); return f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None
+    from .public_site import _visible_user, site_base
+    site = site_base(); return f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None
 
 def card(db: Session, u: M.User, variant: str) -> dict:
     from .realtime import feature

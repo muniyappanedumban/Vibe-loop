@@ -6,6 +6,7 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { play } from '../lib/playingNow';
 import { flash } from '../lib/flash';
+import { siteBase } from '../lib/links';
 import { openRoute } from '../lib/guard';
 import { mediaUri } from '../lib/mediaUri';
 import { clock } from '../lib/playerState';
@@ -32,7 +33,7 @@ type Pick = (x: { key: string; uri: string; title: string; kind: 'video'; post: 
 export function VideoExtras({ m, post, at, pick }: { m: VMore | null; post: string; at: number; pick: Pick }) {
   if (!m) return null;
   const go = (c: Card) => pick({ key: `post:${c.id}`, uri: mediaUri(c.mediaUrl)!, title: c.text || '', kind: 'video', post: c.id });
-  const clip = async () => { const a = Math.max(0, Math.floor(at)); try { const r = await call<{ link: string }>('POST', `/posts/${encodeURIComponent(post)}/clip`, { from: a, to: a + 30 }); await Share.share({ message: `${$t(K + 'clip_msg', 'Watch this moment on LoopVib')} (${clock(a)}): https://loopvib.com${r.link}` }); } catch { flash($t(K + 'clip_bad', 'This moment can\'t be shared right now.'), 'err'); } };
+  const clip = async () => { const a = Math.max(0, Math.floor(at)); try { const r = await call<{ link: string }>('POST', `/posts/${encodeURIComponent(post)}/clip`, { from: a, to: a + 30 }); await Share.share({ message: `${$t(K + 'clip_msg', 'Watch this moment on LoopVib')} (${clock(a)}): ${siteBase()}${r.link}` }); } catch { flash($t(K + 'clip_bad', 'This moment can\'t be shared right now.'), 'err'); } };
   const shelf = () => call('POST', `/me/videos/shelf/${encodeURIComponent(post)}`).then(() => flash($t(K + 'shelved', 'Kept on your shelf for later.'), 'ok')).catch((e: any) => flash(e?.message || $t(K + 'shelf_bad', 'Could not keep it.'), 'err'));
   const row = (c: Card) => <Pressable key={c.id} accessibilityRole="button" onPress={() => go(c)} style={{ minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={T.body}>{c.text || $t(K + 'video', 'Video')}</Text></Pressable>;
   return <>
