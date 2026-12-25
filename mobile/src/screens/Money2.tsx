@@ -10,7 +10,7 @@ import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
-import { twoLines } from '../lib/tall';
+import { tall, twoLines } from '../lib/tall';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
 import { Shine, Steps, Mo } from '../lib/motionKit';
@@ -307,7 +307,7 @@ function Eligibility() {
     <Card style={{ marginTop: 12 }}>
       <Text style={T.h3} accessibilityRole="header">{e.eligible ? $t('app.Money2.you_can_earn_on_glow', 'You can earn on Glow') : $t('app.Money2.not_eligible_to_earn_yet', 'Not eligible to earn yet')}</Text>
       {e.rules.map(r => <View key={r.id} style={{ flexDirection: 'row', gap: 8, paddingVertical: vsp(4) }} accessible accessibilityLabel={`${r.ok ? 'Done' : 'Missing'}: ${r.need}. Now: ${r.have}.${r.ok ? '' : ' ' + r.fix}`}>
-        <Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} />
+        <View style={{ height: tall(19), justifyContent: 'center' }}><Icon name={r.ok ? 'check' : 'close'} size={16} color={r.ok ? C.ink : C.danger} /></View>
         <View style={{ flex: 1 }}><Text style={T.body}>{r.need} · <Text style={T.small}>{r.have}</Text></Text>{r.ok ? null : <Text style={T.small}>{r.fix}</Text>}</View>
       </View>)}
       <Text style={[T.small, { marginTop: 6 }]}>{e.note}</Text>
