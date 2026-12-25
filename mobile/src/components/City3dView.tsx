@@ -12,6 +12,7 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { isLowEnd } from '../lib/deviceClass';
 import { lowBatteryNow } from '../lib/lowBattery';
+import { useReduceMotion } from '../lib/motion';
 import type { At } from '../lib/cityMap';
 import type { TravelItem } from '../lib/travel';
 import { BROWSER, CAM0, Cam, City, City3dData, Light, LIGHTS, LookPrefs, PHONE, build, built, degrees, dragCam, metres, nearer, nearestRun, onScreen } from '../lib/city3d';
@@ -72,7 +73,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
   useEffect(() => { last.current = 0; setCam(c => ({ ...c })); }, [places]);
   const nearest = (k: 'metro' | 'road') => { const e = town.city ? nearestRun(town.city.runs, k, cam.x, cam.y) : null; if (!e) { setNote(k === 'metro' ? $t('app.components.City3dView.no_metro', 'No metro line above the ground near here in the open map.') : $t('app.components.City3dView.no_road', 'No main road near here in the open map.')); return; } setNote(''); setCam(c => ({ ...c, x: e[0], y: e[1], far: Math.min(c.far, 420) })); onMove(degrees(town.at, [e[0], e[1]])); };
   const round = (on: boolean) => ({ minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: vsp(8), alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: on ? C.violet : C.surface, borderWidth: 1, borderColor: C.line });
-  const put = (p: Partial<LookPrefs>) => { const n = { ...look, ...p }; setLook(n); saveLook(n); }; const cars = moving && look.moving;
+  const put = (p: Partial<LookPrefs>) => { const n = { ...look, ...p }; setLook(n); saveLook(n); }; const calm = useReduceMotion(), cars = moving && look.moving && !calm;      // Less motion: the cars and trains stand still
   return <View>
     {!town.city || dead ? <Waiting part={town.part} height={height} err={dead ? $t('app.components.City3dView.cant', 'This phone can’t draw the 3D map. The flat map works here.') : town.err} onFlat={onFlat} />
       : <CityPicture city={town.city} still={still} play={false} moving={cars} height={height} onView={onView} onFail={() => setDead(true)} handlers={hands.panHandlers}>
@@ -97,7 +98,7 @@ export function City3dView({ side, at, look, setLook, name, moving, height, plac
     {onVideo && town.city && !dead ? <Btn small kind="ink" icon="play" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t('app.components.City3dView.video', 'Make a map video')} onPress={() => onVideo(degrees(town.at, [cam.x, cam.y]))} /> : null}
     {mine ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t('app.components.City3dView.how', 'How the 3D map looks')}</Text>
       <ToggleRow label={$t('app.components.City3dView.p_build', '3D buildings')} value={look.buildings} onChange={v => put({ buildings: v })} />
-      {moving ? <ToggleRow label={$t('app.components.City3dView.p_move', 'Moving cars and trains (for looks, not live)')} value={look.moving} onChange={v => put({ moving: v })} /> : null}
+      {moving && !calm ? <ToggleRow label={$t('app.components.City3dView.p_move', 'Moving cars and trains (for looks, not live)')} value={look.moving} onChange={v => put({ moving: v })} /> : null}
       <ToggleRow label={$t('app.components.City3dView.p_tree', 'Trees')} value={look.trees} onChange={v => put({ trees: v })} />
       <ToggleRow label={$t('app.components.City3dView.p_low', 'Use the flat map on low battery')} value={look.flatLow} onChange={v => put({ flatLow: v })} />
       <Text style={[T.small, { marginTop: 6 }]}>{$t('app.components.City3dView.private', 'These choices stay on this phone. Your own place is never put on the 3D map.')}</Text>

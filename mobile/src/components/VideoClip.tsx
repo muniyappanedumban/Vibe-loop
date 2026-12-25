@@ -35,7 +35,7 @@ import { untouched } from '../lib/travel';
 import { Look360 } from './Look360';
 import { FlickParts } from './FlickParts';
 import { Mo } from '../lib/motionKit';
-import { useMotion } from '../lib/motion';
+import { reduceMotion, useMotion } from '../lib/motion';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number; alt?: string };
@@ -107,7 +107,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
     onStartShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2, onMoveShouldSetPanResponder: e => fitOn && e.nativeEvent.touches.length === 2,
     onPanResponderGrant: e => { const t = e.nativeEvent.touches; d0.current = t.length === 2 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 0; },
     onPanResponderMove: e => { const t = e.nativeEvent.touches; if (t.length === 2) zoom.setValue(pinchScale(d0.current, Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY))); },
-    onPanResponderRelease: () => Animated.spring(zoom, { toValue: 1, useNativeDriver: true }).start(), onPanResponderTerminate: () => zoom.setValue(1),
+    onPanResponderRelease: () => { if (reduceMotion()) zoom.setValue(1); else Animated.spring(zoom, { toValue: 1, useNativeDriver: true }).start(); }, onPanResponderTerminate: () => zoom.setValue(1),      // Less motion: back to size at once
   }), [fitOn, zoom]);
   const shownFit = bleed ? 'cover' : fitOn ? flickFit(true, dims, choice) : fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.

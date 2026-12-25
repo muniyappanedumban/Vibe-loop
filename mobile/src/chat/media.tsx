@@ -7,7 +7,7 @@ import { useStyles } from '../theme/useStyles';
 import { picture } from '../lib/picture';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
-import { MoModal, useMotion } from '../lib/motion';
+import { MoModal, reduceMotion, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
 import React, { useState } from 'react';
@@ -136,14 +136,15 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
 function SwipeDown({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   const on = useConfig(c => (c.cfg.features as any).viewerSwipeDown === true); const moves = useMotion('hush.r72_hush_media_private_media_viewer_swipe_down');
   const { height } = useWindowDimensions(); const dy = React.useRef(new Animated.Value(0)).current;
+  const back = () => { if (reduceMotion()) dy.setValue(0); else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(); };      // Less motion: back in place at once
   const pan = React.useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (e, g) => on && e.nativeEvent.touches.length <= 1 && g.dy > 12 && Math.abs(g.dy) > 2 * Math.abs(g.dx),
     onPanResponderMove: (_, g) => dy.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
       if (g.dy > height / 4) { if (moves) Animated.timing(dy, { toValue: height, duration: DUR.micro, useNativeDriver: true }).start(() => { dy.setValue(0); onClose(); }); else { dy.setValue(0); onClose(); } }
-      else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start();
+      else back();
     },
-    onPanResponderTerminate: () => Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(),
+    onPanResponderTerminate: back,
   }), [on, moves, height, onClose, dy]);
   const scale = dy.interpolate({ inputRange: [0, height], outputRange: [1, 0.6], extrapolate: 'clamp' });
   return <Animated.View {...(on ? pan.panHandlers : {})} style={{ flex: 1, backgroundColor: '#000', transform: on ? [{ translateY: dy }, { scale }] : [] }}>{children}</Animated.View>;
