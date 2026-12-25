@@ -25,6 +25,7 @@ import { isDark } from '../../theme/appearance';
 import { R, S } from '../../theme/tokens';
 import { CC } from '../theme';
 import { VideoClip } from '../../components/VideoClip';
+import { StoryLine } from '../../components/StoryLine';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { CHAT_REACTIONS } from '../bubblemoji';
@@ -78,19 +79,17 @@ function StatusViewInner({ navigation, route }: any) {
   const kind = !v ? 'none' : !v.media ? 'words' : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? 'audio' : v.media.kind;
   const same = v ? together(st.statuses, v) : []; const at = v ? same.findIndex(x => x.id === v.id) : 0;
 
-  const [pct, setPct] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad0] = useState(false); const [why, setWhy] = useState<Fault>('net'); const [tries, setTries] = useState(0);
+  const [ran, setRan] = useState(false); const [fromStart, setFromStart] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad0] = useState(false); const [why, setWhy] = useState<Fault>('net'); const [tries, setTries] = useState(0);
   const hp = useHushPrefs(x => x.prefs); const heartOn = useConfig((x: any) => gestureOn(x.cfg.features.chatDoubleTap, true)) && hp.doubleTap !== false;
   const tapAt = useRef(0); const tapWait = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapWait.current) clearTimeout(tapWait.current); }, []);
   const [sheet, setSheet] = useState<'views' | 'delete' | 'more' | null>(null); const [r, setR] = useState(''); const [reacted, setReacted] = useState<number | null>(null); const [h, setH] = useState(0);
   const [views, setViews] = useState<{ count: number; hidden?: boolean; reactions: number; items: any[] } | null>(null); const [awake, setAwake] = useState(true); const pic = useMediaViewer(); const w = useRef(1);
   useEffect(() => { const s = AppState.addEventListener('change', x => setAwake(x === 'active')); return () => s.remove(); }, []);
-  useEffect(() => { setPct(0); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
+  useEffect(() => { setRan(false); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
   const finder = useSwitch('storyFinder'); const known = v?.id; const loadViews = () => call<any>('GET', `/status/${known}/viewers`).then(setViews).catch(() => {});
   useEffect(() => { if (!known || !online()) return; if (mine) loadViews(); else call('POST', `/status/${known}/view`).catch(() => {}); }, [known, mine]);
   const plays = !!v && gone !== 'ended' && focused && awake && !held && !sheet && !r && !bad && !pic.isOpen && (kind === 'words' || (kind === 'image' && ready));
-  useEffect(() => { if (!plays) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [plays, id]);
-  const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else setPct(d === 1 ? 1 : 0); };
-  useEffect(() => { if (pct >= 1 && (!mine || (v && step(st.statuses, v, 1)))) go(1); }, [pct >= 1]);      // my own last one stays open: its buttons are what I came for
+  const go = (d: 1 | -1) => { const n = v && step(st.statuses, v, d); if (n) navigation.setParams({ id: n.id }); else if (d === 1 && !mine) navigation.goBack(); else { setRan(d === 1); if (d !== 1) setFromStart(x => x + 1); } };      // my own last one stays open: its buttons are what I came for
   const setBad = (b: boolean) => { setBad0(b); setWhy('net'); if (b && v?.media?.url) whyNot(absUrl(v.media.url)).then(setWhy); };   // 404/403 are not a network problem
   const again = () => { setBad(false); setReady(false); setTries(x => x + 1); fresh(); };
 
@@ -135,7 +134,7 @@ function StatusViewInner({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: CC.bg }}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, paddingTop: ins.top + 8, paddingBottom: ins.bottom + 16, paddingHorizontal: vsp(16), gap: S.md, width: '100%', maxWidth: 720, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', gap: 4 }} accessible accessibilityLabel={`${at + 1} / ${same.length}`}>{same.map((x, i) => <View key={x.id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: CC.line, overflow: 'hidden' }}>
-          <View style={{ height: 3, backgroundColor: CC.ink, width: `${(i < at ? 1 : i > at ? 0 : kind === 'video' || kind === 'audio' ? 1 : pct) * 100}%` }} /></View>)}</View>
+          {i > at ? null : i < at ? <View style={{ height: 3, backgroundColor: CC.ink }} /> : <StoryLine id={`${id}:${fromStart}`} runs={plays} part={() => 0.1 / 6} onEnd={() => go(1)} full={ran || kind === 'video' || kind === 'audio'} style={{ height: 3, backgroundColor: CC.ink }} />}</View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <CIconBtn size={44} name="back" label={$t("app.chat.screens.Mood.back", "Back")} onPress={back} /><CAvatar name={by.name} h={by.hue ?? 190} uri={by.avatar} size={44} />
           <View style={{ flex: 1 }}><Text style={[ct.h3, { color: CC.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} accessibilityRole="header">{by.name}</Text><Text style={[ct.small, { color: CC.inkSoft }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{sub}</Text></View>
