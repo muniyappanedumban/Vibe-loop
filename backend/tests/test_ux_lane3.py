@@ -1,6 +1,6 @@
 """vibeloop8 UX lane 3 (owner 26 Dec, all OFF): refund steps, asking to cancel, and the other small parts of the shop, Lift and plans."""
 import secrets
-from app import models as M, shop_pay as SP
+from app import models as M, models_shop as SM, shop_pay as SP
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.kvutil import kv_put
@@ -66,7 +66,9 @@ def test_quick_stock_setup_list_and_reach(shop, monkeypatch):      # noqa: F811
     assert ok(x.c.get("/shop/addresses/reach", headers=x.buyer))["items"] == []      # nothing in the cart
     ok(x.c.post("/shop/addresses", headers=x.buyer, json={"label": "Far", "name": "Asha", "phone": "9876543210", "text": "1 Hill Road", "pin": "562101", "lat": 13.43, "lng": 77.73}))
     ok(put(x, x.rice, 1)); rs = ok(x.c.get("/shop/addresses/reach", headers=x.buyer))["items"]
-    assert sorted(r["stores"][0]["reach"] for r in rs) == ["far", "yes"] and {r["stores"][0]["id"] for r in rs} == {x.sid}
+    assert [r["stores"][0]["reach"] for r in rs] == ["yes", "yes"] and {r["stores"][0]["id"] for r in rs} == {x.sid}      # "on another day" goes that far too
+    with SessionLocal() as db: db.get(SM.ShopStore, x.sid).services = ["quick", "collect"]; db.commit()
+    assert sorted(r["stores"][0]["reach"] for r in ok(x.c.get("/shop/addresses/reach", headers=x.buyer))["items"]) == ["far", "yes"]      # Quick only: too far for it
 
 
 def test_why_it_could_not_be_delivered(client, people, monkeypatch):      # noqa: F811
