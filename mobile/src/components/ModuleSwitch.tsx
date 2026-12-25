@@ -63,7 +63,7 @@ export const hopBackTarget = (m: 'social' | 'chat') => lastSpot[m];
 export function usePulse() {
   const socialUnread = useStore(s => glowUnread(s.notices as any));
   const vault = useVaultForCounts(); const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const glowChats = useInboxUnread('glow');   // a Glow chat counts on Glow, never on Hush
-  const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse, only: c => inInbox(c, 'hush', glowOn) })); const focus = useChat(s => s.profile?.focus_social_muted);
+  const chatPulse = useChat(s => hushBadge({ convs: s.convs, loaded: s.ready, vault, pulse: s.pulse, only: c => inInbox(c, 'hush', glowOn), glowApart: glowOn })); const focus = useChat(s => s.profile?.focus_social_muted);
   return { social: focus ? 0 : socialUnread + glowChats, chat: chatPulse };
 }
 

@@ -25,13 +25,13 @@ def state(conv, **kw):
     with SessionLocal() as db: c = db.get(M.Conv, conv); set_state(c, ME, **kw); db.commit()
 
 
-def test_nothing_new(client, me): assert pulse(client, me) == {"social": 0, "chat": 0, "detail": {"messages": 0, "requests": 0, "notices": 0}}
+def test_nothing_new(client, me): assert pulse(client, me) == {"social": 0, "chat": 0, "detail": {"messages": 0, "glow": 0, "requests": 0, "notices": 0}}
 
 
 def test_a_one_to_one_message_is_counted_once(client, me):
     say(client); say(client)
     with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id=ME, kind="message", read=False).count() >= 1      # the notice is there
-    p = pulse(client, me); assert p["chat"] == 2 and p["detail"] == {"messages": 2, "requests": 0, "notices": 0}
+    p = pulse(client, me); assert p["chat"] == 2 and p["detail"] == {"messages": 2, "glow": 0, "requests": 0, "notices": 0}
 
 
 def test_a_group_message_and_a_mention_are_counted_once(client, me):
@@ -48,7 +48,17 @@ def test_not_counted(client, me, flag):
 def test_other_chat_notices_and_requests_still_count(client, me):
     with SessionLocal() as db:
         db.add(M.Notice(user_id=ME, kind="town", title="x", module="chat")); db.add(M.FriendRequest(from_id="u9" if db.get(M.User, "u9") else "u2", to_id=ME)); db.commit()
-    assert pulse(client, me)["detail"] == {"messages": 0, "requests": 1, "notices": 1}
+    assert pulse(client, me)["detail"] == {"messages": 0, "glow": 0, "requests": 1, "notices": 1}
+
+
+def test_glow_messages_are_named_apart(client, me):
+    """Glow has its own inbox: the app takes these off the Hush number until the chats are loaded."""
+    with SessionLocal() as db: db.get(M.Conv, DM).module = "glow"; db.commit()
+    try:
+        say(client); say(client, GROUP); say(client, GROUP); d = pulse(client, me)["detail"]
+        assert d["messages"] == 3 and d["glow"] == 1
+    finally:
+        with SessionLocal() as db: db.get(M.Conv, DM).module = "hush"; db.commit()
 
 
 def test_reading_clears_it(client, me):
