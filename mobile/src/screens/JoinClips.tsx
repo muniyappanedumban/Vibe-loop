@@ -45,7 +45,7 @@ export function JoinClips({ navigation, route }: any) {
   };
   // ONE LIST 579 (admin switch cutroomLooks)
   const looksOn = useFeature('cutroomLooks'); const [between, setBetween] = useState<'none' | 'fade' | 'black' | 'slide' | 'wipe'>('none'); const [shape, setShape] = useState<'9:16' | '1:1' | '16:9'>('9:16');
-  const loadSounds = () => call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err'));
+  const [soundsIn, setSoundsIn] = useState(false); const loadSounds = () => { setSoundsIn(true); call<any>('GET', '/sounds').then(r => setSounds(r.items)).catch(e => show(e.message, 'err')).finally(() => setSoundsIn(false)); };
   const { useVoiceRecorder } = require('../chat/VoiceNote'); const rec = useVoiceRecorder((f: { uri: string }) => setVo({ uri: f.uri }), (m: string) => show(m, 'err'));
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
@@ -134,7 +134,7 @@ export function JoinClips({ navigation, route }: any) {
         {mixOn ? <Card style={{ marginBottom: S.md }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.music_optional", "Music (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{music ? `${music.title} — it softens while you speak.` : 'Only sounds cleared for use are listed.'}</Text>
-          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={$t("app.screens.JoinClips.choose_music", "Choose music")} onPress={loadSounds} /> :
+          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => { setMusic(null); setHear(null); }} /> : !sounds ? <Btn small kind="ghost" icon="music" title={soundsIn ? $t('app.components.UI.loading', 'Loading') : $t("app.screens.JoinClips.choose_music", "Choose music")} disabled={soundsIn} onPress={loadSounds} /> :
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} active={hear === x.id} onPress={() => setHear(x.id)} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
           {song ? <View style={{ marginTop: 10 }}><AudioPlayer key={song.id} url={song.url} title={song.title} sub={song.artist} durationSec={song.durationSec} /></View> : null}
           {song && !music ? <Btn small title={$t("app.screens.JoinClips.use_this_music", "Use this music")} onPress={() => setMusic({ id: song.id, title: song.title })} /> : null}

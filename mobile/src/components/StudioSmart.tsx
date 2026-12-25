@@ -4,7 +4,7 @@ import { vsp } from '../theme/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Choices, Field, Tag, ToggleRow } from './UI';
+import { Btn, Card, Chip, Choices, Field, LoadState, Tag, ToggleRow } from './UI';
 import { mediaUri } from './AudioPlayer';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
@@ -72,10 +72,11 @@ export function StudioSmart({ part, id, p, t, seen, speech, save, edit, onTime, 
 
 /** The lively parts of the longest video as films of their own; the long film stays as it is. */
 function Shorts({ p, show }: { p: E.Project; show: (m: string, k?: any) => void }) {
-  const long = p.clips.filter(c => c.kind === 'video').sort((a, b) => b.dur - a.dur)[0]; const [r, setR] = useState<{ ready: boolean; items: { from: number; to: number; says: string }[] } | null>(null); const [on, setOn] = useState<number[]>([]); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (long) call<any>('GET', `/studio/shorts?url=${encodeURIComponent(long.url)}`).then(x => { setR(x); setOn(x.items.map((_: any, i: number) => i)); }, e => show(tell(e), 'err')); }, [long?.url]);
+  const long = p.clips.filter(c => c.kind === 'video').sort((a, b) => b.dur - a.dur)[0]; const [r, setR] = useState<{ ready: boolean; items: { from: number; to: number; says: string }[] } | null>(null); const [on, setOn] = useState<number[]>([]); const [busy, setBusy] = useState(false); const [bad, setBad] = useState<string | null>(null); const [n, setN] = useState(0);
+  useEffect(() => { if (!long) return; let live = true; setR(null); setBad(null); call<any>('GET', `/studio/shorts?url=${encodeURIComponent(long.url)}`).then(x => { if (live) { setR(x); setOn(x.items.map((_: any, i: number) => i)); } }, e => live && setBad(tell(e))); return () => { live = false; }; }, [long?.url, n]);
   const make = async () => { setBusy(true); try { for (const i of on) { const x = r!.items[i], q = E.addFiles({ ...E.blank(`${p.title || long.name} ${i + 1}`.slice(0, 120)), captions: p.captions, fit: p.fit }, [{ url: long.url, name: long.name, kind: 'video', dur: long.dur }]); const body = E.setClip(q, q.clips[0].id, { start: x.from, end: x.to, look: long.look });
     await call('PUT', `/me/drafts/${uid('sp')}`, { kind: 'studio', body, device: DEVICE }); } show(w('shorts_done', '{n} short films are in My films').replace('{n}', String(on.length))); setOn([]); } catch (e) { show(tell(e), 'err'); } finally { setBusy(false); } };
+  if (bad) return <LoadState err={bad} onRetry={() => setN(x => x + 1)} />;
   return <View style={{ marginTop: 10 }}><Text style={T.small}>{!r ? w('looking', 'Looking…') : !r.ready ? w('short_wait', 'This video is still being looked through. Come back in a minute.') : r.items.length ? w('short_sub', 'The loudest and liveliest parts of 15 to 30 seconds. You choose, and can change each one.') : w('short_none', 'No part stands out, or the video is shorter than 30 seconds.')}</Text>
     {r?.items.map((x, i) => <ToggleRow key={i} value={on.includes(i)} label={`${E.clock(x.from)} – ${E.clock(x.to)}${x.says ? ` · ${x.says}` : ''}`} onChange={v => setOn(o => (v ? [...o, i] : o.filter(k => k !== i)))} />)}
     {r?.items.length ? <Btn title={w('short_make', 'Make {n} short films').replace('{n}', String(on.length))} icon="scissors" disabled={busy || !on.length} style={{ marginTop: 10 }} onPress={make} /> : null}</View>;
@@ -83,8 +84,8 @@ function Shorts({ p, show }: { p: E.Project; show: (m: string, k?: any) => void 
 
 /** Logo, name and colours, kept once and put on a film only when asked. */
 function Brand({ p, edit, show }: { p: E.Project; edit: (f: (x: E.Project) => E.Project) => void; show: (m: string, k?: any) => void }) {
-  const [b, setB] = useState<{ name: string; logo: string | null; colours: string[] } | null>(null); const [busy, setBusy] = useState(false); const [col, setCol] = useState('');
-  useEffect(() => { call<any>('GET', '/studio/brand').then(setB, e => show(tell(e), 'err')); }, []); if (!b) return <Text style={T.small}>{w('looking', 'Looking…')}</Text>;
+  const [b, setB] = useState<{ name: string; logo: string | null; colours: string[] } | null>(null); const [busy, setBusy] = useState(false); const [col, setCol] = useState(''); const [bad, setBad] = useState<string | null>(null);
+  const load = () => { setBad(null); call<any>('GET', '/studio/brand').then(setB, e => setBad(tell(e))); }; useEffect(load, []); if (bad && !b) return <LoadState err={bad} onRetry={load} />; if (!b) return <Text style={T.small}>{w('looking', 'Looking…')}</Text>;
   const save = async (v: typeof b) => { setBusy(true); try { setB(await call<any>('PUT', '/studio/brand', { name: v.name, logo: v.logo, colours: v.colours })); show(w('saved', 'Saved')); } catch (e) { show(tell(e), 'err'); } finally { setBusy(false); } };
   const logo = async () => { try { const [x] = await pickMany('gallery', { allow: 'images', max: 1, original: true }); if (!x) return; setBusy(true); const f = await uploadMedia(x.uri, x.mime, x.name); await save({ ...b, logo: f.url }); } catch (e) { show(tell(e), 'err'); } finally { setBusy(false); } };
   const put = () => edit(q => { const all = E.total(q.clips); let z = b.colours[0] ? { ...q, captions: { ...q.captions, mark: b.colours[0] } } : q; if (b.logo) z = E.addItem(z, 'overlay', { at: 0, until: all, layer: { kind: 'image', src: b.logo, x: 0.14, y: 0.08, scale: 0.6 } }); if (b.name) z = E.addItem(z, 'overlay', { at: Math.max(0, all - 2), until: all, layer: { kind: 'text', value: b.name.slice(0, 40), x: 0.5, y: 0.45, scale: 1, color: '#FFFFFF', outline: true } }); return z; });

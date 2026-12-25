@@ -1,3 +1,4 @@
+import { mediaWords } from '../callWords';
 import { vfs, vsp, LOOK } from '../../theme/tokens';
 import { CallAgenda, CallBoard } from '../NextParts';
 import { PlayOnce } from '../PaperAndMore';
@@ -196,13 +197,13 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
     try { if (rt !== 'live') { connectRealtime(); throw new Error('Connecting to LoopVib. Try again in a moment.'); }
       const p = await setup(); const offer = await p.createOffer({}); await p.setLocalDescription(offer);
       rtSend({ type: 'call.invite', callId: callId.current, to: who.id, media, sdp: { type: offer.type, sdp: offer.sdp } }); setState('calling');
-    } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Parity.could_not_start_the_call', 'Could not start the call')); cleanup(); }
+    } catch (e: any) { setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_start_the_call', 'Could not start the call')); cleanup(); }
   };
   const answer = async () => {
     if (answering.current) return; answering.current = true;
     try { const p = await setup(); await p.setRemoteDescription(new RTC.RTCSessionDescription(incoming.sdp)); await flushIce();
       stat.current.t0 = Date.now(); const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
-    } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.Parity.could_not_answer', 'Could not answer')); end(); }
+    } catch (e: any) { setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.Parity.could_not_answer', 'Could not answer')); end(); }
   };
   useEffect(() => {
     const mine = (ev: any) => ev.callId === callId.current;

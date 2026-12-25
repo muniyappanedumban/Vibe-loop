@@ -1,4 +1,13 @@
 {
+ "app.chat.screens.GroupCall.line_back": "No connection right now. You join by yourself as soon as it is back.",
+ "app.chat.screens.GroupCall.lobby": "Waiting for the host to let you in…",
+ "app.chat.screens.GroupCall.slow": "This takes longer than usual. Check your connection, or try again.",
+ "app.chat.callWords.allow_cam": "LoopVib may not use your camera or microphone. Allow both in the phone’s settings, then try again.",
+ "app.chat.callWords.allow_mic": "LoopVib may not use your microphone. Allow it in the phone’s settings, then try again.",
+ "app.chat.callWords.no_cam": "No camera or microphone was found.",
+ "app.chat.callWords.no_mic": "No microphone was found.",
+ "app.chat.callWords.busy_cam": "Another app is using your camera or microphone. Close it, then try again.",
+ "app.chat.callWords.busy_mic": "Another app is using your microphone. Close it, then try again.",
   "app.components.VideoWait.loading": "The video is loading",
   "app.components.VideoWait.failed": "This video did not load. Check your connection.",
   "app.screens.Social.videos_failed": "Videos could not be loaded. Check your connection.",

@@ -15,6 +15,8 @@ import { CallLook, CallNew, DragBox, MiniCall, ToHost } from '../CallParts';
 import { AddToCall, CallPeople } from '../CallPeople';
 import { chat, useChat } from '../useChat';
 import { rtcConfig } from '../../lib/callIce';
+import { JOIN_SLOW, askAgain, joinHelp } from '../../lib/callWait';
+import { mediaWords } from '../callWords';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
 import { useHeadset } from '../../lib/soundNative';
@@ -129,12 +131,21 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     if (send && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current });
     cleanup(); const h = sfu.current; sfu.current = null; h?.leave().catch(() => {}); setPhase('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs);
   };
+  // "Joining…" never stands for ever: a slow or failed try offers Try again, and what waited for the line goes on by itself.
+  const [asked, setAsked] = useState(0); const [lobby, setLobby] = useState(false); const [failed, setFailed] = useState(false); const [slow, setSlow] = useState(false);
+  const going = useRef(false), waitsForLine = useRef(false), lobbyRef = useRef(false), askedRef = useRef(0); lobbyRef.current = lobby; askedRef.current = asked;
+  useEffect(() => { if (phase !== 'joining' || !asked || lobby) return; const t = setTimeout(() => setSlow(true), JOIN_SLOW); return () => clearTimeout(t); }, [phase, asked, lobby]);
+  const help = joinHelp({ phase, lobby, failed, slow });
+  const noLine = () => { waitsForLine.current = true; connectRealtime(); return new Error($t('app.chat.screens.GroupCall.line_back', 'No connection right now. You join by yourself as soon as it is back.')); };
   const go = async () => {
+    if (going.current) return; going.current = true; waitsForLine.current = false; setFailed(false); setSlow(false); setErr(null);
     try {
-      if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection. Reconnecting, try again in a moment.'); }
+      if (useRealtime.getState().status !== 'live') throw noLine();
       const since = left.current; ice.current = await call<any>('GET', '/rtc/ice'); await getMedia(since); setPhase('joining');
-      rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media });
-    } catch (e: any) { setErr(e?.message ?? $t('app.chat.screens.GroupCall.could_not_join_the_call', 'Could not join the call')); }
+      if (!rtSend(callId.current ? { type: 'call.group.join', callId: callId.current } : { type: 'call.group.start', convId: prm.convId, media })) throw noLine();
+      setAsked(n => n + 1);
+    } catch (e: any) { if (!gone.current && phaseRef.current !== 'ended') { setFailed(true); setErr(mediaWords(e, media) ?? e?.message ?? $t('app.chat.screens.GroupCall.could_not_join_the_call', 'Could not join the call')); } }
+    finally { going.current = false; }
   };
 
   useEffect(() => {
@@ -143,7 +154,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       onEvent('call.group.exists', ev => { callId.current = ev.callId; iStarted.current = false; rtSend({ type: 'call.group.join', callId: ev.callId }); }),
       onEvent('call.group.state', async ev => {
         if (callId.current && ev.callId !== callId.current) return;
-        const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in'); if (ev.feel) setFeel(ev.feel);
+        const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in'); if (first) { setErr(null); setLobby(false); } if (ev.feel) setFeel(ev.feel);
         const ids = (ev.participants as P[]).map(x => x.id); if (!first) [...peers.current].filter(([id, x]) => notHeard(ids.includes(id), x.pc.connectionState)).forEach(([id]) => drop(id));
         if (sfu.current) return;
         for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
@@ -166,8 +177,8 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
           else if (ev.kind === 'ice') { if (p.pc.remoteDescription) await p.pc.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); else p.ice.push(ev.candidate); }
         } catch { /* a bad frame from one peer must not end the whole call */ }
       }),
-      onEvent('call.group.lobby', ev => { if (mine(ev)) { callId.current = ev.callId; setPhase('joining'); setErr('Waiting for the host to let you in…'); } }),
-      onEvent('call.group.admitted', ev => { if (mine(ev)) { setErr(null); rtSend({ type: 'call.group.join', callId: ev.callId }); } }),
+      onEvent('call.group.lobby', ev => { if (mine(ev)) { callId.current = ev.callId; setLobby(true); setPhase('joining'); setErr($t('app.chat.screens.GroupCall.lobby', 'Waiting for the host to let you in…')); } }),
+      onEvent('call.group.admitted', ev => { if (mine(ev)) { setErr(null); setLobby(false); setSlow(false); setAsked(n => n + 1); rtSend({ type: 'call.group.join', callId: ev.callId }); } }),
       onEvent('call.group.waiting', ev => { if (mine(ev)) { setWaitingNames(w => ({ ...w, [ev.user.id]: ev.user.name })); loadRoom(); } }),
       onEvent('call.group.mute', ev => { if (mine(ev) && !mutedRef.current) { muteRef.current(); setErr($t('app.chat.CallPeople.host_muted', 'The host muted everyone. Turn your microphone on when you want to speak.')); } }),
       onEvent('call.group.mode', ev => { if (mine(ev) && ev.mode === 'sfu') goSfu(); }),
@@ -186,7 +197,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const blocked = useSocial(s => s.blocked);
   const real = useRef(callIsReal(prm.convId)); if (phase === 'in') real.current = true; const counts = real.current;   // it rang, or it was joined: never covered by the vault pad
   useEffect(() => { if (!counts) return; callShown(prm.convId, true); return () => callShown(prm.convId, false); }, [counts, prm.convId]);
-  useEffect(() => { if (rt === 'live') again(); }, [rt]);
+  useEffect(() => { if (rt !== 'live') return; again(); if (askAgain({ phase: phaseRef.current, lobby: lobbyRef.current, waitsForLine: waitsForLine.current, asked: askedRef.current > 0 })) go(); }, [rt]);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 
@@ -262,7 +273,11 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
       <Ev motionKey="hush.incoming_call" kind="pop" when={phase === 'ring'}><Ev motionKey="hush.connected" kind="pop" when={phase === 'in'} trigger={phase}><Ev motionKey="hush.call_ended" kind="pop" when={phase === 'ended'} trigger={phase}><Text style={gs.sub} accessibilityLiveRegion="polite">
         {media === 'video' ? 'Group Face Call' : 'Group Voice Call'} · {phase === 'ring' ? `${prm.from?.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} is calling` : phase === 'joining' ? 'Joining…' : phase === 'ended' ? 'Call ended' : `${people.length} in call · ${clock}`}
       </Text></Ev></Ev></Ev>
-      {err ? <Text style={gs.err}>{err}</Text> : null}
+      {err ? <Text style={gs.err} accessibilityLiveRegion="polite">{err}</Text> : null}
+      {help ? <View style={{ alignItems: 'center', gap: 10, marginTop: vsp(10), paddingHorizontal: vsp(24) }}>
+        {help === 'slow' && !err ? <Text style={gs.sub} accessibilityLiveRegion="polite">{$t('app.chat.screens.GroupCall.slow', 'This takes longer than usual. Check your connection, or try again.')}</Text> : null}
+        <CallPress onPress={go} accessibilityRole="button" accessibilityLabel={$t('app.components.UI.try_again', 'Try again')} style={gs.again}><Text style={gs.againT}>{$t('app.components.UI.try_again', 'Try again')}</Text></CallPress>
+      </View> : null}
       {note ? <Text style={gs.sub} accessibilityLiveRegion="polite">{note}</Text> : null}
       {phase === 'in' && blockedHere.length ? <Text style={gs.err} accessibilityLiveRegion="polite">You blocked {blockedHere.map(p => p.name).join(', ')}. They can still see and hear you in this group call.</Text> : null}
       {phase === 'ring' && extras.effects && prm.from ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: vsp(150) }}><CallRings on><CAvatar name={prm.from.name ?? $t('app.chat.screens.GroupCall.someone', 'Someone')} h={(prm.from as any).hue ?? 190} size={110} uri={(prm.from as any).avatar} /></CallRings></View> : <ScrollView style={line ? { marginBottom: over + (layer ? tall + 10 : 0) } : undefined} contentContainerStyle={gs.grid}>
@@ -350,5 +365,6 @@ const gs = liveSheet(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingVertical: vsp(8) },
   rowT: { color: '#fff', fontWeight: '700', flex: 1, minWidth: 100 }, rowV: { color: '#B9B4FF', fontWeight: '700' },
   chip: { backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 10, paddingHorizontal: vsp(10), paddingVertical: vsp(6) }, chipT: { color: '#fff', fontWeight: '700', fontSize: vfs(12) },
+  again: { minHeight: 48, borderRadius: 24, paddingHorizontal: vsp(26), alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }, againT: { color: '#0B1F24', fontWeight: '800', fontSize: vfs(16) },
   btn: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
 }));
