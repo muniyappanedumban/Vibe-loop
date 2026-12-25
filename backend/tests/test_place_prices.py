@@ -1,6 +1,6 @@
 """Prices by place (place_prices.py): one rule engine for every price LoopVib sets: state, zone, district, city, PIN, person, tiers per place, a percentage for a whole group."""
 import pytest
-from app import geo_india as G, models as M, models_earn as E, place_prices as PP, price_book as PB, rji_limits as RL, rji_plans as RP
+from app import geo_india as G, models as M, models_earn as E, place_prices as PP, rji_limits as RL, rji_plans as RP
 from app.db import SessionLocal
 from tests.test_price_book import _add, _del
 
