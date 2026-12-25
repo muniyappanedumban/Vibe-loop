@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { outcomeBillingOn, offeredBids, bidMinimum, possibleDuplicates, dupReason, shownTotals, mergeEvents, eventTotals, canDispute, disputeDays, reasonProblem, outcomesOf, DAY_MS, type BillingEvent } from '../src/outcomeModel.ts';
+import { outcomeBillingOn, offeredBids, bidMinimum, possibleDuplicates, dupReason, shownTotals, mergeEvents, eventTotals, canDispute, disputeDays, reasonProblem, outcomesOf, priceWords, DAY_MS, type BillingEvent } from '../src/outcomeModel.ts';
 import { WEB_HOOKS } from '../src/configHooks.ts';
 
 const ev = (id: string, dedupKey: string, o: Partial<BillingEvent> = {}): BillingEvent => ({ id, kind: 'lead', ref: 'r' + id, amount: 1000, status: 'billed', at: 0, dedupKey, ...o });
@@ -82,4 +82,11 @@ test('#44: the four new ways to pay are offered only while adsMoreBids is on, an
   assert.deepEqual(m.offeredBids({ adsMoreBids: true }), [...m.BASE_BIDS, 'cpa', 'cpe', 'day', 'dur']);
   assert.ok(m.offeredBids({}, 'day').includes('day'));
   for (const t of m.MORE_BIDS) assert.ok(m.BID_LABEL[t] && m.MORE_NOTE[t]);
+});
+
+test('how an ad is paid for is said in words, never as a code', () => {
+  assert.equal(priceWords('fixed'), 'Fixed budget');
+  assert.equal(priceWords('cpm'), 'Per 1,000 views (CPM)');
+  assert.equal(priceWords('free'), 'Free ad');
+  assert.equal(priceWords('something-new'), 'Paid ad');
 });

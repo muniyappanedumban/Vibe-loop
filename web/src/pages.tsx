@@ -36,6 +36,7 @@ import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
+import { priceWords } from './outcomeModel';
 import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, birthText, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
@@ -242,7 +243,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
             <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid top-ups (added once the payment provider confirms) and any promo credit; it pays for ads only" />
             <Stat label="Running / scheduled" value={live.length} />
             <Stat label="Total spend" value={rupees(spent)} />
-            <Stat label="Impressions" value={num(t.impressions)} note={[`Clicks ${num(t.clicks)}`, t.ctr && `CTR ${t.ctr}`, hiddenNote(t.hidden)].filter(Boolean).join(' · ')} />
+            <Stat label="Impressions" value={num(t.impressions)} note={[`Clicks ${num(t.clicks)}`, t.ctr && `Click rate ${t.ctr}`, hiddenNote(t.hidden)].filter(Boolean).join(' · ')} />
           </div>
           {live.length ? <Pacing cs={live} /> : null}
           <DailyTrend cs={cs} />
@@ -287,7 +288,7 @@ export function DailyTrend({ cs, full = false }: { cs: Campaign[]; full?: boolea
       {q.loading && !q.data ? <Loading rows={2} /> : <>
         <div className="stats">
           <Stat label="Impressions" value={num(t.impressions)} />
-          <Stat label="Clicks" value={num(t.clicks)} note={t.impressions ? `CTR ${(t.clicks / t.impressions * 100).toFixed(2)}%` : undefined} />
+          <Stat label="Clicks" value={num(t.clicks)} note={t.impressions ? `Click rate ${(t.clicks / t.impressions * 100).toFixed(2)}%` : undefined} />
           <Stat label="Spend" value={rupees(t.spend)} />{full ? <CostStats t={t} /> : null}
         </div>
         {days.length ? <LineChart days={days} /> : <Empty title={partial ? 'No days to show in this range' : 'No delivery in this range'} />}
@@ -355,10 +356,10 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
         <button type="button" className="btn btn--link" onClick={() => setResults(null)}>Dismiss</button></div>}
       <div className="table-wrap"><table>
       <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all campaigns" checked={all} ref={el => { if (el) el.indeterminate = picked.length > 0 && !all; }} onChange={() => setSel(all ? [] : rows.map(c => c.id))} /></th>
-        {h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">CTR</th>{h('startAt', 'Dates (IST)')}</tr></thead>
+        {h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">Click rate</th>{h('startAt', 'Dates (IST)')}</tr></thead>
       <tbody>{rows.map(c => (
         <tr key={c.id}><td><input type="checkbox" aria-label={`Select ${c.name}`} checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>
-          <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{goalLabel(c.objective)} · {c.label ?? c.pricing.toUpperCase()}</div></td>
+          <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{goalLabel(c.objective)} · {c.label ?? priceWords(c.pricing)}</div></td>
           <td><SayStatus c={c} why /></td><td>{c.pricing === 'free' ? <Cost c={c} /> : canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : <Cost c={c} />}</td><td>{c.pricing === 'free' ? '—' : rupees(c.spent)}</td><td>{num(c.impressions)}</td>
           <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
       </table></div>
@@ -613,7 +614,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <p className="small">{audienceText(est.audience) ?? (est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match: too few to show.` : est.estimate != null ? `At least ${num(est.estimate)} accounts match today.` : '')} <span className="muted">{est.note}</span></p></div> : null}
         </>}
         {step === 2 && <>
-          {free ? <FreeFacts r={freeRules} /> : <><Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
+          {free ? <FreeFacts r={freeRules} /> : <><Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 views (CPM)</option><option value="fixed">Fixed budget</option></select></Field>
           <Field label="Total budget (₹) *" hint={minBudget ? `Minimum ${rupees(minBudget)}` : undefined}><input type="number" min={1} step="0.01" value={d.budget} onChange={e => set('budget', e.target.value)} required /></Field>
           <Field label="Daily cap (₹, optional)"><input type="number" min={1} step="0.01" value={d.dailyCap} onChange={e => set('dailyCap', e.target.value)} /></Field></>}
           <div className="grid2">
@@ -632,7 +633,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             {[['Where', placeText(extraToTargeting(d.extra))], ['For', peopleText(extraToTargeting(d.extra))]].map(([k, v]) => v ? <div key={k}><dt>{k}</dt><dd>{v}</dd></div> : null)}
             {timesOut(d.extra.times ?? noTimes) ? <div><dt>Times</dt><dd>Only at the times you chose</dd></div> : null}
-            <div><dt>Budget</dt><dd>{free ? d.giftId ? 'Gift from LoopVib: nothing to pay' : 'Free ad: nothing to pay' : `${rupees(budget)} ${d.pricing.toUpperCase()}`}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
+            <div><dt>Budget</dt><dd>{free ? d.giftId ? 'Gift from LoopVib: nothing to pay' : 'Free ad: nothing to pay' : `${rupees(budget)} · ${priceWords(d.pricing)}`}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start && d.end ? `${when(fromIstInput(d.start))} → ${when(fromIstInput(d.end))}` : '—'}</dd></div>
           </dl>
           {d.words?.tagline || d.words?.offer ? <dl className="dl"><div><dt>Words</dt><dd>{[d.words.tagline, d.words.offer].filter(Boolean).join(' · ')}</dd></div></dl> : null}
@@ -700,7 +701,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {c.pricing === 'free' ? <Stat label={c.label ?? 'Free ad'} value="Free" note={c.free?.viewsADay ? `At most ${num(c.free.viewsADay)} views a day` : 'Nothing is charged'} /> : <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />}
           <Stat label="Impressions" value={num(c.impressions)} />
           <Stat label="Unique reach" value={c.reach == null ? 'Fewer than 50' : num(c.reach)} note={c.reach == null ? undefined : c.reachNote} />
-          <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `CTR ${(c.ctr * 100).toFixed(2)}%`} />
+          <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `Click rate ${(c.ctr * 100).toFixed(2)}%`} />
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
@@ -734,7 +735,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <h2>Settings</h2>
         <dl className="dl">
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{placeNames(c.placements)}</dd></div>
-          <div><dt>Pricing</dt><dd>{c.label ?? c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
+          <div><dt>Pricing</dt><dd>{c.label ?? priceWords(c.pricing)}{c.cpmRate ? ` · your price stays ${rupees(c.cpmRate)} per 1,000 views` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
           <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
           {placeText(c.targeting) ? <div><dt>Where</dt><dd>{placeText(c.targeting)}</dd></div> : null}
           {peopleText(c.targeting) ? <div><dt>For</dt><dd>{peopleText(c.targeting)}</dd></div> : null}
