@@ -14,7 +14,7 @@ AREA = {"photos": 1, "videos": 2, "wifi": 3, "summary": 4, "large": 5, "dupes": 
 def on(db, k, p=1):
     st = CAT.state(db); i = CAT.item_id(23, AREA[k], p); return CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")
 def need(db, k, p=1):
-    if not on(db, k, p): raise HTTPException(403, f"Feature {CAT.item_id(23, AREA[k], p)} is turned off")
+    if not on(db, k, p): raise CAT.off(CAT.item_id(23, AREA[k], p))
 def prefs(u):
     import copy; return {"warnBytes": None, "overrides": {}, **copy.deepcopy((u.settings or {}).get("storageTools") or {})}
 

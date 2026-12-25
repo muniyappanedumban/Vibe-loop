@@ -28,7 +28,7 @@ def on(db, key, pat=1) -> bool:
     return CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")
 def need(db, *keys):
     for k in keys:
-        if not on(db, k): m, a = A[k]; raise HTTPException(403, f"Feature {CAT.item_id(m, a, 1)} is turned off")
+        if not on(db, k): m, a = A[k]; raise CAT.off(CAT.item_id(m, a, 1))
 
 def doc(db, uid) -> dict:
     r = db.get(M.KV, ("planner", uid)); return full(dict(r.value) if r else {})

@@ -16,7 +16,7 @@ VIBES = ("default", "short", "long", "pulse", "off")
 def on(db, k, app="hush", p=1): return CAT.enabled(CAT.state(db), CAT.item_id(24, AREA[k], p), app)
 def need(db, k, p=1):
     st = CAT.state(db); i = CAT.item_id(24, AREA[k], p)
-    if not (CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")): raise HTTPException(403, f"Feature {i} is turned off")
+    if not (CAT.enabled(st, i, "hush") or CAT.enabled(st, i, "glow")): raise CAT.off(i)
 def rules(u) -> dict:
     return {"priority": [], "mentionOnly": [], "sounds": {}, "digest": {"on": False, "everyMin": 60}, **copy.deepcopy((u.settings or {}).get("notifRules") or {})}
 

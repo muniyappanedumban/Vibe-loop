@@ -17,7 +17,7 @@ MOD = {"keywords": 2, "mute": 4, "restrict": 5, "notes": 6, "log": 10}
 now_ms = lambda: int(time.time() * 1000)
 def on(db, mod, area, p=1): return CAT.enabled(CAT.state(db), CAT.item_id(mod, area, p), "hush")
 def need(db, mod, area, p=1):
-    if not on(db, mod, area, p): raise HTTPException(403, f"Feature {CAT.item_id(mod, area, p)} is turned off")
+    if not on(db, mod, area, p): raise CAT.off(CAT.item_id(mod, area, p))
 
 def meta(db, cid) -> dict:
     r = db.get(M.KV, ("group_meta", cid)); d = copy.deepcopy(r.value) if r else {}
