@@ -86,7 +86,7 @@ VS_CSS = """main:has(.vs){max-width:1440px;width:100%;padding-left:16px;padding-
 .vs-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;line-height:1.35}.vs-sub{display:block;font-size:13px;opacity:.7;line-height:1.4}
 .vs-head h1{margin:0 0 4px;font-size:22px}.vs-head p{margin:0 0 12px;opacity:.7}.vs-cat{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:12px;font-weight:700;color:#fff;text-decoration:none;background:linear-gradient(135deg,#1B2A7A,#0E8C8C)}
 .vs-hood{padding:16px;border-radius:12px;background:rgba(127,127,127,.10)}
-.vs>section{min-width:0}.vs-len{position:absolute;right:6px;bottom:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px}.vs-prev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vs-hr{border:0;border-top:1px solid #8884;margin:10px 0}.vs-you{font-weight:700;padding:6px 14px}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
+.vs>section{min-width:0}.vs-len{position:absolute;right:6px;bottom:6px;background:#000c;color:#fff;font-size:12px;font-weight:700;padding:1px 6px;border-radius:6px}.vs-prev{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vs-hr{border:0;border-top:1px solid #8884;margin:10px 0}.vs-you{font-weight:700;padding:6px 14px}.vs-h2{font-size:20px;margin:18px 0 10px}.vs-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(160px,180px);gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px}.vs-shelf .vs-thumb{aspect-ratio:9/16}.vs-more{height:1px}.vs-tabs{display:flex;gap:6px;margin:12px 0;border-bottom:1px solid #D9DCEB}.vs-tabs a,.vs-tabs b{padding:10px 14px;text-decoration:none;color:inherit;font-weight:600}.vs-tabs b{border-bottom:3px solid #2F6BFF}.vs-chan{display:flex;gap:16px;align-items:center;margin-bottom:8px}.vs-chan .vs-av{width:72px;height:72px;font-size:30px}.vs-banner{height:140px;border-radius:16px;background:linear-gradient(135deg,#1B2A7A,#7C5CFF);margin-bottom:16px}.vs-follow{background:#2F6BFF;color:#fff;border-radius:99px;padding:8px 16px;text-decoration:none;font-weight:700}@media (min-width:1100px){.vs:has(.vs-ad){grid-template-columns:200px minmax(0,1fr) 220px}.vs-ad{position:sticky;top:12px;align-self:start;min-height:420px}}.vs-ad{border:1px solid #D9DCEB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}.vs-ad small{color:#6B7090;font-weight:600}.vs-ad p{margin:0;font-size:14px}.vs-ad img{width:100%;max-height:320px;object-fit:contain;border-radius:10px}.vs-ad .vs-offer{font-weight:700}.vs-adbtn{margin-top:6px;align-self:start;background:#2F6BFF;color:#fff;padding:8px 14px;border-radius:99px;text-decoration:none;font-weight:700}.vs>section{min-width:0}@media (max-width:860px){.vs{grid-template-columns:minmax(0,1fr)}.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-side{position:static;flex-direction:row;flex-wrap:nowrap;overflow-x:auto}.vs-side a,.vs-side b{padding:8px 12px;white-space:nowrap}}
 @media (prefers-color-scheme:dark){body{background:#0B0F1A;color:#E8EAF2}header.top,footer{background:#0B0F1A;color:#E8EAF2;border-color:#1F2535}header.top a,footer a{color:#C9CEFF}header.top a.brand{color:#fff}header.top input{background:#151B2B;color:#E8EAF2;border-color:#2A3247}.vs-side b{background:rgba(255,255,255,.12)}.vs-chips b{background:#E8EAF2;color:#0B0F1A}}"""
 MENU = (("watch", "Watch", "▶"), ("flicks", "Flicks", "▮"), ("trending", "Trending", "↗"), ("categories", "Categories", "▦"), ("communities", "Communities", "◎"))
 
@@ -97,11 +97,11 @@ def _site_ad(db: Session | None, page: str = "") -> str:
     if db is None: return ""
     web = getattr(__import__("app.next_ads", fromlist=["x"]), "web_serve", None)      # vl4's one ad engine for the website (webAds, OFF): house + advertiser campaigns
     if web and page and (w := (web(f"web_{page}", db) or {}).get("ad")):
-        u = w.get("url") or ""; u = u if u.startswith("https://") else ""; slot = E(str(w.get("slot") or f"web_{page}")); i = E(str(w.get("id") or "")); t = E(str(w.get("token") or ""))
-        go = f'<a class="vs-adbtn" href="{E(u)}" rel="sponsored noopener" data-ev="click">{E(w.get("cta") or "Learn more")}</a>' if u else ""
-        return (f'<aside class="vs-ad" aria-label="Sponsored" data-slot="{slot}" data-id="{i}" data-t="{t}"><small>{E(w.get("label") or "Sponsored")}</small><b>{E(w.get("title") or "")}</b>'
-                f'{"<p>" + E(w.get("body")) + "</p>" if w.get("body") else ""}{go}</aside>'
-                '<script>(()=>{const a=document.querySelector(".vs-ad[data-t]");if(!a)return;const s=k=>fetch("/ads/web/"+a.dataset.slot+"/"+a.dataset.id+"/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:k,token:a.dataset.t}),keepalive:true}).catch(()=>{});s("impression");a.querySelector("[data-ev]")?.addEventListener("click",()=>s("click"))})()</script>')
+        t = {k: E(str(w.get(k) or "")) for k in ("id", "slot", "token", "sponsor", "title", "body", "cta", "url", "tagline", "offer", "terms", "alt", "mediaUrl")}      # counted by site.js, once it was really in sight
+        go = f'<a class="vs-adbtn" href="{t["url"]}" target="_blank" rel="sponsored noopener" data-ev="click">{t["cta"] or "Learn more"}</a>' if t["url"].startswith("https://") else ""
+        return (f'<aside class="vs-ad" aria-label="Sponsored" data-slot="{t["slot"]}" data-id="{t["id"]}" data-t="{t["token"]}"><small>Sponsored{" · " + t["sponsor"] if t["sponsor"] else ""}</small>'
+                + (f'<img src="{t["mediaUrl"]}?w=640" alt="{t["alt"]}" loading="lazy">' if t["mediaUrl"].startswith("/media/") else "") + f'<b>{t["title"]}</b>'
+                + "".join(f'<p{c}>{t[k]}</p>' for k, c in (("tagline", ""), ("body", ""), ("offer", ' class="vs-offer"')) if t[k]) + go + (f'<small>{t["terms"]}</small>' if t["terms"] else "") + '</aside>')
     from .promo_settings import live
     if not live(db): return ""
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if f"site_{page}" in (a.places or [])]  # noqa: E712
@@ -124,14 +124,6 @@ def _you(db: Session | None, c: dict) -> str:
     return '<hr class="vs-hr"><span class="vs-you">You</span>' + "".join(f'<a href="{go(s)}" rel="nofollow"><span aria-hidden="true">{i}</span>{n}</a>' for n, s, i in rows)
 
 
-CARD_JS = ("(()=>{const f=s=>{s=Math.round(s);const h=s/3600|0,m=(s%3600)/60|0,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};"
-           "const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const t=e.target,v=document.createElement('video');"
-           "v.preload='metadata';v.muted=true;v.src=t.dataset.v;v.onloadedmetadata=()=>{if(isFinite(v.duration)&&v.duration>0){const b=document.createElement('span');b.className='vs-len';b.textContent=f(v.duration);t.appendChild(b)}v.removeAttribute('src');v.load()}}),{rootMargin:'200px'});"
-           "document.querySelectorAll('.vs-thumb[data-v]').forEach(t=>{io.observe(t);if(matchMedia('(hover:hover)').matches&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let p;"
-           "t.addEventListener('mouseenter',()=>{p=document.createElement('video');p.className='vs-prev';p.muted=true;p.playsInline=true;p.src=t.dataset.v;p.play().catch(()=>{});t.appendChild(p)});"
-           "t.addEventListener('mouseleave',()=>{p&&p.remove();p=null})}})})()")
-
-
 def _show(req: Request, here: str, path: str, title: str, about: str, cards: str, empty: str, chip: str = "", db: Session | None = None, top: str = "", after: str = "", tabs: str = "", index: bool = False) -> HTMLResponse:
     """One layout for every discover page: menu on the left, topics on top, a grid of cards (owner 21 Dec, LoopVib's own look)."""
     from urllib.parse import quote
@@ -143,7 +135,7 @@ def _show(req: Request, here: str, path: str, title: str, about: str, cards: str
     nav = tabs or f'<nav class="vs-chips" aria-label="Topics">{chips}</nav>'
     head = '' if tabs else f'<div class="vs-head"><h1>{E(title)}</h1><p>{E(about)}</p></div>'
     body = (f'<style>{VS_CSS}</style><div class="vs"><nav class="vs-side" aria-label="Browse">{side}{you}</nav><section>{head}'
-            f'{nav}{top}<div class="vs-grid">{grid}</div>{after}<script>{CARD_JS}</script></section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
+            f'{nav}{top}<div class="vs-grid">{grid}</div>{after}{S.site_js(c)}</section>{_site_ad(db, "categories" if here == "category" else here)}</div>')
     return page(req, f"{title} on LoopVib", about, body, path, index=index)
 
 
@@ -159,14 +151,8 @@ def watch(req: Request, page: int = Query(0, ge=0, le=40), part: int = Query(0, 
         return HTMLResponse(cards, headers={"X-Robots-Tag": "noindex"}) if part else _show(req, "watch", f"/watch?page={page}", "Watch", "More public videos.", cards, "No more videos.", db=db)
     shorts = _items(db, _ids(db, "shorts", select(M.Post.id).where(M.Post.kind == "motion", *public(db)).order_by(M.Post.at.desc())), 12)
     shelf = X.filters(db, c, lang, state) + X.watch_shelves(db, c, _items, _cards) + ((f'<h2 class="vs-h2">Flicks</h2><div class="vs-shelf">{_cards(c, shorts)}</div><h2 class="vs-h2">Videos</h2>') if shorts and not narrow else "")
-    more = f'<div class="vs-more" data-next="{E(c["base"])}/watch?part=1&amp;page=1"></div><script>{MORE_JS}</script>'
+    more = '<div class="vs-more"></div>'
     return _show(req, "watch", "/watch", "Watch", "New public videos and Flicks. Open one to play it.", _cards(c, _items(db, page_ids if narrow else _ids(db, "watch", vids))), "No public videos yet.", db=db, top=shelf, after=more)
-
-
-MORE_JS = ("(()=>{const m=document.querySelector('.vs-more');if(!m||!('IntersectionObserver'in window))return;let n=1,busy=false;"
-           "const io=new IntersectionObserver(async e=>{if(!e[0].isIntersecting||busy)return;busy=true;"
-           "const r=await fetch(m.dataset.next.replace(/page=\\d+/,'page='+n)).catch(()=>null);const h=r&&r.ok?await r.text():'';"
-           "if(!h.trim()){io.disconnect();return}document.querySelector('.vs-grid').insertAdjacentHTML('beforeend',h);n++;busy=false},{rootMargin:'600px'});io.observe(m)})()")
 
 
 @router.get("/trending", response_class=HTMLResponse)
@@ -270,7 +256,7 @@ def video_page(req: Request, db: Session, p: M.Post, u: M.User, media: str, reac
              + "".join(f'<div class="vs-cm"><span class="vs-av" aria-hidden="true">{E((w.name or "L")[:1].upper())}</span><div><b>{E(w.name)}</b> <span class="muted">{_ago(x.at)}</span><p>{E((x.text or "")[:500])}</p></div></div>' for x, w in shown_c)
              + f'{S.in_web_app(db, "PostDetail", p.id, "Add a comment in LoopVib")}</section>')
     side = f'<aside class="vs-next" aria-label="Up next"><h2 class="vs-h2">Up next</h2>{_cards(c, _items(db, near, 12))}</aside>'
-    body = f'<style>{VS_CSS}{WATCH_CSS}</style><div class="vs-one"><div>{main}</div>{side}</div>'
+    body = f'<style>{VS_CSS}{WATCH_CSS}</style><div class="vs-one"><div>{main}</div>{side}</div>{S.site_js(c)}'
     return S.page(req, f"{(p.text or 'Video')[:60]} · {u.name} on LoopVib", (p.text or f"A video by {u.name}")[:200], body, f"/p/{p.id}", index=S.indexable_user(u), ld=ld_head)
 
 
@@ -289,11 +275,8 @@ def flicks(req: Request, db: Session = Depends(get_db)):
     one = lambda p, u: ('<article class="fl-one">' + (f'<video src="{E(p.media_url)}" muted loop playsinline preload="none"' + (f' poster="{E(_poster(p))}"' if _poster(p) else "") + '></video>' if p.media_url else f'<div class="vs-noplayer">{E((p.text or "Flick")[:60])}</div>')
                         + f'<div class="fl-meta"><a href="{E(c["base"])}/@{E(u.handle.lstrip("@"))}"><b>{E(u.name)}</b></a><p>{E((p.text or "")[:140])}</p><a href="{E(c["base"])}/p/{E(p.id)}">Open</a></div></article>')
     feed = "".join(one(p, u) for p, u in items) or '<p class="muted">No Flicks yet.</p>'
-    js = ("(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target.querySelector('video');if(!v)return;"
-          "if(e.isIntersecting){v.play().catch(()=>{})}else v.pause()}),{threshold:.6});document.querySelectorAll('.fl-one').forEach(a=>io.observe(a));"
-          "document.querySelectorAll('.fl-one video').forEach(v=>v.addEventListener('click',()=>{v.muted=!v.muted}))})()")
     css = (".fl{height:calc(100vh - 120px);overflow-y:auto;scroll-snap-type:y mandatory;display:grid;justify-content:center;gap:16px}"
            ".fl-one{scroll-snap-align:center;position:relative;height:calc(100vh - 140px);aspect-ratio:9/16;max-width:100%;border-radius:16px;overflow:hidden;background:#000}"
            ".fl-one video,.fl-one .vs-noplayer{width:100%;height:100%;object-fit:cover;aspect-ratio:auto}.fl-meta{position:absolute;left:0;right:0;bottom:0;padding:14px;color:#fff;background:linear-gradient(transparent,#000c)}"
            ".fl-meta a{color:#fff}.fl-meta p{margin:4px 0}")
-    return _show(req, "flicks", "/flicks", "Flicks", "Short videos. Scroll up for the next one; tap a video for sound.", "", "", db=db, top=f'<style>{css}</style><h1 class="vs-h2">Flicks</h1><div class="fl">{feed}</div><script>{js}</script>', tabs=" ")
+    return _show(req, "flicks", "/flicks", "Flicks", "Short videos. Scroll up for the next one; tap a video for sound.", "", "", db=db, top=f'<style>{css}</style><h1 class="vs-h2">Flicks</h1><div class="fl">{feed}</div>', tabs=" ")

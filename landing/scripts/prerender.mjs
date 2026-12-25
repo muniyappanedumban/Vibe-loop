@@ -56,8 +56,9 @@ if (SITE) {
 
 // Search engines and AI answer engines (ChatGPT search, Perplexity, Claude, Gemini, Copilot) are welcome in production.
 const AI_BOTS = ['OAI-SearchBot', 'ChatGPT-User', 'GPTBot', 'PerplexityBot', 'Perplexity-User', 'ClaudeBot', 'Claude-SearchBot', 'Claude-User', 'Google-Extended', 'Applebot-Extended', 'Bingbot', 'Googlebot'];
+const CLOSED = ['/login', '/signup', '/search', '/s/*/file/'].map(p => `Disallow: ${p}\n`).join('');
 writeFileSync('dist/robots.txt', indexable
-  ? `User-agent: *\nAllow: /\nDisallow: /login\nDisallow: /signup\n\n${AI_BOTS.map(b => `User-agent: ${b}\nAllow: /\nDisallow: /login\nDisallow: /signup\n`).join('\n')}\nSitemap: ${SITE}/sitemap.xml\n`
+  ? `User-agent: *\nAllow: /\n${CLOSED}\n${AI_BOTS.map(b => `User-agent: ${b}\nAllow: /\n${CLOSED}`).join('\n')}\nSitemap: ${SITE}/sitemap.xml\nSitemap: ${SITE}/sitemap-pages.xml\n`      // the second: public posts, people who asked to be found, businesses, member sites (from the API, server/index.mjs)
   : `# ${DEPLOY} build${SITE ? '' : ' without a verified VITE_SITE_URL'}: keep crawlers out.\nUser-agent: *\nDisallow: /\n`);
 
 writeFileSync('dist/llms.txt', llmsTxt(SITE));

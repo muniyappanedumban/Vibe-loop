@@ -9,13 +9,15 @@ const files = readdirSync(SRC, { recursive: true }).map(String).filter(f => /\.t
 const asked = new Set();
 for (const f of files) {
   const s = readFileSync(new URL(f.replaceAll('\\', '/'), SRC), 'utf8');
-  for (const m of s.matchAll(/apiBaseUrl(?:\}| \+ ')(\/[a-z/-]+)/g)) asked.add(m[1]);
+  for (const m of s.matchAll(/apiBaseUrl(?:\}| \+ ')(\/[a-z/_.-]+)/g)) asked.add(m[1]);
+  // lib/api.ts is read by the search below
+  if (!f.endsWith('api.ts')) assert.doesNotMatch(s, /\b(?:const|let) base = [^;\n]*apiBaseUrl/, `${f}: write \${config.apiBaseUrl}/... where it is asked, so that this test can read the address (26 Dec: two parts of the home page were dead on the live site)`);
   for (const m of s.matchAll(/'(\/(?:auth|public\/help)\/[a-z/-]+)'/g)) asked.add(m[1]);
 }
 const ok = p => ['GET', 'POST'].some(m => proxied(m, p.endsWith('/') ? p + 'privacy' : p));
 
 test('what the pages ask for is let through', () => {
-  for (const p of ['/app-config', '/legal/company', '/pages/', '/public/site/visit', '/public/promos/web']) assert.ok(asked.has(p), `the search of src/ no longer finds ${p}`);
+  for (const p of ['/app-config', '/legal/company', '/pages/', '/public/site/visit', '/public/promos/web', '/ads/web/web_landing', '/ads/web/event']) assert.ok(asked.has(p), `the search of src/ no longer finds ${p}`);
   assert.deepEqual([...asked].filter(p => !ok(p)), []);
   assert.ok(proxied('GET', '/plain-names') && proxied('GET', '/pages/terms'));
 });
@@ -25,8 +27,12 @@ test('nothing else is, and each only by its own method', () => {
   assert.equal(proxyTarget('/me', 'http://api:8000'), null);
 });
 test('shared links, profiles, invites and the app-link files go to the member pages, nothing else', () => {
-  for (const p of ['/pricing', '/blog', '/blog/a-first-post', '/p/cm_mxnuxtj10s6bbws', '/p/abc/captions.vtt', '/@riya.makes', '/qr/abcdefghij12', '/embed/p/abc', '/player.js', '/media/f62e19cf261856906c5a66a2.jpg', '/hls/f62e19cf2618/720.m3u8', '/hls/f62e19cf2618/720_001.ts', '/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) assert.ok(memberPath(p), p);
-  for (const p of ['/pricing/x', '/blog/../me', '/blog/a/b', '/p/', '/p/a/b', '/p/../me', '/@', '/@a/b', '/qr/short', '/media/', '/media/../me', '/media/magic-edit/price', '/media/magic/filters', '/hls/a/../b.ts', '/.well-known/other', '/me', '/admin', '/_site/p/a', '/sitemap.xml']) assert.equal(memberPath(p), false, p);
+  for (const p of ['/pricing', '/blog', '/blog/a-first-post', '/p/cm_mxnuxtj10s6bbws', '/p/abc/captions.vtt', '/@riya.makes', '/qr/abcdefghij12', '/embed/p/abc', '/player.js', '/site.js', '/og.png', '/sitemap-pages.xml', '/manifest.webmanifest', '/search', '/watch', '/c/Music', '/l/col_1', '/b/anna-cakes', '/b/adv_1/ad/cmp_1', '/s/anna-weds-ravi', '/invitation/Ab-9_zzzzzzzzzzzz', '/call/Ab-9_zzzzzzzzzzzz', '/open/p/cm_1', '/open/u/riya.makes', '/media/f62e19cf261856906c5a66a2.jpg', '/hls/f62e19cf2618/720.m3u8', '/hls/f62e19cf2618/720_001.ts', '/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) assert.ok(memberPath(p), p);
+  for (const p of ['/pricing/x', '/blog/../me', '/blog/a/b', '/p/', '/p/a/b', '/p/../me', '/@', '/@a/b', '/qr/short', '/media/', '/media/../me', '/media/magic-edit/price', '/media/magic/filters', '/hls/a/../b.ts', '/.well-known/other', '/me', '/admin', '/_site/p/a', '/sitemap.xml', '/watch/x', '/c/', '/c/a/b', '/b/', '/b/a/ad/', '/s/', '/s/a/form', '/report/a', '/ad', '/open/x/a', '/open/p/../me', '/invitation/a/reply']) assert.equal(memberPath(p), false, p);
+});
+test('what a visitor may send from those pages, and nothing else', () => {
+  for (const p of ['/ad', '/report/cm_1', '/invitation/Ab-9_zzzz/reply', '/invitation/Ab-9_zzzz/report', '/s/anna-weds-ravi/form']) assert.ok(memberPath(p, 'POST'), p);
+  for (const p of ['/p/cm_1', '/@riya', '/search', '/media/f62e19cf2618.jpg', '/s/a', '/invitation/a', '/invitation/a/other', '/report/', '/report/a/b', '/me', '/_site/ad']) assert.equal(memberPath(p, 'POST'), false, p);
 });
 
 test('the footer store links file passes through (GET only)', async () => {

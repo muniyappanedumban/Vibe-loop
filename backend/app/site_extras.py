@@ -59,21 +59,11 @@ def transcript(db: Session, p: M.Post) -> str:
 
 
 def tools(db: Session) -> str:
-    """Theatre and share-from-here buttons, and the script that jumps the player for chapters, transcript and ?t=."""
+    """Theatre, share-from-here (public_site.moment opens such a link at its second) and report buttons."""
     th, cl = on(db, "siteTheatre"), on(db, "siteClipShare")
     btns = (('<button type="button" class="vs-tool" id="vs-wide">Theatre mode</button>' if th else "") + ('<button type="button" class="vs-tool" id="vs-clip">Share from here</button><span id="vs-clipok" role="status"></span>' if cl else ""))
-    js = ("(()=>{const v=document.querySelector('.vs-watch video');const go=s=>{if(v){v.currentTime=+s;v.play().catch(()=>{})}};"
-          "document.querySelectorAll('[data-at]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.at)));"
-          + ("const t=+new URLSearchParams(location.search).get('t');if(v&&t>0)v.addEventListener('loadedmetadata',()=>{v.currentTime=t},{once:true});" if cl else "")
-          + ("document.getElementById('vs-wide')?.addEventListener('click',()=>document.querySelector('.vs-one')?.classList.toggle('wide'));" if th else "")
-          + ("document.getElementById('vs-clip')?.addEventListener('click',async()=>{const u=new URL(location.href);u.searchParams.set('t',String(Math.floor(v?v.currentTime:0)));"
-             "try{await navigator.clipboard.writeText(u.toString());document.getElementById('vs-clipok').textContent=' Link copied'}catch(e){document.getElementById('vs-clipok').textContent=' '+u}});" if cl else "")
-          + "})()")
     rep = '<form class="vs-rep" method="post" data-rep="1"><button type="submit" class="vs-tool">Report</button><span role="status"></span></form>' if on(db, "siteReport") else ""
-    rjs = ("(()=>{const f=document.querySelector('form[data-rep]');if(!f)return;f.addEventListener('submit',async e=>{e.preventDefault();const r=prompt('What is wrong with this video?');if(!r)return;"
-           "const x=await fetch(location.pathname.replace('/p/','/report/'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({reason:r})}).catch(()=>null);"
-           "f.querySelector('span').textContent=x&&x.ok?' Thank you. Our team will look at it.':' Could not send. Try again later.'})})()") if rep else ""
-    return f'<div class="vs-tools">{btns}{rep}</div><script>{js}{rjs}</script>'
+    return f'<div class="vs-tools">{btns}{rep}</div>'      # site.js does the rest
 
 
 def watch_shelves(db: Session, c: dict, items_of, cards) -> str:
@@ -95,7 +85,7 @@ def filters(db: Session, c: dict, lang: str, state: str) -> str:
     if on(db, "siteStateShelf"):
         from .geo_india import STATES
         opts = "".join(f'<option value="{E(k)}"{" selected" if k == state else ""}>{E(v)}</option>' for k, v, *_ in STATES)
-        out += f'<form class="vs-state" method="get"><label>Creators from <select name="state" onchange="this.form.submit()"><option value="">all of India</option>{opts}</select></label></form>'
+        out += f'<form class="vs-state" method="get"><label>Creators from <select name="state"><option value="">all of India</option>{opts}</select></label></form>'
     return out
 
 

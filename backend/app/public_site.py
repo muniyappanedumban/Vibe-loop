@@ -155,6 +155,18 @@ def cfg(req: Request) -> dict:
             "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
 
 
+def site_base() -> str:
+    """The address people are given for a public page, where no request is at hand (a post sent to another app, a passport's card). "" while none is set."""
+    from .config import PUBLIC_API_URL
+    return os.environ.get("SITE_URL", "").rstrip("/") or (f"{PUBLIC_API_URL}/_site" if PUBLIC_API_URL else "")
+
+
+def moment(req: Request) -> str:
+    """A link to a moment (?t= seconds; the end of a cut is end= from a Moment card, e= from a clip): the video opens there. Part of the file's address, so it needs no script."""
+    num = lambda k: float(v) if re.fullmatch(r"\d{1,6}(\.\d{1,2})?", v := req.query_params.get(k, "")) else 0.0      # noqa: E731
+    a, z = num("t"), num("end") or num("e"); return f"#t={a:g}{f',{z:g}' if z > a else ''}" if a or z else ""
+
+
 def family_site() -> dict:
     """Owner 15 Dec: the store links staff set for LoopVib itself in App Family (admin) win over PLAY_URL; "apps" is the sister-app list,
     only while staff have the Our apps section ON. 60 s cache; a database that can't be read gives nothing (env link, no list)."""
@@ -193,6 +205,13 @@ def legal_live() -> set[str]:
             return sorted(k for k in ("privacy", "terms") if (p := db.get(M.Page, k)) and p.published and p.kind == "page")
     try: return set(cache.get_or_set("site_legal_live", 60, load))
     except Exception: return set()      # a database that can't be read: no link rather than a broken one
+
+
+with open(os.path.join(os.path.dirname(__file__), "static", "site.js"), "rb") as _f: SITE_JS = _f.read()
+SITE_JS_V = __import__("hashlib").sha256(SITE_JS).hexdigest()[:8]      # a changed file has a new address, so nobody keeps an old copy for a new page
+def site_js(c: dict) -> str:
+    """Everything the public pages do besides showing (static/site.js). A page never holds a script of its own: loopvib.com allows only files of its own address."""
+    return f'<script src="{E(c["base"])}/site.js?v={SITE_JS_V}" defer></script>'
 
 
 def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script>'
@@ -583,10 +602,10 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     poster = (next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) or (p.edit or {}).get("poster")) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box (the render's poster too)
     poster_attr = (' poster="' + E(poster) + '" preload="none"') if poster else ' preload="metadata"'   # no poster yet: the browser loads the first frame   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}{"" if poster else "#t=0.1"}"{poster_attr} controls style="width:100%;border-radius:14px;background:#111"></video>' if p.media_url else "")
+             else f'<video src="{E(p.media_url)}{moment(req) or ("" if poster else "#t=0.1")}"{poster_attr} controls style="width:100%;border-radius:14px;background:#111"></video>' if p.media_url else "")
     if p.media_url and p.media_kind == "video":
         from .public_player import player_on, video
-        if player_on(db): media = video(db, c, p, poster)
+        if player_on(db): media = video(db, c, p, poster, moment(req))
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
            "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
@@ -604,7 +623,7 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
         from . import web_views; web_views.count(req, db, p.id); return out
     if share:
         face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
-        play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
+        play = media if "data-player" in media else f'<video src="{E(p.media_url)}{moment(req) or "#t=0.1"}" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
         counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
         inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{open_in_app(db, c, "p/" + p.id)}{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}{like_this(db, c, p)}'
         out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
@@ -680,8 +699,10 @@ def robots(req: Request):
 
 
 @router.get("/sitemap.xml")
+@router.get("/sitemap-pages.xml")
 def sitemap(req: Request, db: Session = Depends(get_db)):
-    c = cfg(req); urls = [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
+    """sitemap-pages.xml: the same without our own few pages, for the website's robots.txt (its sitemap.xml lists its own pages; no list there named a post, a person who asked to be found or a business)."""
+    c = cfg(req); urls = [] if route_path(req.scope).endswith("/sitemap-pages.xml") else [(c["base"] + p, None, "weekly") for p in ("/", "/glow", "/hush", "/features", "/safety", "/about", "/help", "/blog", "/delete-account")]
     if c["index"]:
         for p in _pages(db, ("faq", "guide", "blog", "news", "page")):
             base = "blog" if p.kind in ("blog", "news") else "legal" if p.kind == "page" else "help"
@@ -739,6 +760,10 @@ def manifest(req: Request):
     return JSONResponse({"name": "LoopVib", "short_name": "LoopVib", "description": DESC, "start_url": c["base"] + "/", "display": "standalone",
                          "background_color": BG, "theme_color": NAVY, "lang": "en-IN", "icons": [{"src": c["base"] + "/og.png", "sizes": "1200x630", "type": "image/png"}]},
                         media_type="application/manifest+json")
+
+
+@router.get("/site.js")
+def site_script(): return Response(SITE_JS, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/og.png")

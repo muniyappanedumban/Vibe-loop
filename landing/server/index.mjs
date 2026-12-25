@@ -106,8 +106,8 @@ async function handleContact(req, res, cfg) {
 // CodeQL js/request-forgery: the outbound host is only ever the configured API origin (allow-list of one); http(s) only.
 // Every address the website's own pages ask for, by method (tests/server/proxy_paths.test.mjs reads them from src/): an address missing here answers 404, and
 // the page then quietly falls back to its built-in words, so a staff switch or text would never reach the live site (found live, 15 Dec 2026).
-const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines', '/public/member-count', '/health/ready', '/status/public'];      // vl9: member-count (landingCounter) and health (landingStatus), both OFF. status/public: the parts on /status (statusPage, OFF).      // taglines: the headline line, only when the admin's switch is on (19 Dec)
-const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
+const PROXY_GET = ['/app-config', '/_site/apps.json', '/plain-names', '/web-properties', '/legal/company', '/public/legal', '/public/promos/web', '/public/learn-route/categories', '/public/help/ask', '/public/help/ask/status', '/public/taglines', '/public/member-count', '/health/ready', '/status/public', '/ads/web/web_landing'];      // vl9: member-count (landingCounter) and health (landingStatus), both OFF. status/public: the parts on /status (statusPage, OFF).      // taglines: the headline line, only when the admin's switch is on (19 Dec)
+const PROXY_POST = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/mfa/verify', '/public/help/ask/vote', '/public/site/visit', '/public/promos/count', '/client-errors', '/ads/web/event'];      // website faults reach the error desk (deep test 20 Dec: was 404 through this proxy)
 const POLICY = ['/pages/privacy', '/pages/terms'];      // the two policies staff publish; the pages keep their own words as the fallback
 export const proxied = (method, path) => (method === 'GET' ? [...PROXY_GET, ...POLICY] : method === 'POST' ? PROXY_POST : []).includes(path);
 const PROXY_PATHS = [...PROXY_GET, ...PROXY_POST, ...POLICY];
@@ -146,28 +146,37 @@ async function proxyApi(req, res, cfg) {
 // A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
 // The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
 // The blog and the price page are public pages of the API too (staff write the posts and set the plans in admin); switched off or empty, they answer 404.
-const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
+const MEMBER = [/^\/pricing$/, /^\/blog(?:\/[a-z0-9-]{1,80})?$/, /^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/,
+  // 26 Dec: what those pages load and link to, and every other page people are given an address of (a business's page, a member's site, an invitation, the notes of a call).
+  // Here they all ended in "page not found": also the picture and the tab icon of a shared link, and its search box. backend/tests/test_site_addresses.py holds this list against the API's own pages.
+  /^\/(?:site\.js|og\.png|manifest\.webmanifest|sitemap-pages\.xml)$/, /^\/(?:search|watch|flicks|trending|categories|communities|calm|videos|ad-library|transparency)$/, /^\/(?:c|festival)\/[A-Za-z0-9-]{1,60}$/,
+  /^\/help\/[a-z0-9-]{1,80}$/, /^\/(?:l|call|invitation)\/[A-Za-z0-9_-]{1,64}$/, /^\/open\/[pu]\/[A-Za-z0-9._-]{1,64}$/, /^\/b\/[A-Za-z0-9_-]{1,64}(?:\/ad\/[A-Za-z0-9_-]{1,64})?$/, /^\/s\/[A-Za-z0-9_-]{1,64}(?:\/file\/[a-z0-9]{2,8})?$/];
+// What a visitor sends from them: an ad that was seen, a report, an answer to an invitation, a message to a site's owner.
+const SENT = [/^\/ad$/, /^\/report\/[A-Za-z0-9_-]{1,64}$/, /^\/invitation\/[A-Za-z0-9_-]{1,64}\/(?:reply|report)$/, /^\/s\/[A-Za-z0-9_-]{1,64}\/form$/];
+// The settings in an address that go along, each only in its own shape. exp and sig open a private file for a few minutes; without them it stays closed.
+const ASK = { look: /^(?:light|dark|glass)$/, get: /^1$/, q: /^[^\u0000-\u001f]{1,60}$/, type: /^(?:all|videos|people)$/, tab: /^[a-z]{2,10}$/, page: /^\d{1,2}$/, part: /^1$/, lang: /^[a-z]{2,3}$/, state: /^[A-Z]{2,3}$/, exp: /^\d{1,12}$/, sig: /^[0-9a-f]{1,64}$/, w: /^\d{1,5}$/, e: /^\d{1,12}$/, end: /^\d{1,6}(?:\.\d{1,2})?$/, t: /^(?:\d{1,6}(?:\.\d{1,2})?|[0-9a-f]{16,64})$/ };
 // The photos and videos on those pages: the API decides who may see a file (a visitor gets only what is open to everybody); here it only passes through.
 const FILES = [/^\/media\/[A-Za-z0-9_-]{6,64}\.[a-z0-9]{2,5}$/, /^\/hls\/[A-Za-z0-9_-]{6,64}\/(?:master|\d{3,4})(?:_\d{3,5})?\.(?:m3u8|ts)$/];
 const fileOf = path => FILES.some(r => r.test(path));
-export const memberPath = path => MEMBER.some(r => r.test(path)) || fileOf(path);
+export const memberPath = (path, method = 'GET') => method === 'POST' ? SENT.some(r => r.test(path)) : MEMBER.some(r => r.test(path)) || fileOf(path);
 const KEEP = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'location', 'content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
 async function memberPage(req, res, cfg) {
-  const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
+  const [path, q] = req.url.split('?'); const asks = new URLSearchParams(q || ''), sends = req.method === 'POST', size = Number(req.headers['content-length'] ?? NaN);
+  if (sends && !(size >= 0 && size <= 8192)) return json(res, 413, { detail: 'Too much text' });
   const file = fileOf(path); const api = new URL(cfg.apiOrigin).origin;
   const safe = path.split('/').map(x => encodeURIComponent(x).replace(/%40/g, '@')).join('/');
   const to = new URL(`${api}${file ? '' : '/_site'}${safe}`);   // the host is always ours, and no part of the path can leave its place
   if (to.origin !== api) return json(res, 404, { detail: 'Not found' });
-  if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
-  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
+  for (const [k, shape] of Object.entries(ASK)) if (shape.test(asks.get(k) ?? '')) to.searchParams.set(k, asks.get(k));
+  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(sends ? { 'content-type': req.headers['content-type'] || 'application/json', 'content-length': size } : {}), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
     const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
-    if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
+    if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
     if (file) { h['Content-Security-Policy'] = "default-src 'none'; sandbox"; h['X-Content-Type-Options'] = 'nosniff'; }
     res.writeHead(r.statusCode || 502, h); r.pipe(res); res.on('close', () => r.destroy());
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
   fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
-  fwd.end();
+  if (sends) req.pipe(fwd); else fwd.end();
 }
 
 let cspCache;
@@ -278,7 +287,7 @@ export function oneSlash(p) {
 }
 
 /** Short addresses people type or that older links use, and the page each one means. Only used when the website has no page of its own there. */
-const SHORT = { '/hush': '/features/hush', '/glow': '/features/glow', '/app': '/download', '/ads': '/advertisers' };
+const SHORT = { '/hush': '/features/hush', '/glow': '/features/glow', '/app': '/download', '/ads': '/advertisers', '/legal/privacy': '/privacy', '/legal/terms': '/terms' };
 export const shortAddress = p => (Object.hasOwn(SHORT, p.toLowerCase()) ? SHORT[p.toLowerCase()] : null);
 
 async function serveStatic(req, res, cfg) {
@@ -342,7 +351,7 @@ export function createApp(cfg = config()) {
       if (path === '/api/contact') return await handleContact(req, res, cfg);
       if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
-      if (cfg.apiOrigin && ['GET', 'HEAD'].includes(req.method) && memberPath(path)) return await memberPage(req, res, cfg);
+      if (cfg.apiOrigin && ['GET', 'HEAD', 'POST'].includes(req.method) && memberPath(path, req.method)) return await memberPage(req, res, cfg);
       return await serveStatic(req, res, cfg);
     } catch (e) {
       console.error('[server]', e);
