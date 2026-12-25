@@ -21,7 +21,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .perms import perm
-from .security import audit, current_user
+from .security import audit
 
 BASE["features"].setdefault("reportFiles", False); META.setdefault("reportFiles", ("money", "vibeloop5", "normal", []))
 router = APIRouter(tags=["admin"])
@@ -174,7 +174,7 @@ def _on(db: Session) -> bool:
     return feature(db, None, "reportFiles") is True
 
 
-def _may(name: str, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> tuple[Rep, str]:
+def _may(name: str, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)) -> tuple[Rep, str]:
     """Sync, before the page's own check: the switch, and the right to take this area's data out ("export")."""
     r = REPORTS.get(name)
     if not r or not _on(db): raise HTTPException(404, "Not available")

@@ -79,7 +79,7 @@ def test_reviewed_language_words(client, admin, monkeypatch):
     r = put(client, admin, "landing", was=cur["landing"], **land); assert r.status_code == 200, r.text
     for bad in ({"languages.reviewed": "ta,xx"}, {"fr:home.heroTitle": "x"}, {"ta:home.nope": "x"}, {"ta:web.signOut": "x"}):
         assert put(client, admin, "landing", was=r.json(), texts=bad).status_code == 422, bad      # only listed codes and keys; web words belong to the Ads Manager
-    ads = put(client, admin, "adsPortal", was=cur["adsPortal"], texts={"languages.reviewed": "hi", "hi:web.nav.campaigns": "कैंपेन", "hi:brand.maker": "DENDO का"}); assert ads.status_code == 200, ads.text
+    ads = put(client, admin, "adsPortal", was=cur["adsPortal"], texts={"languages.reviewed": "hi", "hi:web.nav.campaigns": "कैंपेन", "hi:brand.maker": "LoopVib का"}); assert ads.status_code == 200, ads.text
     assert put(client, admin, "adsPortal", was=ads.json(), texts={"web.signOut": "Leave"}).status_code == 422      # English stays as built
     assert put(client, admin, "adsPortal", was=ads.json(), texts={"hi:home.heroTitle": "x"}).status_code == 422      # landing words stay on the landing
     from app.site_look import shown

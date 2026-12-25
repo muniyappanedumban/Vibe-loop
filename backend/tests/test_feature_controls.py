@@ -82,7 +82,7 @@ FINE = {"safeWord", "lookColourSafe", "staffBuild", "studioSafeZone", "rajiScree
           # vibeloop8 at the fold, 12 Dec: the website's sign-in button (admin-only, like the sign-in methods); a share-by-link feature ("priv" only; off = links refused)
         "passwordLogin", "codeLogin", "smsCodeLogin", "emailCodeLogin",   # sign-in method switches are admin-only by design (vibeloop1): the word scan sees "login"/"password"
         "greenScreen", "sealedViewOnce",   # bg vibeloop9, 6 Dec: a video effect ("screen" only); view-once in an encrypted chat (off = the option is refused)
-        "addons.glow.timeLockPolls", "adworks.audienceReport", "adsDayReports", "adworks.trustedSeal", "callScreenShare", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault", "vibeSafe"}      # vibeSafe: the scam-help page (EM-14-019, OFF), information only
+        "addons.glow.timeLockPolls", "adworks.audienceReport", "adsDayReports", "adworks.trustedSeal", "callScreenShare", "reportFiles", "resumeScreen", "sealsGlow", "sealsHush", "supportReportFile", "transparencyReport", "trustVault", "vibeSafe"}      # vibeSafe: the scam-help page (EM-14-019, OFF), information only
 
 def test_what_sounds_like_safety_is_essential_or_was_looked_at():
     word = re.compile(r"safe|secur|priv|protect|lock|report|vault|consent|duress|emerg|abuse|scam|spam|appeal|moderat|staff|erase|delet|login|session|password|parent|seal|screen|block", re.I)
