@@ -1,4 +1,5 @@
 import { vsp } from '../../theme/tokens';
+import { plainState } from '../../lib/plainState';
 import { ListLoading, EmptyNote } from '../../components/ListStates';
 import { SessionsLink } from '../LoopSessions';
 import { OnMap } from '../../components/OnMap';
@@ -352,7 +353,7 @@ export function LendAHand({ navigation }: any) {
       {d ? <Chips>{Object.entries(d.causes).map(([k, n]) => <Pill key={k} label={n} active={cause === k} a11y={`Filter by ${n}`} onPress={() => setCause(cause === k ? null : k)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
         {d.needs.map(n => <Row key={n.id} icon="heart" title={n.title} sub={`${n.causeLabel} · ${n.place} · ${when(n.startsAt)} · ${n.confirmed}/${n.slots} confirmed`}
-          right={n.mySignup ? <Tag label={n.mySignup.status.toUpperCase()} /> : n.full ? <Tag label={$t("app.screens.extras.B13.full", "FULL")} color={C.inkSoft} bg={C.track} /> : n.status === 'closed' ? <Tag label={$t("app.screens.extras.B13.closed", "CLOSED")} color={C.inkSoft} bg={C.track} /> : undefined}
+          right={n.mySignup ? <Tag label={plainState(n.mySignup.status, $t).toUpperCase()} /> : n.full ? <Tag label={$t("app.screens.extras.B13.full", "FULL")} color={C.inkSoft} bg={C.track} /> : n.status === 'closed' ? <Tag label={$t("app.screens.extras.B13.closed", "CLOSED")} color={C.inkSoft} bg={C.track} /> : undefined}
           onPress={() => navigation.navigate('LendAHandNeed', { id: n.id })} />)}
         {!d.needs.length ? <Empty text={view === 'upcoming' ? 'No upcoming needs — post one if you need hands.' : view === 'joined' ? "You haven't signed up for anything yet." : "You aren't organising anything."} /> : null}
       </Card>}
@@ -385,7 +386,7 @@ export function LendAHandNeed({ route, navigation }: any) {
       </Card> : <>
         <CollapsibleSection screen="LendAHandNeed" id="volunteers" index={0} title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
           {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: vsp(6) }}>
-            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
+            <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${plainState(s.status, $t)}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} right={s.note ? <ReportFlag id={`signup:${s.id}`} /> : undefined} />
             {s.status !== 'declined' || !d.full ? <View style={{ flexDirection: 'row', gap: 8 }}>
               {s.status !== 'confirmed' ? <Btn small title={$t("app.screens.extras.B13.confirm", "Confirm")} style={{ flex: 1 }} disabled={busy || d.full} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: true }), 'Confirmed')} /> : null}
               {s.status !== 'declined' ? <Btn small kind="ghost" title={$t("app.screens.extras.B13.decline", "Decline")} style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/signups/${s.id}/decide`, { confirm: false }), 'Declined')} /> : null}

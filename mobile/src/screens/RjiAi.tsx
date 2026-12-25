@@ -2,6 +2,7 @@
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
 import { vfs, vsp } from '../theme/tokens';
+import { plainState, plainKind } from '../lib/plainState';
 import { CHero } from '../ads/cLook';
 import { TourSpot } from '../components/Tour';
 import { RajiHero } from '../components/RajiHero';
@@ -384,9 +385,9 @@ function AccountCard() {
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSupport.accounthead', 'MY ACCOUNT')}</Text>
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
     {err && OWN_OFF.test(err) ? <TurnOnHere sw="accountChecks" onDone={load} onErr={setErr} /> : err ? <Btn small kind="ghost" title={$t('app.screens.RjiAi.again', 'Try again')} style={{ marginTop: 8 }} onPress={load} /> : null}
-    {a ? <><Row title={`@${a.account.handle} · ${a.account.status}`} sub={`${$t('app.screens.RjiAi.acc_plan', 'RAJI plan')}: ${a.plan.name}`} />
-      {a.orders.map(o => <Row key={o.id} title={`${o.amountText} · ${o.status}`} sub={`${o.kind} · ${when(o.at)}`} />)}
-      {a.tickets.map(t => <Row key={t.code} title={`${$t('app.screens.RjiAi.acc_ticket', 'Ticket')} ${t.code} · ${t.status}`} sub={`${t.category} · ${when(t.at)}`} />)}
+    {a ? <><Row title={`@${a.account.handle} · ${plainState(a.account.status, $t)}`} sub={`${$t('app.screens.RjiAi.acc_plan', 'RAJI plan')}: ${a.plan.name}`} />
+      {a.orders.map(o => <Row key={o.id} title={`${o.amountText} · ${plainState(o.status, $t)}`} sub={`${plainKind(o.kind, $t)} · ${when(o.at)}`} />)}
+      {a.tickets.map(t => <Row key={t.code} title={`${$t('app.screens.RjiAi.acc_ticket', 'Ticket')} ${t.code} · ${plainState(t.status, $t)}`} sub={`${plainKind(t.category, $t)} · ${when(t.at)}`} />)}
       <Text style={[T.tiny, { color: k.soft, marginTop: 6 }]}>{$t("app.screens.RjiAi.read_from", "Read from:")} {a.sources.join(', ')}. {a.note}</Text></> : null}</Card>;
 }
 
@@ -492,7 +493,7 @@ export function RjiTasks() {
       {extra.full ? <MoreFields v={more} set={setMore} accent={k.accent} repeats={daily} /> : null}
       <Btn small title={$t('app.screens.RjiTasks.add', 'Add')} disabled={!at.trim()} onPress={() => call('POST', '/rji/tasks', { action: text.trim() ? 'remind' : 'summary', when: at.trim(), text: text.trim(), trigger: daily ? 'daily' : 'at', ...(extra.full ? { priority: more.priority, ...(more.deadline.trim() ? { deadline: more.deadline.trim() } : {}), ...(daily && more.untilDays ? { untilDays: more.untilDays } : {}) } : {}) }).then(() => { show('Planned'); setText(''); setAt(''); setMore(NO_MORE); load(); }).catch(e => setErr(e?.message ?? $t('app.screens.RjiAi.fb19', 'Not planned')))} /></Card>
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiTasks.empty', 'No tasks yet.') : null} />
-    {extra.full && items ? <TaskList items={items as any} extra={extra} k={k} when={when} reload={load} show={show} /> : (items ?? []).map(t => <Card key={t.id}><Row title={t.action === 'remind' ? (t.payload?.text || 'Reminder') : 'Notification summary'} sub={`${when(t.dueAt)} · ${t.trigger} · ${t.status}${t.result ? ' · ' + t.result : ''}${t.error ? ' · ' + t.error : ''}`}
+    {extra.full && items ? <TaskList items={items as any} extra={extra} k={k} when={when} reload={load} show={show} /> : (items ?? []).map(t => <Card key={t.id}><Row title={t.action === 'remind' ? (t.payload?.text || 'Reminder') : 'Notification summary'} sub={`${when(t.dueAt)} · ${plainKind(t.trigger, $t)} · ${plainState(t.status, $t)}${t.result ? ' · ' + t.result : ''}${t.error ? ' · ' + t.error : ''}`}
       right={t.status === 'waiting' || t.status === 'paused' ? <Chip label={$t("app.screens.RjiAi.remove", "Remove")} color={k.accent} onPress={() => call('DELETE', `/rji/tasks/${t.id}`).then(load).catch(e => setErr(e?.message))} /> : undefined} /></Card>)}
   </Screen>{toast}</View>;
 }
@@ -696,7 +697,7 @@ export function RjiAds({ navigation, route }: any) {
         <Btn small title={busy ? '…' : $t('app.screens.RjiAds.make', 'Make a draft')} disabled={busy} style={{ marginTop: 8 }} onPress={makeDraft} />
         <Text style={[T.tiny, { color: k.soft, marginTop: 6 }]}>{$t("app.screens.RjiAi.a_draft_only_review_it_and_send_it_for_r", "A draft only. Review it and send it for review yourself; nothing is spent until approved and funded.")}</Text></Card>
       {(ov?.campaigns ?? []).map(c => <Card key={c.id}>
-        <Row title={`${c.name || '(untitled)'} · ${c.status}`} sub={`${c.objective} · ${c.spentText} of ${c.budgetText} (${c.pctSpent}%)`} tint={c.pctSpent >= 80 ? k.accent : k.soft} />
+        <Row title={`${c.name || '(untitled)'} · ${plainState(c.status, $t)}`} sub={`${c.objective} · ${c.spentText} of ${c.budgetText} (${c.pctSpent}%)`} tint={c.pctSpent >= 80 ? k.accent : k.soft} />
         <Text style={[T.tiny, { color: k.soft }]}>{c.impressions} {$t("app.screens.RjiAi.views", "views ·")} {c.clicks} {$t("app.screens.RjiAi.taps", "taps")}{c.cpc != null ? ` · CPC ${c.cpc}` : ''}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
         {c.recommendations.map((r, i) => <Text key={i} style={[T.small, { color: k.ink, marginTop: 4 }]}>• {r.text}</Text>)}
         {c.status === 'draft' || c.status === 'changes' ? <FieldRow style={{ gap: 8, marginTop: 8 }}>
