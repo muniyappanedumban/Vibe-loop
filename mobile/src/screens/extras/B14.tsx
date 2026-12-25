@@ -30,7 +30,7 @@ const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
   : <ListLoading style={{ marginTop: 30 }} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
-  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; });
+  (method: string, path: string, body?: any, ok?: string) => call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); e.told = true; throw e; });
 const quiet = (p: Promise<any>) => p.catch(() => undefined);
 const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;

@@ -39,7 +39,7 @@ const nextClock = (s: string) => { const m = s.trim().match(/^(\d{1,2}):(\d{2})$
 function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) {
   const [busy, setBusy] = useState(false);
   const act = (method: string, path: string, body?: any, ok?: string) => { setBusy(true);
-    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); throw e; }).finally(() => setBusy(false)); };
+    return call(method, path, body).then(r => { reload(); if (ok) show(ok); return r; }).catch(e => { show(e.message, 'err'); e.told = true; throw e; }).finally(() => setBusy(false)); };
   return { busy, act: (m: string, p: string, b?: any, ok?: string) => act(m, p, b, ok).catch(() => undefined) };
 }
 

@@ -7,6 +7,8 @@ import { skyHue, onSpark, skylineOn, sparkOnHero, skyTint } from '../theme/skyli
 import { skyWords, SKY_RADIUS } from '../theme/skyline';
 import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
+import { pressFault } from '../lib/pressFault';
+import { notify } from '../lib/dialog';
 import { tall } from '../lib/tall';
 import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
@@ -131,11 +133,17 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
+/** A press that failed while its screen said nothing: say it (lib/pressFault). Until 26 Dec it was swallowed here and the button looked dead. */
+function tellPress(e: any) {
+  const f = pressFault(e, $t('app.shop.failed', 'That didn’t work. Try again.'));
+  if (f.report) (require('../lib/crash') as typeof import('../lib/crash')).report(e);
+  if (f.say) void notify(f.say);
+}
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   // owner 22 Dec (simple): one tap = one action. While the press is still working (a promise) or within 250 ms (a bounce), more taps do nothing; steppers still count every deliberate tap.
   const busy = React.useRef(0);
   const bk = useScreenKey(); const once = onPress ? () => { const now = Date.now(); if (busy.current > now) return; busy.current = now + 250; if (kind !== 'ghost') clearEdited(bk); let r: any; try { r = (onPress as any)(); } catch (e) { busy.current = 0; throw e; }
-    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, () => { busy.current = 0; }); } } : undefined;
+    if (r && typeof r.then === 'function') { busy.current = Infinity; r.then(() => { busy.current = Date.now() + 300; }, (e: any) => { busy.current = 0; tellPress(e); }); } } : undefined;
   const tap = once && kind !== 'ghost' ? () => { buzz(); once(); } : once;      // owner polish 19 Dec: a light tap on book, pay, send, confirm (hapticControls + the person's choice; off: nothing)
   const sky = useSkyline('glow'); const w = sky ? skyWords(title) : null; if (w?.icon && !icon) icon = w.icon;   // R190: a leading tick/cross/star in the words becomes the icon
   const h = sky ? (small ? 44 : 50) : small ? 44 : 54; const k = ctl();   // 44: the touch rule (conform check, 13 Dec)
