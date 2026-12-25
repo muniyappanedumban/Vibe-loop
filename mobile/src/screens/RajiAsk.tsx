@@ -1,12 +1,15 @@
 // RAJI 1.0: ask anything basic (owner approved the preview, 13 Dec 2026). Behind features.rji + features.raji01 (OFF) and the person's own switch.
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
-import { t as $t } from '../lib/config';
+import { t as $t, useShownLang } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useRef, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { View, Text, Linking, Platform, Pressable } from 'react-native';
 import { useHoldToTalk } from '../lib/holdToTalk';
+import { helpHear } from '../lib/hearHelp';
+import { speakLang } from '../lib/speechLang';
+import { SpeakLang } from '../components/SpeakLang';
 import { inkOn } from '../lib/contrast';
 import { RajiSources } from '../components/RajiSources';
 import { RajiWait } from '../components/RajiWait';
@@ -27,7 +30,10 @@ export function RajiAsk({ navigation, route }: any) {
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? $t('app.screens.RajiAsk.fb1', 'Could not load'))); };
   useEffect(load, []);
   useEffect(() => { if (full && st?.on && st.mine !== false && !turns.length) send(); }, [st]);      // eslint-disable-line react-hooks/exhaustive-deps
-  const hold = useHoldToTalk('en-IN', w => setTxt(x => (x ? `${x} ${w}` : w).slice(0, RAJI_MAX)), () => setErr($t(K + 'no_mic', "This phone can't listen right now. Check the microphone permission, or type.")));
+  const [own, setOwn] = useState<string | null>(null); const lang = speakLang(own, useShownLang());      // spoken in the person's own language, not always English
+  const hold = useHoldToTalk(lang, w => setTxt(x => (x ? `${x} ${w}` : w).slice(0, RAJI_MAX)), why => { if (why) helpHear(why, lang); else setErr($t(K + 'no_mic', "This phone can't listen right now. Check the microphone permission, or type.")); });
+  useEffect(() => { if (hold.can) call<{ lang?: string }>('GET', '/rji/settings').then(r => setOwn(r.lang ?? null)).catch(() => {}); }, [hold.can]);
+  const speak = (code: string) => { const was = own; setOwn(code); call('PUT', '/rji/settings', { lang: code }).catch(e => { setOwn(was); setErr(e?.message ?? $t(K + 'fb2', 'That did not work. Try again.')); }); };
   const why = recentWhy();
   const turn = useRef(0);      // an answer that comes after Stop is dropped
   const stop = () => { turn.current++; setBusy(false); setTurns(t => t.map((x, i) => (i === t.length - 1 && !x.a ? { ...x, err: $t(K + 'stopped', 'You stopped this answer.') } : x))); };
@@ -112,6 +118,7 @@ export function RajiAsk({ navigation, route }: any) {
             {hold.can ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'hold', 'Hold to talk')} onPressIn={hold.down} onPressOut={hold.up}
               style={{ minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: S.sm, borderWidth: 1, borderColor: C.line, backgroundColor: hold.on ? C.violetSoft : 'transparent' }}>
               <Text style={{ color: C.ink, fontWeight: '700' }}>{hold.on ? $t(K + 'listening', 'Listening… let go to stop') : $t(K + 'hold', 'Hold to talk')}</Text></Pressable> : null}
+            {hold.can ? <SpeakLang lang={lang} onPick={speak} /> : null}
             <View style={{ height: S.md }} />
           {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
             {why ? <Chip label={$t(K + 'why_notif', 'Why did I get that notification?')} onPress={() => send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, why)} /> : null}

@@ -8,6 +8,7 @@ import { call, useSession } from '../lib/api';
 import { onEvent } from '../lib/realtime';
 import { liveSheet } from '../theme/liveSheet';
 import { canOnPhone } from '../lib/phoneTranscript';
+import { deafOf, type Deaf } from '../lib/speechLang';
 import { addHeard, callReads, lineOf, listens, onlyCaptions, view, type Heard, type RajiCallState, type Summary } from '../lib/rajiCall';
 
 export function RajiCallLayer({ callId, live, muted = false, name = '', top = 124, right = 12 }: { callId: string | null; live: boolean; muted?: boolean; name?: string; top?: number; right?: number }) {
@@ -61,8 +62,8 @@ export function RajiCallLayer({ callId, live, muted = false, name = '', top = 12
 }
 
 /** My own speech to words, on this phone only (requiresOnDeviceRecognition). Off on the web and when the phone can't. */
-export function useHearMe(go: boolean, lang: string, send: (t: string) => void, part?: (t: string) => void) {      // part: the words so far, while the person is still speaking
-  const cb = useRef(send); cb.current = send; const pb = useRef(part); pb.current = part; const live = !!part;
+export function useHearMe(go: boolean, lang: string, send: (t: string) => void, part?: (t: string) => void, deaf?: (why: Deaf) => void) {      // part: the words so far, while the person is still speaking; deaf: the phone can't hear and has stopped (lib/hearHelp)
+  const cb = useRef(send); cb.current = send; const pb = useRef(part); pb.current = part; const db = useRef(deaf); db.current = deaf; const live = !!part;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
     let S: any; let stopped = false; let again: any = null; const subs: any[] = [];
@@ -71,7 +72,7 @@ export function useHearMe(go: boolean, lang: string, send: (t: string) => void, 
     const start = () => { if (!stopped) try { S.start({ lang, interimResults: live, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true, ...(live ? { iosVoiceProcessingEnabled: true } : {}) }); } catch {} };
     subs.push(S.addListener('result', (e: any) => { const t = String(e?.results?.[0]?.transcript ?? '').trim(); if (e?.isFinal && t) cb.current(t); else if (t) pb.current?.(t); }));
     subs.push(S.addListener('end', () => { if (!stopped) again = setTimeout(start, 600); }));
-    subs.push(S.addListener('error', (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'language-not-supported') stopped = true; }));
+    subs.push(S.addListener('error', (e: any) => { const why = deafOf(e?.error); if (why && !stopped) { stopped = true; db.current?.(why); } }));
     start();
     return () => { stopped = true; if (again) clearTimeout(again); subs.forEach(x => { try { x.remove(); } catch {} }); try { S.abort(); } catch {} };
   }, [go, lang, live]);
