@@ -17,7 +17,7 @@ def test_every_kind_has_a_price_page_and_a_tax_line(client, admin, riya):
     assert set(MP.KINDS) - set(T.CATEGORIES) == {"ad_topup", "shop_wallet"} and "ad_spend" in T.CATEGORIES
     assert client.get("/admin/money/collected", headers=riya).status_code in (401, 403)
     d = client.get("/admin/money/collected?includeTest=true", headers=admin).json()
-    assert [k["kind"] for k in d["kinds"]] == list(MP.KINDS) and d["services"] and all(k["priceBy"] and k["page"] for k in d["kinds"])
+    assert [k["kind"] for k in d["kinds"]] == list(MP.KINDS) and sum(s["prices"] for s in d["services"]) == sum(len(s["items"]) for s in d["services"]) > 100 and all(k["priceBy"] and k["page"] for k in d["kinds"])
 
 
 @pytest.mark.parametrize("kind", ["coaching", "ticket", "booking", "brief", "product"])

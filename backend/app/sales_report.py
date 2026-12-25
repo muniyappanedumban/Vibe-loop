@@ -80,7 +80,9 @@ def collected(months: int = Query(3, ge=1, le=36), includeTest: bool = False, a:
     kinds = [{"kind": k, "name": n, "switch": f"pay_{k}", "on": MP._f(db, None, f"pay_{k}"), "open": MP.shown(db, None, k), **{x: got.get(k, none)[x] for x in none}, "gst": int(taxes.get(k, 0)), "gstBps": rate(k), "waiting": int(wait.get(k, 0)),
               "priceBy": PRICE_AT[k][0], "page": PRICE_AT[k][1]} for k, n in MP.NAMES.items()]
     PB.ensure(db); parts: dict[str, dict] = {}
-    for sec, on in db.execute(select(PB.PriceItem.section, PB.PriceItem.active)): x = parts.setdefault(sec, {"section": sec, "prices": 0, "onSale": 0}); x["prices"] += 1; x["onSale"] += bool(on)
+    sold = {x["code"]: x["sold"] for x in d["services"]}
+    for sec, code, name, price, on in db.execute(select(PB.PriceItem.section, PB.PriceItem.code, PB.PriceItem.name, PB.PriceItem.price, PB.PriceItem.active).order_by(PB.PriceItem.order_no)):
+        x = parts.setdefault(sec, {"section": sec, "prices": 0, "onSale": 0, "items": []}); x["prices"] += 1; x["onSale"] += bool(on); x["items"].append({"code": code, "name": name, "price": price, "on": bool(on), "sold": sold.get(code, 0)})
     ads = -int(db.scalar(select(func.coalesce(func.sum(JL.amount), 0)).join(E, E.id == JL.entry_id).where(JL.account == "revenue_ads", E.at >= since, *(() if includeTest else (E.test_mode.is_(False),)))) or 0)
     n = lambda q: int(db.scalar(q) or 0)      # noqa: E731
     checks = [{"name": "Paid orders missing in the ledger", "count": n(select(func.count()).select_from(O).where(O.status.in_(("paid", "refunded", "chargeback")), *w, ~select(E.id).where(E.ref == O.id).exists()))},
