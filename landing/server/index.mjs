@@ -276,6 +276,10 @@ export function oneSlash(p) {
   return '/' + p.slice(a, b);
 }
 
+/** Short addresses people type or that older links use, and the page each one means. Only used when the website has no page of its own there. */
+const SHORT = { '/hush': '/features/hush', '/glow': '/features/glow', '/app': '/download', '/ads': '/advertisers' };
+export const shortAddress = p => (Object.hasOwn(SHORT, p.toLowerCase()) ? SHORT[p.toLowerCase()] : null);
+
 async function serveStatic(req, res, cfg) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   const url = new URL(req.url, 'http://x');
@@ -292,6 +296,8 @@ async function serveStatic(req, res, cfg) {
   if (plain) { res.writeHead(301, { Location: plain + url.search }); return res.end(); }
   const hide = await hiddenPages(cfg);
   let file = isHidden(rel, hide) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  const meant = file ? null : shortAddress(url.pathname);
+  if (meant && !isHidden(meant, hide) && await loadFile(join(cfg.dist, meant, 'index.html'))) { res.writeHead(302, { Location: meant + url.search }); return res.end(); }
   let status = 200;
   if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
     const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));

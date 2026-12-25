@@ -123,7 +123,7 @@ export function SignIn() {
         {step.kind === 'ask' && name === 'for Business' && cfg.data?.features?.qrPair === true && <button type="button" className="btn btn--block" onClick={() => setQr(true)}>Sign in with a QR code</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
-        <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
+        <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.{' '}
           {name === 'for Business' ? 'Then add your business with its GSTIN or PAN.' : 'Hush stays ad-free — advertising runs on Glow only.'}</p>
       </form>
     </main>

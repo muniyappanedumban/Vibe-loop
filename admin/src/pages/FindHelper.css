@@ -19,7 +19,7 @@
 .fh .btn.sm { min-height: 44px; } .fh .linkbtn { min-height: 44px; padding: 0 4px; }
 .fh form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
 .fh form input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; font-size: 16px; background: var(--bg); color: var(--ink); border: 1px solid var(--inkSoft); border-radius: var(--r1); } .fh form .btn { min-height: 44px; }
-.content { padding-bottom: 96px; }      /* the last row of a page is never under the button */
+.content.content { padding-bottom: 96px; }      /* the last row of a page is never under the button */
 @media (max-width: 640px) {
   .fh-open { right: 16px; bottom: 16px; } .fh { inset: auto 0 0 0; width: 100%; height: min(86dvh, 720px); border-radius: var(--r2) var(--r2) 0 0; z-index: 61; }
 }
