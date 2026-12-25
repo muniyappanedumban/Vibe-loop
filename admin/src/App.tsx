@@ -2566,7 +2566,8 @@ function PromosPage() {
     const flip = () => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), promos: !enabled } } }), `Promos ${enabled ? 'switched off' : 'switched on'} for everyone`, layers.reload);
     const set = (p: Partial<PromoRow>) => setD(x => x && { ...x, ...p });
     const setT = (p: Partial<PromoTarget>) => setD(x => x && { ...x, target: { ...x.target, ...p } });
-    const save = () => d && run(() => d.id ? api(`/admin/promos/${d.id}${d.tag ? `?was=${d.tag}` : ''}`, { method: 'PATCH', body: d }).catch(e => { list.reload(); throw e; }) : api<PromoRow>('/admin/promos', { method: 'POST', body: d }), d.id ? 'Saved successfully.' : 'Promo created', () => { list.reload(); prev.reload(); open(null); });
+    const shownTag = d?.tag ?? '';      // UX 56: what this page showed; empty = no check
+    const save = () => d && run(() => d.id ? api(`/admin/promos/${d.id}?was=${shownTag}`, { method: 'PATCH', body: d }).catch(e => { list.reload(); throw e; }) : api<PromoRow>('/admin/promos', { method: 'POST', body: d }), d.id ? 'Saved successfully.' : 'Promo created', () => { list.reload(); prev.reload(); open(null); });
     const upload = async (f: File | undefined) => {
       if (!f) return; setPct(0);
       await run(() => uploadFile(f, setPct), 'Media uploaded', r => set({ mediaUrl: r.url, kind: r.kind === 'video' ? 'video' : d?.kind === 'video' ? 'image' : d?.kind ?? 'image' }));
@@ -2729,7 +2730,8 @@ export const personHref = (id: string) => { const [p, qs = ''] = location.hash.s
 /** Role, plan, sign-in and Suspend, in the person's own page. The list shows only what tells people apart (owner's list, 26 Dec). */
 function MemberAccount({ m, row, changed }: { m: Member; row?: ApiUser; changed: () => void }) {
   const { run, busy } = useAct(); const me = getUser(); const may = useMay(); const u = { ...row, ...m }; const phones = (row?.phones ?? []).map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ');
-  const patch = (body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${m.id}${m.tag ? `?was=${m.tag}` : ''}`, { method: 'PATCH', body }).catch(e => { changed(); throw e; }), msg, changed);      // UX 56: refused when someone else changed the account meanwhile; the page loads again
+  const shownTag = m.tag ?? '';
+  const patch = (body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${m.id}?was=${shownTag}`, { method: 'PATCH', body }).catch(e => { changed(); throw e; }), msg, changed);      // UX 56: refused when someone else changed the account meanwhile; the page loads again
   /** UX 48: before a role changes, what the person gains and loses (staff who may see the role table). */
   const changeRole = async (role: string) => {
     let line = ''; if (may('roles.read')) try { const p = await api<CanDo>(`/admin/staff/${encodeURIComponent(m.id)}/can-do?role=${encodeURIComponent(role)}`); if (p.ifRole) line = '\n' + roleChangeLines(p.ifRole.gain, p.ifRole.lose, p.areas); } catch { /* no preview: the question still comes */ }

@@ -140,7 +140,7 @@ test('UX 52: export status words: being made, ready with size and time, failed w
 test('UX 56 + 57 + 62: editors send what they saw; reports name IST and ₹; pages put actions in the shared header', () => {
   const read = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
   const app = read('App.tsx');
-  assert.match(app, /\?was=\$\{m\.tag\}/); assert.match(app, /can-do\?role=/); assert.match(read('pages/Catalog10k.tsx'), /was: sum\.data\?\.tag/);
+  assert.match(app, /\/admin\/users\/\$\{m\.id\}\?was=\$\{shownTag\}/); assert.match(app, /\/admin\/promos\/\$\{d\.id\}\?was=\$\{shownTag\}/); assert.match(app, /can-do\?role=/); assert.match(read('pages/Catalog10k.tsx'), /was: sum\.data\?\.tag/);
   assert.ok(app.includes('<PageActions>') && app.includes('id={PAGE_ACTIONS_ID}') && app.includes('className="pagewhy"'));
   assert.ok(app.includes('REPORT_PAGES.includes(slug)'));
 });

@@ -50,6 +50,7 @@
 /admin/ai/models/{name}/train
 /admin/ai/models/{name}/versions/{version}/activate
 /admin/announcements/{aid}/acks
+/admin/announcements/{aid}/acks/people
 /admin/announcements/{aid}/rules
 /admin/app-family/apps/{aid}
 /admin/app-family/apps/{aid}/links
@@ -117,6 +118,8 @@
 /admin/ent/prices/{pid}
 /admin/ent/templates/{t}
 /admin/export/reports/{name}
+/admin/exports/{jid}
+/admin/exports/{jid}/file
 /admin/features/history/{key}/rollback
 /admin/features/holds/{key}
 /admin/features/modes/{key}
@@ -193,6 +196,7 @@
 /admin/privacy/breaches/{iid}/notify-users
 /admin/features/center/{key}
 /admin/features/center/{key}/switch
+/admin/features/center/{key}/who
 /admin/interests/{iid}
 /admin/interests/{iid}/merge
 /admin/promo-links/{lid}/{action}
@@ -249,6 +253,8 @@
 /admin/vibemarks/{mid}/publish
 /admin/vibemarks/{mid}/rollback
 /admin/web-properties/{key}
+/admin/work-meta/{queue}
+/admin/work-meta/{queue}/{item}
 /admin/worthit/{pid}
 /admin/adpools/inventory/{place}
 /admin/adzones/{zid}
