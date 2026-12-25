@@ -35,6 +35,7 @@ test('no page asks staff to write a list as code text', () => {
 test('the history says what was done in words, and leaves names, ids, addresses, files and sentences alone', () => {
   assert.equal(actionWords('price.draft'), 'Price draft'); assert.equal(actionWords('kyc.approve'), 'KYC approve'); assert.equal(actionWords('kill_on'), 'Kill on');
   assert.equal(detailWords("jobs.home_help {'slab': {'type': 'per_unit', 'unit': 500}, 'active': False}"), 'Jobs home help slab: type: per unit, unit: 500, active: no');
+  assert.equal(detailWords("windows: {'reach': {'clickDays': 7}}; goalsOn: ['Video views', 'leads']"), 'windows: reach: click days: 7; goals on: Video views, leads');
   assert.equal(detailWords('read_only=adreview.read,config.read'), 'Read only: Adreview read, Config read');
   for (const x of ["It doesn't open {yet}", '@riya.makes', 'riya.makes@example.com', 'https://loopvib.example/a/b.png', 'vibeloop-audit.csv', 'usr_abcdef', 'ord_9f2c', 'Refund of ₹1,200 for order 14']) assert.equal(detailWords(x), x);
 });
