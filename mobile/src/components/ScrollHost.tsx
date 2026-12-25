@@ -1,7 +1,7 @@
 // Shared scroll behaviour for Screen (Glow) and CScreen (Hush): a section that opens scrolls itself into view, and a
 // floating "back to top" button appears after the user has scrolled down. One implementation for both looks.
 import { t as $t } from '../lib/config';
-import { NavigationRouteContext } from '@react-navigation/native';
+import { NavigationContext, NavigationRouteContext } from '@react-navigation/native';
 import { noteScroll, scrollAfterLook } from '../theme/liveSheet';
 import React from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
@@ -10,6 +10,7 @@ import { Icon } from './Icon';
 import { partOf } from '../theme/designs';
 import { reduceMotion, Fx, useMotion } from '../lib/motion';
 import { keepView, keptView, loadKept } from '../lib/recovery';
+import { listenTab } from '../lib/tabTop';
 /** hold: the page stays still while a finger works on something in it (TouchLayers). */
 type Host = { reveal: (v: View | null) => void; hold?: (on: boolean) => void; focus?: (v: View | null) => void } | null;      // focus: a typed-in box comes above the keyboard
 export const ScrollHostCtx = React.createContext<Host>(null);
@@ -38,6 +39,7 @@ export function useScrollHost(onScrollExtra?: (e: any) => void, keep?: string) {
     return () => ts.forEach(clearTimeout); }, [keep]);
   const onScroll = (e: any) => { const y = e.nativeEvent.contentOffset.y; noteScroll(routeKey, y); if (keep) { if (y > 0) down.current = true; else if (down.current) mine.current = true; } if (keep && e.nativeEvent?.contentSize) keepView(keep, { y: Math.max(0, Math.round(y)) }); const f = showTopButton(y); setFar(p => (p === f ? p : f)); setMoved(y > 4); onScrollExtra?.(e); };
   const toTop = () => scroll.current?.scrollTo({ y: 0, animated: !reduceMotion() });
+  const nav = React.useContext(NavigationContext) as any; const topNow = React.useRef(toTop); topNow.current = toTop; React.useEffect(() => listenTab(nav, () => topNow.current()), [nav]);   // a tap on the tab one is on already
   return { scroll, inner, host, held, far, moved, onScroll, toTop, mine };
 }
 /** Once the page has scrolled, its text doesn't run under the phone's clock and icons. */
