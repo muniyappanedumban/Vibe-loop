@@ -72,7 +72,7 @@ export function BusinessPlaces() {
         <Text style={[T.small, gap]}>{$t(K + 'kept_sub', 'For your own count. It does not change the stock in your shop.')}</Text>
         {r.stock.map((l, i) => <View key={i} style={{ paddingBottom: S.sm, marginBottom: S.sm, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Field label={$t(K + 'thing', 'Thing')} value={l.name} onChangeText={name => line(i, { name })} maxLength={60} />
-          <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'qty', 'How many')} value={l.qty ? String(l.qty) : ''} onChangeText={v => line(i, { qty: whole(v) })} keyboardType="number-pad" maxLength={8} /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'qty', 'How many')} value={l.qty ? String(l.qty) : ''} onChangeText={v => line(i, { qty: whole(v) })} keyboardType="number-pad" maxLength={8} /></View>
             <View style={{ flex: 1 }}><Field label={$t(K + 'unit', 'Unit')} placeholder="kg" value={l.unit} onChangeText={unit => line(i, { unit })} maxLength={12} autoCapitalize="none" /></View>
             <View style={{ flex: 1 }}><Field label={$t(K + 'low', 'Low at')} value={l.low ? String(l.low) : ''} onChangeText={v => line(i, { low: whole(v) })} keyboardType="number-pad" maxLength={8} /></View></View>
           <Btn small kind="ghost" title={$t(K + 'remove_line', 'Remove this line')} onPress={() => x.set({ stock: r.stock.filter((_, j) => j !== i) })} style={{ alignSelf: 'flex-start' }} /></View>)}

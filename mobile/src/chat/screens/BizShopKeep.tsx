@@ -116,7 +116,7 @@ function BizQuote({ cid, onClose }: { cid: string; onClose: () => void }) {
     call('POST', `/conv/${cid}/quotes`, { lines: ok.map(l => ({ title: l.title.trim(), qty: Number(l.qty), paise: paiseOf(l.price) })), gstPct: gst, validDays: Math.max(1, Math.min(60, Number(days) || 7)), note: note.trim() })
       .then(onClose).catch(e => setErr(failed(e))).finally(() => setBusy(false)); };
   return <CCard style={{ marginTop: S.sm, gap: S.sm }}>
-    {lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', gap: S.sm }}>
+    {lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm }}>
       <View style={{ flex: 3 }}><CInput label={$t('app.chat.BizQuote.item', 'Item')} value={l.title} onChangeText={v => set(i, 'title', v)} maxLength={80} /></View>
       <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizQuote.qty', 'Qty')} keyboardType="number-pad" value={l.qty} onChangeText={v => set(i, 'qty', v)} maxLength={6} /></View>
       <View style={{ flex: 2 }}><CInput label={$t('app.chat.BizQuote.price', 'Price ₹ each')} keyboardType="decimal-pad" value={l.price} onChangeText={v => set(i, 'price', v)} maxLength={10} /></View></View>)}

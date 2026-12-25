@@ -183,7 +183,7 @@ export function RecipeBox({ navigation }: any) {
       <Field label={$t("app.screens.extras.B4.recipe_name", "Recipe name")} value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={80} />
       <Field label={$t("app.screens.extras.B4.ingredients_one_per_line", "Ingredients (one per line)")} value={f.ingredients} onChangeText={t => setF({ ...f, ingredients: t })} multiline placeholder={'2 cups rice\n1 onion'} />
       <Field label={$t("app.screens.extras.B4.steps_one_per_line", "Steps (one per line)")} value={f.steps} onChangeText={t => setF({ ...f, steps: t })} multiline />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B4.minutes", "Minutes")} value={f.minutes} onChangeText={t => setF({ ...f, minutes: t.replace(/\D/g, '') })} keyboardType="number-pad" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B4.servings", "Servings")} value={f.servings} onChangeText={t => setF({ ...f, servings: t.replace(/\D/g, '') })} keyboardType="number-pad" /></View>
       </View>

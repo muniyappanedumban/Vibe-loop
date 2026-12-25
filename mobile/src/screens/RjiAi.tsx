@@ -664,7 +664,7 @@ export function RjiAds({ navigation, route }: any) {
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiAds.draftnew', 'DRAFT A CAMPAIGN')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{AD_GOALS.map(([g, lbl]) => <Chip key={g} label={lbl} active={goal === g} color={k.accent} onPress={() => setGoal(g)} />)}</View>
         <Field label={$t('app.screens.RjiAds.idea', 'What is the ad about?')} value={idea} onChangeText={setIdea} multiline />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.budget', 'Budget (₹)')} value={budget} onChangeText={setBudget} keyboardType="number-pad" /></View>
           <View style={{ flex: 1 }}><Field label={$t('app.screens.RjiAds.days', 'Days')} value={days} onChangeText={setDays} keyboardType="number-pad" /></View></View>
         <Btn small title={busy ? '…' : $t('app.screens.RjiAds.make', 'Make a draft')} disabled={busy} style={{ marginTop: 8 }} onPress={makeDraft} />

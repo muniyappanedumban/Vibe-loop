@@ -64,7 +64,7 @@ export function HushNightOwl({ navigation }: any) {
           {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
       </Card></Ev>
       <Card style={{ marginTop: S.md }}>
-        <View style={{ flexDirection: 'row', gap: S.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.md }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.quiet_from", "Quiet from")} value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.until", "Until")} value={to} onChangeText={setTo} placeholder="07:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
         </View>
@@ -134,7 +134,7 @@ function HushShopListScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B14.shared_shopping_list", "Shared Shopping List")} sub={$t("app.screens.extras.B14.one_list_for_the_whole_chat_tick_it_when", "One list for the whole chat — tick it when you buy it")} />
     <Card>
       <Field label={$t("app.screens.extras.B14.item", "Item")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B14.milk", "Milk")} />
-      <View style={{ flexDirection: 'row', gap: S.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.md }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.qty", "Qty")} value={qty} onChangeText={t => setQty(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="1" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.unit_optional", "Unit (optional)")} value={unit} onChangeText={setUnit} maxLength={12} placeholder={$t("app.screens.extras.B14.l_kg_packs", "L / kg / packs")} /></View>
       </View>

@@ -39,7 +39,7 @@ export function BizChatTools({ navigation }: any) {
     {t.parts.bizAway ? <CCard style={{ marginBottom: 12 }}><CToggleRow label={$t('app.chat.BizChatTools.away', 'Away message')} value={a.on} onChange={on => save({ away: { ...a, on } })} />
       <CInput label={$t('app.chat.BizChatTools.away_hint', 'Sent outside your hours, once a day per chat')} value={a.text} maxLength={500} multiline onChangeText={text => setT({ ...t, away: { ...a, text } })} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{DAYS.map((d, i) => <CBtn key={d} small kind={a.days.includes(i) ? 'aqua' : 'ghost'} title={d} onPress={() => setT({ ...t, away: { ...a, days: a.days.includes(i) ? a.days.filter(x => x !== i) : [...a.days, i].sort() } })} />)}</View>
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.opens', 'Opens (HH:MM)')} value={a.from} maxLength={5} onChangeText={from => setT({ ...t, away: { ...a, from } })} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.opens', 'Opens (HH:MM)')} value={a.from} maxLength={5} onChangeText={from => setT({ ...t, away: { ...a, from } })} /></View>
         <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.closes', 'Closes (HH:MM)')} value={a.to} maxLength={5} onChangeText={to => setT({ ...t, away: { ...a, to } })} /></View></View>
       <Text style={ct.small}>{$t('app.chat.BizChatTools.india_time', 'Times are India time.')}</Text>
       <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.save', 'Save')} disabled={busy} onPress={() => save({ away: a })} /></CCard> : null}

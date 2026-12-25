@@ -6,6 +6,7 @@ import * as Location from 'expo-location';
 import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
 import { Btn, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { FieldRow } from '../../components/FieldRow';
 import { Card } from '../../components/CompactCard';      // the compact look when lookCompact is on; the same card when off
 import { Icon } from '../../components/Icon';
 import { PlacesMap } from '../../components/PlacesMap';
@@ -30,8 +31,8 @@ function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPre
     <Text numberOfLines={2} style={{ color: C.ink, fontSize: vfs(12), fontWeight: '600', textAlign: 'center' }}>{k.name}</Text></Pressable>;
 }
 function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: string) => void; onGo: () => void }) {
-  return <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.shop.Find.search_products_shops_food", "Search products, shops, food")} value={value} onChangeText={onChange} onSubmitEditing={onGo} returnKeyType="search" maxLength={80} /></View>
-    <View style={{ marginBottom: S.md }}><SpeakToSearch onWords={onChange} /></View></View>;
+  return <FieldRow><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.shop.Find.search_products_shops_food", "Search products, shops, food")} value={value} onChangeText={onChange} onSubmitEditing={onGo} returnKeyType="search" maxLength={80} /></View>
+    <SpeakToSearch onWords={onChange} /></FieldRow>;
 }
 
 export function ShopHome({ navigation }: any) {
@@ -97,7 +98,7 @@ function Filters({ f, set, total, onDone }: { f: Find; set: (f: Find) => void; t
   const price = f.min === null && f.max === 500 ? 'low' : f.min === 500 && f.max === 1000 ? 'mid' : f.min === 1000 && f.max === null ? 'high' : null; const rupee = (s: string) => { const n = s.replace(/\D/g, '').slice(0, 7); return n ? Number(n) : null; };
   return <Card style={{ marginBottom: S.md }}>
     <Pick1 title={$t('app.shop.f_price', 'Price')} value={price} all={[['low', $t('app.shop.f_low', 'Below ₹500')], ['mid', $t('app.shop.f_mid', '₹500 to ₹1,000')], ['high', $t('app.shop.f_high', 'Above ₹1,000')]]} onPick={k => set({ ...f, min: k === 'mid' ? 500 : k === 'high' ? 1000 : null, max: k === 'low' ? 500 : k === 'mid' ? 1000 : null })} />
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.from", "From ₹")} keyboardType="number-pad" value={f.min === null ? '' : String(f.min)} onChangeText={x => set({ ...f, min: rupee(x) })} /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.to", "To ₹")} keyboardType="number-pad" value={f.max === null ? '' : String(f.max)} onChangeText={x => set({ ...f, max: rupee(x) })} /></View></View>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.md }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.from", "From ₹")} keyboardType="number-pad" value={f.min === null ? '' : String(f.min)} onChangeText={x => set({ ...f, min: rupee(x) })} /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Find.to", "To ₹")} keyboardType="number-pad" value={f.max === null ? '' : String(f.max)} onChangeText={x => set({ ...f, max: rupee(x) })} /></View></View>
     <Pick1 title={$t('app.shop.f_reach', 'Reaches me')} value={f.reach} all={[['today', $t('app.shop.f_today', 'Today')], ['tomorrow', $t('app.shop.f_tomorrow', 'Tomorrow')], ['week', $t('app.shop.f_week', 'This week')]]} onPick={reach => set({ ...f, reach })} />
     <Pick1 title={$t('app.shop.f_shop', 'Shop')} value={f.shop} all={[['small', $t('app.shop.f_small', 'Small shops')], ['brand', $t('app.shop.f_brands', 'Brands')], ['creator', $t('app.shop.f_creators', 'Creators')]]} onPick={s => set({ ...f, shop: s })} />
     <Pick1 title={$t('app.shop.f_far', 'How far')} value={f.km === null ? null : String(f.km)} all={[['1', '1 km'], ['3', '3 km'], ['10', '10 km']]} onPick={k => set({ ...f, km: k ? Number(k) : null })} />

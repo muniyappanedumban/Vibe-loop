@@ -260,7 +260,7 @@ export function QuietReply() {
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B8.away_note", "Away note")} value={form.text} onChangeText={v => setF({ ...form, text: v })} maxLength={280} multiline placeholder={$t("app.screens.extras.B8.offline_for_the_evening_i_ll_reply_tomor", "Offline for the evening — I'll reply tomorrow")} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B8.from_hh_mm", "From (HH:MM)")} value={form.start} onChangeText={v => setF({ ...form, start: v })} maxLength={5} /></View>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B8.until_hh_mm", "Until (HH:MM)")} value={form.end} onChangeText={v => setF({ ...form, end: v })} maxLength={5} /></View></View>
         <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.extras.B8.same_start_and_end_quiet_all_day", "Same start and end = quiet all day.")}</Text>

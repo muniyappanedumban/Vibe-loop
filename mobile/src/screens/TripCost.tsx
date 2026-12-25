@@ -32,7 +32,7 @@ export function TripCost({ route }: any) {
   if (!open) return <Screen><Header title={$t(K + 'title', "Trip cost")} /><Text style={T.small}>{$t(K + 'off', "Trip cost isn't available right now.")}</Text></Screen>;
   const f = FUEL_WORDS[v?.fuel ?? 'petrol']; const r = costOf({ km: num(km), per: num(per), price: num(price), toll: num(toll) || 0, people: num(people) || 1, left: left.trim() ? num(left) : null, back });
   const day = info?.price?.at ? showIsoDate(new Date(info.price.at + 19_800_000).toISOString().slice(0, 10)) : '';
-  const two = { flexDirection: 'row' as const, gap: 10 }, half = { flex: 1 };
+  const two = { flexDirection: 'row' as const, alignItems: 'flex-end' as const, gap: 10 }, half = { flex: 1 };
   return <Screen>
     <Header title={$t(K + 'title', "Trip cost")} sub={$t(K + 'sub', "Fuel or charge, toll and each person's share")} />
     <LoadState loading={!info && !err} err={info ? null : err} onRetry={() => load()} />

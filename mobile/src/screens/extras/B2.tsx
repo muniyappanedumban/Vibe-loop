@@ -149,7 +149,7 @@ export function HotTakeDuels({ navigation }: any) {
     <Header title={$t("app.screens.extras.B2.hot_take_duels", "Hot Take Duels")} sub={$t("app.screens.extras.B2.post_a_statement_people_pick_a_side_and_", "Post a statement — people pick a side and argue it in one line")} />
     <Card>
       <Field label={$t("app.screens.extras.B2.your_hot_take", "Your hot take")} value={f.statement} onChangeText={v => setF({ ...f, statement: v })} maxLength={200} placeholder={$t("app.screens.extras.B2.mornings_are_overrated", "Mornings are overrated")} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B2.side_a", "Side A")} value={f.sideA} onChangeText={v => setF({ ...f, sideA: v })} maxLength={40} /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B2.side_b", "Side B")} value={f.sideB} onChangeText={v => setF({ ...f, sideB: v })} maxLength={40} /></View>
       </View>

@@ -47,7 +47,7 @@ function Limit({ show }: { show: (m: string, k?: any) => void }) {
   const save = () => call('PUT', '/me/wallet/limit', { day: day ? rs(day) : null, week: week ? rs(week) : null }).then(() => { show($t('app.wallet.saved', 'Saved')); load(); }).catch(x => show(x.message, 'err'));
   return <Part title={$t('app.wallet.limit', 'My spending limit')} err={e} loading={!d}>{d ? <>
     <Text style={T.small}>{$t('app.wallet.used_today', 'Today')} {money(d.usedDay)}{d.day ? ` / ${money(d.day)}` : ''} · {$t('app.wallet.used_week', 'This week')} {money(d.usedWeek)}{d.week ? ` / ${money(d.week)}` : ''}</Text>
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.sm }}>
       <View style={{ flex: 1 }}><Field label={$t('app.wallet.per_day', 'Per day (₹)')} keyboardType="numeric" value={day} onChangeText={setDay} placeholder={d.day ? String(d.day / 100) : ''} /></View>
       <View style={{ flex: 1 }}><Field label={$t('app.wallet.per_week', 'Per week (₹)')} keyboardType="numeric" value={week} onChangeText={setWeek} placeholder={d.week ? String(d.week / 100) : ''} /></View>
     </View>
@@ -74,7 +74,7 @@ function Goals({ show }: { show: (m: string, k?: any) => void }) {
   return <Part title={$t('app.wallet.goals', 'Saving goals')} err={e} loading={!d}>{d ? <>
     {!d.items.length ? <EmptyNote text={$t('app.wallet.goals_none', 'No goals yet. Add one below.')} /> : d.items.map((g, i) => <Row key={i} icon="star" title={g.name}
       sub={`${money(g.saved)} / ${money(g.target)}`} right={<Btn small kind="ghost" title="+ ₹100" onPress={() => put(d.items.map((x, j) => j === i ? { ...x, saved: x.saved + 10000 } : x))} />} />)}
-    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.sm }}>
       <View style={{ flex: 2 }}><Field label={$t('app.wallet.goal_name', 'Goal')} value={name} onChangeText={setName} maxLength={40} /></View>
       <View style={{ flex: 1 }}><Field label="₹" keyboardType="numeric" value={target} onChangeText={setTarget} /></View>
     </View>
@@ -168,7 +168,7 @@ function GstTools() {
     {chk ? <><Field label="GSTIN" autoCapitalize="characters" maxLength={15} value={g} onChangeText={v => { setG(v); setR(null); }} />
       <Btn small kind="ghost" disabled={g.length !== 15} title={$t('app.wallet.check', 'Check')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/check-gstin?g=${encodeURIComponent(g)}`).then(setR).catch(() => {})} />
       {r ? <Text style={[T.small, { color: r.ok ? C.ink : C.danger }]}>{r.why}</Text> : null}</> : null}
-    {split ? <><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+    {split ? <><View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.sm }}>
       <View style={{ flex: 1 }}><Field label={$t('app.wallet.state', 'Buyer state')} value={st} onChangeText={setSt} placeholder="TN" /></View>
       <View style={{ flex: 1 }}><Field label="₹" keyboardType="numeric" value={am} onChangeText={setAm} /></View></View>
       <Btn small kind="ghost" disabled={!st || !am} title={$t('app.wallet.split', 'Show tax split')} style={{ alignSelf: 'flex-start' }} onPress={() => call('GET', `/gst/split?buyerState=${encodeURIComponent(st)}&amount=${rs(am)}`).then(setSp).catch(() => {})} />

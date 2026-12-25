@@ -92,7 +92,7 @@ function RecipeSwapScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B16.recipe_name", "Recipe name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B16.grandma_s_rasam", "Grandma's rasam")} />
       <Field label={$t("app.screens.extras.B16.ingredients_one_per_line", "Ingredients (one per line)")} value={ing} onChangeText={setIng} multiline placeholder={'Tamarind\nTomato\nPepper'} />
       <Field label={$t("app.screens.extras.B16.steps_one_per_line", "Steps (one per line)")} value={steps} onChangeText={setSteps} multiline placeholder={'Boil tamarind water\nAdd tomatoes'} />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.minutes", "Minutes")} value={mins} onChangeText={t => setMins(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" placeholder="25" /></View>
         <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B16.serves", "Serves")} value={serv} onChangeText={t => setServ(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" /></View>
       </View>

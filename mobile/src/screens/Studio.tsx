@@ -508,7 +508,7 @@ export function NewPost({ navigation, route }: any) {
             {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: S.sm, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
             {twoPhotos ? <View style={{ marginTop: S.sm, gap: S.sm }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
-              {nowThenOn && frame && frame !== 'corner' ? <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>{/* L1157 Now & Then: a word on each photo */}
+              {nowThenOn && frame && frame !== 'corner' ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.xs }}>{/* L1157 Now & Then: a word on each photo */}
                 <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.then_label", "First photo, e.g. 2019")} value={ntA} onChangeText={setNtA} maxLength={24} /></View>
                 <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.now_label", "Second photo, e.g. Today")} value={ntB} onChangeText={setNtB} maxLength={24} /></View>
               </View> : null}

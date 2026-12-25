@@ -81,7 +81,7 @@ function Coach() {
   const [rows, setRows] = useState<{ name: string; days: string }[]>([{ name: '', days: '' }]); const a = useAsk<{ tip: string }>();
   const ok = rows.filter(r => r.name.trim());
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'coach', 'Habit coach')}</Text><Text style={T.small}>{$t(K + 'coach_s', 'Days done in the last 7, for each habit.')}</Text>
-    {rows.map((r, i) => <View key={i} style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 2 }}><Field label={$t(K + 'habit', 'Habit')} value={r.name} onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, name: v } : x))} /></View>
+    {rows.map((r, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><View style={{ flex: 2 }}><Field label={$t(K + 'habit', 'Habit')} value={r.name} onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, name: v } : x))} /></View>
       <View style={{ flex: 1 }}><Field label={$t(K + 'days7', 'Days')} value={r.days} keyboardType="number-pad" onChangeText={v => setRows(rows.map((x, j) => j === i ? { ...x, days: v } : x))} /></View></View>)}
     <View style={wrap}><Btn small kind="ghost" title={$t(K + 'add', 'Add a habit')} disabled={rows.length >= 20} onPress={() => setRows([...rows, { name: '', days: '' }])} />
       <Btn small title={$t(K + 'ask', 'Ask RAJI')} disabled={a.busy || !ok.length} onPress={() => a.ask('/rji/life/coach', { habits: Object.fromEntries(ok.map(r => [r.name.trim(), Math.max(0, Math.min(7, +r.days || 0))])) })} /></View>

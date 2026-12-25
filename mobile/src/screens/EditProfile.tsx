@@ -25,6 +25,7 @@ import { View, Text, Pressable, Image, StyleSheet, KeyboardAvoidingView } from '
 import { pickMedia } from '../lib/media';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Avatar, useToast } from '../components/UI';
+import { FieldRow } from '../components/FieldRow';
 import { call, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
@@ -141,9 +142,9 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={toBox(f.social_bio ?? '')} onChangeText={v => setF({ ...f, social_bio: fromBox(v) })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
+        <FieldRow style={{ gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={toBox(f.social_bio ?? '')} onChangeText={v => setF({ ...f, social_bio: fromBox(v) })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></FieldRow>
         {f.social_bio ? <SuggestBar text={f.social_bio} kind="vibe" f={gBio} /> : null}<MojiKeyboard f={gBio} />
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={toBox(f.chat_bio ?? '')} onChangeText={v => setF({ ...f, chat_bio: fromBox(v) })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
+        <FieldRow style={{ gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={toBox(f.chat_bio ?? '')} onChangeText={v => setF({ ...f, chat_bio: fromBox(v) })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></FieldRow>
         {f.chat_bio ? <SuggestBar text={f.chat_bio} kind="bubble" f={hBio} /> : null}<MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>

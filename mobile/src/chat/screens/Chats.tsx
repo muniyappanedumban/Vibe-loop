@@ -1333,8 +1333,8 @@ const make_s = () => StyleSheet.create({
   sheet: { position: 'absolute', left: 10, right: 10, bottom: 100, backgroundColor: CC.surface, borderRadius: 24, padding: vsp(14), borderWidth: 1, borderColor: CC.line, zIndex: 60, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 18, elevation: 10 },
   composerWrap: { paddingHorizontal: vsp(10), paddingTop: vsp(6), backgroundColor: CC.bg },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, backgroundColor: CC.surface, borderRadius: R.lg, padding: vsp(6), borderWidth: 1, borderColor: CC.line },
-  round: { width: 40, height: 40, borderRadius: 14, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 40, maxHeight: 110, fontSize: vfs(15), fontWeight: '500', color: CC.ink, paddingTop: vsp(10) }, send: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 40, height: 40, marginBottom: 2 /* one middle with the 44 px buttons beside it */, borderRadius: 14, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 44, maxHeight: 110, fontSize: vfs(15), fontWeight: '500', color: CC.ink, paddingTop: 12, paddingBottom: 12 /* the last line stands on the middle of the buttons; Android had its own room under it */ }, send: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   replyBar: { flexDirection: 'row', alignItems: 'center', gap: S.sm, backgroundColor: CC.surface, borderRadius: 14, padding: S.sm, marginBottom: 6, borderWidth: 1, borderColor: CC.line },
   attach: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 6 },
 });
