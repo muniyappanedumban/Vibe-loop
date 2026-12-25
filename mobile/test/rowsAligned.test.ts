@@ -68,3 +68,7 @@ test('a sheet at the bottom keeps its last button above the buttons of the phone
   assert.deepEqual(hidden.filter(x => !x.startsWith('navigation/ElevenBar.tsx')), []);   // its bars bring their own room
   assert.deepEqual(twice, []);
 });
+test("the mark under the chosen tab lies over the tab, so its icon stays on the line of the others", () => {
+  const read = (f: string) => fs.readFileSync(path.join(ROOT, 'navigation', f), 'utf8'), flat = [...(read('SkylineTabBar.tsx') + read('GlowBar.tsx')).matchAll(/\{[^{}]*width: 14, height: 3[^{}]*\}/g)].map(m => m[0]);
+  assert.equal(flat.length, 3); for (const x of flat) assert.match(x, /position: 'absolute', bottom: \d/);
+});
