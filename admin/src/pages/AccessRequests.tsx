@@ -4,6 +4,7 @@ import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { TurnOn } from '../TurnOn';
 
 type Ask = { id: string; feature: string; mode: string; note: string; status: string; reason: string | null; sentAt: number; user: { id: string; handle: string }; missing: string[]; own: boolean };
 type Policy = { feature: string; verification: boolean; mobile: boolean; documents: string[]; admin_approval: boolean; valid_days: number | null; renew: 'none' | 'ask'; adults_only: boolean };
@@ -41,7 +42,7 @@ export function AccessRequests() {
     catch (e) { if ((e as { status?: number }).status === 404) setOff(true); else setMsg((e as Error).message); } }, [get]);
   useEffect(() => { setRows(null); load(); }, [load]);
   useEffect(() => { api<Policy[]>('/admin/access/policies').then(setRules).catch(() => setRules([])); }, []);
-  if (off) return <Card title="Access requests"><p className="muted">Access requests are off. Turn them on in All switches.</p></Card>;
+  if (off) return <Card title="Access requests"><TurnOn k="accessRequests" title="Access requests" then={load} /></Card>;
   const more = async () => { setBusy(true); try { const r = await get(next!); setRows([...(rows ?? []), ...r.items]); setNext(r.next); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const decide = async (r: Ask, action: 'approve' | 'reject') => {
     const reason = (await ask(`Why ${action} this? @${r.user.handle} will read it.`) ?? '').trim(); if (!reason) return;

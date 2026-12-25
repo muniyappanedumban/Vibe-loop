@@ -2,6 +2,7 @@
    trains, and the limits of the map video maker. Old phones always keep the flat map. GET/PUT /admin/travel/city3d */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 export type City3dRules = { cities: string[]; moving: boolean; perDay: number; maxSec: number };
@@ -23,5 +24,5 @@ export function City3dCard() {
       <div className="row mt"><label>Free map videos a day for each person <input type="number" min={0} max={100} style={{ width: 80 }} value={c.perDay} disabled={busy} onChange={x => set({ perDay: num(x.target.value, 0, 100) })} /></label>
         <label>Longest video, seconds <input type="number" min={10} max={60} style={{ width: 80 }} value={c.maxSec} disabled={busy} onChange={x => set({ maxSec: Number(x.target.value) || 0 })} onBlur={x => set({ maxSec: num(x.target.value, 10, 60) })} /></label></div>
       <button className="btn mt" disabled={busy || !e} onClick={save}>Save</button>
-      <p className="note mt">Old phones keep the flat map. “Computer-made” and the map credit are on every video and can’t be turned off. RAJI’s first words for the points have their own switch (rajiMapWords).</p></>; }}</Gate></Card>;
+      <p className="note mt">Old phones keep the flat map. “Computer-made” and the map credit are on every video and can’t be turned off.</p> <SwitchHere k={'rajiMapWords'} /></>; }}</Gate></Card>;
 }

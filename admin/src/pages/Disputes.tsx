@@ -29,8 +29,8 @@ export function DisputesPage() {
     <Card title="Payment disputes" extra={<div className="row">{FILTERS.map(x => <button key={x} className={'btn sm ' + (f === x ? 'prism' : 'ghost')} aria-pressed={f === x} onClick={() => setF(x)}>{NAME[x]}</button>)}</div>}>
       <p className="note">While a dispute is open the creator can't ask for new payouts; nothing already approved is sent, and nothing is approved. It waits until the dispute is closed. Won: nothing is taken back. Lost: the amount is taken back in the books, like a refund. Nothing here sends money.</p>
       {me.data && !canWrite ? <p className="note">You can read this page. Linking and deciding need the finance write permission.</p> : null}
-      {me.error ? <ApiErr msg={me.error} retry={me.reload} /> : null}
-      {list.error ? <ApiErr msg={list.error} retry={list.reload} /> : !list.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="empty">{f === 'all' ? 'No disputes.' : `No disputes here: ${NAME[f].toLowerCase()}.`}</p> :
+      {me.error ? <ApiErr msg={me.error} off={me.off} retry={me.reload} /> : null}
+      {list.error ? <ApiErr msg={list.error} off={list.off} retry={list.reload} /> : !list.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="empty">{f === 'all' ? 'No disputes.' : `No disputes here: ${NAME[f].toLowerCase()}.`}</p> :
         <table><thead><tr><th>Dispute</th><th>Order</th><th className="num">Amount</th><th>Age</th><th>Status</th><th /></tr></thead><tbody>
           {rows.map(d => <tr key={d.id}><td className="mono">{d.id}<br /><small className="muted">{d.reason}</small></td><td className="mono">{d.orderId ?? '—'}</td><td className="num">{d.amount ? rs(d.amount) : 'not given'}</td><td>{age(d.at)}</td>
             <td><Pill tone={d.status === 'won' ? 'green' : d.status === 'lost' ? 'gray' : waits(d) ? 'red' : 'amber'}>{NAME[d.status]}</Pill>{waits(d) ? <><br /><small>The bank decided: {d.outcome}. It waits for {d.status === 'unmatched' ? 'its order' : d.amount ? 'the order’s payment to be confirmed' : 'an amount'}.</small></> : null}</td>
@@ -52,7 +52,7 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
     catch (e) { setMsg({ ok: false, text: e instanceof ApprovalPending ? `${e.message} Nothing has changed yet.` : e instanceof ApiError && [400, 401, 403, 404, 409, 422, 429].includes(e.status) ? `Not done: ${e.message}` : `No clear answer: ${e instanceof Error ? e.message : String(e)} It may or may not have been booked. Look at the status and history below before you try again.` }); }
     finally { setBusy(false); setStep(null); q.reload(); changed(); } };
   const search = async () => { setBusy(true); setMsg(null); try { setFound((await api<{ orders: Order[] }>(`/admin/money/orders?limit=20&q=${encodeURIComponent(find.trim())}`)).orders); } catch (e) { setFound(null); setMsg({ ok: false, text: `Search failed: ${(e as Error).message}` }); } finally { setBusy(false); } };
-  if (q.error && !d) return <Card title={id}><ApiErr msg={q.error} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
+  if (q.error && !d) return <Card title={id}><ApiErr msg={q.error} off={q.off} retry={q.reload} /><button className="btn sm ghost" onClick={close}>Close</button></Card>;
   if (!d) return <Card title={id}><p className="muted">Loading…</p></Card>;
   const who = d.creator ? d.creator.handle : 'no creator'; const ask = (s: Step) => { setMsg(null); setStep(s); };
   const limit = d.order ? d.order.amount : null; const tooMuch = typed !== null && limit !== null && typed > limit;
@@ -61,7 +61,7 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
     <small className="muted">{limit !== null ? `The order was ${money(limit)}. ` : ''}The gateway gave no amount; take it from the bank's letter.{badAmount ? ' That isn’t an amount like 1234.50.' : tooMuch ? ' That is more than the order.' : ''}</small></label>;
   return <Card title={d.id} extra={<div className="row"><Pill tone={live ? 'amber' : 'gray'}>{NAME[d.status]}</Pill><button className="btn sm ghost" onClick={close}>Close</button></div>}>
     {msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null}
-    {q.error ? <ApiErr msg={q.error} retry={q.reload} /> : null}
+    {q.error ? <ApiErr msg={q.error} off={q.off} retry={q.reload} /> : null}
     <table><tbody>
       <tr><td>Amount</td><td>{d.amount ? money(d.amount) : 'The gateway gave none'}</td></tr>
       <tr><td>Opened</td><td>{when(d.at)} IST · {age(d.at)} ago</td></tr>

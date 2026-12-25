@@ -4,6 +4,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Place = { id?: string; name: string; state: string };
 export const placesOf = (s: string): Place[] => s.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0] && x[0].length >= 3).map(([name, state = '', id]) => ({ name: name.slice(0, 80), state: state.toUpperCase().slice(0, 2), ...(id ? { id } : {}) }));
@@ -16,7 +17,7 @@ export function LiftQueuePlaces() {
   const { Card } = KIT; const q = useApi<{ items: Place[] }>('/admin/lift/queues');
   const [text, setText] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setText(q.data.items.map(p => `${p.name} | ${p.state} | ${p.id}`).join('\n')); }, [q.data]);
-  if (q.error) return <Card title="Lift driver queues"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Lift driver queues"><Off r={q} /></Card>;
   if (!q.data) return <Card title="Lift driver queues"><p className="muted">Loading…</p></Card>;
   const items = placesOf(text); const bad = items.some(p => !/^[A-Z]{2}$/.test(p.state));
   const save = async () => {
@@ -80,7 +81,7 @@ export function TripFactsTables() {
   const t = list.data?.tables.find(x => x.key === table);
   return <Card title="Trip story facts">
     <p className="muted">Heights, tolls, tunnels, usual weather, time zones abroad, tides, state boxes and checkposts. People see these only when “Trip story facts” is on.</p>
-    {list.error ? <p className="muted">{list.error}</p> : null}
+    {list.error ? <Off r={list} /> : null}
     <div>{list.data?.tables.map(x => <button key={x.key} onClick={() => open(x.key)} aria-pressed={table === x.key}>{x.key} ({x.count})</button>)}</div>
     {t ? <><p className="muted">Fields: {t.fields.join(', ')}</p><textarea aria-label="Rows" rows={10} style={{ width: '100%' }} value={text} onChange={e => setText(e.target.value)} /><button onClick={save}>Save</button></> : null}
     {msg ? <p className="muted">{msg}</p> : null}

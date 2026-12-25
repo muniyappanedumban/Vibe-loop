@@ -77,7 +77,7 @@ export function AdPlacePrices() {
         <input aria-label="Fee places (optional)" placeholder="Places: TN, TN:coimbatore or 641001 (blank = all India)" value={nf.places} onChange={e => setNf({ ...nf, places: e.target.value })} />
         <button className="btn sm" disabled={busy || nf.name.trim().length < 2 || !(Number(nf.pct) >= 0 && Number(nf.pct) <= 50)} onClick={addFee}>Add fee</button>
       </div>
-      <p className="muted small">Every change is recorded in the audit log. A fee with places is charged only on campaigns aimed at those places; a change to platform fees waits for a second person.</p>
+      <p className="muted small">Every change is kept in the history. A fee with places is charged only on campaigns aimed at those places; a change to platform fees waits for a second person.</p>
     </Card>
   );
 }

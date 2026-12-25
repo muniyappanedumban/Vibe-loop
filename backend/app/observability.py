@@ -322,4 +322,4 @@ def availability(days: int = 30, staff: M.User = Depends(perm("ops.read"))):
     n = sum(r["requests"] for r in out); e = sum(r["errors5xx"] for r in out); pct = round(100 * (1 - e / n), 4) if n else None
     return {"target": TARGET_AVAILABILITY, "windowDays": days, "requests": n, "errors5xx": e, "availabilityPct": pct,
             "meetsTarget": None if pct is None else pct >= TARGET_AVAILABILITY, "days": out,
-            "note": "Server-side success rate only; downtime when the API is unreachable needs the external uptime probe."}
+            "note": "Counts only requests that reached our server. When the server itself is down, only the outside check notices it."}

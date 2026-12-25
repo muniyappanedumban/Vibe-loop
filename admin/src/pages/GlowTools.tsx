@@ -26,14 +26,14 @@ export function GlowTools() {
       </Card>
       <Card title="Usage per creator">
         <label className="small">Month <input className="cc" aria-label="month" value={m} onChange={x => setM(x.target.value)} size={8} /></label>
-        {costs.error ? <ApiErr msg={costs.error} retry={costs.reload} /> : costs.data ? <>
+        {costs.error ? <ApiErr msg={costs.error} off={costs.off} retry={costs.reload} /> : costs.data ? <>
           <p className="note">{costs.data.note}</p>
           <table className="small"><thead><tr><th>Creator</th><th>Stored MB</th><th>Share</th><th>Added MB</th><th>Drops</th><th>Video Drops</th></tr></thead><tbody>
             {costs.data.items.map((r: any) => <tr key={r.userId}><td>{r.handle ?? r.userId}</td><td>{(r.storedBytes / 1e6).toFixed(1)}</td><td>{(r.share * 100).toFixed(1)}%</td><td>{(r.addedBytes / 1e6).toFixed(1)}</td><td>{r.drops}</td><td>{r.videoDrops}</td></tr>)}
           </tbody></table></> : null}
       </Card>
       <Card title="Product experiments">
-        {exps.error ? <ApiErr msg={exps.error} retry={exps.reload} /> : (exps.data?.items ?? []).map(x => <div className="row small" key={x.key}>
+        {exps.error ? <ApiErr msg={exps.error} off={exps.off} retry={exps.reload} /> : (exps.data?.items ?? []).map(x => <div className="row small" key={x.key}>
           <b>{x.key}</b> {x.name} · {x.variants.join(' / ')} · {x.percent}% · {x.status}
           {x.status === 'draft' ? <button className="btn" onClick={() => save({ ...x, status: 'running' })}>Start</button> : null}
           {x.status === 'running' ? <button className="btn" onClick={() => save({ ...x, status: 'stopped' })}>Stop</button> : null}

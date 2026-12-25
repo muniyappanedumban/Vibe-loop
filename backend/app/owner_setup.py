@@ -34,7 +34,7 @@ def items(db: Session) -> list[dict]:
     test = [n for n, p in (("Razorpay", rz), ("Cashfree", cf)) if p.get("configured") and p.get("mode") != "live"]
     return [
         {"key": "paymentKeys", "title": "Payment gateway keys", "done": bool(live), "where": "Admin → Plugs → Razorpay or Cashfree",
-         "outside": "Get live keys and the webhook secret from the gateway's dashboard after its KYC.",
+         "outside": "The payment company gives you the live keys after it has checked your business papers.",
          "note": f"Live: {', '.join(live)}" if live else f"Test keys only: {', '.join(test)}. No live charge is possible." if test else "No gateway has keys. Payments stay off."},
         {"key": "gstin", "title": "GSTIN and seller details", "done": bool(g.get("gstin")) and bool(g.get("address")), "where": "Admin → GST & invoices",
          "outside": "Your GST registration certificate has the number, legal name and address.",

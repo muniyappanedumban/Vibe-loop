@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Result = 'won' | 'lost' | 'neutral' | 'stopped';
@@ -36,7 +37,7 @@ export function ExperimentLog() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Experiment log" extra={<input aria-label="Filter by switch key" placeholder="Switch key" value={key} onChange={e => setKey(e.target.value.trim())} />}>
       <p className="muted small">Findings stay here even after the feature, post or campaign is removed. Write findings, never people.</p>
-      {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">Nothing recorded yet.</p> :
+      {list.error ? <Off r={list} /> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">Nothing recorded yet.</p> :
         list.data.items.map(e => <div key={e.id} className="mt">
           <div className="row" style={{ gap: 6 }}><b>{e.title}</b><Pill tone={TONE[e.result]}>{e.result}</Pill>{e.key ? <span className="small muted">{e.key}</span> : null}</div>
           <p className="small"><b>Tried:</b> {e.hypothesis}</p><p className="small"><b>Learnt:</b> {e.learning}</p>

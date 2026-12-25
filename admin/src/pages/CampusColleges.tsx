@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { InstitutionsCard } from './InstitutionsCard';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 
 type College = { id?: string; name: string; city: string; state: string; domains: string[]; town?: string };
@@ -27,7 +28,7 @@ export function CampusCollegesPage() {
     setBusy(true); setMsg(null);
     try { await api(`/admin/campus/colleges/${id}/town`, { method: 'POST' }); setMsg('The campus Town is open'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not opened'); } finally { setBusy(false); }
   };
-  return <><Card title="Campus colleges" extra={<span className="muted small">People see them on Hoods while the switch campusBuzz is on</span>}>
+  return <><Card title="Campus colleges"> <SwitchHere k={'campusBuzz'} />
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>College</th><th>City</th><th>State</th><th>E-mail domains</th><th>Town</th><th /></tr></thead><tbody>
         {items.map((c, i) => <tr key={c.id ?? `new${i}`}>

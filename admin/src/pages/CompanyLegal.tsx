@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Officer = { name: string; email: string; phone: string; postalAddress: string; phonePublic: boolean };
 type Company = { registeredBusinessName: string; brandName: string; registeredAddress: string; cin: string; grievanceOfficer: Officer; nodalContact: string;
@@ -14,7 +15,7 @@ export function CompanyLegal() {
   const [f, setF] = useState<Company | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   useEffect(() => { if (q.data) setF(q.data); }, [q.data]);
   const can = !!me.data?.perms.includes('finance.write');
-  if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
+  if (q.error) return <ApiErr msg={q.error} off={q.off} retry={q.reload} />;
   if (!f) return <p className="muted" role="status">Loading…</p>;
   const set = (p: Partial<Company>) => setF({ ...f, ...p }); const g = f.grievanceOfficer; const setG = (p: Partial<Officer>) => set({ grievanceOfficer: { ...g, ...p } });
   const bad = [g.email && !EMAIL.test(g.email.trim()) ? 'Grievance Officer email' : '', f.supportEmail && !EMAIL.test(f.supportEmail.trim()) ? 'Support email' : ''].filter(Boolean);
@@ -58,7 +59,7 @@ function AccountCard({ can }: { can: boolean }) {
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/company/account', { method: 'PUT', body: f }); setMsg('Sent. Another person must approve it.'); setF(NONE); setOpen(false); q.reload(); } catch (e) { if (e instanceof ApprovalPending) { setMsg('Sent. Another person must approve it.'); setF(NONE); setOpen(false); } else setMsg((e as Error).message); } finally { setBusy(false); } };
   const inp = (label: string, k: keyof typeof NONE, max: number, num = false) => <label className="col">{label}<input aria-label={label} autoComplete="off" inputMode={num ? 'numeric' : undefined} maxLength={max} value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></label>;
   return <Card title="Company account"><p className="note">Everything LoopVib earns goes here and nowhere else, never to a person. The name must be the company's. Two people change it, and the owner is told.</p>
-    {q.error ? <p className="small muted">{q.error}</p> : c ? <p className="small"><b>{c.bank}</b>, account ending {c.last4}, {c.ifsc}<br />{c.holder}{c.matches ? '' : '. The company’s name has changed: enter the account again.'}<br /><span className="muted">Asked by {c.by}, approved by {c.approvedBy}</span></p> : <p className="small">Not set</p>}
+    {q.error ? <Off r={q} /> : c ? <p className="small"><b>{c.bank}</b>, account ending {c.last4}, {c.ifsc}<br />{c.holder}{c.matches ? '' : '. The company’s name has changed: enter the account again.'}<br /><span className="muted">Asked by {c.by}, approved by {c.approvedBy}</span></p> : <p className="small">Not set</p>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {can && !open ? <button className="btn" onClick={() => setOpen(true)}>{c ? 'Change' : 'Fill in'}</button> : null}
     {can && open ? <>{inp('Name on the account', 'holder', 120)}{inp('Bank', 'bank', 80)}{inp('Account number', 'number', 24, true)}{inp('Account number again', 'again', 24, true)}{inp('IFSC', 'ifsc', 11)}{inp('Why', 'reason', 300)}

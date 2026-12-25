@@ -3,6 +3,7 @@
 // per-person skill limit, hides ready skills and adds skills for everybody. Skills only find, write and plan: they never send, pay or book.
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type Step = { do: string; arg: string };
@@ -22,7 +23,8 @@ export default function RajiCrewCard() {
   };
   if (!d) return <Card title="Skills and crew">{msg ? <p>{msg}</p> : <p>Loading…</p>}</Card>;
   return <Card title="Skills and crew" extra={<Pill tone="mint">{d.readyTotal} ready skills</Pill>}>
-    <p>Switch each part on or off in Feature registry: {d.switches.map(s => <code key={s} style={{ marginRight: 6 }}>{s}</code>)}. All start OFF. Each person can also turn RAJI off.</p>
+    <p className="muted">Each person can also turn RAJI off for themselves.</p>
+    <SwitchHere k={d.switches} />
     <label>Skills each person can keep<input type="number" min={1} max={1000} value={d.limit} onChange={e => setD({ ...d, limit: Math.max(1, Math.min(1000, Number(e.target.value) || 1)) })} /></label>
     <h4>Ready skill kinds</h4>
     {d.base.map(b => <label key={b.id} style={{ display: 'block' }}><input type="checkbox" checked={!d.hidden.includes(b.id)}
@@ -54,7 +56,8 @@ function SharedSkills() {
   if (!d) return msg ? <p>{msg}</p> : null;
   return <div style={{ marginTop: 16 }}>
     <h4>More RAJI parts</h4>
-    <p>Switches in Feature registry, all OFF: {d.switches.map(s => <code key={s} style={{ marginRight: 6 }}>{s}</code>)}. Each person can turn each one off for themselves.</p>
+    <p className="muted">Each person can turn each one off for themselves.</p>
+    <SwitchHere k={d.switches} />
     <h4>Skills people shared ({d.items.length})</h4>
     {d.items.length ? d.items.map(x => <label key={x.id} style={{ display: 'block' }}><input type="checkbox" checked={!d.hidden.includes(x.id)} onChange={e => hide(x.id, !e.target.checked)} /> {x.name} · {x.users} using · {x.by}</label>)
       : <p>No shared skills yet.</p>}

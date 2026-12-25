@@ -36,7 +36,7 @@ function Hours({ go }: { go: Go }) {
       <p className="small">{a.message ?? (a.opens ? `Today ${a.opens}–${a.closes}` : 'Closed today')} · {a.nextOpen ? `next opening ${a.nextOpen.replace('T', ' ')}` : ''} · replies in about {a.estimatedResponseHours} h · AI help {a.ai ? 'on' : 'off'} · {a.timezone}</p>
     </Card>
     <Card title="Schedule">
-      <p className="note">Days: mon…sun · times HH:MM in the time zone below. Groups <code>departments / langs / states / cities</code> override the default; <code>holidays</code> [{'{'}date, name, kind{'}'}], <code>special</code> [{'{'}date, open, close, note{'}'}], <code>closure</code> {'{'}from, to, message{'}'}.</p>
+      <p className="note">Days: mon…sun · times HH:MM in the time zone below. Groups <code>departments / langs / states / cities</code> have hours of their own; <code>holidays</code> [{'{'}date, name, kind{'}'}], <code>special</code> [{'{'}date, open, close, note{'}'}], <code>closure</code> {'{'}from, to, message{'}'}.</p>
       <textarea rows={18} style={{ width: '100%', fontFamily: 'monospace' }} value={text ?? JSON.stringify(h.data, null, 2)} onChange={e => setText(e.target.value)} />
       <button className="btn prism" disabled={text == null} onClick={() => { let body: unknown; try { body = JSON.parse(text!); } catch { return void go(() => Promise.reject(new Error('That isn’t valid JSON')), ''); }
         go(() => api('/admin/support/hours', { method: 'PUT', body }), 'Saved successfully.', () => { setText(null); h.reload(); av.reload(); }); }}>Save schedule</button>

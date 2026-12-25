@@ -3,6 +3,7 @@ import { noted } from '../noted';
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Line = { name: string; unit: string; kind: string };
 export const linesOf = (s: string): Line[] => s.split('\n').map(x => x.split('|').map(y => y.trim())).filter(x => x[0] && x[0].length >= 2).map(([name, unit = '', kind = '']) => ({ name: name.slice(0, 80), unit: unit.slice(0, 20), kind: kind.slice(0, 40) }));
@@ -12,7 +13,7 @@ export function ShopStarter() {
   const { Card } = KIT; const q = useApi<{ items: Line[]; v: number }>('/admin/shop/starter-list');
   const [text, setText] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (q.data) setText(textOf(q.data.items)); }, [q.data]);
-  if (q.error) return <Card title="Starter list for small shops"><p className="muted">{q.error}</p></Card>;
+  if (q.error) return <Card title="Starter list for small shops"><Off r={q} /></Card>;
   if (!q.data) return <Card title="Starter list for small shops"><p className="muted">Loading…</p></Card>;
   const items = linesOf(text);
   const save = async () => {

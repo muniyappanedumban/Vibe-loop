@@ -63,7 +63,7 @@ export function AppearancePage() {
         </div>
       </Card>
       <Card title="Motion">
-        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (master switch: off stops every motion, games included)</label><br />
+        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (off: nothing moves any more, games included)</label><br />
         <label><input type="checkbox" checked disabled /> Respect the phone's reduce-motion setting</label>
         <p className="muted small">Always on: a person's accessibility setting can't be overridden from here. Areas and single places are in Motion &amp; graphics.</p>
       </Card>
@@ -80,7 +80,7 @@ export function AppearancePage() {
         <label><input type="checkbox" checked={val('amoled')?.enabled !== false} onChange={e => setAp({ ...ap, amoled: { enabled: e.target.checked } })} /> Offer pure-black (AMOLED) dark</label><br />
         <span className="small">Night schedule (mode "schedule", phone time): dark from <input type="time" value={val('schedule')?.from ?? '19:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), from: e.target.value } })} />
           {' '}to <input type="time" value={val('schedule')?.to ?? '07:00'} onChange={e => setAp({ ...ap, schedule: { ...(val('schedule') ?? {}), to: e.target.value } })} /></span><br />
-        <label><input type="checkbox" checked={!!val('colorStudio')?.enabled} onChange={e => setAp({ ...ap, colorStudio: { enabled: e.target.checked } })} /> Personal colour studio (people pick their own Glow/Hush colours; WCAG AA enforced)</label><br />
+        <label><input type="checkbox" checked={!!val('colorStudio')?.enabled} onChange={e => setAp({ ...ap, colorStudio: { enabled: e.target.checked } })} /> Personal colour studio (people pick their own Glow/Hush colours; the text always stays readable)</label><br />
         <label><input type="checkbox" checked={!!val('sharedThemes')?.enabled} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), enabled: e.target.checked } })} /> Shareable themes (share/import by code; reports go to Speak Up)</label>{' '}
         max per person <input type="number" min={0} max={100} value={val('sharedThemes')?.maxPublished ?? 10} style={{ width: 60 }} onChange={e => setAp({ ...ap, sharedThemes: { ...(val('sharedThemes') ?? {}), maxPublished: Number(e.target.value) } })} /><br />
         <label><input type="checkbox" checked={val('keyboard')?.enabled === true} onChange={e => setAp({ ...ap, keyboard: { enabled: e.target.checked } })} /> Offer a keyboard look choice (iOS; Android follows the phone)</label>

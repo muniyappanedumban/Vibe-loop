@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { refusal } from './refusal';
+import { refusal, SWITCHED_OFF } from './refusal';
+import { noteClosed, noteOpen } from './switchedOff';
+export { SWITCHED_OFF };
 import { CHANGED, keepTags, withWas } from './settingsTag';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
@@ -23,10 +25,9 @@ export type KV<T = Record<string, unknown>> = Record<string, T>;
 
 /** What a page shows when its data would not load. A bare "Not found" from the server means the part is switched off
  *  (switched-off parts answer exactly like a page that does not exist), so the page says that and where the switch is. */
-export const SWITCHED_OFF = 'This part is switched off on the server. Turn it on in Switch desk to use it.';
 export const loadError = (e: Error | string | null | undefined): string => { const m = typeof e === 'string' ? e : String(e?.message ?? ''); return /^not (found|available)$/i.test(m.trim()) ? SWITCHED_OFF : m; };      // vl9 22 Dec: pages pass a string too (Joining fees crashed)
 export class ApiError extends Error {
-  status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
+  status: number; retryAfter: number | null; off: string | null = null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
 }
 
@@ -79,7 +80,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (tok) headers.Authorization = `Bearer ${tok}`;
   if (stepUp) headers['X-Step-Up'] = stepUp;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-  let res: Response;
+  let res: Response; const here = location.hash.split('?')[0];
   try {
     res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
@@ -88,6 +89,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   const text = await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  const reads = (opts.method ?? 'GET') === 'GET', offKey = res.headers?.get('X-Switch-Off') ?? null;
+  if (reads && here === location.hash.split('?')[0]) { if (offKey && !path.startsWith('/admin/turn-on/')) noteClosed(path, offKey); else if (res.ok) noteOpen(path); }      // an answer for a page that was left says nothing about this one
   if (!res.ok) {
     const d = (data as { detail?: unknown } | null)?.detail;
     const need = res.status === 401 && d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
@@ -117,7 +120,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
-    const err = new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null); err.code = String((data as { code?: unknown } | null)?.code ?? ""); throw err;
+    const err = new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null); err.code = String((data as { code?: unknown } | null)?.code ?? ""); err.off = offKey; throw err;
   }
   // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
@@ -171,18 +174,18 @@ export async function loginMfa(ticket: string, code: string) {
 /** Fetch a GET endpoint; `reload` refetches. `path` null skips fetching. */
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null); const [off, setOff] = useState<string | null>(null);      // off: the switch that closed it
   const [loading, setLoading] = useState(!!path);
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!path) { setLoading(false); return; }
     let live = true; setLoading(true);
-    api<T>(path).then(d => { if (live) { setData(d); setError(null); } }, e => { if (live) setError(loadError(e as Error)); }).finally(() => live && setLoading(false));
+    api<T>(path).then(d => { if (live) { setData(d); setError(null); setOff(null); } }, e => { if (live) { setError(loadError(e as Error)); setOff((e as ApiError).off ?? null); } }).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [path, n]);
   const reload = useCallback(() => setN(x => x + 1), []);
   useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
-  return { data, error, loading, reload };
+  return { data, error, off, loading, reload };
 }
 
 export type Uploaded = { url: string; kind: string; mime: string; size: number; name: string };

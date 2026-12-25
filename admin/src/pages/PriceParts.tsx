@@ -10,6 +10,7 @@ function ruleDecision(id: string, what: 'approve' | 'reject' | 'cancel', note: s
   return api<R>(`/admin/prices/rule-requests/${id}/cancel`, { method: 'POST' });
 }
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 export type Tier = { from: number; to?: number | null; unit: number };
 export type Slab = { type: string; amount?: number; unit?: number; per?: string; tiers?: Tier[]; bps?: number; min?: number; cap?: number; packs?: { qty: number; amount: number }[]; free?: number; then?: Slab };
@@ -215,7 +216,7 @@ export function PriceLine({ code, name, slab, draft, busy, saveDraft, onChanged 
       {slab ? <button className="btn sm ghost" disabled={busy} onClick={() => saveDraft({ clearSlab: true })}>Draft: remove tiers</button> : null}</div>
     <PriceRules code={code} canWrite onChanged={onChanged} />
     <h4>History</h4>
-    {past.error ? <p className="small" role="alert">{past.error}</p> : !past.data ? <p className="muted small">Loading…</p> : <table className="tbl small"><thead><tr><th>When (IST)</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Approved by</th></tr></thead>
+    {past.error ? <Off r={past} /> : !past.data ? <p className="muted small">Loading…</p> : <table className="tbl small"><thead><tr><th>When (IST)</th><th>Before</th><th>After</th><th>Why</th><th>Asked by</th><th>Approved by</th></tr></thead>
       <tbody>{past.data.map(x => <tr key={x.version}><td>{new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</td><td>{shown(x.from)}</td><td>{shown(x.to)}</td><td>{x.why}</td><td>{x.askedBy ?? '—'}</td><td>{x.approvedBy}</td></tr>)}</tbody></table>}
   </div>;
 }

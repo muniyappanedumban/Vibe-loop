@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Shift = { staff: string; day: string; start: string; end: string; role: string };
 type Roster = { shifts: Shift[]; note: string; by?: string };
@@ -19,7 +20,7 @@ export function OpsDesk() {
   const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (r.data) { setShifts(r.data.shifts); setNote(r.data.note); } }, [r.data]);
   useEffect(() => { if (s.data) setLim({ shop: s.data.shop, lift: s.data.lift }); }, [s.data]);
-  if (r.error) return <Card title="Ops desk"><p className="muted">{r.error}</p></Card>;
+  if (r.error) return <Card title="Ops desk"><Off r={r} /></Card>;
   const save = async (path: string, body: object, done: () => void) => { if (why.trim().length < 5) { setMsg('Write a reason of at least 5 characters first.'); return; }
     setBusy(true); setMsg(null); try { await api(path, { method: 'PUT', body: { ...body, reason: why.trim() } }); setMsg('Saved successfully.'); done(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const set = (i: number, k: keyof Shift, v: string) => setShifts(shifts.map((x, j) => (j === i ? { ...x, [k]: v } : x)));

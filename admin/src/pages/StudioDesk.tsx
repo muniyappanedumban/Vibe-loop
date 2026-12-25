@@ -2,6 +2,7 @@
    Who gets what is ordinary config in a layer, so every change is versioned; the server's own numbers are studio_desk.py. Staff never see a film here. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { was } from '../settingsTag';
 import { WHERE, film, limitOf, withFilm, withPart, type FilmRow, type StudioLayer } from '../studioDesk';
@@ -31,7 +32,7 @@ export function StudioDesk() {
   return <div className="grid"><div className="row" role="tablist" style={{ flexWrap: 'wrap', gap: 8 }}>{TABS.map(t => <button key={t} role="tab" aria-selected={t === tab} className={'btn sm' + (t === tab ? '' : ' ghost')} onClick={() => { setTab(t); setMsg(null); }}>{t}</button>)}</div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {d.waits ? <p className="note">{WAITS[d.waits]}</p> : null}{d.engine === 'stub' ? <p className="note">No film engine is installed here. Projects can be saved, films wait.</p> : null}
-    {tab === 'Parts' ? <Card title="Parts: who gets what"><p className="muted small">The studio itself is the switch "Make a video" (studioProjects) on Features. Here are its parts. "Same" follows Everyone. An app's rule wins over the account's, and that over the plan's.</p>
+    {tab === 'Parts' ? <Card title="Parts: who gets what"><p className="muted small">Choose who gets each part of the video studio. "Same" follows Everyone. An app's rule wins over the account's, and that over the plan's.</p> <SwitchHere k={'studioProjects'} />
       <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Part</th>{who.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>{d.parts.map(p => <tr key={p.key}><td>{p.label}</td>{who.map(([k, l]) => { const v = film(ls[k]).parts?.[p.key]; return <td key={k}>{k === 'base' ? <Toggle label={`${p.label}: everyone`} on={v !== false} disabled={busy} onClick={() => change(k, x => withPart(x, p.key, v === false))} />
         : <select aria-label={`${p.label}: ${l}`} disabled={busy} value={v === undefined ? '' : v ? 'on' : 'off'} onChange={e => change(k, x => withPart(x, p.key, e.target.value ? e.target.value === 'on' : undefined))}><option value="">Same</option><option value="on">On</option><option value="off">Off</option></select>}</td>; })}</tr>)}</tbody></table></div></Card> : null}
     {tab === 'Limits' ? <Card title="Limits for films"><p className="muted small">An empty box has no own limit: it follows Everyone, and Everyone follows the server's safe limit (10 minutes, 20 a day, one at a time, 1080p). Sending files in chats stays as it is.</p>

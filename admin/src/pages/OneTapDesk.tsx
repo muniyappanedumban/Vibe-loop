@@ -4,6 +4,7 @@
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type AppRow = { app: string; name: string; connected: boolean; counts: Record<string, number> | null; people: number | null; states?: string[] };
@@ -45,7 +46,7 @@ export function OneTapDesk() {
   if (!apps) return <Card title="OneTap"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <div className="grid">
     <Card title="One Tap requests to shops" extra={<Pill tone="gray">Adults only</Pill>}>
-      <p className="muted small">A person asks a verified LoopVib business; the business answers in its own words. Nothing is booked or paid here. The main switch oneTap must be on too; Deals also needs businessBuzz (the offers shops publish). What people wrote isn't shown to staff.</p>
+      <p className="muted small">A person asks a verified LoopVib business; the business answers in its own words. Nothing is booked or paid here. What people wrote isn't shown to staff.</p> <SwitchHere k={['oneTap', 'businessBuzz']} />
       {asksMsg ? <p className="small" role="status">{asksMsg}</p> : null}
       {!asks ? <p className="muted small">{asksMsg ? '' : 'Loading…'}</p> : <>
         <table className="tbl"><thead><tr><th>Kind</th><th>Now</th><th>Requests by state</th><th>Shops</th><th /></tr></thead><tbody>
@@ -61,7 +62,7 @@ export function OneTapDesk() {
         {asks.more ? <p className="muted small">Only the first 500 shops are listed.</p> : null}</>}
     </Card>
     <Card title="OneTap partners" extra={<Pill tone="gray">OFF until switched on</Pill>}>
-      <p className="muted small">Orders and rides placed in partner apps from inside LoopVib. LoopVib takes no money here. Switches: features.oneTapOrders, oneTapFood, oneTapRide (adults only).</p>
+      <p className="muted small">Orders and rides placed in partner apps from inside LoopVib. LoopVib takes no money here. Adults only.</p> <SwitchHere k={['oneTapOrders', 'oneTapFood', 'oneTapRide']} />
       <table className="tbl"><thead><tr><th>App</th><th>Partner</th><th>Orders by state</th><th>People</th><th>Open in</th></tr></thead><tbody>
         {apps.map(a => <tr key={a.app}><td>{a.name}</td><td><Pill tone={a.connected ? 'mint' : 'gray'}>{a.connected ? 'connected' : 'not connected'}</Pill></td>
           <td>{a.counts ? Object.entries(a.counts).map(([s, n]) => `${s}: ${n}`).join(' · ') : '—'}</td><td>{a.people ?? '—'}</td><td>{a.states?.length ? a.states.join(', ') : 'All of India'} <button className="btn sm ghost" onClick={() => areas(a)}>Change…</button></td></tr>)}

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { Off } from '../TurnOn';
 import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
 import { bubble, H, INDIA, STATE_AT, toXY, W } from '../mapShapes';
 
@@ -15,7 +16,7 @@ export function ActiveMap() {
   const rest = by.filter(([k]) => !STATE_AT[k.toUpperCase()]); const max = Math.max(0, ...placed.map(x => x[1]));
   return <Card title="People active by state" extra={<label className="small">Last <select value={days} onChange={e => setDays(Number(e.target.value))} aria-label="Days counted">{[1, 7, 30].map(d => <option key={d} value={d}>{d === 1 ? 'day' : `${d} days`}</option>)}</select></label>}>
     <p className="muted small">Totals only. Each number is rounded, and a state with fewer than 50 active people is counted under “other”. Staff cannot see where any one person is.</p>
-    {r.error ? <p className="small" role="status">{r.error}</p> : !r.data ? <p className="muted small" role="status">Loading…</p> : <>
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted small" role="status">Loading…</p> : <>
       <p className="small">Active today: <b>{r.data.people.activeToday.toLocaleString('en-IN')}</b> · in the last {days === 1 ? 'day' : `${days} days`}: <b>{r.data.people.activeInWindow.toLocaleString('en-IN')}</b></p>
       {placed.length ? <div className="zmwrap"><svg viewBox={`0 0 ${W} ${H}`} className="zmap" style={{ cursor: 'default' }} role="img" aria-label="Map of India with active people by state">
         <rect width={W} height={H} className="zmbg" /><TileLayer cfg={tiles} v={INDIA} />

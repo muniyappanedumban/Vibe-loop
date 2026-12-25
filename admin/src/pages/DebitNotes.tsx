@@ -4,7 +4,7 @@ import { KIT } from '../App';
 import { ask } from '../Ask';
 import { api, ApprovalPending, downloadCsv, useApi } from '../api';
 import { rupees } from '../financeHome';
-import { offWords } from './DailyChecks';
+import { Off } from '../TurnOn';
 import { toPaise } from './Disputes';
 
 type Note = { id: string; number: string | null; ref: string; amount: number; taxable: number; cgst: number; sgst: number; igst: number; reason: string; at: number; by: string; receivedAt: number | null; bankRef?: string };
@@ -13,7 +13,7 @@ export function DebitNotes() {
   const { Card, Pill } = KIT; const r = useApi<{ items: Note[]; toCome: number }>('/admin/finance/debit-notes'); const [f, setF] = useState({ ref: '', amount: '', reason: '' }); const [key, setKey] = useState(() => crypto.randomUUID()); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const run = async (go: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(''); try { await go(); setMsg(done); r.reload(); return true; } catch (e) { setMsg((e as Error).message); if (e instanceof ApprovalPending) return true; return false; } finally { setBusy(false); } };
   const paise = toPaise(f.amount);
-  if (r.error) return <Card title="Debit notes"><p className="note">{offWords(r.error, 'Debit notes')}</p></Card>;
+  if (r.error) return <Card title="Debit notes"><Off r={r} title="Debit notes" /></Card>;
   return <Card title="Debit notes" extra={r.data?.toCome ? <Pill tone="amber">{rupees(r.data.toCome)} still to come in</Pill> : undefined}>
     <p className="muted small">For a tax invoice that was too low. It keeps the invoice’s GST rate and place of supply. A second person approves it. Nobody is charged from here: send the PDF and write down the payment when it arrives.</p>
     <form className="row" style={{ flexWrap: 'wrap' }} onSubmit={e => { e.preventDefault(); void run(() => api('/admin/finance/debit-notes', { method: 'POST', body: { ref: f.ref.trim(), amount: paise, reason: f.reason.trim(), idemKey: key } }), 'Sent for approval.').then(ok => { if (ok) { setF({ ref: '', amount: '', reason: '' }); setKey(crypto.randomUUID()); } }); }}>

@@ -38,7 +38,7 @@ export function ControlTower() {
       <p><Pill tone={t.switches.adPools ? 'mint' : 'muted'}>House and external {t.switches.adPools ? 'on' : 'off'}</Pill>{' '}
         <Pill tone={t.switches.adZones ? 'mint' : 'muted'}>Zones {t.switches.adZones ? 'on' : 'off'}</Pill>{' '}
         <Pill tone={t.switches.globalStop ? 'amber' : 'muted'}>{t.switches.globalStop ? 'All ads stopped' : 'Ads not stopped'}</Pill></p>
-      <p className="muted small">Each switch is changed in Feature switches; the global stop on the Reach stop page.</p>
+      <p className="muted small">Each switch is changed in <a className="link" href="#/switches">All switches</a>; the global stop on the Reach stop page.</p>
     </Card>
     {pool('Our products (house)', t.HouseCampaigns, false)}
     {pool('Businesses (external)', t.ExternalCampaigns, true)}

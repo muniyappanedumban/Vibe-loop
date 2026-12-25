@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { named, PaperHistory } from '../PaperHistory';
 
 type Row = { creatorId: string; handle: string; status: 'pending' | 'verified' | 'rejected'; legalName: string; pan: string;
@@ -28,7 +29,7 @@ export function KycDesk() {
       </Card>
       <Card title="Payout details" extra={<div className="row">{(['pending', 'verified', 'rejected'] as const).map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s}</button>)}</div>}>
         {msg ? <p className="small">{msg}</p> : null}
-        {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
+        {list.error ? <Off r={list} /> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
           <table className="mt"><thead><tr><th>Creator</th><th>Legal name</th><th>PAN</th><th>Pay to</th><th>Submitted</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.creatorId}>

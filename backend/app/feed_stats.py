@@ -33,5 +33,6 @@ def _stats(db: Session, days: int) -> dict:
 
 @router.get("/admin/analytics/feed")
 def feed(days: Literal["7", "30"] = "7", a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
-    if resolve(db, None)["features"].get("feedStats") is not True: raise HTTPException(404, "Not found")
+    from .turn_on import is_on
+    if not is_on(resolve(db, None), "feedStats"): raise HTTPException(404, "Not found")
     return cache.get_or_set(f"feed_stats:{days}", 600, lambda: _stats(db, int(days)))

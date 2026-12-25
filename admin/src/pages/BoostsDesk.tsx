@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Settings = { enabled: boolean; maxMultiplier: number; maxPerPage: number; cpm: number; minBudget: number; maxDays: number; maxAwardImpressions: number };
 type Boost = { id: string; targetKind: string; targetId: string; kind: string; status: string; multiplier: number; budget: number; spent: number; maxImpressions: number | null;
@@ -38,12 +39,12 @@ export function BoostsDesk() {
           <label className="lbl">Views<input type="number" value={aw.impressions} onChange={e => setAw({ ...aw, impressions: Number(e.target.value) })} /></label>
           <label className="lbl">Days<input type="number" value={aw.days} onChange={e => setAw({ ...aw, days: Number(e.target.value) })} /></label>
           <label className="lbl">Reach ×<input type="number" step="0.05" value={aw.multiplier} onChange={e => setAw({ ...aw, multiplier: Number(e.target.value) })} /></label>
-          <label className="lbl" style={{ minWidth: 240 }}>Reason (shown to the creator)<input value={aw.reason} onChange={e => setAw({ ...aw, reason: e.target.value })} placeholder="Creator spotlight" /></label>
+          <label className="lbl">Reason (shown to the creator)<input value={aw.reason} onChange={e => setAw({ ...aw, reason: e.target.value })} placeholder="Creator spotlight" /></label>
           <button className="btn prism" disabled={busy || !aw.targetId || aw.reason.trim().length < 3} onClick={() => run(() => api('/admin/boosts/award', { method: 'POST', body: aw }), 'Boost awarded')}>Award</button>
         </div>
       </Card>
       <Card title="Boosts">
-        {list.error ? <p className="muted">{list.error}</p> : !list.data?.boosts.length ? <p className="muted">No boosts yet.</p> : (
+        {list.error ? <Off r={list} /> : !list.data?.boosts.length ? <p className="muted">No boosts yet.</p> : (
           <table className="mt"><thead><tr><th>Target</th><th>Kind</th><th>Paid views · reach</th><th>Organic reach</th><th>Window</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.boosts.map(b => (
               <tr key={b.id}>

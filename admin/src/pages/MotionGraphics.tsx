@@ -66,7 +66,7 @@ export function MotionGraphics() {
       })}
       <Card title="Artwork slots">
         <p className="small muted">Upload the image in Media first, then paste its /media/… link. Images only (PNG, WebP, SVG, GIF, JPEG) that passed the safety check. Optional start/end dates for festivals.</p>
-        {slots.error ? <ApiErr msg={slots.error} retry={slots.reload} /> : (slots.data ?? []).map(s => <SlotRow key={s.key} s={s} done={() => slots.reload()} />)}
+        {slots.error ? <ApiErr msg={slots.error} off={slots.off} retry={slots.reload} /> : (slots.data ?? []).map(s => <SlotRow key={s.key} s={s} done={() => slots.reload()} />)}
       </Card>
     </div>
   );

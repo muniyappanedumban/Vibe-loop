@@ -73,7 +73,7 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
     else: convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
-            "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
+            "note": "Staff cannot read, search or check encrypted messages. Who wrote to whom, when, and how large a message was can still be seen. "
                     "A chat is only encrypted while every phone and browser of both people has a key; e2eeConvs counts all where both have at least one. Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
                     "A legacy device key that is replaced is audited (e2ee.key_replaced) but chat partners are not told; Sealed (/e2ee, key-change warnings) is the real E2EE."}
 

@@ -1,6 +1,7 @@
 /* Dispatch desk (shop_dispatch.py; switch dispatchPlus in the feature centre, OFF): nearest free drivers, assign, reassign, batches of one store going the same way. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi } from '../api';
 import { ask } from '../Ask';
 
@@ -19,7 +20,7 @@ export function ShopDispatch() {
     const d = r.data!; const byId = Object.fromEntries(d.rows.map(x => [x.id, x]));
     return <>
       <Card title="Dispatch desk">
-        <p className="small">{d.help ?? 'Give open deliveries to a free driver, move a job before pickup, or send one store\'s orders going the same way with one driver.'} A driver takes at most {d.atOnce} at once. Turn it on or off with "Shop: Dispatch desk" (dispatchPlus) in the feature centre.</p>
+        <p className="small">{d.help ?? 'Give open deliveries to a free driver, move a job before pickup, or send one store\'s orders going the same way with one driver.'} A driver takes at most {d.atOnce} at once.</p> <SwitchHere k={'dispatchPlus'} />
         {msg ? <p className="small" role="status">{msg}</p> : null}
       </Card>
       {d.batches.length ? <Card title="Same way, same store">{d.batches.map(b => { const near = byId[b[0]]?.near.filter(n => n.takesDesk) ?? [];

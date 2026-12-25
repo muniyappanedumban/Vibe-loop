@@ -8,6 +8,7 @@ import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 
 const pct = (x: number | null | undefined) => x == null ? '—' : `${Math.round(x * 1000) / 10}%`;
 const ms = (x: number | null | undefined) => x == null ? '—' : x < 60_000 ? `${Math.round(x / 100) / 10} s` : `${Math.round(x / 360_000) / 10} h`;
@@ -31,7 +32,7 @@ export function CompliancePage() {
 
 // Owner decision 39: the six legal rules and the legal approval register (server switch legalRules, OFF by default).
 function LegalRulesCard() {
-  const { Card, Gate, Pill } = KIT;
+  const { Card, Gate } = KIT;
   const r = useApi<{ on: boolean; rules: Record<string, boolean>; notes: Record<string, string> }>('/admin/legal/rules');
   const reg = useApi<any[]>('/admin/legal/approvals');
   const [msg, setMsg] = useState('');
@@ -48,7 +49,7 @@ function LegalRulesCard() {
     try { await api('/admin/legal/approvals', { method: 'POST', body: { item, counsel, decision: decision.trim().toLowerCase() } }); setMsg('Added.'); reg.reload?.(); }
     catch (e: any) { setMsg(String(e?.message ?? e)); }
   };
-  return <Card title="Legal rules" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (legalRules)'}</Pill>}>
+  return <Card title="Legal rules"> <SwitchHere k={'legalRules'} />
     <Gate rs={[r]}>{() => <table className="tbl"><tbody>{Object.entries(r.data!.rules).map(([k, v]) => <tr key={k}>
       <td>{r.data!.notes[k]}</td>
       <td style={{ textAlign: 'right' }}><label><input type="checkbox" checked={v} disabled={!r.data!.on} onChange={e => flip(k, e.target.checked)} aria-label={k} /> {v ? 'on' : 'off'}</label></td></tr>)}</tbody></table>}</Gate>
@@ -141,7 +142,7 @@ function AutoJobs() {
   const { Card, Gate, Pill } = KIT; const r = useApi<{ on: boolean; items: Job[] }>('/admin/auto-jobs'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const act = async (j: Job, what: 'on' | 'off' | 'run') => { const reason = await (what === 'run' ? ask : noted)(`${what === 'run' ? 'Run now' : what === 'on' ? 'Switch on' : 'Switch off'}: ${j.name}. Why? (kept in the audit log)`); if (!reason || reason.trim().length < 3) return; const b = reason.trim().slice(0, 300);
     setBusy(true); try { await (what === 'run' ? api(`/admin/auto-jobs/${j.id}/run`, { method: 'POST', body: { reason: b } }) : api(`/admin/auto-jobs/${j.id}`, { method: 'PUT', body: { on: what === 'on', reason: b } })); setMsg(what === 'run' ? `${j.name}: starts within 10 seconds` : 'Saved successfully.'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="Automatic jobs" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (jobsDesk)'}</Pill>}><Gate rs={[r]}>{() => <>
+  return <Card title="Automatic jobs"> <SwitchHere k={'jobsDesk'} /><Gate rs={[r]}>{() => <>
     <p className="small muted">A job that is off keeps its work and goes on when you switch it on again.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl stack"><thead><tr><th>Job</th><th>Last sign of life</th><th>Last fault</th><th>State</th><th /></tr></thead><tbody>{r.data!.items.map(j => <tr key={j.id}>
       <td><b>{j.name}</b><div className="small muted">{j.does}</div></td><td>{at(j.lastAt)}</td><td className="small">{j.fault ? `${at(j.faultAt)} · ${j.fault}` : '—'}</td>
@@ -168,7 +169,7 @@ function BrandCampaigns() {
       <label className="small">Most open at once for a brand <input type="number" min={v.numbers?.maxOpen?.least ?? 1} max={v.numbers?.maxOpen?.most} value={v.maxOpen} onChange={e => setF({ ...v, maxOpen: +e.target.value })} /></label>
       <label className="small">Days until one rating alone shows <input type="number" min={v.numbers?.ratingDays?.least ?? 1} max={v.numbers?.ratingDays?.most} value={v.ratingDays} onChange={e => setF({ ...v, ratingDays: +e.target.value })} /></label>
       <button className="btn sm prism" disabled={busy || !f} onClick={saveRules}>Save</button></div> : null}
-    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">None here.</p> :
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">None here.</p> :
       <table className="tbl stack"><tbody>{r.data.map(c => <tr key={c.id}><td><b>{c.title}</b><div className="small muted">{c.business ?? '—'} · {c.deliverable} · ₹{(c.fee / 100).toLocaleString('en-IN')} for each creator · {c.taken} of {c.slots} places taken · apply until {at(c.deadline)}</div><div className="small">{c.body}</div>{c.reviewNote ? <div className="small muted">{c.reviewNote}</div> : null}</td>
         <td><Pill tone={c.status === 'open' ? 'mint' : c.status === 'review' ? 'amber' : 'grey'}>{c.status === 'review' ? 'waiting' : c.status}</Pill></td>
         <td><div className="row" style={{ gap: 4 }}>{c.status === 'review' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'allow')}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'refuse')}>Refuse</button></> : null}

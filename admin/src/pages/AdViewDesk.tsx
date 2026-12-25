@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
+import { Off } from '../TurnOn';
 import { whole } from '../adView';
 
 type Rules = { settings: { weekCap: number; lifetimeCap: number; closeCoolH: number; formatDay?: Record<string, number> }; formats?: string[]; campaigns: Record<string, { mode: string; perDay?: number; perWeek?: number; lifetime?: number }> };
@@ -18,7 +19,7 @@ export function AdViewDesk() {
   const [f, setF] = useState<Record<string, string>>({}), [cid, setCid] = useState(''), [mode, setMode] = useState('repeat');
   const [views, setViews] = useState<Views | null>(null), [uid, setUid] = useState(''), [seen, setSeen] = useState<Seen | null>(null);
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await fn(); setMsg('Done.'); v.reload(); } catch (e) { setMsg(e instanceof ApprovalPending ? e.message : `Not done: ${(e as Error).message}`); } finally { setBusy(false); } };
-  if (v.error) return <Card title="Ad view limits"><p className="muted">Switched off (adViewRules in the Feature Centre) or not readable: {v.error}</p></Card>;
+  if (v.error) return <Card title="Ad view limits"><Off r={v} title="Ad view limits" /></Card>;
   if (!v.data) return <Card title="Ad view limits"><p className="muted">Loading…</p></Card>;
   const s = v.data.settings, val = (k: 'weekCap' | 'lifetimeCap' | 'closeCoolH') => f[k] ?? String(s[k]);
   const field = (k: 'weekCap' | 'lifetimeCap' | 'closeCoolH', label: string, hint: string, max: number) => <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small></div>

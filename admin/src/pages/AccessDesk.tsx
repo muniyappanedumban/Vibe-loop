@@ -49,7 +49,7 @@ export function AccessDesk() {
       {said ? <p role="status">{said}</p> : null}
     </Card>
     <Card title="Give or refuse access">
-      <p className="muted small">A rule for one person beats a rule for a zone or group. Nothing here can override the law, safety rules or a feature that is switched off.</p>
+      <p className="muted small">A rule for one person beats a rule for a zone or group. The law, the safety rules and a feature that is switched off always win.</p>
       <div className="row">{sel('Who', f.subject, SUBJECTS, subject => setF({ ...f, subject }))}<input aria-label="Their id" placeholder="Their id" value={f.subjectId} onChange={e => setF({ ...f, subjectId: e.target.value })} />
         <input aria-label="Feature" list="access-features" placeholder="Feature" value={f.feature} onChange={e => setF({ ...f, feature: e.target.value })} />{sel('App', f.mode, MODES, mode => setF({ ...f, mode }))}{sel('Access', f.model, MODELS, model => setF({ ...f, model }))}</div>
       <div className="row">{f.model === 'partial' ? <input aria-label="Parts" placeholder="Parts, separated by commas" value={f.parts} onChange={e => setF({ ...f, parts: e.target.value })} /> : null}

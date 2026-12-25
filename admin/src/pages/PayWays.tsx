@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, uploadFile, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Kind = { kind: string; name: string; mode: string };
@@ -20,7 +21,7 @@ export function PayWays({ write }: { write: boolean }) {
     setBusy(true); setMsg('');
     try { await api('/admin/money/pay-modes', { method: 'PUT', body: { ...body, reason } }); m.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  if (m.error) return <Card title="How each payment is paid"><p className="muted">{m.error}</p><button className="btn sm ghost" onClick={m.reload}>Try again</button></Card>;
+  if (m.error) return <Card title="How each payment is paid"><Off r={m} /><button className="btn sm ghost" onClick={m.reload}>Try again</button></Card>;
   if (!m.data) return <p className="loading">Loading…</p>;
   const d = m.data;
   return <Card title="How each payment is paid">
@@ -32,7 +33,7 @@ export function PayWays({ write }: { write: boolean }) {
       {write ? <label className="btn sm ghost">Upload QR<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const u = await uploadFile(f); void save({ qr: u.url }); } catch (x) { setMsg((x as Error).message); } }} /></label> : null}</div>
     <div className="row wrap"><span>Bank account for bank transfers: <b>{d.direct.accountSet ? `…${d.direct.accountEnd} · ${d.direct.ifsc}${d.direct.bank ? ` · ${d.direct.bank}` : ''}` : 'not set'}</b></span>
       {write ? <button className="btn sm ghost" disabled={busy} onClick={async () => { const n = await ask('Account number'); if (!n) return; const i = await ask('IFSC', d.direct.ifsc || ''); if (!i) return; const b = await ask('Bank name', d.direct.bank || ''); void save({ accountNo: n.trim(), ifsc: i.trim(), bank: (b || '').trim() }); }}>Change</button> : null}
-      <span className="muted small">Shown only to people the switch payBankTransfer is on for (per person on the Features page).</span></div>
+      <span className="muted small">Shown only to people who may pay by bank transfer.</span></div>
     <table className="mt"><thead><tr><th>Payment</th><th>Paid through</th></tr></thead><tbody>
       {d.kinds.map(k => <tr key={k.kind}><td>{k.name}</td><td>{write
         ? <select aria-label={`How ${k.name} is paid`} value={k.mode} disabled={busy} onChange={e => void save({ modes: { [k.kind]: e.target.value } })}>{d.modes.map(w => <option key={w} value={w}>{WAY[w] ?? w}</option>)}</select>
@@ -50,8 +51,8 @@ export function UtrChecks({ write }: { write: boolean }) {
   return <Card title="UTRs to check">
     <p className="small muted">Payments to the company UPI ID. Mark one paid only when the bank statement shows the same amount and UTR. "Compare with the bank" lists the ones it finds.</p>
     {write ? <div className="row wrap"><label className="btn sm">Import bank statement (CSV)<input type="file" accept=".csv,text/csv" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api<{ rows: number; matched: string[]; amountDifferent: number; duplicates: number; noOrder: number; alreadyPaid: number }>('/admin/money/utr-statement', { method: 'POST', body: { csv: await f.text() } }); l.reload(); setMsg(`${r.rows} credits: ${r.matched.length} paid, ${r.amountDifferent} amount different, ${r.duplicates} seen twice, ${r.noOrder} no order, ${r.alreadyPaid} already paid`); } catch (x) { setMsg((x as Error).message); } }} /></label>
-      <span className="muted small">A credit with the same UTR and amount pays its order (switch utrStatementMatch). With utrStatementOnly on, "Paid" works only after the statement shows it.</span></div> : null}
-    {l.error ? <p className="muted">{l.error}</p> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
+      <span className="muted small">When the bank statement shows the same payment reference (UTR) and amount, the order is marked paid.</span></div> : null}
+    {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">Nothing waiting.</p>
       : <table><thead><tr><th>Sent</th><th>Order</th><th>Amount</th><th>UTR</th><th /></tr></thead><tbody>{l.data.items.map(u => <tr key={u.orderId}><td>{when(u.at)}</td><td>{u.orderId}</td><td>{rs(u.amount)}</td><td>{u.utr}</td>
         <td>{write ? <span className="row"><button className="btn sm" onClick={() => void decide(u, true)}>Paid</button><button className="btn sm ghost" onClick={() => void decide(u, false)}>Not found</button></span> : null}</td></tr>)}</tbody></table>}
     {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -66,7 +67,7 @@ export function PayProblems({ write }: { write: boolean }) {
   };
   return <Card title="Problems with UPI payments">
     <p className="small muted">Payments to the company or to a store, with no gateway to ask. Answering moves no money: a payment found is marked under UTRs to check, money a store owes back under its refunds by hand.</p>
-    {l.error ? <p className="muted">{l.error}</p> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">No open problems.</p>
+    {l.error ? <Off r={l} /> : !l.data ? <p className="loading">Loading…</p> : !l.data.items.length ? <p className="muted">No open problems.</p>
       : <table><thead><tr><th>Told</th><th>Order</th><th>Paid to</th><th>Amount</th><th>Problem</th><th /></tr></thead><tbody>{l.data.items.map(p => <tr key={p.orderId}><td>{when(p.at)}</td><td>{p.orderId}</td><td>{p.way === 'seller' ? 'Store' : 'Company'}</td><td>{rs(p.amount)}</td>
         <td>{p.whatName}{p.utr ? `, UTR ${p.utr}` : ''}<div className="small muted">{p.text}</div></td>
         <td>{write ? <span className="row"><button className="btn sm ghost" onClick={async () => { const note = await ask('Note for taking or escalating'); if (!note || note.trim().length < 3) return; const esc = !!(await ask('Escalate to a senior? Type yes', '')); try { await api(`/admin/money/pay-problems/${encodeURIComponent(p.orderId)}/take`, { method: 'POST', body: { note, escalate: esc } }); l.reload(); setMsg(esc ? 'Escalated' : 'Taken'); } catch (e) { setMsg((e as Error).message); } }}>{p.escalated ? 'Escalated' : p.owner ? `With ${p.owner}` : 'Take'}</button><button className="btn sm" onClick={() => void answer(p, 'solved')}>Solved</button><button className="btn sm ghost" onClick={() => void answer(p, 'turned_down')}>Turn down</button></span> : null}</td></tr>)}</tbody></table>}
@@ -86,11 +87,11 @@ export function PayConfig({ write }: { write: boolean }) {
     const body: Record<string, unknown> = { reason, coolHours: Number(hours || 24) }; if (upiId) body.upiId = upiId.trim(); if (accountNo) { body.accountNo = accountNo.trim(); body.ifsc = (ifsc || '').trim(); }
     try { const r = await api<{ approvalRequired?: boolean }>('/admin/money/pay-config', { method: 'PUT', body }); setMsg(r.approvalRequired ? 'Sent: a different finance person must approve it' : 'Saved'); c.reload(); } catch (e) { setMsg((e as Error).message); }
   };
-  if (c.error) return <Card title="Business payment details"><p className="muted">{c.error}</p></Card>;
+  if (c.error) return <Card title="Business payment details"><Off r={c} /></Card>;
   if (!c.data) return <p className="loading">Loading…</p>;
   const d = c.data; const show = (v: Record<string, string | null>) => [v.upiId, v.payee, v.accountNo, v.ifsc, v.bank].filter(Boolean).join(' · ') || 'not set';
   return <Card title="Business payment details">
-    <p className="small muted">{d.on ? 'Changes need a second finance person, then wait before use.' : 'Off (payConfigGuard): changes go through "How each payment is paid".'} The account number is kept encrypted and shown masked.</p>
+    <p className="small muted">{d.on ? 'Changes need a second finance person, then wait before use.' : 'Changes are made under “How each payment is paid”.'} The account number is kept encrypted and shown masked.</p>
     <p>In use: <b>{show(d.now)}</b></p>
     {d.pending ? <p>Waiting until {when(d.pending.from)}: <b>{show(d.pending.values)}</b> (approved by {d.pending.approvedBy})</p> : null}
     {write && d.on ? <button className="btn sm" onClick={() => void change()}>Ask for a change</button> : null}

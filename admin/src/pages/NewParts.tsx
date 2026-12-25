@@ -5,6 +5,7 @@ import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, ApprovalPending, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { reasonOk } from '../simplePlaces';
 import { GROUPS, NEW_PARTS, PHONES, onNow, ruleOf, waitsFor, whoLine, whoOf, whoProblem, type Row, type Rule, type Who } from '../newParts';
 
@@ -39,7 +40,7 @@ export function NewPartsCard() {
   return <Card title="New features">
     <p className="muted">Each starts off. When one is on, a person can still switch it off for themselves. Nothing people made is deleted when you turn one off.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {q.error ? <p className="muted">{q.error}</p> : !q.data ? <p className="muted">Loading…</p> : <>
+    {q.error ? <Off r={q} /> : !q.data ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>{NEW_PARTS.map(([group, keys]) => [<tr key={group}><th colSpan={3} scope="colgroup" style={{ textAlign: 'left' }}>{group}</th></tr>, ...keys.map(k => { const r = rows.find(x => x.id === k); if (!r) return null; const wait = r.switchOn ? waitsFor(k, rows) : null; const name = r.name ?? k;
         return [<tr key={k}><td><b>{name}</b><br /><span className="muted small">{r.purpose}{wait ? ` Waiting for: ${wait}.` : ''}</span></td>
           <td><button className="btn sm ghost" aria-expanded={open === k} aria-label={`Who may use ${name}: ${whoLine(r.rule)}`} onClick={() => setOpen(open === k ? null : k)}>{whoLine(r.rule)}</button></td>

@@ -2,6 +2,7 @@
    the card says so. Changes ask for a reason (action log). Nothing here moves money; tax figures are for the CA to confirm. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, useApi, loadError, downloadCsv } from '../api';
 import { ask, tell } from '../Ask';
 
@@ -36,7 +37,7 @@ export function FinanceNext({ write }: { write: boolean }) {
     <Read<{ bank: number; comingIn: number; goingOut: number; after: number; low: boolean; note: string }> title="Next 30 days" path="/admin/finance/forecast">{d => <>
       <p className="small muted">{d.note}</p>
       <Table rows={[d]} empty="" cols={[['In the bank', x => rs(x.bank)], ['Gateways still hold', x => rs(x.comingIn)], ['Payouts asked', x => rs(x.goingOut)], ['After', x => <b className={x.low ? 'neg' : ''}>{rs(x.after)}</b>]]} /></>}</Read>
-    <Read<{ items: { gateway: string; taken: number; settled: number; fees: number; waiting: number; settleDays: number }[] }> title="Gateway settlements (30 days)" path="/admin/finance/settlements">{d =>
+    <Read<{ items: { gateway: string; taken: number; settled: number; fees: number; waiting: number; settleDays: number }[] }> title="Money the payment companies sent us (30 days)" path="/admin/finance/settlements">{d =>
       <Table rows={d.items} empty="No gateway payments in 30 days." cols={[['Gateway', x => x.gateway], ['Taken', x => rs(x.taken)], ['Paid to bank', x => rs(x.settled)], ['Waiting', x => rs(x.waiting)], ['Fees', x => rs(x.fees)], ['Days set', x => x.settleDays || '—']]} />}</Read>
     <Read<{ items: { gateway: string; fees: number; settled: number; pct: number | null }[] }> title={`Gateway fees, ${m}`} path={`/admin/finance/fees?month=${m}`}>{d =>
       <Table rows={d.items} empty="No settlements this month." cols={[['Gateway', x => x.gateway], ['Fees', x => rs(x.fees)], ['Settled', x => rs(x.settled)], ['%', x => x.pct ?? '—']]} />}</Read>
@@ -68,7 +69,7 @@ export function FinanceNext({ write }: { write: boolean }) {
       {write ? <button className="btn sm ghost" onClick={async () => { const v = await json('List of {"code","words","rateBps"}', d.items); if (v) send('/admin/gst/codes', 'PUT', { codes: v }, reload, setMsg); }}>Edit</button> : null}</>}</Read>
     <Read<{ on: boolean; rules: { id: string; match: Record<string, string>; pricePaise: number; discountBps: number; validFrom: number | null; validTo: number | null; active: boolean }[]; gstNote: string }> title="Lead prices" path="/admin/leads/price-rules"
       note="Most specific rule wins (business > group > state > category > type). A lead keeps the price it was charged.">{(d, reload) => <>
-      {!d.on ? <p className="muted small">Switch leadPriceRules is off: every lead uses the one lead price.</p> : null}
+      <p className="muted small">While this is off, every lead uses the one lead price.</p> <SwitchHere k={'leadPriceRules'} />
       <Table rows={d.rules} empty="No rules: the one lead price applies." cols={[['For', x => Object.entries(x.match).map(([k, v]) => `${k} ${v}`).join(', ') || 'everyone'], ['Price', x => rs(x.pricePaise)],
         ['Discount', x => x.discountBps ? `${x.discountBps / 100}%` : '—'], ['Dates', x => `${x.validFrom ? new Date(x.validFrom).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '…'} – ${x.validTo ? new Date(x.validTo).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '…'}`], ['On', x => x.active ? 'yes' : 'no']]} />
       <p className="small muted">{d.gstNote}</p>
@@ -85,7 +86,7 @@ export function FinanceNext({ write }: { write: boolean }) {
       </div></KIT.Card>
     <Read<{ on: boolean; categories: Record<string, number>; returnDays: number; holdNew: boolean }> title="Affiliate commission payouts" path="/admin/affiliate/payout/settings"
       note="Commission goes to the creator's LoopVib Earn only after delivery and the return window, and is taken back on refund. A rate change needs a second finance person.">{(d, reload) => <>
-      <p className="small">{d.on ? 'On' : 'Off (switch affiliatePayout on the Features page)'} · return window {d.returnDays} days · new credits {d.holdNew ? 'start on hold' : 'are released'}</p>
+      <p className="small">A buyer can return within {d.returnDays} days. New credits {d.holdNew ? 'wait until that time is over' : 'are given at once'}.</p> <SwitchHere k={'affiliatePayout'} />
       <Table rows={Object.entries(d.categories)} empty="No category rates: the affiliate % applies to all." cols={[['Category', x => x[0]], ['%', x => x[1]]]} />
       {write ? <div className="row" style={{ gap: 8 }}>
         <button className="btn sm ghost" onClick={async () => { const v = await json('Rates as {"category id": percent}', d.categories); if (v) api('/admin/affiliate/payout/settings', { method: 'PUT', body: { categories: v } }).then(() => { setMsg('Sent for a second person'); reload(); }, e => setMsg((e as Error).message)); }}>Change rates</button>

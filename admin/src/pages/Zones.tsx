@@ -44,7 +44,7 @@ export function Zones() {
           <button className="btn sm ghost" disabled={!i} aria-label={`Move ${k} up`} onClick={() => up(i)}>Up</button>
           <a className="link small" href={'#/navigation?layer=zone:' + k}>Settings</a>
           <button className="btn sm danger" aria-label={`Remove ${k}`} onClick={() => setZs(zs.filter((_, j) => j !== i))}>Remove</button></div>
-        {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small" style={{ display: 'block' }}>{{ states: 'States (codes)', districts: 'Districts (TN:salem)', pins: 'PIN codes' }[f]}
+        {(['states', 'districts', 'pins'] as const).map(f => <label key={f} className="small">{{ states: 'States (short codes, for example TN)', districts: 'Districts (for example TN:salem)', pins: 'PIN codes' }[f]}
           <input key={JSON.stringify(z[f] ?? [])} defaultValue={(z[f] ?? []).join(', ')} onBlur={e => { const v = list(e.target.value); const n = f === 'states' ? v.map(x => x.toUpperCase()) : v; if (n.join() !== (z[f] ?? []).join()) set(i, { [f]: n }); }} /></label>)}
       </div>)}
       <form className="row mt" onSubmit={e => { e.preventDefault(); const k = nk.trim().toUpperCase(); if (/^[A-Z0-9_-]{1,30}$/.test(k) && !zs.some(x => x[0] === k)) { setZs([[k, { name: k, countries: [] }], ...zs]); setNk(''); } else setMsg('A new zone needs its own short name: letters, digits, - or _'); }}>

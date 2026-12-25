@@ -3,6 +3,7 @@
    two people, so no client-side maker-checker is layered on. Never: message or call content, passwords, card data, live location (not held). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 import { sure } from '../Ask';
 
@@ -26,7 +27,7 @@ export function LawfulRequests() {
     const out = await api<Req & { data?: Record<string, unknown> }>(`/admin/lawful/${encodeURIComponent(r.id)}/${a}`, { method: 'POST' });
     if (a === 'release' && out.data) setData({ id: r.id, data: out.data });
   });
-  if (meta && !meta.on) return <Card title="Lawful requests"><p className="muted">This desk is off (switch lawfulRequestDesk). Nothing can be logged or released while it is off.</p></Card>;
+  if (meta && !meta.on) return <Card title="Lawful requests"><p className="muted">Nothing can be logged or released while this desk is off.</p> <SwitchHere k={'lawfulRequestDesk'} /></Card>;
   return <>
     <Card title="Lawful requests: court or police requests for account details">
       <p className="muted">Log the request, a different security admin approves, then release only the listed fields. Everything is kept in the history. {meta?.never}</p>

@@ -60,7 +60,7 @@ export function ConnectPage() {
           </tr>)}</tbody></table></>}</Gate>
     </Card>
     {o.data ? <ConnectRoutes o={o.data} reload={o.reload} /> : null}
-    <Card title="Providers" extra={<span className="muted small">Turn off, set caps, or remove ones you added</span>}>
+    <Card title="Outside services" extra={<span className="muted small">Turn off, set a limit, or remove one you added</span>}>
       <Gate rs={[o]}>{() => <table><thead><tr><th>Provider</th><th>Capabilities</th><th>Status</th><th>Caps (day / month)</th><th /></tr></thead><tbody>
         {Object.entries(o.data!.plugs).map(([name, p]) => <tr key={name}>
           <td><b>{p.label ?? name}</b>{p.custom ? <> <Pill tone="violet">added</Pill><div className="muted small">{p.baseUrl} · key {p.apiKey ?? 'none'} · {inr(p.costPerCallPaise)}/call</div></> : <div className="muted small">{p.mode ?? ''}</div>}</td>
@@ -73,7 +73,7 @@ export function ConnectPage() {
             {p.custom ? <button className="btn sm ghost" disabled={busy === name} onClick={() => remove(name)}>Remove</button> : null}
           </td></tr>)}</tbody></table>}</Gate>
     </Card>
-    <Card title="Add a provider" extra={<span className="muted small">Registers it for routing and caps; nothing calls it until code is written for it</span>}>
+    <Card title="Add an outside service" extra={<span className="muted small">Only puts it in the list. It works after a developer has connected it</span>}>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input placeholder="name (camelCase)" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} aria-label="Provider name" />
         <input placeholder="Label" value={f.label} onChange={e => setF({ ...f, label: e.target.value })} aria-label="Label" />

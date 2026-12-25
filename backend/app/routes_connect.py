@@ -157,4 +157,4 @@ def ai_usage(a: M.User = Depends(READ), db: Session = Depends(get_db)):
                     "monthCapUsed": round(u["monthSpendPaise"] / p["monthlySpendCapPaise"], 4) if p["monthlySpendCapPaise"] else None,
                     "p95Ms": u["p95Ms"], "scope": u.get("scope")})
     return {"day": C._day(), "month": C._month(), "items": out, "totalMonthSpendPaise": sum(x["monthSpendPaise"] for x in out),
-            "note": "No paid AI provider is enabled until the owner approves one; the help assistant works without it."}
+            "note": "No paid AI service is used until the owner approves one; the help assistant works without it."}

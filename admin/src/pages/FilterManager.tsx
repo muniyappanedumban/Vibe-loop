@@ -3,6 +3,7 @@
    categories on/off. Magic filters switched here are the same switch as /admin/magic/filters. Every save is kept in the history by the server. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
+import { SwitchHere } from '../TurnOn';
 import { KIT } from '../App';
 
 type Item = { id: string; name: string; cat: string; source: 'vibe' | 'lens' | 'magic'; kind: string; on: boolean; premium: boolean; order: number; catOn: boolean };
@@ -26,7 +27,7 @@ export function FilterManager() {
   };
   return <div>
     <h2>Filter manager</h2>
-    <p style={{ opacity: 0.75 }}>One catalog for the camera and editor: the approved preview's photo filters and video presets, the Vibe Lenses and the magic filters. People see it only while <b>features.filterCatalog</b> is on; off, the app shows its lenses as before.</p>
+    <p style={{ opacity: 0.75 }}>One catalog for the camera and editor: the approved preview's photo filters and video presets, the Vibe Lenses and the magic filters. While it is off, the app shows its own lenses.</p> <SwitchHere k={'filterCatalog'} />
     {err ? <p role="alert" style={{ color: '#c0392b' }}>{err}</p> : null}
     <Card title="Categories">
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>

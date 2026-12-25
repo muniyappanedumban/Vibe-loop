@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 
 type Run = (f: () => Promise<unknown>, done: string) => Promise<void> | void;
 type Listing = { id: string; kind: string; name: string; about: string; unit: string; pricePaise: number; many: number; pictures: string[]; includes: string[]; terms: string; offerPct: number | null; offerUntil: string | null; licence: string; area: string; lat: number; lng: number; state: string; reason: string; shop: string; shopChecked: boolean; at: number };
@@ -16,7 +17,7 @@ export const PAPER: Record<string, string> = { rc: 'Registration (RC)', insuranc
 export function ListingsDesk({ run, busy }: { run: Run; busy: boolean }) {
   const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Listing[]; waiting: number }>(`/admin/travel/listings?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
   const decide = async (v: Listing, ok: boolean) => { await run(() => api(`/admin/travel/listings/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
-  if (!d.data) return d.error ? <Card title="Stays, tours and parking of businesses"><p role="alert">{d.error}</p></Card> : null;
+  if (!d.data) return d.error ? <Card title="Stays, tours and parking of businesses"><Off r={d} /></Card> : null;
   return <Card title="Stays, tours and parking of businesses" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">People see one only after you accept it. First check the licence or registration number. New words, pictures or a new place come back here.</p>
     <div className="row">{([['new', 'Waiting'], ['ok', 'Accepted'], ['refused', 'Refused']] as const).map(([k, t]) => <button key={k} className={'btn sm ' + (state === k ? '' : 'ghost')} aria-pressed={state === k} onClick={() => setState(k)}>{t}</button>)}</div>
@@ -35,7 +36,7 @@ type Found = { number: string; kind: string; what: string; shop: string; from: n
 type Counts = { counts: Record<string, Record<string, number>>; disagree: { number: string; what: string; state: string; at: number; parts: string[] }[]; found: Found | null; on: Record<string, boolean> };
 export function RequestsDesk() {
   const { Card, Pill } = KIT; const [raw, setRaw] = useState(''); const [number, setNumber] = useState(''); const d = useApi<Counts>(`/admin/travel/requests${number ? `?number=${encodeURIComponent(number)}` : ''}`);
-  if (!d.data) return d.error ? <Card title="Travel requests"><p role="alert">{d.error}</p></Card> : null;
+  if (!d.data) return d.error ? <Card title="Travel requests"><Off r={d} /></Card> : null;
   const f = d.data.found; const kinds = Object.keys(d.data.counts); const who = (b: string) => (b === 'mine' ? 'customer' : b === 'shop' ? 'business' : 'LoopVib');
   return <Card title="Travel requests" extra={<Pill tone={d.data.on.travelRequests ? 'mint' : 'gray'}>{d.data.on.travelRequests ? 'on' : 'off'}</Pill>}>
     {kinds.length ? <table><thead><tr><th>Kind</th>{Object.keys(STATE).map(s => <th key={s}>{STATE[s]}</th>)}</tr></thead><tbody>{kinds.map(k => <tr key={k}><td>{KIND[k] ?? k}</td>{Object.keys(STATE).map(s => <td key={s}>{d.data!.counts[k][s] ?? 0}</td>)}</tr>)}</tbody></table> : <p className="note">No requests yet.</p>}
@@ -52,7 +53,7 @@ type Rules = { papers: string[]; photos: number | null; all: Record<string, stri
 export function RentalRules() {
   const { Card } = KIT; const d = useApi<Rules>('/admin/travel/rental-rules'); const [papers, setPapers] = useState<string[]>([]); const [photos, setPhotos] = useState(''); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (d.data) { setPapers(d.data.papers); setPhotos(d.data.photos ? String(d.data.photos) : ''); } }, [d.data]);
-  if (!d.data) return d.error ? <Card title="Papers of rental vehicles"><p role="alert">{d.error}</p></Card> : null;
+  if (!d.data) return d.error ? <Card title="Papers of rental vehicles"><Off r={d} /></Card> : null;
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/travel/rental-rules', { method: 'PUT', body: { papers, photos: photos ? Number(photos) : null, why: why.trim() } }); setMsg('Saved successfully.'); setWhy(''); d.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Papers of rental vehicles"><p className="note">A vehicle is offered only while every paper asked for here is valid. Asking for fewer papers waits for a second person.</p>
     {Object.keys(d.data.all).map(k => <label key={k} style={{ display: 'block' }}><input type="checkbox" checked={papers.includes(k)} onChange={e => setPapers(e.target.checked ? [...papers, k] : papers.filter(x => x !== k))} /> {PAPER[k] ?? d.data!.all[k]}</label>)}

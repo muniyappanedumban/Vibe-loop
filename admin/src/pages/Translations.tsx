@@ -3,6 +3,7 @@
 import { ask, sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api, downloadCsv, useApi } from '../api';
 import { csvParts } from '../csvParts';
 import LangReviewCard from './LangReviewCard';
@@ -23,7 +24,7 @@ export function Translations() {
       {msg ? <p className="small">{msg}</p> : null}
       <Card title="Languages" extra={ov.data ? <span className="small muted">{ov.data.keys} keys</span> : null}>
         {!ov.data ? <p className="muted">{ov.error ?? 'Loading…'}</p> : (
-          <>{!ov.data.packsOn ? <p className="note">People see English only: the main switch for languages (languagePacks) is off. A language needs the main switch and its own switch.</p> : null}
+          <>{!ov.data.packsOn ? <><p className="note">People see English only until languages are turned on. Each language also has its own switch.</p> <SwitchHere k={'languagePacks'} /></> : null}
           <p className="small">English is always on. Any text a language doesn't have is shown in English.</p>
           <p className="small"><button className={'btn sm ' + (lang === 'en' ? 'prism' : 'ghost')} onClick={() => { setLang('en'); setEdit({}); }}>English names (rename without a release)</button></p>
           <table><thead><tr><th>Language</th><th>On</th><th>Whole app</th><th>Checked by a person</th><th>Menus and buttons</th><th>Missing</th><th>Pack</th><th /></tr></thead>

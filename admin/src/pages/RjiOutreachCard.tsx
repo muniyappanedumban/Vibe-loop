@@ -1,6 +1,7 @@
 // RAJI Outreach (features.rjiOutreach, OFF). Limits and the audit trail; a person's drafts are never sent from here.
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type Cfg = { draftsPerDay: number; sendsPerDay: number; perBusinessDays: number; queueMax: number; autoScan: boolean; fromHour: number; toHour: number; followUpDays: number; regions: string[]; modules: { drafts: boolean; followUps: boolean } };
@@ -22,7 +23,7 @@ export default function RjiOutreachCard() {
     const body: Record<string, number | boolean> = { hold: lim.hold }; if (lim.draftsPerDay !== '') body.draftsPerDay = Number(lim.draftsPerDay); if (lim.sendsPerDay !== '') body.sendsPerDay = Number(lim.sendsPerDay);
     try { await api(`/admin/rji/outreach/people/${encodeURIComponent(uid.trim())}`, { method: 'PUT', body }); setMsg('Saved for that person'); await load(); } catch (e) { setMsg((e as Error).message); }
   };
-  return <Card title="Outreach: offers to businesses with a gap on their page" extra={<Pill tone="gray">switch: rjiOutreach</Pill>}>
+  return <Card title="Outreach: offers to businesses with a gap on their page"> <SwitchHere k={'rjiOutreach'} />
     <p><Pill tone={d.on ? 'mint' : 'gray'}>{d.on ? 'Switch on' : 'Switch off'}</Pill> {d.people} people have it on. {d.accepting} businesses accept offers. Only businesses on LoopVib that said yes; nothing is sent until the person approves it; the free server model only.</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>{NUMS.map(([k, label]) => <label key={k}>{label} <input type="number" value={c[k] as number} onChange={e => set(k, Number(e.target.value))} style={{ width: 80 }} /></label>)}
       <label><input type="checkbox" checked={c.autoScan} onChange={e => set('autoScan', e.target.checked)} /> Hourly drafts for people who asked</label>

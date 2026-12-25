@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off, SwitchHere } from '../TurnOn';
 import { ask } from '../Ask';
 
 type Needs = { phone: boolean; email: boolean; papers: boolean };
@@ -24,8 +25,8 @@ const why = async (q: string) => { const r = (await ask(q))?.trim(); return r &&
 const EMPTY: Level = { name: '', about: '', kinds: ['brand'], tools: [], badge: false, contact: false, open: false, on: false, needs: { phone: true, email: true, papers: false }, terms: '' };
 
 export function SpecialDesk() {
-  const lv = useApi<Levels>('/admin/special/levels'); const { Gate, Pill } = KIT;
-  return <div className="grid"><p className="muted small">One place for brands, creators, ambassadors and special editions. Nothing starts before the person said yes and proved phone and e-mail. Better income shares and free ad money are not given here. {lv.data ? <Pill tone={lv.data.on ? 'mint' : 'grey'}>{lv.data.on ? 'switch on' : 'switch off (specialAccounts)'}</Pill> : null}</p>
+  const lv = useApi<Levels>('/admin/special/levels'); const { Gate } = KIT;
+  return <div className="grid"><p className="muted small">One place for brands, creators, ambassadors and special editions. Nothing starts before the person said yes and proved phone and e-mail. Better income shares and free ad money are not given here.</p> <SwitchHere k={'specialAccounts'} />
     <Gate rs={[lv]}>{() => <><People lv={lv.data!} changed={lv.reload} /><LevelsCard lv={lv.data!} reload={lv.reload} /></>}</Gate></div>;
 }
 
@@ -52,7 +53,7 @@ function People({ lv, changed }: { lv: Levels; changed: () => void }) {
     </Card>
     <Card title="People" extra={<div className="row wrap"><input aria-label="Find a person" placeholder="@ID" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') setWho(find.trim()); }} /><button className="btn sm ghost" onClick={() => setWho(find.trim())}>Find</button>
       {who ? <button className="btn sm ghost" onClick={() => { setWho(''); setFind(''); }}>Everybody</button> : <select aria-label="Which people" value={show} onChange={e => setShow(e.target.value)}>{SHOW.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</div>}>
-      {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : r.data.items.map(x => <Person key={x.id} x={x} busy={busy} run={run} />)}
+      {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">Nobody here.</p> : r.data.items.map(x => <Person key={x.id} x={x} busy={busy} run={run} />)}
     </Card></>;
 }
 

@@ -4,6 +4,7 @@ import { districtText } from '../adZoneForm';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi, loadError } from '../api';
+import { Off } from '../TurnOn';
 import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
 import { bubble, H, INDIA, STATE_AT, toXY, W } from '../mapShapes';
 import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Parts } from '../peopleDesk';
@@ -75,7 +76,7 @@ function PlacesMap({ by }: { by: Record<string, number> }) {
 
 function WebVisits({ first, last }: { first: string; last: string }) {
   const { Card, Kpi } = KIT; const v = useApi<Visits>(`/admin/site/visits?first=${first}&last=${last}`); const d = v.data;
-  if (v.error) return <p className="errbox" role="alert">{loadError(new Error(v.error))}{/switched off/.test(loadError(new Error(v.error))) ? ' The switch is "Website visit counter".' : ''}</p>;
+  if (v.error) return <Off r={v} title="Website visit counter" />;
   if (!d) return <p className="muted">Loading…</p>;
   return <>
     <div className="kpis"><Kpi label="Landing website: pages opened" value={count(d.total.landing)} /><Kpi label="Ads Manager website: pages opened" value={count(d.total.ads)} /></div>
@@ -102,7 +103,7 @@ function Profit() {
 function PartsTab({ r, state }: { r: { first: string; last: string }; state: string }) {
   const { Card } = KIT; const long = daysIn(r) > 31;
   const v = useApi<Parts>(long ? '/admin/people/parts' : `/admin/people/parts?first=${r.first}&last=${r.last}${state ? `&state=${encodeURIComponent(state)}` : ''}`); const d = v.data;
-  if (v.error) return <p className="errbox" role="alert">{loadError(new Error(v.error))}</p>;
+  if (v.error) return <Off r={v} />;
   if (!d) return <p className="muted">Loading…</p>;
   if (d.tooSmall) return <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself.</p>;
   return <Card title="People who used each part">{long ? <p className="small" role="status">This table covers 31 days at most, so it shows the last 30 days.</p> : null}

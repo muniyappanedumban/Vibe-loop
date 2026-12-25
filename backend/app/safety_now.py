@@ -46,5 +46,6 @@ def status(db: Session) -> dict:
 
 @router.get("/admin/safety/now")
 def safety_rules(a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    if resolve(db, a)["features"].get("safetyRules") is not True: raise HTTPException(404, "Safety rules page is turned off")
+    from .turn_on import is_on
+    if not is_on(resolve(db, a), "safetyRules"): raise HTTPException(404, "Safety rules page is turned off")
     return status(db)

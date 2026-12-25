@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { Allowed } from './Allowed';
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
@@ -13,16 +14,16 @@ function useRun(reload: () => void) {
   const run = async (path: string, body: unknown, ok: string, method = 'POST') => { setBusy(true); setMsg(''); try { const x = await api<{ duplicate?: boolean } | null>(path, { method, body }); setMsg(x?.duplicate ? 'Already booked, nothing changed' : ok); return true; } catch (e) { setMsg((e as Error).message); return false; } finally { setBusy(false); reload(); } };
   return { busy, msg, run };
 }
-function List({ title, note, extra, r, n, msg, none, head, children }: { title: string; note?: string; extra?: ReactNode; r: { error?: string | null; data?: unknown }; n: number; msg: string; none: string; head: string[]; children: ReactNode }) {
+function List({ title, note, extra, r, n, msg, none, head, children }: { title: string; note?: string; extra?: ReactNode; r: { error: string | null; off?: string | null; data?: unknown; reload: () => void }; n: number; msg: string; none: string; head: string[]; children: ReactNode }) {
   const { Card } = KIT;
   return <Card title={title} extra={extra}>{note ? <p className="note">{note}</p> : null}{msg ? <p className="small" role="status">{msg}</p> : null}
-    {r.error ? <p role="alert">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !n ? <p className="muted">{none}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>}</Card>;
+    {r.error ? <Off r={r} /> : !r.data ? <p className="muted">Loading…</p> : !n ? <p className="muted">{none}</p> : <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>}</Card>;
 }
 
 type Ex = { key: string; kind: string; severity: string; detail?: string; message?: string; orderId?: string; seenAt: number; status: string; notes: { by: string; at: number; text: string }[] };
 function Exceptions() { const [st, setSt] = useState('open'); const r = useApi<{ items: Ex[]; counts: Record<string, number> }>(`/admin/money/exceptions?status=${st}`); const { busy, msg, run } = useRun(r.reload); const [note, setNote] = useState<Record<string, string>>({});
   const put = async (x: Ex, status: string) => { if (await run(`/admin/money/exceptions/${encodeURIComponent(x.key)}`, { status, note: (note[x.key] ?? '').trim() }, 'Saved successfully.', 'PUT')) setNote({ ...note, [x.key]: '' }); };
-  return <List title="Problems found by reconciliation" r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Problem', 'Seen', 'Notes', 'Decide']}
+  return <List title="Payments that do not match" r={r} n={r.data?.items.length ?? 0} msg={msg} none="None." head={['Problem', 'Seen', 'Notes', 'Decide']}
     extra={<select aria-label="Which problems" value={st} onChange={e => setSt(e.target.value)}>{['open', 'investigating', 'resolved'].map(k => <option key={k} value={k}>{k}{r.data ? ` (${r.data.counts[k] ?? 0})` : ''}</option>)}</select>}>
     {r.data?.items.map(x => <tr key={x.key}><td>{x.severity}: {x.kind}<br /><small className="muted">{x.detail ?? x.message} {x.orderId}</small></td><td>{when(x.seenAt)}</td><td className="small">{x.notes.map((n, i) => <div key={i}>{n.by}: {n.text}</div>)}</td>
       <td><div className="row"><input aria-label={`Note on ${x.key}`} placeholder="Note" maxLength={500} value={note[x.key] ?? ''} onChange={e => setNote({ ...note, [x.key]: e.target.value })} /><button className="btn sm ghost" disabled={busy} onClick={() => put(x, 'investigating')}>Looking into it</button>

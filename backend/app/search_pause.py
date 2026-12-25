@@ -39,5 +39,6 @@ def _top(db: Session, days: int) -> list[dict]:
 
 @router.get("/admin/search/top")
 def top(days: int = Query(7, ge=1, le=90), a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
-    if resolve(db, None)["features"].get("searchTop") is not True: raise HTTPException(404, "Not found")
+    from .turn_on import is_on
+    if not is_on(resolve(db, None), "searchTop"): raise HTTPException(404, "Not found")
     return {"days": days, "atLeast": PEOPLE, "note": "A word can still be the name of somebody who has no account here.", "items": cache.get_or_set(f"search_top:{days}", 600, lambda: _top(db, days))}

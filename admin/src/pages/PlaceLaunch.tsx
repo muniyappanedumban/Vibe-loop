@@ -10,7 +10,7 @@ export function PlaceLaunch() {
   const { Card, Pill, ApiErr } = KIT;
   const r = useApi<{ places: Place[] }>('/admin/place-launch'); const [name, setName] = useState(''); const [err, setErr] = useState('');
   const tick = (place: string, step: string, done: boolean) => api(`/admin/place-launch/${encodeURIComponent(place)}`, { method: 'PUT', body: { step, done } }).then(r.reload, (e: Error) => setErr(e.message));
-  if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
+  if (r.error) return <ApiErr msg={r.error} off={r.off} retry={r.reload} />;
   return <>
     <Card title="Add a city or state"><form className="row" onSubmit={e => { e.preventDefault(); if (name.trim()) tick(name.trim(), 'zones', false).then(() => setName('')); }}>
       <input aria-label="City or state" placeholder="City or state" value={name} onChange={e => setName(e.target.value)} maxLength={60} /><button className="btn sm">Add</button></form>

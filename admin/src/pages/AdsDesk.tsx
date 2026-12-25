@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { WhichAd } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
+import { Off } from '../TurnOn';
 import { AdRefund } from './AdRefund';
 import { sure } from '../Ask';
 import { FestivalDates } from './FestivalDates';
@@ -81,7 +82,7 @@ export function AdsDesk() {
           <div className="row mt" style={{ gap: 6, alignItems: 'center' }}><label className="small">Two people approve campaigns from ₹ <input aria-label="Two approvals from, in rupees" inputMode="decimal" placeholder="never" value={limit} disabled={!meta.data} onChange={e => setLim(e.target.value)} style={{ width: 110 }} /></label>
             <button className="btn sm ghost" disabled={lim === null || limitBad || busy === 'limit'} onClick={() => run('limit', () => api('/admin/ad-review/settings', { method: 'PUT', body: { secondApprovalAbove: limit.trim() ? Math.round(Number(limit) * 100) : null } }).then(() => setLim(null)), 'Saved. A higher limit, or none, waits for a second person.', meta.reload)}>Save</button>
             <span className="small muted">Empty: one person is enough.</span></div>
-          {cmps.error ? <p className="muted">{cmps.error}</p> : !cmps.data?.length ? <p className="muted">Nothing here.</p> : (
+          {cmps.error ? <Off r={cmps} /> : !cmps.data?.length ? <p className="muted">Nothing here.</p> : (
             <table className="mt"><thead><tr><th>Campaign</th><th>Creative</th><th>Audience · placements</th><th>Budget</th><th>Delivery</th><th /></tr></thead>
               <tbody>{cmps.data.map(c => (
                 <tr key={c.id}>
@@ -115,7 +116,7 @@ export function AdsDesk() {
                   </div></td>
                 </tr>))}</tbody></table>)}
         </>) : tab === 'creatives' ? (
-          crs.error ? <p className="muted">{crs.error}</p> : !crs.data?.creatives.length ? <p className="muted">No creatives waiting.</p> : (
+          crs.error ? <Off r={crs} /> : !crs.data?.creatives.length ? <p className="muted">No creatives waiting.</p> : (
             <table className="mt"><thead><tr><th>Creative</th><th>Media</th><th>Campaign</th><th /></tr></thead>
               <tbody>{crs.data.creatives.map(x => (
                 <tr key={x.id}>
@@ -128,7 +129,7 @@ export function AdsDesk() {
                 </tr>))}</tbody></table>)
         ) : (<>
           <div className="row mt">{['pending', 'verified', 'rejected', 'suspended', 'all'].map(s => <button key={s} className={'btn sm ' + (ast === s ? 'prism' : 'ghost')} onClick={() => setAst(s)}>{s}</button>)}</div>
-          {advs.error ? <p className="muted">{advs.error}</p> : !advs.data?.length ? <p className="muted">Nothing here.</p> : (
+          {advs.error ? <Off r={advs} /> : !advs.data?.length ? <p className="muted">Nothing here.</p> : (
             <table className="mt"><thead><tr><th>Business</th><th>Details</th><th>Wallet</th><th>Status</th><th /></tr></thead>
               <tbody>{advs.data.map(a => (
                 <tr key={a.id}>

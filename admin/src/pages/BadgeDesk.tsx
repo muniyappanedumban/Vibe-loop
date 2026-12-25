@@ -18,7 +18,7 @@ export function BadgeDesk() {
     <div className="grid">
       <Card title="Badge types">
         {msg ? <p className="small" role="status">{msg}</p> : null}
-        {types.error ? <ApiErr msg={types.error} retry={types.reload} /> : Object.entries(types.data ?? {}).map(([k, t]) => (
+        {types.error ? <ApiErr msg={types.error} off={types.off} retry={types.reload} /> : Object.entries(types.data ?? {}).map(([k, t]) => (
           <div className="row small" key={k}>
             <label><input type="checkbox" checked={t.enabled} onChange={e => act(`/admin/badges/types/${k}`, { enabled: e.target.checked }, `${t.label} ${e.target.checked ? 'open' : 'closed'}`)} /> {t.label}</label>
             <span className="muted">review price: {t.sku} (Price Book)</span>
@@ -26,7 +26,7 @@ export function BadgeDesk() {
       </Card>
       <Card title="Requests">
         <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">{['pending', 'approved', 'rejected', 'withdrawn', 'closed_unreviewed', 'revoked', ''].map(s => <option key={s} value={s}>{s || 'all'}</option>)}</select>
-        {reqs.error ? <ApiErr msg={reqs.error} retry={reqs.reload} /> : (reqs.data ?? []).length === 0 ? <p className="muted small">No requests.</p> :
+        {reqs.error ? <ApiErr msg={reqs.error} off={reqs.off} retry={reqs.reload} /> : (reqs.data ?? []).length === 0 ? <p className="muted small">No requests.</p> :
           <table className="tbl small mt"><thead><tr><th>Who</th><th>Badge</th><th>Note</th><th>Paid</th><th>Decision</th></tr></thead><tbody>
             {(reqs.data ?? []).map(r => { const id = `${r.type}:${r.user}`; return <tr key={id}>
               <td>{r.handle ?? r.user}</td><td>{r.type}</td><td style={{ maxWidth: 260 }}>{r.note}</td><td>{r.orderId ? 'yes' : '—'}</td>

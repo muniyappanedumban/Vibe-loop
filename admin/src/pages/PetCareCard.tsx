@@ -2,6 +2,7 @@
 // Health and food open only with the name of the vet who checked both lists; a changed food asks for the check again.
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { SwitchHere } from '../TurnOn';
 import { api } from '../api';
 
 type Food = { name: string; words: string[]; verdicts: Record<string, string> };
@@ -20,7 +21,7 @@ export default function PetCareCard() {
     const row = { name, words: n.words.split(',').map(w => w.trim()).filter(Boolean).slice(0, 8), verdicts: { ...base, [n.animal]: n.verdict } }; if (!row.words.length) row.words = old?.words ?? [name.toLowerCase()];
     save([...d.foods.filter(f => f !== old), row], vet.trim()); setN({ ...n, name: '', words: '' }); };
   const line = (v: Record<string, string>) => Object.entries(v).map(([a, x]) => `${a}: ${SAY[x] ?? x}`).join(', ');
-  return <Card title="Pets: feelings, health signs, food and RAJI" extra={<Pill tone="gray">switches: petMood, petHealth, petFood, rajiPets</Pill>}>
+  return <Card title="Pets: feelings, health signs, food and RAJI"> <SwitchHere k={['petMood', 'petHealth', 'petFood', 'rajiPets']} />
     {d ? <><p>{d.note}</p>
       <p>{Object.entries(d.switches).map(([k, v]) => `${k} ${v ? 'on' : 'off'}`).join(' · ')}. Change them under feature switches, for everyone or one person.</p>
       <div className="row" style={{ gap: 12 }}><label>Vet who checked both lists <input value={vet} maxLength={80} onChange={e => setVet(e.target.value)} /></label>

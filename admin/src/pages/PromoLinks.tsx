@@ -4,6 +4,7 @@ import { noted } from '../noted';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
+import { Off } from '../TurnOn';
 
 type Link = { id: string; code: string; path: string; brandId: string; url: string; title: string; active: boolean; clicks: number; uniqueVisitorDays: number; at: number };
 type Brand = { id: string; name: string; status: string };
@@ -15,11 +16,11 @@ export function PromoLinks() {
   const list: Brand[] = Array.isArray(brands.data) ? brands.data : brands.data?.brands ?? [];
   const [f, setF] = useState({ brandId: '', url: '', title: '', utm_campaign: '' }); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await fn(); setMsg(ok); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  if (q.error) return <Card title="Short links"><p className="small" role="alert">{q.error}</p><button className="btn sm" onClick={q.reload}>Try again</button></Card>;
+  if (q.error) return <Card title="Short links"><Off r={q} /><button className="btn sm" onClick={q.reload}>Try again</button></Card>;
   return (
     <div className="grid">
       <Card title="Short links" extra={q.data ? <Pill tone={q.data.enabled ? 'green' : 'gray'}>{q.data.enabled ? 'On' : 'Off'}</Pill> : null}>
-        <p className="muted small">Links open only the brand's own https pages. No IP addresses are stored; clicks are counted with a daily one-way hash.</p>
+        <p className="muted small">Links open only the brand's own https pages. Clicks are counted without keeping who clicked.</p>
         {q.data && <button className="btn sm" disabled={busy} onClick={async () => { const reason = await noted('Reason (kept in the history)') ?? ''; if (reason.trim().length >= 3) run(() => api('/admin/promo-links/settings', { method: 'PUT', body: { enabled: !q.data!.enabled, reason } }), 'Switch updated'); }}>{q.data.enabled ? 'Switch off' : 'Switch on'}</button>}
         <div className="row" style={{ marginTop: 12 }}>
           <select aria-label="Brand" value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value })}><option value="">Brand…</option>{list.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>

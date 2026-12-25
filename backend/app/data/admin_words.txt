@@ -1,0 +1,65 @@
+# The admin panel's Find helper (admin_helper.py): words staff type, and the panel's own words for them.
+# One idea on a line: the panel's words | other ways to say it (English, Tamil in English letters, Tamil). Add a line when staff miss something.
+money finance | cash amount panam kaasu kasu rupees பணம் காசு
+payment payments pay | paid upi razorpay transaction kattanam kattu pay-panna கட்டணம்
+refund refunds | return moneyback money-back pay-back give-back cash-back panam-thirupi panam-thiruppi thirupi thiruppi thirumba திருப்பி
+payout payouts | withdraw withdrawal cashout creator-money transfer
+tax gst invoice | bill bills billing vari வரி பில்
+price fee charge amount | cost rate vilai evlo evvalavu விலை
+earn earnings income monetisation monetization | revenue sambathi sambalam varumanam வருமானம்
+coupon discount offer | promo-code promocode deal thallupadi தள்ளுபடி
+people user users member account | person profile customer aal aalu aalunga makkal மக்கள் பயனர்
+restrict suspend ban | block blocked kick remove-person thadai தடை
+sign-in login | signin log-in cant-enter nuzhaivu ulla-poga உள்நுழை
+otp | verification-code sms-code login-code sign-in-code one-time
+signup sign-up join joining register | registration new-account puthu-account சேர
+authenticator two-factor | 2-step 2-step-verification two-step-verification 2-factor-authentication two-factor-authentication 2fa two-step 2-factor second-step second-lock second-code extra-lock double-check irandu-murai
+password passkey | pass-word kadavuchol கடவுச்சொல்
+video videos loop loops flicks | reel reels clip shorts kaanoli வீடியோ
+photo photos image picture | pic pics padam படம் புகைப்படம்
+story stories statuses blink | statuses kathai கதை
+post posts feed | posting pathivu பதிவு
+comment comments | reply replies karuthu கருத்து
+like likes reaction reactions | heart love virupam விருப்பம்
+message messages chat chats hush | dm inbox text seithi sethi msg messaging செய்தி அரட்டை
+call calls | calling voice-call video-call azhaippu phone-call அழைப்பு
+group groups town towns | community kuzhu குழு
+notification notifications push | alert alerts ping arivippu அறிவிப்பு
+announcement announcements banner | broadcast notice tell-everyone to-everyone to-all message-everyone everyone-message ellarukkum அறிவிப்பு
+report reports moderation | complaint complain abuse pugar pukaar bad-content புகார்
+delete remove takedown | erase azhi neekku நீக்கு அழி
+child safety minor | kids children kuzhandhai குழந்தை
+language languages translate translation | mozhi tamil hindi மொழி
+appearance theme themes | app-colour app-color app-look app-design dark-mode night-mode
+colour color look | design style niram நிறம்
+logo brand brands | app-logo app-icon app-name
+name icon | peyar பெயர்
+map maps place places location area zone | city state town-name idam ooru இடம் ஊர்
+shop shops store seller order orders | selling kadai products கடை ஆர்டர்
+ads ad advertisement campaign | advert advertising vilambaram sponsor விளம்பரம்
+staff role roles permission permissions access | employee admin worker velai-aal ஊழியர்
+history audit change changes | log logs who-changed yaaru-mathina மாற்றம்
+health server status | slow down not-working velai-seyyala outage hang crash broken problem
+emergency maintenance | stop-the-app stop-app close-app app-close app-stop shut-down
+stop close | shutdown niruthu nirutthu mudu mooda pause நிறுத்து
+ticket tickets support help | customer-care helpdesk udhavi uthavi உதவி
+game games | play playing vilaiyattu விளையாட்டு
+music sound sounds song | audio paattu பாட்டு
+live stream | streaming broadcast-live neradi நேரலை
+file size upload limit | big-file mb perusa alavu அளவு
+age birthday | vayasu vayathu வயது
+privacy data export | personal-data private thaniyurimai தனியுரிமை
+raji assistant ai | robot bot chatbot
+key keys plug plugs provider | api integration connection msg91 sms gateway
+version update force | old-app app-update puthu-version upgrade
+identity kyc verify | verification proof sari-paar சரிபார்
+course class learn | teach training padippu padikka படிப்பு
+job jobs work | hiring velai vacancy வேலை
+website site landing | webpage web-page
+most longest limit max | maximum increase biggest how-long how-many how-much how-big adhigam அதிகம்
+festival themes | diwali pongal christmas thiruvizha திருவிழா
+contact email phone | mobile-number telephone
+verified badge | blue-tick
+longest length max | longer long extend
+people | block-user ban-user block-person ban-person block-people
+elder | bigger-letters big-letters large-letters bigger-text big-text larger-text bigger-font font-size letter-size old-people periya-ezhuthu பெரிய-எழுத்து

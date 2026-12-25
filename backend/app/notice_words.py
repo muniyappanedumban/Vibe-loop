@@ -35,8 +35,8 @@ WORDS = {
     "payout.failed": ("A payout failed", "Payout failed", "{amount} is back in your balance. {reason}"),
     "ads.low": ("An ad balance is low", "Ad balance is low", "Below {limit}. Tap to add {add} and keep your ads running."),
     "ads.paused": ("A campaign stopped for lack of money", "Campaign paused: add money", "“{campaign}” couldn't start: the wallet (or your monthly spend limit) doesn't cover {amount}. Top up, then resume it."),
-    "ads.budget": ("A campaign used 80% of its budget (features.moneyReminders)", "Most of your ad budget is used", "“{campaign}” has spent {spent} of {budget}."),
-    "quote.ending": ("A price quote is about to end (features.moneyReminders)", "Your price is about to end", "The price of {amount} is held for {minutes} more minutes."),
+    "ads.budget": ("A campaign used 80% of its budget", "Most of your ad budget is used", "“{campaign}” has spent {spent} of {budget}."),
+    "quote.ending": ("A price quote is about to end", "Your price is about to end", "The price of {amount} is held for {minutes} more minutes."),
     # account_notices.py (features.accountNotices)
     "account.state": ("Staff changed an account's state", "Your account: {state}", "Why: {reason}. Open the app to read more or to ask us to look again."),
     "account.stopped": ("An account was stopped by staff", "Your LoopVib account is stopped", "Open the app to read why and to ask us to look again. {until}"),

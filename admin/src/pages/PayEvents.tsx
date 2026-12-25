@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { Off } from '../TurnOn';
 import { bankRows } from '../bankRows';
 import { rupees, todayIST } from '../financeHome';
 import { usePeriod } from '../period';
@@ -19,9 +20,9 @@ export function PayEvents() {
   const { Card, Pill } = KIT; const [res, setRes] = useState(''); const e = useApi<Events>(`/admin/money/events${res ? `?result=${res}` : ''}`); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const check = async (id: string) => { setBusy(true); setMsg(''); try { const o = await api<{ status: string }>(`/admin/money/orders/${encodeURIComponent(id)}/recheck`, { method: 'POST' }); setMsg(`${id}: ${o.status}`); e.reload(); } catch (x) { setMsg(`${id}: ${(x as Error).message}`); } finally { setBusy(false); } };
   return <Card title="Messages from the payment gateways">
-    <p className="muted small">A message is never believed by itself: the gateway is asked before an order counts as paid. Message contents are not kept.</p>
+    <p className="muted small">The payment company tells us when somebody has paid. We always ask it again before an order counts as paid.</p>
     {msg ? <p className="note" role="alert">{msg}</p> : null}
-    {e.error ? <p className="note">{e.error}</p> : !e.data ? <p className="loading">Loading…</p> : <>
+    {e.error ? <Off r={e} /> : !e.data ? <p className="loading">Loading…</p> : <>
       <table className="tbl"><thead><tr><th>Gateway</th><th>Last payment</th><th>Last message</th><th>Last refused</th><th className="num">Refused in all</th></tr></thead><tbody>
         {e.data.gateways.map(g => <tr key={g.name}><td><b>{NAME[g.name] ?? g.name}</b></td><td>{when(g.lastPaid)}</td><td>{when(g.lastMessage)}</td><td>{when(g.lastRefused)}</td><td className="num">{g.count.refused ?? 0}</td></tr>)}</tbody></table>
       <p><label className="small">Show <select value={res} onChange={x => setRes(x.target.value)}><option value="">all messages</option>{Object.entries(RESULT).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label></p>
@@ -54,8 +55,8 @@ export function BankCheck() {
 /** The day each gateway should pay out (pay_more.py). The number of days is set under Payment methods; nothing is guessed. */
 export function ExpectedPayouts() {
   const { Card, ApiErr } = KIT; const r = useApi<{ rows: { day: string; gateway: string; amount: number; payments: number }[]; notSet: { gateway: string; amount: number }[] }>('/admin/money/expected');
-  return <Card title="Money on its way to the bank">{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="muted">Loading…</p> : <>
-    <p className="muted small">What people paid, by the day the gateway should pay it out, before its fee and refunds. Weekends are left out. Bank holidays are not known here.</p>
+  return <Card title="Money on its way to the bank">{r.error ? <ApiErr msg={r.error} off={r.off} retry={r.reload} /> : !r.data ? <p className="muted">Loading…</p> : <>
+    <p className="muted small">What people paid, by the day the payment company should send us the money, before its fee and refunds. Weekends are left out. Bank holidays are not known here.</p>
     {r.data.rows.length ? <table className="tbl"><thead><tr><th>Expected day</th><th>Gateway</th><th>Payments</th><th>Amount</th></tr></thead><tbody>{r.data.rows.map(x => <tr key={x.day + x.gateway}><td>{x.day}</td><td>{x.gateway}</td><td className="num">{x.payments}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table> : <p>Nothing is on its way.</p>}
     {r.data.notSet.map(x => <p key={x.gateway} className="small">{x.gateway}: {rupees(x.amount)} in 60 days, but its payout days are not set. Set them under Payment methods, Times and limits.</p>)}</>}</Card>;
 }

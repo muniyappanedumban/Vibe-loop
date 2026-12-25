@@ -24,7 +24,7 @@ export function GeoIndia() {
       </Card>
       {sum.data ? <GeoReady codes={sum.data.states.map(s => s.code)} /> : null}
       <Card title="Import CSV">
-        <p className="muted small">{kind === 'districts' ? 'state_code,name' : 'pin,state_code,district,office,latitude,longitude'} — existing rows are updated; one bad row and nothing is imported.</p>
+        <p className="muted small">Columns of the file, in this order: {kind === 'districts' ? 'state code, name' : 'PIN, state code, district, post office, latitude, longitude'}. Places that are already there are updated. If one row is wrong, nothing is saved.</p>
         <div className="row">{(['pincodes', 'districts'] as const).map(k => <button key={k} className={'btn sm ' + (kind === k ? 'prism' : 'ghost')} onClick={() => setKind(k)}>{k}</button>)}</div>
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row mt">

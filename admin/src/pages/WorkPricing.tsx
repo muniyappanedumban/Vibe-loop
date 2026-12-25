@@ -78,7 +78,7 @@ export function WorkPricing() {
           <table><thead><tr><th>Item</th><th>Payer</th><th>Live</th><th>Draft</th><th>Status</th><th /></tr></thead><tbody>
             {list.map(i => { const e = eff(i); const why = outOfRange(i.section, e.price); const v = edit[i.code];
               return <Fragment key={i.code}><tr>
-                <td>{i.name}{i.refundable ? <> <Pill tone="mint">refundable</Pill></> : null}<br /><small className="muted mono">{i.code}</small></td>
+                <td>{i.name}{i.refundable ? <> <Pill tone="mint">refundable</Pill></> : null}</td>
                 <td>{i.audience}</td>
                 <td>{rs(i.price)} {i.active ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
                 <td>{i.draft ? <>{i.draft.price != null ? rs(i.draft.price) : ''} {i.draft.active != null ? (i.draft.active ? 'on' : 'off') : ''} <small className="muted">by {i.draftBy}</small></> : '—'}</td>
