@@ -13,9 +13,11 @@ import { go } from './router';
 import { ReachPanel, takeOffer } from './adTools';
 import { easyReach } from './adToolsModel';
 import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
-import { Field, FormError, Loading, useAction, useLoad } from './ui';
+import { Field, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
+/** For a whole page: "switched off" and "could not be read" are two different things. */
+export const readOptions = () => api<Options>('/business/ads/options').catch(notThere);
 /** Shown only while the part is open here: a button or link to it. */
 export function Open({ part, children }: { part: Part; children: React.ReactNode }) {
   const o = useLoad(loadOptions, []); return shows(o.data, part) ? <>{children}</> : null;

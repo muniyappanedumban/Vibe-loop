@@ -78,7 +78,11 @@ export function JoinClips({ navigation, route }: any) {
     setPhase('working'); setNote('Uploading clips…');
     try {
       const ups: Clip[] = [];
-      for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
+      // Each clip that arrived is kept: after a lost connection only the rest goes up again.
+      const todo = clips.filter(c => !c.url).length; let n = 0;
+      for (const c of clips) { if (c.url) { ups.push(c); continue; } n++;
+        const say = (p: number) => here.current && setNote($t('app.screens.JoinClips.sending', 'Uploading clip {i} of {n} · {p}%').replace('{i}', String(n)).replace('{n}', String(todo)).replace('{p}', String(Math.round(p * 100)))); say(0);
+        const url = (await uploadMedia(c.uri, c.mime, c.name, say)).url; ups.push({ ...c, url }); if (here.current) setClips(now => now.map(x => (x.uri === c.uri && !x.url ? { ...x, url } : x))); }
       setClips(ups);
       let audio: any = undefined;
       if (vo) { const url = vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url; setVo({ ...vo, url }); audio = { mediaUrl: url, volume: 1, keepOriginal: keepOrig }; }

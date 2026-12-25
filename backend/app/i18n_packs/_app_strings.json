@@ -1,4 +1,7 @@
 {
+ "app.screens.JoinClips.sending": "Uploading clip {i} of {n} · {p}%",
+ "app.screens.StudioEditor.only_here": "Only on this phone so far. Open it with a connection to save it.",
+ "app.screens.StudioExtras.kit_bad": "Your brand kit could not be loaded.",
  "app.chat.screens.GroupCall.line_back": "No connection right now. You join by yourself as soon as it is back.",
  "app.chat.screens.GroupCall.lobby": "Waiting for the host to let you in…",
  "app.chat.screens.GroupCall.slow": "This takes longer than usual. Check your connection, or try again.",

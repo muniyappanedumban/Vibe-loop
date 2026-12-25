@@ -2,9 +2,9 @@
 import { api } from './api';
 import { needsPlan, sayOpen, type AdsPlan } from './adsPlanModel';
 import { go } from './router';
-import { FormError, Loading, useAction, useLoad } from './ui';
+import { ErrorBox, FormError, Loading, notThere, useAction, useLoad } from './ui';
 
-export const useAdsPlan = (on: boolean) => useLoad<AdsPlan | null>(() => on ? api<AdsPlan>('/business/ads-plan').catch(() => null) : Promise.resolve(null), [on]);
+export const useAdsPlan = (on: boolean) => useLoad<AdsPlan | null>(() => on ? api<AdsPlan>('/business/ads-plan').catch(notThere) : Promise.resolve(null), [on]);
 
 export function AdsPlanPage({ q, pay }: { q: ReturnType<typeof useAdsPlan>; pay: boolean }) {
   const buy = useAction(); const p = q.data;
@@ -14,6 +14,7 @@ export function AdsPlanPage({ q, pay }: { q: ReturnType<typeof useAdsPlan>; pay:
     if (r.payUrl) open(r.payUrl); q.reload();
   });
   if (q.loading && !p) return <Loading rows={3} label="Loading your plan" />;
+  if (q.error && !p) return <section className="page narrow"><h1>Ads Manager plan</h1><ErrorBox error={q.error} retry={q.reload} /></section>;      // not read is not the same as "no plan needed"
   if (!p || !p.on) return <section className="page narrow"><h1>Ads Manager plan</h1><p>No plan is needed right now. All your tools are open.</p></section>;
   if (p.open) return <section className="page narrow"><h1>Ads Manager plan</h1><div className="card" role="status"><h2>Your tools are open</h2><p>{sayOpen(p)}</p>
     {p.pausedAds ? <p>Your paused ads wait for you. Open each one and start it again.</p> : null}<button className="btn btn--primary" onClick={() => go('/create')}>Make a campaign</button></div></section>;

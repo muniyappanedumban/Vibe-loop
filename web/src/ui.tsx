@@ -8,6 +8,8 @@ export const setAlertLogo = (on: boolean) => { alertLogo = on; };
 export const AlertLogo = () => alertLogo ? <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="LoopVib" width={18} height={18} style={{ borderRadius: 'var(--radius)', verticalAlign: 'middle', marginRight: 6 }} /> : null;
 
 /** Loads data with loading / error / retry states. `reload` re-runs the loader. */
+/** The server has no such part (off, or not for this account): null. Anything else is a real failure and is shown with Try again. */
+export const notThere = (e: unknown): null => { if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null; throw e; };
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);

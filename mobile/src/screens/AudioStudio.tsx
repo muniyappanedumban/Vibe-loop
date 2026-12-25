@@ -15,7 +15,7 @@ import { Ev } from '../lib/motionEvent';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
@@ -50,16 +50,16 @@ export function AudioStudio() {
 }
 
 function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
-  const [q, setQ] = useState(''); const [items, setItems] = useState<Sound[]>([]); const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState(''); const [items, setItems] = useState<Sound[]>([]); const [busy, setBusy] = useState(false); const [bad, setBad] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); const pick = useSoundPick(); const [hot, setHot] = useState<Sound[]>([]);
   // VibeReach SN2: real trending (last 7 days of public posts, growth-boosted) from GET /sounds/trending
   useEffect(() => { call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10').then(r => setHot(r.items)).catch(() => setHot([])); }, []);
   const nearOn = useConfig(x => (x.cfg.features as any).soundsNearMe === true); const [near, setNear] = useState<Sound[]>([]);      // popular in my state (STUDIO-020)
   useEffect(() => { if (nearOn) call<{ items: Sound[] }>('GET', '/sounds/trending?days=7&limit=10&near=true').then(r => setNear(r.items)).catch(() => setNear([])); else setNear([]); }, [nearOn]);
   const load = async (query: string) => {
-    setBusy(true);
+    setBusy(true); setBad(null);
     try { const r = await call<{ items: Sound[] }>('GET', `/sounds${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`); setItems(r.items); }
-    catch (e: any) { show(e?.message ?? 'Could not load sounds', 'err'); }
+    catch (e: any) { setBad(e?.message ?? 'Could not load sounds'); }
     finally { setBusy(false); }
   };
   useEffect(() => { load(''); }, []);
@@ -101,7 +101,8 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: vfs(12) }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
       {busy && !items.length ? <ListLoading /> : null}
-      {!busy && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
+      {!busy && bad ? <LoadState err={bad} onRetry={() => load(q)} /> : null}
+      {!busy && !bad && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
       {items.map(s => renderSound(s))}
       <SoundRights />
     </View>

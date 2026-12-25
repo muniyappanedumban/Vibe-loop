@@ -17,10 +17,12 @@ import { SkyGlassGround } from '../components/SkyGlassGround';
 import { useSkyline } from '../theme/skylineHooks';
 import { Colours, FINISH, isBar, isChart, StudioBars, StudioChart, StudioSafe, StudioAngles, StudioFinish, StudioFollow, StudioMoves, type Finish } from '../components/StudioExtras';
 import { StudioSmart, useParts, useSeen, type Seen } from '../components/StudioSmart';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { hushShown } from '../lib/sides';
 import { deleteDraft, DEVICE } from '../lib/drafts';
+import { chooseFilm, onlyHere, type Kept } from '../lib/filmKeep';
+import { dropFilm, keepFilm, keptFilms, oneFilm, readFilm } from '../lib/filmStore';
 import { pickMany } from '../lib/media';
 import { postOnce } from '../lib/postOnce';
 import { saveUrlToGallery } from '../lib/gallery';
@@ -42,18 +44,20 @@ const tell = (e: any) => e?.message ?? w('failed', 'That didn’t work. Try agai
 /** The list: go on with a film, or start one. */
 export function StudioEditor({ route, navigation }: any) {
   const on = useConfig(c => (c.cfg.features as any).studioProjects === true); const id = route?.params?.id as string | undefined; const { toast, show } = useToast();
-  const [list, setList] = useState<Draft[] | null>(null); const [bad, setBad] = useState<string | null>(null); const [ask, setAsk] = useState<string | null>(null);
-  const load = useCallback(() => { setBad(null); call<{ items: Draft[] }>('GET', '/me/drafts?kind=studio').then(r => setList(r.items), e => setBad(tell(e))); }, []);
+  const [list, setList] = useState<Draft[] | null>(null); const [bad, setBad] = useState<string | null>(null); const [ask, setAsk] = useState<string | null>(null); const [here, setHere] = useState<Kept[]>([]);
+  const load = useCallback(() => { setBad(null); keptFilms().then(setHere); call<{ items: Draft[] }>('GET', '/me/drafts?kind=studio').then(r => setList(r.items), e => setBad(tell(e))); }, []); const mine = onlyHere(here, list);
   useEffect(() => { if (on && !id) load(); }, [on, id]);
   if (!on) return <Screen><Header title={w('title', 'Video')} /><Text style={T.body}>{w('off', 'This part is switched off.')}</Text></Screen>;
   if (id) return <Editor key={id} id={id} navigation={navigation} />;
   return <View style={{ flex: 1 }}><Screen><Header title={w('films', 'My films')} sub={w('films_sub', 'Saved as you work. Open them on any phone or in the web app')} />
     <Btn title={w('new', 'New film')} icon="plus" onPress={() => navigation.push('StudioEditor', { id: uid('sp') })} style={gap} />
-    <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={list && !list.length ? w('none', 'No films yet.') : null} />
+    <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={list && !list.length && !mine.length ? w('none', 'No films yet.') : null} />
+    {mine.map(k => <Card key={k.id} style={gap}><Text style={T.h3}>{E.open(k.body).title || w('no_name', 'No name')}</Text><Text style={T.small}>{w('only_here', 'Only on this phone so far. Open it with a connection to save it.')}</Text>
+      <View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open', 'Open')} onPress={() => navigation.push('StudioEditor', { id: k.id })} />{ask === k.id ? <><Btn small kind="danger" title={w('delete', 'Delete')} onPress={() => dropFilm(k.id).then(() => { setAsk(null); load(); })} /><Btn small kind="ghost" title={w('no', 'No')} onPress={() => setAsk(null)} /></> : <Btn small kind="ghost" title={w('delete', 'Delete')} onPress={() => setAsk(k.id)} />}</View></Card>)}
     {list?.map(d => { const p = E.open(d.body); return <Card key={d.id} style={gap}><Text style={T.h3}>{d.title || w('no_name', 'No name')}</Text>
       <Text style={T.small}>{(p.clips.length === 1 ? w('line_one', '1 clip · {t}') : w('line', '{n} clips · {t}').replace('{n}', String(p.clips.length))).replace('{t}', E.clock(E.total(p.clips)))}</Text>
       {ask === d.id ? <><Text style={[T.body, { marginTop: 8 }]}>{w('delete_sure', 'Delete this film? It can’t be brought back. Your own videos stay.')}</Text><View style={[wrap, { marginTop: 8 }]}>
-        <Btn small kind="danger" title={w('delete', 'Delete')} onPress={() => deleteDraft(d.id).then(() => { setAsk(null); load(); }, e => show(tell(e), 'err'))} /><Btn small kind="ghost" title={w('no', 'No')} onPress={() => setAsk(null)} /></View></>
+        <Btn small kind="danger" title={w('delete', 'Delete')} onPress={() => deleteDraft(d.id).then(async () => { await dropFilm(d.id); setAsk(null); load(); }, e => show(tell(e), 'err'))} /><Btn small kind="ghost" title={w('no', 'No')} onPress={() => setAsk(null)} /></View></>
         : <View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open', 'Open')} onPress={() => navigation.push('StudioEditor', { id: d.id })} /><Btn small kind="ghost" title={w('delete', 'Delete')} onPress={() => setAsk(d.id)} /></View>}</Card>; })}
     <MyParts show={show} />
   </Screen>{toast}</View>;
@@ -100,10 +104,15 @@ function Editor({ id, navigation }: { id: string; navigation: any }) {
   const { toast, show } = useToast(); const win = useWindowDimensions(); const wide = win.width >= 1000; const sky = useSkyline('glow'), glass = sky?.glass ? sky : null; const [tapping, setTapping] = useState(false); const cfg = useConfig(c => c.cfg.features as any);
   const [h, setH] = useState<E.Hist | null>(null); const [bad, setBad] = useState<string | null>(null); const [t, setT] = useState(0); const [playing, setPlaying] = useState(false); const [sel, setSel] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>('cut'); const [busy, setBusy] = useState<string | null>(null); const [view, setView] = useState<'edit' | 'save' | 'old'>('edit'); const [quiet, setQuiet] = useState(false); const [zoom, setZoom] = useState(1);
-  const ver = useRef<number | undefined>(undefined); const kept = useRef<string>(''); const saving = useRef<Promise<boolean> | null>(null); const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const [me] = useState(() => useSession.getState().activeId); const ver = useRef<number | undefined>(undefined); const kept = useRef<string>(''); const saving = useRef<Promise<boolean> | null>(null); const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const [state, setState] = useState<'saved' | 'saving' | 'waits' | 'other'>('saved'); const other = useRef<Draft | null>(null); const H = useRef(h); H.current = h;
   const take = (d: Draft) => { const p = E.open(d.body); ver.current = d.version; kept.current = JSON.stringify(p); setH(E.start(p)); setState('saved'); };
-  const load = useCallback(() => { setBad(null); call<{ items: Draft[] }>('GET', '/me/drafts?kind=studio&limit=200').then(r => { if (!here.current) return; const d = r.items.find(x => x.id === id); if (d) take(d); else { const p = E.blank(); kept.current = JSON.stringify(p); setH(E.start(p)); } }, e => here.current && setBad(tell(e))); }, [id]);
+  /** What this phone kept because it never reached the server: opened again, and saved by itself. */
+  const back = (k: Kept, server: Draft | null, clash: boolean) => { ver.current = k.base; kept.current = server && !clash ? JSON.stringify(E.open(server.body)) : ''; other.current = clash ? server : null; setH(E.start(E.open(k.body))); setState(clash ? 'other' : 'waits'); };
+  const load = useCallback(() => { setBad(null); (async () => { const mine = await readFilm(id, me);
+    try { const d = await oneFilm(id); if (!here.current) return; const c = chooseFilm(d, mine, E.open);
+      if (c.use === 'kept') back(mine!, d, !!c.other); else if (d) { take(d); if (mine) dropFilm(id, me); } else { const p = E.blank(); kept.current = JSON.stringify(p); setH(E.start(p)); } }
+    catch (e: any) { if (!here.current) return; if (mine && !e?.status) back(mine, null, false); else setBad(tell(e)); } })(); }, [id]);
   useEffect(load, [load]);
   const p = h?.now; const part = useParts(); const smart = cfg.studioSmart === true && ['smart', 'words', 'shorts', 'styles', 'brand'].some(part); const { seen, speech } = useSeen(smart, p);
   /** Saved by itself a moment after each change; one at a time, so an older one can never land on a newer one. */
@@ -111,13 +120,16 @@ function Editor({ id, navigation }: { id: string; navigation: any }) {
     if (saving.current) await saving.current; const now = H.current?.now; if (!now) return false; const body = JSON.stringify(now); if (body === kept.current && !force) return true;
     if (!now.clips.length && ver.current === undefined) return true;
     const go = (async () => { setState('saving');
-      try { const d = await call<Draft>('PUT', `/me/drafts/${id}`, { kind: 'studio', body: now, baseVersion: ver.current, force, device: DEVICE }); ver.current = d.version; kept.current = body; if (here.current) setState('saved'); return true; }
+      try { const d = await call<Draft>('PUT', `/me/drafts/${id}`, { kind: 'studio', body: now, baseVersion: ver.current, force, device: DEVICE }); ver.current = d.version; kept.current = body; const last = H.current?.now; if (JSON.stringify(last) === body) dropFilm(id, me); else if (last) keepFilm({ id, body: last, base: d.version, at: Date.now() }, me); if (here.current) setState('saved'); return true; }
       catch (e: any) { if (e?.status === 409 && e?.body?.current) { other.current = e.body.current; if (here.current) setState('other'); } else if (here.current) { setState('waits'); if (e?.status) show(tell(e), 'err'); } return false; } })();
     saving.current = go; const ok = await go; if (saving.current === go) saving.current = null; return ok;
   }, [id]);
+  // On this phone first: leaving, a crash or no network loses nothing. Taken away again once the server has it.
+  useEffect(() => { if (!p || !p.clips.length || JSON.stringify(p) === kept.current) return; const z = setTimeout(() => keepFilm({ id, body: p, base: ver.current, at: Date.now() }, me), 300); return () => clearTimeout(z); }, [p]);
+  useEffect(() => () => { const now = H.current?.now; if (now?.clips.length && JSON.stringify(now) !== kept.current) keepFilm({ id, body: now, base: ver.current, at: Date.now() }, me); }, []);
   useEffect(() => { if (!p || state === 'other') return; const z = setTimeout(() => { save(); }, 1500); return () => clearTimeout(z); }, [p]);
   useEffect(() => { if (state !== 'waits') return; const z = setInterval(() => save(), 15_000); return () => clearInterval(z); }, [state]);
-  useEffect(() => () => { save(); }, []);      // leaving the page
+  useEffect(() => () => { if (useSession.getState().activeId === me) save(); }, []);      // leaving the page; never into another account
   const edit = (f: (x: E.Project) => E.Project, tag?: string) => setH(x => (x ? E.change(x, f(x.now), tag) : x));
   const all = p ? E.total(p.clips) : 0; useEffect(() => { if (t > all) setT(all); }, [all]);
   useEffect(() => setTapping(false), [sel, tool]);
@@ -150,7 +162,7 @@ function Editor({ id, navigation }: { id: string; navigation: any }) {
     <View style={{ width: 40, height: 36, alignItems: 'center', justifyContent: 'center' }}><Icon name={i} size={24} color={tool === k ? DK.ink : DK.dim} /></View><Text style={{ fontSize: vfs(13), color: tool === k ? DK.ink : DK.dim, fontWeight: tool === k ? '700' : '500' }}>{k === 'smart' ? l : w('tool_' + k, l)}</Text></Pressable>)}</View></TourSpot>;
   const panel = tool === 'smart' && smart ? <StudioSmart part={part} id={id} p={p} t={t} seen={seen} speech={speech} save={save} edit={edit} onTime={x => { setPlaying(false); setT(x); }} show={show} raji={cfg.rji === true && part('raji')} /> : <Panel part={part} tool={tool} p={p} c={c} t={t} all={all} edit={edit} settle={() => setH(x => x && E.settle(x))} onAdd={add} busy={!!busy} show={show} sel={setSel} library={cfg.cutroomMix === true} tapping={tapping} onTapping={v => { if (v && c) { setPlaying(false); const k = p.clips.indexOf(c), s = E.starts(p.clips)[k]; if (E.at(p.clips, t).i !== k) setT(s + 0.01); } setTapping(v); }} />;
   const head = <><Header title={p.title || w('no_name', 'No name')} sub={note} right={<Btn small title={w('next', 'Next')} icon="send" disabled={!!E.missing(p) || !!busy} onPress={() => { setPlaying(false); setView('save'); }} />} />
-    {state === 'other' ? <Card style={gap}><Text style={T.body}>{w('changed', 'This film was changed on another phone or in the web app.')}</Text><View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open_newer', 'Open the newer one')} onPress={() => other.current && take(other.current)} /><Btn small kind="ghost" title={w('keep_mine', 'Keep mine')} onPress={() => save(true)} /></View></Card> : null}
+    {state === 'other' ? <Card style={gap}><Text style={T.body}>{w('changed', 'This film was changed on another phone or in the web app.')}</Text><View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open_newer', 'Open the newer one')} onPress={() => { if (other.current) { take(other.current); dropFilm(id, me); } }} /><Btn small kind="ghost" title={w('keep_mine', 'Keep mine')} onPress={() => save(true)} /></View></Card> : null}
     {busy ? <Card style={gap}><Text accessibilityLiveRegion="polite" style={T.body}>{busy}</Text></Card> : null}</>;
   const first = <Card style={gap}><Field label={w('name', 'Name')} value={p.title} maxLength={120} onChangeText={v => edit(q => ({ ...q, title: v }), 'title')} />{p.clips.length ? null : <><TourSpot id="studio.add"><Btn icon="plus" title={w('bring', 'Bring in videos and photos')} disabled={!!busy} onPress={() => add('clips')} /></TourSpot><Text style={[T.small, { marginTop: 8 }]}>{w('bring_sub', 'Your originals are never changed.')}</Text></>}
     {ver.current ? <Btn small kind="ghost" icon="clock" title={w('older', 'Earlier versions')} style={{ marginTop: 8 }} onPress={() => { setPlaying(false); setView('old'); }} /> : null}</Card>;

@@ -4,7 +4,7 @@ import { vfs } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Share } from 'react-native';
+import { ActivityIndicator, View, Text, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { chat, useChat } from '../useChat';
 import { sayTo } from '../sayTo';
@@ -61,11 +61,13 @@ export function CallLinks() {
 /** Opened from vibeloop://open/CallLinkOpen?t=<token>. Shows who you'd call; Call redeems the link then rings them. */
 export function CallLinkOpen({ route, navigation }: any) {
   const t: string = route?.params?.t ?? ''; const [p, setP] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { call<any>('GET', `/calls/links/${encodeURIComponent(t)}/preview`).then(setP).catch(e => setErr(off(e))); }, [t]);
+  const load = () => { setErr(null); call<any>('GET', `/calls/links/${encodeURIComponent(t)}/preview`).then(setP).catch(e => setErr(off(e))); }; useEffect(load, [t]);
   const go = () => call<any>('POST', `/calls/links/${encodeURIComponent(t)}/redeem`).then(r => navigation.replace('Call', { peer: p.owner, media: r.media })).catch(e => setErr(off(e)));
   return (<View style={{ flex: 1, backgroundColor: CC.bg }}><CScreen>
     <CHeader title={$t("app.chat.screens.CallLinks.call_link", "Call link")} />
-    {err ? <CCard><Text style={{ color: CC.inkSoft }}>{err}</Text></CCard> : p ? <CCard>
+    {err ? <CCard style={{ gap: 10 }}><Text style={{ color: CC.inkSoft }} accessibilityLiveRegion="polite">{err}</Text><CBtn small kind="ghost" title={$t('app.components.UI.try_again', 'Try again')} onPress={load} /></CCard> : null}
+    {!err && !p ? <ActivityIndicator accessibilityLabel={$t('app.components.UI.loading', 'Loading')} color={CC.inkSoft} style={{ marginTop: 24 }} /> : null}
+    {!err && p ? <CCard>
       <Text style={{ color: CC.ink, fontSize: vfs(20), fontWeight: '800' }}>{p.owner.name}</Text>
       <Text style={{ color: CC.inkSoft, marginBottom: 12 }}>{p.owner.handle} · {p.media === 'video' ? 'Video call' : 'Voice call'} · link ends {when(p.expiresAt)}</Text>
       <CBtn title={p.media === 'video' ? 'Start video call' : 'Start voice call'} icon={p.media === 'video' ? 'video' : 'phone'} onPress={go} />

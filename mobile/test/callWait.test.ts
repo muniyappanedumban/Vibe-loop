@@ -22,3 +22,8 @@ test('the call screen asks once at a time and the Studio parts never stay on Loo
   const g = readFileSync('src/chat/screens/GroupCall.tsx', 'utf8'); assert.match(g, /if \(going\.current\) return; going\.current = true/); assert.match(g, /finally \{ going\.current = false; \}/);
   const s = readFileSync('src/components/StudioSmart.tsx', 'utf8'); assert.equal((s.match(/<LoadState err=\{bad\} onRetry=/g) ?? []).length, 2);
 });
+test('a page that could not be read says so: it never shows an empty kit, an empty library or a blank call link', () => {
+  const kit = readFileSync('src/screens/StudioExtras.tsx', 'utf8'); assert.match(kit, /logo: string \} \| null>\(null\)/); assert.match(kit, /brandKit === true && kit \?/);   // an empty kit would be saved over the real one
+  assert.match(readFileSync('src/screens/AudioStudio.tsx', 'utf8'), /!busy && !bad && !items\.length/);
+  assert.match(readFileSync('src/chat/screens/CallLinks.tsx', 'utf8'), /!err && !p \? <ActivityIndicator/);
+});

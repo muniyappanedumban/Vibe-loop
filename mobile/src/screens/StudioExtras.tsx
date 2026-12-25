@@ -7,15 +7,16 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { AskRajiBtn } from '../components/AskRajiBtn';
 import { T } from '../theme/tokens';
-import { Btn, Header, Screen, useToast } from '../components/UI';
+import { Btn, Header, LoadState, Screen, useToast } from '../components/UI';
 import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from '../lib/mediaUri';
 
 export function StudioExtras({ navigation }: any) {
   const f = useConfig(c => c.cfg.features as any); const { toast, show } = useToast();
   const [busy, setBusy] = useState(false); const [made, setMade] = useState<{ url: string; view?: Record<string, string> } | null>(null);
-  const [kit, setKit] = useState<{ colours: string[]; font: string; logo: string }>({ colours: [], font: '', logo: '' }); const [hex, setHex] = useState('');
-  useEffect(() => { if (f.brandKit === true) call<any>('GET', '/me/brand-kit').then(setKit).catch(() => {}); }, []);
+  const [kit, setKit] = useState<{ colours: string[]; font: string; logo: string } | null>(null); const [kitBad, setKitBad] = useState<string | null>(null); const [hex, setHex] = useState('');
+  // Shown only when it was really read: an empty kit after a failed read would be saved over the real one.
+  const loadKit = () => { if (f.brandKit !== true) return; setKitBad(null); call<any>('GET', '/me/brand-kit').then(setKit, e => setKitBad(e?.message ?? $t('app.screens.StudioExtras.kit_bad', 'Your brand kit could not be loaded.'))); }; useEffect(loadKit, []);
   const pick = async (many: boolean) => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, allowsMultipleSelection: many, selectionLimit: many ? 9 : 1 });
     if (r.canceled) return null; const out: string[] = [];
@@ -23,7 +24,7 @@ export function StudioExtras({ navigation }: any) {
   };
   const run = async (path: string, many = false) => { try { const u = await pick(many); if (!u) return; setBusy(true);
     setMade(await call<any>('POST', path, many ? { urls: u } : { url: u[0] })); } catch (e: any) { show(e?.message ?? 'Not made', 'err'); } finally { setBusy(false); } };
-  const saveKit = (k: typeof kit) => call<any>('PUT', '/me/brand-kit', k).then(v => { setKit(v); show($t('app.screens.StudioExtras.saved', 'Saved')); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
+  const saveKit = (k: NonNullable<typeof kit>) => call<any>('PUT', '/me/brand-kit', k).then(v => { setKit(v); show($t('app.screens.StudioExtras.saved', 'Saved')); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
   const tools: [string, string, string, boolean][] = [['oldPhotoFix', '/studio/old-photo', $t('app.screens.StudioExtras.old', 'Fix an old photo'), false],
     ['photoBlur', '/studio/blur-back', $t('app.screens.StudioExtras.blur', 'Blur the background'), false], ['colourCollage', '/studio/colour-collage', $t('app.screens.StudioExtras.collage', 'Collage by colour'), true]];
   const toStudio = async () => { try { const F: any = await import('expo-file-system/legacy'); const to = `${F.cacheDirectory}studio-${Date.now()}.jpg`;
@@ -38,7 +39,8 @@ export function StudioExtras({ navigation }: any) {
       {shown ? <View style={{ gap: 8 }}><Image source={{ uri: mediaUri(shown)! }} style={{ width: '100%', aspectRatio: 1, borderRadius: 12 }} resizeMode="contain" />
         <Text style={T.small}>{$t('app.screens.StudioExtras.private', 'Only you can see this until you post it.')}</Text>
         <Btn kind="ghost" title={$t('app.screens.StudioExtras.post', 'Post it')} onPress={toStudio} /></View> : null}
-      {f.brandKit === true ? <View style={{ gap: 8 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.StudioExtras.kit', 'Brand kit')}</Text>
+      {f.brandKit === true && !kit ? <LoadState loading={!kitBad} err={kitBad} onRetry={loadKit} /> : null}
+      {f.brandKit === true && kit ? <View style={{ gap: 8 }}><Text style={T.h3} numberOfLines={1} adjustsFontSizeToFit>{$t('app.screens.StudioExtras.kit', 'Brand kit')}</Text>
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>{kit.colours.map(c => <Btn key={c} small kind="ghost" title={c} onPress={() => saveKit({ ...kit, colours: kit.colours.filter(x => x !== c) })} />)}</View>
         <TextInput value={hex} onChangeText={setHex} autoCapitalize="none" maxLength={7} placeholder="#1A2B3C" onSubmitEditing={() => { if (kit.colours.length < 6) saveKit({ ...kit, colours: [...kit.colours, hex] }); setHex(''); }} style={[T.body, { borderWidth: 1, borderColor: '#8886', borderRadius: 12, padding: 12 }]} />
         <TextInput value={kit.font} onChangeText={font => setKit({ ...kit, font })} onEndEditing={() => saveKit(kit)} maxLength={40} placeholder={$t('app.screens.StudioExtras.font', 'Font name')} style={[T.body, { borderWidth: 1, borderColor: '#8886', borderRadius: 12, padding: 12 }]} />
