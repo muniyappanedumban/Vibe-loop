@@ -57,14 +57,16 @@ def full(client, on):
     return on
 
 
-def test_every_report_has_its_columns_and_all_three_files(client, full, monkeypatch):
-    """Each column names a key the page's answer really has: a wrong key would be an empty column that nobody notices."""
+def test_every_report_has_its_columns_and_all_three_files(client, full, riya, monkeypatch):
+    """Each column names a key the page's answer really has: a wrong key would be an empty column that nobody notices. No report holds a word of anybody's chats."""
     from app import shop_admin
     monkeypatch.setattr(shop_admin, "_shown", lambda *a: True)      # the Shop itself can't open in a test without its papers
-    empty, bad = [], []
+    empty, bad, secret = [], [], "only the two of us 7741"
+    for to in ("/chats/c1/messages", "/conv/cv_u1/messages"): assert client.post(to, headers=riya, json={"text": secret}).status_code == 200
     for n, r in REPORTS.items():
         f = {k: get(client, full, n, k) for k in ("csv", "xlsx", "pdf")}
         if no := [x.text[:200] for x in f.values() if x.status_code != 200]: bad.append((n, no)); continue
+        assert secret.encode() not in f["csv"].content, n
         assert f["pdf"].content[:5] == b"%PDF-" and zipfile.ZipFile(io.BytesIO(f["xlsx"].content)).testzip() is None and f'{n}-{DAY}.xlsx"' in f["xlsx"].headers["content-disposition"], n
         if r.rows is None: continue
         got = r.rows(client.get(r.at.replace("{id}", str(ASKS.get(n, {}).get("id"))), headers=full, params={**ASKS.get(n, {}), **r.always}).json()); keys = {k for x in got for k in x}

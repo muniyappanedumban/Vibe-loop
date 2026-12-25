@@ -80,6 +80,7 @@ PUBLIC = {
     "GET /_site/llms.txt",
     "GET /_site/manifest.webmanifest",
     "GET /_site/og.png",
+    "GET /_site/open/{kind}/{ref}",      # the way from a page on the web into the app (openInApp, OFF): says nothing about the post or person
     "GET /_site/p/{pid}",
     "GET /_site/qr/{token}",      # where an invite link lands: one button that opens the app, the same page for every well-formed code (R164)
     "GET /_site/pricing",      # the plans on sale; 404 while plans are off in admin

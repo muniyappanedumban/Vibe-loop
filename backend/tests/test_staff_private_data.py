@@ -191,6 +191,7 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     "/admin/team/records/{rid}/bill",      # the bill an employee sent with an expense, one file; needs a sealed file on the disk, opened and written to the audit in test_employees
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
+    "/admin/export/reports/{name}",      # the names are a fixed list, not ids; every one is opened with real rows and a private message in the database in test_report_files
     "/admin/shop/files/{key}.csv", "/admin/shop/reports/{name}",      # the same desks and money reports as a file: the names are a fixed list, opened with real ones in test_shop_admin and test_shop_pay
     "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids aren't desk keys; the desks hold rows of the shop, no chat text. Opened with real keys in test_shop_admin, test_shop_orders (no address, no phone) and test_shop_safe
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
