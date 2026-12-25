@@ -347,7 +347,7 @@ export const HELP: Record<string, string> = {  // one page per line
   bizapi: 'Lets a business connect its own computer system to LoopVib. Set the rules, prices and ready-made messages here.',
   settingsregistry: 'Every setting a person has in their app: whether they get it, how it starts, and how many people chose what.',
   postdesk: 'Look through new Glow posts and take a bad one down. The author is told.',
-  controltower: 'All advertising on one page: our own ads, ads of businesses, what waits, where they show and what they cost. You can only read it here.',
+  controltower: 'All advertising on one page: our own ads, ads of businesses, what waits, where they show and what they cost, and every ad switch in groups.',
   assessq: 'Write the questions for the tests in the Assessment Centre, and publish them.',
   wayfinder: 'Say what you want to do, and this page shows you the way to the right place, step by step.',
   learnroute: 'Help topics for finding courses and learning paths in the app. Add one, have it checked, and publish it.',

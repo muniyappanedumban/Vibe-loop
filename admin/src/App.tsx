@@ -2021,7 +2021,7 @@ function PreviewPage() {
             <span className="lbl">{cap(m)} · {c.theme[m].preset} · {c.theme[m].navStyle} · {c.theme[m].radius} · {c.theme[m].density}</span>
             <div className="chips">{THEME_COLORS[m].map(k => <span key={k} className="chip tsw"><i style={{ background: c.theme[m][k] }} />{k} <code>{c.theme[m][k]}</code></span>)}</div></div>)}
             <a className="link small" href="#/appearance">Edit appearance →</a></Card>}
-          <Card title="Limits & fees"><div className="kv">{limitRows({ ...c.limits, ...c.fees }).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{v}</b></Fragment>)}</div>
+          <Card title="Limits & fees"><div className="kv">{limitRows({ ...c.limits, ...c.fees }).map(([k, v]) => <Fragment key={k}><span>{keyWords(k)}</span><b className="num">{v}</b></Fragment>)}</div>
             <p className="note">The app starts in <code>{c.languages.default}</code> · {Object.keys(c.languages.strings ?? {}).length} words and lines in this language.</p></Card>
         </div>
       </div>

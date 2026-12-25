@@ -21,7 +21,7 @@ export function BadgeDesk() {
         {types.error ? <ApiErr msg={types.error} off={types.off} retry={types.reload} /> : Object.entries(types.data ?? {}).map(([k, t]) => (
           <div className="row small" key={k}>
             <label><input type="checkbox" checked={t.enabled} onChange={e => act(`/admin/badges/types/${k}`, { enabled: e.target.checked }, `${t.label} ${e.target.checked ? 'open' : 'closed'}`)} /> {t.label}</label>
-            <span className="muted">review price: {t.sku} (Price Book)</span>
+            <a className="link" href="#/workpricing">Price of the review</a>
           </div>))}
       </Card>
       <Card title="Requests">

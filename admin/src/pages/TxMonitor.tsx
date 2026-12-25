@@ -18,6 +18,7 @@ const PARTS: [keyof By, string][] = [['gateway', 'Gateway'], ['way', 'Way to pay
 const inr = (n: number) => `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+const WAY_NAME: Record<string, string> = { razorpay: 'Razorpay', cashfree: 'Cashfree', phonepe: 'PhonePe', paytm: 'Paytm', payu: 'PayU', upi_direct: 'Our own UPI ID', cashfree_subs: 'Cashfree' };
 const OPEN = ['created', 'creating', 'unknown', 'expired', 'failed'];      // the provider may still know of a payment
 /** May the server ask the provider about live orders by itself? Only the owner can change it. */
 function LiveChecks() {
@@ -62,7 +63,7 @@ export function TxMonitor() {
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
           <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
-          <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].map(s => <option key={s} value={s}>{s || 'any provider'}</option>)}</select>
+          <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].map(s => <option key={s} value={s}>{s ? WAY_NAME[s] : 'any provider'}</option>)}</select>
           <select aria-label="what was bought" value={kind} onChange={e => { setKind(e.target.value); if (e.target.value !== 'subscription') setPlan(''); }}><option value="">anything bought</option>{keys('kind', kind).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
           <select aria-label="way to pay" value={way} onChange={e => setWay(e.target.value)}><option value="">any way to pay</option>{keys('way', way).map(x => <option key={x.key} value={x.key!}>{x.key}</option>)}</select>
           <select aria-label="plan" value={plan} onChange={e => setPlan(e.target.value)}><option value="">any plan</option>{keys('plan', plan).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
@@ -76,7 +77,7 @@ export function TxMonitor() {
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
             <tbody>{list.data.orders.map(o => (
               <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
-                <td>{o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
+                <td>{WAY_NAME[o.provider] ?? o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
                 <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill>{o.way || o.failReason ? <div className="muted small">{[o.way, o.failReason].filter(Boolean).join(': ')}</div> : null}</td><td className="small">{when(o.at)}</td><td><OrderActions o={o} done={list.reload} /></td></tr>))}</tbody></table>)}
       </Card>
     </div>

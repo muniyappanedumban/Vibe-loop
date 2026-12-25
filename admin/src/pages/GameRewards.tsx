@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../api';
 import { KIT } from '../App';
+import { words } from '../blueprintEdit';
 
 type Key = { key: string; master: boolean; hush: boolean; glow: boolean };
 type Overview = { keys: Key[]; cashLegal: { cashConfirmed: boolean; reference?: string; by?: string; at?: number }; cashLimits: { min: number; max: number } };
@@ -48,7 +49,7 @@ export function GameRewards() {
       {ov ? <Card title="Game rewards · switches" extra={<Pill tone="amber">all OFF until turned on</Pill>}>
         <p className="muted small">Each needs its master AND the Hush / Glow side on. Change them on Switch desk (every change versioned, kept in the history, put back).</p>
         <table className="tbl"><thead><tr><th>Switch</th><th>Master</th><th>Hush</th><th>Glow</th></tr></thead>
-          <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{k.key}</a></td>
+          <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{words(k.key)}</a></td>
             {[k.master, k.hush, k.glow].map((v, i) => <td key={i}><Pill tone={v ? 'mint' : 'gray'}>{v ? 'ON' : 'OFF'}</Pill></td>)}</tr>)}</tbody></table>
       </Card> : null}
 

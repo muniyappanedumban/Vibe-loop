@@ -2,12 +2,13 @@
 
 A closed part answers 404 like a page that doesn't exist, so the admin panel could only say "it is off somewhere". Now an /admin answer that a switch
 closed carries that switch's key in X-Switch-Off, and the panel shows the switch itself in that place.
+  GET /admin/turn-on?keys=   the same for a list of switches in one answer; a key this server does not know is left out
   GET /admin/turn-on/{key}   its plain name, what comes on with it, and what still keeps it closed
   PUT /admin/turn-on/{key}   turns it on for everyone, with what it needs, in one save
 Nothing is loosened: the save is save_layer, so the permission, money, identity and second-person rules of every settings change hold here too."""
 import copy
 from contextvars import ContextVar
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -53,12 +54,17 @@ STAFF = perm("config")
 router = APIRouter()
 
 
-def plan(db: Session, key: str) -> dict:
+def _now(db: Session) -> tuple:
+    """What plan() reads, once for a whole list."""
+    from . import feature_registry as FR
+    from .config_resolver import resolve
+    return resolve(db, None, narrow=False)["features"], FR.holds(db), FR.modes(db)
+
+def plan(db: Session, key: str, now: tuple | None = None) -> dict:
     """What has to come on for this one to work: itself, its section's switches and everything it depends on, that is OFF now."""
     from . import feature_center as FC, feature_registry as FR
-    from .config_resolver import resolve
     if key not in FR._known(): raise HTTPException(404, "Unknown feature")
-    f = resolve(db, None, narrow=False)["features"]; hs, ms = FR.holds(db), FR.modes(db); need: list[str] = []; todo = [key]
+    f, hs, ms = now or _now(db); need: list[str] = []; todo = [key]
     while todo:
         k = todo.pop(0)
         if k in need or (k != key and f.get(k) is True): continue
@@ -77,9 +83,19 @@ def _release(key: str) -> str | None:
     return None
 
 
+def _look(p: dict) -> dict: return {k: p[k] for k in ("key", "name", "purpose", "on", "also", "stop")} | {"note": next((r for k in p["all"] if (r := _release(k))), None)}
+
+
+@router.get("/admin/turn-on")
+def look_many(keys: str = Query(max_length=6000), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from . import feature_registry as FR
+    ask = list(dict.fromkeys(k for k in keys.split(",") if k)); known = FR._known(); now = _now(db)
+    if len(ask) > 200: raise HTTPException(400, "Ask for 200 switches at most")
+    return {"items": [_look(plan(db, k, now)) for k in ask if k in known]}
+
+
 @router.get("/admin/turn-on/{key}")
-def look(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    p = plan(db, key); return {k: p[k] for k in ("key", "name", "purpose", "on", "also", "stop")} | {"note": next((r for k in p["all"] if (r := _release(k))), None)}
+def look(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return _look(plan(db, key))
 
 
 @router.put("/admin/turn-on/{key}")

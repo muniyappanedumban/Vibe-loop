@@ -6,7 +6,7 @@ import { type ApiError, ApprovalPending, SWITCHED_OFF, api, useApi } from './api
 import { noted } from './noted';
 import { claim, forgetClosed, leftOver, pathsOf, useClosed } from './switchedOff';
 
-type Look = { key: string; name: string; purpose?: string; on: boolean; also: { key: string; name: string }[]; stop: string | null; note: string | null };
+export type Look = { key: string; name: string; purpose?: string; on: boolean; also: { key: string; name: string }[]; stop: string | null; note: string | null };
 const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /** k: the switch. title: the page's own name for the part. then: load the part again (otherwise the whole page is shown afresh). */
@@ -55,15 +55,19 @@ export function SwitchHere({ k }: { k: string | string[] }) {
   return <div className="switchhere">{(Array.isArray(k) ? k : [k]).map(x => <OneSwitch key={x} k={x} />)}</div>;
 }
 function OneSwitch({ k }: { k: string }) {
-  const { Toggle } = KIT; const look = useApi<Look>(`/admin/turn-on/${encodeURIComponent(k)}`); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const look = useApi<Look>(`/admin/turn-on/${encodeURIComponent(k)}`);
+  return look.data ? <SwitchRow d={look.data} reload={look.reload} /> : null;
+}
+/** One switch whose state is already loaded. */
+export function SwitchRow({ d, reload }: { d: Look; reload: () => void }) {
+  const { Toggle } = KIT; const k = d.key; const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   useEffect(() => claim(k), [k]);
-  const d = look.data; if (!d) return null;
   const flip = async () => {
     setBusy(true); setMsg('');
     try {
       if (d.on) { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on: false, reason: await noted(`Turn OFF: ${d.name}`) } }); setMsg('Saved. It is off now.'); }
       else { const r = await api<Partial<Look>>(`/admin/turn-on/${encodeURIComponent(k)}`, { method: 'PUT' }); setMsg(r.on ? `Saved. It is on now.${r.also?.length ? ` Also turned on: ${list(r.also.map(x => x.name))}.` : ''}` : r.note ?? 'It was saved, but it is still off.'); }
-      look.reload();
+      reload();
     } catch (e) { setMsg(e instanceof ApprovalPending ? 'Sent. A second person must approve it in Approvals.' : `Not changed. ${(e as Error).message}`); }
     finally { setBusy(false); }
   };

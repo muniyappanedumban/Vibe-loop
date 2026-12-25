@@ -52,3 +52,11 @@ def test_people_never_get_the_header(client, riya):
 def test_the_first_release_lock_is_told(client, admin, monkeypatch):
     monkeypatch.setenv("NO_LIFEREEL", "1")
     assert "first store release" in client.get("/admin/turn-on/lifeReel", headers=admin).json()["note"]
+
+
+def test_many_switches_in_one_answer(client, admin, riya):
+    one = client.get("/admin/turn-on/taxRules", headers=admin).json()
+    many = client.get("/admin/turn-on?keys=taxRules,noSuchSwitch,ads,taxRules,adworks.simple", headers=admin).json()["items"]
+    assert [x["key"] for x in many] == ["taxRules", "ads", "adworks.simple"] and many[0] == one and all(x["name"] for x in many)
+    assert client.get("/admin/turn-on?keys=ads", headers=riya).status_code == 403
+    assert client.get("/admin/turn-on?keys=" + ",".join(f"k{i}" for i in range(201)), headers=admin).status_code == 400
