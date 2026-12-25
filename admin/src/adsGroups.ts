@@ -2,7 +2,7 @@
 // A key that is not on the server yet shows nothing, so the new parts appear here by themselves. test/adsGroups.test.ts keeps the list right.
 export type AdsGroup = { id: string; name: string; says: string; keys: string[]; pages: [string, string][] };
 /** Being built now (.coord/ADS_GAPS_26DEC.md). Take a key out of this list when its switch exists. */
-export const COMING = ['adsTaglineIdeas', 'adsOutside'];
+export const COMING: string[] = [];
 export const ADS_GROUPS: AdsGroup[] = [
   { id: 'all', name: 'The whole ads part', says: 'Ads of businesses, our own ads, free ads and ads on the website.', keys: ['adsManager', 'ads', 'adsFree', 'adPools', 'adworks.newCampaigns', 'webAds', 'adsOrder', 'adsGift', 'adsOutside'], pages: [['adsdesk', 'Ads Desk'], ['freeads', 'Free ads, gifts and which ad comes first'], ['reach', 'Vibe Reach'], ['promos', 'Promos']] },
   { id: 'people', name: 'Who may advertise', says: 'Which accounts may make ads, and what brands, creators and companies may do.', keys: ['adsByAccount', 'adsManagerPlan', 'adsAccountLimits', 'partnerHubRoles', 'brandCampaigns', 'hoodSponsor', 'adShare', 'enterprise', 'entCampaigns'], pages: [['freeads', 'Who may make which ad'], ['branddesk', 'Brands'], ['enterprise', 'Enterprise']] },

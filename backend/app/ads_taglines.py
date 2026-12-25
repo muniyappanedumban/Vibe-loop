@@ -1,15 +1,18 @@
-"""The list of ready taglines (owner 26 Dec, ads text §7): six groups that staff write and people pick from, always free to change. adsTaglineIdeas (registered by raji_ads), OFF.
+"""The list of ready taglines (owner 26 Dec, ads text §7): six groups that staff write and people pick from, always free to change. adsTaglineIdeas, OFF.
   GET /ads/taglines?group=             GET|PUT /admin/ads/taglines
 RAJI writes more from one sentence (raji_ads.py); this is the only list. A line is checked like the words of an ad when staff save it."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import ads_sets as SETS, models as M
+from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from .perms import perm
 from .security import current_user
 
 KEY, NAME = "adsTaglineIdeas", "taglines"
+BASE["features"].setdefault(KEY, False); META[KEY] = ("glow", "vibeloop4", "normal", ["adsManager"])
 router = APIRouter(tags=["ads-taglines"]); READ, WRITE = perm("adreview"), perm("config")
 NAMES = {"brand": "Brand", "product": "Product", "business": "Business", "creator": "Creator", "offers": "Offers", "app": "App and website"}
 LINES = {"brand": ["Discover something better", "Make your brand stand out", "Your brand, more visible", "Get noticed. Grow faster"],

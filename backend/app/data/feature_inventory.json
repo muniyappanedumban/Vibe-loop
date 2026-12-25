@@ -5241,7 +5241,7 @@
  },
  "adsFree": {
   "name": "Free ads",
-  "purpose": "A person or business makes an ad without paying. Staff set how many, how long, where and how often. Checked like any ad, and it never touches money.",
+  "purpose": "An ad without paying. Staff set how many, how long, where and how often. Checked like any ad; it never touches money.",
   "category": "future",
   "place": "Ads",
   "status": "development"
@@ -5298,6 +5298,20 @@
  "adsHelpAsk": {
   "name": "Help about one ad",
   "purpose": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsTaglineIdeas": {
+  "name": "Ready taglines",
+  "purpose": "A list of short lines that staff write in six groups. People pick one for an ad and change it as they like.",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsOutside": {
+  "name": "Outside ad services",
+  "purpose": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent.",
   "category": "future",
   "place": "Ads",
   "status": "development"

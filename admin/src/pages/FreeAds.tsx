@@ -1,5 +1,5 @@
 /* Free ads and the rules around every ad (owner 26 Dec): what a free ad may do, who may make which ad, gifts, where a link may go, ready taglines and which ad comes first.
-   Each card saves to its own address (ads_free, ads_who, ads_links, ads_taglines, ads_order). Every save asks for a reason and never overwrites a change made by somebody else meanwhile. */
+   Each card saves to its own address (ads_free, ads_who, ads_links, ads_taglines, ads_order; ads_outside only reads). Every save asks for a reason and never overwrites a change made by somebody else meanwhile. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -29,7 +29,7 @@ export function AdWords({ w }: { w?: AdWordsV | null }) {
   return rows.length ? <ul className="small">{rows.map(([k, t]) => <li key={k}><b>{k}:</b> {t}</li>)}</ul> : null;
 }
 
-export function FreeAds() { return <><Rules /><Who /><Gifts /><Links /><Lines /><Order /><Parts /></>; }
+export function FreeAds() { return <><Rules /><Who /><Gifts /><Links /><Lines /><Order /><Parts /><Outside /></>; }
 
 type RulesV = { perMonth: number; running: number; days: number; viewsADay: number; renewals: number; formats: string[]; places: string[]; states: string[]; review: boolean; checked: boolean };
 type RulesPage = Page & { settings: RulesV; formats: string[]; places: string[]; states: { id: string; name: string }[]; numbers: Record<'running' | 'waiting' | 'ended' | 'drafts' | 'views' | 'taps', number> };
@@ -108,4 +108,17 @@ function Parts() {
   const { Card } = KIT;
   return <Card title="More for every ad"><p className="muted">Tagline, offer, brand name and hashtags. Words for people who can’t see the picture, lines under a video, and the same ad in more languages. Seven more buttons. A question to our team about one ad.</p><SwitchHere k={['adsTagline', 'adsAccess', 'adsMoreButtons', 'adsHelpAsk']} />
     <p><a className="btn sm ghost" href="#/campaigns">Ads waiting for a check</a> <a className="btn sm ghost" href="#/adspricing">Prices and packages</a> <a className="btn sm ghost" href="#/switchdesk">Who gets each feature</a></p></Card>;
+}
+
+type Service = { id: string; name: string; state: 'off' | 'needs_key' | 'saved' | 'answered' | 'refused'; says: string; at: number | null; words: string | null; errors: { at: number; words: string }[] };
+/** Google Analytics, Google Ads and Meta: a place for the keys, what they answered, what went wrong. The check is the only call, with a made-up event (ads_outside.py). */
+function Outside() {
+  const { Card, Pill } = KIT; const q = useApi<{ on: boolean; services: Service[] }>('/admin/ads/outside'); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState('');
+  const check = async (s: Service) => { setBusy(s.id); setMsg(''); try { const r = await api<{ ok: boolean; message: string }>(`/admin/integrations/${s.id}/test`, { method: 'POST' }); setMsg(`${s.name}: ${r.message}`); q.reload(); } catch (e) { setMsg(`Not checked. ${(e as Error).message}`); } finally { setBusy(''); } };
+  return <Card title="Outside ad services"><p className="muted">Nobody needs these: LoopVib counts its own ads itself. Here is only a place for the keys and a check of each one. Nothing about people is sent. Sending comes later, with real keys and only for people who say yes.</p><SwitchHere k="adsOutside" />{q.error ? <Off r={q} /> : null}<Load q={q} />
+    {q.data ? <table className="tbl"><tbody>{q.data.services.map(s => <tr key={s.id}><td><b>{s.name}</b>{s.words ? <div className="small muted">{s.words}{s.at ? ` (${day(s.at)})` : ''}</div> : null}
+      {s.errors.length ? <details className="small"><summary>What went wrong ({s.errors.length})</summary><ul>{s.errors.map((e, i) => <li key={i}>{day(e.at)}: {e.words}</li>)}</ul></details> : null}</td>
+      <td><Pill tone={s.state === 'answered' ? 'green' : s.state === 'refused' ? 'red' : 'gray'}>{s.says}</Pill></td>
+      <td className="r">{s.state === 'off' ? null : s.state === 'needs_key' ? <a className="btn sm ghost" href="#/plugs">Add the key</a> : <button className="btn sm ghost" disabled={!!busy} onClick={() => void check(s)}>{busy === s.id ? 'Checking' : 'Check now'}</button>}</td></tr>)}</tbody></table> : null}
+    {msg ? <p role="status" className="small">{msg}</p> : null}</Card>;
 }

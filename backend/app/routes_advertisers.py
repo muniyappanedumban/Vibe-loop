@@ -43,8 +43,8 @@ from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, devic
 router.include_router(PPL.router)
 from . import ads_reach as RCH  # noqa: E402  owner 19 Dec: customer lists, similar people, retargeting, safe places (each OFF)
 router.include_router(RCH.router)
-from . import ads_free as FREE, ads_help as HELP, ads_links as LINKS, ads_order as ORDER, ads_taglines as TL, ads_who as WHO, ads_words as WORDS  # noqa: E402  owner 26 Dec: free ads, who may, words, links, order (each OFF)
-for _r in (FREE, HELP, LINKS, ORDER, TL, WHO): router.include_router(_r.router)
+from . import ads_free as FREE, ads_help as HELP, ads_links as LINKS, ads_order as ORDER, ads_outside as OUTSIDE, ads_taglines as TL, ads_who as WHO, ads_words as WORDS  # noqa: E402  owner 26 Dec: free ads, who may, words, links, order (each OFF)
+for _r in (FREE, HELP, LINKS, ORDER, OUTSIDE, TL, WHO): router.include_router(_r.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)

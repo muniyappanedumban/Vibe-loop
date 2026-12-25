@@ -119,6 +119,7 @@ LOOK = {"acct.life": "People > Account states: is each account now in the state 
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
         "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?", "adreview.settings": "Ads Desk: is the limit for two approvals the one asked for?",
+        "ads.gift": "Free ads and ad rules > Gifts: is this gift in the list? Then don't give a second one.",
         "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?", "ads.refund": "Ads page: is the refund in the campaign's wallet history? Its key makes a second one impossible.", "coupons.add": "Coupon codes: is the code there?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",

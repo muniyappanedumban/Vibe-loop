@@ -195,7 +195,7 @@ def totals(db: Session, n: int) -> dict:
     cs = {c.id: c for c in db.scalars(select(A.Campaign).where(A.Campaign.id.in_(list(rows) or [""])))}
     names = dict(db.execute(select(A.Advertiser.id, A.Advertiser.business_name).where(A.Advertiser.id.in_({c.advertiser_id for c in cs.values()} or {""}))).all())
     def rates(r): i, k, s = r["impressions"], r["clicks"], r["spent"]; return {**r, "ctr": round(k / i, 4) if i else None, "cpc": round(s / k) if k else None, "cpm": round(s * 1000 / i) if i else None}
-    camps = [{"id": cid, "name": c.name, "status": c.status, "advertiserId": c.advertiser_id, "business": names.get(c.advertiser_id, ""), "left": max(0, c.budget - (c.spent or 0)), **rates(r)} for cid, r in rows.items() if (c := cs.get(cid))]
+    camps = [{"id": cid, "name": c.name, "status": c.status, "advertiserId": c.advertiser_id, "business": names.get(c.advertiser_id, ""), "left": max(0, c.budget - (c.spent or 0)), "free": c.pricing == "free", **rates(r)} for cid, r in rows.items() if (c := cs.get(cid))]
     advs: dict[str, dict] = {}
     for c in camps:
         a = advs.setdefault(c["advertiserId"], {"id": c["advertiserId"], "business": c["business"], "campaigns": 0, **{k: 0 for k in ("impressions", "clicks", "views", "invalid", "spent", "refunds")}}); a["campaigns"] += 1

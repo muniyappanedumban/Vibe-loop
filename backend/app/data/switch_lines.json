@@ -6110,7 +6110,7 @@
   "autoCollage": {"name": "Collage", "line": "Two to eight photos laid out by themselves. Each tap gives another layout."},
   "mirrorLens": {"name": "Mirror lens", "line": "Folds a photo into a turning pattern that people move with a finger."},
   "bounceClip": {"name": "Bounce clip", "line": "Short clips that play forward and back, with a trail behind what moves."},
-  "adsFree": {"name": "Free ads", "line": "A person or business makes an ad without paying. Staff set how many, how long, where and how often. Checked like any ad, and it never touches money."},
+  "adsFree": {"name": "Free ads", "line": "An ad without paying. Staff set how many, how long, where and how often. Checked like any ad; it never touches money."},
   "adsGift": {"name": "Give a free ad", "line": "Staff give one business or person an ad without a charge. A second staff person says yes. Shown as a gift, never as income."},
   "adsByAccount": {"name": "Who may make ads", "line": "One table: nine kinds of account, and for each one free ads yes or no, paid ads yes or no, and its own limits."},
   "adsTagline": {"name": "Tagline, offer and hashtags", "line": "Extra words on every ad: a tagline, an offer line, a brand name and up to five hashtags. All of them can stay empty."},
@@ -6118,5 +6118,7 @@
   "adsLinkKinds": {"name": "Links of ads", "line": "An ad may have a link, and none needs one. Staff tick which kinds are open. The page is shown before the ad is sent."},
   "adsMoreButtons": {"name": "More buttons on ads", "line": "Visit website, Explore now, View profile, Register now, Watch now, Follow us and Join now."},
   "adsOrder": {"name": "Which ad comes first", "line": "When several ads fit, staff choose the order: ads we give, paid, free, our own small ones. A free one never pushes a paid one out by itself."},
-  "adsHelpAsk": {"name": "Help about one ad", "line": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached."}
+  "adsHelpAsk": {"name": "Help about one ad", "line": "On an ad's page: the numbers look wrong, money problem, look at my ad again, refund. Opens a help ticket with that ad attached."},
+  "adsTaglineIdeas": {"name": "Ready taglines", "line": "A list of short lines that staff write in six groups. People pick one for an ad and change it as they like."},
+  "adsOutside": {"name": "Outside ad services", "line": "A place for the keys of Google Analytics, Google Ads and Meta, with a check and an error list. Nothing about people is sent."}
 }
