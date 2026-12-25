@@ -193,6 +193,7 @@ const IdeaBoard = lazy(() => import('./pages/IdeaBoard').then(m => ({ default: m
 const LegalDesk = lazy(() => import('./pages/LegalDesk').then(m => ({ default: m.LegalDesk })));
 const CompanyLegal = lazy(() => import('./pages/CompanyLegal').then(m => ({ default: m.CompanyLegal })));
 const AddonDesk = lazy(() => import('./pages/AddonDesk').then(m => ({ default: m.AddonDesk })));
+const ChatMoodDesk = lazy(() => import('./pages/ChatMoodDesk').then(m => ({ default: m.ChatMoodDesk })));      // owner 26 Dec: Chat moods and effects, #/chatmoods (chatMoodSet / chatSendFx / chatRoomMood)
 const DisputesPage = lazy(() => import('./pages/Disputes').then(m => ({ default: m.DisputesPage })));
 const GeoIndia = lazy(() => import('./pages/GeoIndia').then(m => ({ default: m.GeoIndia })));
 const BadgeDesk = lazy(() => import('./pages/BadgeDesk').then(m => ({ default: m.BadgeDesk })));
@@ -460,6 +461,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['stickers', 'Sticker Watch'],
   ['settings', 'General settings'],
   ['emoji', 'VibeMoji Vault'],
+  ['chatmoods', 'Chat moods and effects'],
   ['features', 'Trendcheck'],
   ['search', 'Search'],
   ['learn', 'Admin help'],
@@ -664,6 +666,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   hooddesk: 'moderation.read',
   settings: 'config.read',
   emoji: 'config.read',
+  chatmoods: 'config.read',
   search: 'users.read',
   health: 'ops.read',
   costs: 'finance.read',
@@ -3356,6 +3359,7 @@ const VIEWS: Record<Slug, ComponentType> = {  // one page per line (sorted): add
   e2ee: E2eePage,
   earn: EarnBooksPage,
   emoji: Emoji,
+  chatmoods: ChatMoodDesk,
   extras: Extras,
   addondesk: AddonDesk,
   ideas: IdeaBoard,

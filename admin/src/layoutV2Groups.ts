@@ -212,6 +212,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   stickers: 'App',
   settings: 'Control',
   emoji: 'App',
+  chatmoods: 'App',
   features: 'App',
   search: 'Overview',
   learn: 'Overview',
