@@ -195,7 +195,7 @@ export const chat = {
     if (feature('sealedSender') && !meta.replyTo && !meta.sendAt && !meta.viewOnce && (await (await import('./sealedSender')).sendSealedSender(peerId, text))) { await withSealedSender(convId); return { keyChanged: false } as any; }   // L1514: without my name, when I hold their key
     const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id: sendId ?? id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** features.e2eeMedia: photos/videos sealed on this phone, their keys inside one encrypted message. Needs the network: nothing waits in the outbox with a key in it. */
-  async sendEncryptedMedia(convId: string, peerId: string, text: string, list: PickedMedia[], meta: { replyTo?: string; viewOnce?: boolean } = {}) { const me = useSession.getState().activeId; const at = scope();
+  async sendEncryptedMedia(convId: string, peerId: string, text: string, list: import('./sealMedia').ToSeal[], meta: { replyTo?: string; viewOnce?: boolean } = {}) { const me = useSession.getState().activeId; const at = scope();
     const { sealAndUpload } = await import('./sealMedia'); const files: SealedFile[] = [];
     for (const m of list) { files.push(await sealAndUpload(m)); if (!same(at)) throw new Error('Not sent'); }
     const { enc, keyChanged } = await encryptFor(peerId, packMedia(text, files));

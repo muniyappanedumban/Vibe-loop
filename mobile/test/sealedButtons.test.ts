@@ -37,7 +37,12 @@ test('no other button sends bare words', () => {
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
   assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);
 });
+test('a voice note or paper that can be sealed is sealed, and is never sent open after a failure', () => {
+  assert.match(src, /if \(sealMediaRef\.current\) return sendSealedFile\(/); assert.match(src, /if \(sealMedia\) \{[^\n]*return sendSealedFile\(\{[^\n]*kind: 'paper' \}\); \}/);
+  const sb = readFileSync(new URL('../src/chat/SealedBubble.tsx', import.meta.url), 'utf8');
+  assert.match(sb, /SEALABLE_NOTES\.includes\(f\.mime\) \? <Note/); assert.match(sb, /end = ENDS\[f\.mime\]/);   // the ending comes from the kind, not from the sender's name
+});
 test('a No or a failed send never erases what was typed; voice and planned messages ask or hide first', () => {
-  assert.doesNotMatch(src, /\)\)\.then\(\(\) => (?:\{ )?setTxt\(''\)/); assert.match(src, /if \(!sealed \|\| voiceOk\.current\) \{ voiceTold\.current = voiceOk\.current; voiceOk\.current = false; return voice\.start\(\); \}/);
+  assert.doesNotMatch(src, /\)\)\.then\(\(\) => (?:\{ )?setTxt\(''\)/); assert.match(src, /if \(!sealed \|\| sealMedia \|\| voiceOk\.current\) \{ voiceTold\.current = voiceOk\.current; voiceOk\.current = false; return voice\.start\(\); \}/);
   assert.match(readFileSync(new URL('../src/chat/PlannedStrip.tsx', import.meta.url), 'utf8'), /!m\.notSent && !m\.enc && m\.text != null/);
 });

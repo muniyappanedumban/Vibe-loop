@@ -1,4 +1,9 @@
 {
+  "app.chat.SealedBubble.opening": "Opening\u2026",
+  "app.chat.SealedBubble.cant_open": "Can\u2019t be opened on this phone",
+  "app.chat.SealedBubble.not_saved": "This file could not be saved. Try again.",
+  "app.chat.SealedBubble.save": "Save file",
+  "app.chat.SealedBubble.tap_to_save": "Tap to save",
   "app.screens.TripStory.raji": "Help me make my trip story video",
   "app.screens.CityMap.raji": "Help me with the map: places, marks and routes near me",
   "app.screens.System.videos_look_raji": "Which Videos look suits me?",

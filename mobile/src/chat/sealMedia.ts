@@ -5,7 +5,9 @@ import { Platform } from 'react-native';
 import { useSession } from '../lib/api';
 import { uploadMedia } from '../lib/uploads';
 import type { PickedMedia } from '../lib/media';
-import { cleanMeta, seal, unseal, SEALABLE, type SealedFile } from './sealMediaCore';
+/** What can be sealed: a photo, a video, a voice note or a paper. */
+export type ToSeal = Omit<PickedMedia, 'kind'> & { kind: PickedMedia['kind'] | 'voice' | 'paper' };
+import { cleanMeta, maySeal, seal, unseal, type SealedFile } from './sealMediaCore';
 
 async function read(uri: string): Promise<Uint8Array> {
   if (Platform.OS === 'web') return new Uint8Array(await (await fetch(uri)).arrayBuffer());
@@ -18,8 +20,8 @@ async function keep(bytes: Uint8Array, name: string, mime: string): Promise<stri
 }
 
 /** Cleaned, sealed with a key of its own, uploaded. The key is returned for the encrypted message and never sent anywhere else. */
-export async function sealAndUpload(m: PickedMedia, onProgress?: (p: number) => void): Promise<SealedFile> {
-  if (!SEALABLE.includes(m.mime)) throw new Error('This photo or video type can’t be sent encrypted yet. Choose a JPEG or PNG photo, or an MP4 or MOV video.');
+export async function sealAndUpload(m: ToSeal, onProgress?: (p: number) => void): Promise<SealedFile> {
+  if (!maySeal(m.mime)) throw new Error('This kind of file can’t be sent encrypted yet. Choose a JPEG or PNG photo, an MP4 or MOV video, or a PDF, Word, Excel, PowerPoint or text file.');
   const key = nacl.randomBytes(nacl.secretbox.keyLength);
   const sealed = seal(cleanMeta(await read(m.uri), m.mime), key);
   const base = m.name.replace(/\.[^.]*$/, '').slice(0, 60) || 'media';

@@ -149,6 +149,7 @@ import { watchConv } from '../useChat';
 import { viewOnceChoice, isSealedOnce, canShowOnce, mayCopyOrForward, onceMediaHidden } from '../sealedOnce';
 import { SealedOnceView } from '../SealedOnceView';
 import type { SealedFile } from '../sealMediaCore';
+import type { ToSeal } from '../sealMedia';
 import { keepPlace } from '../../lib/chatSync';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { cleanNote } from '../../lib/soundNative';
@@ -413,9 +414,13 @@ function ChatRoomScreen({ navigation, route }: any) {
   const gamesOnNow = useConfig(x => gamesOn(x.cfg.features));   // R44 #8 (OFF)
   const chainOn = useConfig(x => (x.cfg.features as any)?.photoReplyChain === true);   // L1270 photo chain (OFF)
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
+  const sealMediaRef = useRef(false);   // voice notes and papers can travel sealed too (e2eeMedia, OFF)
+  const sendSealedFile = async (f: ToSeal) => { const r = await chat.sendEncryptedMedia(id, c!.members[0].id, '', [f], { replyTo: reply?.id }); if (r.keyChanged) { show(keyChangedWarning(c!.members[0].name), true); setKeyTurn(x => x + 1); } setReply(null); };
   const sealedRef = useRef(false);   // an encrypted chat: its voice notes are cleaned on the phone or not at all
   const voiceOk = useRef(false); const voiceEnds = useRef<any>(null); const voiceTold = useRef(false);   // in an encrypted chat the question comes before recording, so a No never costs a recording
-  const voice = useVoiceRecorder(f => run(async () => { const uri = await cleanNote(f.uri, !!sealedRef.current); return chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec), ...(playOnceRef.current && voiceOnceOn && !sealedRef.current ? { viewOnce: true } : {}) }, { uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => { setPlayOnce(false); show($t('app.chat.screens.Chats.voice_note_sent', 'Voice note sent')); }); }), m => show(m, true));
+  const voice = useVoiceRecorder(f => run(async () => { const uri = await cleanNote(f.uri, !!sealedRef.current);
+    if (sealMediaRef.current) return sendSealedFile({ uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0, kind: 'voice', durationSec: Math.max(1, f.durationSec) });
+    return chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec), ...(playOnceRef.current && voiceOnceOn && !sealedRef.current ? { viewOnce: true } : {}) }, { uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => { setPlayOnce(false); show($t('app.chat.screens.Chats.voice_note_sent', 'Voice note sent')); }); }), m => show(m, true));
   useEffect(() => { if (!voice.on) { setHands(false); setRecSec(0); return; } const t = setInterval(() => setRecSec(n => n + 1), 1000); return () => clearInterval(t); }, [voice.on]);
   useEffect(() => { setSelMore(false); }, [sel?.id]);
   const [no, setNo] = useState<string | null>(null);      // why a chat that isn't on this phone yet can't be shown
@@ -554,8 +559,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   const ext = !simple || selMore;      // the hold menu: everything, or the everyday choices and a "More" button
   const canVoice = !txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web';
   // held: the finger is up by the time an encrypted chat has asked, so it says "hold again"; tapped (simple version): it can start at once
-  sealedRef.current = !!sealed;
-  const record = (tapped = false) => { if (!sealed || voiceOk.current) { voiceTold.current = voiceOk.current; voiceOk.current = false; return voice.start(); } run(async () => { await mayGoPlain(c, 'voice');
+  sealedRef.current = !!sealed; sealMediaRef.current = sealMedia;
+  const record = (tapped = false) => { if (!sealed || sealMedia || voiceOk.current) { voiceTold.current = voiceOk.current; voiceOk.current = false; return voice.start(); } run(async () => { await mayGoPlain(c, 'voice');
     if (tapped) { voiceTold.current = true; return voice.start(); }
     voiceOk.current = true; clearTimeout(voiceEnds.current); voiceEnds.current = setTimeout(() => { voiceOk.current = false; }, 60_000); show($t('app.chat.screens.Chats.hold_again_to_record', 'Hold again to record')); }); };
   leaveDo.current = w => { if (w === 'video') return sendMedia('camera', 'videos'); if (!canVoice) return show($t('app.chat.screens.Chats.voice_phone', 'Voice notes can be recorded in the LoopVib app on your phone.')); setHands(true); record(true); };
@@ -821,7 +826,9 @@ function ChatRoomScreen({ navigation, route }: any) {
             {noFwdOn && !sealed ? <CChip icon="lock" active={noFwd} label={$t("app.chat.screens.Chats.no_forward", "Don’t let others forward")} onPress={() => setNoFwd(v => !v)} /> : null}
             {multiOn && !sealed ? <CChip icon="clip" label={$t("app.chat.screens.Chats.multi_files", "Several files · up to {n}").replace('{n}', String(multiCap))} onPress={pickFiles} /> : null}
             {multiOn && mediaOn && !sealMedia && !onceNoMedia ? <CChip icon="camera" label={original ? $t("app.chat.screens.Chats.original_on", "Original quality: on") : $t("app.chat.screens.Chats.original_off", "Original quality: off")} active={original} onPress={() => setOriginal(x => !x)} /> : null}
-            <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => { await chat.send(id, { text: a.name, kind: 'file', ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? $t('app.chat.screens.Chats.uploading_you_can_keep_chattin', 'Uploading — you can keep chatting') : $t('app.chat.screens.Chats.saved_offline_sends_when_you_r', 'Saved offline — sends when you reconnect')); }); }} />
+            <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => {
+              if (sealMedia) { if (!(await okToUploadNow(a.size ?? 0, 'hush'))) return; return sendSealedFile({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0, kind: 'paper' }); }   // sealed on this phone, or refused with a reason; never sent open by itself
+              await chat.send(id, { text: a.name, kind: 'file', ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? $t('app.chat.screens.Chats.uploading_you_can_keep_chattin', 'Uploading — you can keep chatting') : $t('app.chat.screens.Chats.saved_offline_sends_when_you_r', 'Saved offline — sends when you reconnect')); }); }} />
             </View></CollapsibleSection> : null}
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>

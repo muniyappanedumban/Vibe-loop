@@ -1202,7 +1202,7 @@
   },
   "e2eeMedia": {
     "name": "Locked chat media",
-    "line": "Photos and videos in chats are locked on the sender's phone, so LoopVib's servers cannot see them."
+    "line": "Photos, videos, voice notes and papers in one-to-one chats are locked on the sender's phone, so LoopVib's servers cannot see them."
   },
   "earnDonut": {
     "name": "Earnings ring chart",
