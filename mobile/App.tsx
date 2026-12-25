@@ -205,7 +205,7 @@ import { PlaceBlinks } from './src/screens/PlaceBlinks';
 import { VibeControl } from './src/screens/VibeControl';
 import { VibePulse } from './src/screens/VibePulse';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
-import './src/lib/outbox';
+import './src/lib/outbox'; import { startSentPosts } from './src/lib/postSent';
 import { leftAt, reopenLast } from './src/lib/resumeScreen';
 import { ChatMe, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts } from './src/chat/screens/Me';
 import * as Hush from './src/chat/screens/HushSettings';
@@ -302,7 +302,7 @@ function GateOverlay() {
   );
 }
 export const STACK_SCREENS = Object.keys(STACK);
-startParity(navRef as any);
+startParity(navRef as any); startSentPosts(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
 import { bootMark } from './src/lib/bootMarks';

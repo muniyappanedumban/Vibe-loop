@@ -5,6 +5,7 @@
   makeCamera      the Make camera: front/rear, flash, timer, zoom, 9:16/4:5/1:1 guide, photo or video 15/30/60 s
   cameraScript    the person's own words over the camera while they record, never in the video (owner, 16 Dec 2026); each person may switch it off
   postVolume      how loud a posted video is (mute, half, as filmed, louder), put into the file when it is rendered (owner, 15 Dec 2026)
+  postBackground  a post or story with one photo or video goes on being sent while the person uses the app; Home shows how far it is (26 Dec 2026)
   delight         M87 (L1771): a greeting that changes with the time of day and the day, in the person's language
 The filter and preset list is NOT here: tab vibeloop5's one catalog (features.filterCatalog, GET /filters)."""
 from .config_resolver import BASE
@@ -16,6 +17,7 @@ for _k in ("makeOneTap", "makeCamera", "makeCuts", "videoTools", "delight", "pai
 
 from . import feature_center as _FC  # noqa: E402
 BASE["features"].setdefault("cameraScript", False); META["cameraScript"] = ("glow", "vibeloop7", "normal", ["makeCamera"]); _FC.USER_OFF |= {"cameraScript"}
+BASE["features"].setdefault("postBackground", False); META["postBackground"] = ("glow", "vibeloop3", "normal", [])   # one photo or video goes on being sent by the outbox while the person uses the app (mobile/src/lib/backPost.ts)
 BASE["features"].setdefault("profileNotes", False); META["profileNotes"] = ("glow", "vibeloop2", "normal", []); _FC.USER_OFF |= {"profileNotes"}
 BASE["features"].setdefault("newPostRecents", False); META["newPostRecents"] = ("glow", "vibeloop2", "normal", []); _FC.USER_OFF |= {"newPostRecents"}
 BASE["features"].setdefault("feedLatest", False); META["feedLatest"] = ("glow", "vibeloop2", "normal", []); _FC.USER_OFF |= {"feedLatest"}

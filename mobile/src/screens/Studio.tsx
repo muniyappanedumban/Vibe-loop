@@ -84,7 +84,8 @@ import { countFaces, shouldNudge } from '../lib/faceCount';
 import { arrived, retryId } from '../lib/retryId';
 import { uid } from '../lib/util';
 import { enqueue, isNetworkError, useOutbox, discard as dropQueued } from '../lib/outbox'; import { queuedDraft } from '../lib/queuedDraft';
-import { uploadMedia } from '../lib/uploads';
+import { sendsInBack } from '../lib/backPost'; import { okToUploadNow } from '../lib/netWarn';
+import { fileSize, uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
@@ -152,7 +153,7 @@ export function NewPost({ navigation, route }: any) {
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   // V7 media: one tray for every Drop/Blink — multi-select photo+video, camera, per-item edit (size/crop/filter/light),
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
-  const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const toolsOn = useConfig(c => (c.cfg.features as any).videoTools === true); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
+  const backOn = useConfig(c => (c.cfg.features as any).postBackground === true); const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const toolsOn = useConfig(c => (c.cfg.features as any).videoTools === true); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom'); const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
   const dropOn = useFeature('webDragDrop');      // LoopVib web (vl9): files dropped on the window
   useEffect(() => { if (dropOn && route?.params?.dropped) { const d = takeDropped(); if (d.length) tray.add(d); } }, [route?.params?.dropped]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -375,8 +376,29 @@ export function NewPost({ navigation, route }: any) {
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a post', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
     if (tray.isLocked()) return;  // already publishing (a second tap)
-    setBusy(true); const release = tray.hold();
+    const release = tray.hold();
+    const isStory = mode === 'story';
+    // The outbox carries one file and one request. Anything more (several items, a schedule, Darkroom edits, layers, removed parts, product tags) can't be replayed faithfully.
+    const lossy = () => tray.items.length > 1 || sched || (altOn && !isStory && anyAlt(tray.current(), alts)) || (darkroomOn && !!tray.apiEdits()) || (!isStory && (afterPost() || (cutsOn && cuts.length > 0)));
+    const toOutbox = () => {
+      const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
+      const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), ...quizBody(pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), quizRight, quizWhy) } : undefined;
+      const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
+        : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, ...(local && mode !== 'thought' ? recipeOf(lens, power, looks) : {}), lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, ...membersBody(audience, minTier, myTiers), ...chosenBody(audience, chosen), mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, ...(aiText && text.trim() ? { aiMade: true } : {}),
+          ...(linksOn && webLink.trim() ? { link: webLink.trim() } : {}), ...(trial && tryOk ? { audience: 'trial' } : {}), ...(local?.kind === 'video' && videoType ? { videoType } : {}), ...(hooksOn && hook && local?.kind === 'video' ? { hook: { id: hook.id, topic: hook.topic } } : {}) };      // a trial stays a trial, also when it goes out later
+      enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Story' : 'Post'} · ${text.trim().slice(0, 30)}` });
+      if (body.sound && useSoundPick.getState().pick?.id === body.sound) useSoundPick.getState().set(null);
+      sent();
+    };
     const fileOf = () => (local ? { uri: local.uri, name: local.kind === 'video' ? (local.mime?.includes('quicktime') ? 'clip.mov' : local.mime?.includes('webm') ? 'clip.webm' : 'clip.mp4') : (local.mime?.includes('png') ? 'photo.png' : 'photo.jpg'), mime: local.mime ?? (local.kind === 'video' ? 'video/mp4' : 'image/jpeg'), size: 0 } : undefined);
+    // The page closes at once and the photo or video goes on in the outbox: Home shows how far it is.
+    if (sendsInBack({ on: backOn, online: isOnline, file: !!local && !first?.url, lossy: lossy(), toChat, first: !isStory && firstRef.current, voice: !!vEdit.voice })) {
+      try {
+        if (!(await okToUploadNow(await fileSize(local!.uri).catch(() => 0), 'glow').catch(() => true))) return release();
+        autoSaveOwn(local?.uri); toOutbox(); return navigation.navigate('Main', { screen: tabAlias('Home') });      // held until the page is gone: a second tap is not a second post
+      } catch (e: any) { release(); return show(e?.message ?? $t('app.screens.Studio.not_sent', 'Not sent. Try again.'), 'err'); }
+    }
+    setBusy(true);
     try {
       let mediaUrl: string | null = null;
       let urls: string[] = [];
@@ -419,17 +441,8 @@ export function NewPost({ navigation, route }: any) {
       setTimeout(() => (toChat && isOnline && audience !== 'chosen' && body.audience !== 'trial' ? navigation.replace('ShareToChat', { type: 'post', id: body.id, title: body.text }) : navigation.navigate('Main', { screen: tabAlias('Home') })), firstDrop ? 1500 : 700);
     } catch (e: any) {
       if (e?.offline) {   // couldn't upload the photo/video: queue the whole Drop/Blink with its file
-        // The outbox carries one file and one POST. Anything more (several items, a schedule, Darkroom edits, Canvas
-        // layers, product tags) can't be replayed faithfully, so keep the composer + draft and ask to retry online.
-        const isStory = mode === 'story';
-        const lossy = tray.items.length > 1 || sched || (altOn && !isStory && anyAlt(tray.current(), alts)) || (darkroomOn && !!tray.apiEdits()) || (!isStory && afterPost());
-        if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
-        const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
-        const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), ...quizBody(pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), quizRight, quizWhy) } : undefined;
-        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
-          : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, ...(local && mode !== 'thought' ? recipeOf(lens, power, looks) : {}), lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, ...membersBody(audience, minTier, myTiers), ...chosenBody(audience, chosen), mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, ...(aiText && text.trim() ? { aiMade: true } : {}) };
-        enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Story' : 'Post'} · ${text.trim().slice(0, 30)}` });
-        sent(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
+        if (lossy()) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
+        toOutbox(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
       } else show(e.message, 'err');
     } finally { release(); setBusy(false); setProg(null); }
   };

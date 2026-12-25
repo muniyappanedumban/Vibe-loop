@@ -6096,5 +6096,9 @@
   "searchNoneHelp": {"name": "Help when search finds nothing", "line": "A search with no results offers fewer words, close names and what many look for today."},
   "whatsNew": {"name": "What's new page", "line": "A What's new page lists the Megaphone announcements staff pick for it. Staff pick them on the Megaphone page."},
   "stackTools": {"name": "Organise saved collections", "line": "People can rename and reorder their collections, move saved posts between them, and make one private."},
-  "linkGone": {"name": "Links: open after sign-in, say when gone", "line": "A link tapped while signed out opens after sign-in, with a short note; a link to a removed post or profile says it isn’t available."}
+  "linkGone": {"name": "Links: open after sign-in, say when gone", "line": "A link tapped while signed out opens after sign-in, with a short note; a link to a removed post or profile says it isn’t available."},
+  "postBackground": {
+    "name": "Post while using the app",
+    "line": "A post or story with one photo or video is sent while the person goes on using the app. Home shows how far it is."
+  }
 }

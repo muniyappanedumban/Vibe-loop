@@ -10,6 +10,7 @@ import { Screen, Header, Card, Bar, Btn, Tag, useToast } from '../components/UI'
 import { Icon } from '../components/Icon';
 import { C, T, INK_ON_LIGHT } from '../theme/tokens';
 import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
+import { bannerOf } from '../lib/backPost';
 import { sendHelp } from '../lib/sendError';
 import { useSession, call, online as netOnline } from '../lib/api';
 import { useSwitch } from '../lib/config';
@@ -81,10 +82,10 @@ export function OutboxScreen() {
 }
 export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const items = useOutbox(s => s.items); const online = useOutbox(s => s.online); const me = useSession(s => s.activeId);
-  const n = items.filter(i => i.account === me).length;
+  const mine = items.filter(i => i.account === me); const n = mine.length; const says = bannerOf(mine, online);
   const didntOn = useSwitch('postDidntGo'); const [far, setFar] = React.useState(0);      // UX gap 18: posts that didn't go out, ours and the server's
   React.useEffect(() => { setFar(0); if (!didntOn || !netOnline()) return; let live = true; call<{ items: unknown[] }>('GET', '/me/posts/didnt-go').then(r => { if (live) setFar(r.items?.length ?? 0); }).catch(() => {}); return () => { live = false; }; }, [didntOn, me]);
-  const stuckN = didntOn ? items.filter(i => i.account === me && i.status === 'failed' && isPostItem(i)).length + far : 0;
+  const stuckN = didntOn ? mine.filter(i => i.status === 'failed' && isPostItem(i)).length + far : 0;
   const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
   const was = React.useRef(online); const [back, setBack] = React.useState(false);
   React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
@@ -95,12 +96,17 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
       <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{(stuckN === 1 ? $t('app.screens.OutboxScreen.one_didnt', '1 post didn\'t go out') : $t('app.screens.OutboxScreen.n_didnt', '{n} posts didn\'t go out').replace('{n}', String(stuckN)))} · {$t('app.screens.OutboxScreen.tap_see', 'tap to see')}</Text>
       <Icon name="chevron" size={16} color={C.inkSoft} />
     </Pressable>);
-  if (!n && online) return null;
+  if (!says) return null;
+  const good = says.is === 'sending', num = (s: string) => s.replace('{n}', String(says.n));
+  const words = says.is === 'offline' ? (n ? num($t('app.screens.OutboxScreen.b_waiting', 'Offline · {n} waiting to send')) : $t('app.screens.OutboxScreen.b_offline', 'Offline · you can still read, write and queue posts'))
+    : says.is === 'failed' ? num($t('app.screens.OutboxScreen.b_failed', 'Not sent: {n}. Tap to see why.')) : says.is === 'paused' ? num($t('app.screens.OutboxScreen.b_paused', 'Paused: {n}. Tap to go on.'))
+      : says.n > 1 ? num($t('app.screens.OutboxScreen.b_many', 'Sending {n} things…')) : says.kind === 'post' ? $t('app.screens.OutboxScreen.b_post', 'Sending your post…') : says.kind === 'spark' ? $t('app.screens.OutboxScreen.b_story', 'Sending your story…') : $t('app.screens.OutboxScreen.b_one', 'Sending…');
   return (
-    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: vsp(12), borderRadius: 16, backgroundColor: online ? C.violetSoft : skyTint('#FFF1E6'), marginBottom: 12 }} accessibilityRole="button">
-      <Icon name={online ? 'send' : 'globe'} size={18} color={online ? C.violet : C.tangerine} />
-      <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{online ? `${n} item${n === 1 ? '' : 's'} sending…` : `Offline${n ? ` · ${n} waiting to send` : ' · you can still read, write and queue posts'}`}</Text>
-      <Icon name="chevron" size={16} color={C.inkSoft} />
+    <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ padding: vsp(12), borderRadius: 16, backgroundColor: good ? C.violetSoft : skyTint('#FFF1E6'), marginBottom: 12 }} accessibilityRole="button" accessibilityLiveRegion={says.is === 'failed' ? 'polite' : 'none'}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name={good ? 'send' : says.is === 'offline' ? 'globe' : says.is === 'paused' ? 'pause' : 'undo'} size={18} color={good ? C.violet : C.tangerine} />
+        <Text style={{ flex: 1, fontWeight: '700', color: C.ink }}>{words}</Text>
+        {says.pct != null ? <Text style={{ fontWeight: '700', color: C.inkSoft }}>{says.pct}%</Text> : null}<Icon name="chevron" size={16} color={C.inkSoft} /></View>
+      {says.pct != null ? <View style={{ marginTop: 8 }}><Bar pct={says.pct} /></View> : null}
     </Pressable></Fx>
   );
 }
