@@ -115,3 +115,12 @@ def test_advertiser_picks_from_what_admin_allows_and_the_ad_carries_it(client, a
         assert "effects" not in (client.get("/ads/slot?place=feed", headers=v).json().get("ad") or {}) and client.get(p, headers=riya).status_code == 404
     finally:
         put({"features": {"effectsEngine": False, "adEffects": False}, "effects": {"sides": {"ads": False}, "groups": {"reveal": False, "touch": False}}})
+
+
+def test_null_takes_a_setting_out_again():
+    from app.effects_engine import _merge
+    cur = {"families": {"motion.spin": True, "reveal.slide_in": False}, "places": {"glow.unseen_ring": {"fx": "fx_014_pulse_rings"}}, "ads": {"entrance": ["fx_007_rise_in"]}}
+    out = _merge(cur, {"families": {"motion.spin": None}, "places": {"glow.unseen_ring": None}, "ads": {"highlight": ["fx_028_glow"]}})
+    assert out["families"] == {"reveal.slide_in": False}                 # null = "as the group" again
+    assert out["places"] == {"glow.unseen_ring": None}                     # in places null = today's movement
+    assert out["ads"] == {"highlight": ["fx_028_glow"]}                    # ads lists are replaced whole
