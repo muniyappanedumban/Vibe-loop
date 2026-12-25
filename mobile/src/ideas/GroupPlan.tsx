@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
 import { num, date } from '../lib/locale';
+import { withVault } from '../components/VaultGate';
 import { SpeakToSearch } from '../components/SpeakToSearch';
 import { Btn, Card, Field, Row, Tag } from '../components/UI';
 import { S, T } from '../theme/tokens';
@@ -13,7 +14,7 @@ const K = 'app.ideas.GroupPlan.';
 type Plan = { v: number; title: string; to: string; start: string | null; when: string | null; people: number | null; by: Who; costs: { what: string; amount: number }[]; total: number; each: number | null; tasks: { id: string; text: string; done: boolean; who: Who }[]; yes: Who[]; waiting: Who[]; changes: { by: Who; note: string }[]; mine: { yes: boolean } | null; ready: boolean; mayEnd: boolean };
 const rs = (n: number) => `₹${num(n)}`; const names = (l: Who[]) => l.map(x => x?.name).filter(Boolean).join(', ');
 
-export function GroupPlan({ route, navigation }: any) {
+function GroupPlanScreen({ route, navigation }: any) {
   const cid = String(route?.params?.convId ?? ''); const path = `/conv/${encodeURIComponent(cid)}/plan`; const read = useRead<{ plan: Plan | null }>(cid ? path : null); const { run, busy, toast } = useDo(); const lift = useSwitch('lift');
   const [text, setText] = useState(''); const [edit, setEdit] = useState<{ title: string; when: string; start: string; to: string; people: string; costs: string; tasks: string } | null>(null); const [note, setNote] = useState<string | null>(null); const [sure, setSure] = useState(false); const p = read.d?.plan;
   const put = (m: 'POST' | 'PUT' | 'DELETE', sub: string, b?: object, then?: () => void) => run(() => call<{ plan: Plan | null }>(m, path + sub, b), undefined, x => { read.setD(x); then?.(); });
@@ -39,3 +40,4 @@ export function GroupPlan({ route, navigation }: any) {
         <View style={wrap}><Btn small kind="ghost" title={$t(K + 'edit', 'Edit the plan')} onPress={open} />{p.mayEnd ? <Btn small kind="ghost" title={$t(K + 'end', 'End the plan')} onPress={() => setSure(true)} /> : null}</View>
         {sure ? <Sure words={$t(K + 'end_sure', 'End this plan for the whole group?')} yes={$t(K + 'end', 'End the plan')} busy={busy} onNo={() => setSure(false)} onYes={() => put('DELETE', '', undefined, () => setSure(false))} /> : null}</>}</Page>;
 }
+export const GroupPlan = withVault('GroupPlan', GroupPlanScreen);

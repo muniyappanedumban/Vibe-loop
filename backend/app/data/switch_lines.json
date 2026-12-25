@@ -552,6 +552,10 @@
     "name": "Block 18+ posts",
     "line": "Posts marked 18+ are hidden from everyone who is not known to be 18 or older."
   },
+  "adworks.simple": {
+    "name": "Simpler Ads Manager",
+    "line": "A short first form, a menu of five parts, and the ad shown beside the form."
+  },
   "adworks.guide21": {
     "name": "Guided campaign steps",
     "line": "On the Ads Manager website, advertisers can build a full campaign in 21 short guided steps."
@@ -4982,7 +4986,7 @@
   },
   "budgetGuard": {
     "name": "Budget guard",
-    "line": "A campaign stops itself when results drop. Next phase.",
+    "line": "A campaign rests by itself: too much of the budget in one day, or clicks that cost too much. Next phase.",
     "ready": false
   },
   "callBoard": {

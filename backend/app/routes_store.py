@@ -47,7 +47,7 @@ def list_store(creator: str | None = Query(default=None, max_length=40), limit: 
     gate(db, u, "store")
     from .leaving import LIST   # leaving creators are left out inside the query, not from a list of everybody leaving
     q = select(M.Product).where(M.Product.creator_id.not_in(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key != u.id)), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
-    if creator: q = q.where(M.Product.creator_id == creator)
+    if creator: q = q.where(M.Product.creator_id == (u.id if creator == "me" else creator))
     return [product_json(p, db, u) for p in db.scalars(q)]
 
 class ProductIn(BaseModel):

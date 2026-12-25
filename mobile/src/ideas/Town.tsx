@@ -9,6 +9,7 @@ import { uploadMedia } from '../lib/uploads';
 import { showUrl } from '../lib/showUrl';
 import { speakUp } from '../lib/speakUp';
 import { ago } from '../lib/util';
+import { PhoneField } from '../components/PhoneField';
 import { clockTime, date } from '../lib/locale';
 import { SpeakToSearch } from '../components/SpeakToSearch';
 import { Btn, Card, Chip, Field, LoadState, Row, Segmented, Tag, ToggleRow } from '../components/UI';
@@ -142,7 +143,7 @@ export function BloodHelp() {
             {b.said === false ? null : <Btn small kind="ghost" title={$t(K + 'b_not', 'Not today')} disabled={busy} onPress={() => run(() => call('POST', `/blood/${b.id}/no`), undefined, again)} />}</View></>}</Card>)}
     {need ? <Card style={{ gap: S.sm }}><Head>{$t(K + 'b_need', 'We need blood')}</Head><View style={wrap}>{GROUPS.map(x => <Chip key={x} label={x} active={f.group === x} onPress={() => setF({ ...f, group: x })} />)}</View>
       <Field label={$t(K + 'b_units', 'How many units')} value={f.units} keyboardType="number-pad" maxLength={2} onChangeText={units => setF({ ...f, units })} /><Field label={$t(K + 'b_hospital', 'Hospital and area')} value={f.hospital} maxLength={120} onChangeText={hospital => setF({ ...f, hospital })} />
-      <Field label={$t(K + 'b_by', 'By when')} value={f.by} maxLength={60} placeholder={$t(K + 'b_by_hint', 'Today before 8 pm')} onChangeText={by => setF({ ...f, by })} /><Field label={$t(K + 'b_phone', 'Phone number of the family')} value={f.phone} keyboardType="phone-pad" maxLength={16} onChangeText={phone => setF({ ...f, phone })} />
+      <Field label={$t(K + 'b_by', 'By when')} value={f.by} maxLength={60} placeholder={$t(K + 'b_by_hint', 'Today before 8 pm')} onChangeText={by => setF({ ...f, by })} /><PhoneField label={$t(K + 'b_phone', 'Phone number of the family')} value={f.phone} onChange={phone => setF({ ...f, phone })} />
       <Note>{$t(K + 'b_check', 'Our team phones you and the hospital first. Only then donors are asked. Asking or paying money is not allowed.')}</Note>
       <View style={wrap}><Btn title={$t(K + 'b_send', 'Send the request')} disabled={busy || !f.group || f.hospital.trim().length < 4 || f.by.trim().length < 3 || f.phone.replace(/\D/g, '').length < 10 || !(Number(f.units) >= 1 && Number(f.units) <= 10)} onPress={() => run(() => call('POST', '/blood', { ...f, units: Number(f.units), hospital: f.hospital.trim(), by: f.by.trim(), phone: f.phone.trim() }), $t(K + 'b_sent', 'Sent. Keep your phone near.'), () => { setNeed(false); again(); })} />
         <Btn kind="ghost" title={$t(K + 'close', 'Close')} onPress={() => setNeed(false)} /></View></Card>

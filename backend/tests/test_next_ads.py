@@ -70,3 +70,16 @@ def test_website_slots(client, admin):
     assert client.put("/admin/ads/web", headers=admin, json={"slots": {"chats": True}, "reason": "bad"}).status_code == 400
     assert client.get("/ads/web/web_watch").json()["ad"] is None            # nothing running
     assert client.post("/ads/web/web_watch/x/event", json={"type": "click", "token": "bad"}).json() == {"counted": False}
+
+
+def test_a_campaign_rests_when_clicks_cost_too_much(client, admin, riya, monkeypatch):
+    _setup(); cfg(client, admin, {"features": {"budgetGuard": True}}); now = M.now_ms(); d = today(now)
+    r = client.put("/business/campaigns/na_c/next", headers=riya, json={"stopCpc": 100}); assert r.status_code == 200 and r.json()["resting"] is None
+    assert client.put("/business/campaigns/na_c/next", headers=riya, json={"stopCpc": 5}).status_code == 422
+    with SessionLocal() as db:
+        c, o = db.get(A.Campaign, "na_c"), {"stopCpc": 100}
+        def ev(k, kind, cost): db.add(A.AdEvent(campaign_id="na_c", user_id="usr_riya", kind=kind, dedupe=k, cost=cost, day=d)); db.flush()
+        ev("cg-1", "impression", 499); assert NA.resting(db, c, o, d) is None                # not enough spent to judge
+        ev("cg-2", "impression", 1); assert NA.resting(db, c, o, d) == "costGuard"          # 500 paise and no click
+        [ev(f"cg-c{i}", "click", 0) for i in range(5)]; assert NA.resting(db, c, o, d) is None     # 5 clicks: exactly the most
+        ev("cg-3", "impression", 1); assert NA.resting(db, c, o, d) == "costGuard"; db.rollback()

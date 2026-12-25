@@ -11,7 +11,8 @@ It extends routes_advertisers.slot (one check per candidate) and ads_auction.run
                       state (ad_tools festivals: a person checked the date and its source)
   53 regionalAdPacks  the admin keeps ready audiences (states + languages); a campaign that names one serves only inside it
    7 district radius  a campaign may list districts; it then serves only to people whose district is known and listed
-  39 budgetGuard      the advertiser sets a share of the total budget for one India day (5-100 %); past it, the campaign sits out
+  39 budgetGuard      the advertiser sets a share of the total budget for one India day (5-100 %); past it, the campaign sits out;
+                      stopCpc: the most one click may cost (paise); dearer than that, the campaign rests until the advertiser changes it
                       until tomorrow (no pause is written, nothing to undo)
   37 footfallAds      a count, never a guess: people who clicked the campaign and then ordered from the advertiser's own shop
                       within 7 days
@@ -50,6 +51,18 @@ def _on(db: Session, u: M.User | None, k: str) -> bool: return feature(db, u, k)
 def _lang(u: M.User) -> str: return str(((u.settings or {}).get("lang") or (u.settings or {}).get("language") or "")).lower()[:5]
 
 
+def resting(db: Session, c: A.Campaign, o: dict, today: str) -> str | None:
+    """The advertiser's own two limits: too much of the budget in one day, or clicks dearer than they said (looked at once five such clicks could have been paid)."""
+    E = A.AdEvent
+    if o.get("guardPct") and c.budget:
+        spent = db.scalar(select(func.coalesce(func.sum(E.cost), 0)).where(E.campaign_id == c.id, E.day == today)) or 0
+        if spent * 100 >= c.budget * int(o["guardPct"]): return "budgetGuard"
+    if most := int(o.get("stopCpc") or 0):
+        spent, clicks = db.execute(select(func.coalesce(func.sum(E.cost), 0), func.count().filter(E.kind == "click")).where(E.campaign_id == c.id)).one()
+        if spent >= 5 * most and spent > most * clicks: return "costGuard"
+    return None
+
+
 def keep(db: Session, u: M.User, c: A.Campaign, now: int) -> str | None:
     """None when the campaign may serve to this person now; else the reason it sits out (shown in ads_delivery's outcome)."""
     o, st, today = own(db, c.id), (u.state or "").upper(), _ist(now)
@@ -63,9 +76,7 @@ def keep(db: Session, u: M.User, c: A.Campaign, now: int) -> str | None:
     if o.get("districts") and _on(db, u, "districtAds"):
         from .promotions import district_of
         if district_of(u) not in o["districts"]: return "district"
-    if o.get("guardPct") and _on(db, u, "budgetGuard") and c.budget:
-        spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == today)) or 0
-        if spent * 100 >= c.budget * int(o["guardPct"]): return "budgetGuard"
+    if (o.get("guardPct") or o.get("stopCpc")) and _on(db, u, "budgetGuard") and (why := resting(db, c, o, today)): return why
     from .ads_plus import keep_more
     return keep_more(db, u, c, now, o)
 
@@ -94,7 +105,7 @@ def _mine(db: Session, u: M.User, cid: str) -> A.Campaign:
 
 class OwnIn(BaseModel):
     weather: str | None = None; pack: str | None = Field(None, max_length=40); districts: list[str] = Field(default_factory=list, max_length=60)
-    guardPct: int | None = Field(None, ge=5, le=100); festivalBoost: bool = False
+    guardPct: int | None = Field(None, ge=5, le=100); stopCpc: int | None = Field(None, ge=100, le=1_000_000); festivalBoost: bool = False
     webSlots: list[str] = Field(default_factory=list, max_length=10)
     pincodes: list[str] = Field(default_factory=list, max_length=200); matchMode: str | None = Field(None, pattern="^(pause|boost)$"); salaryWeek: bool = False
     shelfStore: str | None = Field(None, max_length=40); stockProduct: str | None = Field(None, max_length=40); rivals: list[str] = Field(default_factory=list, max_length=20)   # website placements this campaign may show in (webAds)
@@ -104,8 +115,8 @@ class OwnIn(BaseModel):
 
 @router.get("/business/campaigns/{cid}/next")
 def get_own(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _mine(db, u, cid)
-    return {**own(db, cid), "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention", "adKeywords")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
+    c = _mine(db, u, cid); o = own(db, cid)
+    return {**o, "resting": resting(db, c, o, _ist(M.now_ms())) if _on(db, u, "budgetGuard") else None, "on": {k: _on(db, u, k) for k in ("weatherAds", "regionalAdPacks", "districtAds", "budgetGuard", "festivalBooster", "footfallAds", "webAds", "pincodeAds", "matchMode", "salaryWeek", "shelfAds", "stockPause", "rivalBlock", "mkAttribution", "mkRetention", "adKeywords")}, "webOpen": web_cfg(db)["slots"] if _on(db, u, "webAds") else {}}
 
 
 @router.put("/business/campaigns/{cid}/next")

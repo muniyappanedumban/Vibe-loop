@@ -42,7 +42,7 @@ export const Note = ({ children }: { children: React.ReactNode }) => <Text style
 export const Head = ({ children }: { children: React.ReactNode }) => <Text accessibilityRole="header" style={T.h3}>{children}</Text>;
 export function Person({ who, sub, right }: { who: Who; sub?: string; right?: React.ReactNode }) {
   if (!who) return null;
-  return <View style={line}><Avatar name={who.name} hue={who.hue} uri={who.avatar} size={36} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700', color: C.ink }]} numberOfLines={1}>{who.name}</Text>{sub ? <Text style={T.small}>{sub}</Text> : null}</View>{right}</View>;
+  return <View style={line}><Avatar name={who.name} hue={who.hue} uri={who.avatar} size={36} /><View style={{ flex: 1, minWidth: 0 }}><Text style={[T.body, { fontWeight: '700', color: C.ink }]}>{who.name}</Text>{sub ? <Text style={T.small}>{sub}</Text> : null}</View>{right}</View>;
 }
 /** A question before something that can't be undone or that others see. */
 export function Sure({ words, yes, onYes, onNo, busy }: { words: string; yes: string; onYes: () => void; onNo: () => void; busy?: boolean }) {

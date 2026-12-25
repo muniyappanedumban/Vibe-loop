@@ -5,6 +5,7 @@ import { Linking, Share, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
+import { PhoneField } from '../components/PhoneField';
 import { clockTime, dateTime } from '../lib/locale';
 import { Btn, Card, Chip, Field, LoadState, Row, Segmented, Tag, ToggleRow } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
@@ -83,7 +84,7 @@ export function WaButton() {
   return <Page title={$t(K + 'wa', 'My WhatsApp button')} read={read} toast={toast}>{read.d ? <>{b ? <Card style={{ gap: S.sm }}><Text style={T.h1}>{b.taps}</Text><Note>{$t(K + 'wa_taps', 'taps in all, number ending {n}').replace('{n}', b.last4)}</Note>
         {days.map(([k, n]) => <View key={k} style={line} accessible accessibilityLabel={`${k}: ${n}`}><Text style={[T.small, { width: 52 }]}>{k.slice(5)}</Text><View style={{ height: 10, borderRadius: 5, backgroundColor: C.violet, width: `${Math.max(3, (n / most) * 65)}%` }} /><Text style={T.small}>{n}</Text></View>)}
         <View style={wrap}><Btn small title={$t(K + 'wa_try', 'Try the link')} onPress={() => go(base + b.path)} /><Btn small kind="ghost" title={$t(K + 'wa_share', 'Share')} onPress={() => { Share.share({ message: base + b.path }).catch(() => {}); }} /><Btn small kind="ghost" title={$t(K + 'wa_change', 'Change')} onPress={() => setEdit(true)} /><Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => call<any>('DELETE', '/me/wa-button'), undefined, () => { void read.load(); })} /></View></Card> : null}
-    {!b || edit ? <Card style={{ gap: S.sm }}><Field label={$t(K + 'wa_phone', 'WhatsApp number')} value={phone} keyboardType="phone-pad" maxLength={16} onChangeText={setPhone} /><Field label={$t(K + 'wa_first', 'First message, if you like')} value={text ?? b?.text ?? ''} maxLength={200} onChangeText={setText} />
+    {!b || edit ? <Card style={{ gap: S.sm }}><PhoneField label={$t(K + 'wa_phone', 'WhatsApp number')} value={phone} onChange={setPhone} /><Field label={$t(K + 'wa_first', 'First message, if you like')} value={text ?? b?.text ?? ''} maxLength={200} onChangeText={setText} />
       <Btn title={$t(K + 'save', 'Save')} disabled={busy || phone.replace(/\D/g, '').length < 10} onPress={() => run(() => call<any>('PUT', '/me/wa-button', { phone: phone.trim(), text: (text ?? b?.text ?? '').trim() }), $t(K + 'saved', 'Saved'), x => { read.setD(x); setEdit(false); setPhone(''); })} /><Note>{$t(K + 'wa_public', 'The button is on your profile. Whoever taps it can see your number in WhatsApp.')}</Note></Card> : null}<Note>{read.d.note}</Note></> : null}</Page>;
 }
 

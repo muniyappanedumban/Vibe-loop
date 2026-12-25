@@ -407,7 +407,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const trimOn = useConfig(x => (x.cfg.features as any)?.chatVideoTrim === true);   // CALLS_15DEC #13 trim a video before sending (OFF)
   const [trim, setTrim] = useState<{ v: PickedMedia; done: (v: PickedMedia | null) => void } | null>(null);
   // Owner 16 Dec, yes to the features page (all OFF): voice that plays once, a private answer to a group message, a scanned paper, a photo that moves
-  const actsOn = useSwitch('chatActs'); const voiceOnceOn = useSwitch('voiceOnce'), privOn = useSwitch('replyPrivately'), paperOn = useSwitch('paperScan'); const [playOnce, setPlayOnce] = useState(false); const playOnceRef = useRef(false); playOnceRef.current = playOnce; const [scanOpen, setScanOpen] = useState(false);
+  const planA = useSwitch('chatPlan'), planB = useSwitch('rji'), planOn = planA && planB; const actsOn = useSwitch('chatActs'); const voiceOnceOn = useSwitch('voiceOnce'), privOn = useSwitch('replyPrivately'), paperOn = useSwitch('paperScan'); const [playOnce, setPlayOnce] = useState(false); const playOnceRef = useRef(false); playOnceRef.current = playOnce; const [scanOpen, setScanOpen] = useState(false);
   const [priv, setPriv] = useState<{ id: string; group: string; text: string } | null>(route?.params?.privately ?? null);
   const [moving, setMoving] = useState<{ f: PickedMedia; done: (x: PickedMedia | null) => void } | null>(null); const askMoving = (f: PickedMedia) => new Promise<PickedMedia | null>(res => setMoving({ f, done: x => { setMoving(null); res(x); } }));
   const askTrim = (v: PickedMedia) => new Promise<PickedMedia | null>(res => setTrim({ v, done: x => { setTrim(null); res(x); } }));
@@ -528,7 +528,6 @@ function ChatRoomScreen({ navigation, route }: any) {
   });
   const closeOnce = () => { const v = onceView; setOnceView(null); if (v?.media.length) import('../sealMedia').then(x => x.forgetOpened(v.media)).catch(() => {}); };
   const sendCard = (text: string): Promise<any> => (sealed ? sendText(text) : chat.send(id, { text }));
-  const planOn = [useSwitch('chatPlan'), useSwitch('rji')].every(Boolean);
   const send = () => { if (sendingNow.current) return; sendingNow.current = true; buzz(); return run(sendOnce).finally(() => { sendingNow.current = false; }); };
   const sendOnce = async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show($t('app.chat.screens.Chats.poll_sent_polls_are_not_end_to', 'Poll sent · polls are not end-to-end encrypted')); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }

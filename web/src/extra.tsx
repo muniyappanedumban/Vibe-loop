@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { DailyTrend } from './pages';
 import { useKept } from './kept';
 import { Departments, MemberDepartment } from './departments';
 import { MemberRole } from './portal';
@@ -206,6 +207,7 @@ export function Analytics() {
         return <>
           <div className="stats"><Stat label="Impressions" value={num(seen.impressions)} note={hiddenNote(seen.hidden) || undefined} /><Stat label="Clicks" value={num(seen.clicks)} /><Stat label="Click rate" value={seen.ctr ?? '—'} />
             <Stat label="Spent" value={rupees(t.spent)} note={`of ${rupees(t.budget)} budgeted`} /></div>
+          <DailyTrend cs={live} full />
           <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
           <FormError err={err} />
           {rows.length ? <div className="table-wrap"><table><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>

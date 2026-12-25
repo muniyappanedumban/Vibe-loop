@@ -1,3 +1,5 @@
+import { between, firstFormProblem } from './simpleModel';
+import { CostStats, LiveAd, PickOwn, RulesCard, useSimple } from './simple';
 import { SpecialCard } from './special';
 import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
@@ -50,7 +52,7 @@ import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } fro
 import { go, useRoute } from './router';
 import { ReachPanel, VersionsCard } from './adTools';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
-import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
+import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, istDay, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
@@ -136,29 +138,31 @@ export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
   const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
   const states = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const simple = useSimple(); const [whole, setWhole] = useState(false); const short = simple && !whole;
   const set = (k: keyof typeof EMPTY_ADV) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const phone = indianMobile(f.phone), taxErr = taxIdProblem(f.taxId), addrErr = addressProblem(addr);
   return (
     <section data-mscreen="Onboard" className="page narrow">
       <h1>Create your business account</h1>
-      <p className="muted">For adults (18+) only, businesses in India. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
+      <p className="muted">{short ? 'Four lines are enough to look around and make your first ad. For adults (18+) with a business in India. Your papers are asked before the first payment.' : 'For adults (18+) only, businesses in India. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.'}</p>
       <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
+        const first = short ? firstFormProblem(f, addr.city, phone) : null; if (first) throw new Error(first);
         if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
         if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
         await api('/business/account', { method: 'POST', body: { ...f, category: f.category || undefined, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
-        <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
+        {short ? null : <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>}
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
         <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
-        <Field label="Category"><select value={f.category} onChange={set('category')}><option value="">Choose one</option>{CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></Field>
-        <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
-        <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
+        {short ? null : <Field label="Category"><select value={f.category} onChange={set('category')}><option value="">Choose one</option>{CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></Field>}
+        {short ? null : <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>}
+        {short ? null : <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>}
         <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
-        <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select></Field>
-        <Field label="PIN code" hint={addr.pin && !isPin(addr.pin) ? '6 digits' : undefined}><input inputMode="numeric" autoComplete="postal-code" value={addr.pin} onChange={e => setAddr({ ...addr, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} aria-invalid={!!addr.pin && !isPin(addr.pin)} /></Field>
-        <Field label="GSTIN or PAN" hint={taxErr ?? undefined}><input value={f.taxId} onChange={set('taxId')} maxLength={15} aria-invalid={!!taxErr} style={{ textTransform: 'uppercase' }} /></Field>
-        <Field label="Authorised representative"><input value={f.representative} onChange={set('representative')} maxLength={120} /></Field>
-        <div className="span2"><FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Creating…' : 'Create business account'}</button></div>
+        {short ? null : <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select></Field>}
+        {short ? null : <Field label="PIN code" hint={addr.pin && !isPin(addr.pin) ? '6 digits' : undefined}><input inputMode="numeric" autoComplete="postal-code" value={addr.pin} onChange={e => setAddr({ ...addr, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} aria-invalid={!!addr.pin && !isPin(addr.pin)} /></Field>}
+        {short ? null : <Field label="GSTIN or PAN" hint={taxErr ?? undefined}><input value={f.taxId} onChange={set('taxId')} maxLength={15} aria-invalid={!!taxErr} style={{ textTransform: 'uppercase' }} /></Field>}
+        {short ? null : <Field label="Authorised representative"><input value={f.representative} onChange={set('representative')} maxLength={120} /></Field>}
+        <div className="span2"><FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Creating…' : short ? 'Start' : 'Create business account'}</button>{short ? <button type="button" className="btn btn--link" onClick={() => setWhole(true)}>Fill in everything now</button> : null}</div>
       </form>
     </section>
   );
@@ -254,24 +258,25 @@ function Pacing({ cs }: { cs: Campaign[] }) {
 const RANGES: [Range, string][] = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'Lifetime']];
 /** R113: daily impressions, clicks and spend, added up from each delivering campaign's own report (/business/campaigns/{id}/report;
  *  the server has no account-wide daily endpoint). At most 20 campaigns are read, and the page says so. */
-function DailyTrend({ cs }: { cs: Campaign[] }) {
+export function DailyTrend({ cs, full = false }: { cs: Campaign[]; full?: boolean }) {
   const withDelivery = cs.filter(c => c.impressions == null ? mayHaveRun(c) : c.impressions > 0 || c.spent > 0 || (c.clicks ?? 0) > 0), read = withDelivery.slice(0, 20);
   const ids = read.map(c => c.id).join(',');
   const q = useLoad(() => Promise.all(read.map(c => api<Report>(`/business/campaigns/${c.id}/report`).then(r => r.byDay ?? []).catch(() => null))), [ids]);
-  const [range, setRange] = useState<Range>('30');
+  const [range, setRange] = useState<Range | 'own'>('30'); const [from, setFrom] = useState(''), [to, setTo] = useState('');      // full (Reports): dates of your own, and what a click cost
   if (!read.length) return null;
   const lists = q.data ?? [], failed = lists.filter(x => x == null).length;
-  const days = inRange(sumByDay(lists.filter((x): x is Day[] => x != null)), range, Date.now()), t = totals(days);
+  const all = sumByDay(lists.filter((x): x is Day[] => x != null)), days = range === 'own' ? between(all, from, to) : inRange(all, range, Date.now()), t = totals(days);
   const partial = read.some((c, i) => lists[i] != null && c.impressions === null);      // only what the server hides: fixed-price and per-result charges never appear in the days (vibeloop8)
   return (<>
     <h2>Daily delivery</h2>
-    <div className="tabs" role="tablist" aria-label="Date range">{RANGES.map(([k, label]) => <button key={k} type="button" role="tab" id={`rng-${k}`} aria-selected={range === k} aria-controls="rng-panel" className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{label}</button>)}</div>
+    <div className="tabs" role="tablist" aria-label="Date range">{([...RANGES, ...(full ? [['own', 'Choose dates'] as const] : [])] as [Range | 'own', string][]).map(([k, label]) => <button key={k} type="button" role="tab" id={`rng-${k}`} aria-selected={range === k} aria-controls="rng-panel" className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{label}</button>)}</div>
+    {range === 'own' ? <div className="row"><Field label="From"><input type="date" value={from} max={istDay(Date.now())} onChange={e => setFrom(e.target.value)} /></Field><Field label="To"><input type="date" value={to} max={istDay(Date.now())} onChange={e => setTo(e.target.value)} /></Field></div> : null}
     <div id="rng-panel" role="tabpanel" aria-labelledby={`rng-${range}`} key={range} aria-busy={q.loading}>
       {q.loading && !q.data ? <Loading rows={2} /> : <>
         <div className="stats">
           <Stat label="Impressions" value={num(t.impressions)} />
           <Stat label="Clicks" value={num(t.clicks)} note={t.impressions ? `CTR ${(t.clicks / t.impressions * 100).toFixed(2)}%` : undefined} />
-          <Stat label="Spend" value={rupees(t.spend)} />
+          <Stat label="Spend" value={rupees(t.spend)} />{full ? <CostStats t={t} /> : null}
         </div>
         {days.length ? <LineChart days={days} /> : <Empty title={partial ? 'No days to show in this range' : 'No delivery in this range'} />}
         {partial ? <p className="muted small">Days with too few viewers aren’t shown, so these totals can be lower than what you spent.</p> : null}
@@ -491,7 +496,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const [found, setFound] = useState<{ at: number; d: Draft } | null>(null); const [ready, setReady] = useState(false);
   useEffect(() => { if (auto) { setFound(findDraft(localStorage, key, JSON.parse(loaded) as Draft, Date.now(), !!existing)); setReady(true); } }, [auto, key, loaded, existing]);
   useEffect(() => { if (!auto || !ready || found) return; const t = setTimeout(() => keepDraft(localStorage, key, loaded, d, Date.now()), 600); return () => clearTimeout(t); }, [auto, ready, found, key, loaded, d]);
-  const [step, setStep] = useState(0); const a = useAction();
+  const [step, setStep] = useState(0); const a = useAction(); const simple = useSimple();
   // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
   const [mode, setMode] = useState<'quick' | 'advanced' | 'everything'>(existing || copyOf ? 'advanced' : 'quick');
   // R191 part 5: "Everything" walks the Advanced form in 21 short steps (features['adworks.guide21'], OFF)
@@ -552,7 +557,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {brands.data?.length ? <Field label={adv.needsBrand ? 'Brand *' : 'Brand'} hint={adv.needsBrand ? 'Your company’s budgets are kept for each brand.' : 'Shown as the advertiser on the ad. Leave as your business if unsure.'}><select value={d.brandId} required={adv.needsBrand === true} onChange={e => set('brandId', e.target.value)}><option value="">{adv.needsBrand ? 'Choose the brand' : adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type === 'profile_promotion' && d.learnRouteId ? `lr:${d.learnRouteId}` : d.type} onChange={e => { const v = e.target.value; setD({ ...d, type: v.startsWith('lr:') ? 'profile_promotion' : v, learnRouteId: v.startsWith('lr:') ? v.slice(3) : '' }); }}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option>{lrn.data?.map(l => <option key={l.id} value={`lr:${l.id}`}>{`Learn Route: ${l.name}`}</option>)}{d.learnRouteId && lrn.data && !lrn.data.some(l => l.id === d.learnRouteId) ? <option value={`lr:${d.learnRouteId}`}>A Learn Route listing that is not open now</option> : null}</select></Field>
-          {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
+          {d.type === 'sponsored_post' && simple && <PickOwn what="posts" label="Which post? *" now={d.postId ? [d.postId] : []} set={x => set('postId', x[0] ?? '')} />}
+          {d.type === 'sponsored_post' && !simple && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
           {d.objective === 'app_installs' && <div className="grid2">
@@ -679,6 +685,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
+        {!['completed', 'cancelled', 'archived'].includes(c.status) ? <RulesCard id={c.id} /> : null}
         <DeliveryCard id={c.id} />
         <AudienceReport id={c.id} />
         <NotCharged invalid={c.invalid} />
@@ -771,7 +778,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   const editable = !['completed', 'cancelled'].includes(campaign.status);
   return (<div data-mscreen="Creatives">
     <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
-    {open && <CreativeForm cid={campaign.id} done={() => { setOpen(false); q.reload(); }} />}
+    {open && <CreativeForm cid={campaign.id} name={campaign.name} done={() => { setOpen(false); q.reload(); }} />}
     <FormError err={a.err} />
     <Gate q={q}>{list => list.length ? (
       <div className="cards">{list.map(cr => (
@@ -793,7 +800,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   </div>);
 }
 
-function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
+function CreativeForm({ cid, name, done }: { cid: string; name: string; done: () => void }) {
   const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string; headline?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad', isJob = f.format === 'job_ad', isShop = f.format === 'product_ad' || f.format === 'collection_ad', isService = f.format === 'service_ad';
@@ -805,7 +812,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
   const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
-  const a = useAction();
+  const a = useAction(); const simple = useSimple();
   const storyPages = opts.data?.storyPages ?? 1, most = f.format === 'audio' ? 2 : f.format === 'blink' ? storyPages : 10;
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio' || (f.format === 'blink' && storyPages > 1); const cards = f.format === 'carousel' || (f.format === 'blink' && many); const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
@@ -819,7 +826,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, most) : done.slice(0, 1) }));
   });
   return (
-    <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
+    <div className={simple && !looks ? 'beside' : undefined}><form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
@@ -841,13 +848,14 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label="Where *" hint="A venue or “Online”. Never a home address."><input value={f.evPlace} onChange={e => setF({ ...f, evPlace: e.target.value })} maxLength={120} required /></Field>
         <Field label="Event starts (IST) *" hint="In the next 12 months. The ad stops once the event starts."><input type="datetime-local" value={f.evStart} onChange={e => setF({ ...f, evStart: e.target.value })} required /></Field>
       </div></fieldset>}
-      {isShop && <Field label="Store item IDs *" hint={f.format === 'product_ad' ? 'One item of your own store that is on sale. The ad stops if it goes off sale.' : '2–6 items of your own store, separated by commas. The ad stops if one goes off sale.'}><input value={f.productIds ?? ''} onChange={e => setF({ ...f, productIds: e.target.value })} maxLength={300} required /></Field>}
+      {isShop && simple && <PickOwn what="items" label={f.format === 'product_ad' ? 'Which item? *' : 'Which items? Choose 2 to 6 *'} now={shopIds} most={f.format === 'product_ad' ? 1 : 6} set={x => setF(cur => ({ ...cur, productIds: x.join(',') }))} />}
+      {isShop && !simple && <Field label="Store item IDs *" hint={f.format === 'product_ad' ? 'One item of your own store that is on sale. The ad stops if it goes off sale.' : '2–6 items of your own store, separated by commas. The ad stops if one goes off sale.'}><input value={f.productIds ?? ''} onChange={e => setF({ ...f, productIds: e.target.value })} maxLength={300} required /></Field>}
       {isService && <Field label="Service ID *" hint="One of your active services. Only a verified provider's services can be advertised."><input value={f.serviceId ?? ''} onChange={e => setF({ ...f, serviceId: e.target.value })} maxLength={40} required /></Field>}
       {isJob && <Field label="Job ID *" hint="The ID of an open job your business posted. The ad stops when the job closes or its last day passes."><input value={f.jobId ?? ''} onChange={e => setF({ ...f, jobId: e.target.value })} maxLength={40} required /></Field>}
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
-      {!looks && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
+      {!looks && !simple && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : f.format === 'blink' && many ? `Pages of the story (1–${most}), in this order *` : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
@@ -871,6 +879,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       <FormError err={a.err} />
       <button className="btn btn--primary" disabled={a.busy || up.busy || !!problem}>{a.busy ? 'Saving…' : 'Save creative'}</button>
     </form>
+    {simple && !looks ? <LiveAd name={name} title={f.title} body={f.body} cta={isText && !f.url ? undefined : f.cta} picture={f.media.find(m => m.local)?.local} textStyle={isText ? f.style : null} /> : null}</div>
   );
 }
 

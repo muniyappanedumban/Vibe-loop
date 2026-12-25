@@ -1,0 +1,63 @@
+// The parts of the simpler Ads Manager (features['adworks.simple'], OFF) and the rules card of a campaign (its own switches: next_ads.py).
+import { useMemo, useState } from 'react';
+import { api, mediaSrc, rupees } from './api';
+import { costs, found, pickOne, rulesBody, rulesProblem, simpleOn, toForm, type Pick, type Rules, type RulesForm } from './simpleModel';
+import { Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
+
+export const useSimple = () => useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => simpleOn(c.features)).catch(() => false), []).data === true;
+
+type P = { id: string; title: string; price: number; previewUrl?: string | null; active: boolean };
+type Post = { id: string; caption?: string; text?: string; mediaUrl?: string | null; thumbUrl?: string | null; mediaKind?: string };
+const LOAD: Record<'items' | 'posts', () => Promise<Pick[]>> = {
+  items: () => api<P[]>('/store?creator=me').then(l => l.filter(p => p.active).map(p => ({ id: p.id, name: p.title, picture: p.previewUrl, note: rupees(p.price) }))),
+  posts: () => api<{ items?: Post[]; posts?: Post[] }>('/users/me/posts').then(r => (r.items ?? r.posts ?? []).map(p => ({ id: p.id, name: (p.caption || p.text || 'Post without words').slice(0, 80), picture: p.thumbUrl ?? (p.mediaKind === 'video' ? null : p.mediaUrl) }))),
+};
+const NONE = { items: 'You have nothing on sale in your store yet. Add an item in the app first: Store, My items.', posts: 'You have no posts yet. Post something in Glow first.' };
+/** Choose from your own things instead of copying an ID. When the list cannot be read the ID can still be typed. */
+export function PickOwn({ what, label, now, most = 1, set }: { what: 'items' | 'posts'; label: string; now: string[]; most?: number; set: (ids: string[]) => void }) {
+  const q = useLoad(LOAD[what], [what]); const [w, setW] = useState(''); const list = useMemo(() => found(q.data ?? [], w), [q.data, w]);
+  if (q.loading) return <Loading rows={2} label="Loading your list" />;
+  if (q.error) return <Field label={label} hint="Your list could not be read. Copy the ID from the app."><input value={now.join(', ')} onChange={e => set(e.target.value.split(/[\s,]+/).filter(Boolean).slice(0, most))} maxLength={300} /></Field>;
+  return <fieldset className="field"><legend className="field__label">{label}</legend>
+    {(q.data?.length ?? 0) > 8 ? <input type="search" value={w} onChange={e => setW(e.target.value)} placeholder="Search by name" aria-label="Search by name" /> : null}
+    {list.length ? <div className="pickown">{list.slice(0, 60).map(x => <button key={x.id} type="button" className={`pickown__one${now.includes(x.id) ? ' on' : ''}`} aria-pressed={now.includes(x.id)} disabled={!now.includes(x.id) && most > 1 && now.length >= most} onClick={() => set(pickOne(now, x.id, most))}>
+      {x.picture ? <img src={mediaSrc(x.picture)} alt="" loading="lazy" /> : <span className="pickown__blank" aria-hidden="true" />}<b>{x.name}</b>{x.note ? <span className="muted small">{x.note}</span> : null}</button>)}</div>
+      : <p className="muted small">{w ? 'Nothing with this name.' : NONE[what]}</p>}
+    {most > 1 ? <span className="field__hint" aria-live="polite">{now.length} of {most} chosen</span> : null}</fieldset>;
+}
+
+/** What people will see, beside the form, while the words are typed. */
+export function LiveAd({ name, title, body, cta, picture, textStyle }: { name: string; title: string; body: string; cta?: string; picture?: string; textStyle?: string | null }) {
+  return <aside className="livead" aria-label="How your ad looks"><p className="muted small">How your ad looks</p>
+    <div className={`preview__frame${textStyle ? ` textad textad--${textStyle}` : ''}`}><p className="preview__label">Sponsored · {name}</p>
+      {textStyle ? null : picture ? <img src={picture} alt="" /> : <div className="preview__blank">Your picture or video</div>}
+      {title ? <b>{title}</b> : null}<p>{body || (title ? '' : 'Your words')}</p>{cta ? <span className="btn btn--primary btn--sm">{cta}</span> : null}</div>
+    <p className="muted small">The size changes a little from phone to phone.</p></aside>;
+}
+
+export function CostStats({ t }: { t: { impressions: number; clicks: number; spend: number } }) {
+  const c = costs(t); return <><Stat label="Cost of one click" value={c.click === null ? '—' : rupees(c.click)} /><Stat label="Cost of 1,000 views" value={c.thousand === null ? '—' : rupees(c.thousand)} /></>;
+}
+
+type Own = Record<string, unknown> & { on: Record<string, boolean>; resting?: string | null };
+/** Rules that act by themselves. Each line is there only while LoopVib has its switch on; with none on, the card is not drawn. */
+export function RulesCard({ id }: { id: string }) {
+  const q = useLoad(() => api<Own>(`/business/campaigns/${id}/next`).catch(() => null), [id]);
+  return q.data && ['budgetGuard', 'pincodeAds', 'districtAds', 'salaryWeek', 'festivalBooster'].some(k => q.data!.on[k]) ? <RulesForm1 key={JSON.stringify(q.data)} id={id} saved={q.data} done={q.setData} /> : null;
+}
+function RulesForm1({ id, saved, done }: { id: string; saved: Own; done: (v: Own) => void }) {
+  const [f, setF] = useState<RulesForm>(() => toForm(saved as Rules)); const a = useAction(); const on = saved.on, bad = rulesProblem(f); const [said, setSaid] = useState(false);
+  const put = (v: Partial<RulesForm>) => { setF({ ...f, ...v }); setSaid(false); };
+  return <form className="card" onSubmit={e => { e.preventDefault(); if (!bad) a.run(async () => { done(await api<Own>(`/business/campaigns/${id}/next`, { method: 'PUT', body: rulesBody(saved, f) })); setSaid(true); }); }}>
+    <h2>Rules that act by themselves</h2><p className="muted small">The ad rests when a rule says so. No rule ever spends more than your budget.</p>{saved.resting ? <p className="notice" role="status">{saved.resting === 'costGuard' ? 'The ad is resting: one click costs more than you allowed. Change the words or the picture, or allow more.' : 'The ad is resting until midnight: today’s part of the budget is used.'}</p> : null}
+    <div className="grid2">
+      {on.budgetGuard ? <><Field label="Most of the budget in one day (%)" hint="Empty: no such rule"><input inputMode="numeric" value={f.guardPct} maxLength={3} onChange={e => put({ guardPct: e.target.value.replace(/\D/g, '') })} /></Field>
+        <Field label="Stop when one click costs more than (₹)" hint="Looked at once five such clicks could have been paid"><input inputMode="decimal" value={f.stopCpc} maxLength={8} onChange={e => put({ stopCpc: e.target.value.replace(/[^\d.]/g, '') })} /></Field></> : null}
+      {on.pincodeAds ? <Field label="Only these PIN codes" hint="Separate with commas. Empty: everywhere you chose"><textarea rows={2} value={f.pincodes} onChange={e => put({ pincodes: e.target.value })} /></Field> : null}
+      {on.districtAds ? <Field label="Only these districts" hint="Separate with commas"><textarea rows={2} value={f.districts} onChange={e => put({ districts: e.target.value })} /></Field> : null}
+    </div>
+    {on.salaryWeek ? <label className="check"><input type="checkbox" checked={f.salaryWeek} onChange={e => put({ salaryWeek: e.target.checked })} /> Show it more in the first week of the month</label> : null}
+    {on.festivalBooster ? <label className="check"><input type="checkbox" checked={f.festivalBoost} onChange={e => put({ festivalBoost: e.target.checked })} /> Show it more on festival days</label> : null}
+    <FormError err={bad ?? a.err} /><div className="row"><button className="btn btn--primary" disabled={a.busy || !!bad}>{a.busy ? 'Saving…' : 'Save rules'}</button>{said ? <span role="status" className="small">Saved</span> : null}</div>
+  </form>;
+}

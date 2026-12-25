@@ -77,7 +77,7 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
   const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
   const autoPlay = autoPlayAsked && sw.autoplay;
-  const vol = edit?.volume ?? 100; const dubUrl = useDub(d => d.by[uri] ?? null); const wantsMute = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted); const muted = wantsMute || !!dubUrl;      // ideas26 #5: another voice plays instead of the video's own sound
+  const vol = edit?.volume ?? 100; const dubUrl = useDub(d => d.by[uri] ?? null); const wantsMute = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted); const muted = vol === 0 || wantsMute || !!dubUrl;      // ideas26 #5: another voice plays instead of the video's own sound
   const toggle = () => once ? setOnceMuted(!wantsMute) : sound ? setPrefMuted(!wantsMute) : setLocal(wantsMute);
   const [front, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
